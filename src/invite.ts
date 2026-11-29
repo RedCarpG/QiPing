@@ -12,7 +12,7 @@
 //      她说一次「……那你想下了叫我。」，直到你自己开一局才恢复。不理（气泡自己散了）算「等会儿」，不算拒；主线挡掉的（dropped）不算约过。
 // 打开小窗时的退路只看 1、5、6（不算次数，一天最多提一次）。
 
-import type { PluginReactionLine, PluginStatus } from "cirra-plugin-kit/api";
+import type { PluginReactionLine, PluginStatus } from "cirra-plugins-kit/api";
 import { dayOf } from "./json-file.js";
 
 /** 主线 games.invite 的接口版本（docs/board-games/speech-ui-code.md §8）：还没定，占位；定了换成真的版本号，plugin.json 的 cirra.api 跟着升。 */

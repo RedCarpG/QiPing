@@ -1,1 +1,1 @@
-export { default } from "cirra-plugin-kit/vitest";
+export { default } from "cirra-plugins-kit/vitest";

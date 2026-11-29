@@ -1,5 +1,5 @@
 // 光影（「L2」）：城市、天气 → 页面（src/sky.ts）；时间和天气 → 哪种光（web/feel-lighting.js 的纯函数）。
-import type { CirraHost, PluginPlace, PluginWeatherNow } from "cirra-plugin-kit/api";
+import type { CirraHost, PluginPlace, PluginWeatherNow } from "cirra-plugins-kit/api";
 import { describe, expect, it } from "vitest";
 import { placeOf, readSky, watchSky } from "../src/sky.js";
 import {

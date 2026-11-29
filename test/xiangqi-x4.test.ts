@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { CirraHost, PluginGameStart } from "cirra-plugin-kit/api";
+import type { CirraHost, PluginGameStart } from "cirra-plugins-kit/api";
 import { activate, emptyStats, parse, summary, tally } from "../src/index.js";
 import { PIKA_MS, PikaManager, UciEngine, cleanPikaConfig, findPikafish, pathProblem, type ChildLike, type SpawnFn, type Timers } from "../src/pikafish.js";
 import { fromUci, mateScore, parseId, parseInfo, positionCmd, rawOf, replay, toUci } from "../src/uci.js";

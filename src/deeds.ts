@@ -4,7 +4,7 @@
 // 插件不再自己写长期记忆（去掉了「棋缘的大事写进她的长期记忆」）：出师、满百盘也改成在这里报，大的由主线写进长期记忆。
 // 老 Cirra（没有 cirra.deeds）：不报，不出错。
 
-import type { CirraHost, PluginDeedOutcome, PluginDeedWeight } from "cirra-plugin-kit/api";
+import type { CirraHost, PluginDeedOutcome, PluginDeedWeight } from "cirra-plugins-kit/api";
 import { GAME_NAME, LEVEL_TEXT, STAGES, type BondData, type BondLevel, type BoardGame } from "./bond.js";
 import { GAME_TEXT, type PrimerGame } from "./primer-banks.js";
 

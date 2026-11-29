@@ -15,11 +15,11 @@ import type {
   PluginTalkLevel,
   PluginTalkRequest,
   PluginTalkResult,
-} from "cirra-plugin-kit/api";
-import { PLUGIN_TALK_LEVELS } from "cirra-plugin-kit/api";
+} from "cirra-plugins-kit/api";
+import { PLUGIN_TALK_LEVELS } from "cirra-plugins-kit/api";
 import { momentFor } from "./finale.js";
 
-export type { PluginGameChat, PluginGameContext, PluginSaid, PluginTalkHandle, PluginTalkKind, PluginTalkLeft, PluginTalkLevel, PluginTalkRequest, PluginTalkResult } from "cirra-plugin-kit/api";
+export type { PluginGameChat, PluginGameContext, PluginSaid, PluginTalkHandle, PluginTalkKind, PluginTalkLeft, PluginTalkLevel, PluginTalkRequest, PluginTalkResult } from "cirra-plugins-kit/api";
 
 /** 插件里用的就是这些。 */
 export interface TalkHost {

@@ -3,7 +3,7 @@
 // （大约 8 句）；题的开头、过没过、捉弄的坑、急性子催你都是台词。「她话少」卡：只在关主那关叫模型。
 // 主线以后有 games.nextLeg（§8）：一关开头调一次（每局的上限从这里重算，对话不收）；现在没有就不调（NEXT_LEG_API 占位，不改 api/）。
 
-import type { CirraHost, PluginTalkRequest } from "cirra-plugin-kit/api";
+import type { CirraHost, PluginTalkRequest } from "cirra-plugins-kit/api";
 import { cardById } from "../web/journey/cards.js";
 import type { JourneyGame } from "../web/journey/cards.js";
 import { nodeById } from "../web/journey/map.js";

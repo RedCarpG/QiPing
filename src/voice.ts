@@ -2,7 +2,7 @@
 // 话短、像江湖里下棋的人、稍带夸张；先一个短句起头（侧边栏把它写成书法，web/side.js 的 brushHead：第一个标点前 1–8 字、不带坐标数字）。
 // 纯函数。
 
-import type { PluginTalkRequest } from "cirra-plugin-kit/api";
+import type { PluginTalkRequest } from "cirra-plugins-kit/api";
 import { toneOf } from "./aftermath.js";
 import { tierLine } from "./lines.js";
 

@@ -3,7 +3,7 @@
 // talk 不联网，等一会儿（像模型在想）一段段吐出一句写好的假话，回 { status: "said" }。
 // 这样网页版也走「叫模型」那一路：侧边栏先出「在想」、开局终局只说一句、棋缘不藏（有模型才开的那些都看得到）。
 // 假话按 kind 挑，开头带「〔拟〕」（看得出不是台词也不是真模型）；ending 看 event 分输赢。
-import type { PluginGameChat, PluginGameContext, PluginTalkKind, PluginTalkLeft, PluginTalkLevel, PluginTalkRequest, PluginTalkResult } from "cirra-plugin-kit/api";
+import type { PluginGameChat, PluginGameContext, PluginTalkKind, PluginTalkLeft, PluginTalkLevel, PluginTalkRequest, PluginTalkResult } from "cirra-plugins-kit/api";
 
 export interface FakeTalkOptions {
   /** 等多久开始吐字（毫秒，默认 1200：模型一般 1–3 秒）。 */

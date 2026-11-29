@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { tmpDir } from "./tmp-dir.js";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PluginDeed } from "cirra-plugin-kit/api";
+import type { PluginDeed } from "cirra-plugins-kit/api";
 import { BondStore, STAGES, emptyBond } from "../src/bond.js";
 import { DEEDS, reportAlbum, reportDeed, reportFirstWins, reportSettled, stageWatcher, type DeedId } from "../src/deeds.js";
 

@@ -3,7 +3,7 @@
 // 这里的是默认几句，主线挑不出来（没登记上、值不够）时用 pickLine 挑的这一句当 say。
 // 口气（docs/wording.md「她说话的口气」）：丙「侠气」——话短、有劲、稍夸张；常用的几种按棋缘分三档（tierLine）。
 
-import type { PluginEmotion, PluginLineKind, PluginMoment } from "cirra-plugin-kit/api";
+import type { PluginEmotion, PluginLineKind, PluginMoment } from "cirra-plugins-kit/api";
 
 export interface BoardLine extends PluginLineKind {
   moment?: PluginMoment;

@@ -4,7 +4,7 @@
 //   - 天气：cirra.weather（接口 1.31，permissions.reads 的 "weather"）；没给权限（调了会出错）、没设城市、还没查到都是 null，
 //     页面当晴天。只在小窗开着时听 onChange（有人听主线才每 30 分钟查一次），关了就不听。
 //   - place 没有自己的 onChange：城市换了主线会叫 weather.onChange，那时一起重读。
-import type { CirraHost, PluginPlace, PluginWeatherKind, PluginWeatherNow } from "cirra-plugin-kit/api";
+import type { CirraHost, PluginPlace, PluginWeatherKind, PluginWeatherNow } from "cirra-plugins-kit/api";
 
 export type SkyMsg = { type: "sky"; place: { lat: number; lon: number } | null; weather: PluginWeatherKind | null };
 

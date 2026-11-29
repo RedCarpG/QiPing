@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { tmpDir } from "./tmp-dir.js";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CirraHost, PluginReaction, PluginStatus } from "cirra-plugin-kit/api";
+import type { CirraHost, PluginReaction, PluginStatus } from "cirra-plugins-kit/api";
 import {
   AftermathStore,
   DESK,

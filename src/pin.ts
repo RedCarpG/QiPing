@@ -5,7 +5,7 @@
 // 不出现在对局中、上沿、新局页、难度那一行；界面上不写「段位」「等级」，不报数（docs/adaptive-level.md §11 第 5 条照旧）。
 // 定到哪一品存在 level.json 的 pin 里（LevelData.pin）。九个名字和这一品的说法在 web/pins.js（页面的字体子集扫那里）。
 
-import type { PluginReactionLine } from "cirra-plugin-kit/api";
+import type { PluginReactionLine } from "cirra-plugins-kit/api";
 import { PINS, PIN_GATES as PIN_GATES_ALL } from "../web/pins.js";
 import type { BoardGame } from "./bond.js";
 import { CONFIGS, KINDS, PROBE, type KindState, type LevelData, type LevelKind } from "./level.js";

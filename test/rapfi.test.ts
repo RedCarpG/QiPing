@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { CirraHost, PluginGameStart } from "cirra-plugin-kit/api";
+import type { CirraHost, PluginGameStart } from "cirra-plugins-kit/api";
 import { activate } from "../src/index.js";
 import type { ChildLike, SpawnFn, Timers } from "../src/pikafish.js";
 import { GM_SCALE, GM_SIZE, GM_WON, boardLines, collectPvs, fromXY, isMoveLine, movesOk, parseAbout, parseEval, rawOfPvs, ruleOf, scoreOf, toXY } from "../src/gomocup.js";

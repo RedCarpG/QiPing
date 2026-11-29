@@ -5,7 +5,7 @@
 // 不是每次都引：白天无缘无故引一句会很突兀，所以晴天、阴天的白天不给，句子要贴得上眼前。
 // 游历：每层的地名从同一份诗句里摘（web/poems.js 的 placeNames），这一层的那句写进 runFacts（src/journey.ts）。
 
-import type { PluginReactionLine } from "cirra-plugin-kit/api";
+import type { PluginReactionLine } from "cirra-plugins-kit/api";
 import { POEM_CHANCE, POEM_DAY_MAX, POEM_STYLE, nowWords, pickPoem, poemFact, poemsFor, quoted, rememberPoem, seasonOfMonth, timeOfHour, type Poem } from "../web/poems.js";
 
 export interface PoemOpening {

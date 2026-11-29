@@ -4,7 +4,7 @@
 // 数据：棋谱本在 album.json + album/；邀约的状态在 bond.json（旧文件读得进来，没有的补默认）。
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import type { PluginReactionLine, PluginStatus, PluginTalkRequest } from "cirra-plugin-kit/api";
+import type { PluginReactionLine, PluginStatus, PluginTalkRequest } from "cirra-plugins-kit/api";
 import type { Access } from "./access.js";
 import { ALBUM, AlbumStore, albumList, albumMarkdown, albumReasons, cleanInscription, exportFiles, keyTurn, pageView, recordReasons, templateInscription, type AlbumFacts, type AlbumReason } from "./album.js";
 import { GAME_NAME, MILESTONES, STAGES, addInvite, nextUnlock, type BoardGame, type BondLevel, type BondStore, type GameOutcome } from "./bond.js";

@@ -5,8 +5,8 @@
 //   · pet.react：不出桌面气泡，回「说了 say 那句」（侧边栏照常显示）
 //   · 天气、城市 null；状态当「在、不忙」；problems 打到控制台、交给 onProblem（页面上出一行小提示）；log → console
 //   · 没有的：deeds（deeds.ts 认「没有 cirra.deeds」）、memory、chatLog、invite、nextLeg……碰到了抛「单独运行时没有」
-import type { CirraHost, PluginGameStart, PluginReaction, PluginSaid, PluginStatus } from "cirra-plugin-kit/api";
-import { PLUGIN_API } from "cirra-plugin-kit/api";
+import type { CirraHost, PluginGameStart, PluginReaction, PluginSaid, PluginStatus } from "cirra-plugins-kit/api";
+import { PLUGIN_API } from "cirra-plugins-kit/api";
 
 export const PLUGIN_ID = "board-games";
 export const WINDOW_ID = "board";

@@ -5,7 +5,7 @@ import { tmpDir } from "./tmp-dir.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PluginStatus } from "cirra-plugin-kit/api";
+import type { PluginStatus } from "cirra-plugins-kit/api";
 import { ALBUM, AlbumStore, albumMarkdown, albumReasons, cleanInscription, exportFiles, graceRun, keyTurn, pageView, recordReasons, templateInscription, type AlbumFacts } from "../src/album.js";
 import { BondStore, emptyBond } from "../src/bond.js";
 import { bondQ3, inviteReasons, roundExtras, roundSummary } from "../src/bond-q3.js";

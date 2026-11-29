@@ -2,8 +2,8 @@
 // 一张表：结果 → 表情 emotion + 时刻 moment。终局那句台词（she-won、you-won…）、ending、回到桌面那句（after-*）都照这张表带。
 // 主线比 1.32 旧（cirra.api < 1.32）时，talk-host.ts 的 react 用 momentFor 退回 greet / dizzy / annoyed（旧主线收到不认识的 moment 会整个拒掉）。
 
-import type { PluginEmotion, PluginMoment } from "cirra-plugin-kit/api";
-import { apiFits } from "cirra-plugin-kit/api";
+import type { PluginEmotion, PluginMoment } from "cirra-plugins-kit/api";
+import { apiFits } from "cirra-plugins-kit/api";
 
 /**
  * 一局怎么完的（表的行）：

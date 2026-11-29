@@ -3,7 +3,7 @@
 // web/mimic.js（学你的特征和挑法）、src/openings-name.ts（哪一路、模板名、验名字）、src/wager.ts（赌注）、src/bond.ts（解锁）。
 // 数据都在 bond.json（棋缘那份），旧文件读得进来（没有的补默认）。
 
-import type { PluginReactionLine } from "cirra-plugin-kit/api";
+import type { PluginReactionLine } from "cirra-plugins-kit/api";
 import { RATE, describe, profileOf, type Profile } from "../web/mimic.js";
 import type { Access } from "./access.js";
 import { GAME_NAME, STAGES, addWager, markUnlock, nextUnlock, type BoardGame, type BondStore } from "./bond.js";

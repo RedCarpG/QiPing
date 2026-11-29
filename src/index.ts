@@ -15,7 +15,7 @@ import { basename } from "node:path";
 import { asideIfBad, writeJsonAtomic } from "./json-file.js";
 import { cpus } from "node:os";
 import { dirname as pathDirname, join as pathJoin } from "node:path";
-import type { CirraHost, CirraPlugin, PluginGameStart, PluginReactionLine } from "cirra-plugin-kit/api";
+import type { CirraHost, CirraPlugin, PluginGameStart, PluginReactionLine } from "cirra-plugins-kit/api";
 import { handOut, type HandedOut, type SaveAs } from "./hand-out.js";
 import { reportAlbum, reportDeed, reportSettled, stageWatcher, type DeedHost } from "./deeds.js";
 import { DEBUG_OFF, accessOf, accessView, cleanDebug, type DebugPrefs, cleanSeenNew, seedSeenNew } from "./access.js";

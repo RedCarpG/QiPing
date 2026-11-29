@@ -22,7 +22,7 @@ npm run standalone:serve   # 打开 http://127.0.0.1:8730/
 - 不接模型时她只说写死的台词。
 - 象棋只用自带引擎（浏览器起不了别的程序）。
 
-> 现在 `npm install` 还装不上：编译和测试要用的工具包 `cirra-plugin-kit` 还没公开。
+> 现在 `npm install` 还装不上：编译和测试要用的工具包 `cirra-plugins-kit` 还没公开。
 
 桌面版（Tauri 2）在 `standalone/tauri/`：`npm run standalone:tauri:build`，要装 Rust 工具链。
 

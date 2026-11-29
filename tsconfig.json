@@ -1,5 +1,5 @@
 {
-  "extends": "cirra-plugin-kit/tsconfig.json",
+  "extends": "cirra-plugins-kit/tsconfig.json",
   "include": [
     "src/**/*.ts",
     "test/**/*.ts",

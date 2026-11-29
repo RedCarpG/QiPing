@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { PLUGIN_MOMENTS } from "cirra-plugin-kit/api";
+import { PLUGIN_MOMENTS } from "cirra-plugins-kit/api";
 import { COMEBACK, KEY, deskLine, emptyAftermath, parseAftermath, type LastGame } from "../src/aftermath.js";
 import { CLOSE, FINALE, FINALES, MIN_TURN, NEW_MOMENTS, STUNNED_LOW, endLine, finaleOf, hasNewMoments, momentFor, range } from "../src/finale.js";
 import { LINES } from "../src/lines.js";
 import { talkHost } from "../src/talk-host.js";
-import type { CirraHost, PluginReaction } from "cirra-plugin-kit/api";
+import type { CirraHost, PluginReaction } from "cirra-plugins-kit/api";
 
 /** 前 4 手是 0，后面照给的（主人看）。 */
 const scores = (...tail: number[]) => [0, 0, 0, 0, ...tail];
