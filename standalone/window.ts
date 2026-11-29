@@ -164,7 +164,7 @@ export function desktopWindow(win: TauriWin, bridge: Pick<Bridge, "beforeClose">
   });
 
   // 后台（插件那一半 + 内存文件系统 + IndexedDB）：和这个文件放在一起
-  const here = document.currentScript?.src ?? `${location.origin}/_/window.js`;
+  const here = document.currentScript?.src ?? new URL("_/window.js", location.href).href;
   const loadBackend = () =>
     import(/* @vite-ignore */ new URL("backend.js", here).href).catch((e: unknown) => {
       console.error("[棋枰] 后台载不进来", e);

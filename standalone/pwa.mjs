@@ -97,7 +97,9 @@ export function addPwa(out, version) {
   const html = readFileSync(indexFile, "utf8");
   if (!html.includes("</head>")) throw new Error("index.html 里找不到 </head>，加不了 manifest");
   const head = `    <!-- 单独运行版（standalone/pwa.mjs 加的）：能安装、离线能开 -->\n    <link rel="manifest" href="manifest.webmanifest" />\n    <meta name="theme-color" content="${PAPER}" />\n    <link rel="icon" href="icon.svg" type="image/svg+xml" />\n  </head>`;
-  writeFileSync(indexFile, html.replace("</head>", head));
+  // web/index.html 引的是 Cirra 给的 /_/window.js（站点根）；单独运行版改成相对的，放在子路径下（GitHub Pages 的 /QiPing/）也能开
+  if (!html.includes('src="/_/window.js"')) throw new Error("index.html 里找不到 /_/window.js");
+  writeFileSync(indexFile, html.replace('src="/_/window.js"', 'src="_/window.js"').replace("</head>", head));
 
   const files = listFiles(out).filter((f) => !SKIP(f));
   const hash = createHash("sha256");

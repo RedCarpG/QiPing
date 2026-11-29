@@ -13,7 +13,7 @@ function fakeOut() {
   const out = tmpDir("qiping-pwa-");
   mkdirSync(join(out, "_"));
   mkdirSync(join(out, "fonts"));
-  writeFileSync(join(out, "index.html"), "<!doctype html><html><head><title>棋枰</title></head><body></body></html>");
+  writeFileSync(join(out, "index.html"), '<!doctype html><html><head><title>棋枰</title><script src="/_/window.js"></script></head><body></body></html>');
   writeFileSync(join(out, "main.js"), "console.log(1)");
   writeFileSync(join(out, "icon.svg"), "<svg/>");
   writeFileSync(join(out, "fonts", "a.woff2"), "x");
@@ -108,6 +108,9 @@ describe("单独运行版的 PWA", () => {
     expect(html).toContain('<link rel="manifest" href="manifest.webmanifest" />');
     expect(html).toContain(`<meta name="theme-color" content="${PAPER}" />`);
     expect(html.indexOf("manifest")).toBeLessThan(html.indexOf("</head>"));
+    // window.js 改成相对路径：放在子路径下（GitHub Pages 的 /QiPing/）也能开
+    expect(html).toContain('<script src="_/window.js"></script>');
+    expect(html).not.toContain('src="/_/window.js"');
     const sw = readFileSync(join(out, "sw.js"), "utf8");
     const files = JSON.parse(/const FILES = (.*);/.exec(sw)![1]);
     expect([...files].sort()).toEqual(["./", "_/backend.js", "_/icon-192.png", "_/icon-512.png", "fonts/a.woff2", "icon.svg", "main.js", "manifest.webmanifest"]);

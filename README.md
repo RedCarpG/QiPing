@@ -1,6 +1,6 @@
 # 棋枰 QiPing
 
-**和她下五子棋、围棋、象棋。**
+**和她下五子棋、围棋、象棋。** 在浏览器里直接玩：**[redcarpg.github.io/QiPing](https://redcarpg.github.io/QiPing/)**
 
 她是桌宠 Cirra 里的角色。棋枰是 Cirra 的一个小游戏插件：在桌面上开一个小窗，她陪你下棋、复盘、讲棋。不接 Cirra 也能玩：网页版在浏览器里就能下，也能装成桌面程序。
 
@@ -41,7 +41,7 @@
 
 ### 网页版
 
-要 Node 22 以上。
+在线版：[redcarpg.github.io/QiPing](https://redcarpg.github.io/QiPing/)（每次同步自动更新）。自己在本机跑要 Node 22 以上：
 
 ```sh
 npm install
