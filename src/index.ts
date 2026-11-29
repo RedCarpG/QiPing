@@ -1557,6 +1557,11 @@ export function activate(
     saveFile?: (name: string, text: string) => void;
     /** 同上，桌面版：弹「另存为」写到你选的地方（给了就不用 saveFile；exports/ 照旧写，docs/standalone.md §19、src/hand-out.ts）。 */
     saveAs?: SaveAs;
+    /**
+     * 能不能开调试模式（默认能）。给 false（单独运行、地址没带 ?debug，docs/standalone.md §21）：设置里不出调试开关，
+     * 存档里开着的也当关着，页面发来的调试设置不认。
+     */
+    debug?: boolean;
     /** 导入以后马上重开（单独运行：重开页面）；不给就等下次插件起来（Cirra 里重开一次）。 */
     reload?: () => void;
     /** 写进导出的包里（只是看的）。 */
@@ -1603,6 +1608,8 @@ export function activate(
   const writeStyleFile = oldFile("style", styleFile, "棋风笔记");
   let stats = loadStats(file);
   let prefs = loadPrefs(prefsFile);
+  const debuggable = opts.debug !== false;
+  if (!debuggable) prefs.debug = { ...DEBUG_OFF };
   let style: StyleData = loadStyle(styleFile);
   const records = new Records(cirra.data.path("records"), { rng, now, onError: (e) => cirra.log.warn("对局记录没写上", e) });
   // 封盘（docs/board-games-ui.md U2）：seals.json 存页面摆回来用的样子、记录 id、开局那一条；parked 是这次 Cirra 开着时插件这边放下的那一局（Live 原样）
@@ -1815,7 +1822,7 @@ export function activate(
   const sendStats = () => post({ type: "stats", stats });
   /** 「她和你」页：一句话、她记下的事、最近解锁的（不写数）。 */
   /** 能不能用某样（src/access.ts）：页面照这个开关花样、游历入口，挂「调试」印；页面不自己算。 */
-  const sendAccess = () => post({ type: "access", access: accessView(access(), prefs.debug) });
+  const sendAccess = () => post({ type: "access", access: accessView(access(), prefs.debug, debuggable) });
   /** 调试页「升品 / 降品」临时指定的品（只在内存里；关掉调试就清）。 */
   let debugPin: Partial<Record<BoardGame, number>> = {};
   const sendBond = () => {
@@ -5105,6 +5112,7 @@ export function activate(
       case "prefs": {
         const was = prefs.debug;
         prefs = { ...prefs, ...m.prefs };
+        if (!debuggable) prefs.debug = { ...DEBUG_OFF };
         savePrefs();
         if (was.on !== prefs.debug.on || was.as !== prefs.debug.as) debugChanged(was.on);
         q2.prefsChanged();

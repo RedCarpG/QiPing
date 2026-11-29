@@ -1883,6 +1883,7 @@ function renderSheet() {
   sheet.querySelector(".sheet-go").hidden = ask;
   $("sheet-more").hidden = ask;
   sheet.toggleAttribute("data-ask", ask);
+  renderNoModel();
   // 别的棋还封着一盘：笺上一行「五子棋那一局还封着 · 回去」
   const others = ["gomoku", "go", "xiangqi"].filter((k) => k !== kind && sealed[k]);
   const box = $("sheet-sealed");
@@ -4501,6 +4502,22 @@ function setNote(id, text) {
   if (inner !== el) measureFolds(el.parentElement ?? el);
 }
 
+/**
+ * 新局笺上一块醒目的说明：没有模型（单独运行）时她不会用模型说话、不能和她聊天；起不了程序（网页版）时对手只用自带的算法。
+ * 两样都有（Cirra 里）时不出。docs/standalone.md §21。
+ */
+function renderNoModel() {
+  const box = $("sheet-nomodel");
+  const talk = noModel();
+  const progs = !engine.programs && !rapfi.programs;
+  box.hidden = !talk && !progs;
+  if (box.hidden) return;
+  const parts = [];
+  if (talk) parts.push("没有接模型：她只说写好的台词，不能聊天");
+  if (progs) parts.push("对手用自带的算法，接不了 Pikafish、Rapfi");
+  $("sheet-nomodel-text").textContent = `${parts.join("；")}。`;
+}
+
 /** 她能不能用模型说话、去哪开（设置「今天」那一段；对局页叫不了时「她现在只说台词」的悬停也是这一句）。 */
 function modelNote() {
   return !modelAvailable
@@ -5513,6 +5530,8 @@ function renderDebug() {
   const a = Q2.access;
   const on = !!a.debug;
   $("debug-mark").hidden = !on;
+  // 单独运行、地址没带 ?debug：设置里没有调试开关（插件推来的 debuggable，docs/standalone.md §21）
+  $("debug-set").hidden = a.debuggable === false;
   $("debug-on").checked = on;
   const as = a.as ?? null;
   for (const b of document.querySelectorAll("[data-debugas]")) setRadio(b, b.dataset.debugas === (as === null ? "real" : String(as)));

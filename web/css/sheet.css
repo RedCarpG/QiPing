@@ -109,7 +109,8 @@
   font: 400 0.95rem/1.25 var(--font-scene);
   color: var(--vermilion);
   background: var(--bg-solid, #f3ecdc);
-  border: 1px solid var(--vermilion);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
   border-radius: 0.15rem;
   transform: rotate(-6deg);
 }
@@ -651,6 +652,24 @@
 .intro-modes dd {
   margin: 0;
   color: var(--muted);
+}
+/* 新局笺上：没有模型、起不了程序（单独运行）时醒目的一块说明 */
+.sheet-nomodel {
+  flex: none;
+  margin: -0.2rem 0 0;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  border-left-width: 0.35rem;
+  border-radius: 0.3rem;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  color: var(--text);
+}
+.sheet-nomodel b {
+  margin-right: 0.6rem;
+  color: var(--accent);
+  font-weight: 600;
 }
 /* 新局笺上：别的棋还封着一盘 */
 .sheet-sealed {

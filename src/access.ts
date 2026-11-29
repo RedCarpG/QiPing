@@ -79,11 +79,14 @@ export function accessOf(d: Pick<BondData, "stage" | "unlocked">, dbg: DebugPref
   };
 }
 
-/** 推给页面的那一份：页面照 can 开关玩法、花样、游历入口，照 debug 挂「调试」印。 */
-export function accessView(a: Access, dbg: DebugPrefs = DEBUG_OFF) {
+/**
+ * 推给页面的那一份：页面照 can 开关玩法、花样、游历入口，照 debug 挂「调试」印。
+ * debuggable 为假（单独运行、地址没带 ?debug）：设置里不出调试开关。
+ */
+export function accessView(a: Access, dbg: DebugPrefs = DEBUG_OFF, debuggable = true) {
   const can: Record<string, boolean> = {};
   for (const f of FEATURES) can[f] = a.can(f);
-  return { debug: a.debug, hidden: a.hidden, as: a.debug ? dbg.as : null, stage: a.stage, real: a.real, stageName: STAGES[a.stage]?.name ?? "", can };
+  return { debug: a.debug, debuggable, hidden: a.hidden, as: a.debug ? dbg.as : null, stage: a.stage, real: a.real, stageName: STAGES[a.stage]?.name ?? "", can };
 }
 
 /** 调试设置从 prefs.json / 页面来的：认不出的当关着。 */

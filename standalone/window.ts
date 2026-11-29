@@ -10,6 +10,7 @@
 //   · 存档读不出来、存不了：页面底下出一行小提示（problems）
 //   · 同一个浏览器只让一个标签页接后台（Web Locks，锁名 qiping-standalone）：第二页盖一层纸「已经在另一个标签页里开着」，
 //     先不载后台；那一页关了（锁放了）这里自己接上，从 IndexedDB 重新读（以前两页各存各的，后存的盖掉先存的，§12.4）
+//   · 界面上不出现「她」，换成「对手」（wording.ts，docs/standalone.md §22）
 //   · 注册离线缓存 sw.js（PWA，standalone/pwa.mjs 生成；docs/standalone.md §17）
 // 页面代码（web/）不知道自己在哪跑：这里只用 DOM 上公开的东西（菜单里的「新局」按钮）。
 
@@ -18,6 +19,8 @@ declare const window: any;
 declare const document: any;
 declare const location: any;
 declare const navigator: any;
+
+import { installOpponentWording } from "./wording.js";
 
 type Fn<T = void> = (a: T) => void;
 
@@ -88,6 +91,9 @@ export function desktopWindow(win: TauriWin, bridge: Pick<Bridge, "beforeClose">
   const theme = () => document.documentElement.setAttribute("data-theme", mq?.matches ? "dark" : "light");
   theme();
   mq?.addEventListener?.("change", theme);
+
+  // ── 她 → 对手（页面上显示的字） ──
+  installOpponentWording(document, window.MutationObserver);
 
   // ── 小提示：一行字贴在页面底下，点一下收起 ──
   let note: any = null;

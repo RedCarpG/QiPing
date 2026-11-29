@@ -20,6 +20,7 @@ declare const localStorage: any;
 declare const sessionStorage: any;
 declare const indexedDB: any;
 declare const navigator: any;
+declare const NodeFilter: any;
 type Page = {
   goto(u: string): Promise<unknown>;
   reload(): Promise<unknown>;
@@ -121,6 +122,33 @@ describe.skipIf(!pw)("单独运行的网页版（standalone-dist/，存档在 In
     await movesReach(page, 4);
     await page.clock.runFor(1000);
   }
+
+  it("界面上不出现「她」：开页面、下两手，字和悬停、读屏的属性里都是「对手」；新局笺上说一声网页版没有模型；设置里没有调试开关", { timeout: 120_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    seedPrefs(page);
+    await pauseClock(page, new Date("2026-11-26T12:00:00+08:00"));
+    await page.goto(base);
+    await ready(page);
+    const leftover = () =>
+      page.evaluate(() => {
+        const out: string[] = [];
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue?.includes("她")) out.push(n.nodeValue);
+        for (const e of document.body.querySelectorAll("*"))
+          for (const a of ["title", "aria-label", "aria-description", "placeholder", "alt"]) if (e.getAttribute(a)?.includes("她")) out.push(`${a}=${e.getAttribute(a)}`);
+        return out;
+      });
+    expect(await leftover()).toEqual([]);
+    const note = await page.evaluate(() => ({ hidden: document.getElementById("sheet-nomodel")!.hidden, text: document.getElementById("sheet-nomodel")!.textContent }));
+    expect(note.hidden).toBe(false);
+    expect(note.text).toContain("没有接模型");
+    expect(note.text).toContain("对手只说写好的台词");
+    await twoMoves(page);
+    expect(await leftover()).toEqual([]);
+    expect(await page.evaluate(() => document.getElementById("debug-set")!.hidden)).toBe(true);
+    await page.close();
+  });
 
   it("开一盘五子棋：她说台词、你下她也下；重开页面那一盘还在，对局记录在 IndexedDB 里", { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });

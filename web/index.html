@@ -157,6 +157,8 @@
             </div>
             <!-- 别的棋还封着一盘：「五子棋那一局还封着（第 8 手）· 回去」 -->
             <p id="sheet-sealed" class="sheet-sealed" hidden></p>
+            <!-- 没有模型、起不了程序（单独运行）：醒目说一声（main.js 的 renderNoModel，docs/standalone.md §21） -->
+            <p id="sheet-nomodel" class="sheet-nomodel" role="note" hidden><b>网页版</b><span id="sheet-nomodel-text"></span></p>
             <!-- 中间这一块内容多时自己滚，笺头、底下「开始」那一行不跟着滚 -->
             <div id="sheet-body" class="sheet-body">
               <!-- 第一次下围棋、象棋：她问「会下吗」，答案就在笺上（以前在侧边栏，笺上同时有「开始」，回车就跳过了）；答之前玩法、难度、开始都不露 -->

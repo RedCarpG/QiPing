@@ -48,7 +48,7 @@ function endLineOf(f: { calls: Call[] }) {
   return f.calls.filter((c) => c.req.kind === "ending").at(-1)?.req.fallback as { kind: string; values?: Record<string, string | number> } | undefined;
 }
 
-function fake({ talk = true, files = {}, now, api = "1.32", deeds: withDeeds = false, deedProxy = false, dir: reuse, weatherOk = true, saveFile, saveAs }: { talk?: boolean; files?: Record<string, string>; now?: () => number; api?: string; deeds?: boolean; deedProxy?: boolean; dir?: string; weatherOk?: boolean; saveFile?: (name: string, text: string) => void; saveAs?: SaveAs } = {}) {
+function fake({ talk = true, files = {}, now, api = "1.32", deeds: withDeeds = false, deedProxy = false, dir: reuse, weatherOk = true, saveFile, saveAs, debug }: { debug?: boolean; talk?: boolean; files?: Record<string, string>; now?: () => number; api?: string; deeds?: boolean; deedProxy?: boolean; dir?: string; weatherOk?: boolean; saveFile?: (name: string, text: string) => void; saveAs?: SaveAs } = {}) {
   // dir：接着用上一个的数据文件夹（Cirra 重开）
   const dir = reuse ?? tmpDir("board-games-");
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
@@ -140,7 +140,7 @@ function fake({ talk = true, files = {}, now, api = "1.32", deeds: withDeeds = f
     // 插件不碰长期记忆：碰了就记下来（测试查它一直是空的）
     memory: new Proxy({}, { get: (_t, k) => (...a: unknown[]) => void memTouched.push([String(k), ...a]) }),
   } as unknown as CirraHost;
-  activate(host, { rng: () => 0, ...(now ? { now } : {}), ...(saveFile ? { saveFile } : {}), ...(saveAs ? { saveAs } : {}) });
+  activate(host, { rng: () => 0, ...(now ? { now } : {}), ...(saveFile ? { saveFile } : {}), ...(saveAs ? { saveAs } : {}), ...(debug !== undefined ? { debug } : {}) });
   const page = (m: unknown) => onMsg(m);
   return {
     dir,
@@ -3599,10 +3599,19 @@ describe("调试模式（docs/board-games/debug-mode.md「调试模式」）", (
     return () => (t += 1000);
   };
 
+  it("不让开（单独运行、地址没带 ?debug）：页面拿到 debuggable: false；存档里开着的当关着，页面发来的打开不认", () => {
+    const f = fake({ debug: false, files: { "prefs.json": JSON.stringify({ debug: { on: true, as: 3 } }) } });
+    f.page({ type: "ready" });
+    expect(lastAccess(f)).toMatchObject({ debug: false, debuggable: false, as: null, stage: 0 });
+    f.page({ type: "prefs", prefs: { debug: { on: true, as: 2 } } });
+    expect(lastAccess(f)).toMatchObject({ debug: false, debuggable: false, stage: 0 });
+    expect(JSON.parse(readFileSync(join(f.dir, "prefs.json"), "utf8")).debug).toEqual({ on: false, as: null });
+  });
+
   it("打开：页面拿到的 access 都能用、照「当作」那一段；开局她照那一段说；下完不涨棋缘、不动水平分、不报事迹、不提议收进棋谱本，记录标「调试」", () => {
     const f = fake({ deedProxy: true, now: ticking() });
     f.page({ type: "ready" });
-    expect(lastAccess(f)).toMatchObject({ debug: false, stage: 0, can: { mirror: false, journey: false, invite: false } });
+    expect(lastAccess(f)).toMatchObject({ debug: false, debuggable: true, stage: 0, can: { mirror: false, journey: false, invite: false } });
     const levelBefore = fileText(f, "level.json");
     f.page({ type: "prefs", prefs: { debug: { on: true, as: 3 } } });
     const a = lastAccess(f);

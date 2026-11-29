@@ -9,7 +9,7 @@ export const Q2 = {
    * 能不能用某样（插件 src/access.ts 的 accessView，{ type: "access" } 推来）：页面不自己算棋缘。
    * debug：调试模式开着（上沿挂「调试」印）；can：每一样能不能用（她提过的玩法、游历入口……）。
    */
-  access: { debug: false, as: null, stage: 0, real: 0, stageName: "", can: {} },
+  access: { debug: false, debuggable: true, as: null, stage: 0, real: 0, stageName: "", can: {} },
   /** 每种棋：{ profile, rate }。 */
   mimic: {},
   /** 插件的 wagerView（src/bond-play.ts）。 */

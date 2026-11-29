@@ -18,6 +18,7 @@ import { fakeTalk } from "./fake-talk.js";
 import { createStandalone } from "./host.js";
 import { idbStore, isTauri, localJournal, replayJournal, Saver, tauriSaveAs, tauriStore } from "./persist.js";
 import { vfs } from "./shims/fs.js";
+import { opponentFile } from "./wording.js";
 import type { Bridge } from "./window.js";
 
 const bridge: Bridge = window.__qipingStandalone;
@@ -47,23 +48,27 @@ bridge.flush = () => saver.flush();
 const journal = localJournal();
 if (replayJournal(vfs, journal)) void saver.flush().then(() => saver.ok && journal.clear());
 
+const params = new URLSearchParams(location.search);
 const sa = createStandalone({
   version: manifest.version,
   toPage: (m) => bridge.deliver(m),
   mkdir: (p) => void vfs.mkdirSync(p, { recursive: true }),
   onProblem: (key, text, hint) => bridge.problem(key, text, hint),
   // 地址带 ?demo：假模型（只为演示、测试；她的话开头带「〔拟〕」，docs/standalone.md §20）
-  ...(new URLSearchParams(location.search).has("demo") ? { talk: fakeTalk() } : {}),
+  ...(params.has("demo") ? { talk: fakeTalk() } : {}),
 });
 // 浏览器里起不了别的程序：象棋不接 Pikafish，设置里不出那几项（docs/standalone.md §14）
 // 导出（存档、棋谱、棋谱本，§16、§18）：浏览器里下载那个文件；桌面版弹「另存为」（§19）。exports/ 里照样写一份。
 // 导入：存回去以后重开页面，起来时换上（docs/standalone.md §16）
+// 调试模式只在地址带 ?debug 时有（§21）：公开的网页版、桌面版平常没有调试开关
 activate(sa.host, {
   spawn: null,
+  debug: params.has("debug"),
   version: manifest.version,
-  ...(desktop ? { saveAs: tauriSaveAs() } : {}),
+  // 导出的棋谱文本里也不出现「她」（§22；存档 JSON 不动）
+  ...(desktop ? { saveAs: (() => { const save = tauriSaveAs(); return (files: [string, string][]) => save(files.map(([n, t]) => [n, opponentFile(n, t)])); })() } : {}),
   saveFile: desktop ? undefined : (name, text) => {
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const url = URL.createObjectURL(new Blob([opponentFile(name, text)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
     a.download = name;
