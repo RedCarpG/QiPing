@@ -1,0 +1,161 @@
+/* 方向 B「宣纸水墨」：一张宣纸，墨线的棋盘，远处淡淡几笔水墨山，角上一团晕开的淡墨；子是墨石和白瓷；
+   赢了一笔浓墨穿过五颗子，盖一方朱印。深色是「夜墨」：同一张纸在灯下的样子，墨线变成淡的骨白。
+   主题文件：浅色在 :root，深色在 [data-theme="dark"]；要给的变量见 plugins/board-games/web/theme.css 开头。 */
+
+:root {
+  /* 光照层（web/feel-lighting.js；docs/board-games-lighting.md §5 第 5、7 条）：
+     桌子（浅色老榆木、深色老红木，纹比样片深一档）；盘的底板（浅色木棋墩、深色纸面盘裱在薄板上）、底板多厚（像素，按 400 宽的盘） */
+  --lit-table: #c9ad84;
+  --lit-table-grain: rgb(104 72 40);
+  --lit-table-alpha: 0.196;
+  --lit-slab: #d9b57b;
+  --lit-slab-grain: rgb(130 86 40);
+  --lit-slab-kind: wood;
+  --lit-slab-h: 14;
+  color-scheme: light;
+  /* 字和控件 */
+  --text: #231c16;
+  --muted: rgb(35 28 22 / 0.62);
+  --hair: rgb(35 28 22 / 0.14);
+  --accent: #2b241e; /* 墨：题头、选中、主按钮 */
+  --accent-soft: rgb(43 36 30 / 0.07);
+  --edge: rgb(43 36 30 / 0.28);
+  --vermilion: #b8371f; /* 朱：只给印章 */
+  --good: #2f6f62; /* 石青：复盘里的好棋 */
+  --ink-brown: #3e3024; /* 她说的那句：焦墨 */
+  /* 底和氛围 */
+  --bg-grad: linear-gradient(180deg, #f6f0e3, #f0e8d7 60%, #e9e0cc);
+  --glows: radial-gradient(ellipse 120% 85% at 50% 42%, transparent 55%, rgb(110 88 58 / 0.16));
+  --card-radius: 4px;
+  --stars-opacity: 0;
+  --mist-opacity: 0.12;
+  --mist-filter: invert(0.75) grayscale(1);
+  --mist-blend: multiply;
+  --paper-opacity: 0.2;
+  --paper-blend: multiply;
+  /* 左下、右上两团晕开的墨（远山在 .ink 那一层，web/ink.js 画） */
+  --wash:
+    radial-gradient(ellipse 50% 30% at 0% 100%, rgb(40 32 24 / 0.16), transparent 70%),
+    radial-gradient(ellipse 34% 18% at 100% 0%, rgb(40 32 24 / 0.1), transparent 70%);
+  --veil: transparent;
+  /* 水墨（web/ink.js）：三层远山、山脚化进雾里、两团晕染；不挡棋盘（都在下面三成，盘底下还垫着 --plate） */
+  --ink-hill: #2a221a;
+  --ink-opacity: 0.26;
+  /* 盘面上那一层淡墨（纸上，棋盘线和子底下） */
+  --plate-ink: 0.13;
+  --ink-moon: 0;
+  /* 新局笺的纸（三种棋都一样；围棋的盘是木色，笺还是纸） */
+  --sheet-bg: rgb(251 248 240 / 0.9);
+  --plate: rgb(255 252 244 / 0.55);
+  /* 侧边栏、小笺、游历的格和卡的底：纸色。和 --plate（棋盘底下那块）分开：围棋的 --plate 是木色，只给棋盘，侧边栏不跟着发黄 */
+  --panel: rgb(255 252 244 / 0.55);
+  --plate-filter: blur(6px);
+  --paused-bg: rgb(245 239 226 / 0.8);
+  --seal-bg: rgb(184 55 31 / 0.06);
+  --seal-glow: none;
+  /* 棋盘（canvas 读） */
+  --grid: rgb(35 26 18 / 0.55);
+  --frame: rgb(30 22 14 / 0.9);
+  --frame-glow: transparent;
+  --star: rgb(30 22 14 / 0.85);
+  --stone-black: #14110e;
+  --stone-black-hi: #66605a;
+  --stone-black-rim: rgb(0 0 0 / 0);
+  --stone-white: #e6e1d6;
+  --stone-white-hi: #ffffff;
+  --stone-white-rim: rgb(70 58 44 / 0.5);
+  --stone-shadow: rgb(60 45 30 / 0.35);
+  /* 子抬起来时左上那圈亮边（web/feel-light.js；浅色不要） */
+  --lift-rim: transparent;
+  /* 材质（web/feel-material.js）：盘面的纹（paper 纸纤维 / wood 木纹 / none）、它的浓淡和颜色、左上那道很宽很淡的光；
+     黑子边上的墨晕（0 不洇）；子的柔光强弱（0 是以前的样子）、白子边上的暖、黑子深处的反光 */
+  --mat-surface: paper;
+  --mat-fiber: 0.17;
+  --mat-fiber-ink: rgb(70 54 36);
+  --mat-sheen: rgb(255 238 205 / 0.16);
+  --mat-bleed: 0.46;
+  --mat-bleed-ink: rgb(30 22 14);
+  --mat-gloss: 1;
+  --mat-warm: rgb(205 172 120 / 0.42);
+  --mat-deep: rgb(120 112 100 / 0.5);
+  --mark: #c23b22;
+  --win: #1d1610; /* 一笔浓墨 */
+  --win-under: rgb(255 251 240 / 0.92); /* 墨下面垫一道纸色，压在黑子上也看得见 */
+  --end-wash: rgb(40 32 24 / 0.2); /* 终局大字时棋盘四边压的那层淡墨 */
+  --seal-ink: #fbf4e4; /* 白文朱印上的字（纸色） */
+  --win-glow: transparent;
+  --cursor: #1f4f86;
+  --cursor-glow: rgb(31 79 134 / 0.18);
+  /* 推荐点、复盘里该下的、启蒙标的点（石青，和「好棋」一个色；光标还是蓝） */
+  --hint: #2f6f62;
+  --hint-glow: rgb(47 111 98 / 0.14);
+}
+
+:root[data-theme="dark"] {
+  /* 光照层：老红木桌；五子棋、象棋是纸面盘（夜墨，同一张纸），薄板 */
+  --lit-table: #2e1915;
+  --lit-table-grain: rgb(10 3 2);
+  --lit-table-alpha: 0.21;
+  --lit-slab: #2f2a24;
+  --lit-slab-grain: rgb(200 190 170);
+  --lit-slab-kind: paper;
+  --lit-slab-h: 5;
+  color-scheme: dark;
+  --text: #e9e2d2;
+  --muted: rgb(233 226 210 / 0.58);
+  --hair: rgb(233 226 210 / 0.12);
+  --accent: #f0e7d3;
+  --accent-soft: rgb(240 231 211 / 0.08);
+  --edge: rgb(240 231 211 / 0.26);
+  --vermilion: #e0573d;
+  --good: #7fc0ad;
+  --ink-brown: #cdb79a;
+  --bg-grad: linear-gradient(180deg, #1e1a16, #181511 60%, #12100d);
+  --glows: radial-gradient(ellipse 120% 85% at 50% 42%, transparent 50%, rgb(0 0 0 / 0.5));
+  --mist-opacity: 0.1;
+  --mist-filter: none;
+  --mist-blend: screen;
+  --paper-opacity: 0.06;
+  --paper-blend: screen;
+  --wash:
+    radial-gradient(ellipse 45% 26% at 0% 100%, rgb(216 207 189 / 0.05), transparent 70%);
+  /* 夜墨：山是灯下的骨白，淡淡的；右上一轮很淡的月 */
+  --ink-hill: #d8cdb6;
+  --ink-opacity: 0.22;
+  --plate-ink: 0.14;
+  --plate-ink-blend: screen;
+  --ink-moon: 0.3;
+  --sheet-bg: rgb(30 26 22 / 0.9);
+  --plate: rgb(32 28 23 / 0.6);
+  --panel: rgb(32 28 23 / 0.6);
+  --paused-bg: rgb(18 16 13 / 0.72);
+  --seal-bg: rgb(224 87 61 / 0.1);
+  --grid: rgb(233 226 210 / 0.3);
+  --frame: rgb(233 226 210 / 0.72);
+  --star: rgb(233 226 210 / 0.7);
+  --stone-black: #0a0908;
+  --stone-black-hi: #5a544d;
+  --stone-black-rim: rgb(233 226 210 / 0.4); /* 黑子在深色纸上要一圈淡边 */
+  --stone-white: #d8d0bf;
+  --stone-white-hi: #fbf6ea;
+  --stone-white-rim: rgb(255 250 240 / 0.3);
+  --stone-shadow: rgb(0 0 0 / 0.55);
+  --lift-rim: rgb(255 245 225 / 0.35);
+  --mat-fiber: 0.11;
+  --mat-fiber-ink: rgb(233 226 210);
+  --mat-sheen: rgb(255 235 200 / 0.04);
+  --mat-bleed: 0.26;
+  --mat-bleed-ink: rgb(216 205 182);
+  --mat-warm: rgb(160 130 90 / 0.35);
+  --mat-deep: rgb(150 140 125 / 0.5);
+  --mark: #ff6a4d;
+  --win: #f3ead6;
+  --win-under: rgb(0 0 0 / 0.65);
+  --end-wash: rgb(0 0 0 / 0.42);
+  --seal-ink: #1e1a16;
+  --win-glow: rgb(255 245 225 / 0.35);
+  --cursor: #a9c8ff;
+  --cursor-glow: rgb(169 200 255 / 0.18);
+  --hint: #7fc0ad;
+  --hint-glow: rgb(127 192 173 / 0.16);
+}

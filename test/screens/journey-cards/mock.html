@@ -1,0 +1,264 @@
+<!doctype html>
+<!-- 游历规则卡重新设计的静帧示意（docs/board-games/journey-cards-redesign.md §9）。不是产品页面：纸、字、棋盘、子用的是 web/ 的
+     style.css、theme.css、board-view.js、go-board-view.js、ink.js，上面的卡、招、筹是这里手写的。?v=jia | yi | bing 挑哪一张。
+     由 test/screens/shoot-journey-cards.mjs 起的小服务器从仓库根目录给（所以路径都从 /web/ 起）。 -->
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <title>游历 · 规则卡示意</title>
+    <link rel="stylesheet" href="/web/style.css" />
+    <link rel="stylesheet" href="/web/theme.css" />
+    <link rel="stylesheet" href="/web/go-theme.css" />
+    <style>
+      /* 示意层自己的样式：颜色、字都取产品的变量 */
+      #card { display: grid !important; grid-template-columns: minmax(0, 1fr) 27.2rem !important; grid-template-rows: 100%; }
+      .mk-main { grid-column: 1; grid-row: 1; min-height: 0; overflow: hidden; }
+      .mk-side { grid-column: 2; grid-row: 1; min-height: 0; overflow: hidden; }
+      .mk-bar, .mk-h, .mk-tally .sum { font-variant-numeric: lining-nums; }
+      .mk-bar .d, .mk-h .d { font-family: var(--font-num); letter-spacing: 0; }
+      .mk-main { display: flex; flex-direction: column; min-width: 0; padding: 1.2rem 1.6rem 1.4rem; gap: 1rem; }
+      .mk-bar { display: flex; align-items: center; gap: 0.8rem; font: 400 1.6rem/1.4 var(--font-scene); letter-spacing: 0.1em; }
+      .mk-kind { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; border: 1px solid var(--edge); border-radius: 0.3rem; font-size: 1.4rem; color: var(--muted); letter-spacing: 0; }
+      .mk-kind.on { background: var(--accent); color: var(--seal-ink); border-color: var(--accent); }
+      .mk-bar small { font: 1.3rem var(--font-song); color: var(--muted); letter-spacing: 0.04em; margin-left: 0.6rem; }
+      .mk-h { font: 400 1.7rem/1.4 var(--font-scene); letter-spacing: 0.22em; margin: 0.6rem 0.4rem 0; }
+      .mk-cards { display: flex; gap: 1rem; }
+      .mk-card { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 0.4rem; padding: 1rem 1.2rem 1.1rem; border: 1px solid var(--edge); border-radius: 0.6rem; background: var(--panel); font: 1.3rem/1.55 var(--font-song); }
+      .mk-card.sel { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 0.25rem var(--accent-soft), inset 0 0 0 1px var(--accent); }
+      .mk-card .k { font-size: 1.1rem; color: var(--muted); letter-spacing: 0.06em; }
+      .mk-card b { font: 400 1.9rem/1.3 var(--font-scene); letter-spacing: 0.16em; }
+      .mk-card .how { font-size: 1.1rem; color: var(--muted); }
+      .mk-card .up { margin-top: auto; padding-top: 0.5rem; border-top: 1px dashed var(--hair); font-size: 1.1rem; color: var(--muted); }
+      .mk-card .up i { font-style: normal; color: var(--good); }
+      /* 路数的印：白文朱印，一个字 */
+      .mk-seal { position: absolute; top: 0.8rem; right: 0.9rem; display: grid; place-items: center; width: 2.3rem; height: 2.3rem; background: var(--vermilion); color: var(--seal-ink); font: 1.5rem/1 var(--font-brush); border-radius: 0.2rem; opacity: 0.9; }
+      .mk-seal.ink { background: none; color: var(--text); border: 1px solid var(--edge); opacity: 0.75; }
+      .mk-pips { display: inline-flex; gap: 0.3rem; margin-left: 0.5rem; vertical-align: 0.1em; }
+      .mk-pips i { width: 0.65rem; height: 0.65rem; border-radius: 50%; border: 1px solid var(--text); }
+      .mk-pips i.on { background: var(--text); }
+      .mk-combo { margin: 0.2rem 0.2rem 0; padding: 0.8rem 1.1rem; border-left: 0.25rem solid var(--vermilion); background: var(--seal-bg); font: 1.3rem/1.6 var(--font-song); }
+      .mk-combo b { font-weight: 400; color: var(--vermilion); letter-spacing: 0.08em; }
+      .mk-note { margin: 0 0.4rem; font-size: 1.15rem; color: var(--muted); }
+      .mk-chip { align-self: flex-start; padding: 0.3rem 1rem; border: 1px solid var(--edge); border-radius: 0.3rem; font: 1.3rem var(--font-song); background: var(--panel); }
+      .mk-grade { font: 1.05rem var(--font-song); letter-spacing: 0; border: 1px solid var(--edge); border-radius: 0.2rem; padding: 0 0.3rem; vertical-align: 0.25em; color: var(--muted); }
+      .mk-way li b { font-weight: 400; font-family: var(--font-scene); letter-spacing: 0.08em; }
+      /* 侧边栏里 */
+      .mk-side { padding: 1.4rem 1.6rem; display: flex; flex-direction: column; gap: 0.9rem; font: 1.3rem/1.55 var(--font-song); border-left: 1px solid var(--hair); min-width: 0; }
+      .mk-title { font: 400 2rem/1.2 var(--font-scene); letter-spacing: 0.3em; margin: 0; }
+      .mk-tabs { display: flex; gap: 1.8rem; font: 400 1.5rem var(--font-scene); letter-spacing: 0.2em; color: var(--muted); }
+      .mk-tabs .on { color: var(--text); border-bottom: 0.2rem solid var(--text); padding-bottom: 0.2rem; }
+      .mk-food { display: inline-flex; gap: 0.35rem; vertical-align: -0.1em; margin-left: 0.4rem; }
+      .mk-food i { width: 0.95rem; height: 0.95rem; border-radius: 0.2rem; border: 1px solid var(--text); rotate: 45deg; scale: 0.8; }
+      .mk-food i.on { background: var(--text); }
+      .mk-way { margin: 0.2rem 0 0; }
+      .mk-way h4 { margin: 0 0 0.2rem; font-variant-numeric: lining-nums; font: 400 1.35rem var(--font-scene); letter-spacing: 0.14em; display: flex; align-items: center; gap: 0.5rem; }
+      .mk-way h4 .mk-seal { position: static; width: 1.7rem; height: 1.7rem; font-size: 1.15rem; }
+      .mk-way h4 small { font: 1.1rem var(--font-song); color: var(--muted); letter-spacing: 0.02em; }
+      .mk-way ul { list-style: none; margin: 0; padding: 0 0 0 0.7rem; border-left: 0.2rem solid var(--edge); font-size: 1.2rem; }
+      .mk-way li.curse { color: var(--vermilion); }
+      .mk-say { margin-top: 0.4rem; font: 1.9rem/1.5 var(--font-brush); color: var(--ink-brown); }
+      .mk-tag { margin-top: auto; font-size: 1.05rem; color: var(--muted); border-top: 1px solid var(--hair); padding-top: 0.6rem; }
+      /* 一盘里 */
+      .mk-play { flex: none; min-height: 0; display: flex; gap: 1.2rem; align-items: flex-start; }
+      .mk-board { position: relative; flex: none; }
+      .mk-board::before { content: ""; position: absolute; inset: -2%; z-index: -1; background: var(--plate); filter: var(--plate-filter, none); box-shadow: var(--plate-shadow, none); border-radius: var(--plate-radius, 0); }
+      .mk-rail { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.7rem; font: 1.2rem/1.5 var(--font-song); }
+      .mk-rail h5 { margin: 0.2rem 0 0; font: 400 1.25rem var(--font-scene); letter-spacing: 0.16em; color: var(--muted); }
+      .mk-slip { position: relative; padding: 0.45rem 0.8rem 0.5rem; border: 1px solid var(--edge); border-radius: 0.25rem; background: var(--sheet-bg); box-shadow: 0.15rem 0.2rem 0.5rem rgb(60 45 30 / 0.14); }
+      .mk-slip b { font: 400 1.45rem var(--font-scene); letter-spacing: 0.14em; }
+      .mk-slip span { display: block; font-size: 1.08rem; color: var(--muted); }
+      .mk-slip.her { border-style: dashed; }
+      .mk-slip.her em { font-style: normal; color: var(--vermilion); }
+      .mk-slip.lit { border-color: var(--vermilion); }
+      .mk-slip.lit::after { content: attr(data-seal); position: absolute; right: 0.5rem; top: 0.35rem; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; background: var(--vermilion); color: var(--seal-ink); font: 1.15rem/1 var(--font-brush); border-radius: 0.15rem; rotate: -6deg; }
+      .mk-hand { display: flex; gap: 0.8rem; align-items: flex-end; margin-top: 0.2rem; }
+      .mk-hand .mk-slip { flex: 1 1 0; min-width: 0; padding: 0.6rem 0.9rem 0.7rem; }
+      .mk-hand .mk-slip.sel { translate: 0 -0.7rem; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0.2rem 0.5rem 0.9rem rgb(60 45 30 / 0.22); }
+      .mk-hand .t { float: right; font: 1.05rem var(--font-song); color: var(--muted); border: 1px solid var(--edge); border-radius: 50%; width: 1.6rem; height: 1.6rem; display: grid; place-items: center; }
+      .mk-deck { flex: none; width: 6.4rem; text-align: center; font-size: 1.1rem; color: var(--muted); }
+      .mk-deck b { display: block; font: 400 1.5rem var(--font-scene); color: var(--text); letter-spacing: 0.2em; }
+      .mk-mark { position: absolute; border: 0.14rem dashed var(--vermilion); border-radius: 50%; pointer-events: none; }
+      .mk-arrow { position: absolute; height: 0; border-top: 0.14rem dashed var(--vermilion); transform-origin: 0 0; pointer-events: none; }
+      /* 筹的账 */
+      .mk-tally { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; padding: 0.8rem 1rem; border: 1px solid var(--edge); border-radius: 0.3rem; background: var(--sheet-bg); font-size: 1.25rem; }
+      .mk-tally .n { font-family: var(--font-num); text-align: right; }
+      .mk-tally .x { color: var(--vermilion); }
+      .mk-tally hr { grid-column: 1 / -1; width: 100%; border: 0; border-top: 1px solid var(--hair); margin: 0.2rem 0; }
+      .mk-tally .sum { font: 400 1.5rem var(--font-song); letter-spacing: 0.06em; }
+      .mk-bar2 { height: 0.7rem; border: 1px solid var(--edge); border-radius: 0.4rem; overflow: hidden; background: var(--panel); }
+      .mk-bar2 i { display: block; height: 100%; width: 81%; background: var(--text); opacity: 0.8; }
+      .mk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+      .mk-zone { position: absolute; background: rgb(184 55 31 / 0.1); border: 0.12rem dashed var(--vermilion); pointer-events: none; }
+      .mk-zone span { position: absolute; left: 0.35rem; top: 0.15rem; font: 1.1rem var(--font-num); color: var(--vermilion); }
+    </style>
+  </head>
+  <body>
+    <main class="card" id="card" data-layout="wide">
+      <div class="atmo" aria-hidden="true">
+        <div class="stars"></div>
+        <div class="mist"></div>
+        <div class="paper"></div>
+        <div class="wash"></div>
+        <div class="veil"></div>
+        <div class="ink"></div>
+      </div>
+      <section class="mk-main" id="main"></section>
+      <aside class="mk-side" id="aside"></aside>
+    </main>
+    <script type="module">
+      import { inkSvg } from "/web/ink.js";
+      import { createBoardView } from "/web/board-view.js";
+      import { createGoBoardView } from "/web/go-board-view.js";
+
+      const v = new URLSearchParams(location.search).get("v") ?? "jia";
+      document.querySelector(".atmo .ink").innerHTML = inkSvg();
+      const main = document.getElementById("main");
+      const aside = document.getElementById("aside");
+      const head = (kind, line, small) => `<div class="mk-bar">
+        <span class="mk-kind ${kind === "五" ? "on" : ""}">五</span><span class="mk-kind ${kind === "围" ? "on" : ""}">围</span><span class="mk-kind ${kind === "象" ? "on" : ""}">象</span>
+        <span>${line}</span><small>${small}</small></div>`;
+      const sideHead = `<h1 class="mk-title">棋枰</h1><div class="mk-tabs"><span>对局</span><span class="on">游历</span><span>棋缘</span><span>设置</span></div>`;
+      const food = (n) => `<span class="mk-food">${[0, 1, 2].map((k) => `<i class="${k < n ? "on" : ""}"></i>`).join("")}</span>`;
+      const pips = (n) => `<span class="mk-pips"><i class="on"></i><i class="${n > 1 ? "on" : ""}"></i></span>`;
+
+      if (v === "jia") {
+        // 第 2 步（五子棋的路数）开工前的静帧：卡照 journey-cards-redesign.md §11 定了的那张表
+        main.innerHTML = `${head("五", "游历 · 拿一张卡", "过了 3 关 · 11 分钟")}
+          <h3 class="mk-h">过了局 · 拿一张</h3>
+          <div class="mk-cards">
+            <div class="mk-card sel"><span class="mk-seal">石</span><span class="k">次数 · 石阵</span><b>投石 <small class="mk-grade">初</small></b>
+              <span>每关一次：落子之前先放一块石头（哪个空格都行），再照常下这一手。</span>
+              <span class="up">磨过以后：<i>每关两次。</i></span></div>
+            <div class="mk-card"><span class="mk-seal ink">先</span><span class="k">你的规则 · 先声 · 会长</span><b>蓄势 <small class="mk-grade">初</small></b>
+              <span>每过一道题攒一颗子（最多 2 颗）；下一盘开局摆上，摆在哪个星位你挑。</span>
+              <span class="up">磨过以后：<i>守关过了也攒一颗。</i></span></div>
+            <div class="mk-card"><span class="mk-seal ink">禁</span><span class="k">双方规则 · 少见 · 禁手</span><b>她受禁手 <small class="mk-grade">初</small></b>
+              <span>她执黑时三三、四四、长连不能下（连珠规则）。</span>
+              <span class="up">磨过以后：<i>一盘里她执白也受禁手。</i></span></div>
+          </div>
+          <p class="mk-combo">拿「投石」：<b>石阵 2 → 3，成路「石墙」</b>——每盘开局你先摆两块石头（哪个空格都行）。</p>
+          <span class="mk-chip">都不要</span>
+          <p class="mk-note">这三张这一趟已经定了，重来也是这三张；最多带 5 张，现在 4 张。同一路凑齐 3 张成路。←→ 挑 · 回车 拿 · Esc 都不要</p>`;
+        aside.innerHTML = `${sideHead}
+          <div>这一趟 · 关主「捉弄」<br />干粮 ${food(2)} 2 份</div>
+          <div class="mk-way"><h4><span class="mk-seal">石</span>石阵 <small>2 / 3　再一张成路「石墙」</small></h4>
+            <ul><li><b>落石 精</b>　落点你挑：每到第 10、20… 手，你先指一个空格。</li><li class="curse"><b>小盘</b>　诅咒 · 盘变成 13 路</li></ul></div>
+          <div class="mk-way"><h4><span class="mk-seal ink">先</span>先声 <small>1 / 3</small></h4>
+            <ul><li><b>先手 初</b>　开局盘上先多一颗你的子</li></ul></div>
+          <div class="mk-way"><h4>不归路数的</h4><ul><li><b>复盘券</b>　过关后能请她讲这一关的转折点</li></ul></div>
+          <p class="mk-tag">示意图 · 路数的印、凑到几张、成路的那一行 · 还没做</p>`;
+      }
+
+      /** 棋盘：真的画法（web/board-view.js、go-board-view.js），光影关着的样子。 */
+      async function board(kind, px, state) {
+        const wrap = document.createElement("div");
+        wrap.className = "mk-board";
+        const c = document.createElement("canvas");
+        wrap.append(c);
+        const view =
+          kind === "go"
+            ? createGoBoardView(c)
+            : createBoardView(c, { size: 15, stars: [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]], coords: true });
+        view.resize(px);
+        view.draw(state);
+        return { wrap, view, px };
+      }
+
+      if (v === "yi") {
+        document.documentElement.dataset.game = "gomoku";
+        const cells = new Int8Array(225);
+        const at = (x, y) => y * 15 + x;
+        // 黑（你，1）白（她，2）；3 是石头
+        const B = [[7, 7], [8, 8], [9, 9], [10, 9], [6, 8], [7, 5], [5, 7]];
+        const W = [[6, 6], [8, 7], [7, 8], [9, 8], [8, 6], [6, 7], [4, 8]];
+        for (const [x, y] of B) cells[at(x, y)] = 1;
+        for (const [x, y] of W) cells[at(x, y)] = 2;
+        cells[at(10, 7)] = 3;
+        main.innerHTML = `${head("五", '游历 · 第 <span class="d">5</span> 层 · 关主「捉弄」', "第 15 手 · 轮到你 · 30 手内赢")}<div class="mk-play" id="play"></div>
+          <div class="mk-hand">
+            <div class="mk-deck"><b>锦囊</b>还有 5 张<br />用过 3 张</div>
+            <div class="mk-slip"><i class="t">先</i><b>封路</b><span>指一条线上连着的三个空格，她下一手不能下。</span></div>
+            <div class="mk-slip sel"><i class="t">先</i><b>挪子</b><span>先把你的一颗子挪到相邻的空格，再照常落子。</span></div>
+            <div class="mk-slip"><i class="t">先</i><b>起势</b><span>这一手成了冲四，就再摸一张。</span></div>
+          </div>`;
+        const b = await board("gomoku", 440, { cells, moves: -1, last: at(8, 7), ring: at(10, 9), pending: { cell: at(10, 10), color: 1 }, hints: [at(11, 11)] });
+        const play = document.getElementById("play");
+        play.append(b.wrap);
+        const rail = document.createElement("div");
+        rail.className = "mk-rail";
+        rail.innerHTML = `<h5>她的招（提前亮着）</h5>
+          <div class="mk-slip her lit" data-seal="出"><b>落石</b><span>第 12 手出过了：K8 那块石头。</span></div>
+          <div class="mk-slip her"><b>拔子</b><span><em>第 18 手</em>：拿掉你一颗周围没有自己子的孤子。</span></div>
+          <div class="mk-slip her"><b>封路</b><span><em>第 24 手</em>：封你一条线上的三个空格。</span></div>
+          <h5>正要出：挪子</h5>
+          <p style="margin:0">先把 K6 挪到 K5，再落 L4：H8 · I7 · J6 · K5 · L4 连五。<br />不出这一招，落 K5 只是冲四，她挡 L4 就没了。</p>`;
+        play.append(rail);
+        aside.innerHTML = `${sideHead}
+          <div>这一趟 · 关主「捉弄」<br />干粮 ${food(1)}　第 5 层</div>
+          <div class="mk-way"><h4>锦囊里的招 <small>11 张</small></h4>
+            <ul><li>落石 ×2　挪子 ×2　双子</li><li>封路　拔子　起势 ×2</li><li>回手　借眼</li></ul></div>
+          <div class="mk-way"><h4>这一盘</h4><ul><li>开局摸 3 张，每下 5 手摸 1 张</li><li>一手最多出一招</li></ul></div>
+          <p class="mk-say">你手上还有什么，我可不知道。</p>
+          <p class="mk-tag">示意图 · 方向乙「锦囊」· 不是做出来的功能</p>`;
+      }
+
+      if (v === "bing") {
+        document.documentElement.dataset.game = "go";
+        const n = 9;
+        const cells = new Array(n * n).fill(0);
+        const at = (x, y) => y * n + x;
+        const B = [[2, 2], [2, 3], [3, 1], [1, 4], [2, 5], [3, 5], [4, 4], [4, 3], [4, 2], [5, 1], [1, 6], [2, 7], [3, 7], [4, 6], [4, 7], [0, 5]];
+        const W = [[5, 2], [5, 3], [5, 4], [5, 5], [5, 6], [5, 7], [6, 1], [6, 6], [4, 8], [7, 3], [7, 5], [6, 8], [4, 5], [7, 7]];
+        for (const [x, y] of B) cells[at(x, y)] = 1;
+        for (const [x, y] of W) cells[at(x, y)] = 2;
+        main.innerHTML = `${head("围", '游历 · 第 <span class="d">5</span> 层 · 局', "第 31 手 · 轮到你 · 挣够 26 筹")}<div class="mk-play" id="play"></div>`;
+        const b = await board("go", 452, { size: n, cells, moves: -1, last: at(4, 5), captured: [] });
+        const play = document.getElementById("play");
+        play.append(b.wrap);
+        // 角目：左上、左下两个角的 3×3
+        const G = await import("/web/coord-label.js");
+        let step = 452 / (n + 1);
+        let mg = step;
+        mg = Math.max(mg, G.coordMargin(452, n - 1, G.coordBand(G.coordPx(step, 0.34, 16), 2), 0.465));
+        step = (452 - 2 * mg) / (n - 1);
+        for (const [cx, cy] of [[0, 0], [0, 6]]) {
+          const z = document.createElement("i");
+          z.className = "mk-zone";
+          z.style.cssText = `left:${mg + cx * step - step * 0.5}px;top:${mg + cy * step - step * 0.5}px;width:${step * 3}px;height:${step * 3}px`;
+          z.innerHTML = "<span>×2</span>";
+          b.wrap.append(z);
+        }
+        const rail = document.createElement("div");
+        rail.className = "mk-rail";
+        rail.innerHTML = `<h5>筹的账（照现在的盘面）</h5>
+          <div class="mk-tally">
+            <span>你的目</span><span class="n">17</span>
+            <span>她的目 + 贴目</span><span class="n">−16.5</span>
+            <span class="x">角目：两个角 5 目 ×2</span><span class="n x">+5</span>
+            <span class="x">提彩：提 3 子 × 2 筹</span><span class="n x">+6</span>
+            <span class="x">活棋：多 1 块 × 3 筹</span><span class="n x">+3</span>
+            <hr />
+            <span>小计</span><span class="n">14.5</span>
+            <span class="x">满盘：没有你的死子</span><span class="n x">×1.5</span>
+            <hr />
+            <span class="sum">21 筹</span><span class="n sum">/ 26</span>
+          </div>
+          <div class="mk-bar2"><i></i></div>
+          <h5>带着的卡（亮着的两张刚起过作用）</h5><div class="mk-two">
+          <div class="mk-slip lit" data-seal="倍"><b>角目</b><span>你角上 3×3 里的目算两倍。</span></div>
+          <div class="mk-slip lit" data-seal="筹"><b>提彩</b><span>每提一子 +2 筹。</span></div>
+          <div class="mk-slip"><b>活棋</b><span>你每多一块活棋 +3 筹。</span></div>
+          <div class="mk-slip"><b>满盘</b><span>终局时盘上没有你的死子：总筹 ×1.5。</span></div></div>`;
+        play.append(rail);
+        aside.innerHTML = `${sideHead}
+          <div>这一趟 · 关主「较真」<br />干粮 ${food(2)}　第 5 层</div>
+          <div class="mk-way"><h4>门槛</h4><ul><li>第 2 层 9　第 3 层 13　第 4 层 18</li><li>第 5 层 26　关主 40</li></ul></div>
+          <div class="mk-way"><h4>还差 <span style="font-family:var(--font-num)">5</span> 筹</h4><ul><li>再提 3 子，或者</li><li>右下那两颗别让她吃掉（满盘）</li></ul></div>
+          <p class="mk-say">你这是下棋，还是算账？</p>
+          <p class="mk-tag">示意图 · 方向丙「筹」· 不是做出来的功能</p>`;
+      }
+      await document.fonts.ready;
+      document.documentElement.dataset.ready = "1";
+    </script>
+  </body>
+</html>

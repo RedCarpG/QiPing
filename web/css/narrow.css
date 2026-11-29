@@ -1,0 +1,68 @@
+/* narrow.css：窄窗口（宽 < 600）的底版式；别的窄窗口改动跟着各自那一块（table.css、menu.css、paper.css）。
+   这些文件按 index.html 里的顺序叠（后面的盖前面的），顺序别换；分区注释以「── 名字 ──」开头，先 Grep "── " 拿目录再分段读。
+   风格（色板、氛围、棋盘和子）在 theme.css、go-theme.css、xiangqi-theme.css，排在这些后面。 */
+
+/* ── 窄窗口（宽 < 600）：上面一行「枰」和三枚棋签、右上 ×，下面一行状态，棋盘占满宽 ── */
+.card[data-layout="narrow"] {
+  display: block;
+}
+.card[data-layout="narrow"] .main {
+  height: 100%;
+  padding: 0.6rem 1.2rem 0;
+}
+.card[data-layout="narrow"] .strip {
+  height: 3rem;
+  gap: 0.8rem;
+}
+.card[data-layout="narrow"] .ntitle {
+  display: block;
+  margin: 0;
+  font: 400 1.5rem/2.2rem var(--font-scene);
+  letter-spacing: 0.22em;
+  color: var(--accent);
+}
+.card[data-layout="narrow"] #status {
+  display: none;
+}
+.card[data-layout="narrow"] .modeline {
+  font-size: 1.1rem;
+}
+.card[data-layout="narrow"] .wi {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.card[data-layout="narrow"] .nline {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.card[data-layout="narrow"] .nstatus {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  /* 一行：放不下时 main.js 从后往前去掉条件（fitLine），不折到第二行 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 1.15rem;
+  color: var(--muted);
+  letter-spacing: 0.05em;
+  height: 1.8rem;
+}
+.card[data-layout="narrow"] #wrap {
+  min-height: 0;
+  align-items: flex-start;
+  padding-top: 0.4rem;
+}
+
+@media (max-width: 340px) {
+  .card[data-layout="narrow"] .modeline {
+    display: none;
+  }
+  .strip .acts button {
+    letter-spacing: 0.02em;
+    padding-inline: 0.2rem;
+  }
+}

@@ -1,0 +1,145 @@
+/* 方向 A「天书夜」：深色是墨色夜里细金线画的棋盘、墨玉和骨白的子、星点和薄雾（immersive-cultural-ui 的天书配方）；
+   浅色是「宣纸日间」。最早做的就是这个。换成它：复制成 web/theme.css。 */
+:root {
+  /* 光照层（web/feel-lighting.js）：桌子、盘的底板（规矩和宣纸水墨一样：浅色木棋墩、深色纸面盘；榧木深浅都是木盘） */
+  --lit-table: #c9ad84;
+  --lit-table-grain: rgb(104 72 40);
+  --lit-table-alpha: 0.196;
+  --lit-slab: #d9b57b;
+  --lit-slab-grain: rgb(130 86 40);
+  --lit-slab-kind: wood;
+  --lit-slab-h: 14;
+  color-scheme: light;
+  --text: #2a2119;
+  --muted: rgb(42 33 25 / 0.62);
+  --hair: rgb(42 33 25 / 0.14);
+  --accent: #7d5a22; /* 赭金：宣纸上的金线要深一档才看得清 */
+  --accent-soft: rgb(125 90 34 / 0.1);
+  --edge: rgb(125 90 34 / 0.4);
+  --vermilion: #b8371f;
+  --good: #7fc0ad; /* 石青：复盘里的好棋 */
+  --ink-brown: #6e4a2a;
+  --bg-grad: linear-gradient(180deg, #f6f0e2, #efe6d3 60%, #e9dfca);
+  --plate: rgb(252 248 238 / 0.55);
+  --veil: transparent;
+  --glows:
+    radial-gradient(ellipse 70% 40% at 50% 0%, rgb(201 140 80 / 0.12), transparent 70%),
+    radial-gradient(ellipse 120% 80% at 50% 45%, transparent 55%, rgb(120 90 50 / 0.16));
+  /* 棋盘（canvas 读） */
+  --grid: rgb(52 36 20 / 0.52);
+  --frame: rgb(52 36 20 / 0.85);
+  --frame-glow: transparent;
+  --star: rgb(52 36 20 / 0.8);
+  --stone-black: #12100e;
+  --stone-black-hi: #5e5750;
+  --stone-black-rim: rgb(0 0 0 / 0);
+  --stone-white: #e4dac6;
+  --stone-white-hi: #fffdf6;
+  --stone-white-rim: rgb(80 60 36 / 0.55);
+  --stone-shadow: rgb(70 50 30 / 0.35);
+  /* 子抬起来时左上那圈亮边（web/feel-light.js；浅色不要） */
+  --lift-rim: transparent;
+  /* 材质（web/feel-material.js）：盘面的纹（paper 纸纤维 / wood 木纹 / none）、它的浓淡和颜色、左上那道很宽很淡的光；
+     黑子边上的墨晕（0 不洇）；子的柔光强弱（0 是以前的样子）、白子边上的暖、黑子深处的反光 */
+  --mat-surface: paper;
+  --mat-fiber: 0.18;
+  --mat-fiber-ink: rgb(80 62 40);
+  --mat-sheen: rgb(255 238 205 / 0.14);
+  --mat-bleed: 0.36;
+  --mat-bleed-ink: rgb(30 22 14);
+  --mat-gloss: 1;
+  --mat-warm: rgb(205 172 120 / 0.42);
+  --mat-deep: rgb(120 112 100 / 0.5);
+  --mark: #c23b22;
+  --win: #9a6a1c;
+  --win-glow: rgb(200 140 40 / 0.55);
+  --cursor: #1f4f86;
+  --cursor-glow: rgb(31 79 134 / 0.25);
+  /* 侧边栏、小笺的底（--plate 只给棋盘）；推荐点、该下的（石青） */
+  /* 新局笺的纸（见 web/theme.css） */
+  --sheet-bg: rgb(252 248 238 / 0.9);
+  --panel: rgb(252 248 238 / 0.55);
+  --hint: #2f6f62;
+  --hint-glow: rgb(47 111 98 / 0.16);
+  --card-radius: 6px;
+  --stars-opacity: 0;
+  --mist-opacity: 0.18;
+  --mist-filter: invert(0.7) sepia(0.6);
+  --mist-blend: multiply;
+  --paper-opacity: 0.16;
+  --paper-blend: multiply;
+  --plate-filter: blur(6px);
+  --paused-bg: rgb(246 240 226 / 0.72);
+  --seal-bg: color-mix(in srgb, var(--vermilion) 6%, transparent);
+  --win-under: rgb(255 250 238 / 0.6);
+  --ink-hill: #33271d; /* 负、认输的大字和墨烟（天书：墨里带一点赭，比 --text 淡一点） */
+  --end-wash: rgb(40 32 24 / 0.2); /* 终局大字时棋盘四边压的那层淡墨 */
+  --seal-ink: #fbf4e4; /* 白文朱印上的字（纸色） */
+}
+:root[data-theme="dark"] {
+  --lit-table: #2e1915;
+  --lit-table-grain: rgb(10 3 2);
+  --lit-table-alpha: 0.21;
+  --lit-slab: #1c1712;
+  --lit-slab-grain: rgb(200 180 130);
+  --lit-slab-kind: paper;
+  --lit-slab-h: 5;
+  color-scheme: dark;
+  --text: #ebe3cf; /* 骨白 */
+  --muted: rgb(235 227 207 / 0.58);
+  --hair: rgb(235 227 207 / 0.12);
+  --accent: #dcbc7c; /* 金：只用在线和重点上 */
+  --accent-soft: rgb(220 188 124 / 0.12);
+  --edge: rgb(220 188 124 / 0.4);
+  --vermilion: #e0503a;
+  --good: #7fc0ad;
+  --ink-brown: #c69a62;
+  --bg-grad: linear-gradient(180deg, #120d0a, #0a0807 60%, #070605);
+  --plate: rgb(22 17 13 / 0.62);
+  --veil: rgb(5 4 3 / 0.3);
+  --glows:
+    radial-gradient(ellipse 60% 34% at 50% 18%, rgb(224 80 58 / 0.14), transparent 70%),
+    radial-gradient(ellipse 80% 45% at 8% 4%, rgb(130 88 52 / 0.32), transparent 70%),
+    radial-gradient(ellipse 70% 40% at 95% 82%, rgb(96 62 40 / 0.26), transparent 70%),
+    radial-gradient(ellipse 120% 80% at 50% 42%, transparent 45%, rgb(0 0 0 / 0.55));
+  --grid: rgb(220 188 124 / 0.4);
+  --frame: rgb(228 200 140 / 0.9);
+  --frame-glow: rgb(220 188 124 / 0.7);
+  --star: rgb(220 188 124 / 0.85);
+  --stone-black: #070605;
+  --stone-black-hi: #6a625a;
+  --stone-black-rim: rgb(220 188 124 / 0.55); /* 墨玉子在夜里要一圈金边才分得出来 */
+  --stone-white: #d9ceb6;
+  --stone-white-hi: #fffaf0;
+  --stone-white-rim: rgb(255 246 226 / 0.35);
+  --stone-shadow: rgb(0 0 0 / 0.6);
+  --lift-rim: rgb(255 245 225 / 0.35);
+  --mat-fiber: 0.08;
+  --mat-fiber-ink: rgb(220 190 130);
+  --mat-sheen: rgb(255 225 170 / 0.04);
+  --mat-bleed: 0;
+  --mat-warm: rgb(170 140 90 / 0.35);
+  --mat-deep: rgb(190 160 100 / 0.45);
+  --mark: #ff5a3c;
+  --win: #f3d590;
+  --win-glow: rgb(240 200 120 / 0.9);
+  --cursor: #fff0d0;
+  --cursor-glow: rgb(255 230 180 / 0.35);
+  --sheet-bg: rgb(22 17 13 / 0.9);
+  --panel: rgb(22 17 13 / 0.62);
+  --hint: #7fc0ad;
+  --hint-glow: rgb(127 192 173 / 0.18);
+  --stars-opacity: 0.5;
+  --mist-opacity: 0.24;
+  --mist-filter: none;
+  --mist-blend: normal;
+  --paper-opacity: 0.07;
+  --paper-blend: screen;
+  --paused-bg: rgb(8 6 5 / 0.62);
+  --seal-bg: color-mix(in srgb, var(--vermilion) 8%, transparent);
+  --seal-glow: 0 0 14px color-mix(in srgb, var(--vermilion) 35%, transparent);
+  --win-under: rgb(20 12 4 / 0.6);
+  --ink-hill: #dad0bb;
+  --end-wash: rgb(0 0 0 / 0.42);
+  --seal-ink: #1e1a16;
+}

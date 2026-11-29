@@ -1,0 +1,66 @@
+// 象棋游历一关的规则（docs/board-games/journey-design.md §4.4，R3）：手上的卡 + 关主带的 → 一份开关，按「哪一方」查。
+// 「你的规则」四张（马不蹩腿、飞象、出宫士、过河兵）变成 Position.xr 里你那一方的开关（web/xiangqi-rules.js），
+// 照面不算是双方的；她的搜索、求解器、插件核对都拿同一份 xr，所以她知道卡在场、照着下。
+// 卡和卡按固定顺序合（§4.4）：开局摆法（让她一车、暗哨、先走两步）→ 合法着（xr）→ 判胜（照象棋）→ 引擎参数（催子，在 xq-her.js）。
+// 没有卡时就是标准象棋（xiangqi.md §1：长将不许、困毙算输）。不碰 DOM；页面、插件、模拟、单测共用。
+
+import { BLACK, PAWN, RED, ROOK, colorOf, piece, typeOf } from "../xiangqi-rules.js";
+import { rng, salt } from "./cards.js";
+
+/**
+ * 开关。cards：这一关起作用的卡；you：你执哪一方（RED / BLACK）；type：puzzle | game。卡只在它 applies 里写了的关里起作用。
+ */
+export function xqRulesOf(cards, { you = RED, type = "game", seed = 0, node = "" } = {}) {
+  const on = (id) => cards.includes(id);
+  const isGame = type !== "puzzle";
+  return {
+    you,
+    her: you ^ 1,
+    type,
+    mine: { legless: on("xHorse"), fly: on("xBishop"), advisor: on("xAdvisor"), pawn: on("xPawn") },
+    noFace: on("xFace"),
+    undo: on("undo") ? 1 : 0,
+    warn: isGame && on("xWarn") ? 1 : 0,
+    think: isGame && on("xThink"),
+    sentry: isGame && on("xSentry"),
+    two: isGame && on("xTwo"),
+    rook: isGame && on("xRook"),
+    // 揭棋的三张（奇遇格，R5）：只在 spec.jieqi 的关里用（xq-level.js）
+    jqHers: on("xReveal"),
+    jqFree: on("xFree"),
+    jqDark: on("xDark"),
+    seed: salt(seed >>> 0, `xq:${node}`),
+  };
+}
+
+/** 规则 → Position.xr（没有一张改走法的卡时 null，走原来的快路）。 */
+export function xrOf(rules) {
+  const m = rules.mine;
+  const any = m.legless || m.fly || m.advisor || m.pawn;
+  if (!any && !rules.noFace) return null;
+  const c = [null, null];
+  if (any) c[rules.you] = { ...m };
+  return { noFace: !!rules.noFace, c };
+}
+
+/** 让她一车：她的一个卒（兵）换成车（种子挑）；回新的格子（不改传进来的）。 */
+export function withExtraRook(cells, her, seed) {
+  const out = Int8Array.from(cells);
+  const pawns = [];
+  for (let s = 0; s < 90; s++) if (out[s] && colorOf(out[s]) === her && typeOf(out[s]) === PAWN) pawns.push(s);
+  if (!pawns.length) return out;
+  const r = rng(salt(seed, "rook"));
+  out[pawns[Math.floor(r() * pawns.length)]] = piece(her, ROOK);
+  return out;
+}
+
+/** 暗哨：你的哪个兵其实是车（种子挑；没有兵回 -1）。 */
+export function sentryOf(cells, you, seed) {
+  const pawns = [];
+  for (let s = 0; s < 90; s++) if (cells[s] && colorOf(cells[s]) === you && typeOf(cells[s]) === PAWN) pawns.push(s);
+  if (!pawns.length) return -1;
+  const r = rng(salt(seed, "sentry"));
+  return pawns[Math.floor(r() * pawns.length)];
+}
+
+export { RED, BLACK };

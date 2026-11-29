@@ -1,0 +1,263 @@
+// 粒子（web/feel-dust.js、web/feel-drift.js；docs/board-games-feel.md §14）在真页面里
+//   - 时刻（光影关，和光影无关）：三种棋落子、走子扬起一把，一帧不超过 48 颗；跳到最后（finish，暂停也走它）以后一颗不剩、rAF 停；
+//     动效「少」、系统减少动态效果时不起；胜的墨尘、负的纸灰在大字层上，播完没有。
+//   - 平时那一层（光影开）：三种棋都有会动的浮尘，用定时器（不排 rAF）每秒约 15 回；宿主暂停、窗口藏起来、动效「少」、光影关时停、撤掉画布，
+//     回来再转；雨天窗光里有水痕。
+// 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（test/dom-setup.ts 的 pauseClock）。
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { createServer, type Server } from "node:http";
+import { createRequire } from "node:module";
+import { existsSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { launchBrowser } from "./screens/launch.mjs";
+import { listenSafe, NO_LIGHT, pauseClock, readWeb } from "./dom-setup.js";
+
+declare const window: any;
+declare const document: any;
+declare const Event: any;
+type Page = any;
+type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
+
+let pw: { chromium: { launch(o?: unknown): Promise<Browser> } } | null = null;
+try {
+  pw = createRequire(import.meta.url)("playwright");
+} catch {
+  pw = null;
+}
+
+const web = join(__dirname, "..", "web");
+const FAKE = `
+  window.__sent = [];
+  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {},
+    onPause(fn) { window.__pause = fn; }, onResume(fn) { window.__resume = fn; } };
+`;
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
+const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
+const GAMES = { gomoku: "gomoku-drop", go: "go-drop", xiangqi: "xq-move" } as const;
+
+let server: Server;
+let browser: Browser;
+let litQuery = "";
+let base = "";
+
+describe.skipIf(!pw)("粒子（页面）", () => {
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      const url = new URL(req.url ?? "/", "http://x");
+      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
+      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
+      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
+      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
+    });
+    base = `http://127.0.0.1:${await listenSafe(server)}/`;
+    const b = await launchBrowser(pw!.chromium, { lit: true });
+    browser = b.browser;
+    litQuery = b.litQuery;
+  }, 30_000);
+  afterAll(async () => {
+    await browser?.close();
+    server?.close();
+  });
+
+  async function open({ prefs = {}, lit = false, reduce = false, at = "2026-11-22T12:00:00" }: { prefs?: Record<string, unknown>; lit?: boolean; reduce?: boolean; at?: string } = {}) {
+    const page = await browser.newPage({ viewport: { width: 720, height: 480 }, deviceScaleFactor: 1 });
+    if (reduce) await page.emulateMedia({ reducedMotion: "reduce" });
+    await pauseClock(page, new Date(at));
+    await page.goto(`${base}?${lit ? litQuery : "litq=low"}`);
+    await page.waitForFunction(() => !!window.__deliver);
+    await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...(lit ? {} : NO_LIGHT), ...prefs });
+    await page.evaluate(() => document.fonts.ready);
+    await page.clock.runFor(50);
+    await page.evaluate(() => {
+      window.__rafN = 0;
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (fn: any) => (window.__rafN++, raf(fn));
+    });
+    return page;
+  }
+  // 页面里的 import() 写成字符串：写在函数里会被 vitest 改写成它自己的（页面里没有）
+  const dust = (page: Page): Promise<{ bursts: number; lastDrawn: number; peak: number; at: null | [number, number, string] }> =>
+    page.evaluate(`import("/feel-dust.js").then((m) => ({ ...m.dustLog }))`);
+  const resetDust = (page: Page) => page.evaluate(`import("/feel-dust.js").then((m) => { m.dustLog.peak = 0; m.dustLog.lastDrawn = 0; })`);
+  /** 摆场景、跳到最后、挪开鼠标（手上不拿子）。 */
+  async function scene(page: Page, name: string) {
+    await page.evaluate((n: string) => window.__boardGamesScene(n), name);
+    await page.clock.runFor(300);
+    await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
+    const b = await (await page.$("#menubtn"))?.boundingBox();
+    await page.mouse.move(b ? b.x + b.width / 2 : 2, b ? b.y + b.height / 2 : 2);
+    await page.clock.runFor(200);
+  }
+
+  it("落子、走子：三种棋各扬起一把，一帧不超过 48 颗；跳到最后一颗不剩、rAF 停", { timeout: 120_000 }, async () => {
+    for (const [game, name] of Object.entries(GAMES)) {
+      const page = await open({ prefs: { game } });
+      await scene(page, name);
+      const d0 = await dust(page);
+      await resetDust(page);
+      await page.evaluate((n: string) => window.__boardGamesSceneAct(n), name);
+      // 一帧一帧推过拍下去那一刻
+      for (let t = 0; t < 900; t += 30) await page.clock.runFor(30);
+      const d1 = await dust(page);
+      expect(d1.bursts, game).toBeGreaterThan(d0.bursts);
+      expect(d1.peak, game).toBeGreaterThan(0);
+      expect(d1.peak, game).toBeLessThanOrEqual(48);
+      // 跳到最后：之后一帧也不画粒子，rAF 停
+      await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
+      await resetDust(page);
+      await page.clock.runFor(200);
+      expect(await page.evaluate(() => window.__boardGamesFeel.spinning()), game).toBe(false);
+      const r0 = await page.evaluate(() => window.__rafN);
+      await page.clock.runFor(1000);
+      expect(await page.evaluate(() => window.__rafN), game).toBe(r0);
+      expect((await dust(page)).peak, game).toBe(0);
+      await page.close();
+    }
+  });
+
+  it("吃子、提子：象棋崩出木屑、围棋提起的子底下落木粉；宿主暂停（finish）当下收", { timeout: 120_000 }, async () => {
+    for (const name of ["xq-capture", "go-capture"]) {
+      const page = await open({ prefs: { game: name.startsWith("xq") ? "xiangqi" : "go" } });
+      await scene(page, name);
+      await resetDust(page);
+      await page.evaluate((n: string) => window.__boardGamesSceneAct(n), name);
+      for (let t = 0; t < 1200; t += 30) await page.clock.runFor(30);
+      const d = await dust(page);
+      expect(d.peak, name).toBeGreaterThan(0);
+      expect(d.peak, name).toBeLessThanOrEqual(48);
+      await page.close();
+    }
+    // 吃子正播着时宿主暂停：效果跳到最后，不再画
+    const page = await open({ prefs: { game: "xiangqi" } });
+    await scene(page, "xq-capture");
+    await page.evaluate(() => window.__boardGamesSceneAct("xq-capture"));
+    for (let t = 0; t < 700; t += 30) await page.clock.runFor(30);
+    expect((await dust(page)).lastDrawn).toBeGreaterThan(0);
+    await page.evaluate(() => window.__pause());
+    await resetDust(page);
+    await page.clock.runFor(300);
+    expect(await page.evaluate(() => window.__boardGamesFeel.spinning())).toBe(false);
+    expect((await dust(page)).peak).toBe(0);
+    await page.close();
+  });
+
+  it("动效「少」、系统减少动态效果：落子、吃子、终局都不起粒子", { timeout: 120_000 }, async () => {
+    for (const o of [{ prefs: { motion: "less" } }, { reduce: true }]) {
+      for (const name of ["gomoku-drop", "go-capture", "xq-capture", "xq-win"]) {
+        const game = name.startsWith("xq") ? "xiangqi" : name.startsWith("go-") ? "go" : "gomoku";
+        const page = await open({ ...o, prefs: { ...(o.prefs ?? {}), game } });
+        await scene(page, name);
+        const b0 = (await dust(page)).bursts;
+        await resetDust(page);
+        await page.evaluate((n: string) => window.__boardGamesSceneAct(n), name);
+        for (let t = 0; t < 1500; t += 50) await page.clock.runFor(50);
+        const d = await dust(page);
+        expect(d.bursts, `${name} ${JSON.stringify(o)}`).toBe(b0);
+        expect(d.peak, `${name} ${JSON.stringify(o)}`).toBe(0);
+        await page.close();
+      }
+    }
+  });
+
+  it("终局：胜的墨尘（大字层）、负的纸灰（效果层）都起，播完没有", { timeout: 120_000 }, async () => {
+    for (const [name, game] of [
+      ["xq-win", "xiangqi"],
+      ["gomoku-lose", "gomoku"],
+    ]) {
+      const page = await open({ prefs: { game } });
+      await scene(page, name);
+      await resetDust(page);
+      await page.evaluate((n: string) => window.__boardGamesSceneAct(n), name);
+      let big = false;
+      for (let t = 0; t < 2600; t += 40) {
+        await page.clock.runFor(40);
+        const d = await dust(page);
+        if (d.lastDrawn > 0 && d.at?.[2] === (name === "xq-win" ? "big" : "fx")) big = true;
+      }
+      expect(big, name).toBe(true);
+      expect((await dust(page)).peak, name).toBeLessThanOrEqual(48);
+      await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
+      await resetDust(page);
+      await page.clock.runFor(500);
+      expect((await dust(page)).peak, name).toBe(0);
+      await page.close();
+    }
+  });
+
+  it("平时那一层（光影开）：三种棋都有会动的浮尘，用定时器不用 rAF；暂停、藏起来、动效「少」时停，回来再转", { timeout: 180_000 }, async () => {
+    for (const [game, name] of Object.entries(GAMES)) {
+      const page = await open({ lit: true, prefs: { game } });
+      await scene(page, name);
+      const drift = () => page.evaluate(() => window.__boardGamesLighting.drift());
+      const d0 = await drift();
+      expect(d0.on, game).toBe(true);
+      expect(d0.timer, game).toBe(true);
+      expect(d0.homes, game).toBeGreaterThan(0);
+      expect(d0.homes, game).toBeLessThanOrEqual(36);
+      const r0 = await page.evaluate(() => window.__rafN);
+      await page.clock.runFor(2000);
+      const d1 = await drift();
+      // 每秒约 15 回（假时钟里定时器按时到），不排 rAF
+      expect(d1.ticks - d0.ticks, game).toBeGreaterThanOrEqual(25);
+      expect(d1.ticks - d0.ticks, game).toBeLessThanOrEqual(32);
+      expect(await page.evaluate(() => window.__rafN), game).toBe(r0);
+      if (game !== "gomoku") {
+        await page.close();
+        continue;
+      }
+      // 宿主暂停：停、画布撤掉；回来再转
+      await page.evaluate(() => window.__pause());
+      let d = await drift();
+      expect([d.on, d.timer]).toEqual([false, false]);
+      const t0 = d.ticks;
+      await page.clock.runFor(1000);
+      expect((await drift()).ticks).toBe(t0);
+      await page.evaluate(() => window.__resume());
+      await page.clock.runFor(200);
+      d = await drift();
+      expect([d.on, d.timer]).toEqual([true, true]);
+      // 窗口藏起来：停；看得见了再转
+      await page.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.clock.runFor(200);
+      d = await drift();
+      expect([d.on, d.timer]).toEqual([false, false]);
+      await page.evaluate(() => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.clock.runFor(200);
+      expect((await drift()).timer).toBe(true);
+      // 动效「少」：停（静的那一张浮尘照旧在）；回「正常」再转
+      await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { motion: "less" }, talkLevel: "normal" }));
+      await page.clock.runFor(200);
+      d = await drift();
+      expect([d.on, d.timer]).toEqual([false, false]);
+      expect((await page.evaluate(() => window.__boardGamesLighting.motes())).on).toBe(true);
+      await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { motion: "normal" }, talkLevel: "normal" }));
+      await page.clock.runFor(200);
+      expect((await drift()).timer).toBe(true);
+      await page.close();
+    }
+  });
+
+  it("平时那一层：雨天白天窗光里有水痕；光影关时什么都没有", { timeout: 120_000 }, async () => {
+    const page = await open({ lit: true, prefs: { game: "go" } });
+    await scene(page, "go-drop");
+    await page.evaluate(() => window.__boardGamesLighting.setSky({ kind: "rain" }));
+    await page.clock.runFor(2600);
+    const d = await page.evaluate(() => window.__boardGamesLighting.drift());
+    expect(d.rain).toBeGreaterThan(0);
+    expect(d.rain).toBeLessThanOrEqual(6);
+    await page.close();
+    const off = await open({ prefs: { game: "go" } });
+    await scene(off, "go-drop");
+    await off.clock.runFor(1000);
+    const o = await off.evaluate(() => window.__boardGamesLighting.drift());
+    expect([o.on, o.timer, o.ticks]).toEqual([false, false, 0]);
+    await off.close();
+  });
+});

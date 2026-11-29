@@ -1,0 +1,144 @@
+/* 象棋的主题（docs/xiangqi.md §5）：小窗切到象棋时（<html data-game="xiangqi">）给棋盘、子的这些变量。
+   美术方向还没定（另一个会话在做）：先用 theme.css 现有的颜色变量，干净、可读，深浅两套都有；氛围层（远山、晕墨）关掉。
+   定了以后只换这个文件。web/xiangqi-board-view.js 读：
+     --xq-grid、--xq-frame（棋盘线、外框）、--xq-river（楚河 汉界）、--xq-coord（纵线号）、
+     --xq-face、--xq-face-edge（子的圆面、外圈）、--xq-red、--xq-black（红方、黑方的字和里圈）、--xq-shadow、
+     --xq-back、--xq-back-mark（揭棋暗子的背面、中间的菱形花）、
+     --xq-dot（能走的点、能吃的圈）、--xq-last、--xq-last-edge（最后一步的落点底色、起点虚线框）、--xq-check（被将军、走不了闪的 ×）；
+     光标照 theme.css 的 --cursor、--cursor-glow。
+   可用性底线（docs/minigames.md §1.6）：红黑不只靠颜色（字本来就不同：帅 / 将、仕 / 士、相 / 象、兵 / 卒），子在深色里还是浅的圆面、
+   字的对比度够；子上的字最小 13 px；能走的点和最后一步看得清。 */
+
+:root[data-game="xiangqi"] {
+  /* 光照层：浅色是木棋墩（深色照 theme.css 的纸面盘） */
+  --lit-slab: #d6b47c;
+  --lit-slab-grain: rgb(120 80 40);
+  /* 象棋硝烟（「L4」）：平时窗光、灯光里一层极淡的浮尘（web/feel-lighting.js 的 motes） */
+  --lit-motes: 1;
+  --xq-grid: var(--grid);
+  --xq-frame: var(--frame);
+  --xq-river: var(--muted);
+  --xq-coord: var(--muted);
+  /* 木面深一档（像黄杨、榉木的旧子）；红字跟着压一点，对比度 ≥ 4.5 */
+  --xq-face: #e8d3aa;
+  --xq-face-edge: rgb(70 54 36 / 0.55);
+  --xq-red: #9c2c16;
+  --xq-black: #1d1712;
+  --xq-shadow: var(--stone-shadow);
+  --xq-dot: var(--cursor);
+  /* 最后一步：朱砂（和五子棋、围棋的最后一手一个色，；以前是蓝） */
+  --xq-last: rgb(194 59 34 / 0.12);
+  --xq-last-edge: rgb(194 59 34 / 0.62);
+  --xq-check: var(--mark);
+  --xq-back: #8a6a40;
+  --xq-back-mark: rgb(255 246 226 / 0.6);
+  /* 木子的材质（web/feel-material.js）：木纹（颜色、浓淡；方向每颗子一个，跟着子走，碎的时候顺着它裂）、
+     清漆似的柔光（0 … 1）、刻字左上那道暗边和右下那道亮唇。盘面的纸纹照 theme.css 的 --mat-* */
+  --xq-grain: rgb(150 104 54);
+  --xq-grain-alpha: 0.42;
+  --xq-lacquer: 0.8;
+  --xq-carve: rgb(60 30 10 / 0.55);
+  --xq-lip: rgb(255 252 240 / 0.8);
+  --wash: none;
+  --mist-opacity: 0;
+}
+
+/* 深色：盘线变成淡的骨白，子还是浅的圆面（深色的字在上面最清楚） */
+:root[data-game="xiangqi"][data-theme="dark"] {
+  --lit-slab: #2f2a24;
+  --lit-slab-grain: rgb(200 190 170);
+  --xq-face: #d4bd92;
+  --xq-face-edge: rgb(0 0 0 / 0.45);
+  --xq-red: #8e2410;
+  --xq-black: #15110d;
+  --xq-last: rgb(255 106 77 / 0.14);
+  --xq-last-edge: rgb(255 106 77 / 0.7);
+  --xq-back: #6e5236;
+  --xq-back-mark: rgb(255 240 210 / 0.5);
+  --xq-grain: rgb(110 74 36);
+  --xq-grain-alpha: 0.4;
+  --xq-lacquer: 0.5;
+  --xq-carve: rgb(30 14 4 / 0.5);
+  --xq-lip: rgb(255 245 225 / 0.4);
+}
+
+/* 侧边栏「对局」页顶上那一块（和围棋共用 .gopanel 的版式）：被吃的子、记谱两栏、她提和的小笺 */
+.gopanel .xq-caps {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 2.2rem;
+}
+.gopanel .xq-caps > .muted {
+  flex: none;
+  width: 3.5em;
+}
+.gopanel .xq-pcs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+.gopanel .xq-pc {
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  font: 700 1.2rem/1 var(--font-song);
+  font-style: normal;
+  background: var(--xq-face);
+  border: 1px solid var(--xq-face-edge);
+}
+.gopanel .xq-pc.dark {
+  background: var(--xq-back);
+}
+.gopanel .xq-pc.red {
+  color: var(--xq-red);
+}
+.gopanel .xq-pc.black {
+  color: var(--xq-black);
+}
+.gopanel .xq-offer {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  background: var(--accent-soft);
+}
+.gopanel .xq-moves {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  max-height: 9.6em;
+  overflow-y: auto;
+  font: 1.25rem/1.6 var(--font-song);
+  resize: none;
+}
+.gopanel .xq-moves li {
+  display: grid;
+  grid-template-columns: 2em 1fr 1fr;
+  column-gap: 0.6rem;
+}
+.gopanel .xq-moves .n {
+  color: var(--muted);
+  font-family: var(--font-num);
+  text-align: right;
+}
+.gopanel .xq-moves li:last-child .r,
+.gopanel .xq-moves li:last-child .b:not(:empty) {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gopanel .xq-moves {
+    scroll-behavior: auto;
+  }
+}
+
+.gopanel .chip.on {
+  border-color: var(--mark);
+}

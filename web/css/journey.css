@@ -1,0 +1,1000 @@
+/* journey.css：游历：舆图、选卡、关卡、底子（干粮、初 / 精、茶歇、赌注）、路数、一关里的手牌。
+   这些文件按 index.html 里的顺序叠（后面的盖前面的），顺序别换；分区注释以「── 名字 ──」开头，先 Grep "── " 拿目录再分段读。
+   风格（色板、氛围、棋盘和子）在 theme.css、go-theme.css、xiangqi-theme.css，排在这些后面。 */
+
+/* ── 游历（docs/board-games/speech-ui-code.md §6 的 map / pick / level；web/journey-view.js）──────── */
+.primer-list.jr {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.jr .pr-note.jr-rule {
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+.jr-serious {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0.6rem;
+}
+.jr-serious .lbl {
+  margin-right: 0.4rem;
+}
+.jr .chip.on,
+.jr button.sel {
+  outline: 0.2rem solid var(--accent);
+  outline-offset: 1px;
+}
+.jr-go {
+  align-self: flex-start;
+  margin: 0.2rem 0.6rem;
+}
+/* 首页最底下「卡池几张 · 走完几趟」：和上面的说明、「出发」一样缩进（以前贴着左边，凸出来一截） */
+.jr-stats {
+  margin: 0.6rem 0.6rem 0;
+}
+.jr-hist {
+  list-style: none;
+  margin: 0 0.6rem;
+  padding: 0;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+.jr-boss {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.8rem;
+  margin: 0 0.6rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 1.4rem;
+}
+.jr-boss .jr-k {
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+.jr-boss b {
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+.jr-boss span:not(.jr-k) {
+  font-size: 1.2rem;
+}
+.jr-boss .jr-rules {
+  color: var(--vermilion);
+}
+/* 舆图顶上收成一排小签（关主 · 背着 · 她带），点一下签下面露一行细说明 */
+.jr-boss.jr-chips {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0;
+  border: none;
+  border-radius: 0;
+}
+.jr-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 0.8rem;
+}
+.jr-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.15rem 0.7rem;
+  font: inherit;
+  font-size: 1.2rem;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.jr-chip small {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.jr-chip b {
+  font-weight: 400;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+}
+.jr-chip.hot {
+  border-color: color-mix(in srgb, var(--vermilion) 55%, transparent);
+}
+.jr-chip.hot b {
+  color: var(--vermilion);
+}
+.jr-chip.on,
+.jr-chip:hover,
+.jr-chip:focus-visible {
+  background: color-mix(in srgb, var(--edge) 35%, transparent);
+}
+.jr-chip-more {
+  max-width: 40rem;
+  margin: 0;
+  font-size: 1.15rem;
+  text-align: center;
+  color: var(--muted);
+}
+.jr-chip-more[hidden] {
+  display: none;
+}
+/* 游历地图：一张舆图（画法在 web/journey/sheet.js、ui.js 的 renderMap）。
+   纸上远山、路是一张 SVG（currentColor），格子是摆在上面的小印；印的位置、纸多高由脚本算好写在 style 上 */
+.jr-map {
+  --jm-paper: #f6f0e3;
+  --jm-hill: 0.13;
+  position: relative;
+  flex: none;
+  margin: 0.2rem 0.6rem 0.4rem;
+  color: var(--text);
+}
+:root[data-theme="dark"] .jr-map {
+  --jm-paper: #1e1a16;
+  --jm-hill: 0.1;
+}
+.jr-sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.jr-hills {
+  opacity: var(--jm-hill);
+}
+.jr-cun {
+  stroke-opacity: 0.22;
+}
+.jr-road.ghost {
+  stroke-width: 1.1;
+  stroke-dasharray: 1 5.5;
+  stroke-linecap: round;
+  opacity: 0.32;
+}
+.jr-road.open {
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+.jr-road.walked {
+  opacity: 0.84;
+}
+/* 一格：印 + 下面一行小字。(left, top) 是印的中心 */
+.jr-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -50% -1.25rem;
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+}
+.jr-seal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.5rem;
+  height: 2.5rem;
+  padding: 0 0.3rem;
+  box-sizing: border-box;
+  border: 0.11rem solid color-mix(in srgb, var(--text) 30%, transparent);
+  border-radius: 0.3rem;
+  font: 400 1.55rem/1 var(--font-brush);
+  color: color-mix(in srgb, var(--text) 40%, transparent);
+  filter: url(#jm-seal);
+}
+.jr-cap {
+  font: 1.1rem/1.1 var(--font-song);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  opacity: 0.8;
+}
+/* 走过的：朱底白字（略淡）；现在在的：朱底、实一点 */
+.jr-node.done .jr-seal {
+  border-color: var(--vermilion);
+  background: var(--vermilion);
+  color: var(--seal-ink);
+  opacity: 0.8;
+}
+.jr-node.here .jr-seal {
+  opacity: 1;
+}
+.jr-node.done .jr-cap,
+button.jr-node.open .jr-cap {
+  color: var(--text);
+  opacity: 0.88;
+}
+/* 能去的：朱框朱字，衬一层纸（压在淡墨山上也看得清） */
+button.jr-node.open {
+  cursor: pointer;
+}
+button.jr-node.open .jr-seal {
+  border: 0.15rem solid var(--vermilion);
+  background: color-mix(in srgb, var(--jm-paper) 72%, transparent);
+  color: var(--vermilion);
+}
+button.jr-node.open:hover .jr-seal {
+  background: color-mix(in srgb, var(--vermilion) 12%, var(--jm-paper));
+}
+/* 方向键挑着的、键盘焦点：印外一圈朱，小字描深（不用列表通用的方框） */
+.jr button.jr-node.sel,
+.jr button.jr-node:focus-visible {
+  outline: none;
+}
+.jr button.jr-node.sel .jr-seal,
+.jr button.jr-node:focus-visible .jr-seal {
+  outline: 0.13rem solid var(--vermilion);
+  outline-offset: 0.16rem;
+}
+.jr button.jr-node.sel .jr-cap,
+.jr button.jr-node:focus-visible .jr-cap {
+  color: var(--vermilion);
+  opacity: 1;
+}
+/* 关主：山尖上一枚大朱框印，名字一个字一行（高度和 sheet.js 的 bossSealRem 对上：每字 1.8rem + 0.7rem） */
+.jr-node.boss {
+  translate: -50% calc(-50% + 0.755rem);
+}
+.jr-node.boss .jr-seal {
+  height: auto;
+  min-width: 3.2rem;
+  padding: 0.15rem 0.35rem;
+  border: 0.2rem solid var(--vermilion);
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--jm-paper) 78%, transparent);
+  font-size: 1.75rem;
+  line-height: 1.8rem;
+  color: var(--vermilion);
+}
+.jr-node.boss .jr-cap {
+  color: var(--vermilion);
+  opacity: 0.85;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+}
+/* 每层的天：纸左边让出一列，每层一个墨线小记号（日、云、雾、雨、雷雨、雪、月），竖着对着那一层 */
+.jr-map.skies {
+  margin-left: 3.2rem;
+}
+.jr-sky {
+  position: absolute;
+  left: -2.9rem;
+  width: 2.3rem;
+  height: 2.3rem;
+  translate: 0 -50%;
+  color: var(--text);
+  opacity: 0.9;
+  pointer-events: auto;
+}
+/* 每层的地名（gufeng-refs.md §9.3）：记号底下两三个小字 */
+.jr-place {
+  position: absolute;
+  left: -3.2rem;
+  width: 2.9rem;
+  translate: 0 1.25rem;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--text);
+  opacity: 0.72;
+  pointer-events: none;
+}
+/* 现在在这：路边的小人（站在印的右边，靠右边沿就站左边） */
+.jr-walker {
+  position: absolute;
+  width: 2.2rem;
+  height: 2.9rem;
+  translate: 0 -64%;
+  color: var(--text);
+  opacity: 0.88;
+  pointer-events: none;
+}
+.jr-walker.left {
+  translate: -100% -64%;
+  scale: -1 1;
+}
+.jr-legend .jr-zhu {
+  color: var(--vermilion);
+}
+.jr-cards {
+  display: flex;
+  gap: 0.8rem;
+  margin: 0 0.6rem;
+}
+.jr-card {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.6rem;
+  background: var(--panel, var(--plate));
+  font: 1.3rem/1.5 var(--font-song);
+  color: var(--text);
+  text-align: left;
+}
+button.jr-card:not([disabled]) {
+  cursor: pointer;
+}
+button.jr-card:not([disabled]):hover,
+.jr-card.sel {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.jr-card.curse {
+  border-style: dashed;
+  border-width: 0.2rem;
+}
+.jr-card.rare {
+  border-color: var(--good);
+}
+.jr-kind {
+  font-size: 1.1rem;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+.jr-card.curse .jr-kind {
+  color: var(--vermilion);
+}
+.jr-name {
+  font: 400 1.5rem/1.4 var(--font-scene);
+  letter-spacing: 0.12em;
+}
+.jr-how {
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+.jr-cards.small .jr-card {
+  padding: 0.4rem 0.8rem;
+}
+.jr-cards.small .jr-text,
+.jr-cards.small .jr-how {
+  display: none;
+}
+.jr > .chip {
+  align-self: flex-start;
+  margin: 0.2rem 0.6rem;
+}
+.jr-hand {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+  font-size: 1.2rem;
+}
+.jr-hand li {
+  margin: 0.2rem 0;
+  padding-left: 0.6rem;
+  border-left: 0.2rem solid var(--edge);
+}
+.jr-hand li.curse {
+  border-left-style: dashed;
+  border-left-color: var(--vermilion);
+}
+.jr-hand b {
+  font-weight: 400;
+  letter-spacing: 0.08em;
+}
+.jr-quit {
+  margin: 0.4rem 0;
+}
+.note.warn {
+  color: var(--vermilion);
+}
+/* 窄窗口：三张卡竖着排 */
+#card[data-layout="narrow"] .jr-cards {
+  flex-direction: column;
+}
+/* 游历的卡、格是按钮：不用「安静控件」那一套（不换行、悬停墨线） */
+.jr-card {
+  white-space: normal;
+}
+.jr-card,
+.jr-node {
+  letter-spacing: 0.02em;
+  transition: none;
+}
+.jr-card::after,
+.jr-node::after {
+  display: none;
+}
+.primer-list.jr {
+  overflow-x: hidden;
+}
+
+/* ── 游历的底子（docs/board-games/journey-cards-redesign.md §2）：干粮、初 / 精、茶歇三样、赌注 ── */
+/* 干粮：三个小点，吃掉的空着 */
+.jr-food {
+  display: inline-flex;
+  gap: 0.35rem;
+  vertical-align: -0.05em;
+  margin: 0 0.3rem;
+}
+.jr-food i {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 0.2rem;
+  border: 1px solid currentColor;
+  rotate: 45deg;
+  scale: 0.8;
+}
+.jr-food i.on {
+  background: currentColor;
+}
+.jr-foodline {
+  margin: 0 0 0.6rem;
+  font-size: 1.3rem;
+}
+/* 卡上的「初 / 精」：名字右边一枚小签；精是朱底白字 */
+.jr-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.jr-grade {
+  flex: none;
+  /* 紧跟着名字（以前 margin-left: auto 推到最右，有路数的卡正好叠在右上角的路数印底下；设计静帧里就在名字旁边） */
+  align-self: center;
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.2rem;
+  font: 1.25rem/1 var(--font-song);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.jr-grade.fine {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: var(--seal-ink);
+}
+/* 第三级「化」：朱底再套一圈细白边，和「精」一眼分得开 */
+.jr-grade.top {
+  box-shadow: inset 0 0 0 2px var(--vermilion), inset 0 0 0 3px var(--seal-ink);
+}
+/* 卡底「磨过以后：……」 */
+.jr-up {
+  margin-top: auto;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--hair);
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+.jr-up i {
+  font-style: normal;
+  color: var(--text);
+}
+.jr-cards.small .jr-up {
+  display: none;
+}
+/* 茶歇：三样，一样一栏 */
+.jr-tea {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 0 0.6rem;
+  align-items: start;
+}
+.jr-tea section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem 1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.6rem;
+  background: var(--panel, var(--plate));
+  min-width: 0;
+}
+.jr-tea h4 {
+  margin: 0;
+  font: 400 1.5rem/1.4 var(--font-scene);
+  letter-spacing: 0.14em;
+}
+.jr-tea p {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+.jr-tea .chip {
+  align-self: flex-start;
+}
+.jr-tea .jr-card {
+  flex: none;
+  padding: 0.5rem 0.8rem;
+  background: none;
+}
+.jr-tea .jr-cards {
+  margin: 0;
+}
+.jr-tea .jr-text {
+  font-size: 1.15rem;
+}
+#card[data-layout="narrow"] .jr-tea {
+  grid-template-columns: minmax(0, 1fr);
+}
+.jr-tea-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  min-width: 0;
+}
+/* 赌注：那张诅咒 + 三行说明 */
+.jr-wager {
+  display: flex;
+  gap: 1.2rem;
+  margin: 0 0.6rem;
+  align-items: stretch;
+}
+.jr-wager .jr-card {
+  flex: 0 1 22rem;
+}
+.jr-wager ul {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 1.4rem;
+  font-size: 1.3rem;
+  line-height: 1.9;
+  align-self: center;
+}
+.jr-wager b {
+  font-weight: 400;
+  color: var(--vermilion);
+}
+#card[data-layout="narrow"] .jr-wager {
+  flex-direction: column;
+}
+#card[data-layout="narrow"] .jr-wager .jr-card {
+  flex: none;
+}
+.jr-row {
+  display: flex;
+  gap: 0.8rem;
+  margin: 0.2rem 0.6rem;
+  flex-wrap: wrap;
+}
+/* ── 游历的路数（docs/board-games/journey-cards-redesign.md §3、§11）：卡面上的路数印、侧边栏按路数排、会成路的那一行 ── */
+/* 路数的印：一个字的方印。墨框是「手上还没有这一路的卡」，朱底是「已经有了 / 成了路」 */
+.jr-way {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.2rem;
+  font: 1.4rem/1 var(--font-brush, var(--font-scene));
+  letter-spacing: 0;
+  color: var(--text);
+  opacity: 0.8;
+}
+.jr-way.on {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: var(--seal-ink);
+  opacity: 0.92;
+}
+/* 卡面右上角；第一行（类别那一行）让出印的位置 */
+.jr-card.way {
+  position: relative;
+}
+.jr-card.way > .jr-way {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.8rem;
+}
+.jr-card.way > .jr-kind {
+  padding-right: 2.6rem;
+}
+.jr-cards.small .jr-card.way > .jr-way {
+  position: static;
+  order: -1;
+  width: 1.6rem;
+  height: 1.6rem;
+  font-size: 1.1rem;
+}
+.jr-cards.small .jr-card.way > .jr-kind {
+  padding-right: 0;
+}
+/* 拿了这一张会成路：卡下面一行，左边一道朱 */
+.jr-combo {
+  margin: 0.2rem 0.6rem;
+  padding: 0.6rem 1rem;
+  border-left: 0.25rem solid var(--vermilion);
+  background: var(--seal-bg);
+  font: 1.3rem/1.6 var(--font-song);
+}
+.jr-combo b {
+  font-weight: 400;
+  color: var(--vermilion);
+  letter-spacing: 0.08em;
+}
+/* 侧边栏：一路一小节——印、名字、凑到几张 */
+.jr-wayhead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0.2rem;
+  font: 400 1.3rem/1.4 var(--font-scene);
+  letter-spacing: 0.12em;
+}
+.jr-wayhead b {
+  font-weight: 400;
+}
+.jr-wayhead small {
+  font: 1.1rem var(--font-song);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.jr-wayhead.made small {
+  color: var(--vermilion);
+}
+.jr-wayhead .jr-way {
+  width: 1.7rem;
+  height: 1.7rem;
+  font-size: 1.15rem;
+}
+.jr-made {
+  margin: 0 0 0.3rem;
+  padding-left: 0.6rem;
+  border-left: 0.2rem solid var(--vermilion);
+  font-size: 1.2rem;
+}
+.jr-hand li small {
+  color: var(--muted);
+}
+
+/* ── 游历一关里的卡签「手牌」（journey-cards-redesign.md §12，web/journey/hand.js）──
+   你的卡在窗口下沿探出一截、只露顶上一个字；鼠标移上去（Tab 到、窄窗口点一下）整手展开。关主的从上沿底下垂下来，只露底下一个字。
+   卡起作用：那一张探出半截、按一枚路数的朱印（.hot）。成路的规则起作用：盘中按一枚大朱印（.jr-madeseal） */
+.jr-deck {
+  --cw: 4rem;
+  --ch: 10.6rem;
+  --peek: 2.4rem;
+  --rise: 5.6rem;
+  --dpaper: #f4ecda;
+  --dedge: #cdbd9c;
+  position: absolute;
+  z-index: 5;
+  left: var(--x, 50%);
+  bottom: 0;
+  translate: -50% 0;
+  height: calc(var(--ch) + 1rem);
+  display: flex;
+  align-items: flex-end;
+  gap: 1.4rem;
+  pointer-events: none;
+}
+:root[data-theme="dark"] .jr-deck {
+  --dpaper: #3a332a;
+  --dedge: #5a4f40;
+}
+.card[data-layout="narrow"] .jr-deck {
+  --cw: 3rem;
+  --ch: 8.4rem;
+  --peek: 2.1rem;
+  --rise: 4.6rem;
+  gap: 0.7rem;
+}
+.jr-deck[hidden] {
+  display: none;
+}
+/* 关主的：从上沿那一条底下垂下来（上面那一截裁掉，不压上沿的字） */
+.jr-deck.her {
+  bottom: auto;
+  top: var(--top, 0);
+  height: calc(var(--rise) + 1.4rem);
+  align-items: flex-start;
+  overflow: hidden;
+}
+.jr-hgroup {
+  position: relative;
+  display: flex;
+  gap: 0.3rem;
+  align-items: flex-end;
+}
+.jr-deck.her .jr-hgroup {
+  align-items: flex-start;
+}
+/* 成了路的那一束：左边一枚横着的小朱印写成路的名字 */
+.jr-hmade {
+  align-self: flex-end;
+  margin: 0 0.1rem 0.6rem 0;
+  padding: 0.15rem 0.3rem;
+  border-radius: 0.2rem;
+  background: var(--vermilion);
+  color: var(--seal-ink);
+  font: 400 1rem/1 var(--font-brush);
+  rotate: -4deg;
+  pointer-events: none;
+}
+.jr-hcard {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--cw);
+  height: var(--ch);
+  margin: 0;
+  padding: 0.3rem 0.2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--dedge);
+  border-radius: 0.3rem;
+  background: var(--dpaper);
+  color: var(--text);
+  box-shadow: 0 -0.2rem 0.6rem rgb(0 0 0 / 0.16);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  /* 收着：只露 --peek 那一截 */
+  translate: 0 calc(var(--ch) - var(--peek));
+  transition:
+    translate 220ms ease,
+    rotate 220ms ease;
+}
+.jr-hcard.made {
+  border-top: 0.3rem solid var(--vermilion);
+}
+.jr-deck.her .jr-hcard {
+  justify-content: flex-end;
+  translate: 0 calc(var(--peek) - var(--ch));
+  box-shadow: 0 0.3rem 0.6rem rgb(0 0 0 / 0.16);
+  cursor: default;
+}
+.jr-hch {
+  font: 400 1.8rem/1 var(--font-brush);
+}
+.card[data-layout="narrow"] .jr-hch {
+  font-size: 1.5rem;
+}
+.jr-hname {
+  font: 400 1rem/1.2 var(--font-song);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.jr-hname small {
+  margin-left: 0.1rem;
+  color: var(--vermilion);
+  font-size: 1rem;
+}
+.jr-hname small.top {
+  padding: 0 0.15rem;
+  border-radius: 0.15rem;
+  background: var(--vermilion);
+  color: var(--seal-ink);
+}
+/* 能点着用的那一张（解局）：顶上一枚石青的「用」，收着也看得见 */
+.jr-hcard.use {
+  border-color: var(--hint);
+}
+.jr-huse {
+  position: absolute;
+  left: -0.5rem;
+  top: -0.5rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--hint);
+  color: var(--seal-ink);
+  font: 400 1rem/1 var(--font-brush);
+  pointer-events: none;
+}
+.jr-hway {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font: 0.8rem var(--font-song);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.jr-hway .jr-way {
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.75rem;
+  color: var(--vermilion);
+  border-color: var(--vermilion);
+}
+.jr-hsub {
+  font: 0.85rem/1.35 var(--font-song);
+  color: var(--muted);
+  text-align: center;
+}
+.card[data-layout="narrow"] .jr-hname {
+  font-size: 0.85rem;
+}
+.card[data-layout="narrow"] .jr-hway,
+.card[data-layout="narrow"] .jr-hsub {
+  font-size: 0.7rem;
+}
+/* 展开：鼠标移上去、Tab 到、点开（.open）——整手升起来，一束里微微散开 */
+.jr-deck:not(.her):hover .jr-hcard,
+.jr-deck:not(.her):focus-within .jr-hcard,
+.jr-deck.open .jr-hcard {
+  translate: 0 0.8rem;
+}
+.jr-deck:not(.her):hover .jr-hgroup > .jr-hcard:first-of-type,
+.jr-deck.open .jr-hgroup > .jr-hcard:first-of-type {
+  rotate: -2deg;
+}
+.jr-deck:not(.her):hover .jr-hgroup > .jr-hcard:last-of-type,
+.jr-deck.open .jr-hgroup > .jr-hcard:last-of-type {
+  rotate: 2deg;
+}
+.jr-deck:not(.her) .jr-hcard {
+  transform-origin: 50% 100%;
+}
+.jr-hcard:focus-visible {
+  outline: 1px dashed var(--vermilion);
+  outline-offset: 2px;
+}
+/* 起作用的那一张：探出半截、顶上按一枚路数的朱印 */
+.jr-deck .jr-hcard.hot {
+  translate: 0 calc(var(--ch) - var(--rise));
+}
+.jr-deck.her .jr-hcard.hot {
+  translate: 0 calc(var(--rise) - var(--ch));
+}
+.jr-hpress {
+  position: absolute;
+  right: -0.6rem;
+  top: -0.6rem;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 0.2rem;
+  background: var(--vermilion);
+  color: var(--seal-ink);
+  font: 400 1.3rem/1 var(--font-brush);
+  rotate: -10deg;
+  animation: jr-press 260ms ease-out both;
+}
+.jr-deck.her .jr-hpress {
+  top: auto;
+  bottom: -0.8rem;
+}
+@keyframes jr-press {
+  from {
+    scale: 1.6;
+    opacity: 0;
+  }
+}
+/* 成路的大印：盘中按下（0.22 秒从 1.4 倍砸下）、停住、淡掉；印在盘的右上那一块，不压天元 */
+.jr-madeseal {
+  position: absolute;
+  z-index: 3;
+  left: 60%;
+  top: 16%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.6rem 0.5rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--vermilion);
+  color: var(--seal-ink);
+  font: 400 4.2rem/1.02 var(--font-brush);
+  rotate: -5deg;
+  filter: drop-shadow(0 0 0.6rem rgb(184 50 42 / 0.35));
+  pointer-events: none;
+  opacity: 0;
+}
+.card[data-layout="narrow"] .jr-madeseal {
+  font-size: 2.6rem;
+}
+.jr-madeseal[hidden] {
+  display: none;
+}
+.jr-madeseal.in {
+  opacity: 0.95;
+  animation: jr-made-in 220ms ease-out;
+}
+.jr-madeseal.in.fade {
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+@keyframes jr-made-in {
+  from {
+    scale: 1.4;
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jr-hcard,
+  .jr-madeseal.in.fade {
+    transition: none;
+  }
+  .jr-hpress,
+  .jr-madeseal.in {
+    animation: none;
+  }
+}
+.jr-madeseal.still {
+  animation: none;
+}
+
+/* ── 残局做错了（错了只是一行字、不知道错在哪）：盘上划掉你那一手、她应的落下，旁边一张小笺 ── */
+.jr-oops {
+  position: absolute;
+  z-index: 30;
+  width: min(17rem, 60%);
+  padding: 0.7rem 0.9rem 0.8rem;
+  border-radius: 0.6rem;
+  background: var(--slip-bg, var(--paper, #f6f0e3));
+  box-shadow: 0 0.3rem 1.2rem rgb(0 0 0 / 0.18), 0 0 0 1px var(--edge);
+  font: 1.25rem/1.55 var(--font-song);
+  color: var(--text);
+  pointer-events: auto;
+}
+.jr-oops[hidden] {
+  display: none;
+}
+.jr-oops-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.35rem;
+}
+.jr-oops-seal {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.25rem;
+  background: var(--vermilion);
+  color: #fff6ec;
+  font: 400 1.4rem/1 var(--font-scene);
+  transform: rotate(-5deg);
+}
+/* 机会：两枚小印，用掉的裂开、淡下去 */
+.jr-oops-lives {
+  display: inline-flex;
+  gap: 0.3rem;
+}
+.jr-oops-lives i {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 0.15rem;
+  background: var(--vermilion);
+  opacity: 0.85;
+}
+.jr-oops-lives i.spent {
+  background:
+    linear-gradient(118deg, transparent 46%, var(--paper, #f6f0e3) 47% 55%, transparent 56%),
+    var(--vermilion);
+  opacity: 0.3;
+}
+.jr-oops-left {
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+.jr-oops-why {
+  margin: 0;
+}
+.jr-oops-tip {
+  margin: 0.4rem 0 0;
+  font-size: 1.1rem;
+  color: var(--muted);
+}

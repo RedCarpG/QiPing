@@ -1,0 +1,480 @@
+// 光照层（web/feel-lighting.js）在真页面里（本机默认走显卡，拿不到显卡退回 swiftshader，test/screens/launch.mjs）
+//   - 走光照层时（地址带 ?litsoft：无头 Chromium 是 swiftshader 软件渲染，带它才照算）：同一局面算两次结果一样（整张光照画布逐像素一样）；
+//     静着 0 次 rAF、不再合成、不再算光；鼠标悬着、光标这些记号变了也不重算光；下一手只合成、算光几次，落定以后又静了；
+//     动效「关」、prefers-reduced-motion 照旧（下子不排 rAF）；钟跨过 18 点换成夜里、重算一次光。
+//   - 退路：没有 WebGL（getContext("webgl") 回 null）、软件渲染（不带 ?litsoft 的 swiftshader：开了 --enable-unsafe-swiftshader 时
+//     failIfMajorPerformanceCaveat 照样建得出来，靠渲染器的名字认出来）
+//     都走 2d：#stage 不挂 lit，棋盘照老样子全画在 #board 上。
+// 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（install 后 pauseAt）。
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { createServer, type Server } from "node:http";
+import { createRequire } from "node:module";
+import { existsSync } from "node:fs";
+import { extname, join, normalize } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { launchBrowser, launchSoft } from "./screens/launch.mjs";
+import { pauseClock, readWeb, listenSafe } from "./dom-setup.js";
+
+declare const window: any;
+declare const document: any;
+declare const HTMLCanvasElement: any;
+declare const getComputedStyle: any;
+declare const Image: any;
+type Page = any;
+type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
+
+let pw: { chromium: { launch(o?: unknown): Promise<Browser> } } | null = null;
+try {
+  pw = createRequire(import.meta.url)("playwright");
+} catch {
+  pw = null;
+}
+
+const web = join(__dirname, "..", "web");
+const FAKE = `
+  window.__sent = [];
+  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {},
+    onPause(fn) { window.__pause = fn; }, onResume() {} };
+`;
+const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
+const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
+const mv = (t: string) => (t.charCodeAt(0) - 97 + Number(t[1]) * 9) | ((t.charCodeAt(2) - 97 + Number(t[3]) * 9) << 7);
+
+let server: Server;
+let browser: Browser;
+/** 测「软件渲染走退路」用的 swiftshader 浏览器（用到才起）。 */
+let soft: Browser | null = null;
+/** 光照层开着要往地址里加的（显卡时 ""，swiftshader 时 litsoft&litq=low）。 */
+let litQuery = "";
+let gpu = false;
+let base = "";
+
+describe.skipIf(!pw)("光照层（页面）", () => {
+  /**
+   * 鼠标挪开、手上不拿子。以前挪到窗口左下角就行；「子一直拿在手上」起那里是桌面，子跟着光标、弹簧落定前还要跑十几帧 rAF，
+   * 这里测「静着不排 rAF」，所以挪到左上「枰」那枚按钮上（按钮不算桌面，不拿子）。
+   */
+  const away = async (page: Page) => {
+    const b = await (await page.$("#menubtn"))?.boundingBox();
+    await page.mouse.move(b ? b.x + b.width / 2 : 2, b ? b.y + b.height / 2 : 2);
+  };
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      const url = new URL(req.url ?? "/", "http://x");
+      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
+      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
+      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
+      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
+    });
+    await listenSafe(server);
+    const addr = server.address();
+    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    // 本机默认走显卡（光照层本来就走 gl、产品精度）；拿不到显卡退回 swiftshader + ?litsoft&litq=low（test/screens/launch.mjs）
+    const b = await launchBrowser(pw!.chromium, { lit: true });
+    browser = b.browser;
+    litQuery = b.litQuery;
+    gpu = b.gpu;
+  }, 30_000);
+  afterAll(async () => {
+    await browser?.close();
+    await soft?.close();
+    server?.close();
+  });
+
+  async function open({ prefs = {}, soft: soft_ = true, noGl = false, at = "2026-11-22T12:00:00", reduce = false }: { prefs?: Record<string, unknown>; soft?: boolean; noGl?: boolean; at?: string; reduce?: boolean } = {}) {
+    // 能测到要测的东西的最小窗口（720 × 480 还是宽版式，600 以下变窄版）、1 倍像素：软件渲染算一次光、合成都便宜。
+    // 本机跑这一组用 --maxWorkers=1：每个 swiftshader 的浏览器约 1 GB
+    // soft: false 是测退路：另起一个 swiftshader 的浏览器，地址不带 litsoft
+    if (!soft_ && !soft) soft = await launchSoft(pw!.chromium);
+    const page = await (soft_ ? browser : soft!).newPage({ viewport: { width: 720, height: 480 }, deviceScaleFactor: 1 });
+    if (reduce) await page.emulateMedia({ reducedMotion: "reduce" });
+    if (noGl)
+      await page.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (this: any, type: string, ...rest: any[]) {
+          return type === "webgl" || type === "webgl2" || type === "experimental-webgl" ? null : get.call(this, type, ...rest);
+        } as any;
+      });
+    await pauseClock(page, new Date(new Date(at).getTime() + 1000));
+    // 显卡：地址什么都不带（光照层走 gl、产品精度）。swiftshader：?litsoft&litq=low（测试精度；这一组断言的是算没算、
+    // 算几次、两次一不一样，低精度照样测得到）。测退路（soft: false）：swiftshader、不带 litsoft
+    await page.goto(`${base}?${soft_ ? litQuery : "litq=low"}`);
+    await page.waitForFunction(() => !!window.__deliver);
+    await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...prefs });
+    await page.evaluate(() => document.fonts.ready);
+    await page.clock.runFor(50);
+    await page.evaluate(() => {
+      window.__rafN = 0;
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (fn: any) => (window.__rafN++, raf(fn));
+    });
+    return page;
+  }
+  /** 摆好的局面落定：不让假时钟一帧帧推动画（软件渲染下每帧都要合成整页），直接 finish() 跳到最后。 */
+  async function settle(page: Page) {
+    await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
+    await page.clock.runFor(100);
+    await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
+    await away(page);
+    await page.clock.runFor(100);
+  }
+  /** 动画跳到最后（只在要断言的时刻停）。 */
+  const skip = async (page: Page) => {
+    await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
+    await page.clock.runFor(100);
+  };
+  const stats = (page: Page) => page.evaluate(() => window.__boardGamesLighting.stats());
+  const mode = (page: Page) => page.evaluate(() => ({ mode: window.__boardGamesLighting.mode(), lit: document.getElementById("stage").classList.contains("lit") }));
+  /** 整张光照画布（逐像素比）。 */
+  const snap = (page: Page) => page.evaluate(() => document.getElementById("lit").toDataURL("image/png"));
+  /** 两张光照画布差多少（每个通道 0–255）：最大差、平均差、差 > 8 的像素占多少。 */
+  const diff = (page: Page, a: string, b: string) =>
+    page.evaluate(
+      async ([x, y]: string[]) => {
+        const load = async (u: string) => {
+          const im = new Image();
+          im.src = u;
+          await im.decode();
+          const c = document.createElement("canvas");
+          c.width = im.width;
+          c.height = im.height;
+          const g = c.getContext("2d");
+          g.drawImage(im, 0, 0);
+          return g.getImageData(0, 0, c.width, c.height).data;
+        };
+        const [p, q] = await Promise.all([load(x), load(y)]);
+        let max = 0;
+        let sum = 0;
+        let big = 0;
+        for (let i = 0; i < p.length; i += 4) {
+          let m = 0;
+          for (let k = 0; k < 3; k++) {
+            const d = Math.abs(p[i + k] - q[i + k]);
+            sum += d;
+            if (d > m) m = d;
+          }
+          if (m > max) max = m;
+          if (m > 8) big++;
+        }
+        return { max, mean: sum / ((p.length / 4) * 3), big: big / (p.length / 4) };
+      },
+      [a, b],
+    );
+  const setup = (page: Page, game: string) =>
+    page.evaluate(
+      ([g, xq]: [string, number[]]) => {
+        if (g === "gomoku") window.__boardGamesSetup([112, 113, 128, 96, 127]);
+        if (g === "go") window.__boardGamesSetup([40, 41, 30, 50], { game: "go", size: 9 });
+        if (g === "xiangqi") window.__boardGamesSetup(xq, { game: "xiangqi" });
+        window.__boardGamesHush();
+      },
+      [game, "h2e2 h9g7 h0g2 i9h9".split(" ").map(mv)],
+    );
+
+  it.each(["gomoku", "go", "xiangqi"])("%s：走光照层；同一局面算两次，整张图逐像素一样；静着 0 次 rAF、不再算", { timeout: 120_000 }, async (game) => {
+    const page = await open({ prefs: { game } });
+    await setup(page, game);
+    await settle(page);
+    expect(await mode(page)).toEqual({ mode: "gl", lit: true });
+    expect(await page.evaluate(() => window.__boardGamesLighting.quality())).toBe(gpu ? "fine" : "low");
+    const a = await snap(page);
+    const s0 = await stats(page);
+    expect(s0.composes).toBeGreaterThan(0);
+    // 静着：3 秒里不排 rAF、不合成、不算光
+    const f0 = await page.evaluate(() => window.__rafN);
+    await page.clock.runFor(3000);
+    expect(await page.evaluate(() => window.__rafN)).toBe(f0);
+    expect(await stats(page)).toEqual(s0);
+    // 侧边栏重画、棋盘重画同一个局面：不重算
+    await page.evaluate(() => window.__boardGamesHush());
+    await page.clock.runFor(200);
+    expect((await stats(page)).composes).toBe(s0.composes);
+    // 强制作废缓存、重画同一个局面（根上的 style 变了：页面当换主题处理，光照层作废缓存、棋盘重画）：再算一次，结果逐像素一样
+    await page.evaluate(() => document.documentElement.style.setProperty("--lit-test", "1"));
+    await page.clock.runFor(50);
+    expect((await stats(page)).composes).toBe(s0.composes + 1);
+    const b = await snap(page);
+    // swiftshader 逐像素一样；显卡的驱动算浮点有一点点抖（实测最大差 1–4、平均 0.00005），只许这么点：没有一个像素差 > 8
+    if (!gpu) expect(b).toBe(a);
+    else {
+      const d = await diff(page, a, b);
+      // 不卡单个像素的最大差：桌上多了两只棋罐以后，个别像素的抖跟着机器忙不忙变：
+      // 闲时 18、满负载时 36，DEV 上没改代码也一样），可差 > 8 的一直只有 1–2 个像素（约 35 万个里）、平均差 0.0002。
+      // 真算错了是大片变：差 > 8 的不超过万分之一、平均差 < 0.01
+      expect(d.big).toBeLessThanOrEqual(0.0001);
+      expect(d.mean).toBeLessThan(0.01);
+    }
+    await page.close();
+  });
+
+  it("记号变了（鼠标悬着、光标）不重算光；下一手只算几次，落定以后又静了", { timeout: 120_000 }, async () => {
+    const page = await open();
+    await setup(page, "gomoku");
+    await settle(page);
+    const s0 = await stats(page);
+    const box = await (await page.$("#board")).boundingBox();
+    const [hx, hy] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), 140);
+    await page.mouse.move(box.x + hx, box.y + hy);
+    await page.clock.runFor(300);
+    await page.keyboard.press("ArrowLeft");
+    await page.clock.runFor(100);
+    expect((await stats(page)).composes).toBe(s0.composes);
+    // 下一手：拿起、落下、放回棋盘，合成几次；落定以后不再动
+    await page.mouse.click(box.x + hx, box.y + hy);
+    await page.evaluate(() => window.__boardGamesHush());
+    await page.clock.runFor(200);
+    await skip(page);
+    const s1 = await stats(page);
+    expect(s1.composes).toBeGreaterThan(s0.composes);
+    expect(s1.composes - s0.composes).toBeLessThanOrEqual(4);
+    // 落下来的那颗、被震的邻子在效果层上用的是光照层按那一点的光算好的小图（不是 2D 的材质图）
+    expect(s1.sprites).toBeGreaterThan(s0.sprites);
+    await away(page);
+    await page.clock.runFor(300);
+    const s2 = await stats(page);
+    const f0 = await page.evaluate(() => window.__rafN);
+    await page.clock.runFor(3000);
+    expect(await page.evaluate(() => window.__rafN)).toBe(f0);
+    expect(await stats(page)).toEqual(s2);
+    await page.close();
+  });
+
+  it.each([
+    ["动效「关」", { prefs: { motion: "off" } }],
+    ["prefers-reduced-motion", { reduce: true }],
+  ])("%s：照旧，下子不排 rAF；光照层照算", { timeout: 120_000 }, async (_name, o: any) => {
+    const page = await open(o);
+    await setup(page, "gomoku");
+    await settle(page);
+    expect((await mode(page)).mode).toBe("gl");
+    const s0 = await stats(page);
+    const f0 = await page.evaluate(() => window.__rafN);
+    const box = await (await page.$("#board")).boundingBox();
+    const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), 140);
+    await page.mouse.click(box.x + x, box.y + y);
+    await page.evaluate(() => window.__boardGamesHush());
+    // 「关」不排 rAF，推多久都便宜；「少」会自己播完停下（这一条要看它自己停）
+    await page.clock.runFor(1500);
+    expect(await page.evaluate(() => window.__boardGamesFeel.spinning())).toBe(false);
+    if (o.prefs?.motion === "off") expect(await page.evaluate(() => window.__rafN)).toBe(f0);
+    expect((await stats(page)).composes).toBeGreaterThan(s0.composes);
+    await page.close();
+  });
+
+  const lightApi = (page: Page) => page.evaluate(() => ({ time: window.__boardGamesLighting.time(), sky: window.__boardGamesLighting.sky(), mode: window.__boardGamesLighting.mode(), over: window.__boardGamesLighting.overlays() }));
+  const sky = (page: Page, place: unknown, weather: unknown) => page.evaluate(([p, w]: unknown[]) => window.__deliver({ type: "sky", place: p, weather: w }), [place, weather]);
+
+  it("钟走到黄昏、夜里每换一档只重算一次光（不重新合成），旧画面 2 秒淡掉，不排 rAF", { timeout: 120_000 }, async () => {
+    // 动效「少」：这一条把假时钟往前拨 80 分钟，平时会漂的浮尘（每秒 15 回的定时器）要一回回跑完，会超时；
+    // 「少」时那一层不转，换光、淡变照旧（淡变只在「关」时没有）
+    const page = await open({ at: "2026-11-22T17:20:00", prefs: { motion: "less" } });
+    await setup(page, "gomoku");
+    await settle(page);
+    expect((await lightApi(page)).time).toBe("day");
+    const day = await snap(page);
+    const s0 = await stats(page);
+    const f0 = await page.evaluate(() => window.__rafN);
+    // 开局收起新局笺时已经淡过一次（笺开着时不画窗影，收起淡回来），只数这以后的
+    const fades0 = (await lightApi(page)).over.fades;
+    // 17:35：黄昏第一档
+    await page.clock.runFor(15 * 60_000);
+    let l = await lightApi(page);
+    expect(l.time).toBe("dusk");
+    const s1 = await stats(page);
+    expect(s1.renders).toBe(s0.renders + 1);
+    expect(s1.composes).toBe(s0.composes);
+    // 换档那一刻（17:33）淡了一次，2 秒后已经拿掉
+    expect(l.over.fades).toBe(fades0 + 1);
+    expect(l.over.fade).toBe(false);
+    // 18:40：夜里；一路一档一档换过来，没有重新合成
+    await page.clock.runFor(65 * 60_000);
+    l = await lightApi(page);
+    expect(l.time).toBe("night");
+    expect((await stats(page)).composes).toBe(s0.composes);
+    expect(await page.evaluate(() => window.__rafN)).toBe(f0);
+    expect(await snap(page)).not.toBe(day);
+    await page.close();
+  });
+
+  it("黄昏的光：窗光和一组灯都算、混着，和白天、夜里都不一样", { timeout: 120_000 }, async () => {
+    const page = await open({ at: "2026-11-22T18:00:00" });
+    await setup(page, "gomoku");
+    await settle(page);
+    expect((await lightApi(page)).sky).toEqual({ phase: 0.5, weather: "clear" });
+    const dusk = await snap(page);
+    await page.evaluate(() => window.__boardGamesLighting.bench(1, "day"));
+    const day = await snap(page);
+    await page.evaluate(() => window.__boardGamesLighting.bench(1, "night"));
+    const night = await snap(page);
+    expect((await diff(page, dusk, day)).big).toBeGreaterThan(0.05);
+    expect((await diff(page, dusk, night)).big).toBeGreaterThan(0.05);
+    await page.close();
+  });
+
+  it("天气：雨来了交叉淡变、换窗光；天气没有（没给权限）当晴；有城市按太阳", { timeout: 120_000 }, async () => {
+    const page = await open({ at: "2026-11-22T12:00:00" });
+    await setup(page, "gomoku");
+    await settle(page);
+    const clear = await snap(page);
+    const s0 = await stats(page);
+    await sky(page, null, "drizzle");
+    let l = await lightApi(page);
+    expect(l.sky).toEqual({ phase: 0, weather: "rain" });
+    expect(l.over.fade).toBe(true);
+    expect((await stats(page)).renders).toBe(s0.renders + 1);
+    expect((await stats(page)).composes).toBe(s0.composes);
+    const rain = await snap(page);
+    expect((await diff(page, clear, rain)).big).toBeGreaterThan(0.05);
+    // 同样的天气再报一次：不重算
+    await sky(page, null, "rain");
+    expect((await stats(page)).renders).toBe(s0.renders + 1);
+    await sky(page, null, null);
+    expect((await lightApi(page)).sky).toEqual({ phase: 0, weather: "clear" });
+    // 城市在那一刻是半夜的经度上（赤道，太阳在脚底下）：按太阳，是夜里。不管跑测试的机器在哪个时区
+    const h = new Date("2026-11-22T12:00:00").getUTCHours();
+    await sky(page, { lat: 0, lon: ((540 - h * 15) % 360) - 180 }, null);
+    expect((await lightApi(page)).time).toBe("night");
+    await page.close();
+  });
+
+  it("雷雨：偶尔一闪（20–60 秒）不排 rAF；动效「关」、暂停时不闪", { timeout: 120_000 }, async () => {
+    const page = await open({ at: "2026-11-22T12:00:00" });
+    await setup(page, "gomoku");
+    await settle(page);
+    await sky(page, null, "storm");
+    await page.clock.runFor(2100);
+    let l = await lightApi(page);
+    expect(l.over.flashTimer).toBe(true);
+    const f0 = await page.evaluate(() => window.__rafN);
+    await page.clock.runFor(61_000);
+    l = await lightApi(page);
+    expect(l.over.flashes).toBeGreaterThanOrEqual(1);
+    expect(await page.evaluate(() => window.__rafN)).toBe(f0);
+    // 动效「关」：不闪
+    await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { motion: "off" }, talkLevel: "normal" }));
+    const n = (await lightApi(page)).over.flashes;
+    await page.clock.runFor(130_000);
+    expect((await lightApi(page)).over.flashes).toBe(n);
+    // 动效回来，宿主暂停：不排闪电
+    await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { motion: "normal" }, talkLevel: "normal" }));
+    await page.evaluate(() => window.__pause());
+    expect((await lightApi(page)).over.flashTimer).toBe(false);
+    await page.close();
+  });
+
+  it("光影「关」：不走光照层，棋盘照老样子画；「跟着时间天气」再开回来", { timeout: 120_000 }, async () => {
+    const page = await open({ prefs: { lighting: "off" } });
+    await setup(page, "gomoku");
+    await settle(page);
+    expect(await mode(page)).toEqual({ mode: "off", lit: false });
+    await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { lighting: "live" }, talkLevel: "normal" }));
+    await settle(page);
+    expect(await mode(page)).toEqual({ mode: "gl", lit: true });
+    expect((await stats(page)).composes).toBeGreaterThan(0);
+    await page.close();
+  });
+
+  it("退路：软件渲染（不带 ?litsoft）走 2d，棋盘照老样子画在 #board 上", { timeout: 60_000 }, async () => {
+    const page = await open({ soft: false });
+    await setup(page, "gomoku");
+    await settle(page);
+    expect(await mode(page)).toEqual({ mode: "2d", lit: false });
+    expect(await page.evaluate(() => getComputedStyle(document.getElementById("lit")).display)).toBe("none");
+    expect(await stats(page)).toEqual({ renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0 });
+    // 子画在 #board 上（中间那颗黑子的位置不透明）
+    const alpha = await page.evaluate(() => {
+      const c = document.getElementById("board");
+      const [x, y] = window.__boardGamesPointOf(112);
+      const d = window.devicePixelRatio || 1;
+      return c.getContext("2d").getImageData(Math.round(x * d), Math.round(y * d), 1, 1).data[3];
+    });
+    expect(alpha).toBe(255);
+    await page.close();
+  });
+
+  it("效果层的子用打过光的小图；象棋吃子（走着的车、碎块）也是；退路时不用", { timeout: 120_000 }, async () => {
+    const page = await open({ prefs: { game: "xiangqi" } });
+    await page.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), "h2e2 h7h3 i0i1 a6a5 i1h1 a5a4".split(" ").map(mv));
+    await settle(page);
+    const s0 = await stats(page);
+    const sq = (t: string) => t.charCodeAt(0) - 97 + Number(t[1]) * 9;
+    await page.evaluate(([a, b]: number[]) => (window.__boardGamesXqTry(a, b), window.__boardGamesHush()), [sq("h1"), sq("h3")]);
+    await page.clock.runFor(100);
+    const s1 = await stats(page);
+    expect(s1.sprites).toBeGreaterThan(s0.sprites);
+    // 跳到最后、静下来：不再画小图、不排 rAF
+    await skip(page);
+    const s2 = await stats(page);
+    const f0 = await page.evaluate(() => window.__rafN);
+    await page.clock.runFor(3000);
+    expect(await stats(page)).toEqual(s2);
+    expect(await page.evaluate(() => window.__rafN)).toBe(f0);
+    await page.close();
+    // 退路：同一步走完，一张打过光的小图都不画
+    const off = await open({ prefs: { game: "xiangqi" }, soft: false });
+    await off.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), "h2e2 h7h3 i0i1 a6a5 i1h1 a5a4".split(" ").map(mv));
+    await settle(off);
+    await off.evaluate(([a, b]: number[]) => (window.__boardGamesXqTry(a, b), window.__boardGamesHush()), [sq("h1"), sq("h3")]);
+    await off.clock.runFor(300);
+    await skip(off);
+    expect((await stats(off)).sprites).toBe(0);
+    await off.close();
+  });
+
+  it("象棋硝烟：平时浮尘是静的一张（三种棋都有）；将军起烟（尾巴不挡她落子），2.5 秒后 0 帧；光影「关」时都没有", { timeout: 120_000 }, async () => {
+    const CHE = "d0e1 a6a5 e3e4 e6e5 e4e5 i6i5 e5d5 a5a4 b2b1 i5i4 a0a2 a9a8".split(" ").map(mv);
+    const sq = (t: string) => t.charCodeAt(0) - 97 + Number(t[1]) * 9;
+    const page = await open({ prefs: { game: "xiangqi" } });
+    await page.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), CHE);
+    await settle(page);
+    const motes = () => page.evaluate(() => window.__boardGamesLighting.motes());
+    const m0 = await motes();
+    expect(m0.on).toBe(true);
+    expect(m0.n).toBeGreaterThan(0);
+    // 静的：不排 rAF
+    const f0 = await page.evaluate(() => window.__rafN);
+    await page.clock.runFor(3000);
+    expect(await page.evaluate(() => window.__rafN)).toBe(f0);
+    // 车将军烟和将军同一刻起；将军那一下 1.5 秒（她等的就是它），烟尾巴 2.5 秒
+    const h0 = await page.evaluate(() => ({ ...window.__boardGamesHaze }));
+    await page.evaluate(([a, b]: number[]) => (window.__boardGamesXqTry(a, b), window.__boardGamesHush()), [sq("a2"), sq("e2")]);
+    const h1 = await page.evaluate(() => ({ ...window.__boardGamesHaze }));
+    expect(h1.checks).toBe(h0.checks + 1);
+    expect(h1.lastAsh).toBe(14);
+    expect(h1.lastDim).toBe(true);
+    expect(await page.evaluate(() => window.__boardGamesFeel.remaining("lead"))).toBeLessThanOrEqual(1500);
+    await page.clock.runFor(1600);
+    expect(await page.evaluate(() => [window.__boardGamesFeel.busy(), window.__boardGamesFeel.remaining()])).toEqual([true, 0]);
+    expect((await page.evaluate(() => window.__boardGamesHaze.peakAsh)) as number).toBeLessThanOrEqual(32);
+    await page.clock.runFor(1100);
+    expect(await page.evaluate(() => window.__boardGamesFeel.busy())).toBe(false);
+    const f1 = await page.evaluate(() => window.__rafN);
+    await page.clock.runFor(2000);
+    expect(await page.evaluate(() => window.__rafN)).toBe(f1);
+    // 换成五子棋：五子棋也有浮尘（以前只象棋）
+    await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { game: "gomoku" }, talkLevel: "normal" }));
+    await setup(page, "gomoku");
+    await settle(page);
+    expect(await page.evaluate(() => document.documentElement.dataset.game)).toBe("gomoku");
+    expect((await motes()).on).toBe(true);
+    await page.close();
+    // 光影「关」：没有浮尘，将军也不起烟
+    const off = await open({ prefs: { game: "xiangqi", lighting: "off" } });
+    await off.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), CHE);
+    await settle(off);
+    expect(await off.evaluate(() => window.__boardGamesLighting.motes())).toEqual({ on: false, n: 0 });
+    const c0 = await off.evaluate(() => window.__boardGamesHaze.checks);
+    await off.evaluate(([a, b]: number[]) => (window.__boardGamesXqTry(a, b), window.__boardGamesHush()), [sq("a2"), sq("e2")]);
+    expect(await off.evaluate(() => window.__boardGamesHaze.checks)).toBe(c0);
+    await skip(off);
+    await off.close();
+  });
+
+  it("退路：没有 WebGL 走 2d（带 ?litsoft 也一样）", { timeout: 60_000 }, async () => {
+    const page = await open({ noGl: true });
+    await setup(page, "gomoku");
+    await settle(page);
+    expect(await mode(page)).toEqual({ mode: "2d", lit: false });
+    await page.close();
+  });
+});

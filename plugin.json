@@ -1,0 +1,40 @@
+{
+  "id": "board-games",
+  "name": "棋枰",
+  "version": "0.79.1",
+  "description": "在小窗里和她下五子棋、围棋、象棋：对弈、指点两种玩法，四档难度（默认「棋逢对手」，她照你的水平下），一局完了能复盘、导出棋谱；不会下的有「启蒙」，五子棋有「残局」。下得越久她和你越熟（「棋缘」）：旧事、棋谱本、赌一盘、快棋这些花样，熟了还能「游历」、下「揭棋」。她用自带的引擎下；你自己装了 Pikafish 时，象棋的分析换成它算、多一档「最强」；装了 Rapfi 时，五子棋的复盘和争一手换成它算。",
+  "uses": ["休息", "陪伴"],
+  "group": "小游戏",
+  "icon": "web/icon.svg",
+  "author": "RedCarpG",
+  "source": "https://github.com/RedCarpG/QiPing",
+  "official": true,
+  "cirra": { "api": "1.31" },
+  "permissions": {
+    "reads": ["weather"],
+    "deeds": true,
+    "talk": "棋盘的文字和每一手的分析",
+    "programs": [
+      "pikafish（你自己装的象棋引擎 Pikafish，在设置里填了位置、下象棋时才起，分析局面和「最强」那档落子用；标准输入输出说话，不联网、不开端口，关了棋盘就结束）",
+      "rapfi（你自己装的五子棋引擎 Rapfi，在设置里填了位置、复盘五子棋和争一手时才起，只分析局面、不替她落子；标准输入输出说话，不联网、不开端口，关了棋盘就结束）"
+    ]
+  },
+  "contributes": {
+    "sources": ["board-games"],
+    "windows": [{ "id": "board", "title": "棋枰", "page": "web/index.html", "width": 1440, "height": 900, "resizable": true, "maximizable": true }]
+  },
+  "game": {
+    "stage": "window",
+    "window": "board",
+    "minutes": "五子棋一局 5–10 分钟，9 路围棋 10 分钟，象棋 20–40 分钟",
+    "tags": ["五子棋", "下棋", "围棋", "手谈", "象棋", "中国象棋"],
+    "breakRound": true,
+    "cover": "web/cover.svg",
+    "talk": {
+      "pace": { "base": 2, "per": 6, "unit": "turn" },
+      "gap": { "turns": 4, "seconds": 30 },
+      "chat": true,
+      "chatWords": ["棋", "五子", "这步", "这手", "下哪", "活三", "活四", "冲四", "黑", "白", "悔棋", "认输", "提示", "局势", "围棋", "提子", "打劫", "劫", "眼", "大龙", "目", "贴目", "官子", "让子", "点目", "停一手", "死活", "手谈", "象棋", "将军", "将死", "绝杀", "抽将", "中炮", "跳马", "出车", "过河", "卧槽", "马后炮", "兑子", "捉子", "长将", "求和", "残局", "布局", "游历", "关主", "揭棋", "暗子"]
+    }
+  }
+}

@@ -1,0 +1,881 @@
+/* table.css：整窗一张棋桌：左上那一簇、纸签、桌上的字、她那一句竖写、棋罐棋盒、逐字写出。
+   这些文件按 index.html 里的顺序叠（后面的盖前面的），顺序别换；分区注释以「── 名字 ──」开头，先 Grep "── " 拿目录再分段读。
+   风格（色板、氛围、棋盘和子）在 theme.css、go-theme.css、xiangqi-theme.css，排在这些后面。 */
+
+/* ── 上沿只留棋签、状态、玩法 · 难度；这一局的按钮写成纸签放在棋盘边的桌面上；
+   棋盘下面那一行按键提示不占地方（盘变大）；她的提议进侧边栏；侧边栏左沿一个收起把手 ── */
+.strip {
+  height: 3rem;
+  position: relative;
+}
+/* 题签的下沿：一道两头淡掉的淡墨线 */
+.strip::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 30%, transparent) 8%, color-mix(in srgb, var(--text) 16%, transparent) 75%, transparent);
+}
+.card[data-layout="narrow"] .strip::after {
+  display: none;
+}
+/* 棋签、关掉：可点的不小于 32 像素 */
+.kinds button {
+  width: max(2.4rem, 32px);
+  height: max(2.4rem, 32px);
+  line-height: calc(max(2.4rem, 32px) - 2px);
+}
+.strip .acts .icon,
+.strip .modeline:not(.plain) {
+  min-width: 32px;
+  min-height: 32px;
+}
+/* 现在没有按钮跟玩法抢地方：玩法 · 难度不用先缩 */
+#bar .mid > #status {
+  max-width: none;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+#wrap {
+  position: relative;
+}
+/* 桌上的摆件（光照层没开时画在这里）：盖住 #wrap，在棋盘底下 */
+.props {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.props[hidden] {
+  display: none;
+}
+
+/* 纸签：宣纸色的一张小签（新局、再来一盘这些主按钮是朱签），带一点影子，像立在桌上 */
+.slips {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+}
+.slips[hidden],
+.slips > [hidden] {
+  display: none;
+}
+.slips > button {
+  position: relative;
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 1rem;
+  border: none;
+  border-radius: 2px;
+  font: 400 1.3rem/1.2 var(--font-song);
+  letter-spacing: 0.14em;
+  color: var(--text);
+  white-space: nowrap;
+  background: linear-gradient(180deg, #fbf6ea, #efe4cf);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    2px 5px 8px rgb(30 18 8 / 0.3);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+:root[data-theme="dark"] .slips > button {
+  background: linear-gradient(180deg, #3d342b, #2f2721);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    2px 5px 9px rgb(0 0 0 / 0.55);
+}
+.slips > button::after {
+  display: none;
+}
+.slips > button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.slips > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.slips > button.primary,
+.slips > button.red {
+  color: #fff4ea;
+  background: linear-gradient(180deg, #b8432a, #9a311f);
+}
+:root[data-theme="dark"] .slips > button.primary,
+:root[data-theme="dark"] .slips > button.red {
+  color: #f6e2d4;
+  background: linear-gradient(180deg, #a83c26, #86291a);
+}
+/* 悔棋次数：一个小圈 */
+.slips .cnt {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0 0 0 0.3rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 1rem;
+  letter-spacing: 0;
+  opacity: 0.65;
+  writing-mode: horizontal-tb;
+}
+.slips[data-dir="v"] .cnt {
+  margin: 0.35rem 0 0;
+}
+.slips .cnt i {
+  display: none;
+}
+/* 换玩法：淡一点的签（不是这一局的事） */
+.slips > .swap {
+  color: var(--muted);
+}
+.slips > .swap[aria-expanded="true"] {
+  color: var(--text);
+}
+/* 竖着一列（宽窗口，立在棋盘右边）：字竖写 */
+.slips[data-dir="v"] {
+  flex-direction: column;
+}
+.slips[data-dir="v"] > button {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  padding: 0.9rem 0.5rem 0.7rem;
+  letter-spacing: 0.3em;
+  min-width: 34px;
+}
+/* 每张签微微歪一点，像随手立着的（减少动效不影响：它不动） */
+.slips > button:nth-child(odd) {
+  rotate: -0.8deg;
+}
+.slips > button:nth-child(even) {
+  rotate: 0.6deg;
+}
+
+/* 「下完了 · 回车 再来一盘」那一条：不占地方，贴在棋盘下沿外面（placeSlips 摆 top） */
+#wrap > .keyrow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  min-height: 0;
+  padding: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+#wrap > .keyrow > * {
+  pointer-events: auto;
+}
+
+/* 按键提示：鼠标在棋盘上停一会儿，棋盘下沿里面浮出一行 */
+.keytip {
+  position: absolute;
+  z-index: 5;
+  margin: 0;
+  padding: 0.25rem 0.9rem;
+  border-radius: 999px;
+  font: 1.1rem/1.6 var(--font-song);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--paper-solid, #f6f0e3) 88%, transparent);
+  box-shadow: 0 0.1rem 0.6rem rgb(0 0 0 / 0.1);
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: keytip-in 0.25s ease-out;
+}
+:root[data-theme="dark"] .keytip {
+  background: color-mix(in srgb, #1e1a16 88%, transparent);
+}
+.keytip[hidden] {
+  display: none;
+}
+@keyframes keytip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 她的提议（侧边栏她的话底下） */
+.soffer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.6rem;
+  margin: 0.2rem 0 0.6rem;
+  font: 1.2rem/1.5 var(--font-song);
+  color: var(--vermilion);
+}
+.soffer:not(:has(> button:not([hidden]))) {
+  display: none;
+}
+.soffer .grad {
+  min-height: 32px;
+  border-color: color-mix(in srgb, var(--vermilion) 70%, transparent);
+  color: var(--vermilion);
+}
+
+/* 设置「按键」：两栏，键在左 */
+.keys-all {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0.2rem 0 0.4rem;
+  font: 1.15rem/1.6 var(--font-song);
+}
+.keys-all dt {
+  color: var(--text);
+  letter-spacing: 0.04em;
+}
+.keys-all dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ══ 没有上沿、侧边栏，整个窗口就是桌面 ══
+   左上「枰」（菜单，Esc 也开）+ 五 · 围 · 象 + 状态一行淡字；右上 ×；侧边栏的页挪进 Esc 菜单（#menu、#veil），
+   开局前的新局笺也是菜单里「新局」那一页。棋盘按整窗算（layout() 给左上那一簇、底下她那一句让地方） */
+.main {
+  padding: 0;
+  position: relative;
+}
+/* 桌上的字：墨字四周一圈桌色的晕，压在木纹、树影上也读得清 */
+:root {
+  --halo: rgb(238 226 200 / 0.95);
+  --table-text: #1f1812;
+}
+:root[data-theme="dark"] {
+  --halo: rgb(18 11 6 / 0.92);
+  --table-text: #efe4cf;
+}
+/* 左上那一簇：不占地方，浮在桌面上 */
+#bar.strip {
+  position: absolute;
+  /* 菜单开着时这一簇也在蒙层上面：开局前（新局笺那一页）也能直接换棋、开关菜单 */
+  z-index: 44;
+  left: 0.8rem;
+  right: 4.4rem;
+  top: 0.6rem;
+  height: auto;
+  min-height: 34px;
+  gap: 0.6rem;
+  pointer-events: none;
+}
+#bar.strip::after {
+  display: none;
+}
+#bar.strip > * {
+  pointer-events: auto;
+}
+/* 状态和玩法 · 难度：默认照旧排在签后面（窄窗口）；宽窗口挂在上沿正中。
+   #bar 左 0.8rem、右 4.4rem，条的正中比窗口正中偏左 1.8rem，所以 left 加回来；两边各让出左上那一簇的宽，挤了状态截「……」 */
+#bar .mid {
+  display: contents;
+}
+.card:not([data-layout="narrow"]) #bar .mid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% + 1.8rem);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  /* --bar-side：左上那一簇、右边按钮里宽的那边（main.js 的 sizeMid 量）；按窗口正中对称让开 */
+  max-width: calc(100% - 3.6rem - 2 * var(--bar-side, 12rem));
+  min-width: 0;
+  white-space: nowrap;
+}
+#bar #status,
+#bar .modeline {
+  color: var(--table-text);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 7px var(--halo),
+    0 0 14px var(--halo);
+}
+#bar .modeline {
+  color: color-mix(in srgb, var(--table-text) 62%, transparent);
+}
+#bar .kinds button:not(.on) {
+  background: var(--halo);
+}
+.menubtn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: var(--vermilion);
+  color: #fbeee4;
+  font: 400 1.9rem/1 var(--font-scene);
+  letter-spacing: 0;
+  rotate: -4deg;
+  box-shadow: 1px 2px 5px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+.menubtn::after {
+  display: none;
+}
+.menubtn:hover,
+.menubtn:focus-visible,
+.menubtn[aria-expanded="true"] {
+  rotate: 0deg;
+}
+/* 右上 ×：一直在（以前只窄窗口有） */
+#bar .acts {
+  position: fixed;
+  z-index: 44;
+  right: 0.6rem;
+  top: 0.6rem;
+  margin: 0;
+}
+/* 收起、放大（主线有这两样才出，main.js）：和 × 同一个墨色、晕，图标是墨线（index.html 的 wi-*） */
+#bar .acts {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+#bar .acts .wbtn:not([hidden]) {
+  display: grid !important;
+  place-items: center;
+  padding: 0;
+  color: color-mix(in srgb, var(--table-text) 60%, transparent);
+  opacity: 1;
+}
+#bar .acts .wbtn:hover,
+#bar .acts .wbtn:focus-visible {
+  color: var(--table-text);
+}
+.wi {
+  width: 1.7rem;
+  height: 1.7rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 5px var(--halo));
+}
+/* 关掉也是一枚墨线图标（三个按钮风格不统一；以前是字「×」，2.2rem） */
+/* 窄窗口第二行（状态、提议）浮在桌面上 */
+.card[data-layout="narrow"] .nline {
+  position: absolute;
+  z-index: 6;
+  left: 0.8rem;
+  right: 0.8rem;
+  top: calc(0.6rem + 38px);
+}
+/* 她最新的一句：棋盘下面一行（第二步换成一抹淡墨的对话记录）；top 由 placeSlips 给 */
+.oneline {
+  display: block;
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 0;
+  padding: 0 1rem;
+  color: var(--table-text);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 7px var(--halo),
+    0 0 14px var(--halo);
+  pointer-events: none;
+}
+
+/* ══ 整窗一张棋桌第二步：她最新那一句竖写在棋盘右边；棋盘下面一抹淡墨放对话记录 ══ */
+/* 宽、中窗口：棋盘下面那一行不再写她那一句（挪到右边竖写），那一行是对话记录那一抹墨 */
+.card:not([data-layout="narrow"]) .oneline {
+  display: none !important;
+}
+.herline {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  color: var(--table-text);
+  overflow: hidden;
+}
+.herline[hidden] {
+  display: none;
+}
+.herline-mood {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 1.5px solid var(--vermilion);
+  border-radius: 2px;
+  color: var(--vermilion);
+  background: var(--halo);
+  font: 400 1.6rem/1 var(--font-brush);
+  rotate: -4deg;
+  flex: none;
+}
+.herline-mood[hidden] {
+  display: none;
+}
+.herline-say {
+  margin: 0;
+  writing-mode: vertical-rl;
+  max-block-size: none;
+  font: 400 2.8rem/1.25 var(--font-brush);
+  letter-spacing: 0.08em;
+  max-height: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 7px var(--halo),
+    0 0 14px var(--halo);
+}
+.herline-say.long {
+  font-size: 2.1rem;
+}
+/* 两列也放不下、截断了：点了拉开「本局」看全句；整句藏着给读屏 */
+.herline-say {
+  position: relative;
+}
+.herline-say.cut {
+  cursor: pointer;
+}
+.herline-say:focus-visible {
+  outline: 1px dashed color-mix(in srgb, var(--vermilion) 70%, transparent);
+  outline-offset: 4px;
+}
+.herline-say .herline-full {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.herline-say.plain {
+  font-family: "STKaiti", "KaiTi", var(--font-song);
+}
+/* 她的提议：跟在那一句下面，竖着写的小字按钮（朱色） */
+.herline-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  flex: none;
+}
+.herline-offer:not(:has(> button:not([hidden]))) {
+  display: none;
+}
+.herline-offer .grad {
+  writing-mode: vertical-rl;
+  min-width: 32px;
+  padding: 0.7rem 0.3rem;
+  font: 400 1.25rem/1.2 var(--font-song);
+  letter-spacing: 0.18em;
+  color: var(--vermilion);
+  border: 1px solid color-mix(in srgb, var(--vermilion) 70%, transparent);
+  background: var(--halo);
+}
+
+/* 对话记录：一抹淡墨（毛边、两头淡开，没有框和底） */
+/* 对话记录（挪到右沿）：
+   #chat 贴着窗口右沿，宽是一张笺（--chat-w），书签挂在它左边外面；收着时整块往右推出去（translate 100%），只露那一条竖写的「对话记录」。
+   点开：整块滑回来（书签跟着到笺的左沿），笺从淡到浓。动效「少」：不滑，只淡入淡出；「关」：全局把过渡关了，直接出 */
+.chat {
+  /* 和 main.js 的 chatTab() 同一个式子（大窗口字大时跟着宽） */
+  --tab: max(26px, 1.75rem);
+  --chat-w: 320px;
+  --chat-t: 0.36s;
+  position: absolute;
+  z-index: 7;
+  right: 0;
+  width: var(--chat-w);
+  color: var(--table-text);
+  /* 收着：往右推出一整张笺（百分比：笺换宽时不跟着滑） */
+  translate: 100% 0;
+  transition: translate var(--chat-t) cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+.chat[hidden] {
+  display: none;
+}
+.chat.open {
+  translate: 0 0;
+}
+.chat-toggle {
+  position: absolute;
+  left: calc(-1 * var(--tab));
+  top: var(--tab-y, 40%);
+  width: var(--tab);
+  min-height: 7.6rem;
+  padding: 1rem 0;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  color: color-mix(in srgb, var(--table-text) 66%, transparent);
+  text-shadow: 0 0 6px var(--halo);
+}
+/* 书签：一笔竖着的淡墨（左边毛一点），字竖写 */
+.chat-toggle::before {
+  content: "";
+  position: absolute;
+  inset: 0 2px 0 4px;
+  z-index: -1;
+  border-radius: 40% 2px 2px 40% / 6% 2px 2px 6%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--table-text) 14%, transparent) 45%, color-mix(in srgb, var(--table-text) 10%, transparent));
+}
+.chat-toggle::after {
+  display: none;
+}
+.chat-tab {
+  writing-mode: vertical-rl;
+  font: 400 1.2rem/1 var(--font-song);
+  letter-spacing: 0.4em;
+}
+/* 左沿一个小朱点：「‹」的意思（能往左拉出来）；开着时转过去 */
+.chat-tab::before {
+  content: "‹";
+  display: block;
+  margin-bottom: 0.4em;
+  font-size: 1.1em;
+  letter-spacing: 0;
+  color: var(--vermilion);
+  transition: rotate var(--chat-t);
+}
+.chat.open .chat-tab::before {
+  rotate: 180deg;
+}
+.chat-toggle:hover,
+.chat-toggle:focus-visible {
+  color: var(--table-text);
+}
+.chat-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--chat-w);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  /* 左边留出化开的那一段（2.2rem）再空一点，字不贴着笺的左沿 */
+  padding: 1.6rem 2rem 1.2rem 3.6rem;
+  pointer-events: auto;
+  /* 不从 0 起淡：收着时本来就 visibility: hidden；刚拉开那一帧笺里的东西（象棋「你吃的」那一格）就算看得见，吃子动画找得到它 */
+  opacity: 0.001;
+  visibility: hidden;
+  transition:
+    opacity var(--chat-t) ease,
+    visibility 0s linear var(--chat-t);
+}
+.chat.open .chat-panel {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--chat-t) ease,
+    visibility 0s;
+}
+/* 笺：宣纸色（深色墨色）的一张，左沿化开成淡墨（没有框），桌子在底下微微糊开 */
+.chat-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  /*半透明、轻糊，透过去看得见棋子在哪；字靠一圈桌色的晕托住 */
+  /* 纸的纹理横着的长纤维 + 细的杂点，和桌上宣纸一个做法（feTurbulence），只是带透明，压在底色上 */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.33 0 0 0 0 0.22 0.9 0 0 0 -0.52'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E") 0 0 / 260px 260px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.28 0 0 0 0 0.2 2 0 0 0 -1.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E") 0 0 / 180px 180px,
+    linear-gradient(90deg, rgb(243 232 210 / 0) 0, rgb(243 232 210 / 0.5) 2.2rem);
+  /* 再重一点棋子糊成一团团的影子，还看得出局面在哪，字底下不再是清楚的线和子 */
+  backdrop-filter: blur(7px) saturate(0.85);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 2.2rem);
+  mask-image: linear-gradient(90deg, transparent, #000 2.2rem);
+}
+:root[data-theme="dark"] .chat-panel::before {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.86 0 0 0 0 0.8 0 0 0 0 0.7 0.7 0 0 0 -0.44'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E") 0 0 / 260px 260px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.8 0 0 0 0 0.74 0 0 0 0 0.64 1.6 0 0 0 -1.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E") 0 0 / 180px 180px,
+    linear-gradient(90deg, rgb(20 13 8 / 0) 0, rgb(20 13 8 / 0.52) 2.2rem);
+}
+/* 笺透了以后字底下是棋盘：每个字一圈桌色的晕（同桌上那几行淡字） */
+.chat-panel {
+  text-shadow:
+    0 0 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 10px var(--halo);
+}
+/* 左沿一笔竖着的淡墨线（上下淡掉） */
+.chat-panel::after {
+  content: "";
+  position: absolute;
+  left: 2rem;
+  top: 6%;
+  bottom: 6%;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--table-text) 32%, transparent) 20%, color-mix(in srgb, var(--table-text) 32%, transparent) 80%, transparent);
+}
+.chat-head {
+  margin: 0 0 0.6rem;
+  font: 400 1.5rem/1.2 var(--font-scene);
+  letter-spacing: 0.3em;
+  color: color-mix(in srgb, var(--table-text) 70%, transparent);
+}
+.chat-head::after {
+  content: "";
+  display: block;
+  height: 1px;
+  margin-top: 0.6rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--table-text) 35%, transparent), transparent);
+}
+/* 笺里是「这一局」那一页（#p-game 挪进来）：对话那一格自己滚，别的（神色、题跋、赌注、提子点目、记谱、提议、和她说…）照侧边栏的样子 */
+.chat-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.chat-body > #p-game {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+/* 对话 · 复盘 · 棋录那三个字不要（复盘、棋录在菜单里），只留右边「今天还能说几句」 */
+.chat-body .sub2 > button {
+  display: none;
+}
+.chat-body .sub2 {
+  justify-content: flex-end;
+  margin-top: -2.1rem;
+  min-height: 0;
+}
+.chat-body .feed {
+  scrollbar-width: none;
+}
+.chat-body .feed::-webkit-scrollbar {
+  display: none;
+}
+/* 动效「少」：不滑，只淡入淡出（书签直接到位） */
+:root[data-motion="less"] .chat {
+  --chat-t: 0.16s;
+  transition: none;
+}
+/* 窄窗口：她那一句浮在棋盘下面（#oneline，几秒后淡掉）；一圈桌色的晕托住字 */
+.card[data-layout="narrow"] .oneline {
+  z-index: 6;
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 8px var(--halo);
+}
+.card[data-layout="narrow"] .main:has(.chat.open) .oneline {
+  visibility: hidden;
+}
+/* 开着对话记录时，她那一句（右边竖写）先让开：笺里最后一句就是它 */
+.main:has(.chat.open) .herline {
+  visibility: hidden;
+}
+
+/* ══ 整窗一张棋桌第三步：纸签只剩字；吃子落进棋罐、棋盒；窄窗口她那一句浮几秒淡掉 ══ */
+/* 这一局的按钮：没有纸，只有墨字（一圈桌色的晕），新局、开始、再来一盘朱色；竖着时字之间一个小点 */
+.slips > button,
+:root[data-theme="dark"] .slips > button {
+  background: none;
+  box-shadow: none;
+  rotate: 0deg !important;
+  color: var(--table-text);
+  font-size: 1.45rem;
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 7px var(--halo),
+    0 0 14px var(--halo);
+}
+.slips > button.primary,
+.slips > button.red,
+:root[data-theme="dark"] .slips > button.primary,
+:root[data-theme="dark"] .slips > button.red {
+  background: none;
+  color: var(--vermilion);
+}
+:root[data-theme="dark"] .slips > button.primary,
+:root[data-theme="dark"] .slips > button.red {
+  color: #e0583c;
+}
+.slips > button:hover:not(:disabled),
+.slips > button:focus-visible {
+  transform: none;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.35em;
+  outline: none;
+}
+.slips[data-dir="v"] {
+  gap: 1.4rem;
+}
+.slips[data-dir="v"] > button {
+  padding: 0.5rem 0.4rem;
+  letter-spacing: 0.35em;
+}
+.slips > button + button::before {
+  content: "";
+  position: absolute;
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--table-text) 45%, transparent);
+}
+.slips[data-dir="v"] > button + button::before {
+  left: 50%;
+  top: -0.9rem;
+  margin-left: -2px;
+}
+.slips[data-dir="h"] > button + button::before {
+  top: 50%;
+  left: -0.6rem;
+  margin-top: -2px;
+}
+.slips .cnt {
+  border: none;
+  width: auto;
+  height: auto;
+  font-size: 1.1rem;
+  opacity: 0.7;
+}
+.slips > button.first::before {
+  display: none;
+}
+.slips > .swap {
+  color: color-mix(in srgb, var(--table-text) 70%, transparent);
+}
+
+/* 吃子落进哪 */
+.capmarks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.capmark {
+  position: absolute;
+  font: 1.25rem/1 var(--font-song);
+  color: var(--table-text);
+  letter-spacing: 0.06em;
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 7px var(--halo);
+  white-space: nowrap;
+}
+.capmark.zero {
+  opacity: 0.5;
+}
+.capmark small {
+  font-size: 0.85em;
+  opacity: 0.65;
+  margin-right: 0.2em;
+}
+.capnew {
+  position: absolute;
+  display: grid;
+  place-items: center;
+}
+.capnew i {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f1dcb2, #e2c693 70%, #b48a52);
+  box-shadow: 1px 2px 3px rgb(0 0 0 / 0.4);
+  font-style: normal;
+  font-weight: 700;
+  font-family: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+  opacity: 0;
+}
+.capnew i.red {
+  color: #a8321c;
+}
+.capnew i.black {
+  color: #2a221a;
+}
+/* 落定前（held）先实着，吃子动画里一帧帧改 opacity（从淡到实）；落定以后光照层的棋盒画它，这一颗藏起来 */
+.capmarks.held .capnew i {
+  opacity: 1;
+}
+
+/* 窄窗口：她那一句浮在那一抹墨上，几秒后淡掉（墨还在，点开看记录） */
+.card[data-layout="narrow"] .oneline {
+  transition: opacity 1.2s ease;
+}
+.card[data-layout="narrow"] .oneline.faded {
+  opacity: 0;
+}
+
+/* ══ 她那一句逐字写出（main.js 的 writeIn）：一道软边的遮罩从头走到尾，写完拿掉 ══ */
+.writein-v {
+  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 60%);
+  mask-image: linear-gradient(to bottom, #000 40%, transparent 60%);
+  -webkit-mask-size: 100% 250%;
+  mask-size: 100% 250%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+.writein-h {
+  -webkit-mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+  mask-image: linear-gradient(to right, #000 40%, transparent 60%);
+  -webkit-mask-size: 250% 100%;
+  mask-size: 250% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/*（test/screens/shoot-overlap.mjs 量出来的）：她那一句里的数字（「3 手内连五」的 3、坐标 H8）在竖排里横躺着，比这一列宽，
+   被 .herline-say 的 overflow 裁掉一半。竖排里按「纵中横」直立摆进一个字的格子 */
+.herline-say .num {
+  text-combine-upright: all;
+}
+
+/* ── 开局的墨雾和「请」 ───────────────────────────
+   整窗墨雾（web/feel-open.js）。盖满整个小窗、在所有东西上面；不挡点击（点一下由 main.js 收掉它）。
+   动效「少」（data-rite="less"）：没有雾，一层纸色淡出（--rite-veil）、「请」淡入淡出。 */
+.open-rite {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.open-rite[hidden] {
+  display: none;
+}
+.open-rite > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.open-rite[data-rite="less"] > canvas {
+  display: none;
+}
+.open-rite[data-rite="less"] {
+  background: rgb(from var(--paper, rgb(244 235 216)) r g b / var(--rite-veil, 0));
+}
+.rite-qing {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  font: 400 26vh / 1 var(--font-brush);
+  color: rgb(34 27 22);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  will-change: opacity, transform;
+}
+:root[data-theme="dark"] .rite-qing {
+  color: rgb(226 214 192);
+}

@@ -1,0 +1,43 @@
+{
+  "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Qiping",
+  "mainBinaryName": "qiping",
+  "version": "../../plugin.json",
+  "identifier": "com.redcarpg.qiping",
+  "build": {
+    "frontendDist": "../../standalone-dist",
+    "beforeDevCommand": "npm run standalone",
+    "beforeBuildCommand": "npm run standalone"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "棋枰",
+        "width": 1200,
+        "height": 780,
+        "minWidth": 480,
+        "minHeight": 360,
+        "resizable": true,
+        "decorations": false,
+        "shadow": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb", "appimage"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"],
+    "shortDescription": "棋枰：五子棋、围棋、象棋",
+    "windows": {
+      "nsis": {
+        "languages": ["SimpChinese"]
+      }
+    }
+  }
+}

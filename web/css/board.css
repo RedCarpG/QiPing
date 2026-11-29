@@ -1,0 +1,418 @@
+/* board.css：棋盘那一块和它周围：状态一行、垫盘、光照层和效果层、终局的印和落款、题跋笺、窄窗口棋盘下那一句、「确定吗？」小笺。
+   这些文件按 index.html 里的顺序叠（后面的盖前面的），顺序别换；分区注释以「── 名字 ──」开头，先 Grep "── " 拿目录再分段读。
+   风格（色板、氛围、棋盘和子）在 theme.css、go-theme.css、xiangqi-theme.css，排在这些后面。 */
+
+/* ── 棋盘那一栏 ── */
+.main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem 1.2rem 1.2rem;
+  box-sizing: border-box;
+}
+/* 上沿一行 24 高的小字：第几手 · 轮到谁、玩法难度、三个字的按钮；也是拖窗口的地方 */
+.strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 2.6rem;
+  font: 1.2rem/2.4rem var(--font-song);
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  cursor: grab;
+  white-space: nowrap;
+  min-width: 0;
+}
+.strip #status {
+  font: 400 1.3rem/2.4rem var(--font-song);
+  color: var(--text);
+  letter-spacing: 0.12em;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#status.win {
+  color: var(--accent);
+  text-shadow: 0 0 1.2rem var(--edge);
+}
+/* 终局：等大字砸下再亮出结果（main.js 的 holdStatus） */
+#status.hold,
+#nstatus.hold {
+  opacity: 0;
+  transition: none;
+}
+#status,
+#nstatus {
+  transition: opacity 0.35s ease-out;
+}
+#status.thinking {
+  animation: breathe 2.4s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.modeline {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.strip .grad,
+.noffer .grad {
+  flex: none;
+  font-size: 1.1rem;
+  line-height: 1.8rem;
+  padding: 0 0.7rem;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.strip .acts {
+  margin-left: auto;
+  display: flex;
+  gap: 0.6rem;
+  flex: none;
+}
+.strip .acts button {
+  font: 400 1.3rem/2.2rem var(--font-song);
+  padding: 0 0.4rem 1px;
+  color: var(--text);
+  opacity: 0.78;
+  letter-spacing: 0.1em;
+}
+.strip .acts button:disabled {
+  opacity: 0.32;
+}
+.strip .acts button.primary {
+  opacity: 1;
+  color: var(--accent);
+}
+.ntitle,
+.nstatus,
+.nline,
+#nclose {
+  display: none;
+}
+/* 窄窗口第二行：状态占剩下的宽，她的提议靠右 */
+.noffer {
+  display: flex;
+  gap: 0.4rem;
+  flex: none;
+}
+.noffer [hidden] {
+  display: none;
+}
+
+#wrap {
+  position: relative;
+  flex: 1;
+  min-height: 12rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#stage {
+  position: relative;
+}
+/* 课表、游历舆图、选卡（#primer-list 开着）：上面让出左上那一簇，高不超过剩下的（main.js 的 layout 给 --list-top、--list-h）；
+   以前它按内容撑高、在 #wrap 里竖着居中，顶到上沿那一行底下（游历顶端和顶部菜单重叠） */
+#stage:has(> #primer-list:not([hidden])) {
+  margin-top: var(--list-top, 0) !important;
+  margin-bottom: 0 !important;
+}
+#stage > #primer-list {
+  max-height: var(--list-h, none);
+}
+/* 棋盘下面垫一块模糊的盘，边缘融进雾里 */
+#stage::before {
+  content: "";
+  position: absolute;
+  inset: var(--plate-inset, -2%);
+  z-index: -1;
+  background: var(--plate);
+  filter: var(--plate-filter, none);
+  box-shadow: var(--plate-shadow, none);
+  border-radius: var(--plate-radius, 0);
+}
+/* 棋盘换成课表、游历的地图时（启蒙、游历）：底下那块不再是盘（围棋的木色只给棋盘） */
+#stage:has(> #primer-list:not([hidden]))::before {
+  background: var(--panel, var(--plate));
+}
+#board {
+  display: block;
+  touch-action: none;
+  outline: none;
+}
+/* 光照层（web/feel-lighting.js）：盖住棋盘那一栏（位置、大小由 JS 按 #wrap 给），在 #board 底下；点得穿、读屏不念。
+   开着时（#stage.lit）：桌子和盘都在这一层里，底下垫的那块、盘面的淡墨不要了；#board 透明，只画记号。
+   棋盘换成课表（启蒙）或藏起来时这一层也藏 */
+#lit {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+#stage.lit > #lit {
+  display: block;
+}
+/* 光影：换光时的旧画面（2 秒淡掉）、雷雨闪电亮起那一下，叠在 #lit 上、#board 底下；只动不透明度 */
+.lit-over {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+#stage.lit > .lit-over {
+  display: block;
+}
+#stage.lit:has(> #board[hidden]) > .lit-over,
+#stage.lit:has(> #primer-list:not([hidden])) > .lit-over {
+  display: none;
+}
+#stage.lit > #board {
+  position: relative;
+}
+#stage.lit:has(> #board[hidden]) > #lit,
+#stage.lit:has(> #primer-list:not([hidden])) > #lit {
+  display: none;
+}
+#stage.lit:has(> #board:not([hidden])):not(:has(> #primer-list:not([hidden])))::before,
+#stage.lit:has(> #board:not([hidden])):not(:has(> #primer-list:not([hidden]))) > .stage-ink {
+  display: none;
+}
+#board:focus-visible {
+  box-shadow: 0 0 0 1px var(--edge);
+}
+#board.thinking {
+  cursor: progress;
+}
+/* 手感的效果层、大字层（web/feel.js）：盖在棋盘上，点得穿、读屏不念；没效果时是空的 */
+#fx,
+#big {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+/* 棋盘换成课表、游历的地图（或藏起来）时效果层也藏（进象棋游历时还在播的子飞过地图） */
+#stage:has(> #board[hidden]) > #fx,
+#stage:has(> #primer-list:not([hidden])) > #fx {
+  visibility: hidden;
+}
+#big {
+  z-index: 3;
+}
+/* 飞行层（围棋提子飘进侧边栏）：盖住整个窗口，点得穿 */
+#fly {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+#paused {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 1rem;
+  text-align: center;
+  color: var(--accent);
+  background: var(--paused-bg);
+  /* 盖过棋盘上的印、落款、按钮（「接着下」要点得到） */
+  z-index: 6;
+}
+#paused b {
+  font: 400 1.8rem/1 var(--font-scene);
+  letter-spacing: 0.4em;
+  margin-right: -0.4em;
+}
+/* 为什么停了、「接着下」 */
+#paused p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text);
+  opacity: 0.8;
+}
+#paused button {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.3rem 1.1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+#paused button:hover,
+#paused button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* 一局完了盖的印：两字，竖着，在棋盘右上角。（E4 终局大字）：胜是白文朱印（朱底、纸色字），负、和是墨框印；
+   不再自己播「盖印」——下完的那一局由大字化开时压下去（web/feel-end.js 改 opacity、scale），复盘、看以前的局直接在 */
+#seal {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.4rem 0.3rem 0.3rem;
+  border: 1.5px solid var(--vermilion);
+  border-radius: 0.3rem;
+  font: 400 2rem/1.02 var(--font-brush);
+  color: var(--vermilion);
+  background: var(--seal-bg, transparent);
+  box-shadow: var(--seal-glow, none);
+  rotate: -6deg;
+  pointer-events: none;
+  opacity: 0.92;
+}
+/* 窄窗口小一号 */
+.card[data-layout="narrow"] #seal {
+  font-size: 1.6rem;
+}
+/* 每天第一盘的「请」：只一个墨色书法字，不盖章、不加框，盘中央；不透明度和化开由 main.js 的 playGreet 动 */
+.greet {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 3;
+  font: 400 var(--greet, 4rem) / 1 var(--font-brush);
+  color: #14100c;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  mix-blend-mode: var(--greet-blend, multiply);
+}
+.greet[hidden] {
+  display: none;
+}
+:root[data-theme="dark"] .greet {
+  --greet-blend: normal;
+}
+#seal.solid {
+  border-color: var(--vermilion);
+  background: var(--vermilion);
+  color: var(--seal-ink);
+  box-shadow: none;
+}
+#seal.line {
+  border-color: var(--text);
+  color: var(--text);
+  background: transparent;
+  box-shadow: none;
+  opacity: 0.88;
+}
+/* 落款：印的正下方竖着一行小楷；位置由 main.js 的 renderEndCard 按印算 */
+.colophon {
+  position: absolute;
+  writing-mode: vertical-rl;
+  font: 400 1.2rem/1.3 var(--font-brush);
+  letter-spacing: 0.06em;
+  color: var(--text);
+  opacity: 0.8;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.card[data-layout="narrow"] .colophon {
+  font-size: 1rem;
+}
+/* 题跋笺：侧边栏「对局」页顶上一张纸笺 */
+.endcard {
+  margin: 0.6rem 0 0.4rem;
+  padding: 0.9rem 1.1rem 0.8rem;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+}
+.endcard[hidden] {
+  display: none;
+}
+.endcard-head {
+  font: 400 2rem/1.35 var(--font-brush);
+  color: var(--text);
+}
+.endcard-facts {
+  margin-top: 0.3rem;
+  font: 1.15rem/1.6 var(--font-song);
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+.endcard-links {
+  margin-top: 0.4rem;
+  font: 1.15rem/1.6 var(--font-song);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+/* 大字还没化开：印先不出来 */
+#seal.waiting {
+  opacity: 0;
+}
+
+/* 收起侧边栏时：棋盘下一行她最新的话 */
+.oneline {
+  display: none;
+  margin: 0;
+  padding-top: 0.6rem;
+  text-align: center;
+  font: 1.7rem/1.4 var(--font-brush);
+  color: var(--ink-brown);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 1.4em;
+}
+.oneline.plain {
+  font-family: "STKaiti", "KaiTi", var(--font-song);
+}
+
+/* 「确定吗？」小笺：贴在那颗半透明的子旁边 */
+.slip {
+  position: absolute;
+  z-index: 2;
+  width: 14rem;
+  box-sizing: border-box;
+  padding: 0.7rem 1rem 0.7rem;
+  background: var(--panel, var(--plate));
+  backdrop-filter: blur(0.6rem);
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+  box-shadow: 0 0.3rem 1.2rem rgb(60 45 30 / 0.18);
+  animation: ink-in 0.35s var(--ease-out) both;
+}
+.slip-say {
+  margin: 0 0 0.6rem;
+  font: 1.8rem/1.2 var(--font-brush);
+  color: var(--ink-brown);
+  letter-spacing: 0.08em;
+}
+.slip-row {
+  display: flex;
+  gap: 0.6rem;
+}
+.slip-row .chip {
+  flex: 1;
+}
+.slip-why {
+  margin-top: 0.5rem;
+  text-align: right;
+}
+button.why {
+  font: 1.2rem/1.4 var(--font-song);
+  color: var(--cursor);
+  padding: 0 0.2rem;
+  letter-spacing: 0.04em;
+  border-bottom: 1px dashed currentColor;
+}
+button.why::after {
+  display: none;
+}

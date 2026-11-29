@@ -1,0 +1,155 @@
+// 围棋启蒙的判题（web/primer-go.js、题库 web/primer-go-bank.js；docs/primer.md §3）：每课每题的正解判对、常见的错解判错（说的理由是规则查的）；
+// 死活题照 go-life 的结论；构建时的检查（checkBank）全过。
+import { describe, expect, it } from "vitest";
+import { FINAL_EXAM, LESSONS, PUZZLES, examOf, lessonPuzzles, puzzleById } from "../web/primer-go-bank.js";
+import { Puzzle, answerOf, cell, cellName, checkBank, demoFrames, gameOf, lifeAfter, replay, solutions } from "../web/primer-go.js";
+import { solveLife } from "../web/go-life.js";
+import { goRightTrace } from "./primer-go-helpers.js";
+
+const byId = (id: string) => puzzleById(id)!;
+const pick = (id: string, ...names: string[]) => {
+  const z = new Puzzle(byId(id));
+  for (const n of names) z.pick(cell(n));
+  return z.submit();
+};
+const play = (id: string, ...names: string[]) => {
+  const z = new Puzzle(byId(id));
+  let r: ReturnType<Puzzle["move"]> = { ok: true };
+  for (const n of names) {
+    r = z.move(cell(n));
+    if (!r.ok || r.done) break;
+  }
+  return { r, z };
+};
+
+describe("围棋启蒙的题库", () => {
+  it("八课、每课第一道试试看、最后一道收题，第八课是那一盘；构建时的检查全过", () => {
+    expect(LESSONS.map((l) => l.name).join("")).toBe("气提禁劫眼活数局");
+    const { problems, count } = checkBank();
+    expect(problems).toEqual([]);
+    expect(count).toBe(PUZZLES.length);
+    for (const l of LESSONS.slice(0, 7)) {
+      const ps = lessonPuzzles(l.id);
+      expect(ps[0].role).toBe("try");
+      expect(ps.at(-1)!.role).toBe("final");
+      expect(ps.length).toBeGreaterThanOrEqual(5);
+      expect(examOf(l.id)).not.toBeNull();
+    }
+    expect(lessonPuzzles("ju").map((p) => p.kind)).toEqual(["game"]);
+    expect(FINAL_EXAM.every((id) => puzzleById(id)?.role === "exam")).toBe(true);
+  });
+
+  it.each(PUZZLES.filter((p) => p.kind !== "game").map((p) => [p.id]))("%s：正解（演示 / 规则算的答案）判对", (id) => {
+    expect(replay(byId(id), goRightTrace(id))).toBe(true);
+  });
+
+  it("每道题的题面都在 9 路盘上摆得出来、亮着的那一块里有子或者答案", () => {
+    for (const p of PUZZLES.filter((q) => q.kind !== "game")) {
+      const g = gameOf(p);
+      expect(g.size).toBe(9);
+      expect(demoFrames(p).length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("错了说为什么（规则查的）", () => {
+  it("第一课 · 气：点了斜角 → 斜着的不算；点了白子 → 白子占着的不算；少点了 → 还少几个", () => {
+    expect(pick("go-qi-1", "E6", "D5", "F5", "E4", "D6")).toMatchObject({ ok: false, why: expect.stringContaining("斜着的不算气") });
+    expect(pick("go-qi-6", "E6", "C5", "D4", "F4", "D6")).toMatchObject({ ok: false, why: expect.stringContaining("白子占着的点不算气") });
+    expect(pick("go-qi-1", "E6", "D5")).toMatchObject({ ok: false, why: "还少 2 个点。" });
+    expect(pick("go-qi-1", "E6", "D5", "F5", "E4")).toMatchObject({ ok: true });
+  });
+
+  it("气变多：挨着它长出去才对；下在别处说「没挨着」", () => {
+    expect(solutions(byId("go-qi-5")).map(cellName).sort()).toEqual(["C2", "D3"]);
+    expect(play("go-qi-5", "B1").r).toMatchObject({ ok: false, why: expect.stringContaining("没挨着") });
+  });
+
+  it("第二课 · 提：没堵到最后一口气说还剩几口；只有那一点能提", () => {
+    expect(play("go-ti-1", "E4").r).toMatchObject({ ok: true, done: true });
+    expect(play("go-ti-1", "D4").r).toMatchObject({ ok: false });
+    expect(solutions(byId("go-ti-2")).map(cellName)).toEqual(["E4"]);
+    expect(play("go-ti-6", "D4").r).toMatchObject({ ok: false, why: expect.stringContaining("只提了 1 子") });
+  });
+
+  it("逃：下在最后那口气上逃出来；下在别处还是被叫吃", () => {
+    expect(play("go-ti-4", "C2").r).toMatchObject({ ok: true, done: true });
+    expect(play("go-ti-4", "E1").r).toMatchObject({ ok: false, why: expect.stringContaining("还是只剩一口气") });
+  });
+
+  it("征子：她每手往外长，一路叫吃到提掉；叫吃错了一边（让她长出第三口气）判错", () => {
+    const { r, z } = play("go-ti-5", "E4", "D2", "B3", "B2", "B1", "E1");
+    expect(r).toMatchObject({ ok: true, done: true });
+    expect(z.replies.map(cellName)).toEqual(["D3", "C3", "C2", "C1", "D1"]);
+    // E4 叫吃、她长到 D3，再从 C3 那边叫吃：她往 D2 一长就三口气
+    expect(play("go-ti-5", "E4", "C3").r).toMatchObject({ ok: false, why: expect.stringContaining("跑得掉") });
+  });
+
+  it("第三课 · 禁：自杀点不能下（照 ILLEGAL_TEXT），能提子的那一点能下", () => {
+    const z = new Puzzle(byId("go-jin-1"));
+    expect(z.choose(0)).toMatchObject({ ok: false, why: "这里没气，不能下。" });
+    expect(new Puzzle(byId("go-jin-3")).choose(1)).toMatchObject({ ok: false, why: expect.stringContaining("能提掉对方的子") });
+    expect((answerOf(byId("go-jin-2")) as number[]).map(cellName).sort()).toEqual(["A9", "E5"]);
+    expect(pick("go-jin-x", "A9", "E5")).toMatchObject({ ok: false, why: expect.stringContaining("E5 能下：下下去能提掉对方的子") });
+  });
+
+  it("第四课 · 劫：刚被提了不能马上提回（ko）；劫材是叫吃她别处的一块，她应了再提", () => {
+    expect(new Puzzle(byId("go-jie-1")).choose(0)).toMatchObject({ ok: false, why: "劫，先找劫材。" });
+    const z = new Puzzle(byId("go-jie-3"));
+    expect(z.move(cell("E5"))).toMatchObject({ ok: false, illegal: true, key: "ko" });
+    expect(play("go-jie-3", "B2").r).toMatchObject({ ok: false, why: expect.stringContaining("没叫吃") });
+    const { r, z: y } = play("go-jie-5", "H2", "E5");
+    expect(r).toMatchObject({ ok: true, done: true });
+    expect(y.replies.map(cellName)).toEqual(["G3"]);
+  });
+
+  it("第五课 · 眼：真眼、假眼照 go-life 的 eyeStatus；点了假眼说为什么", () => {
+    expect((answerOf(byId("go-yan-2")) as number[]).map(cellName)).toEqual(["A9"]);
+    expect(pick("go-yan-2", "A9", "C9")).toMatchObject({ ok: false, why: expect.stringContaining("C9 是假眼") });
+    const y3 = new Puzzle(byId("go-yan-3"));
+    expect(y3.pick(cell("C7"))).toMatchObject({ ok: false, why: expect.stringContaining("碰不到 C9") });
+    expect(new Puzzle(byId("go-yan-4")).choose(0).ok).toBe(false);
+    // 做第二只眼：只有 D8（C9 自己填了就一只眼）
+    expect(solutions(byId("go-yan-5")).map(cellName)).toEqual(["D8"]);
+    expect(play("go-yan-5", "C9").r.ok).toBe(false);
+    expect(play("go-yan-6", "A9").r).toMatchObject({ ok: true, done: true });
+  });
+
+  it("第六课 · 活：死活题照 go-life 的结论和要点；点错了她说下哪一点就活", () => {
+    for (const id of ["go-huo-1", "go-huo-2", "go-huo-3", "go-huo-5", "go-huo-6", "go-huo-x"]) {
+      const p = byId(id);
+      const g = gameOf(p);
+      const r = solveLife(g, {
+        region: p.goal!.region!.map(cell),
+        target: p.goal!.target!.map(cell),
+        defender: p.goal!.defender === "x" ? 1 : 2,
+        toPlay: g.turn,
+      });
+      expect(r.status).toBe(p.goal!.life);
+      expect(r.best.map(cellName)).toContain(p.hints[2] && (p.hints[2] as { demo: string[] }).demo[0]);
+      expect(lifeAfter(p, g).status).toBe(p.goal!.life);
+    }
+    // 直三点歪了：她占中间就有两只眼
+    expect(play("go-huo-1", "B9").r).toMatchObject({ ok: false, why: "她下 C9，就有两只眼了。" });
+    // 直四：白先杀不了（选「能」不对）
+    expect(new Puzzle(byId("go-huo-4")).choose(0).ok).toBe(false);
+    // 丁四两手：点 C9，她应 B9，再 D9
+    const { r, z } = play("go-huo-6", "C9", "D9");
+    expect(r).toMatchObject({ ok: true, done: true });
+    expect(z.replies.map(cellName)).toEqual(["B9"]);
+  });
+
+  it("第七课 · 数：谁赢、子 + 地、死子、结果都是 Game.score 算的", () => {
+    expect(new Puzzle(byId("go-shu-1")).choose(0)).toMatchObject({ ok: false });
+    expect(byId("go-shu-2").options![answerOf(byId("go-shu-2")) as number].value).toBe(42);
+    expect(pick("go-shu-3", "B6")).toMatchObject({ ok: false, why: "还少 1 个点。" });
+    expect(pick("go-shu-3", "B6", "H4")).toMatchObject({ ok: true });
+    expect(byId("go-shu-4").options![answerOf(byId("go-shu-4")) as number].text).toBe("白胜 2¼ 子（4.5 目）");
+  });
+
+  it("亮着的那一块外面点了不算错（不记错一次）", () => {
+    const z = new Puzzle(byId("go-qi-1"));
+    expect(z.pick(cell("A1"))).toMatchObject({ outside: true });
+    expect(new Puzzle(byId("go-ti-1")).move(cell("A1"))).toMatchObject({ ok: false, outside: true });
+  });
+});

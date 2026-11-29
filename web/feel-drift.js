@@ -1,0 +1,120 @@
+// 平时的环境粒子（设计 docs/board-games-feel.md §14、docs/board-games-lighting.md §3）：光柱里慢慢飘的浮尘、雨天窗光里往下淌的水痕。
+// 画在光照层上（web/feel-lighting.js 的 drift），这里只有纯函数：每一颗从哪儿来、t 秒时在哪、多亮。
+//   - 浮尘：在照得到的地方（窗光、灯光里，亮的地方多）挑「家」，每颗绕着家极慢地漂（几个周期不同的正弦叠起来，有界、不会漂走），
+//     时亮时暗（转着的尘一面反光）。不往下落：真的浮尘在静的屋里几乎不动，看起来是「悬着、微微动」。
+//   - 雨天：窗光里几道水痕的影，沿着光照进来的反方向（窗玻璃上往下淌，影子往窗那边走）一走一停地淌，淌到头从上面再来。
+//     「模拟的环境都是室内，不用加上雨水」：这里只有窗上水痕的影子，不画屋里的雨。
+// 位置都是解析式（同一个 t 同一个样子）；上限 DRIFT.max 颗浮尘、DRIFT.rain 道水痕。
+
+export const DRIFT = Object.freeze({
+  /** 最多几颗会动的浮尘（和效果层的 48、灰烬的 32 合起来在整页 120 以内，见 web/feel-dust.js）。 */
+  max: 36,
+  /** 每秒画几次（浮尘动得极慢，15 次看不出顿；比 60 省四分之三）。 */
+  fps: 15,
+  /** 雨天最多几道水痕。 */
+  rain: 6,
+  /** 漂多远（× 光照层的缩放 k，像素）。 */
+  roam: [6, 22],
+  /** 一次漂一个来回多久（秒）。 */
+  period: [7, 19],
+  /** 时亮时暗：多久一回（秒）。 */
+  glint: [2.5, 6.5],
+  /** 浮尘多大（× k，像素半径）。 */
+  size: [0.9, 1.9],
+});
+
+/** 可重复的随机数。 */
+export function rng(seed) {
+  let s = (Math.floor(seed * 2654435761) ^ 0x85ebca6b) >>> 0 || 1;
+  return () => {
+    s ^= s << 13;
+    s >>>= 0;
+    s ^= s >>> 17;
+    s ^= s << 5;
+    s >>>= 0;
+    return s / 4294967296;
+  };
+}
+const between = (R, [a, b]) => a + (b - a) * R();
+
+/**
+ * 挑家：在 W × H 里按 bright(x, y)（0 … 1，照得到多亮）挑最多 n 个点，越亮越容易挑中（试 tries 次）。回 [{ x, y, b }]。
+ */
+export function homesOf(bright, W, H, n = DRIFT.max, seed = 7, tries = 900) {
+  const R = rng(seed);
+  const out = [];
+  for (let i = 0; i < tries && out.length < n; i++) {
+    const x = R() * W;
+    const y = R() * H;
+    const b = bright(x, y);
+    if (b > 0.08 && R() < b) out.push({ x, y, b });
+  }
+  return out;
+}
+
+/** 浮尘（纯函数）：每个家一颗。k：光照层的缩放（盘边长 / 400）。 */
+export function driftMotes(homes, seed = 11, k = 1) {
+  const R = rng(seed);
+  return homes.slice(0, DRIFT.max).map((h) => {
+    const T1 = between(R, DRIFT.period);
+    const T2 = between(R, DRIFT.period) * 1.37;
+    return {
+      hx: h.x,
+      hy: h.y,
+      b: h.b,
+      ax: between(R, DRIFT.roam) * k,
+      ay: between(R, DRIFT.roam) * k * 0.7,
+      w1: (Math.PI * 2) / T1,
+      w2: (Math.PI * 2) / T2,
+      p1: R() * 6.283,
+      p2: R() * 6.283,
+      tw: (Math.PI * 2) / between(R, DRIFT.glint),
+      tp: R() * 6.283,
+      r: between(R, DRIFT.size) * Math.max(0.8, k),
+      z: R(),
+    };
+  });
+}
+
+/** 一颗浮尘在 T 秒时（纯函数）：x、y（光照层坐标），a 亮度（0 … 1，已乘上家那儿多亮）。 */
+export function driftAt(m, T) {
+  const x = m.hx + m.ax * Math.sin(m.w1 * T + m.p1) + m.ax * 0.35 * Math.sin(m.w2 * 2.1 * T + m.p2);
+  const y = m.hy + m.ay * Math.sin(m.w2 * T + m.p2) + m.ay * 0.4 * Math.sin(m.w1 * 1.7 * T + m.p1 * 1.3);
+  const s = 0.5 + 0.5 * Math.sin(m.tw * T + m.tp);
+  return { x, y, a: m.b * (0.3 + 0.7 * s * s) };
+}
+
+/**
+ * 水痕（纯函数）：在窗光里挑 n 个起点（homes 同 homesOf，只挑窗光里的），dir 是光照进来的方向（影子往哪边落，单位向量），
+ * 水痕往 −dir 走（窗玻璃上往下淌，影子往窗那边去）。
+ */
+export function rainStreaks(homes, dir, seed = 23, k = 1) {
+  const R = rng(seed);
+  const [dx, dy] = dir;
+  return homes.slice(0, DRIFT.rain).map((h) => ({
+    x0: h.x,
+    y0: h.y,
+    b: h.b,
+    ux: -dx,
+    uy: -dy,
+    /** 一趟走多远、多久（秒）、各趟晚多少。 */
+    run: (60 + R() * 70) * k,
+    span: 5 + R() * 6,
+    ph: R(),
+    /** 一走一停：走得快慢起伏多大。 */
+    jerk: 0.5 + R() * 0.35,
+    jf: 0.9 + R() * 1.1,
+    len: (10 + R() * 16) * k,
+    w: (1.1 + R() * 0.9) * Math.max(0.8, k),
+  }));
+}
+
+/** 一道水痕在 T 秒时（纯函数）：头在 (x, y)，往回拖 len 那么长，a 浓淡（走到头前后淡入淡出）。 */
+export function streakAt(s, T) {
+  // 一趟里走到哪（0 … 1）：速度一快一慢但一直往前（jerk < 1）
+  const u = T / s.span + s.ph + (s.jerk * Math.sin(s.jf * T * 6.283)) / (s.jf * 6.283 * s.span);
+  const v = u - Math.floor(u);
+  const d = v * s.run;
+  const a = s.b * Math.min(1, v / 0.12) * Math.min(1, (1 - v) / 0.2);
+  return { x: s.x0 + s.ux * d, y: s.y0 + s.uy * d, len: s.len * (0.6 + 0.4 * v), a };
+}

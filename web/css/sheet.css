@@ -1,0 +1,1019 @@
+/* sheet.css：棋签（五 · 围 · 象）和新局笺的版式；新局笺那张纸的样子在 paper.css。
+   这些文件按 index.html 里的顺序叠（后面的盖前面的），顺序别换；分区注释以「── 名字 ──」开头，先 Grep "── " 拿目录再分段读。
+   风格（色板、氛围、棋盘和子）在 theme.css、go-theme.css、xiangqi-theme.css，排在这些后面。 */
+
+/* ── 棋签和新局笺（docs/board-games-ui.md 方案乙，U1）── */
+/* 上沿最左边三个方签「五 · 围 · 象」：一个字一格，像三方小印；现在下的那种墨底 */
+.kinds {
+  display: flex;
+  gap: 0.4rem;
+  flex: none;
+  margin-right: -0.2rem;
+  cursor: default;
+}
+/* 有了签，上沿挤：第几手那一句先完整，玩法按钮先缩（「对弈 · 棋…」） */
+#bar .mid > #status {
+  flex: 0 0 auto;
+  max-width: 46%;
+  letter-spacing: 0.06em;
+}
+.kinds button {
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+  font: 400 1.3rem/2rem var(--font-scene);
+  color: var(--muted);
+  letter-spacing: 0;
+  text-align: center;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.kinds button::after {
+  display: none;
+}
+.kinds button:hover:not(.on) {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.kinds button.on {
+  background: var(--accent);
+  color: var(--bg-solid, #f6f0e3);
+  border-color: var(--accent);
+}
+:root[data-theme="dark"] .kinds button.on {
+  color: #1a1613;
+}
+.kinds button:focus-visible {
+  outline: 1px solid var(--cursor);
+  outline-offset: 0.2rem;
+}
+/* 上沿「玩法 · 难度」：一个虚线下划的按钮，点了打开新局笺 */
+.strip .modeline {
+  flex: 0 1 auto;
+  padding: 0 0.4rem;
+  font: 1.2rem/2.2rem var(--font-song);
+  color: var(--muted);
+  letter-spacing: 0.06em;
+  border-bottom: 1px dashed var(--edge);
+  cursor: pointer;
+}
+.strip .modeline::after {
+  display: none;
+}
+.strip .modeline:hover:not(.plain) {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+.strip .modeline.plain {
+  border-bottom-color: transparent;
+  cursor: grab;
+}
+.strip .modeline:empty {
+  display: none;
+}
+/* 启蒙、残局、游历里的「换玩法」：和「换成对弈」那几个一样的小框，墨色，一直在 */
+.strip .swap {
+  flex: none;
+  font-size: 1.15rem;
+  line-height: 1.9rem;
+  padding: 0 0.8rem;
+  border-color: var(--accent);
+  color: var(--accent);
+  letter-spacing: 0.08em;
+}
+.strip .swap[aria-expanded="true"] {
+  background: var(--accent-soft);
+}
+.strip .swap[hidden] {
+  display: none;
+}
+
+.main {
+  position: relative;
+}
+/* 封盘（U2）：签右上角一个小圈（形状，不只靠颜色） */
+.kinds button {
+  position: relative;
+  overflow: visible;
+}
+.kinds button.sealed::before {
+  /* 封着一盘：签右上角一枚小「封」字印（以前是一个很小的空心圈，看不出） */
+  content: "封";
+  position: absolute;
+  right: -0.7rem;
+  top: -0.7rem;
+  padding: 0 0.15rem;
+  font: 400 0.95rem/1.25 var(--font-scene);
+  color: var(--vermilion);
+  background: var(--bg-solid, #f3ecdc);
+  border: 1px solid var(--vermilion);
+  border-radius: 0.15rem;
+  transform: rotate(-6deg);
+}
+:root[data-theme="dark"] .kinds button.sealed::before {
+  background: #1e1a16;
+}
+/* 刚封的那一局：上沿下面一行，留到下一次点棋盘、开局 */
+.ktip {
+  position: absolute;
+  z-index: 6;
+  left: 1.2rem;
+  top: 3.6rem;
+  margin: 0;
+  padding: 0.3rem 1rem;
+  display: flex;
+  gap: 0.8rem;
+  align-items: baseline;
+  font-size: 1.2rem;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  background: var(--sheet-bg, var(--plate));
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+  box-shadow: 0 0.3rem 1.2rem rgb(60 45 30 / 0.12);
+  animation: ink-in 0.3s var(--ease-out) both;
+}
+.ktip button.link {
+  font-size: 1.2rem;
+  padding: 0;
+}
+
+/* 换棋种：棋盘那一块淡出、换、淡入（减少动效时上面的规则把过渡都关了，直接换） */
+#wrap {
+  transition: opacity 0.22s var(--ease-out);
+}
+#wrap.k-out {
+  opacity: 0;
+  transition: opacity 0.16s ease-in;
+}
+
+/* 新局笺：没在下的时候棋盘还在（这种棋的空盘），虚化（糊 + 淡），笺浮在上面 */
+#stage {
+  transition:
+    filter 0.3s var(--ease-out),
+    opacity 0.3s var(--ease-out);
+}
+#wrap[data-sheet] #stage {
+  filter: blur(var(--sheet-blur, 0.2rem)) saturate(0.9);
+  opacity: var(--sheet-dim, 0.62);
+  pointer-events: none;
+}
+/* 盘面上的淡墨：在棋盘底下那块纸上，棋盘线和子画在它上面（不挡子） */
+.stage-ink {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  color: var(--ink-hill, #302820);
+  opacity: var(--plate-ink, 0);
+  mix-blend-mode: var(--plate-ink-blend, multiply);
+}
+.stage-ink svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#wrap[data-sheet] #seal,
+#wrap[data-sheet] .slip {
+  display: none;
+}
+/* 笺的上沿钉住（不再上下居中），细则展开时只往下长；笺头（标题、「细则」、×）和底下「开始」那一行不滚，中间那块放不下就自己滚。
+   以前居中：展开时整张笺往上跳一大截、「细则」按钮往下跑一大截，看着像闪了一下，展开后也找不到「收起细则」。
+   也不再用 backdrop-filter（笺本来就是 0.9 的纸色，糊底下几乎看不出；笺长高时它要整块重画） */
+.sheet {
+  position: absolute;
+  z-index: 3;
+  top: var(--sheet-top, clamp(0.6rem, 9%, 7rem));
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: min(42rem, calc(100% - 2.4rem));
+  max-height: calc(100% - var(--sheet-top, clamp(0.6rem, 9%, 7rem)) - 0.6rem);
+  box-sizing: border-box;
+  padding: 1.2rem 1.6rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  background: var(--sheet-bg, var(--plate));
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  box-shadow: 0 0.6rem 2.2rem rgb(60 45 30 / 0.14);
+  font-size: 1.25rem;
+  animation: ink-in 0.35s var(--ease-out) both;
+}
+.sheet-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.sheet h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 400 1.9rem/1.2 var(--font-scene);
+  letter-spacing: 0.3em;
+  color: var(--accent);
+}
+/* 这一盘是什么：标题底下一行，长了折行（不截） */
+.sheet h2 small {
+  display: block;
+  margin-top: 0.3rem;
+  font: 1.2rem/1.4 var(--font-song);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.sheet .sheet-x {
+  flex: none;
+  margin: -0.2rem -0.8rem 0 -0.4rem;
+}
+.sheet-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  /* 滚动条别压着按钮 */
+  margin-right: -0.8rem;
+  padding-right: 0.8rem;
+}
+/* 细则里的几块：展开时很快地淡进来（不从全透明开始，不会有一帧空白；减少动效时上面的规则把动画关了） */
+.sheet[data-more] #go-set,
+.sheet[data-more] #xq-set,
+.sheet[data-more] #variants,
+.sheet[data-more] #mode-note,
+.sheet[data-more] #level-note {
+  animation: more-in 0.18s var(--ease-out) both;
+}
+@keyframes more-in {
+  from {
+    opacity: 0.35;
+    transform: translateY(-0.3rem);
+  }
+}
+.sheet .lbl {
+  font-size: 1.15rem;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+  letter-spacing: 0.08em;
+}
+.sheet .note {
+  font-size: 1.1rem;
+  color: var(--muted);
+  line-height: 1.5;
+  margin-top: 0.3rem;
+}
+.sheet .note:empty {
+  display: none;
+}
+.sheet-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.6fr);
+  gap: 0 1.2rem;
+}
+.sheet-two .wide {
+  grid-column: 1 / -1;
+}
+/* 笺上的分段按钮：按字的长短分宽度、两边留一点（「执红（先走）」不贴边；） */
+.sheet .seg button {
+  flex: 1 1 auto;
+  padding-inline: 0.5rem;
+}
+.sheet .seg.giver {
+  margin-top: 0.4rem;
+}
+.chips {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.chip.tog {
+  border-style: dashed;
+  color: var(--muted);
+}
+.chip.tog.on {
+  border-style: solid;
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.sheet-go {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.2rem;
+}
+.sheet-go .note {
+  margin: 0;
+}
+/* 细则收着：路数、让子、执红执黑、花样、长说明不露 */
+.sheet:not([data-more]) #mode-note,
+.sheet:not([data-more]) #level-note,
+.sheet:not([data-more]) #go-set,
+.sheet:not([data-more]) #xq-set,
+.sheet:not([data-more]) #variants {
+  display: none !important;
+}
+/* 玩法在 Esc 菜单顶上那一行挑，新局页不再重复（窄窗口这一页整屏、看不到菜单，留着那一行）；
+   那一段说明（#mode-note）照旧在细则里；启蒙、残局、游历（data-bare，什么都不用选）说明一直露着 */
+.card:not([data-layout="narrow"]) #sheet-modes > :is(.lbl, .seg) {
+  display: none;
+}
+.sheet[data-bare]:not([data-more]) #mode-note {
+  display: block !important;
+}
+/* 「细则」/「收起细则」：笺头右上角，固定在那儿 */
+.sheet-head .sheet-more {
+  flex: none;
+  /* 宽度按「▾ 收起细则」定死：字变了按钮也不挪 */
+  width: 6.4em;
+  text-align: right;
+  margin-top: 0.3rem;
+  padding: 0.1rem 0.2rem;
+  font-size: 1.2rem;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.3rem;
+}
+/* 收着朝右、展开朝下的小折角（画的：小窗字体子集里没有 ▸ ▾，以前那个三角只剩一个点） */
+.sheet-head .sheet-more::before {
+  content: "";
+  display: inline-block;
+  width: 0.38em;
+  height: 0.38em;
+  margin: 0 0.5em 0.12em 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s;
+}
+.sheet-head .sheet-more[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+.chip.big {
+  font-size: 1.4rem;
+  padding: 0.3rem 2.2rem;
+  letter-spacing: 0.3em;
+}
+.sheet .chip.primary {
+  background: var(--accent);
+  color: var(--bg-solid, #f6f0e3);
+  border-color: var(--accent);
+}
+:root[data-theme="dark"] .sheet .chip.primary {
+  color: #1a1613;
+}
+
+/* 设置只留「一直这样」的，分三段：棋盘 · 她 · 记录 */
+.set-h {
+  margin: 0.6rem 0 -0.3rem;
+  padding-bottom: 0.3rem;
+  font: 400 1.3rem/1.3 var(--font-scene);
+  letter-spacing: 0.3em;
+  color: var(--accent);
+  border-bottom: 1px solid var(--hair);
+}
+.set-h:first-child {
+  margin-top: 0;
+}
+
+/* 水墨（web/ink.js）：远山、晕染、留白；颜色、浓淡在 theme.css（--ink-hill、--ink-opacity、--ink-moon） */
+.atmo .ink {
+  color: var(--ink-hill, #302820);
+}
+.atmo .ink .ink-hills {
+  opacity: var(--ink-opacity, 0);
+}
+.atmo .ink .ink-moon {
+  opacity: var(--ink-moon, 0);
+}
+.atmo .ink svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 窄窗口：签照样在上沿最左边；新局笺占满棋盘那一块，一项一行 */
+.card[data-layout="narrow"] .sheet {
+  --sheet-top: 0.2rem;
+  width: calc(100% - 0.4rem);
+  padding: 1rem 1.2rem 1rem;
+  gap: 0.8rem;
+}
+.card[data-layout="narrow"] .sheet-two {
+  grid-template-columns: minmax(0, 1fr);
+}
+.card[data-layout="narrow"] .ktip {
+  top: 5.4rem;
+}
+
+/* 调试（docs/board-games/debug-mode.md「调试模式」）：上沿一方朱色小印，开着的时候一直在，免得忘了关；点了去设置最底下 */
+.debug-mark {
+  flex: none;
+  padding: 0.05rem 0.35rem;
+  border: 1.5px solid var(--vermilion);
+  border-radius: 0.2rem;
+  font: 400 1.1rem/1.5 var(--font-scene);
+  letter-spacing: 0.1em;
+  color: var(--vermilion);
+  background: var(--seal-bg);
+  transform: rotate(-4deg);
+}
+.debug-mark[hidden] {
+  display: none;
+}
+/*菜单开着时这枚小印浮在左上那一簇里，压着（宽窗口）或贴着菜单的「棋枰」大字；
+   菜单里本来就有「调试」那一项，开着菜单时不出 */
+.card[data-menu] #debug-mark {
+  display: none;
+}
+/* 设置最底下那一节（只剩一个开关，不再收起展开） */
+.set-debug {
+  margin-top: 0.8rem;
+}
+.set-debug > * + * {
+  margin-top: 0.5rem;
+}
+/* 调试页（web/debug-panel.js）：四块，每块一个小标题、几排小按钮（前面一个短名）、几行字 */
+.dbg-tools:empty {
+  display: none;
+}
+/* 调试页：自己一页，第一块顶上不要那条虚线 */
+.dbg-page .dbg-block:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.dbg-block {
+  margin-top: 0.9rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--hair);
+}
+.dbg-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  margin-top: 0.4rem;
+}
+.dbg-k {
+  flex: none;
+  min-width: 3.2em;
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+.dbg-row .chips {
+  gap: 0.4rem;
+}
+.dbg-row .chip {
+  font-size: 1.1rem;
+  padding: 0.1rem 0.6rem;
+}
+.dbg-row .seg {
+  flex: 1;
+}
+.dbg-row .seg button {
+  font-size: 1.1rem;
+  padding: 0.15rem 0;
+}
+.dbg-num {
+  margin-top: 0.3rem;
+  font-size: 1.1rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* 摆好场景以后那一行字（「你走 炮八平五 看炮将军」）：放在棋盘那一栏上沿下面，位置、样子同封盘那一行（下沿有键盘提示那一行，不压它） */
+.ktip.dbg-say {
+  max-width: calc(100% - 2.4rem);
+  flex-wrap: wrap;
+}
+.seg.wrap {
+  flex-wrap: wrap;
+}
+.seg.wrap button {
+  flex: 1 0 30%;
+}
+
+/* 第一次下围棋、象棋：她问「会下吗」（在新局笺上） */
+.sheet-ask .lbl {
+  font: 400 1.5rem/1.4 var(--font-scene);
+  letter-spacing: 0.1em;
+  color: var(--text);
+}
+.sheet-ask .chips .chip {
+  font-size: 1.3rem;
+  padding: 0.3rem 1.2rem;
+}
+
+/* 认输、作废新局、放弃这一关先问一句：一张小笺。
+   以前贴在上沿右边，拉开「本局」那张纸（z-index 7）时整个被盖住、点不到；现在摆在画面正中、压在那张纸上面（菜单 40 起还在它上面）。
+   居中用 inset + margin: auto（不用 translate：出场动画 ink-in 用的就是 translate） */
+.confirm {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  margin: auto;
+  width: fit-content;
+  height: fit-content;
+  max-width: min(32rem, calc(100% - 2.4rem));
+  box-sizing: border-box;
+  padding: 0.9rem 1.2rem 1rem;
+  background: var(--sheet-bg, var(--panel));
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  box-shadow: 0 0.8rem 2.6rem rgb(60 45 30 / 0.28);
+  animation: ink-in 0.2s var(--ease-out) both;
+}
+.confirm p {
+  margin: 0 0 0.7rem;
+  font: 1.35rem/1.5 var(--font-song);
+  color: var(--text);
+}
+.confirm-row {
+  display: flex;
+  gap: 0.8rem;
+  justify-content: flex-end;
+}
+.confirm .chip.warn {
+  color: var(--vermilion);
+  border-color: var(--vermilion);
+}
+.confirm .chip.primary {
+  background: var(--accent);
+  color: var(--bg-solid, #f6f0e3);
+  border-color: var(--accent);
+}
+:root[data-theme="dark"] .confirm .chip.primary {
+  color: #1a1613;
+}
+
+/* 侧边栏放不下：游历、启蒙那一页自己能滚；能滚的那块底下渐隐，浮一个「往下还有」；滚动条用看得见的颜色 */
+#primer-page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.side [data-more-below] {
+  /*以前底下让出一条（margin-bottom）放小标签，
+     滚到底这一条收回去，滚动区一下子高了 30–40 像素、字跳一下。现在不让：底边渐隐得更长，最下面 2rem 全透明，「往下还有」浮在那 2rem 上，
+     不压字；滚到底这一层渐隐拿掉，最后一行照常看得见（只换遮罩，版面不动） */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 5rem), transparent calc(100% - 2rem));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 5rem), transparent calc(100% - 2rem));
+}
+.side :is(#feed, .recs, #p-review, .rv-moves, #p-settings, #p-ai, .bond, #primer-page) {
+  scrollbar-color: var(--edge) transparent;
+}
+.side-more {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.1rem 1rem 0.2rem;
+  font: 1.1rem/1.6 var(--font-song);
+  letter-spacing: 0.2em;
+  /*不要框、底色、影子，一行淡墨小字，一圈桌色的晕托着（和菜单、纸签一个做法） */
+  color: color-mix(in srgb, var(--table-text, var(--text)) 70%, transparent);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 8px var(--halo),
+    0 0 14px var(--halo);
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+  /* 箭头和字并排（以前箭头吃了通用 button::after 的 position: absolute、left: 18%，压在「下」字上） */
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.side-more::after {
+  content: "";
+  position: static;
+  flex: none;
+  background: none;
+  transition: none;
+  width: 0.36em;
+  height: 0.36em;
+  margin: 0 0 0.2em 0.5em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+/* 通用 button 悬停时把 ::after 的 transform 清掉（下划线展开），这里箭头要一直斜着 */
+.side-more:is(:hover, :focus-visible)::after {
+  transform: rotate(45deg);
+}
+/* 滚到底：只淡掉，不收（位置、版面都不动） */
+.side-more[data-off] {
+  opacity: 0;
+  pointer-events: none;
+}
+.side-more[hidden] {
+  display: none;
+}
+
+/* 没开局（新局笺在）：上沿只留签、「准备好了」和 ×；玩法、难度、开始都在笺上 */
+#bar[data-idle] :is(#act1, #act2, #act3, #act4, #modeline),
+.main:has(#bar[data-idle]) #slips > :is(#act1, #act2, #act3, #act4) {
+  display: none;
+}
+/* 侧边栏开场：她一句 + 几种玩法各一句 */
+.intro {
+  margin: 0.8rem 0 0;
+}
+.intro-say {
+  margin: 0 0 1rem;
+  font: 1.45rem/1.6 var(--font-song);
+  color: var(--ink-brown);
+}
+.intro-modes {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.5;
+}
+.intro-modes dt {
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
+.intro-modes dd {
+  margin: 0;
+  color: var(--muted);
+}
+/* 新局笺上：别的棋还封着一盘 */
+.sheet-sealed {
+  flex: none;
+  margin: -0.2rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+.sheet-sealed button.link {
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.3rem;
+}
+
+/* 启蒙、残局的「下一步」那一行：宽窗口在棋盘上面单独一条，不压棋盘（象棋的河界、五子棋的底边） */
+.nextrow {
+  flex: none;
+  height: 2.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.nextrow[hidden] {
+  display: none;
+}
+.nextrow .boardnext {
+  position: static;
+  transform: none;
+}
+/* 键盘提示：每一项不拆行 */
+.note.keys span {
+  white-space: nowrap;
+}
+/* 键盘提示在棋盘下沿一条：位置一直留着（一行高），放不下折行、每一项不拆；不压棋盘 */
+/* 下完了那一条（.boardnext.again）拿掉了，这一行空着只给按键提示定位 */
+.keyrow {
+  position: relative;
+  flex: none;
+  min-height: 2.2rem;
+  padding: 0.4rem 0.4rem 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.keyrow .note.keys {
+  margin: 0;
+  font: 1.1rem/1.6 var(--font-song);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* 游历：她的话不再是左边一道竖线（像第四张卡），和对局页一样是一句大一点的字 */
+.pr-say.jr-say {
+  margin: 0.8rem 0 0.6rem;
+  padding: 0;
+  border-left: none;
+  font: 1.45rem/1.6 var(--font-song);
+  color: var(--ink-brown);
+}
+/* 茶歇「去掉一张」：卡不再挤成两个字宽（「悔一手」折成两行），一张至少 9rem，排不下就换行 */
+.jr-cards.small {
+  flex-wrap: wrap;
+}
+.jr-cards.small .jr-card {
+  flex: 0 1 auto;
+  min-width: 9rem;
+}
+.jr-cards.small .jr-name {
+  white-space: nowrap;
+}
+
+/* 棋谱本：一行放不下末尾省略号 */
+.album-row .memo-t {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 设置 ▸ 记录：一行一个，左边清掉什么，右边按钮 */
+.clears {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.clears li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+.clears .chip.warn {
+  flex: none;
+  font-size: 1.15rem;
+  color: var(--vermilion);
+  border-color: color-mix(in srgb, var(--vermilion) 55%, transparent);
+}
+/* 棋盘的键盘焦点：和别处一样一道看得见的墨框（以前只有 1px 的边色） */
+#board:focus-visible {
+  outline: 0.2rem solid var(--accent);
+  outline-offset: 0.2rem;
+}
+/* 象棋记谱框不要拖大小的把手 */
+.xq-moves,
+textarea {
+  resize: none;
+}
+
+/* 她的话的换行：不把最后一个字甩到下一行 */
+.e.her p,
+.oneline,
+.pr-say,
+.intro-say {
+  text-wrap: pretty;
+}
+
+/* 侧边栏的长说明默认收起（web/fold.js）：只露一行 + 「展开」，点开才全 */
+.fold {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.fold > .fold-text {
+  flex: 1;
+  min-width: 0;
+}
+.fold[data-fold="closed"] > .fold-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fold > .fold-btn {
+  flex: none;
+  font: 1.1rem/1.6 var(--font-song);
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  padding: 0 0.2rem;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.3rem;
+}
+.fold > .fold-btn[hidden] {
+  display: none;
+}
+.fold > .fold-btn::after {
+  display: none;
+}
+
+/* 刚解锁的花样：按钮右上角一个小点（--accent）（悬停、读屏另写「新」，不只靠颜色） */
+.chip.tog.fresh {
+  position: relative;
+}
+.chip.tog.fresh::before {
+  content: "";
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* 象棋引擎没装时收起来：只留标题、状态一行和「怎么装 ›」 */
+#xq-engine[data-folded] > :not(.lbl):not(#xqeng-state):not(#xqeng-more) {
+  display: none;
+}
+#gm-engine[data-folded] > :not(.lbl):not(#gmeng-state):not(#gmeng-more) {
+  display: none;
+}
+.eng-more {
+  display: block;
+  margin: 0.2rem 0 0.4rem;
+  font-size: 1.15rem;
+}
+
+/* 窄窗口游历地图：提示、图例在地图上面，挨紧一点、字小一号 */
+.primer-list.jr > .pr-note + .jr-legend {
+  margin: 0 0.6rem 0.4rem;
+  font-size: 1.1rem;
+}
+.primer-list.jr > .pr-note:has(+ .jr-legend) {
+  margin-bottom: 0.2rem;
+}
+
+/* 对局里那一行「对话 · 复盘 · 棋录」，复盘页顶上也是这一行 */
+#p-review > .sub2 {
+  margin-bottom: 0.8rem;
+}
+.sub2 button[hidden] {
+  display: none;
+}
+/* 她的神色（乙）：对话页中间一个书法大字，底下一团极淡的墨，再一行小字；换字时淡入一下 */
+.mood {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 1.6rem 0 0.4rem;
+  pointer-events: none;
+}
+.mood[hidden] {
+  display: none;
+}
+.mood-ch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 9rem;
+  height: 9rem;
+  font: 400 7.2rem/1 var(--font-brush);
+  color: var(--text);
+  opacity: 0.72;
+}
+.mood-ch::before {
+  content: "";
+  position: absolute;
+  inset: 0.6rem;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--text) 10%, transparent) 0 40%, transparent 70%);
+  filter: blur(4px);
+}
+.mood-say {
+  margin-top: 0.2rem;
+  font-size: 1.1rem;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+}
+.mood.turn .mood-ch {
+  animation: mood-in 600ms ease-out;
+}
+@keyframes mood-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mood.turn .mood-ch {
+    animation: none;
+  }
+}
+/* 矮窗口不放大字（让给她的话） */
+@media (max-height: 600px) {
+  .card:not([data-layout="narrow"]) .mood {
+    display: none;
+  }
+}
+/* 窄窗口：挪进那一行右边，小一号，「今天还能说」让出来 */
+.card[data-layout="narrow"] .mood {
+  flex-direction: row;
+  gap: 0.4rem;
+  margin: -0.6rem 0 -0.6rem auto;
+}
+.card[data-layout="narrow"] .mood-ch {
+  width: 2.6rem;
+  height: 2.6rem;
+  font-size: 2.2rem;
+}
+.card[data-layout="narrow"] .mood-ch::before {
+  inset: 0.15rem;
+}
+.card[data-layout="narrow"] .mood-say {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+}
+#left.yield {
+  display: none;
+}
+/* 复盘页下着时：「势」一个书法字 + 第几手 · 谁稍好；转折点只是几行字（下完了才能点） */
+#rv-sum.live {
+  color: var(--muted);
+}
+#rv-sum .shi {
+  font: 400 1.9rem/1 var(--font-brush);
+  color: var(--text);
+  margin-right: 0.3rem;
+}
+#rv-points li.live {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.25rem 0;
+}
+#rv-points li.live.bad .t {
+  color: var(--vermilion);
+}
+
+/* 关主那一关：上沿「关主「捉弄」」朱色书法；侧边栏关主字样朱色，她那句书法大字 */
+#status .bossname {
+  margin-left: 0.15em;
+  font: 400 1.5rem/1 var(--font-brush);
+  color: var(--vermilion);
+  letter-spacing: 0.04em;
+}
+#status .bosspin {
+  margin-left: 0.4em;
+  font: 400 1.3rem/1 var(--font-brush);
+  color: var(--vermilion);
+  letter-spacing: 0.06em;
+}
+.jr-bossname {
+  color: var(--vermilion);
+}
+.lbl.jr-bossname {
+  font-family: var(--font-brush);
+  font-size: 1.3rem;
+}
+.pr-say.jr-boss-say {
+  font: 400 2.1rem/1.4 var(--font-brush);
+  letter-spacing: 0.04em;
+}
+/* 关主名字的朱印：登场时在大字左下（mid），化开以后落到盘左上角（corner，右上角是终局的印） */
+.bossseal {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.35rem 0.28rem 0.25rem;
+  border-radius: 0.3rem;
+  background: var(--vermilion);
+  color: var(--seal-ink);
+  font: 400 2rem/1.02 var(--font-brush);
+  rotate: -4deg;
+  pointer-events: none;
+  transition: left 500ms ease, top 500ms ease, font-size 500ms ease;
+}
+.bossseal[hidden] {
+  display: none;
+}
+.bossseal[data-at="mid"] {
+  left: 29%;
+  top: 56%;
+  animation: bossseal-in 220ms ease-out;
+}
+.bossseal[data-at="corner"] {
+  left: 4%;
+  top: 4%;
+  font-size: 1.5rem;
+}
+.card[data-layout="narrow"] .bossseal[data-at="corner"] {
+  font-size: 1.2rem;
+}
+@keyframes bossseal-in {
+  from {
+    scale: 1.3;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bossseal {
+    transition: none;
+    animation: none;
+  }
+}

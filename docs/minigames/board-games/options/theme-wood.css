@@ -1,0 +1,148 @@
+/* 方向 C「榧木棋盘」：竹席上摆一张榧木棋盘（木纹、厚边、一点影子），石板黑子、蛤碁白子，墨线；
+   赢了一道金漆描过五颗子，盖一方朱印。深色是「灯下」：暗屋里一盏灯照着棋盘。最像实物，也最接近老版本的木色棋盘。 */
+
+:root {
+  /* 光照层（web/feel-lighting.js）：桌子、盘的底板（规矩和宣纸水墨一样：浅色木棋墩、深色纸面盘；榧木深浅都是木盘） */
+  --lit-table: #c9ad84;
+  --lit-table-grain: rgb(104 72 40);
+  --lit-table-alpha: 0.196;
+  --lit-slab: #d9b57b;
+  --lit-slab-grain: rgb(130 86 40);
+  --lit-slab-kind: wood;
+  --lit-slab-h: 14;
+  color-scheme: light;
+  --text: #2a2017;
+  --muted: rgb(42 32 23 / 0.62);
+  --hair: rgb(42 32 23 / 0.14);
+  --accent: #7a4518; /* 漆褐 */
+  --accent-soft: rgb(122 69 24 / 0.09);
+  --edge: rgb(122 69 24 / 0.32);
+  --vermilion: #b8371f;
+  --good: #2f6f62; /* 石青：复盘里的好棋 */
+  --ink-brown: #5a3a1e;
+  --bg-grad: linear-gradient(180deg, #ede6d7, #e6dcc8 60%, #ddd1ba);
+  --glows: radial-gradient(ellipse 120% 85% at 50% 45%, transparent 55%, rgb(90 64 30 / 0.18));
+  --card-radius: 4px;
+  --stars-opacity: 0;
+  --mist-opacity: 0;
+  --paper-opacity: 0.1;
+  --paper-blend: multiply;
+  /* 竹席：细竖纹，隔一段一道横的编带 */
+  --wash:
+    repeating-linear-gradient(90deg, rgb(120 92 50 / 0.06) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(180deg, transparent 0 46px, rgb(120 92 50 / 0.07) 46px 49px);
+  --veil: transparent;
+  /* 榧木：顺着横向的木纹（拉长的分形噪声，上了色）+ 底色 */
+  --plate:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.09' numOctaves='3' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.27 0 0 0 0 0.1 0 0 0 0.9 -0.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E") center / cover,
+    linear-gradient(160deg, #e6c088, #dcae6c 55%, #d2a160);
+  --plate-inset: 0;
+  --plate-filter: none;
+  --plate-radius: 3px;
+  --plate-shadow: 0 1px 0 rgb(255 240 210 / 0.6) inset, 0 6px 14px rgb(60 40 20 / 0.32), 0 1px 2px rgb(60 40 20 / 0.3);
+  --paused-bg: rgb(236 228 212 / 0.8);
+  --seal-bg: rgb(184 55 31 / 0.06);
+  --seal-glow: none;
+  --grid: rgb(45 28 12 / 0.7);
+  --frame: rgb(45 28 12 / 0.9);
+  --frame-glow: transparent;
+  --star: rgb(45 28 12 / 0.9);
+  --stone-black: #19191c;
+  --stone-black-hi: #62626a;
+  --stone-black-rim: rgb(0 0 0 / 0);
+  --stone-white: #ebe5d8;
+  --stone-white-hi: #ffffff;
+  --stone-white-rim: rgb(90 70 40 / 0.35);
+  --stone-shadow: rgb(50 30 10 / 0.45);
+  /* 子抬起来时左上那圈亮边（web/feel-light.js；浅色不要） */
+  --lift-rim: transparent;
+  /* 材质（web/feel-material.js）：盘面的纹（paper 纸纤维 / wood 木纹 / none）、它的浓淡和颜色、左上那道很宽很淡的光；
+     黑子边上的墨晕（0 不洇）；子的柔光强弱（0 是以前的样子）、白子边上的暖、黑子深处的反光 */
+  --mat-surface: wood;
+  --mat-fiber: 0.14;
+  --mat-fiber-ink: rgb(110 70 30);
+  --mat-sheen: rgb(255 240 210 / 0.12);
+  --mat-bleed: 0;
+  --mat-bleed-ink: rgb(30 22 14);
+  --mat-gloss: 1;
+  --mat-warm: rgb(205 172 120 / 0.42);
+  --mat-deep: rgb(120 112 100 / 0.5);
+  --mark: #c23b22;
+  --win: #f6dc96; /* 金漆 */
+  --win-under: rgb(40 20 5 / 0.7);
+  --ink-hill: #36291e; /* 负、认输的大字和墨烟（榧木：墨里带一点木色，比 --text 淡一点） */
+  --end-wash: rgb(40 32 24 / 0.2); /* 终局大字时棋盘四边压的那层淡墨 */
+  --seal-ink: #fbf4e4; /* 白文朱印上的字（纸色） */
+  --win-glow: rgb(255 220 140 / 0.5);
+  --cursor: #1f4f86;
+  --cursor-glow: rgb(31 79 134 / 0.2);
+  /* 侧边栏、小笺的底（--plate 是木纹，只给棋盘）；推荐点、该下的（石青） */
+  /* 新局笺的纸（见 web/theme.css） */
+  --sheet-bg: rgb(250 244 230 / 0.9);
+  --panel: rgb(250 244 230 / 0.6);
+  --hint: #2f6f62;
+  --hint-glow: rgb(47 111 98 / 0.16);
+}
+
+:root[data-theme="dark"] {
+  --lit-table: #2e1915;
+  --lit-table-grain: rgb(10 3 2);
+  --lit-table-alpha: 0.21;
+  --lit-slab: #6a5438;
+  --lit-slab-grain: rgb(30 20 10);
+  --lit-slab-hi: #8c7656;
+  --lit-slab-kind: wood;
+  --lit-slab-h: 14;
+  color-scheme: dark;
+  --text: #ece2cf;
+  --muted: rgb(236 226 207 / 0.58);
+  --hair: rgb(236 226 207 / 0.12);
+  --accent: #e2b56a;
+  --accent-soft: rgb(226 181 106 / 0.1);
+  --edge: rgb(226 181 106 / 0.32);
+  --vermilion: #e0573d;
+  --good: #86c2b0;
+  --ink-brown: #d8b98c;
+  --bg-grad: linear-gradient(180deg, #19130d, #130e0a 60%, #0e0a07);
+  /* 一盏灯从上面照下来 */
+  --glows:
+    radial-gradient(ellipse 70% 50% at 50% 40%, rgb(255 190 110 / 0.13), transparent 70%),
+    radial-gradient(ellipse 120% 85% at 50% 45%, transparent 50%, rgb(0 0 0 / 0.55));
+  --paper-opacity: 0.05;
+  --paper-blend: screen;
+  --wash:
+    repeating-linear-gradient(90deg, rgb(255 220 170 / 0.025) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(180deg, transparent 0 46px, rgb(255 220 170 / 0.03) 46px 49px);
+  --plate:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.09' numOctaves='3' seed='5'/%3E%3CfeColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.14 0 0 0 0 0.05 0 0 0 0.9 -0.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E") center / cover,
+    radial-gradient(ellipse 80% 70% at 50% 35%, #b98a50, #8f6536 70%, #7a532b);
+  --plate-shadow: 0 1px 0 rgb(255 220 160 / 0.25) inset, 0 10px 24px rgb(0 0 0 / 0.6);
+  --paused-bg: rgb(19 14 10 / 0.75);
+  --seal-bg: rgb(224 87 61 / 0.12);
+  --grid: rgb(30 16 4 / 0.78);
+  --frame: rgb(30 16 4 / 0.92);
+  --star: rgb(30 16 4 / 0.9);
+  --stone-black: #0d0d0f;
+  --stone-black-hi: #56565e;
+  --stone-white: #ddd5c4;
+  --stone-white-hi: #fffaf0;
+  --stone-shadow: rgb(0 0 0 / 0.55);
+  --lift-rim: rgb(255 245 225 / 0.35);
+  --mat-fiber: 0.16;
+  --mat-fiber-ink: rgb(20 12 4);
+  --mat-sheen: rgb(255 210 150 / 0.05);
+  --mat-warm: rgb(160 130 90 / 0.35);
+  --mat-deep: rgb(150 130 100 / 0.45);
+  --win: #ffe2a0;
+  --win-under: rgb(20 10 2 / 0.75);
+  --ink-hill: #ddd0b7;
+  --end-wash: rgb(0 0 0 / 0.42);
+  --seal-ink: #1e1a16;
+  --win-glow: rgb(255 210 120 / 0.6);
+  --cursor: #fff0d0;
+  --cursor-glow: rgb(255 230 180 / 0.25);
+  --sheet-bg: rgb(30 24 18 / 0.9);
+  --panel: rgb(30 24 18 / 0.62);
+  --hint: #86c2b0;
+  --hint-glow: rgb(134 194 176 / 0.18);
+}

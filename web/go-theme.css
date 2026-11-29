@@ -1,0 +1,105 @@
+/* 围棋的主题（docs/go.md §5.4）：小窗切到围棋时（<html data-game="go">）这些变量盖掉五子棋的 theme.css，切回五子棋又是宣纸水墨。
+   现在是中性的占位：素色的盘、黑白两色的子、不加纹理和氛围——三个棋的美术方向另有一个会话在重做，定了以后只换这个文件。
+   棋盘、子的颜色都走这里的变量（web/go-board-view.js 读）：
+     --stone-kind（glossy 立体 / flat 平涂）、--grid、--frame、--star、--coord（坐标）、--stone-black(-hi/-rim)、--stone-white(-hi/-rim)、
+     --stone-shadow、--mark（最后一手）、--vermilion（死子的 ×、劫的 □）、--own-black、--own-white（地的方块，「r g b」）、--own-alpha、
+     --cursor、--cursor-glow；棋盘底下那块是 --plate（CSS 的背景，可以是渐变、纹理）、--plate-radius、--plate-shadow。 */
+
+:root[data-game="go"] {
+  /* 光照层：围棋本来就是木盘，深浅都是木棋墩 */
+  --lit-slab: #ddbd85;
+  --lit-slab-grain: rgb(140 96 46);
+  --lit-slab-kind: wood;
+  --lit-slab-h: 14;
+  --stone-kind: glossy;
+  --plate: #d8c9a6;
+  --plate-inset: 0%;
+  --plate-filter: none;
+  --plate-radius: 3px;
+  --plate-shadow: 0 1px 0 rgb(60 45 25 / 0.25), 0 6px 14px rgb(60 45 25 / 0.18);
+  --grid: rgb(40 30 18 / 0.72);
+  --frame: rgb(34 25 15 / 0.9);
+  --frame-glow: transparent;
+  --star: rgb(34 25 15 / 0.9);
+  --coord: rgb(52 40 26 / 0.7);
+  --stone-black: #16130f;
+  --stone-black-hi: #5d5850;
+  --stone-black-rim: rgb(0 0 0 / 0.3);
+  --stone-white: #ebe7dd;
+  --stone-white-hi: #ffffff;
+  --stone-white-rim: rgb(80 66 46 / 0.45);
+  --stone-shadow: rgb(50 36 20 / 0.4);
+  --mark: #c23b22;
+  --own-black: 24 20 16;
+  --own-white: 250 248 242;
+  --own-alpha: 0.82;
+  /* 形势图（复盘里，G4）：每点归属的那一层，透明度 = |归属| × 这个数 */
+  --own-map: 0.3;
+  /* 白方那一层在浅色木纹上要再重一点才看得出 */
+  --own-map-white: 0.6;
+  --cursor: #1f4f86;
+  --cursor-glow: rgb(31 79 134 / 0.16);
+  /* 启蒙、题（docs/primer.md §9）：只亮一块时外面那一层。由近到远渐暗、边上糊开：
+     紧挨着亮那块只压四成半，每远一格再浓三成，糊开半格（web/go-board-view.js 的 drawDimSoft）。以前是一格一格盖纸色淡罩 */
+  --primer-dim: rgb(30 22 14 / 0.48);
+  --primer-dim-lit: rgb(30 22 14 / 0.56);
+  --primer-dim-soft: 0.5;
+  --primer-dim-near: 0.45;
+  --primer-dim-fall: 0.3;
+  --primer-dim-blend: source-over;
+  --primer-mark: #1f4f86;
+  --primer-area: rgb(31 79 134 / 0.13);
+  --primer-pick: #b8371f;
+  /* 形势块：黑、白两段 */
+  --go-bar-black: #2a2620;
+  --go-bar-white: #efe9dc;
+  /* 材质：榧木盘的木纹（很淡，顺一个方向）、左上一道光；木盘上不洇墨（只有接触影）。子的柔光照 theme.css */
+  --mat-surface: wood;
+  --mat-fiber: 0.15;
+  --mat-fiber-ink: rgb(120 84 40);
+  --mat-sheen: rgb(255 244 220 / 0.08);
+  --mat-bleed: 0;
+  /* 氛围层先关掉（水墨的远山、晕墨是五子棋的） */
+  --wash: none;
+  --mist-opacity: 0;
+}
+
+:root[data-game="go"][data-theme="dark"] {
+  --lit-slab: #4a4031;
+  --lit-slab-grain: rgb(20 14 8);
+  --lit-slab-hi: #6e5f4a;
+  --lit-slab-kind: wood;
+  --lit-slab-h: 14;
+  --plate: #4a4031;
+  --plate-shadow: 0 1px 0 rgb(0 0 0 / 0.4), 0 8px 18px rgb(0 0 0 / 0.35);
+  --grid: rgb(236 226 206 / 0.5);
+  --frame: rgb(236 226 206 / 0.75);
+  --star: rgb(236 226 206 / 0.75);
+  --coord: rgb(236 226 206 / 0.6);
+  --stone-black: #0c0b0a;
+  --stone-black-hi: #4a4640;
+  --stone-black-rim: rgb(236 226 206 / 0.3);
+  --stone-white: #dcd5c6;
+  --stone-white-hi: #fbf7ee;
+  --stone-white-rim: rgb(0 0 0 / 0.35);
+  --stone-shadow: rgb(0 0 0 / 0.5);
+  --mark: #ff6a4d;
+  --own-black: 12 11 10;
+  --own-white: 245 240 228;
+  --own-alpha: 0.85;
+  --own-map: 0.42;
+  --own-map-white: 0.32;
+  --cursor: #a9c8ff;
+  --cursor-glow: rgb(169 200 255 / 0.16);
+  /* 深色里「只亮一块」也是由近到远渐暗（以前光照层开着时是深色纸色的淡罩） */
+  --primer-dim: rgb(10 8 6 / 0.66);
+  --primer-dim-lit: rgb(10 8 6 / 0.6);
+  --primer-mark: #a9c8ff;
+  --primer-area: rgb(169 200 255 / 0.14);
+  --primer-pick: #ff6a4d;
+  --go-bar-black: #0f0e0c;
+  --go-bar-white: #d9d2c3;
+  --mat-fiber: 0.26;
+  --mat-fiber-ink: rgb(18 12 6);
+  --mat-sheen: rgb(255 220 170 / 0.05);
+}

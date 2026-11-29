@@ -1,0 +1,646 @@
+/* menu.css：Esc 菜单和点进去的页（#side 这个框、窄窗口整屏、新局那一页的位置）、菜单的开合、每行的图标。
+   这些文件按 index.html 里的顺序叠（后面的盖前面的），顺序别换；分区注释以「── 名字 ──」开头，先 Grep "── " 拿目录再分段读。
+   风格（色板、氛围、棋盘和子）在 theme.css、go-theme.css、xiangqi-theme.css，排在这些后面。 */
+
+/* ── 菜单 ── */
+/* 糊 2.5 像素、盖 0.56，棋盘、棋子隐约看得见；字靠一圈 --halo 的晕托住（见下面 .menu、点进去的页），对比度量过见 docs/board-games-ui.md */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  --veil-pad: rgb(240 231 212 / 0.42);
+  backdrop-filter: blur(2.5px) saturate(0.85);
+  background: rgb(240 231 212 / 0.56);
+}
+:root[data-theme="dark"] .veil {
+  --veil-pad: rgb(12 8 5 / 0.42);
+  background: rgb(12 8 5 / 0.56);
+}
+/* 菜单那一列、点进去的那一页底下各一团淡纸色（边上化开），托住字；中间那一条棋盘看得最清楚 */
+.veil::before,
+.veil::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+.veil::before {
+  left: 0;
+  width: calc(max(2.4rem, 7vw) + 34rem + 8rem);
+  background: linear-gradient(90deg, var(--veil-pad) calc(100% - 16rem), transparent);
+}
+.card[data-page]:not([data-page="new"]) .veil::after {
+  right: 0;
+  width: calc(min(47rem, 100% - 34rem - 9vw - 4rem) + max(2rem, 5vw) + 8rem);
+  background: linear-gradient(270deg, var(--veil-pad) calc(100% - 14rem), transparent);
+}
+.card[data-layout="narrow"] .veil::before {
+  width: 100%;
+  background: var(--veil-pad);
+}
+/* 点进去的页浮在蒙层上，蒙层淡了以后浅色时淡字、朱字深一档（量过：对比度到 4.5） */
+:root:not([data-theme="dark"]) .card[data-page]:not([data-page="new"]) > .side {
+  --muted: rgb(35 28 22 / 0.8);
+}
+:root:not([data-theme="dark"]) .card[data-page]:not([data-page="new"]) > .side .recs .r.win {
+  color: #8a2612;
+}
+.card[data-page="review"] .veil::before,
+.card[data-page="talk"] .veil::before,
+.card[data-page="review"] .veil::after,
+.card[data-page="talk"] .veil::after {
+  display: none;
+}
+.veil[hidden],
+.menu[hidden] {
+  display: none;
+}
+/* 复盘、和她说话：要看着棋盘，不糊，只在右边那一页底下一层晕 */
+.card[data-page="review"] .veil,
+.card[data-page="talk"] .veil {
+  backdrop-filter: none;
+  background: linear-gradient(90deg, transparent calc(100% - var(--panel-w, 40vw) - 2rem), var(--halo) calc(100% - var(--panel-w, 40vw) + 2rem));
+  pointer-events: none;
+}
+.card[data-page="review"] .menu,
+.card[data-page="talk"] .menu {
+  display: none;
+}
+.menu {
+  position: fixed;
+  z-index: 41;
+  left: max(2.4rem, 7vw);
+  top: 50%;
+  translate: 0 -50%;
+  width: 34rem;
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  color: var(--table-text);
+  font-family: var(--font-song);
+  text-shadow:
+    0 0 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 12px var(--halo);
+}
+.menu-modes button.on,
+.menu-items button[aria-current="page"],
+.menu-items button:focus-visible,
+.menu-kinds button.on {
+  text-shadow: none;
+}
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.4rem;
+}
+.menu-h {
+  margin: 0;
+  font: 400 4.6rem/1 var(--font-scene);
+  letter-spacing: 0.08em;
+}
+.menu-seal {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 3px;
+  background: var(--vermilion);
+  color: #fbeee4;
+  font: 400 1.5rem/1 var(--font-scene);
+  rotate: -4deg;
+}
+.menu-lbl {
+  font-size: 1.1rem;
+  letter-spacing: 0.3em;
+  color: color-mix(in srgb, var(--table-text) 74%, transparent);
+}
+.menu-kinds {
+  display: flex;
+  gap: 1.2rem;
+  margin: 0.6rem 0 1.2rem;
+}
+.menu-kinds button {
+  position: relative;
+  width: max(4.2rem, 40px);
+  height: max(4.2rem, 40px);
+  padding: 0;
+  border: 1.5px solid color-mix(in srgb, var(--table-text) 45%, transparent);
+  border-radius: 5px;
+  font: 400 2.2rem/1 var(--font-scene);
+  color: var(--table-text);
+  letter-spacing: 0;
+}
+.menu-kinds button::after {
+  display: none;
+}
+.menu-kinds button.on {
+  background: var(--table-text);
+  color: var(--halo);
+  border-color: var(--table-text);
+}
+.menu-kinds button.on::before {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--vermilion);
+}
+.menu-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.8rem;
+  margin: 0.5rem 0 0.4rem;
+}
+.menu-modes button,
+.menu-items button {
+  position: relative;
+  isolation: isolate;
+  padding: 0.3rem 0.1rem;
+  font: 400 1.7rem/1.2 var(--font-song);
+  letter-spacing: 0.14em;
+  color: var(--table-text);
+  min-height: 32px;
+}
+.menu-modes button::after,
+.menu-items button::after {
+  display: none;
+}
+/* 选中、聚焦的那一项：底下一笔朱墨 */
+.menu-modes button.on::before,
+.menu-items button[aria-current="page"]::before,
+.menu-items button:focus-visible::before,
+.menu-items button:hover::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -1.4rem;
+  right: -1.8rem;
+  top: 50%;
+  height: 1.9em;
+  translate: 0 -50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'%3E%3Cpath fill='%23b8371f' d='M2 22 C 20 8, 60 6, 120 9 C 190 12, 250 8, 292 14 C 298 18, 296 26, 288 28 C 240 33, 180 31, 120 33 C 70 35, 30 36, 8 32 C 0 30, -2 26, 2 22 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  opacity: 0.88;
+}
+.menu-items button:hover:not([aria-current="page"]):not(:focus-visible)::before {
+  opacity: 0.25;
+}
+.menu-modes button.on,
+.menu-items button[aria-current="page"],
+.menu-items button:focus-visible {
+  color: #fffaf2;
+  outline: none;
+}
+.menu-modes button.on {
+  padding-inline: 0.5rem;
+}
+.menu-modes button.on::before {
+  left: -0.6rem;
+  right: -0.6rem;
+}
+.menu-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.menu-items button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1rem;
+  width: auto;
+  text-align: left;
+  font-size: 1.9rem;
+  letter-spacing: 0.22em;
+  padding: 0.45rem 0;
+}
+.menu-items small {
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--table-text) 74%, transparent);
+}
+.menu-items button[aria-current="page"] small,
+.menu-items button:focus-visible small {
+  color: rgb(255 250 242 / 0.75);
+}
+.menu-items [hidden] {
+  display: none;
+}
+.menu-rule {
+  height: 1px;
+  margin: 1rem 0 0.6rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--table-text) 40%, transparent), transparent);
+}
+.menu-keys {
+  margin: 1.4rem 0 0;
+  font-size: 1.1rem;
+  letter-spacing: 0.08em;
+  color: color-mix(in srgb, var(--table-text) 74%, transparent);
+}
+/* 中窗口（宽不到 900）：字小一点，放得下 */
+@media (max-width: 899px) {
+  .menu {
+    width: 30rem;
+  }
+  .menu-h {
+    font-size: 3.6rem;
+  }
+  .menu-items button {
+    font-size: 1.6rem;
+    padding: 0.28rem 0;
+  }
+  .menu-head {
+    margin-bottom: 0.8rem;
+  }
+}
+
+/* ── 点进去的页（#side）：菜单里点进去的那一页（棋录、棋缘、对手、设置……）在蒙层右边；窄窗口整屏，菜单收起来。
+   没点进去、或者点的是「新局」（那一页是新局笺 #sheet）时不出 ── */
+.side {
+  display: none;
+  position: fixed;
+  z-index: 42;
+  top: 3rem;
+  bottom: 2rem;
+  right: max(2rem, 5vw);
+  left: auto;
+  width: min(47rem, calc(100% - 34rem - 9vw - 4rem));
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+.card[data-page]:not([data-page="new"]) > .side {
+  display: flex;
+}
+.card[data-page="talk"] > .side,
+.card[data-page="review"] > .side {
+  width: calc(var(--panel-w, 40vw) - 2.4rem);
+  right: 1.2rem;
+  top: 3.6rem;
+}
+/* 窄窗口：整屏，四边留一点 */
+.card[data-layout="narrow"][data-page] > .side {
+  left: 1.2rem;
+  right: 1.2rem;
+  top: 4.6rem;
+  bottom: 1.2rem;
+  width: auto;
+}
+/* 窄窗口：和她说话、复盘从下面拉起半屏（上半露着棋盘），底下一层桌色 */
+.card[data-layout="narrow"][data-page="talk"] > .side,
+.card[data-layout="narrow"][data-page="review"] > .side {
+  top: 50%;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 0.8rem 1.4rem 1rem;
+  background: linear-gradient(180deg, transparent, var(--halo) 1.6rem);
+}
+.card[data-layout="narrow"][data-page="talk"] .menu-back,
+.card[data-layout="narrow"][data-page="review"] .menu-back {
+  display: flex;
+  top: calc(50% - 2.8rem);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 7px var(--halo);
+}
+.card[data-layout="narrow"][data-page="talk"] .veil,
+.card[data-layout="narrow"][data-page="review"] .veil {
+  background: none;
+}
+/* 新局笺：菜单里「新局」那一页（开局前一直是这一页） */
+.card[data-page="new"] #sheet {
+  position: fixed;
+  z-index: 42;
+  top: 3rem;
+  left: auto;
+  right: max(2rem, 5vw);
+  width: min(47rem, calc(100% - 34rem - 9vw - 4rem));
+  max-height: calc(100% - 5rem);
+  margin: 0;
+  background: none;
+  box-shadow: none;
+  border: none;
+  backdrop-filter: none;
+}
+.card[data-page="new"] #sheet::before,
+.card[data-page="new"] #sheet::after {
+  display: none;
+}
+.card[data-layout="narrow"][data-page] .menu {
+  display: none;
+}
+.card[data-layout="narrow"][data-page="new"] #sheet {
+  transform: none !important;
+  translate: none !important;
+  visibility: visible !important;
+  height: auto !important;
+  bottom: 1.2rem;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  left: 1.2rem;
+  right: 1.2rem;
+  top: 4.6rem;
+  width: auto;
+}
+.card[data-layout="narrow"] .menu {
+  left: 2.4rem;
+  right: 1.6rem;
+  width: auto;
+  top: 1.4rem;
+  translate: none;
+}
+.menu-back {
+  position: fixed;
+  z-index: 43;
+  left: 1.2rem;
+  top: 1.2rem;
+  display: none;
+  align-items: baseline;
+  gap: 1.2rem;
+  color: var(--table-text);
+  font: 400 1.3rem/1 var(--font-song);
+  letter-spacing: 0.1em;
+}
+.card[data-back] .menu-back {
+  display: flex;
+}
+.menu-back b {
+  font: 400 2.2rem/1 var(--font-scene);
+  letter-spacing: 0.1em;
+}
+/* 窄窗口整屏那一页：左上是「‹ 菜单」，那一簇（除了 ×）先藏起来 */
+.card[data-back] #bar.strip > :not(.acts) {
+  visibility: hidden;
+}
+/* 棋缘有新的：菜单那一项右上一个小朱点（同以前的页签） */
+.menu-items button.fresh > span {
+  position: relative;
+}
+.menu-items button.fresh > span::after {
+  content: "";
+  position: absolute;
+  right: -0.7rem;
+  top: 0.1rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--vermilion);
+}
+/* 菜单开着时：左上那一簇只留「枰」和三枚签（状态、玩法、提议先藏），菜单让出上面一条，不和大字「棋枰」叠 */
+.card[data-menu] #bar #status,
+.card[data-menu] #bar .modeline,
+.card[data-menu] #bar .grad {
+  visibility: hidden;
+}
+.menu {
+  padding-top: 4.2rem;
+  box-sizing: border-box;
+}
+
+/* ══ 菜单一屏放下；长页面滚过了上沿也渐隐 ══ */
+/*
+   菜单从窗口上沿排到下沿：「棋枰」、换棋、玩法不动，下面那一列（接着下……设置）自己滚，没有滚动条，滚得动的那一头渐隐。
+   左上那一簇只留「枰」（三枚棋签菜单里有大的）；窄窗口「枰」压着菜单左边时 fitMenu 把菜单往右挪开它 */
+.card[data-menu]:not([data-layout="narrow"][data-page]) #bar #kinds {
+  visibility: hidden;
+}
+.menu,
+.card[data-layout="narrow"] .menu {
+  top: 0.8rem;
+  bottom: 0.8rem;
+  translate: none;
+  max-height: none;
+  padding-top: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.menu > * {
+  flex: none;
+}
+.menu > .menu-items {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  /* 聚焦那一项的朱墨往左伸出去，滚动区留出那么宽，别被切掉 */
+  margin-left: -1.6rem;
+  padding: 0.2rem 0 0.2rem 1.6rem;
+}
+.menu > .menu-items::-webkit-scrollbar {
+  display: none;
+}
+.menu > .menu-items[data-more-below] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4rem), transparent);
+}
+.menu > .menu-items[data-more-above] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 2.4rem);
+  mask-image: linear-gradient(to bottom, transparent, #000 2.4rem);
+}
+.menu > .menu-items[data-more-above][data-more-below] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 2.4rem, #000 calc(100% - 2.4rem), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 2.4rem, #000 calc(100% - 2.4rem), transparent);
+}
+/* 矮窗口（下面那一列放不下时，fitMenu 标 data-fit="1"）：按键提示不写，「棋枰」小一号，行距收紧，多露几项 */
+.menu[data-fit="1"] .menu-keys {
+  display: none;
+}
+.menu[data-fit="1"] .menu-head {
+  margin-bottom: 0.5rem;
+}
+.menu[data-fit="1"] .menu-h {
+  font-size: 3rem;
+}
+.menu[data-fit="1"] .menu-kinds {
+  margin: 0.4rem 0 0.6rem;
+}
+.menu[data-fit="1"] .menu-rule {
+  margin: 0.6rem 0 0.2rem;
+}
+.menu[data-fit="1"] .menu-items button {
+  padding-block: 0.2rem;
+}
+/* 点进去的长页面：往下滚过了，上沿渐隐一段（data-more-above，main.js 的 markOverflow）；底下照旧 */
+.side [data-more-above] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 2.4rem);
+  mask-image: linear-gradient(to bottom, transparent, #000 2.4rem);
+}
+.side [data-more-above][data-more-below] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 2.4rem, #000 calc(100% - 3rem), transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 2.4rem, #000 calc(100% - 3rem), transparent);
+}
+/* 窄窗口整屏那一页：上沿离「‹ 菜单」那一行再远一点 */
+.card[data-layout="narrow"][data-back] > .side {
+  top: 5.2rem;
+}
+/* 菜单顶到上沿以后左上那枚「枰」就在大字「棋枰」旁边：大字后面那一枚不再写（两枚挨着） */
+.menu-seal {
+  display: none;
+}
+
+/* ══ 菜单和纸签的开合 ══ */
+/* 菜单：墨色蒙层从左上「枰」那里洇开（圆从那一点长大），菜单各行一行行淡入；收起照旧马上收（Esc 一按就回棋桌） */
+@keyframes veil-ink {
+  from {
+    -webkit-mask-size: 1px 1px;
+    mask-size: 1px 1px;
+    opacity: 0.6;
+  }
+  to {
+    -webkit-mask-size: 200vmax 200vmax;
+    mask-size: 200vmax 200vmax;
+    opacity: 1;
+  }
+}
+@keyframes menu-row {
+  from {
+    opacity: 0;
+    translate: -0.8rem 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.veil:not([hidden]) {
+  /* 软边：一个从左上角长大的圆，边上 30% 是渐淡（像墨往外渗），长到盖满整窗 */
+  -webkit-mask-image: radial-gradient(circle at 0 0, #000 50%, transparent 70%);
+  mask-image: radial-gradient(circle at 0 0, #000 50%, transparent 70%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+  animation: veil-ink 0.45s cubic-bezier(0.45, 0.05, 0.4, 1) both;
+}
+.menu:not([hidden]) > *,
+.menu:not([hidden]) > .menu-items > li {
+  animation: menu-row 0.32s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+.menu:not([hidden]) > :nth-child(2) { animation-delay: 30ms; }
+.menu:not([hidden]) > :nth-child(3) { animation-delay: 60ms; }
+.menu:not([hidden]) > :nth-child(4) { animation-delay: 80ms; }
+.menu:not([hidden]) > :nth-child(5) { animation-delay: 100ms; }
+.menu:not([hidden]) > .menu-items { animation: none; }
+.menu:not([hidden]) > .menu-items > li:nth-child(1) { animation-delay: 110ms; }
+.menu:not([hidden]) > .menu-items > li:nth-child(2) { animation-delay: 140ms; }
+.menu:not([hidden]) > .menu-items > li:nth-child(3) { animation-delay: 170ms; }
+.menu:not([hidden]) > .menu-items > li:nth-child(4) { animation-delay: 200ms; }
+.menu:not([hidden]) > .menu-items > li:nth-child(5) { animation-delay: 230ms; }
+.menu:not([hidden]) > .menu-items > li:nth-child(6) { animation-delay: 260ms; }
+.menu:not([hidden]) > .menu-items > li:nth-child(n + 7) { animation-delay: 290ms; }
+/* 动效「少」：蒙层只淡入，菜单各行一起淡入不挪；「关」：全局把动画关了 */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+:root[data-motion="less"] .veil:not([hidden]) {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:root[data-motion="less"] .veil:not([hidden]),
+:root[data-motion="less"] .menu:not([hidden]) > *,
+:root[data-motion="less"] .menu:not([hidden]) > .menu-items > li {
+  animation: fade-in 0.15s ease-out both;
+  animation-delay: 0ms;
+}
+/* 纸签按下：墨字往下一压、墨色一浓（晕收紧）；松开弹回 */
+.slips > button {
+  transition:
+    translate 0.08s ease-out,
+    scale 0.08s ease-out,
+    text-shadow 0.12s ease-out;
+}
+.slips > button:active:not(:disabled) {
+  translate: 0 1px;
+  scale: 0.96;
+  text-shadow:
+    0 0 1px var(--halo),
+    0 0 4px var(--halo),
+    0 0 1px color-mix(in srgb, var(--table-text) 50%, transparent);
+}
+
+/* ── 菜单每一项整行都能点 ───────────────────────────
+   下面那一列每一项撑满菜单那一列的宽（以前按钮只有字那么宽），
+   悬停、聚焦、选中的那一笔朱墨也铺满整行（右边化开）；行与行之间留一道缝，缝里、列表外面照旧能拖窗口（挂的 cirra.drag，按钮上不拖）。
+   顶上的玩法：每一个的左右内边距补满原来的空，挨着排，字之间没有点不到的空。换棋那三枚本来就是整块。 */
+.menu-items li + li {
+  margin-top: 0.2rem;
+}
+.menu-items button {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  align-items: baseline;
+  padding-right: 1rem;
+}
+.menu-items button[aria-current="page"]::before,
+.menu-items button:focus-visible::before,
+.menu-items button:hover::before {
+  right: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent);
+  mask-image: linear-gradient(90deg, #000 55%, transparent);
+}
+.menu-modes {
+  gap: 0.6rem 0;
+  margin-left: -0.9rem;
+}
+.menu-modes button,
+.menu-modes button.on {
+  padding-inline: 0.9rem;
+}
+.menu-modes button.on::before,
+.menu-modes button:hover::before {
+  left: 0;
+  right: 0;
+}
+.menu-modes button:hover:not(.on)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  height: 1.9em;
+  translate: 0 -50%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'%3E%3Cpath fill='%23b8371f' d='M2 22 C 20 8, 60 6, 120 9 C 190 12, 250 8, 292 14 C 298 18, 296 26, 288 28 C 240 33, 180 31, 120 33 C 70 35, 30 36, 8 32 C 0 30, -2 26, 2 22 Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  opacity: 0.25;
+}
+
+/* 菜单每一行的图标：墨线（currentColor），朱色那一点用 --vermilion；字的晕托也给图标一层 */
+.menu-items .mi {
+  flex: none;
+  align-self: center;
+  width: 1.3em;
+  height: 1.3em;
+  margin-right: -0.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 5px var(--halo));
+}
+.menu-items button[aria-current="page"] .mi,
+.menu-items button:focus-visible .mi {
+  filter: none;
+  --vermilion: #fff1e6;
+}
+@media (max-width: 899px) {
+  .menu-items .mi {
+    width: 1.2em;
+    height: 1.2em;
+  }
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- 棋枰的图标（接口 1.36 的 icon）：一方宣纸、墨线两路、一黑一白两颗子、角上一点朱。照 web/theme.css 的「宣纸水墨」配色，手写。
+       菜单里画 16px：线、边都是 4 的倍数宽、落在 4 的格上（16px 时正好一个像素），子画大。 -->
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f0e3"/>
+      <stop offset="1" stop-color="#e9e0cc"/>
+    </linearGradient>
+    <radialGradient id="black" cx="0.36" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#66605a"/>
+      <stop offset="0.45" stop-color="#14110e"/>
+    </radialGradient>
+    <radialGradient id="white" cx="0.36" cy="0.32" r="0.8">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e6e1d6"/>
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="8" fill="url(#paper)" stroke="#2b241e" stroke-width="4"/>
+  <path d="M22 8V56M42 8V56M8 22H56M8 42H56" stroke="#231c16" stroke-opacity="0.55" stroke-width="4"/>
+  <circle cx="23" cy="23.5" r="13" fill="url(#white)" stroke="#3e3024" stroke-width="3"/>
+  <circle cx="42" cy="42" r="15" fill="url(#black)"/>
+  <rect x="8" y="48" width="8" height="8" fill="#b8371f"/>
+</svg>

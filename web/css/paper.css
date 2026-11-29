@@ -1,0 +1,529 @@
+/* paper.css：两张纸：右沿「本局」（对话、复盘、棋录）和新局笺。
+   这些文件按 index.html 里的顺序叠（后面的盖前面的），顺序别换；分区注释以「── 名字 ──」开头，先 Grep "── " 拿目录再分段读。
+   风格（色板、氛围、棋盘和子）在 theme.css、go-theme.css、xiangqi-theme.css，排在这些后面。 */
+
+/* ── 复盘并进「本局」那张笺；棋录铺满 ───────────────────────────
+   棋录铺满笺。笺里对话（#p-game）、复盘（#p-review）两页叠着，.chat.rv 时看复盘。
+   复盘是压在对话上面的另一张笺，从右边滑进来，笺头「‹ 对话」回去。 */
+.chat-body {
+  position: relative;
+  overflow: hidden;
+}
+.chat-body > #p-game,
+.chat-body > #p-review {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  transition:
+    translate 0.34s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.34s ease;
+}
+.chat-body > #p-review {
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.chat-body > #p-review::-webkit-scrollbar {
+  display: none;
+}
+/* 复盘页顶上那一行（对话 · 复盘 · 棋录）在笺里不要：笺头管 */
+.chat-body > #p-review > .sub2 {
+  display: none;
+}
+/* 复盘那张笺压在对话上面，从右边滑进来；底下的对话淡一点 */
+.chat .chat-body {
+  overflow: visible;
+}
+.chat .chat-body > #p-review {
+  inset: -0.4rem -2rem -1.2rem -1.4rem;
+  padding: 0.4rem 2rem 1.2rem 1.4rem;
+  translate: calc(100% + 4rem) 0;
+  /* 同笺的底色（宣纸色，深色是墨色），再实一点，盖住底下那一页 */
+  background: rgb(243 232 210 / 0.9);
+  backdrop-filter: blur(6px);
+  box-shadow: -12px 0 20px -12px color-mix(in srgb, var(--table-text) 45%, transparent);
+}
+:root[data-theme="dark"] .chat .chat-body > #p-review {
+  background: rgb(20 13 8 / 0.9);
+}
+.chat.rv .chat-body > #p-review {
+  translate: 0 0;
+}
+/*复盘时棋盘不动，笺只占棋盘右边空出来的桌面（main.js placeSlips，最窄 250），
+   从对话的宽收窄过去；「少」「关」直接到位 */
+.chat {
+  transition-property: translate, width;
+  transition-duration: var(--chat-t);
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.chat > .chat-panel {
+  width: 100%;
+}
+:root[data-motion="less"] .chat {
+  transition-property: none;
+}
+.chat.rv .chat-body > #p-game {
+  opacity: 0.25;
+}
+/* 「少」「关」：直接换，不滑 */
+:root[data-motion="less"] .chat-body > #p-game,
+:root[data-motion="less"] .chat-body > #p-review,
+:root[data-motion="off"] .chat-body > #p-game,
+:root[data-motion="off"] .chat-body > #p-review {
+  transition: none;
+}
+/* 笺头：没得复盘时还是「本局」；能换时「‹ 对话 复盘」或「本局 … 复盘 ›」 */
+.chat-head.can {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.35em;
+}
+/* 底下那一道淡线照旧占一整行 */
+.chat-head.can::after {
+  flex: 1 0 100%;
+}
+.chat-head .ch-go {
+  font: inherit;
+  letter-spacing: inherit;
+  color: color-mix(in srgb, var(--table-text) 42%, transparent);
+  padding: 0 0 0.25rem;
+  position: relative;
+  text-shadow: 0 0 4px var(--halo);
+}
+.chat-head .ch-go:hover {
+  color: color-mix(in srgb, var(--table-text) 72%, transparent);
+}
+/* 「‹ 对话」小一号在前，「复盘 ›」挂在右边 */
+.chat-head .ch-go.back,
+.chat-head .ch-go.fwd {
+  font: 400 1rem/1.2 var(--font-song);
+  letter-spacing: 0.1em;
+  color: color-mix(in srgb, var(--table-text) 66%, transparent);
+}
+.chat-head .ch-go.back {
+  margin-right: 0.6em;
+}
+.chat-head .ch-go.fwd {
+  margin-left: auto;
+}
+.chat-head .ch-go b {
+  font-weight: 400;
+  color: var(--vermilion);
+  /* 「›」走后备字体，字框比按钮高；大窗口、字号大时冒出按钮上沿 3px（shoot-overlap 量出来的）。按一行字高摆 */
+  display: inline-block;
+  line-height: 1;
+}
+
+/* 棋录（菜单「棋录 · 往局」）：列表铺满这一页（以前 max-height 48%，下面留给那一局的对话）；对话 · 复盘 · 棋录那三个字不要 */
+.olds > .recs {
+  max-height: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  /* 局少时一行行靠上排（grid 撑满时不把行拉开） */
+  align-content: start;
+}
+.card[data-page="old"] #p-game > .sub2 {
+  justify-content: flex-end;
+}
+.card[data-page="old"] #p-game > .sub2 > button {
+  display: none;
+}
+
+/* ──「本局」是一张从桌边抽出来的纸 ───────────────────────────
+   毛边宣纸（test/screens/shoot-panel-paper.mjs），纸要实的（不再透着看底下的棋盘）。不是一块半透明、带纸纹的板（左沿化开成淡墨），
+   现在是一张有边、有厚度、底下有影子的纸：收着时整张塞在桌子右边外面，只露一条纸签「本局」；点开从桌边抽出来（滑出 + 微微转正、
+   影子跟着落下），收回时再推进去。复盘那张是压在上面的第二张纸。动效「少」：只淡入淡出；「关」：直接到位。
+   --paper：纸的底色（浅色宣纸、深色是染了墨的旧纸），--paper-edge：纸边、厚度那几层。
+   新局笺（菜单「新局」那一页）用同一张纸，变量一起给它。 */
+.chat,
+.open-rite,
+.card[data-page="new"] #sheet {
+  --paper: rgb(244 235 216);
+  --paper-a: 0.97;
+  --paper-edge: rgb(214 198 168);
+  --paper-shadow: rgb(60 40 20 / 0.34);
+  --paper-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.33 0 0 0 0 0.22 0.45 0 0 0 -0.26'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  --paper-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.28 0 0 0 0 0.2 2 0 0 0 -1.35'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  --paper-deckle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='320'%3E%3Cpath d='M16 0 L5.0 0 L5.3 4 L4.1 6 L4.5 8 L4.1 11 L4.3 13 L4.9 15 L5.9 17 L8.6 20 L9 22 L8 24 L8 26 L8 28 L7.2 30 L8 33 L6.8 35 L6.1 39 L6.4 42 L5.2 45 L5.2 48 L5.1 51 L8.5 54 L7.2 57 L6.9 60 L5.7 62 L4.7 65 L4.3 69 L3.7 73 L4.3 76 L3.1 78 L2.4 81 L3.5 85 L2.4 88 L3.2 91 L4.5 93 L3.4 96 L2.2 99 L3.1 102 L2.1 104 L2.9 106 L2 108 L2.3 110 L2 112 L2.9 115 L4.0 117 L5.2 120 L5.7 123 L5.2 125 L4.2 129 L5.4 132 L6.3 135 L5.7 139 L5.4 142 L5.9 145 L5.5 148 L6.4 151 L7.6 153 L9 156 L8 159 L8 162 L7.6 165 L7.2 168 L8 172 L7.1 174 L7.9 177 L9 180 L8 184 L8 187 L8 190 L9 193 L8 195 L9 197 L8 199 L7.5 201 L7.7 204 L7.3 208 L6.6 211 L5.3 214 L6.2 218 L7.8 220 L7.3 224 L6.7 226 L6.5 230 L6.2 234 L5.9 236 L7.1 239 L7.9 242 L6.9 246 L7.0 250 L6.7 252 L6.7 255 L6.4 257 L6.6 260 L6.6 263 L7.8 266 L8.8 269 L9 272 L7.7 275 L7.1 277 L6.4 279 L7.0 282 L7.3 286 L8 288 L8 292 L8 296 L6.8 300 L7.6 302 L8 304 L7.8 308 L8 311 L8 314 L7.7 316 L8 318 L5.0 320 L16 320 Z' fill='%23000'/%3E%3C/svg%3E");
+}
+:root[data-theme="dark"] .chat,
+:root[data-theme="dark"] .open-rite,
+:root[data-theme="dark"] .card[data-page="new"] #sheet {
+  --paper-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.86 0 0 0 0 0.8 0 0 0 0 0.7 0.4 0 0 0 -0.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  --paper-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.8 0 0 0 0 0.74 0 0 0 0 0.64 1.6 0 0 0 -1.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  --paper: rgb(38 29 21);
+  --paper-a: 0.97;
+  --paper-edge: rgb(70 56 42);
+  --paper-shadow: rgb(0 0 0 / 0.55);
+}
+/* 纸：底色 + 纤维 + 杂点，左沿是撕开的毛边（甲）；不再化开、也不再糊透桌子（纸是实的，字不用晕托） */
+.chat-panel {
+  text-shadow: none;
+  transform-origin: 100% 100%;
+}
+.chat-panel::before {
+  background:
+    var(--paper-fiber) 0 0 / 260px 260px,
+    var(--paper-dots) 0 0 / 180px 180px,
+    rgb(from var(--paper) r g b / var(--paper-a));
+  backdrop-filter: blur(3px);
+  -webkit-mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  -webkit-mask-position: 0 0, 15px 0;
+  mask-position: 0 0, 15px 0;
+  -webkit-mask-size: 16px 320px, 100% 100%;
+  mask-size: 16px 320px, 100% 100%;
+  -webkit-mask-repeat: repeat-y, no-repeat;
+  mask-repeat: repeat-y, no-repeat;
+}
+:root[data-theme="dark"] .chat-panel::before {
+  background:
+    var(--paper-fiber) 0 0 / 260px 260px,
+    var(--paper-dots) 0 0 / 180px 180px,
+    rgb(from var(--paper) r g b / var(--paper-a));
+}
+/* 厚度：底下还垫着两张，左沿、下沿各露出一线（纸边色），毛边跟着 */
+.chat-panel::after {
+  left: -3px;
+  top: 3px;
+  bottom: -4px;
+  right: -2px;
+  width: auto;
+  z-index: -2;
+  background:
+    linear-gradient(90deg, rgb(from var(--paper-edge) r g b / 0.95), rgb(from var(--paper-edge) r g b / 0.95)) 3px 2px / 100% 100% no-repeat,
+    rgb(from var(--paper) r g b / 0.97);
+  -webkit-mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  -webkit-mask-position: 0 7px, 15px 0;
+  mask-position: 0 7px, 15px 0;
+  -webkit-mask-size: 16px 320px, 100% 100%;
+  mask-size: 16px 320px, 100% 100%;
+  -webkit-mask-repeat: repeat-y, no-repeat;
+  mask-repeat: repeat-y, no-repeat;
+}
+/* 落在桌上的影子：纸抽出来时从贴着到落下（左下偏一点，糊开） */
+.chat::before {
+  content: "";
+  position: absolute;
+  inset: 10px 0 -6px -10px;
+  z-index: -1;
+  border-radius: 6px 0 0 6px;
+  background: var(--paper-shadow);
+  filter: blur(12px);
+  opacity: 0;
+  translate: 6px -4px;
+  transition:
+    opacity var(--chat-t) ease,
+    translate var(--chat-t) cubic-bezier(0.2, 0.8, 0.2, 1);
+  pointer-events: none;
+}
+.chat.open::before {
+  opacity: 1;
+  translate: 0 0;
+}
+/* 抽出来的那一下：塞在桌边时纸微微斜着（右下角为轴转 1.6 度），抽到位转正 */
+.chat:not(.open) .chat-panel {
+  rotate: 1.6deg;
+}
+.chat-panel {
+  transition:
+    opacity var(--chat-t) ease,
+    rotate var(--chat-t) cubic-bezier(0.3, 1.3, 0.4, 1),
+    visibility 0s linear var(--chat-t);
+}
+.chat.open .chat-panel {
+  transition:
+    opacity calc(var(--chat-t) * 0.5) ease,
+    rotate var(--chat-t) cubic-bezier(0.3, 1.3, 0.4, 1),
+    visibility 0s;
+}
+/* 书签：从纸里伸出来的一条签（同一张纸、毛边），竖写「本局」 */
+.chat-toggle {
+  color: color-mix(in srgb, var(--table-text) 78%, transparent);
+  text-shadow: none;
+}
+.chat-toggle::before {
+  inset: 0 -2px 0 0;
+  border-radius: 0;
+  background:
+    var(--paper-dots) 0 0 / 180px 180px,
+    rgb(from var(--paper) r g b / 0.96);
+  box-shadow: -3px 2px 6px -2px var(--paper-shadow);
+  -webkit-mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  -webkit-mask-position: 0 40px, 15px 0;
+  mask-position: 0 40px, 15px 0;
+  -webkit-mask-size: 16px 320px, 100% 100%;
+  mask-size: 16px 320px, 100% 100%;
+  -webkit-mask-repeat: repeat-y, no-repeat;
+  mask-repeat: repeat-y, no-repeat;
+}
+/* 复盘：压在上面的第二张纸（同纸，左沿毛边，影子落在对话那张上） */
+.chat .chat-body > #p-review {
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+:root .chat .chat-body > #p-review,
+:root[data-theme="dark"] .chat .chat-body > #p-review {
+  background:
+    var(--paper-fiber) 37px 91px / 260px 260px,
+    var(--paper-dots) 0 0 / 180px 180px,
+    var(--paper);
+  background-attachment: local;
+  -webkit-mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  -webkit-mask-position: 0 120px, 15px 0;
+  mask-position: 0 120px, 15px 0;
+  -webkit-mask-size: 16px 320px, 100% 100%;
+  mask-size: 16px 320px, 100% 100%;
+  -webkit-mask-repeat: repeat-y, no-repeat;
+  mask-repeat: repeat-y, no-repeat;
+}
+.chat.rv .chat-body > #p-game {
+  opacity: 0.4;
+}
+
+/* 动效「少」：只淡入淡出——纸不斜、影子不挪（.chat 的滑已经关了）；「关」：全局把过渡关了，直接到位 */
+:root[data-motion="less"] .chat:not(.open) .chat-panel,
+:root[data-motion="off"] .chat:not(.open) .chat-panel {
+  rotate: none;
+}
+:root[data-motion="less"] .chat::before,
+:root[data-motion="off"] .chat::before {
+  translate: none;
+}
+:root[data-motion="off"] .chat::before {
+  transition: none;
+}
+
+/* ── 新局笺是一张纸、菜单每行一个图标 ───────────────────────────
+   界面是整窗一张棋桌（纸签、棋罐棋盒、右沿抽出来的「本局」那张纸）以后，
+   新局页还是透明底上的方框分段按钮、黑底选中。现在它是桌上铺开的一张笺：和「本局」同一种毛边宣纸（深色是染了墨的旧纸，
+   变量在上面），一行一样「名目　几个选项」，选中的那一个底下一笔朱墨（同菜单），「开始」是一枚朱签（同桌上的纸签）。
+   每一行前面一个墨线小器物（index.html 顶上的 #mi-*）。 */
+.card[data-page="new"] #sheet {
+  --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'%3E%3Cpath fill='%23b8371f' d='M2 22 C 20 8, 60 6, 120 9 C 190 12, 250 8, 292 14 C 298 18, 296 26, 288 28 C 240 33, 180 31, 120 33 C 70 35, 30 36, 8 32 C 0 30, -2 26, 2 22 Z'/%3E%3C/svg%3E");
+  isolation: isolate;
+  padding: 1.5rem 2rem 1.3rem 2.6rem;
+  gap: 0.8rem;
+  /* 纸比以前的透明底多了上下边：往上挪一点、能长高一点（围棋展开细则、字号大时也不用滚） */
+  top: 2rem;
+  max-height: calc(100% - 3.6rem);
+  color: var(--text);
+  text-shadow: none;
+  filter: drop-shadow(-4px 8px 12px var(--paper-shadow));
+}
+/* 纸（同「本局」那张：底色 + 纤维 + 杂点，左沿撕开的毛边）和底下垫着的一张（左、下各露一线纸边） */
+.card[data-page="new"] #sheet::before,
+.card[data-page="new"] #sheet::after {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  mask-image: var(--paper-deckle), linear-gradient(#000, #000);
+  -webkit-mask-position: 0 0, 15px 0;
+  mask-position: 0 0, 15px 0;
+  -webkit-mask-size: 16px 320px, 100% 100%;
+  mask-size: 16px 320px, 100% 100%;
+  -webkit-mask-repeat: repeat-y, no-repeat;
+  mask-repeat: repeat-y, no-repeat;
+}
+.card[data-page="new"] #sheet::before {
+  z-index: -1;
+  background:
+    var(--paper-fiber) 0 0 / 260px 260px,
+    var(--paper-dots) 0 0 / 180px 180px,
+    rgb(from var(--paper) r g b / var(--paper-a));
+}
+.card[data-page="new"] #sheet::after {
+  z-index: -2;
+  inset: 3px -2px -4px -3px;
+  background:
+    linear-gradient(rgb(from var(--paper-edge) r g b / 0.95), rgb(from var(--paper-edge) r g b / 0.95)) 3px 2px / 100% 100% no-repeat,
+    rgb(from var(--paper) r g b / 0.97);
+  -webkit-mask-position: 0 7px, 15px 0;
+  mask-position: 0 7px, 15px 0;
+}
+/* 笺头：「新局」大字 + 一行小字，底下一道淡墨（同菜单的分隔） */
+.card[data-page="new"] #sheet .sheet-head {
+  padding-bottom: 0.7rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
+}
+.card[data-page="new"] #sheet h2 {
+  font-size: 2.3rem;
+  color: var(--text);
+}
+/* 一行一样：左边名目（小字、疏排），右边几个选项 */
+.card[data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) {
+  display: grid;
+  grid-template-columns: 4.2rem minmax(0, 1fr);
+  column-gap: 0.6rem;
+  align-items: baseline;
+}
+.card[data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) > :not(.lbl) {
+  grid-column: 2;
+}
+.card[data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) > .lbl {
+  grid-row: 1 / span 3;
+}
+.card[data-page="new"] #sheet .sheet-two {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+.card[data-page="new"] #sheet .sheet-two[hidden],
+.card[data-page="new"] #sheet [hidden] {
+  display: none;
+}
+.card[data-page="new"] #sheet .lbl {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: 0.3em;
+  color: color-mix(in srgb, var(--text) 70%, transparent);
+}
+.card[data-page="new"] #sheet .note {
+  color: color-mix(in srgb, var(--text) 66%, transparent);
+}
+/* 选项：没有框，字一个挨一个；选中的底下一笔朱墨、字变浅；悬停一笔淡朱墨 */
+.card[data-page="new"] #sheet .seg {
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.1rem;
+}
+.card[data-page="new"] #sheet .seg button {
+  flex: 0 0 auto;
+  isolation: isolate;
+  padding: 0.25rem 0.55rem;
+  box-shadow: none;
+  background: none;
+  font-size: 1.35rem;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+.card[data-page="new"] #sheet .seg button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 50% -0.15rem auto -0.15rem;
+  height: 1.75em;
+  translate: 0 -50%;
+  background: var(--stroke) center / 100% 100% no-repeat;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.card[data-page="new"] #sheet .seg button:hover:not(.on)::before {
+  opacity: 0.2;
+}
+.card[data-page="new"] #sheet .seg button.on {
+  color: #fffaf2;
+  background: none;
+}
+.card[data-page="new"] #sheet .seg button.on::before {
+  opacity: 0.88;
+}
+/* 「棋逢对手」她问过一句以后右上角那个小点（#lv-adaptive.offer::before 被上面那一笔朱墨占了，挪到 ::after） */
+.card[data-page="new"] #sheet #lv-adaptive.offer::after {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: 0.15rem 0.1rem auto auto;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--vermilion);
+  transform: none;
+}
+.card[data-page="new"] #sheet .seg button:focus-visible {
+  outline: 1px dotted color-mix(in srgb, var(--text) 60%, transparent);
+  outline-offset: 1px;
+}
+/* 「开始」：一枚朱签（同桌上纸签里的主按钮） */
+.card[data-page="new"] #sheet .sheet-go {
+  margin-top: 0.4rem;
+}
+.card[data-page="new"] #sheet .chip.primary {
+  border: none;
+  border-radius: 2px;
+  padding: 0.55rem 2.4rem;
+  color: #fff4ea;
+  background: linear-gradient(180deg, #b8432a, #9a311f);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    2px 5px 8px rgb(30 18 8 / 0.3);
+}
+:root[data-theme="dark"] .card[data-page="new"] #sheet .chip.primary {
+  color: #f6e2d4;
+  background: linear-gradient(180deg, #a83c26, #86291a);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    2px 5px 9px rgb(0 0 0 / 0.55);
+}
+/* 窄窗口：整屏那一页也是一张纸（四边留一点桌面）；名目窄一点 */
+.card[data-layout="narrow"][data-page="new"] #sheet {
+  padding: 1.2rem 1.1rem 1.1rem 1.7rem !important;
+  left: 0.6rem;
+  right: 0.6rem;
+}
+.card[data-layout="narrow"][data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) {
+  grid-template-columns: 3.6rem minmax(0, 1fr);
+  column-gap: 0.4rem;
+}
+.card[data-layout="narrow"][data-page="new"] #sheet .seg button {
+  padding-inline: 0.55rem;
+  font-size: 1.3rem;
+}
+
+/* ── 笺里的字不出纸、不压字 ───────────────────────────
+   （test/screens/shoot-overlap.mjs 量得出来）。
+   1. 笺的高度跟着棋盘（main.js placeSlips），矮窗口里提子点目、赌注、提议、「和她说」加起来比纸高，底下几样掉到纸外面的桌上。
+      对话那一格（#feed）先缩到没有，还放不下时这一页在纸里滚（滚动条藏着，底边一层纸色渐隐，main.js markOverflow 标 data-more-below）。
+      #p-game 不再 absolute（复盘那张照旧 absolute 压在上面），下面「今日还能说」才挂得出这一页的滚动框。
+   2. 「今日还能说」以前 margin-top: -2.1rem 拉到笺头那一行，可还占着流里的高：象棋的势条、提子压在它上面；
+      下完了笺头右边挂「复盘 ›」，两行字叠在一起。现在拿出流（相对 .chat-body），挂在笺头那一行右边；笺头挂着「复盘 ›」时让到笺头下面一行。 */
+.chat .chat-body > #p-game {
+  position: static;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.chat .chat-body > #p-game::-webkit-scrollbar {
+  display: none;
+}
+.chat .chat-body > #p-game[data-more-below]::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  flex: none;
+  height: 2rem;
+  margin-top: -2rem;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, var(--paper));
+}
+.chat .chat-body > #p-game > .sub2 {
+  position: absolute;
+  top: -2.1rem;
+  right: 0;
+  margin: 0;
+}
+.chat:has(.chat-head .ch-go.fwd) .chat-body > #p-game > .sub2 {
+  position: static;
+  margin: 0 0 0.6rem;
+}
+/* 纸签「本局」：「‹」以前 display: block，竖排里自成一列，和「本局」并排两列比纸签宽（宽窗口出去 11 像素，字悬在纸签外面的桌上）。
+   现在和字同一列、在「本」字上头，直立不转（开着时照旧转过去） */
+.chat-tab::before {
+  display: inline-block;
+  text-orientation: upright;
+}
+/* 合上复盘（main.js slideReviewOut）：照下的那一张跟着滑出去。拉开用 cubic-bezier(0.2, 0.8, 0.2, 1)（一下子进来、慢慢停稳），
+   合上用它倒过来的那条（先慢慢挪、再一下子出去），同样长：倒着放就是拉开那一下 */
+.chat .chat-body > #p-review.rv-ghost {
+  transition-timing-function: cubic-bezier(0.8, 0, 0.8, 0.2);
+  pointer-events: none;
+}

@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "棋枰的主窗口：拖窗、关窗，存档只经 saves_load / saves_write 读写应用数据目录下的 board-games/；导出只经 export_save：对话框在 Rust 那边弹，只写对话框里选的那个文件或文件夹（没有 fs 插件，页面也叫不了对话框）",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:window:allow-destroy",
+    "allow-saves-load",
+    "allow-saves-write",
+    "allow-export-save"
+  ]
+}
