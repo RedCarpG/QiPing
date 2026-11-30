@@ -394,15 +394,18 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
       () =>
         new Promise<void>((r) =>
           (window as never as { requestAnimationFrame(f: () => void): void }).requestAnimationFrame(() => {
-            const t = Date.now();
-            while (Date.now() - t < 150);
+            // 和长帧记录同一个时钟（Date.now 在机器忙时会跳，忙等可能不到 150 毫秒）
+            const now = () => (window as never as { performance: { now(): number } }).performance.now();
+            const t = now();
+            while (now() - t < 200);
             r();
           }),
         ),
     );
-    await page.waitForFunction(() => ((window as never as W).__boardGamesDebugPanel()?.longs().length ?? 0) > 0);
+    // 等到这一帧报上来：机器忙时页面自己也会有别的长帧先到，只等「有长帧」会读早了
+    await page.waitForFunction(() => ((window as never as W).__boardGamesDebugPanel()?.longs() ?? []).some((l) => l.ms >= 150), undefined, { timeout: 5000 });
     const top = Math.max(...(await page.evaluate(() => (window as never as W).__boardGamesDebugPanel()!.longs().map((l) => l.ms))));
-    expect(top).toBeGreaterThanOrEqual(140);
+    expect(top).toBeGreaterThanOrEqual(150);
     await page.waitForFunction(() => /最长一帧：\d+ ms/.test((document as never as Doc).getElementById("dbg-num-frame")!.textContent));
     await page.close();
   });

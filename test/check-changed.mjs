@@ -2,7 +2,7 @@
 //   1. 改了的 .js / .mjs 先 node --check（丢了一个括号，这一步就拦下）
 //   2. npm run typecheck（--no-types 跳过）
 //   3. 单元测试：vitest related 改了的文件（顺着 import 找到的测试）+ 几个读整个目录的静态检查（下面 SCANS，都不到 0.1 秒）
-//   4. 页面测试：test/dom-map/pick.mjs 挑出来的，先列出来；加 --dom 才跑（要 Playwright）
+//   4. 页面测试：test/dom-map/pick.mjs 挑出来的，先列出来；加 --dom 才跑（要 Playwright）；挑出来的多（MANY_DOM）就说交给 CI
 // 选项：--base <提交>（和谁比）、--dom（跑挑出来的页面测试）、--no-types、--no-unit
 // 只改了文档的：什么都不跑，说一声。完整的一套交给 CI。
 import { spawnSync } from "node:child_process";
@@ -62,6 +62,8 @@ if (!args.includes("--no-unit")) {
   run(process.execPath, [vitest, "related", "--run", ...rel, ...SCANS, "--exclude", "**/*.dom.test.ts", "--exclude", "**/node_modules/**", "--passWithNoTests"]);
 }
 
+// 挑出来的页面测试多过这个数就不在本地跑，交给公开仓库的 CI（一个文件在云端 4 核上平均十几秒）
+const MANY_DOM = 6;
 step("页面测试");
 const { picks, notes } = pick(changed);
 const files = [...picks.keys()].sort().map((t) => `test/${t}`);
@@ -74,7 +76,12 @@ for (const n of notes) console.log(`  注：${n}`);
 if (files.length) {
   if (args.includes("--dom")) {
     if (runDom(files)) bad++;
-  } else console.log(`\n要跑：npm run check -- --dom（或 node test/dom-map/pick.mjs --run）`);
+  } else if (files.length > MANY_DOM)
+    console.log(
+      `\n挑出 ${files.length} 个，跑一遍要好几分钟：本地不跑，合进 DEV、同步公开仓库后那边的 CI 跑全套（docs/testing.md「改完一次怎么验」）。` +
+        `\n非要本地跑：npm run check -- --dom`,
+    );
+  else console.log(`\n要跑（${files.length} 个，一两分钟以内）：npm run check -- --dom（或 node test/dom-map/pick.mjs --run）`);
 }
 
 console.log(bad ? `\n✗ 有 ${bad} 步没过` : "\n✓ 都过了");
