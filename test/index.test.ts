@@ -1039,7 +1039,7 @@ describe("复盘（§3.6）", () => {
     expect(parse({ type: "review-ask", id, turn: 9, text: "  " })).toBeNull();
   });
 
-  it("从这里换一手：指导、不进记录、不算成绩、不交代给她；局面接着那几手", () => {
+  it("从这里接着下：指导、不进记录、不算成绩、不交代给她；局面接着那几手", () => {
     const { f } = played();
     const rows = f.index().length;
     const rounds = f.rounds.length;

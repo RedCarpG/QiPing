@@ -166,7 +166,7 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
   });
 
   // 一局下完后从其中一步选「换一手」：那一盘传 drop: false，照播
-  it("复盘里「从这里换一手」的那一盘：开出来不重放前面那几手，之后新下的一手照样落下", { timeout: 40_000 }, async () => {
+  it("复盘里「从这里接着下」的那一盘：开出来不重放前面那几手，之后新下的一手照样落下", { timeout: 40_000 }, async () => {
     const page = await open();
     await gomoku(page);
     await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));

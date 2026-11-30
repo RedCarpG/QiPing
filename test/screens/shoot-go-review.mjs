@@ -155,6 +155,8 @@ for (const [name, s] of Object.entries(SCENES)) {
       if (s.w < 600) await openSavedPage(page);
       if (s.line) await page.click("#rv-line");
       if (s.click) {
+        // 记谱默认收着一行，先展开
+        await page.click("#rv-moves-t");
         await page.click(`#rv-moves button[title^="第 ${s.click} 手"]`);
         const st = await page.evaluate(() => window.__boardGames().review);
         check(name, st.at === s.click, `点手数第 ${s.click} 手应该跳过去，实际停在 ${st.at}`);
@@ -196,7 +198,7 @@ for (const [name, s] of Object.entries(SCENES)) {
       总评: vis("#rv-sum").map((e) => e.textContent.trim()),
       转折点: vis("#rv-points li").map((e) => e.textContent.trim()),
       这一手: vis("#rv-talk > *").map((e) => e.textContent.trim()).filter(Boolean),
-      按钮: vis("#rv-show button, #rv-nav button").map((e) => `${e.textContent.trim()}${e.disabled ? "（灰）" : ""}`),
+      按钮: vis(".rv-acts button").map((e) => `${e.textContent.trim()}${e.disabled ? "（灰）" : ""}`),
       手数亮着: vis("#rv-moves button.on").map((e) => `${e.title} ${e.textContent}`),
       说明: vis("#rv-note").map((e) => e.textContent.trim()).filter(Boolean),
       导出: vis("#xq-export").map((e) => e.textContent.trim()),

@@ -106,7 +106,7 @@ export function createGomoku(ctx) {
   let lastDrop = null;
   /** 指点局里你刚下的这一手是好棋（落定时圆相圈住、字漂起来）：那一格，不是就 -1。 */
   let lastGood = -1;
-  /** 复盘里「从这里换一手」的那一盘：从第几手接着下（指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」）。不是就 null。 */
+  /** 复盘里「从这里接着下」的那一盘：从第几手接着下（指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」）。不是就 null。 */
   let branchFrom = null;
   /**
    * 争一手第二步「亲手下」（docs/board-games/gufeng-refs.md §4）：换一手的一种，从你不服的那一手以后接着下，她用全力罚，
@@ -194,7 +194,7 @@ export function createGomoku(ctx) {
   }
 
   /**
-   * 开一局（对弈、指点）。opts.branch：复盘里「从这里换一手」——{ moves（原来那一局的着法）, from, you, an, plies, notes, inherit }，
+   * 开一局（对弈、指点）。opts.branch：复盘里「从这里接着下」——{ moves（原来那一局的着法）, from, you, an, plies, notes, inherit }，
    * 摆好前 from 手接着下（指点，认真，不限悔棋）。
    */
   function start(by = "page", opts = {}) {

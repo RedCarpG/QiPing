@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, DEV]
+    branches: [main, STAGING]
   pull_request:
   workflow_dispatch:
     inputs:
       dom:
-        description: "Also run the page tests (*.dom.test.ts, Playwright). Pushes to main and DEV always run them."
+        description: "Also run the page tests (*.dom.test.ts, Playwright). Pushes to main and STAGING always run them."
         type: boolean
         default: false
 
@@ -51,7 +51,7 @@ jobs:
       # The standalone web build: bundles src/ for the browser with node:* swapped for standalone/shims/.
       - run: npm run standalone
 
-  # Page tests (*.dom.test.ts, Playwright): on every push to main or DEV, and on manual runs with "dom" ticked.
+  # Page tests (*.dom.test.ts, Playwright): on every push to main or STAGING, and on manual runs with "dom" ticked.
   # The whole suite, split into three shards that run side by side. Does not hold up the Pages deploy.
   dom:
     if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dom) }}
@@ -85,11 +85,11 @@ jobs:
       - name: Page tests (shard ${{ matrix.shard }}/3)
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node node_modules/vitest/vitest.mjs run --shard=${{ matrix.shard }}/3 --maxWorkers=2 test/*.dom.test.ts
 
-  # GitHub Pages has one site per repo. After the checks pass on main or DEV, build both branches and deploy them together:
-  # main at https://redcarpg.github.io/QiPing/, DEV as a preview at .../QiPing/dev/ (separate offline cache and saves).
+  # GitHub Pages has one site per repo. After the checks pass on main or STAGING, build both branches and deploy them together:
+  # main at https://redcarpg.github.io/QiPing/, STAGING (the private repo's DEV) as a preview at .../QiPing/dev/ (separate offline cache and saves).
   pages:
     needs: check
-    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/DEV') }}
+    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/STAGING') }}
     runs-on: ubuntu-latest
     concurrency:
       group: pages
@@ -107,14 +107,14 @@ jobs:
           ref: main
           path: main
           persist-credentials: false
-      - name: Is there a DEV branch?
+      - name: Is there a STAGING branch?
         id: dev
         run: |
-          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" DEV > /dev/null; then echo "has=true" >> "$GITHUB_OUTPUT"; else echo "has=false" >> "$GITHUB_OUTPUT"; fi
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" STAGING > /dev/null; then echo "has=true" >> "$GITHUB_OUTPUT"; else echo "has=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: ${{ steps.dev.outputs.has == 'true' }}
         with:
-          ref: DEV
+          ref: STAGING
           path: dev
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -123,7 +123,7 @@ jobs:
       - name: Build the release web version
         working-directory: main
         run: npm ci && npm run standalone && mkdir -p ../site && cp -r standalone-dist/. ../site/
-      - name: Build the DEV preview into dev/
+      - name: Build the STAGING preview into dev/
         if: ${{ steps.dev.outputs.has == 'true' }}
         working-directory: dev
         run: |

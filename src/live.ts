@@ -41,7 +41,7 @@ export interface Live {
   yours?: number[];
   over: boolean;
   undoSaid: boolean;
-  /** 复盘里「从这里换一手」接着下的（指导，不算成绩、不进对局记录、不交代给她）。 */
+  /** 复盘里「从这里接着下」接着下的（指导，不算成绩、不进对局记录、不交代给她）。 */
   branch: boolean;
   /** 争一手「亲手下」的那一盘（branch 的一种）：她一路不说话。 */
   hand?: boolean;
@@ -132,7 +132,7 @@ export interface GoLive {
   undoSaid: boolean;
   /** 「棋逢对手」（9 路）：她用过的几段、试探局的检查点。 */
   adapt?: AdaptLive;
-  /** 复盘里「从这里换一手」的那一盘（G4）：指点，不算成绩、不进记录、不交代给她。 */
+  /** 复盘里「从这里接着下」的那一盘（G4）：指点，不算成绩、不进记录、不交代给她。 */
   branch?: boolean;
 }
 

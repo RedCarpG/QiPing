@@ -110,7 +110,7 @@ export type FromPage =
       /** 象棋是 red / black。 */
       herColor: "black" | "white" | "red";
       by: PluginGameStart["by"] | "page";
-      /** 复盘里「从这里换一手」：从这几手接着下（指导，不算成绩、不进对局记录）。象棋是 ICCS 着法的整数。 */
+      /** 复盘里「从这里接着下」：从这几手接着下（指导，不算成绩、不进对局记录）。象棋是 ICCS 着法的整数。 */
       from?: number[];
       /** 争一手「亲手下」（src/contest.ts）：换一手的一种，她全力罚你，一路不说话，比完了页面报 contest（hand）。 */
       hand?: true;

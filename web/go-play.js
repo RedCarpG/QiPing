@@ -94,7 +94,7 @@ export function createGo(ctx) {
   /** play 对弈 · guide 指点（G2）；primer：启蒙第八课那一盘。 */
   let mode = "play";
   let primer = false;
-  /** 复盘里「从这里换一手」的那一盘（G4）：指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」。 */
+  /** 复盘里「从这里接着下」的那一盘（G4）：指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」。 */
   let branch = false;
   /** 每个局面的分析（raws[k] 是下了 k 手以后的局面）：轮到你时算（她在想时不算，不抢她的时间）。 */
   let raws = [];

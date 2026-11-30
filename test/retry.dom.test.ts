@@ -87,7 +87,7 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     // 她问的一句（不再是灰色旁白）；棋盘上沿「换一手 · 点棋盘落子」
     expect(await talk(page)).toContain("再想想这一手？原来下在 C3。");
     expect(await page.evaluate(() => { const h = document.getElementById("rvhint"); return h.hidden ? null : h.textContent; })).toBe("换一手 · 点棋盘落子");
-    expect(await page.evaluate(() => document.getElementById("rv-line").textContent)).toBe("不想了，看该下的");
+    expect(await page.evaluate(() => document.getElementById("rv-line").textContent)).toBe("看该下的");
     // 还没试过：那一行的签是「再想」（以前是「争一手」）；她先不讲这一手
     expect((await rows(page)).map((r) => r.slip)).toEqual(["再想", "再想", null]);
     expect(await saidAt(page, 7)).toEqual([]);

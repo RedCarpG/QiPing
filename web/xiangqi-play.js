@@ -126,7 +126,7 @@ export function createXiangqi(ctx) {
   let jq = null;
   /** 启蒙第十课那一盘（docs/primer.md §4.1）：指点局、她让双马、她用「手下留情」那档；下完上沿「回课表」。 */
   let primer = false;
-  /** 复盘里「从这里换一手」的那一盘（X3）：指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」。 */
+  /** 复盘里「从这里接着下」的那一盘（X3）：指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」。 */
   let branch = false;
   /**
    * 争一手第二步「亲手下」（docs/board-games/gufeng-refs.md §4）：换一手的一种，从你不服的那一步以后接着走，她用全力（装了 Pikafish 用它）罚，

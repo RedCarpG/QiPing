@@ -274,8 +274,9 @@ const svg = (tag, attrs) => {
 export function renderChart(box, moves, points, { width = 0, height = 0, at = null, onPick = null } = {}) {
   box.textContent = "";
   if (!width) width = Math.round(box.clientWidth) || 242;
-  // 窄窗口的抽屉里矮一点（抽屉本来就小，第 18 条）
-  const cap = box.closest?.('.card[data-layout="narrow"]') ? 96 : 150;
+  // 窄窗口的抽屉里矮一点（抽屉本来就小）
+  // 复盘那张纸上（有 at）矮一点（给转折点、她讲的那张小笺让地方）
+  const cap = box.closest?.('.card[data-layout="narrow"]') ? 96 : at !== null ? 104 : 150;
   if (!height) height = Math.max(84, Math.min(cap, Math.round(width * 0.4)));
   const scores = moves.map((m) => m.score ?? null);
   if (!scores.some((s) => s !== null)) return;
@@ -354,6 +355,41 @@ export function pointLabel(kind, ply) {
   }
   if (kind === "good") return `${head} · ${LABEL_TEXT[ply.label]}`;
   return `${head} · ${ply.score > 0 ? "她快输了" : "她快赢了"}`;
+}
+
+/**
+ * 转折点那一行的短写法：「第 7 手 C3 · 没挡活三」→ 手数、着法、为什么三段。
+ * 点的颜色已经说了是大错，「大错」两个字不再写；象棋「大错（亏了差不多一个车）」→「约亏一车」。整句照旧放 title、读屏。
+ * 认不出来的（格式变了）原样一段。回 { n, what, why } 或 null。
+ */
+export function tpShort(text) {
+  const m = /^第\s*(\d+)\s*(?:手|步)(她)?\s+(\S+)(?:\s*·\s*(.*))?$/.exec(String(text).trim());
+  if (!m) return null;
+  let why = (m[4] ?? "").trim();
+  why = why === "大错" ? "" : why.replace(/^大错（(.*)）$/, "$1").replace(/^大错\s*·\s*/, "");
+  why = why
+    .replace(/^亏了差不多一个(.)(（.）)?$/, "约亏一$1")
+    .replace(/^亏了一车还多$/, "亏一车多")
+    .replace(/^亏了一点$/, "亏一点");
+  return { n: Number(m[1]), what: `${m[2] ? "她 " : ""}${m[3]}`, why };
+}
+
+/** 把转折点那一行写进 node（.t）：手数一格、着法、为什么（淡）；认不出来的原样写。 */
+export function tpLine(node, text) {
+  node.textContent = "";
+  // 整句（悬停、读屏用）：那一行的按钮 title 取它
+  node.dataset.full = String(text);
+  const s = tpShort(text);
+  if (!s) return richText(node, text);
+  const n = el("span", "tn num", String(s.n));
+  const w = el("span", "tw");
+  richText(w, s.what);
+  node.append(n, w);
+  if (s.why) {
+    const y = el("span", "ty");
+    richText(y, s.why);
+    node.append(y);
+  }
 }
 
 /** 不是转折点的那一手：「第 7 手 J6 · 做活三 · 差 2 分」「第 8 手她 K5 · 挡眠三」。 */

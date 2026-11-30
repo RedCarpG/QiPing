@@ -1,7 +1,7 @@
 // 棋枰的页面。界面是「整窗一张棋桌」（0.58 起，docs/board-games-ui.md 按版本分节）：没有上沿和侧边栏，左上「枰」+ 五 · 围 · 象，
 // Esc 出菜单（菜单里的页挪到蒙层右边，窄窗口整屏）；纸签按钮、棋罐棋盒；右沿「本局」是一张抽出来的纸，对话和复盘都在里面。
 // 菜单里的页装在 #side 里（renderSide 画；名字是侧边栏时代留下的，0.58 前它是右边一栏，docs/code-map.md「界面名 → 代码名」）。鼠标、键盘（方向键 + 回车）都能下。
-// 一局完了（或者看以前的一局）能复盘：棋盘标手数一步步看，转折点她讲，任一步「从这里换一手」接着下（指导，不算成绩）。
+// 一局完了（或者看以前的一局）能复盘：棋盘标手数一步步看，转折点她讲，任一步「从这里接着下」接着下（指导，不算成绩）。
 // 五子棋的一局在 gomoku-play.js、围棋（docs/go.md）在 go-play.js、象棋（docs/xiangqi.md）在 xiangqi-play.js：棋盘和「本局」顶上那一块
 // 交给它们（alt() 是现在那一个，启蒙、残局、游历时是那一页），菜单的页、记录、复盘、和插件说话还是这里。
 // 这个文件很大：先 Grep "── " 拿分区目录和行号（分区注释都是「// ── 名字 ──」），再分段读。
@@ -73,6 +73,7 @@ import {
   renderRecords,
   richText,
   thinkingNode,
+  tpLine,
   turningPoints,
   whenText,
 } from "./side.js";
@@ -287,13 +288,13 @@ const gmCtx = {
   floatAt: () => floatLocal(),
 };
 const gm = createGomoku(gmCtx);
-/** 五子棋复盘里「从这里换一手」的那一盘：另起一份五子棋，和象棋、围棋一样。 */
+/** 五子棋复盘里「从这里接着下」的那一盘：另起一份五子棋，和象棋、围棋一样。 */
 let gmBranch = null;
 const gmNow = () => gmBranch ?? gm;
-/** 象棋复盘里「从这里换一手」的那一盘：另起一份象棋（原来那一局不动，回到复盘、退出复盘都还是它）。 */
+/** 象棋复盘里「从这里接着下」的那一盘：另起一份象棋（原来那一局不动，回到复盘、退出复盘都还是它）。 */
 let xqBranch = null;
 const xqNow = () => xqBranch ?? xq;
-/** 围棋复盘里「从这里换一手」的那一盘（G4）：另起一份围棋，和象棋一样。 */
+/** 围棋复盘里「从这里接着下」的那一盘（G4）：另起一份围棋，和象棋一样。 */
 let goBranch = null;
 const goNow = () => goBranch ?? go;
 // 象棋启蒙（docs/primer.md）：玩法选「启蒙」时棋盘那一块交给它（课表、一课里的题）；第十课那一盘指点局交回 xq
@@ -464,7 +465,7 @@ let seeWant = null;
 let localAsk = 0;
 /** 正在复盘的那一局（见下面「复盘」）。 */
 let review = null;
-/** 复盘里「从这里换一手」接着下的：{ from, back（回去的复盘）, viewing, xq | go | gomoku: true }；五子棋还带 feed、lastSep（回去时摆回原来那一局的记录）。 */
+/** 复盘里「从这里接着下」接着下的：{ from, back（回去的复盘）, viewing, xq | go | gomoku: true }；五子棋还带 feed、lastSep（回去时摆回原来那一局的记录）。 */
 let branch = null;
 /** 象棋导出棋谱（对局记录里那个按钮）：{ id, text, pgn, saved（插件存好的文件名）, copied（刚复制的是哪一种）}。 */
 let xqExport = null;
@@ -2399,7 +2400,7 @@ const pointAt = (rv) => rv.points?.find((p) => p.turn === rv.at) ?? null;
 const prevPoint = (rv) => [...(rv.points ?? [])].reverse().find((p) => p.turn < rv.at) ?? null;
 const nextPoint = (rv) => (rv.points ?? []).find((p) => p.turn > rv.at) ?? null;
 
-/** 「从这里换一手」从第几手以后接着下：停在你的那一手就换掉它，停在她的那一手就从你下一手开始。下完了的局面换不了。 */
+/** 「从这里接着下」从第几手以后接着下：停在你的那一手就换掉它，停在她的那一手就从你下一手开始。下完了的局面换不了。 */
 function tryFrom(rv) {
   const k = rv.at;
   if (rv.game === "go") {
@@ -3155,7 +3156,7 @@ function contestLine(rv) {
 }
 
 // ── 争一手第二步：亲手下（docs/board-games/gufeng-refs.md §4）─────────────
-// 没翻案的那一手，她说完为什么以后底下一句你的「那我下给你看」：点了另起一盘（和「从这里换一手」一样的换一手，web/*-play.js 的 hand），
+// 没翻案的那一手，她说完为什么以后底下一句你的「那我下给你看」：点了另起一盘（和「从这里接着下」一样的换一手，web/*-play.js 的 hand），
 // 从你那一手以后接着下，她用全力罚；两边加起来五子棋 8 手、象棋 10 步（contest.js 的 HAND）。下满了（或分出胜负）深算到头的局面，
 // 和第一步深算记下的「该走的」比（handVerdict）：差得不多算你有理——和翻案一样改标、报插件记旧事、加默契；不算的什么都不扣。
 // 一手只能亲手下一次（没下完回复盘也算下过）；一局最多争 2 手的额度和第一步共用（亲手下的就是争过的那一手，不另算）。
@@ -3329,7 +3330,7 @@ function handFeed() {
   return out;
 }
 
-// ── 从这里换一手（指导，不算成绩；下完能回到原来的复盘）─────────────
+// ── 从这里接着下（指导，不算成绩；下完能回到原来的复盘）─────────────
 
 /** 五子棋换一手：另起一份五子棋从第 from 手以后接着下（指点，不算成绩）；原来那一局停着（park），复盘留着。 */
 function tryFromHere() {
@@ -4704,14 +4705,6 @@ function gomokuBest(rv) {
   return ply && ply.by === "you" && (ply.diff ?? 0) > 3 ? (ply.best.find((b) => b.cell !== ply.cell) ?? null) : null;
 }
 
-/** 复盘的三个按钮一行放不下（折了行）：改成上一个 / 下一个并排、「从这里换一手」单独一行。 */
-function stackNav(nav) {
-  nav.removeAttribute("data-stack");
-  if (nav.hidden) return;
-  const bs = [...nav.children].filter((b) => !b.hidden);
-  if (bs.length > 2 && new Set(bs.map((b) => b.offsetTop)).size > 1) nav.setAttribute("data-stack", "");
-}
-
 /**
  * 下着的这一局到现在的「势」：每一手下了以后的局势分（她每手搜过的，上面对你有利），
  * 和复盘同一条线、同一套转折点。没在下（没开局、下完了、复盘、看以前的、换一手、启蒙）回 null。
@@ -4771,7 +4764,28 @@ function moodOf() {
 
 // ── 复盘页：五子棋、象棋、围棋的复盘和棋录 ──────────────
 
+/** 记谱（象棋、围棋）展开着没有（默认收着一行）。 */
+let rvMovesOpen = false;
+/** 「这一手」那张小笺（她讲的、你问的、能做的事）：不在 DOM 里时（列表重画会把它摘下来）也拿得到。 */
+const rvCard = $("rv-card");
+
+/** 复盘页。小笺先放回列表下面（列表要重画），画完再挂到正看着的那个转折点底下。 */
 function renderReview() {
+  $("rv-points").after(rvCard);
+  renderReviewBody();
+  dockCard();
+}
+
+/** 正看着的那一手是转折点：小笺挂在那一行底下（那一行展开）；不是：留在列表下面。 */
+function dockCard() {
+  const li = review ? $("rv-points").querySelector("button.on")?.closest("li") : null;
+  for (const x of $("rv-points").querySelectorAll("li.open")) x.classList.remove("open");
+  if (!li) return;
+  li.classList.add("open");
+  li.append(rvCard);
+}
+
+function renderReviewBody() {
   // 看以前的局（从棋录挪来）：收进棋谱本、象棋导出
   renderAlbumKeep();
   renderExport();
@@ -4780,12 +4794,17 @@ function renderReview() {
   const can = !rv && reviewable();
   page.classList.toggle("dim", !rv && !can);
   $("rv-start").hidden = !can;
-  $("rv-nav").hidden = !rv;
-  stackNav($("rv-nav"));
+  $("rv-try").hidden = !rv;
   $("rv-askform").hidden = !rv;
   fillAsk(rv);
   $("rv-show").hidden = true;
-  $("rv-moves").hidden = rv?.game !== "xiangqi" && rv?.game !== "go";
+  // 记谱（象棋、围棋）：默认收着，点「记谱 ›」展开
+  const hasMoves = rv?.game === "xiangqi" || rv?.game === "go";
+  $("rv-moves-t").hidden = !hasMoves;
+  $("rv-moves-t").textContent = rvMovesOpen ? "收起记谱" : `记谱 · ${rv?.moves.length ?? 0} ${rv?.game === "xiangqi" ? "步" : "手"} ›`;
+  $("rv-moves-t").setAttribute("aria-expanded", String(rvMovesOpen));
+  $("rv-moves").hidden = !hasMoves || !rvMovesOpen;
+  $("rv-try").textContent = rv?.game === "xiangqi" ? "从这里接着走" : "从这里接着下";
   page.classList.toggle("xq", rv?.game === "xiangqi");
   page.classList.toggle("gor", rv?.game === "go");
   // 没有记录的局（她讲不了）：「这一手」那一块不留空，转折点下面直接是按钮
@@ -4843,7 +4862,7 @@ function renderReview() {
   const lineBtn = $("rv-line");
   for (const id of ["rv-mate", "rv-reveal", "rv-own"]) $(id).hidden = true;
   lineBtn.hidden = !best0;
-  lineBtn.textContent = retryLive(rv) ? "不想了，看该下的" : rv.show === "line" ? "收起该下的" : "摆出该下的";
+  lineBtn.textContent = retryLive(rv) ? "看该下的" : rv.show === "line" ? "收起该下的" : "摆出该下的";
   lineBtn.setAttribute("aria-pressed", String(rv.show === "line"));
   lineBtn.classList.toggle("on", rv.show === "line");
   $("rv-show").hidden = !best0;
@@ -4875,14 +4894,15 @@ function renderReview() {
     dot.className = `dot ${contestKind(rv, p, p.kind)}`;
     const t = document.createElement("span");
     t.className = "t";
-    pointText(t, contestLabel(rv, p, ply ? pointLabel(p.kind, ply) : `第 ${p.turn} 手${m.by === "her" ? "她" : ""} ${coordOf(m.cell)} · ${p.kind === "bad" ? "大错" : p.kind === "good" ? "好棋" : m.score > 0 ? "她快输了" : "她快赢了"}`));
+    tpLine(t, contestLabel(rv, p, ply ? pointLabel(p.kind, ply) : `第 ${p.turn} 手${m.by === "her" ? "她" : ""} ${coordOf(m.cell)} · ${p.kind === "bad" ? "大错" : p.kind === "good" ? "好棋" : m.score > 0 ? "她快输了" : "她快赢了"}`));
     const d = document.createElement("span");
     d.className = "d num";
     // 不写给引擎看的数（「−91」），话在前面那一行里
     d.textContent = "";
     b.append(dot, t, d);
     // 放不下时省略号、悬停写全
-    b.title = t.textContent;
+    b.title = t.dataset.full ?? t.textContent;
+    b.setAttribute("aria-label", b.title);
     b.addEventListener("click", () => setAt(p.turn));
     li.append(b);
     const slip = retrySlip(rv, p) ?? contestSlip(rv, p);
@@ -4911,10 +4931,6 @@ function renderReview() {
     else if (q.plain) entries.push({ kind: "note", text: q.plain });
   }
   renderFeed($("rv-talk"), entries);
-  const prev = prevPoint(rv);
-  const next = nextPoint(rv);
-  $("rv-prev").disabled = !prev;
-  $("rv-next").disabled = !next;
   $("rv-try").disabled = tryFrom(rv) === null;
   const done = rv.an.filter(Boolean).length;
   // 复盘里补算用的是哪个引擎（Rapfi，docs/board-games/rapfi.md）：装了 Rapfi 写一句，和象棋那一句一样
@@ -4961,7 +4977,7 @@ function renderXqReview(rv) {
     dot.className = `dot ${contestKind(rv, p, dotClass(p.kind))}`;
     const t = document.createElement("span");
     t.className = "t";
-    pointText(t, contestLabel(rv, p, xqPointLabel({ turn: p.turn, text: rv.texts[p.turn - 1], by: m.by, kind: p.kind, loss: m.diff, score: m.score, captured: rv.caps[p.turn - 1], capName: capName(rv, p.turn), why: ply?.why, mate: ply?.mate })));
+    tpLine(t, contestLabel(rv, p, xqPointLabel({ turn: p.turn, text: rv.texts[p.turn - 1], by: m.by, kind: p.kind, loss: m.diff, score: m.score, captured: rv.caps[p.turn - 1], capName: capName(rv, p.turn), why: ply?.why, mate: ply?.mate })));
     const d = document.createElement("span");
     d.className = "d num";
     const prev = p.turn > 1 ? (src[p.turn - 2].score ?? 0) : 0;
@@ -4970,7 +4986,8 @@ function renderXqReview(rv) {
     void prev;
     b.append(dot, t, d);
     // 放不下时省略号、悬停写全
-    b.title = t.textContent;
+    b.title = t.dataset.full ?? t.textContent;
+    b.setAttribute("aria-label", b.title);
     b.addEventListener("click", () => setAt(p.turn));
     li.append(b);
     const slip = retrySlip(rv, p) ?? contestSlip(rv, p);
@@ -5018,10 +5035,6 @@ function renderXqReview(rv) {
     else if (q.plain) entries.push({ kind: "note", text: q.plain });
   }
   renderFeed($("rv-talk"), entries);
-  const prev = prevPoint(rv);
-  const next = nextPoint(rv);
-  $("rv-prev").disabled = !prev;
-  $("rv-next").disabled = !next;
   $("rv-try").disabled = tryFrom(rv) === null;
   $("rv-try").title = kind !== "xiangqi" ? "换一手要先点上沿的「象」签" : "";
   // 摆出该走的 · 摆一遍杀法
@@ -5034,7 +5047,7 @@ function renderXqReview(rv) {
   mateBtn.setAttribute("aria-pressed", String(rv.show === "mate"));
   lineBtn.classList.toggle("on", rv.show === "line");
   mateBtn.classList.toggle("on", rv.show === "mate");
-  lineBtn.textContent = retryLive(rv) ? "不想了，看该走的" : rv.show === "line" ? "收起该走的" : "摆出该走的";
+  lineBtn.textContent = retryLive(rv) ? "看该走的" : rv.show === "line" ? "收起该走的" : "摆出该走的";
   mateBtn.textContent = rv.show === "mate" ? "收起杀法" : "摆一遍杀法";
   // 揭棋：「全部翻开」（扣着的子写真身份，外圈虚线）
   const revealBtn = $("rv-reveal");
@@ -5100,10 +5113,11 @@ function renderGoReview(rv) {
     dot.className = `dot ${goDotClass(p.kind)}`;
     const t = document.createElement("span");
     t.className = "t";
-    pointText(t, goPointLabel({ turn: p.turn, cell: f.cell, size: rv.size, by: f.by, kind: p.kind, errors: f.errors, good: f.good, captured: f.captured }));
+    tpLine(t, goPointLabel({ turn: p.turn, cell: f.cell, size: rv.size, by: f.by, kind: p.kind, errors: f.errors, good: f.good, captured: f.captured }));
     b.append(dot, t);
     // 放不下时省略号、悬停写全
-    b.title = t.textContent;
+    b.title = t.dataset.full ?? t.textContent;
+    b.setAttribute("aria-label", b.title);
     b.addEventListener("click", () => setAt(p.turn));
     li.append(b);
     const slip = retrySlip(rv, p) ?? contestSlip(rv, p);
@@ -5149,8 +5163,6 @@ function renderGoReview(rv) {
     else if (q.plain) entries.push({ kind: "note", text: q.plain });
   }
   renderFeed($("rv-talk"), entries);
-  $("rv-prev").disabled = !prevPoint(rv);
-  $("rv-next").disabled = !nextPoint(rv);
   $("rv-try").disabled = tryFrom(rv) === null;
   $("rv-try").title = kind !== "go" ? "换一手要先点上沿的「围」签" : "";
   // 摆出该下的 · 形势图
@@ -5712,21 +5724,6 @@ function renderAiPage(isXq) {
       : `${KIND_NAME[k] ?? ""}的分析用自带的引擎，没有要设的。`;
 }
 
-/**
- * 转折点那一行：末尾括号里的原因（「好棋（征子吃住 1 子）」）挪到下面一行小字，名字那一行不再被省略号截掉。
- */
-function pointText(t, label) {
-  const text = String(label);
-  // 从「 · 」后面第一个左括号拆起（原因里自己可能还带括号：「亏了差不多一个马（炮）」）
-  const at = text.endsWith("）") ? text.indexOf("（", Math.max(0, text.lastIndexOf(" · "))) : -1;
-  richText(t, at > 0 ? text.slice(0, at) : text);
-  if (at <= 0) return;
-  const w = document.createElement("span");
-  w.className = "why";
-  richText(w, text.slice(at + 1, -1));
-  t.append(w);
-}
-
 /** 「五子棋引擎」那一块没装时点了「怎么装 ›」（这次打开小窗里一直展开着）。 */
 let gmEngineOpen = false;
 /** 「对手」页「五子棋引擎」那一块（docs/board-games/rapfi.md）：状态、开关、程序的位置、没装时怎么装。照象棋那一块（renderEngine）。 */
@@ -6048,7 +6045,7 @@ function placeSlips() {
   // 对话记录（挪到右沿）：那一条竖写的字贴着窗口右沿、和棋盘竖着居中；展开的那张笺上下和棋盘齐（窄窗口往下到窗口底）
   if (!ch.hidden) {
     // 复盘和对话一样宽（复盘时只占棋盘右边空出来的桌面，1200 宽只有 257，
-    // 转折点、「下一个转折」「从这里换一手」挤得截字）。棋盘照旧不动，笺盖住棋盘右沿一点，同对话
+    // 转折点、这一手的按钮挤得截字）。棋盘照旧不动，笺盖住棋盘右沿一点，同对话
     // 以前宽只看窗口（窗口宽的 0.34，夹在 250–380），
     // 字号「大」、窗口拉大时字跟着大、纸不跟着宽。现在按字宽：CHAT_EM 个根字号，最多窗口宽的 CHAT_MAX_K
     const pw = Math.round(narrow ? Math.min(W - chatTab() - 12, 340) : Math.max(250, Math.min(rootEm() * CHAT_EM, W * CHAT_MAX_K)));
@@ -6487,19 +6484,15 @@ $("act3").addEventListener("click", () => {
   newGame_();
 });
 $("rv-start").addEventListener("click", enterReview);
-$("rv-prev").addEventListener("click", () => {
-  const p = review && prevPoint(review);
-  if (p) setAt(p.turn);
-});
-$("rv-next").addEventListener("click", () => {
-  const p = review && nextPoint(review);
-  if (p) setAt(p.turn);
+$("rv-moves-t").addEventListener("click", () => {
+  rvMovesOpen = !rvMovesOpen;
+  renderReview();
 });
 $("rv-try").addEventListener("click", tryFromHere);
 // 象棋：摆出该走的（pv）、摆一遍杀法（再点收起）
 $("rv-line").addEventListener("click", () => {
   if (!review) return;
-  // 再想一手还在想：这一下是「不想了，看该下的」
+  // 再想一手还在想：这一下是「看该下的」
   retryGiveUp(review);
   review.show = review.show === "line" ? null : "line";
   review.lastAct = performance.now();

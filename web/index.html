@@ -408,19 +408,23 @@
           <p id="rv-sum" class="sum" aria-live="polite"></p>
           <div id="rv-chart" class="chart"></div>
           <ul id="rv-points" class="tps" aria-label="转折点"></ul>
-          <div id="rv-talk" class="feed rv" aria-live="polite" aria-label="这一手"></div>
+          <!-- 这一手：她讲的、你问的和这一手能做的事收在一张小笺里；
+               停在转折点上时挂在那一行底下（main.js 的 dockCard），不是转折点时在列表下面 -->
+          <div id="rv-card" class="rv-card">
+            <div id="rv-talk" class="feed rv" aria-live="polite" aria-label="这一手"></div>
+            <div class="rv-acts" role="group" aria-label="这一手">
+              <span id="rv-show" class="rv-show" hidden
+                ><button id="rv-line" class="chip" type="button" aria-pressed="false">摆出该走的</button
+                ><button id="rv-mate" class="chip" type="button" aria-pressed="false">摆一遍杀法</button
+                ><button id="rv-reveal" class="chip" type="button" aria-pressed="false" hidden>全部翻开</button
+                ><button id="rv-own" class="chip" type="button" aria-pressed="false" hidden>形势图</button></span
+              ><button id="rv-try" class="chip" type="button" hidden>从这里接着下</button>
+            </div>
+          </div>
           <p class="note" id="rv-note"></p>
           <p class="rv-go"><button id="rv-start" class="chip primary" hidden>一步步看这一局</button></p>
-          <div id="rv-nav" class="rv-nav" role="group" aria-label="转折点" hidden>
-            <button id="rv-prev" class="chip" title="上一个转折点">‹ 上一个转折</button><button id="rv-try" class="chip">从这里换一手</button
-            ><button id="rv-next" class="chip" title="下一个转折点">下一个转折 ›</button>
-          </div>
-          <p id="rv-show" class="rv-show" hidden>
-            <button id="rv-line" class="chip" type="button" aria-pressed="false">摆出该走的</button
-            ><button id="rv-mate" class="chip" type="button" aria-pressed="false">摆一遍杀法</button
-            ><button id="rv-reveal" class="chip" type="button" aria-pressed="false" hidden>全部翻开</button
-            ><button id="rv-own" class="chip" type="button" aria-pressed="false" hidden>形势图</button>
-          </p>
+          <!-- 记谱（象棋、围棋）：默认收着一行，点了展开 -->
+          <button id="rv-moves-t" class="rv-moves-t" type="button" aria-expanded="false" aria-controls="rv-moves" hidden>记谱 ›</button>
           <ol id="rv-moves" class="xq-moves rv-moves" aria-label="记谱：点一步，棋盘跳到那一步" hidden></ol>
           <!-- 看以前的局（从棋录挪来）：收进棋谱本、象棋导出棋谱 -->
           <p id="album-keep" class="note links album-keep" hidden aria-live="polite"></p>

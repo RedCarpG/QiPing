@@ -484,14 +484,6 @@ button.icon::after {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* 原因挪到名字下面一行小字（main.js 的 whyLine），折行不截 */
-.tps button .t .why {
-  display: block;
-  white-space: normal;
-  font-size: 0.85em;
-  line-height: 1.4;
-  color: var(--muted);
-}
 .tps button .d:empty {
   display: none;
 }
@@ -607,7 +599,8 @@ button.icon::after {
   opacity: 0.7;
 }
 .sum.brush {
-  font: 1.65rem/1.45 var(--font-brush);
+  /* 复盘那张纸上一句总评，小一号给转折点留地方 */
+  font: 1.4rem/1.5 var(--font-brush);
   letter-spacing: 0.04em;
 }
 .sum.brush .num {
@@ -649,49 +642,37 @@ button.icon::after {
 .rv-go:has(> [hidden]) {
   display: none;
 }
-.rv-nav {
+/* 这一手能做的事：摆出该走的 · 摆一遍杀法 · 从这里接着下，一行排开放不下就折行；按着的那个加底色 */
+.rv-acts {
   display: flex;
-  /* 字号大时「下一个转折 ›」放不下就换一行 */
   flex-wrap: wrap;
-  gap: 0.6rem;
-  margin: 0.6rem 0 0.6rem;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.2rem;
 }
-.rv-nav .chip {
-  flex: 1 1 auto;
-  white-space: nowrap;
-  padding: 0.3rem 0.4rem;
-  text-align: center;
+.rv-acts:not(:has(> :not([hidden]):not(:empty))) {
+  display: none;
 }
-/* 三个放不下一行时（main.js 量了加 data-stack），上一个 / 下一个并排，「从这里换一手」单独一行 */
-.rv-nav[data-stack] {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.rv-nav[data-stack] #rv-try {
-  grid-column: 1 / -1;
-  order: 1;
-}
-.rv-nav .chip:disabled {
-  opacity: 0.45;
-}
-/* 象棋复盘（X3）：摆出该走的 · 摆一遍杀法（再点收起，按着的那个加底色） */
 .rv-show {
-  display: flex;
-  gap: 0.6rem;
-  margin: 0 0 0.6rem;
+  display: contents;
 }
-.rv-show .chip {
-  flex: 1;
-  padding: 0.3rem 0.4rem;
+.rv-show[hidden] {
+  display: none;
+}
+.rv-acts .chip {
+  flex: none;
+  width: auto;
+  padding: 0.25rem 0.8rem;
   text-align: center;
+  white-space: nowrap;
+}
+.rv-acts .chip:disabled {
+  opacity: 0.45;
 }
 .rv-show .chip.on {
   background: var(--accent-soft);
   border-color: var(--accent);
   color: var(--accent);
 }
-/* 象棋复盘：转折点最多 8 个，列表限高自己滚（总评、折线留在上面） */
-
 /* 象棋复盘的记谱：两栏一回合一行，每一步一个按钮（点了棋盘跳到那一步）；正看着的那一步加底色。几十步时自己滚 */
 .rv-moves {
   flex: none;
@@ -1893,4 +1874,62 @@ button.memo-t:hover {
   color: var(--seal-ink, #fbf3e4);
   background: var(--vermilion);
   vertical-align: 0.05rem;
+}
+
+/* 转折点那一行的短写法（web/side.js 的 tpLine）：手数一格右对齐、着法、为什么（淡） */
+.tps .tn {
+  display: inline-block;
+  min-width: 1.6em;
+  margin-right: 0.5em;
+  text-align: right;
+  color: var(--muted);
+}
+.tps .tw {
+  margin-right: 0.5em;
+}
+.tps .ty {
+  color: var(--muted);
+}
+/* 「这一手」那张小笺：挂在正看着的转折点底下时，左边一道朱，往里缩一格；不在转折点时就在列表下面 */
+.rv-card {
+  margin-top: 0.4rem;
+}
+/* 小笺里那几句不留空高（以前 6rem 给她讲的那句预留，按钮挪进来以后中间空一大块） */
+.rv-card > .feed.rv {
+  min-height: 0;
+}
+.tps li.open {
+  flex-wrap: wrap;
+}
+.tps li.open > .rv-card {
+  flex-basis: 100%;
+  margin: 0.15rem 0 0.5rem 2.3rem;
+  padding: 0.35rem 0 0.35rem 0.8rem;
+  border-left: 2px solid var(--vermilion);
+}
+.tps li.open > .rv-card .feed.rv {
+  margin-top: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+}
+.tps li.open > .rv-card .feed.rv:empty {
+  display: none;
+}
+/* 记谱收着时一行 */
+.rv-moves-t {
+  display: block;
+  margin: 0.6rem 0 0.2rem;
+  padding: 0.2rem 0;
+  font: 1.1rem/1.5 var(--font-song);
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+.rv-moves-t:hover,
+.rv-moves-t:focus-visible {
+  color: var(--accent);
+}
+.rv-moves-t[hidden] {
+  display: none;
 }

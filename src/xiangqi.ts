@@ -91,7 +91,7 @@ export interface XqLive {
   lineAt?: number;
   /** 启蒙第十课那一盘（docs/primer.md §4.1）：下完就算这一课学过。 */
   primer?: boolean;
-  /** 复盘里「从这里换一手」的那一盘（X3）：指点，不算成绩、不进记录、不交代给她。 */
+  /** 复盘里「从这里接着下」的那一盘（X3）：指点，不算成绩、不进记录、不交代给她。 */
   branch?: boolean;
   /** 争一手「亲手下」的那一盘（branch 的一种）：她一路不说话。 */
   hand?: boolean;

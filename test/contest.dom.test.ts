@@ -38,6 +38,8 @@ describe.skipIf(!pw)("争一手（页面）", () => {
     page.evaluate(() =>
       [...document.querySelectorAll("#rv-points li")].map((li: any) => ({
         t: li.querySelector(".t").textContent,
+        // 那一行是短写法（「5 L4 不算错」），整句在 title
+        title: li.querySelector("button").title,
         dot: li.querySelector(".dot").className.replace("dot ", ""),
         slip: li.querySelector("button.contest")?.textContent.trim() ?? null,
       })),
@@ -110,7 +112,8 @@ describe.skipIf(!pw)("争一手（页面）", () => {
     await page.clock.runFor(50);
     const r = (await rows(page))[0];
     expect(r).toMatchObject({ dot: "fair", slip: "翻案" });
-    expect(r.t).toMatch(/^第 5 手 L4 · 不算错$/);
+    expect(r.title).toBe("第 5 手 L4 · 不算错");
+    expect(r.t).toBe("5L4不算错");
     expect(await talk(page)).toContain("……是我看浅了。这手算你的。");
     expect(await page.evaluate(() => window.__boardGames().review.contest)).toEqual({ n: 1, at: { 5: "overturned" } });
     await page.close();
