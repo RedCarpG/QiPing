@@ -94,7 +94,7 @@ export function idbStore(name = IDB_NAME, idb: Idb | undefined = (globalThis as 
 
 // ── 桌面版（Tauri，docs/standalone.md §19）：存进应用数据目录下的 board-games/ ──
 // 壳（standalone/tauri/src/saves.rs）给两个命令：saves_load 整个读出来、saves_write 一批写进去（先写临时文件再换过去）。
-// 文件夹里的路径、文件名、格式和 Cirra 的 plugin-data\board-games\ 一样：内存文件系统里的 /board-games/x.json
+// 文件夹里的路径、文件名、格式和 Cirra 的 plugin-data\qiping\ 里一样：内存文件系统里的 /board-games/x.json
 // 就是文件夹里的 x.json，两边能直接拷来拷去。/board-games/ 以外的路径（不该有）不存。
 
 /** Tauri 的 invoke（页面上是 window.__TAURI__.core.invoke；测试换成假的）。 */

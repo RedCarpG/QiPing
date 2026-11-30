@@ -3,10 +3,11 @@
 **五子棋、围棋、象棋，一张中式棋桌。** 在浏览器里直接玩：**[redcarpg.github.io/QiPing](https://redcarpg.github.io/QiPing/)**
 
 - 对手、形势判断、复盘全是本机算法，不调模型，断网也能下。
-- 宣纸、榧木、天书三种盘面，深浅两色；棋子从棋罐里拿，落子、吃子、终局都有动画和声音。
+- 宣纸、榧木、天书三种盘面，深浅两色；桌上有光影，跟着时辰和天气变（窗格的影子、黄昏、夜里、下雨），可以在设置里关掉。
+- 棋子从棋罐里拿，落子、吃子、终局都有动画和声音。
 - 存档都在本机，可以导出、导入。
 
-<p align="center"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/gomoku-drop.gif" width="600" alt="五子棋：从棋罐里拿一颗子落下"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/gomoku-five.gif" width="640" alt="五子棋：连成五子，墨晕开写出大字「胜」；窗格的影子落在棋盘上"></p>
 
 ## 三种棋
 
@@ -18,7 +19,9 @@
 
 | 五子棋 | 围棋 | 象棋 |
 |---|---|---|
-| <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/gomoku-light.jpg" alt="五子棋，宣纸盘，浅色"> | <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/go-light.jpg" alt="围棋 9 路，榧木盘，浅色"> | <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/xiangqi-dark.jpg" alt="象棋，深色"> |
+| <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/gomoku-day.jpg" alt="五子棋，中午的光，窗格的影子"> | <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/go-13.jpg" alt="围棋 13 路，上午的光"> | <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/xiangqi-dusk.jpg" alt="象棋，黄昏的光"> |
+
+<p align="center"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/go-capture.gif" width="420" alt="围棋提子：三颗白子被提走"></p>
 
 **难度**：「手下留情」「认真」「全力以赴」几档，或者选「棋逢对手」：对手看你最近几盘下得怎么样，调到和你差不多的水平。三种棋各算各的，你下得越来越好，对手也跟着变强。
 
@@ -33,15 +36,17 @@
 
 | 复盘 | 终局 |
 |---|---|
-| <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/review-light.jpg" alt="五子棋复盘：转折点、形势折线、再想一手"> | <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/xiangqi-win.gif" width="380" alt="象棋终局：墨晕开，写出大字「胜」"> |
+| <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/review.jpg" alt="五子棋复盘：转折点、形势折线、再想一手"> | <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/xiangqi-win.gif" width="380" alt="象棋终局：墨晕开，写出大字「胜」，盖上「你胜」的印"> |
 
 ## 游历
 
 三种棋各有一趟六层的舆图，一关一关往上走，每层有自己的时辰和天气，最上面是关主。路上靠规则卡过关：出发先挑一张，干粮有限，茶歇能歇一口气；同一路的卡凑齐三张成路，多一条那一路的规则。起雾时盲下，下雨时换成连珠局或揭棋，还会遇上奇遇。
 
-| 出发先挑一张卡 | 舆图 |
-|---|---|
-| <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/journey-pick-light.jpg" alt="游历：出发先挑一张规则卡"> | <img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/journey-dark.jpg" alt="游历的舆图：六层，每层的天气，顶上是关主"> |
+<p align="center"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/journey-pick.jpg" width="600" alt="游历：过了一关，拿一张规则卡"></p>
+
+一趟六层，每层的时辰和天气不一样，棋盘上的光跟着变：
+
+<p align="center"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/journey-weather.jpg" alt="游历同一盘棋在六层里的样子：白天晴、黄昏阴、黄昏雾、夜里小雨"></p>
 
 ## 怎么玩
 
@@ -51,7 +56,7 @@
 
 网页版没有接模型：对手只说写好的台词，不能聊天；下棋用自带的算法。
 
-<p align="center"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/new-game-dark.jpg" width="720" alt="网页版的新局页，深色"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/RedCarpG/assets/main/qiping/readme/new-game-dark.jpg" width="720" alt="网页版的新局页，深色，夜里的光"></p>
 
 自己在本机跑要 Node 22 以上：
 

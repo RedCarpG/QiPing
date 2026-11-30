@@ -61,3 +61,30 @@ export async function launchBrowser(chromium, { lit = false } = {}) {
   const renderer = await rendererOf(browser).catch(() => null);
   return { browser, gpu: false, renderer, litQuery: "litsoft&litq=low" };
 }
+
+/**
+ * 截图脚本的 --lit：开光影、钉住时段和天气（不跟本机的钟走，哪个时候跑出来都一样）。
+ *   --lit → 白天晴；--lit 0.45 → 黄昏；--lit 1,rain → 夜里下雨（phase 0 白天 … 1 夜里，天气照 __boardGamesLighting.force）。
+ *   没给 --lit 回 null。
+ */
+export function litArg(argv = process.argv) {
+  const i = argv.indexOf("--lit");
+  if (i < 0) return null;
+  const v = argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : "";
+  const [phase, weather] = v.split(",");
+  return { phase: Number(phase) || 0, weather: weather || "clear" };
+}
+
+/** 页面一有光照层就 force 成 lit（litArg 的结果）；要在 goto 之前叫。lit 是 null 时什么都不做。 */
+export async function pinLight(page, lit) {
+  if (!lit) return;
+  await page.addInitScript((l) => {
+    const t = setInterval(() => {
+      const L = window.__boardGamesLighting;
+      if (L?.force) {
+        L.force(l);
+        clearInterval(t);
+      }
+    }, 30);
+  }, lit);
+}

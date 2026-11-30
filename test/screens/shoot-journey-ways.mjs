@@ -1,7 +1,7 @@
 // 游历「路数」（docs/board-games/journey-cards-redesign.md §3、§11，五子棋）的截图，真页面：三选一（卡面上的路数印、会成路的那一行、
 // 侧边栏按路数排）、成了路以后的侧边栏（窄窗口把抽屉拉开截）、一盘开局摆石墙的石头和蓄势的子。浅色宽窗口各一张，三选一另加深色、窄窗口。
 // 生成 test/screens/ways-*.png（不进 git）。
-//   node test/screens/shoot-journey-ways.mjs [--only <名字前缀>]   （要 Playwright：NODE_PATH 指到装了 playwright 的 node_modules）
+//   node test/screens/shoot-journey-ways.mjs [--only <名字前缀>] [--lit <时段>[,<天气>]]   （要 Playwright：NODE_PATH 指到装了 playwright 的 node_modules）
 // 照 shoot-journey-rations.mjs：本机小服务器 + 假宿主，插件那一半是真的（src/journey.ts 用 esbuild 编一份）。光影不开。
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { launchBrowser } from "./launch.mjs";
+import { launchBrowser, litArg, pinLight } from "./launch.mjs";
 import { openSavedPage } from "./menu-page.mjs";
 
 const require = createRequire(import.meta.url);
@@ -75,16 +75,18 @@ function runFor(what) {
   return d;
 }
 
-const { browser } = await launchBrowser(chromium, { lit: false });
+const LIT = litArg();
+const { browser } = await launchBrowser(chromium, { lit: !!LIT });
 
 async function shoot(s) {
   const page = await browser.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: 1 });
+  await pinLight(page, LIT);
   page.on("pageerror", (e) => console.error(s.name, "页面出错：", e.message));
   await page.goto(`${base}?theme=${s.theme}`);
   await page.evaluate(() => document.fonts.ready);
   const d = runFor(s.what);
   const deliver = (msgs) => page.evaluate((ms) => ms.forEach((m) => window.__deliver(m)), msgs);
-  const prefs = { lighting: "off", collapsed: false, tab: "primer", mode: "journey", level: "adaptive", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal", primerSeen: { xiangqi: true, go: true } };
+  const prefs = { ...(LIT ? {} : { lighting: "off" }), collapsed: false, tab: "primer", mode: "journey", level: "adaptive", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal", primerSeen: { xiangqi: true, go: true } };
   await deliver([{ type: "prefs", prefs, talkLevel: "normal" }, LEFT]);
   await deliver([{ type: "journey", game: "gomoku", view: { ...J.journeyView(d, STAGE, J.GOMOKU_KIT), last: null } }]);
   await page.evaluate(() => window.__boardGamesPrimer.journey("gomoku"));

@@ -1,5 +1,5 @@
 // 存档进文件夹（docs/standalone.md §5.1、§19）：应用数据目录下的 board-games/，里面的路径、文件名、格式和 Cirra 的
-// plugin-data\board-games\ 一样，两边能直接拷来拷去。页面那边（standalone/persist.ts 的 tauriStore）开窗时整个读一遍，
+// plugin-data\qiping\ 里一样，两边能直接拷来拷去。页面那边（standalone/persist.ts 的 tauriStore）开窗时整个读一遍，
 // 之后攒一批改动交过来写。
 //
 // 只碰 board-games/ 这一个文件夹：路径只收相对的、一节一节的普通名字（不收绝对路径、..、盘符），写之前再查一遍。
