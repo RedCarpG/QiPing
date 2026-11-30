@@ -2,13 +2,12 @@
 // 浅色、深色、窄窗口。node test/screens/shoot-primer.mjs [--only <名字>]（要 Playwright）。
 // 和 shoot.mjs 一样：本机小服务器放 web/，/_/window.js 是假的宿主，插件会发的消息（偏好、启蒙的进度、她说的）直接喂给页面。
 // 每张截完把图上实际的字（上沿、题面、她的话、小圆点、课表）和棋盘上的东西（局面、圈着的点、标的点、演示的子）打出来，结束报告里照抄、核对。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lowerPriority } from "./nice.mjs";
 import { openSavedPage } from "./menu-page.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -26,16 +25,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const PREFS = { collapsed: false, tab: "primer", mode: "primer", level: "adaptive", adaptOffered: true, adaptSeen: true, game: "xiangqi", talkLevel: "normal" };
 const LEFT = { type: "left", available: true, left: { round: 4, day: 71, dayMax: 100, low: false, ready: true, level: "normal" } };

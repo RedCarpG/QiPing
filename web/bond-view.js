@@ -9,7 +9,6 @@ const el = (tag, cls, text) => {
   return e;
 };
 
-const GAME = { gomoku: "", go: "围棋", xiangqi: "象棋" };
 
 /** 删一条要点两次（3 秒内）：第一次按钮变成「删？」。 */
 const arming = new Map();
@@ -166,60 +165,39 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
   renderPins(head, data.pins);
   box.append(head);
 
-  // 棋谱本（Q3）：在旧事上面
-  if (album) renderAlbumList(box, album, { onPick: onAlbumPick, onExportAll: onAlbumExportAll, exported: albumExported });
+  // 下面几节：棋谱本、旧事、开局名、新得。窄窗口里每节能收起（默认只开旧事）；说明句挂在节名的悬停上
+  const narrow = !!box.closest('[data-layout="narrow"]');
+  const albumList = album?.list ?? [];
+  const empty = [album && !albumList.length && "棋谱本", !items.length && "旧事", !bond.unlocked.length && "新得"].filter(Boolean);
+  if (empty.length === 3 && !(data.openings ?? []).length) {
+    renderBondEmpty(box);
+    return;
+  }
 
-  box.append(el("h2", "lbl", "旧事"));
-  if (!items.length) box.append(el("p", "note", "还没有。下几盘，她会记下一些事。"));
-  else {
-    const ul = el("ul", "memo");
-    ul.setAttribute("aria-label", "旧事");
-    for (const x of items) {
-      const li = el("li", `memo-${x.kind}`);
-      const what = el(x.rec ? "button" : "span", "memo-t");
-      if (x.rec) {
-        what.type = "button";
-        what.title = "看那一局";
-        what.addEventListener("click", () => onOpen?.(x.rec));
-      }
-      what.append(el("span", "memo-d", x.date), document.createTextNode(` ${x.text}`));
-      const tag = [GAME[x.game], x.tag].filter(Boolean).join(" · ");
-      what.append(el("span", "memo-tag", ` · ${tag}`));
-      const armedAt = arming.get(x.id) ?? 0;
-      const sure = now - armedAt < 3000;
-      const del = el("button", `memo-x${sure ? " sure" : ""}`, sure ? "删？" : "×");
-      del.type = "button";
-      del.setAttribute("aria-label", sure ? `再点一次删掉「${x.text}」` : `删掉「${x.text}」`);
-      del.title = sure ? "再点一次就删了，她不再提" : "删掉，她不再提";
-      del.dataset.id = x.id;
-      del.addEventListener("click", () => {
-        if (Date.now() - (arming.get(x.id) ?? 0) < 3000) {
-          arming.delete(x.id);
-          onForget?.(x.id);
-          return;
-        }
-        arming.set(x.id, Date.now());
-        del.textContent = "删？";
-        del.classList.add("sure");
-        del.setAttribute("aria-label", `再点一次删掉「${x.text}」`);
-        setTimeout(() => {
-          if (!del.isConnected || Date.now() - (arming.get(x.id) ?? 0) < 3000) return;
-          del.textContent = "×";
-          del.classList.remove("sure");
-          del.setAttribute("aria-label", `删掉「${x.text}」`);
-        }, 3100);
-      });
-      li.append(what, del);
-      ul.append(li);
+  // 棋谱本（Q3）：在旧事上面
+  if (album && albumList.length) {
+    const sec = bondSection(box, "album", "棋谱本", { narrow, count: `${albumList.length} 页`, tip: albumTip(album) });
+    renderAlbumList(sec, album, { onPick: onAlbumPick, onExportAll: onAlbumExportAll, exported: albumExported, bare: true });
+  }
+
+  if (items.length) {
+    const sec = bondSection(box, "memo", "旧事", { narrow, count: `${items.length} 件`, tip: "每件能点开看那一局；不想让她记的能删。" });
+    // 按棋种分组（只有一种棋时不写组名）；每件前一枚小印写是哪一种（恩 / 仇 / 趣 / 师）
+    const games = ["gomoku", "go", "xiangqi"].filter((g) => items.some((x) => (x.game ?? "gomoku") === g));
+    for (const g of games) {
+      const list = items.filter((x) => (x.game ?? "gomoku") === g);
+      if (games.length > 1) sec.append(el("h3", "memo-g", GAME_FULL[g]));
+      const ul = el("ul", "memo");
+      ul.setAttribute("aria-label", games.length > 1 ? `旧事：${GAME_FULL[g]}` : "旧事");
+      for (const x of list) ul.append(memoRow(x, { now, onOpen, onForget }));
+      sec.append(ul);
     }
-    box.append(ul);
-    box.append(el("p", "note", "每条能点开看那一局；不想让她记的能删。"));
   }
 
   // 开局名（docs/board-games/bond.md §3.3）：她起的（或者模板的、你改的），能改、能删
   const names = data.openings ?? [];
   if (names.length) {
-    box.append(el("h2", "lbl", "开局名"));
+    const sec = bondSection(box, "names", "开局名", { narrow, count: `${names.length} 路`, tip: "你常下的那几路开局，她起的名字；开局时她会叫它。能改、能删。" });
     const ul = el("ul", "memo names");
     ul.setAttribute("aria-label", "开局名");
     for (const o of names) {
@@ -285,16 +263,102 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
       }
       ul.append(li);
     }
-    box.append(ul);
-    box.append(el("p", "note", "你常下的那几路开局，她起的名字；开局时她会叫它。能改、能删。"));
+    sec.append(ul);
   }
 
-  box.append(el("h2", "lbl", "新得"));
-  const gained = el("div", "bond-new");
-  if (bond.unlocked.length) for (const t of bond.unlocked) gained.append(el("p", "bond-u", t));
-  else gained.append(el("p", "bond-u none", "还没有。"));
-  if (bond.more) gained.append(el("p", "note", "还有几样她没提，等她自己说。"));
-  box.append(gained);
+  if (bond.unlocked.length) {
+    const sec = bondSection(box, "new", "新得", { narrow, count: `${bond.unlocked.length} 样`, tip: bond.more ? "还有几样她没提，等她自己说。" : "" });
+    const gained = el("div", "bond-new");
+    for (const t of bond.unlocked) gained.append(el("p", "bond-u", t));
+    if (bond.more) gained.append(el("p", "note", "还有几样她没提，等她自己说。"));
+    sec.append(gained);
+  }
+
+  // 空着的几节不各写一句「还没有」，合成一行
+  if (empty.length) box.append(el("p", "note bond-none", `还没有${empty.join("、")}。`));
+}
+
+/** 窄窗口里各节收没收（按节记在这次打开小窗的内存里；页面常整页重画）。默认只开旧事。 */
+const secOpen = new Map();
+
+/**
+ * 棋缘页下面的一节：节名一行（后面淡淡的数），说明句挂在节名的悬停上。
+ * 窄窗口里点节名收起、展开；宽窗口一直开着（节名不能点）。返回装内容的那一块。
+ */
+function bondSection(box, key, title, { narrow, count = "", tip = "" }) {
+  const d = el("details", `bond-sec sec-${key}`);
+  d.open = narrow ? (secOpen.get(key) ?? key === "memo") : true;
+  const s = el("summary", "lbl");
+  s.append(el("span", "sec-t", title));
+  if (count) s.append(el("small", "sec-n", count));
+  if (tip) s.title = tip;
+  if (!narrow) {
+    s.tabIndex = -1;
+    s.addEventListener("click", (e) => e.preventDefault());
+  }
+  d.append(s);
+  d.addEventListener("toggle", () => {
+    if (narrow) secOpen.set(key, d.open);
+  });
+  box.append(d);
+  return d;
+}
+
+/** 棋谱本那一节节名的悬停：每种棋几页、最多几页。 */
+function albumTip(album) {
+  const n = album?.counts ?? {};
+  const counts = ["gomoku", "go", "xiangqi"].filter((g) => n[g]).map((g) => `${GAME_FULL[g]} ${n[g]} 页`);
+  return `${counts.join("、")}（每种棋最多 30 页）。点一页看那一局。`;
+}
+
+/** 三节都空着：一个虚线的印位 + 一句。 */
+function renderBondEmpty(box) {
+  const p = el("div", "bond-empty");
+  const slot = el("span", "seal-slot");
+  slot.setAttribute("aria-hidden", "true");
+  const say = el("p", "note", "还没有旧事，棋谱本也是空的。下几盘，她会记下一些事；下出值得留的一盘，她会问你收不收。");
+  say.title = "菜单「棋录」里也能自己把一局收进棋谱本。";
+  p.append(slot, say);
+  box.append(p);
+}
+
+/** 旧事的一件：一枚小印（恩 / 仇 / 趣 / 师）、日子、那件事（有那一局的能点开）；右边删（点两次）。 */
+function memoRow(x, { now, onOpen, onForget }) {
+  const li = el("li", `memo-${x.kind}`);
+  const what = el(x.rec ? "button" : "span", "memo-t");
+  if (x.rec) {
+    what.type = "button";
+    what.title = "看那一局";
+    what.addEventListener("click", () => onOpen?.(x.rec));
+  }
+  if (x.tag) what.append(el("span", `memo-seal ${KIND_CLS[x.kind] ?? ""}`, x.tag));
+  what.append(el("span", "memo-d", x.date), document.createTextNode(` ${x.text}`));
+  const armedAt = arming.get(x.id) ?? 0;
+  const sure = now - armedAt < 3000;
+  const del = el("button", `memo-x${sure ? " sure" : ""}`, sure ? "删？" : "×");
+  del.type = "button";
+  del.setAttribute("aria-label", sure ? `再点一次删掉「${x.text}」` : `删掉「${x.text}」`);
+  del.title = sure ? "再点一次就删了，她不再提" : "删掉，她不再提";
+  del.dataset.id = x.id;
+  del.addEventListener("click", () => {
+    if (Date.now() - (arming.get(x.id) ?? 0) < 3000) {
+      arming.delete(x.id);
+      onForget?.(x.id);
+      return;
+    }
+    arming.set(x.id, Date.now());
+    del.textContent = "删？";
+    del.classList.add("sure");
+    del.setAttribute("aria-label", `再点一次删掉「${x.text}」`);
+    setTimeout(() => {
+      if (!del.isConnected || Date.now() - (arming.get(x.id) ?? 0) < 3000) return;
+      del.textContent = "×";
+      del.classList.remove("sure");
+      del.setAttribute("aria-label", `删掉「${x.text}」`);
+    }, 3100);
+  });
+  li.append(what, del);
+  return li;
 }
 
 /** 「开赌」点开了那张单子（页面自己的事，插件不知道）。 */
@@ -463,8 +527,9 @@ export function renderWager(box, w, h = {}) {
  * 「棋缘」页里的棋谱本那一段：每页一行（日期 · 棋 · 结果 — 为什么收），点开看那一页；下面「导出整本」。
  * album：{ list: [{ id, game, date, result, why }], counts }；exported：整本导出的结果（文件名数组 / false 没存成 / null 在存）。
  */
-export function renderAlbumList(box, album, { onPick, onExportAll, exported, hidden = false } = {}) {
-  box.append(el("h2", "lbl", "棋谱本"));
+export function renderAlbumList(box, album, { onPick, onExportAll, exported, hidden = false, bare = false } = {}) {
+  // bare：棋缘页里那一节（节名和页数在节名那一行，这里只摆列表和「导出整本」）
+  if (!bare) box.append(el("h2", "lbl", "棋谱本"));
   const list = album?.list ?? [];
   if (!list.length) {
     // hidden：棋缘藏着（没有模型，docs/standalone.md §15）：她不问，只能自己收
@@ -479,21 +544,32 @@ export function renderAlbumList(box, album, { onPick, onExportAll, exported, hid
     b.type = "button";
     // 一行放不下时末尾省略号（以前硬切），悬停写全
     b.title = `看这一页：${p.date} ${GAME_FULL[p.game] ?? ""} · ${p.result} — ${p.why}`;
-    b.append(el("span", "memo-d", p.date), document.createTextNode(` ${GAME_FULL[p.game] ?? ""} · ${p.result}`), el("span", "memo-tag", ` — ${p.why}`));
+    if (bare) {
+      // 前面一枚小印写哪种棋（五 / 围 / 象），后面日子、结果、为什么收
+      const seal = el("span", "memo-seal k-game", (GAME_FULL[p.game] ?? "").slice(0, 1));
+      seal.setAttribute("aria-label", GAME_FULL[p.game] ?? "");
+      b.append(seal, el("span", "memo-d", p.date), document.createTextNode(` ${p.result}`), el("span", "memo-tag", ` — ${p.why}`));
+    } else b.append(el("span", "memo-d", p.date), document.createTextNode(` ${GAME_FULL[p.game] ?? ""} · ${p.result}`), el("span", "memo-tag", ` — ${p.why}`));
     b.addEventListener("click", () => onPick?.(p.id));
     li.append(b);
     ul.append(li);
   }
   box.append(ul);
-  const n = album.counts ?? {};
-  const counts = ["gomoku", "go", "xiangqi"].filter((g) => n[g]).map((g) => `${GAME_FULL[g]} ${n[g]} 页`);
-  const foot = el("p", "note links");
-  foot.append(document.createTextNode(`${counts.join("、")}（每种棋最多 30 页）。 `));
   const all = el("button", "link", "导出整本");
   all.type = "button";
   all.addEventListener("click", () => onExportAll?.());
-  foot.append(all);
-  box.append(foot);
+  if (bare) {
+    const foot = el("p", "note links album-foot");
+    foot.append(all);
+    box.append(foot);
+  } else {
+    const n = album.counts ?? {};
+    const counts = ["gomoku", "go", "xiangqi"].filter((g) => n[g]).map((g) => `${GAME_FULL[g]} ${n[g]} 页`);
+    const foot = el("p", "note links");
+    foot.append(document.createTextNode(`${counts.join("、")}（每种棋最多 30 页）。 `));
+    foot.append(all);
+    box.append(foot);
+  }
   if (exported !== undefined) box.append(exportNote(exported, "Markdown"));
 }
 

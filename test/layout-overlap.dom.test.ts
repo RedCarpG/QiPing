@@ -3,42 +3,17 @@
 // 用 test/screens/overlap.mjs 的 scanLayout 量（全软件那一遍在 test/screens/shoot-overlap.mjs）。
 // 覆盖 web/css/paper.css「笺里的字不出纸、不压字」、web/css/primer.css 窄窗口题面、web/main.js autoReview / slideReviewOut。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（pauseClock）。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
 import { scanLayout } from "./screens/overlap.mjs";
-import { listenSafe, pauseClock, readWeb, NO_LIGHT } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 declare const window: any;
 declare const document: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: ((a: A) => T) | string, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown): Promise<unknown>;
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 type Found = { kind: string; a: string; b?: string };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "xiangqi", sides: { gomoku: "first", go: "first", xiangqi: "first" } };
 const LEFT = { type: "left", available: true, left: { round: 4, day: 90, dayMax: 100, low: false, ready: true, level: "normal" } };
 const STAKES = [
@@ -58,14 +33,7 @@ let base = "";
 
 describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会儿再拉开、合上也滑（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    base = `http://127.0.0.1:${await listenSafe(server)}/`;
+    ({ server, base } = await serveWeb());
     browser = (await launchBrowser(pw!.chromium)).browser;
   }, 30_000);
   afterAll(async () => {
@@ -85,7 +53,8 @@ describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会�
   }
   const settle = async (page: Page) => {
     await page.clock.runFor(400);
-    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish?.()));
+    // 一直循环的（加载页的三个点、呼吸）收不完，跳过
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish?.()));
   };
   const scan = (page: Page) => page.evaluate(scanLayout as unknown as (o: unknown) => Found[], { ignore: IGNORE });
   const chat = (page: Page) => page.evaluate(() => ({ open: document.getElementById("chat").classList.contains("open"), rv: document.getElementById("chat").classList.contains("rv") }));

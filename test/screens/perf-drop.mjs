@@ -6,12 +6,12 @@
 //     [--trace <目录>]（把每一组的 trace.json 存下来，DevTools 的 Performance 面板能打开） [--json <文件>]（结果存成 JSON）
 // 默认三种棋 × 光影开 / 关 × 动效正常 / 关，各 3 手；每组新起一个浏览器（等于刚打开棋枰下第一手），--reuse 整轮共用一个。起浏览器走 launch.mjs（本机显卡；拿不到显卡退回、光照层用 swiftshader，数就不能比了，开头会打出渲染器）。
 // 要 Playwright（NODE_PATH）。窗口 1200 × 780、默认 1 倍像素。浏览器降了优先级，别和别的会话的截图、页面测试同时跑。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchBrowser } from "./launch.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,16 +40,7 @@ const FAKE = `
   window.__sent = [];
   window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json", ".svg": "image/svg+xml" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 // 各棋的开局（摆好、轮到你）和你要走的几手（她的那一手她自己想）
 const at15 = (n) => (15 - Number(n.slice(1))) * 15 + "ABCDEFGHIJKLMNO".indexOf(n[0]);

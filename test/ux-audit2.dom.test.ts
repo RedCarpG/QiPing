@@ -2,13 +2,12 @@
 // 第 5 条新局笺开着时光照层静着；第 8 条上沿不截半个词、窄窗口启蒙 / 残局第二格并进第二行；第 14 条叫不了模型时说一声；
 // 第 21 条设置分组、长说明收成一行；第 26 条地图、课表盖住棋盘时效果层藏起来。纯逻辑在 ux-audit2.test.ts。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 import { openPage, openSavedTab } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
@@ -16,36 +15,8 @@ type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const window: any;
 declare const document: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction<A = unknown>(fn: (a: A) => unknown, arg?: A, o?: unknown): Promise<unknown>;
-  click(sel: string): Promise<void>;
-  isVisible(sel: string): Promise<boolean>;
-  textContent(sel: string): Promise<string | null>;
-  getAttribute(sel: string, a: string): Promise<string | null>;
-  focus(sel: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  setViewportSize(o: { width: number; height: number }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
-
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
 
 const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "adaptive", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", seenNew: [] as string[] };
 const BANK = JSON.parse(readFileSync(join(web, "puzzles", "gomoku-win.json"), "utf8")) as Msg[];
 const WIDE = { width: 1200, height: 780 };
@@ -62,16 +33,7 @@ let base = "";
 
 describe.skipIf(!pw)("先做的 5 处（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 光照层要开着（第 5 条看它静没静）：本机走显卡，拿不到退回 swiftshader + 测试精度（test/screens/launch.mjs）
     const b = await launchBrowser(pw!.chromium, { lit: true });
     browser = b.browser;
@@ -180,37 +142,53 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     await page.close();
   }, 30_000);
 
-  it("第 21 条：设置分成 画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记（改名）；长说明收成一行，点「展开」才全，会变的说明换字不丢按钮", async () => {
+  it("第 21 条：设置分成 画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记（改名）；说明不常驻，项名旁「?」点开，会变的说明换字不丢按钮", async () => {
     const page = await open({ tab: "settings", game: "xiangqi" });
     const heads = await page.evaluate(() => [...document.querySelectorAll("#p-settings .set-h")].map((e: any) => e.textContent.trim()));
     // 按键提示不占棋盘下面那一行了，全的写在设置「按键」这一节（在「她」和「记录」之间）
     // 各节改名：看 → 画面、听 → 声响、棋名 → 行棋（下面第一行写哪种棋的规矩）、她 → 棋伴、记录 → 旧记
     expect(heads.slice(0, 6)).toEqual(["画面", "声响", "行棋", "棋伴", "按键", "旧记"]);
     expect(await text(page, "#game-note")).toMatch(/^象棋：/);
-    const folds = await page.evaluate(() => [...document.querySelectorAll("#p-settings .fold")].map((e: any) => e.dataset.fold));
-    expect(folds.length).toBeGreaterThanOrEqual(8);
-    expect(folds.every((f: string) => f === "closed")).toBe(true);
-    // 第一段露着「展开」的：点开全出来，读屏念「收起」
-    const first = await page.evaluate(() => {
-      const b = [...document.querySelectorAll("#p-settings .fold > .fold-btn")].find((x: any) => !x.hidden);
+    // 说明默认藏着，每一段都有一个「?」管着
+    const hints = await page.evaluate(() =>
+      [...document.querySelectorAll("#p-settings .hint-note")].map((e: any) => ({
+        hint: e.dataset.hint,
+        shown: e.getClientRects().length > 0,
+        btn: !!document.querySelector(`#p-settings .set-hint[aria-controls="${e.id}"]`),
+      })),
+    );
+    expect(hints.length).toBeGreaterThanOrEqual(8);
+    expect(hints.every((h: any) => h.hint === "closed" && !h.shown && h.btn)).toBe(true);
+    // 点「字号」旁的「?」：那一段出来，读屏念「收起」；再点收回去
+    const sel = '#p-settings .set-hint[aria-controls]';
+    const first = await page.evaluate((s) => {
+      const b = document.querySelector(s) as any;
       b.click();
-      return { open: b.parentElement.dataset.fold, label: b.textContent, expanded: b.getAttribute("aria-expanded") };
-    });
-    expect(first).toEqual({ open: "open", label: "收起", expanded: "true" });
+      const note = document.getElementById(b.getAttribute("aria-controls")) as any;
+      return { prev: b.previousElementSibling.id, open: note.dataset.hint, shown: note.getClientRects().length > 0, expanded: b.getAttribute("aria-expanded"), label: b.getAttribute("aria-label") };
+    }, sel);
+    expect(first).toEqual({ prev: "lbl-textsize", open: "open", shown: true, expanded: "true", label: "收起「字号」的说明" });
+    // 节标题的字不带「?」（字由 CSS 画）
+    expect(await text(page, "#set-game-h")).toBe("行棋");
+    // 按键、清理默认折成一行
+    expect(await page.evaluate(() => ["keys-fold", "clears-fold"].map((i) => (document.getElementById(i) as any).open))).toEqual([false, false]);
+    expect(await page.isVisible("#clear-notes")).toBe(false);
     // 换棋种：棋名那一段的标题跟着
     await deliver(page, [{ type: "prefs", prefs: { ...PREFS, tab: "settings", game: "go" }, talkLevel: "normal" }]);
     // 标题一直是「行棋」，跟着换的是下面第一行的规矩（以前标题就是棋名）
     expect(await text(page, "#set-game-h")).toBe("行棋");
     expect(await text(page, "#game-note")).toMatch(/^围棋：/);
     await page.close();
-    // 「她的话」挪进「对手」那一页：换了那一段的字跟着变，「展开」按钮还在
+    // 「她的话」在「对手」那一页：说明收在项名旁的「?」里（和设置页一样），换了那一段的字跟着变
     const ai = await open({ tab: "ai", game: "xiangqi" });
     await ai.click('[data-talk="quiet"]');
     const talk = await ai.evaluate(() => {
       const el = document.getElementById("talk-note");
-      return { text: el.querySelector(".fold-text")?.textContent ?? "", btn: !!el.querySelector(".fold-btn") };
+      const hint = document.querySelector('.set-hint[aria-controls="talk-note"]');
+      return { text: el.textContent ?? "", state: el.dataset.hint, btn: !!hint };
     });
     expect(talk.btn).toBe(true);
+    expect(talk.state).toBe("closed");
     expect(talk.text).toContain("大错、快赢快输、终局她一定说");
     await ai.close();
   }, 30_000);

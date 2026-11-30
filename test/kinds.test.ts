@@ -189,7 +189,7 @@ describe("插件存偏好：难度按棋种的那一份（levels）", () => {
     const { writeFileSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
-    const { loadPrefs } = await import("../src/index.js");
+    const { loadPrefs } = await import("../src/prefs.js");
     const dir = tmpDir("bg-prefs-");
     const file = join(dir, "prefs.json");
     writeFileSync(file, JSON.stringify({ game: "go", level: "easy", levels: { gomoku: "hard", go: "easy", chess: "hard", xiangqi: "strongest" } }));

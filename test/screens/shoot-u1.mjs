@@ -1,14 +1,14 @@
-// 棋签、新局笺、封盘（docs/board-games-ui.md 方案乙，U1、U2）的截图：node test/screens/shoot-u1.mjs [--only <名字前缀>]（要 Playwright）。
+// 棋签、新局笺、封盘（docs/board-games-ui.md 方案乙，U1、U2）的截图：node test/screens/shoot-u1.mjs [--only <名字前缀>] [--lit <时段>[,<天气>]]（要 Playwright）。
 // 默认 1200 × 780、字号默认大（u4-*）；小窗默认 1080 × 720、字跟着窗口变（u3-*）；u2-* 是旧的 900 × 620，u1-* 是旧的 760 × 520，留着对比，不再重截。
 // 和 shoot.mjs 一样起一个本机的小服务器放插件的 web/，/_/window.js 是假的宿主；用插件自带的切字字体；deviceScaleFactor 2。
 // 三种棋的新局笺（虚化的棋盘做底）、下着棋、深色、窄窗口、正下着点了别的签问「认输，换……」、瘦下来的设置页。
 // 每张截完把图上实际的字（签、上沿、笺上的标题和玩法、小笺）打出来，结束报告里照抄。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lowerPriority } from "./nice.mjs";
+import { launchBrowser, litArg, pinLight } from "./launch.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -35,16 +35,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const C15 = "ABCDEFGHIJKLMNO";
 const at = (n) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
@@ -143,10 +134,12 @@ const SCENES = {
   "u2-narrow-new": { ...N, prefs: { game: "xiangqi" } },
 };
 lowerPriority();
-const browser = await chromium.launch();
+const LIT = litArg();
+const browser = LIT ? (await launchBrowser(chromium, { lit: true })).browser : await chromium.launch();
 for (const [name, s] of Object.entries(SCENES)) {
   if (only && !name.startsWith(only)) continue;
   const page = await browser.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: dsf });
+  await pinLight(page, LIT);
   page.on("pageerror", (e) => console.error(name, e.message));
   await page.goto(`${base}?${s.theme ? `theme=${s.theme}` : ""}`);
   await page.waitForFunction(() => !!window.__deliver);

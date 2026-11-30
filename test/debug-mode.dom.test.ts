@@ -1,13 +1,10 @@
 // 调试模式在页面这一半（docs/board-games/debug-mode.md「调试模式」）：设置最底下「调试（Debug）」默认收起、默认关；
 // 点了发给插件，插件推回 access（src/access.ts 算的，这里用同一个函数生成）和游历的 open；新局笺里出现游历和花样，上沿挂「调试」印；关掉回原样。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间一律用 Playwright 的假时钟（install 后 pauseAt），不用真时钟。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 import { openPage, openSavedTab } from "./helpers.js";
 import { accessOf, accessView, type DebugPrefs } from "../src/access.js";
 import { emptyBond } from "../src/bond.js";
@@ -17,37 +14,7 @@ type Msg = Record<string, unknown>;
 // page.evaluate 里的函数在页面里跑；这里的 tsconfig 不带 DOM 的类型，只给这两个名字
 declare const window: unknown;
 declare const document: { getElementById(id: string): { hasAttribute(a: string): boolean; className: string; focus(): void } | null; activeElement: { id: string } | null };
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown): Promise<unknown>;
-  click(sel: string): Promise<void>;
-  isVisible(sel: string): Promise<boolean>;
-  textContent(sel: string): Promise<string | null>;
-  getAttribute(sel: string, a: string): Promise<string | null>;
-  focus(sel: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  setViewportSize(o: { width: number; height: number }): Promise<void>;
-  addInitScript(fn: () => void): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "settings", mode: "play", level: "adaptive", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal", afterTalk: true, mirror: false, blitz: false, series: false, renju: false };
 /** 存档里还是初识、什么都没提过。 */
 const BOND = { ...emptyBond(), stage: 0 };
@@ -69,17 +36,7 @@ let base = "";
 // 每条要开新页、走几步：默认的 5 秒在机器忙时不够
 describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      asked.push(url.pathname);
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb(undefined, { onRequest: (p) => asked.push(p) }));
     // 本机默认走显卡（光照层开着、真的在算光），拿不到显卡退回 swiftshader（test/screens/launch.mjs）
     browser = (await launchBrowser(pw!.chromium)).browser;
   }, 30_000);

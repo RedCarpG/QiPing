@@ -2,13 +2,12 @@
 // 刚解锁的花样自动展开细则一次、带小点；侧边栏长说明默认收起；窄窗口底下四个页名；上沿第一格带「你执什么」不截断；
 // 键盘提示在棋盘下沿、和「下一步」并存。复盘画法的纯逻辑在 ux-rest.test.ts。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 import { openPage } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
@@ -16,36 +15,8 @@ type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const window: any;
 declare const document: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown, arg?: unknown, o?: unknown): Promise<unknown>;
-  click(sel: string): Promise<void>;
-  isVisible(sel: string): Promise<boolean>;
-  textContent(sel: string): Promise<string | null>;
-  getAttribute(sel: string, a: string): Promise<string | null>;
-  focus(sel: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
-  mouse: { move(x: number, y: number): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void>; fastForward(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
-
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
 
 const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 // 执子定成你先（默认随机）：这里测的不是先后手，开局要和以前一样轮到你
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "adaptive", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", seenNew: [] as string[], sides: { gomoku: "first", go: "first", xiangqi: "first" } };
 const BANK = JSON.parse(readFileSync(join(web, "puzzles", "gomoku-win.json"), "utf8")) as Msg[];
@@ -62,16 +33,7 @@ let base = "";
 
 describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层开着、真的在算光），拿不到显卡退回 swiftshader（test/screens/launch.mjs）
     browser = (await launchBrowser(pw!.chromium)).browser;
   }, 30_000);
@@ -132,6 +94,14 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     // 不只靠小点：读屏、悬停都说「新」
     expect(await page.getAttribute("#v-series", "aria-label")).toBe("三局两胜，新");
     expect(await page.getAttribute("#v-blitz", "aria-label")).toBeNull();
+    // 花样各是什么写在悬停上（笺上不摆一段说明）；难度那一档的意思也在悬停上，对弈底下不再摆「照选的难度下……」
+    expect(await page.getAttribute("#v-series", "title")).toMatch(/^新 · 三局两胜\n三局两胜：.*只在对弈里用，下一局起生效。$/);
+    expect(await page.getAttribute("#v-blitz", "title")).toMatch(/^快棋：/);
+    expect(await page.$("#variants-note")).toBeNull();
+    expect(await page.getAttribute("#lv-adaptive", "title")).toMatch(/^棋逢对手：/);
+    expect(await page.textContent("#level-note")).toBe("");
+    expect(await page.textContent("#mode-note")).toBe("");
+    expect(await page.getAttribute("#sheet-line", "title")).toMatch(/^照选的难度下/);
     const saved = await lastPrefs(page);
     expect(saved?.seenNew).toEqual(["blitz", "series"]);
     expect(saved?.sheetMore).toBeFalsy();

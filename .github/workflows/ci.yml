@@ -33,9 +33,19 @@ jobs:
       # web/ is copied into dist as it is (no bundler, tsc does not read it): a syntax error there only shows up in the page.
       - name: Syntax check (web/, bench/, screenshot scripts, standalone scripts)
         run: git ls-files -z 'web/*.js' 'web/**/*.js' 'bench/*.mjs' 'test/screens/*.mjs' 'standalone/*.mjs' | xargs -0 -n 1 node --check
+      # cirra-plugins-kit is public; package-lock.json points at it over ssh, which needs no key once rewritten to https.
+      - name: Fetch GitHub dependencies over https
+        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      # Nothing that should stay private in what goes public (package.json cirraScan.skip lists the private parts).
+      # CIRRA_DIST_PRIVATE (optional secret, comma separated): extra private strings, e.g. your own name or email.
+      - name: Scan for things that should not be public
+        env:
+          CIRRA_SCAN_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CIRRA_DIST_PRIVATE: ${{ secrets.CIRRA_DIST_PRIVATE }}
+        run: npx cirra-kit scan --links
       - run: npm run build
       - run: npm run pack
       # The standalone web build: bundles src/ for the browser with node:* swapped for standalone/shims/.

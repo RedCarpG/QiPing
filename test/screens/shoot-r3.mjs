@@ -2,13 +2,13 @@
 // 浅色为主，加窄窗口、深色各几张。node test/screens/shoot-r3.mjs [--only <名字>]（要 Playwright）。
 // 照 shoot-r2.mjs 的做法：本机小服务器 + 假宿主，插件那一半是真的（src/journey.ts 用 esbuild 编一份，页面发来的 journey-*
 // 照真的 handle() 处理、再把 journeyView 推回去；她说的话是截图里写死的几句）。每张截完把图上实际的字和棋盘的 FEN 打出来，核对用。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { openSavedPage } from "./menu-page.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -37,16 +37,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const PREFS = { collapsed: false, tab: "primer", mode: "journey", level: "adaptive", adaptOffered: true, adaptSeen: true, game: "xiangqi", talkLevel: "normal", primerSeen: { xiangqi: true } };
 const G = "xiangqi";

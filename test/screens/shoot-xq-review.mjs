@@ -2,13 +2,12 @@
 // 杀法回放、导出棋谱、「看那一手」进复盘停在那一步；浅、深、窄窗口。
 // node test/screens/shoot-xq-review.mjs [--only <名字>]（要 Playwright）。做法照 shoot-aftermath.mjs：假宿主、直接喂消息。
 // 每张截完把图上实际的字（上沿、转折点、她讲的、记谱亮着的那一步、棋盘上的子）打出来，结束报告里照抄；页面检查不对就退出码 1。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lowerPriority } from "./nice.mjs";
 import { openSavedPage } from "./menu-page.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -26,16 +25,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const iccs = (t) => (t.charCodeAt(0) - 97 + Number(t[1]) * 9) | ((t.charCodeAt(2) - 97 + Number(t[3]) * 9) << 7);
 // 和 test/xiangqi-x3.test.ts 同一盘：你执红，第 15 步车九平八送车、第 23、25 步又丢子；她第 40 步起连杀，第 44 步马6进4 双将杀

@@ -7,6 +7,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
+  /* 古籍体的数字默认是高低错落的，夹在中文里显小：一律用齐线数字 */
+  font-variant-numeric: lining-nums;
 }
 .jr .pr-note.jr-rule {
   font-size: 1.2rem;
@@ -392,6 +394,57 @@ button.jr-card:not([disabled]):hover,
   font-weight: 400;
   letter-spacing: 0.08em;
 }
+/* 侧边栏「带着的卡」：一张一枚小签，点开底下露一行说明 */
+.jr-hand-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0.2rem 0 0.4rem;
+  padding: 0;
+}
+.jr-hand-tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.15rem 0.6rem;
+  font: inherit;
+  font-size: 1.2rem;
+  color: var(--text);
+  background: color-mix(in srgb, var(--sheet-bg, var(--panel)) 70%, transparent);
+  border: 1px solid var(--edge);
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+.jr-hand-tag b {
+  font-weight: 400;
+  letter-spacing: 0.06em;
+}
+.jr-hand-tag small {
+  font-size: 0.85em;
+  color: var(--muted);
+}
+.jr-hand-chips li.curse .jr-hand-tag {
+  border-style: dashed;
+  border-color: var(--vermilion);
+  color: var(--vermilion);
+}
+.jr-hand-tag.on,
+.jr-hand-tag:hover,
+.jr-hand-tag:focus-visible {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--edge) 30%, transparent);
+}
+.jr-hand-more {
+  margin: 0 0 0.5rem;
+  padding-left: 0.6rem;
+  border-left: 0.2rem solid var(--edge);
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+.jr-hand-more[hidden] {
+  display: none;
+}
 .jr-quit {
   margin: 0.4rem 0;
 }
@@ -487,55 +540,654 @@ button.jr-card:not([disabled]):hover,
   display: none;
 }
 /* 茶歇：三样，一样一栏 */
+/* ── 游历首页：一排印（一趟的路）、三格行囊、险途、出发、上一趟的小签、折起来的规矩（ui.js 的 renderHome）── */
+.jr-route {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0;
+  margin: 0.4rem 0.6rem 0;
+}
+.jr-stop {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  min-width: 4.4rem;
+}
+/* 印和印之间一笔淡墨，像舆图上的路 */
+.jr-stop + .jr-stop::before {
+  content: "";
+  position: absolute;
+  right: calc(50% + 1.6rem);
+  bottom: 2.95rem;
+  width: calc(100% - 3.2rem);
+  height: 0.12rem;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--text) 26%, transparent);
+}
+.jr-stop .jr-seal {
+  filter: none;
+  color: color-mix(in srgb, var(--text) 66%, transparent);
+  border-color: color-mix(in srgb, var(--text) 40%, transparent);
+  background: var(--panel, transparent);
+}
+.jr-stop[data-type="tea"] .jr-seal,
+.jr-stop[data-type="stall"] .jr-seal {
+  border-style: dashed;
+}
+.jr-stop small {
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+.jr-stop.boss .jr-seal {
+  height: auto;
+  min-width: 3.2rem;
+  padding: 0.2rem 0.35rem;
+  border: 0.2rem solid var(--vermilion);
+  background: var(--vermilion);
+  font-size: 1.6rem;
+  line-height: 1.75rem;
+  color: var(--seal-ink);
+  opacity: 0.92;
+  rotate: -4deg;
+}
+.jr-stop.boss small {
+  color: var(--vermilion);
+}
+.jr-stop.boss::before {
+  bottom: 3.6rem;
+}
+.jr-route-cap {
+  margin: 0;
+  font-size: 1.15rem;
+  text-align: center;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.jr-pack {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 0.8rem;
+  margin: 0.4rem 0.6rem 0;
+}
+.jr-pack-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 0.8rem;
+  align-items: center;
+  padding: 0.7rem 0.9rem;
+  border-top: 1px solid var(--edge);
+  border-bottom: 1px solid var(--edge);
+}
+.jr-pack-icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  min-width: 3.4rem;
+}
+.jr-pack-item b {
+  font: 400 1.4rem/1.4 var(--font-scene);
+  letter-spacing: 0.12em;
+}
+.jr-pack-item small {
+  font-size: 1.12rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+/* 三张叠着的小卡 */
+.jr-mini-cards {
+  position: relative;
+  width: 3rem;
+  height: 2.6rem;
+}
+.jr-mini-cards i {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.9rem;
+  width: 1.5rem;
+  height: 2.1rem;
+  border: 1px solid color-mix(in srgb, var(--text) 50%, transparent);
+  border-radius: 0.2rem;
+  background: var(--sheet-bg, var(--panel));
+  transform-origin: 50% 100%;
+}
+.jr-mini-cards i:nth-child(1) {
+  rotate: -16deg;
+}
+.jr-mini-cards i:nth-child(2) {
+  rotate: 0deg;
+}
+.jr-mini-cards i:nth-child(3) {
+  rotate: 16deg;
+  border-color: var(--vermilion);
+}
+.jr-pack-icon .jr-food i {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+.jr-pack-ways {
+  display: flex;
+  gap: 0.15rem;
+}
+.jr-pack-ways .jr-way {
+  width: 1.6rem;
+  height: 1.6rem;
+  font-size: 1.1rem;
+}
+.jr .jr-go {
+  align-self: center;
+  margin: 0.6rem auto 0.2rem;
+  padding: 0.5rem 2.8rem;
+  font-size: 1.6rem;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+}
+.jr-serious {
+  justify-content: center;
+}
+.jr .pr-note.jr-serious-note {
+  text-align: center;
+}
+.jr-log {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  margin: 0.4rem 0.6rem 0;
+}
+.jr-hist-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.jr-log .jr-hist {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0;
+}
+/* 最近几趟：一枚小签一趟，大字是到了第几层，打通的朱框 */
+.jr-hist li {
+  display: grid;
+  justify-items: center;
+  min-width: 2.4rem;
+  padding: 0.15rem 0.3rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.25rem;
+  line-height: 1.2;
+}
+.jr-hist li b {
+  font: 400 1.35rem/1.2 var(--font-scene);
+  color: var(--text);
+}
+.jr-hist li small {
+  font-size: 0.9rem;
+}
+.jr-hist li.clear {
+  border-color: var(--vermilion);
+}
+.jr-hist li.clear b {
+  color: var(--vermilion);
+}
+.jr-fold {
+  margin: 0.2rem 0.6rem 0;
+  text-align: center;
+}
+.jr-fold summary {
+  display: inline-block;
+  font-size: 1.15rem;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+  border-bottom: 1px dashed var(--edge);
+}
+.jr-fold summary::-webkit-details-marker {
+  display: none;
+}
+.jr-fold summary::after {
+  content: " ▾";
+  font-size: 0.85em;
+}
+.jr-fold[open] summary::after {
+  content: " ▴";
+}
+.jr-fold .pr-note {
+  max-width: 40rem;
+  margin: 0.4rem auto 0;
+}
+.jr .jr-stats {
+  text-align: center;
+}
+
+/* ── 刚走完一趟的收尾手卷（renderHomeAfter）、这一关没过（renderFailed）── */
+.jr-tag {
+  display: inline-block;
+  padding: 0.1rem 0.7rem;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  color: var(--text);
+  border: 1px solid var(--edge);
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--sheet-bg, var(--panel)) 70%, transparent);
+}
+.jr-tag.hot {
+  color: var(--vermilion);
+  border-color: color-mix(in srgb, var(--vermilion) 55%, transparent);
+}
+.jr-scroll {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+  margin: 0.4rem auto 0;
+  padding: 1.2rem 2rem 1.3rem;
+  max-width: 46rem;
+  width: calc(100% - 1.2rem);
+  box-sizing: border-box;
+  border-top: 0.25rem double color-mix(in srgb, var(--text) 35%, transparent);
+  border-bottom: 0.25rem double color-mix(in srgb, var(--text) 35%, transparent);
+  background: color-mix(in srgb, var(--sheet-bg, var(--panel)) 75%, transparent);
+}
+.jr-scroll-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.jr-scroll-head b {
+  font: 400 1.9rem/1.3 var(--font-scene);
+  letter-spacing: 0.25em;
+}
+/* 大印：方的，墨框；打通是朱底白字 */
+.jr-endseal {
+  display: grid;
+  place-items: center;
+  width: 4.4rem;
+  height: 4.4rem;
+  font: 400 2.9rem/1 var(--font-brush, var(--font-scene));
+  color: var(--text);
+  border: 0.24rem solid currentColor;
+  border-radius: 0.4rem;
+  rotate: -5deg;
+  opacity: 0.88;
+}
+.jr-scroll.clear .jr-endseal {
+  color: var(--seal-ink);
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+}
+.jr-scroll.clear .jr-scroll-head b {
+  color: var(--vermilion);
+}
+.jr-endseal.press {
+  animation: jr-stamp 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.2) 0.15s backwards;
+}
+@keyframes jr-stamp {
+  from {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(0.94);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+  }
+}
+/* 走过的格：走到的照常，没走到的淡印，停下的那格朱框 */
+.jr-walked .jr-stop.ghost .jr-seal {
+  opacity: 0.35;
+  border-style: dotted;
+  color: transparent;
+}
+.jr-walked .jr-stop.boss.ghost .jr-seal {
+  background: transparent;
+  color: var(--vermilion);
+  opacity: 0.35;
+}
+.jr-walked .jr-stop.stop .jr-seal {
+  border-color: var(--vermilion);
+  border-width: 0.16rem;
+  color: var(--vermilion);
+}
+.jr-walked .jr-stop.stop small {
+  color: var(--vermilion);
+}
+.jr-scroll.clear .jr-walked .jr-stop:not(.boss) .jr-seal {
+  border-color: color-mix(in srgb, var(--vermilion) 60%, transparent);
+}
+.jr-scroll-facts,
+.jr-scroll-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem 0.5rem;
+}
+.jr-scroll-cards small {
+  margin-right: 0.3rem;
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+.jr-scroll-cards.got small {
+  color: var(--vermilion);
+}
+/* 没过：干粮放大画，刚吃掉的那一份淡下去 */
+.jr-lose {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  margin: 1.2rem 0.6rem 0.2rem;
+}
+.jr-food.big {
+  gap: 1.3rem;
+  margin: 0;
+}
+.jr-food.big i {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-width: 0.15rem;
+  border-radius: 0.35rem;
+}
+.jr-food.big i.eaten {
+  animation: jr-eaten 1.1s ease-in 0.35s backwards;
+}
+@keyframes jr-eaten {
+  from {
+    background: currentColor;
+    scale: 1;
+  }
+  35% {
+    background: currentColor;
+    scale: 1.12;
+  }
+  to {
+    background: transparent;
+    scale: 0.8;
+  }
+}
+.jr-lose-line {
+  margin: 0;
+  font: 400 1.4rem/1.5 var(--font-scene);
+  letter-spacing: 0.1em;
+}
+.jr-lose-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 0.5rem;
+  margin: 0.2rem 0.6rem;
+}
+.jr-lose-warn {
+  margin: 0.2rem 0.6rem 0;
+  text-align: center;
+  font-size: 1.25rem;
+  color: var(--vermilion);
+}
+.jr-lose-acts {
+  justify-content: center;
+  margin-top: 0.8rem;
+}
+.jr .chip.ink.last {
+  background: var(--vermilion);
+  border-color: var(--vermilion);
+  color: var(--seal-ink);
+}
+:root[data-motion="off"] .jr-endseal.press,
+:root[data-motion="less"] .jr-endseal.press,
+:root[data-motion="off"] .jr-food.big i.eaten,
+:root[data-motion="less"] .jr-food.big i.eaten {
+  animation: none;
+}
+
+/* ── 茶歇（ui.js 的 renderTea2）：纸上几滴墨，墨里是茶室；前面四枚签 ── */
+.primer-list.jr.jr-teahouse {
+  position: relative;
+  isolation: isolate;
+}
+.jr-tea-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 64%;
+  height: max(100%, 30rem);
+  z-index: -1;
+  pointer-events: none;
+  color: var(--text);
+  mix-blend-mode: multiply;
+  opacity: 0.92;
+}
+.jr-tea-art svg {
+  display: block;
+}
+.jr-tea-wash {
+  fill: color-mix(in srgb, var(--text) 14%, transparent);
+}
+.jr-tea-halo {
+  fill: currentColor;
+  opacity: 0.1;
+}
+/* 进场（.intro，只在头一次画这一页时有）：三滴墨从小到大先后落下，落下就从中心晕开（--d），晕开时是浓墨、慢慢淡去露出画面。
+   --el 是已经放了多久（放的中途重画时接着放）。没有 .intro 或动效关着时就是放完的样子：墨晕都在、没有浓墨、没有那一滴 */
+.jr-tea-art .jr-drop {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.jr-tea-ink {
+  fill: currentColor;
+  opacity: 0;
+}
+.jr-tea-rim {
+  fill: currentColor;
+  opacity: 0.34;
+}
+.jr-tea-spill {
+  fill: currentColor;
+  opacity: 0.22;
+}
+.jr-fall {
+  fill: currentColor;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.jr-tea-art.intro .jr-drop {
+  animation: jr-bloom 1.3s cubic-bezier(0.15, 0.75, 0.25, 1) backwards;
+  animation-delay: calc(var(--d, 0ms) - var(--el, 0ms));
+}
+.jr-tea-art.intro .jr-tea-ink {
+  animation: jr-ink-fade 2.2s ease-in backwards;
+  animation-delay: calc(var(--d, 0ms) + 250ms - var(--el, 0ms));
+}
+.jr-tea-art.intro .jr-fall {
+  animation: jr-fall 420ms cubic-bezier(0.55, 0, 1, 0.6) backwards;
+  animation-delay: calc(var(--d, 0ms) - var(--el, 0ms));
+}
+@keyframes jr-bloom {
+  from {
+    transform: scale(0.08);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes jr-ink-fade {
+  from {
+    opacity: 0.97;
+  }
+  35% {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes jr-fall {
+  from {
+    transform: translateY(-360px) scale(0.7, 1.5);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  90% {
+    transform: translateY(0) scale(0.9, 1.3);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(0) scale(2.4, 0.5);
+    opacity: 0;
+  }
+}
+:root[data-motion="off"] .jr-tea-art.intro *,
+:root[data-motion="less"] .jr-tea-art.intro * {
+  animation: none;
+}
+/* 夜墨：图反过来（墨线变骨白，和夜墨的棋盘、远山一个画法），亮的那一半叠到暗纸上 */
+:root[data-theme="dark"] .jr-tea-art {
+  mix-blend-mode: screen;
+  opacity: 0.5;
+}
+:root[data-theme="dark"] .jr-tea-art image {
+  filter: invert(0.92) hue-rotate(180deg) sepia(0.25);
+}
+:root[data-theme="dark"] .jr-tea-wash {
+  fill: color-mix(in srgb, var(--text) 18%, transparent);
+}
+.jr-tea-head {
+  margin: 0 0.6rem;
+}
+.jr-tea-head .pr-title {
+  margin: 0;
+  font-size: 2.4rem;
+  letter-spacing: 0.3em;
+}
+.jr-tea-sub {
+  margin: 0.2rem 0 0;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+/* 四枚签：竖着一列摆在左半边，右半边留给墨滴；纸底半透 */
 .jr-tea {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 25rem);
   gap: 0.8rem;
-  margin: 0 0.6rem;
-  align-items: start;
+  margin: 0.6rem 0.6rem 0;
+  align-items: stretch;
 }
 .jr-tea section {
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.8rem 1rem 1rem;
-  border: 1px solid var(--edge);
-  border-radius: 0.6rem;
-  background: var(--panel, var(--plate));
   min-width: 0;
 }
-.jr-tea h4 {
-  margin: 0;
-  font: 400 1.5rem/1.4 var(--font-scene);
-  letter-spacing: 0.14em;
+.jr-tea-slip,
+.jr-tea section.off {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.65rem 1rem;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  color: var(--text);
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--sheet-bg, var(--panel)) 86%, transparent);
+  box-shadow: 0 0.2rem 0.8rem rgb(40 30 20 / 0.08);
+  cursor: pointer;
 }
-.jr-tea p {
+.jr-tea section.off {
+  cursor: default;
+  border-style: dashed;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--sheet-bg, var(--panel)) 60%, transparent);
+}
+.jr-tea-slip:hover,
+.jr .jr-tea-slip.sel,
+.jr-tea-slip:focus-visible {
+  border-color: var(--accent);
+  background: var(--sheet-bg, var(--panel));
+}
+.jr-tea-glyph {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 50%;
+  font: 400 1.7rem/1 var(--font-brush, var(--font-scene));
+  color: var(--seal-ink);
+  background: var(--accent);
+}
+.jr-tea section.off .jr-tea-glyph {
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--edge);
+}
+.jr-tea-body {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.jr-tea h4,
+.jr-tea-pick h4 {
   margin: 0;
-  font-size: 1.15rem;
+  font: 400 1.45rem/1.35 var(--font-scene);
+  letter-spacing: 0.12em;
+}
+.jr-tea p,
+.jr-tea-pick > p {
+  margin: 0;
+  font-size: 1.12rem;
   color: var(--muted);
 }
-.jr-tea .chip {
-  align-self: flex-start;
+.jr-tea .jr-tea-off {
+  color: var(--text);
+  opacity: 0.7;
 }
-.jr-tea .jr-card {
-  flex: none;
-  padding: 0.5rem 0.8rem;
-  background: none;
+.jr-tea .jr-food {
+  vertical-align: -0.05em;
 }
-.jr-tea .jr-cards {
+/* 磨、去点开以后：一张纸摆卡 */
+.jr-tea-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.6rem 0.6rem 0;
+  padding: 0.9rem 1.1rem 1.1rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--sheet-bg, var(--panel)) 90%, transparent);
+}
+.jr-tea-pick .jr-cards {
   margin: 0;
 }
-.jr-tea .jr-text {
-  font-size: 1.15rem;
+.jr-teahouse .jr-row,
+.jr-teahouse .jr-tea-keys {
+  position: relative;
+}
+.jr-tea-keys {
+  margin: 0.2rem 0.6rem 0;
 }
 #card[data-layout="narrow"] .jr-tea {
   grid-template-columns: minmax(0, 1fr);
 }
-.jr-tea-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-  min-width: 0;
+/* 窄窗口：只留圆窗那一滴，摆在标题右边；题下那句让出位置 */
+#card[data-layout="narrow"] .jr-tea-art {
+  top: 0.2rem;
+  right: 0.2rem;
+  width: 10rem;
+  height: 10rem;
+}
+#card[data-layout="narrow"] .jr-tea-head {
+  min-height: 9.4rem;
+  padding-right: 10rem;
 }
 /* 赌注：那张诅咒 + 三行说明 */
 .jr-wager {
@@ -927,7 +1579,10 @@ button.jr-card:not([disabled]):hover,
     transition: none;
   }
   .jr-hpress,
-  .jr-madeseal.in {
+  .jr-madeseal.in,
+  .jr-tea-art.intro *,
+  .jr-endseal.press,
+  .jr-food.big i.eaten {
     animation: none;
   }
 }
@@ -997,4 +1652,236 @@ button.jr-card:not([disabled]):hover,
   margin: 0.4rem 0 0;
   font-size: 1.1rem;
   color: var(--muted);
+}
+
+/* ── 赌注、三选一（renderBet、renderPick）── */
+/* 标题下面那一块在棋盘区域里上下、左右居中 */
+.jr-stage {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  padding-bottom: 2.4rem;
+  min-width: 0;
+}
+.jr-stage > * {
+  max-width: calc(100% - 1.2rem);
+  box-sizing: border-box;
+}
+.jr-keys {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--muted);
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+/* 三选一：卡放大摆中间；「都不要」和按键一行；规矩折起来 */
+.jr-pick .jr-cards {
+  align-self: stretch;
+  justify-content: center;
+  gap: 1rem;
+}
+.jr-pick .jr-card {
+  flex: 0 1 22rem;
+  min-height: 21rem;
+  padding: 1.1rem 1.3rem;
+  font-size: 1.4rem;
+  box-shadow: 0 0.2rem 0.8rem color-mix(in srgb, var(--text) 8%, transparent);
+}
+.jr-pick .jr-name {
+  font-size: 1.75rem;
+}
+/* 卡底「磨过以后」贴着下沿 */
+.jr-pick .jr-up {
+  margin-top: auto;
+}
+/* 四选一：卡挤一点，名字小一号，别折行 */
+.jr-pick .jr-cards[data-n="4"] .jr-card {
+  flex: 1 1 0;
+  padding: 1rem 1.1rem;
+}
+.jr-pick .jr-cards[data-n="4"] .jr-name {
+  font-size: 1.55rem;
+  letter-spacing: 0.06em;
+}
+.jr-pick-won {
+  margin: 0;
+  font-size: 1.3rem;
+  color: var(--vermilion);
+  text-align: center;
+}
+.jr-stage > .jr-combo {
+  width: 100%;
+  margin: 0;
+}
+.jr-pick-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem 1.2rem;
+}
+.jr-pick .jr-fold {
+  margin: 0;
+}
+#card[data-layout="narrow"] .jr-pick .jr-card {
+  flex: none;
+  min-height: 0;
+  padding: 0.8rem 1rem;
+  font-size: 1.3rem;
+}
+#card[data-layout="narrow"] .jr-pick .jr-name {
+  font-size: 1.5rem;
+}
+#card[data-layout="narrow"] .jr-stage {
+  justify-content: flex-start;
+  gap: 0.6rem;
+  padding-bottom: 1rem;
+}
+/* 赌注：诅咒卡摆中间（正常颜色，不像「不能选」），左右两枚签：过了 / 输了 */
+.jr-bet-ask {
+  margin: 0;
+  font-size: 1.35rem;
+  text-align: center;
+}
+.jr-stage .jr-wager {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-areas: "win card lose";
+  align-items: center;
+  gap: 1.4rem;
+  width: min(100%, 66rem);
+  margin: 0;
+}
+.jr-stage .jr-wager .jr-card {
+  grid-area: card;
+  min-height: 17rem;
+  padding: 1.2rem 1.4rem;
+  font-size: 1.4rem;
+  opacity: 1;
+  background: var(--sheet-bg, var(--panel));
+  border-color: color-mix(in srgb, var(--vermilion) 70%, transparent);
+  box-shadow: 0 0.3rem 1.2rem color-mix(in srgb, var(--vermilion) 12%, transparent);
+}
+.jr-stage .jr-wager .jr-name {
+  font-size: 1.8rem;
+}
+.jr-slip {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.5rem;
+  min-height: 13rem;
+  padding: 1.2rem 0.8rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.6rem;
+  background: var(--sheet-bg, var(--panel));
+  text-align: center;
+}
+.jr-slip.win {
+  grid-area: win;
+  border-top: 0.3rem solid var(--vermilion);
+}
+.jr-slip.lose {
+  grid-area: lose;
+  border-top: 0.3rem solid color-mix(in srgb, var(--text) 55%, transparent);
+}
+.jr-slip-head {
+  font: 400 1.25rem/1.4 var(--font-scene);
+  letter-spacing: 0.3em;
+  color: var(--muted);
+}
+.jr-slip-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 3.4rem;
+}
+.jr-slip b {
+  font: 400 1.6rem/1.4 var(--font-scene);
+  letter-spacing: 0.1em;
+}
+.jr-slip.win b {
+  color: var(--vermilion);
+}
+.jr-slip.lose b {
+  color: var(--text);
+}
+.jr-slip small {
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+.jr-slip .jr-food {
+  gap: 0.6rem;
+  margin: 0;
+}
+.jr-slip .jr-food i {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+/* 四选一：四张小卡摊开，最右那张朱框（少见的） */
+.jr-mini-cards.four {
+  width: 4.6rem;
+  height: 3rem;
+}
+.jr-mini-cards.four i {
+  left: 1.55rem;
+}
+.jr-mini-cards.four i:nth-child(1) {
+  rotate: -27deg;
+}
+.jr-mini-cards.four i:nth-child(2) {
+  rotate: -9deg;
+}
+.jr-mini-cards.four i:nth-child(3) {
+  rotate: 9deg;
+  border-color: color-mix(in srgb, var(--text) 50%, transparent);
+}
+.jr-mini-cards.four i:nth-child(4) {
+  rotate: 27deg;
+  border-color: var(--vermilion);
+  background: var(--seal-bg, var(--sheet-bg, var(--panel)));
+}
+.jr-bet-only {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--muted);
+  letter-spacing: 0.12em;
+}
+.jr-bet-only::before,
+.jr-bet-only::after {
+  content: "—";
+  margin: 0 0.6rem;
+  opacity: 0.5;
+}
+.jr-stage .jr-bet-acts {
+  justify-content: center;
+  margin: 0.2rem 0 0;
+}
+/* 窄窗口：诅咒卡在上，两枚签并排在下 */
+#card[data-layout="narrow"] .jr-stage .jr-wager {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "card card" "win lose";
+  gap: 0.8rem;
+}
+#card[data-layout="narrow"] .jr-stage .jr-wager .jr-card {
+  min-height: 0;
+  padding: 0.8rem 1rem;
+  font-size: 1.3rem;
+}
+#card[data-layout="narrow"] .jr-stage .jr-wager .jr-name {
+  font-size: 1.55rem;
+}
+#card[data-layout="narrow"] .jr-slip {
+  min-height: 0;
+  padding: 0.8rem 0.4rem;
+  gap: 0.3rem;
+}
+#card[data-layout="narrow"] .jr-slip-icon {
+  height: 2.6rem;
+}
+#card[data-layout="narrow"] .jr-slip b {
+  font-size: 1.35rem;
 }

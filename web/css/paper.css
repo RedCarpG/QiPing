@@ -62,13 +62,16 @@
 :root[data-motion="less"] .chat {
   transition-property: none;
 }
-.chat.rv .chat-body > #p-game {
-  opacity: 0.25;
+/* 底下的对话淡一点（多深在下面纸那一节）；笺头右上那枚「今日还能说」不淡（它在复盘那张纸上面露着） */
+.chat .chat-body > #p-game > :not(.sub2) {
+  transition: opacity 0.34s ease;
 }
 /* 「少」「关」：直接换，不滑 */
 :root[data-motion="less"] .chat-body > #p-game,
+:root[data-motion="less"] .chat-body > #p-game > *,
 :root[data-motion="less"] .chat-body > #p-review,
 :root[data-motion="off"] .chat-body > #p-game,
+:root[data-motion="off"] .chat-body > #p-game > *,
 :root[data-motion="off"] .chat-body > #p-review {
   transition: none;
 }
@@ -282,7 +285,7 @@
   -webkit-mask-repeat: repeat-y, no-repeat;
   mask-repeat: repeat-y, no-repeat;
 }
-.chat.rv .chat-body > #p-game {
+.chat.rv .chat-body > #p-game > :not(.sub2) {
   opacity: 0.4;
 }
 
@@ -505,11 +508,51 @@
   pointer-events: none;
   background: linear-gradient(180deg, transparent, var(--paper));
 }
+/* 复盘那张纸放不下时整张滚：没到底时底边一层纸色渐隐，下面写一行「往下还有 ⌄」（main.js markOverflow 标 data-more-below） */
+.chat .chat-body > #p-review[data-more-below]::after {
+  content: "往下还有 ⌄";
+  position: sticky;
+  bottom: -1.2rem;
+  flex: none;
+  display: grid;
+  place-items: end center;
+  height: 4.4rem;
+  margin-top: -4.4rem;
+  padding-bottom: 1.3rem;
+  pointer-events: none;
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  background: linear-gradient(180deg, transparent, var(--paper) 45%, var(--paper));
+}
+/* 摆在笺头那一行的右边，和「本局 / 复盘」几个字齐（不压笺头底下那道横线） */
 .chat .chat-body > #p-game > .sub2 {
   position: absolute;
-  top: -2.1rem;
+  top: -3.15rem;
   right: 0;
   margin: 0;
+}
+/* 「今日还能说 N 句」：一枚小印式的数（淡朱框，数字大、两边小字）；快用完时框和底都朱一点 */
+.chat-body .sub2 .r.count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.15rem;
+  padding: 0.05rem 0.45rem 0.1rem;
+  border: 1px solid color-mix(in srgb, var(--vermilion) 45%, transparent);
+  border-radius: 0.2rem;
+  font: 400 0.95rem/1.5 var(--font-song);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.chat-body .sub2 .r.count b {
+  font: 400 1.35rem/1 var(--font-num);
+  font-variant-numeric: lining-nums;
+  color: var(--vermilion);
+}
+.chat-body .sub2 .r.count.low {
+  border-color: var(--vermilion);
+  background: color-mix(in srgb, var(--vermilion) 10%, transparent);
 }
 .chat:has(.chat-head .ch-go.fwd) .chat-body > #p-game > .sub2 {
   position: static;

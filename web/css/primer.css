@@ -20,6 +20,54 @@
   margin: 0 0.6rem 0.6rem;
   color: var(--ink-brown);
 }
+/* 课表顶上一排印（web/primer-seals.js）：学过朱底、正在学朱框、考过没学墨框、没学淡虚框，选着的下面一道墨 */
+.pr-seals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0.2rem 0.6rem 0.8rem;
+}
+.pr-seal {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  font: 400 1.7rem/1 var(--font-brush, var(--font-scene));
+  color: color-mix(in srgb, var(--text) 45%, transparent);
+  background: transparent;
+  border: 0.12rem dashed color-mix(in srgb, var(--text) 30%, transparent);
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+.pr-seal.two {
+  writing-mode: vertical-rl;
+  font-size: 1.15rem;
+  letter-spacing: 0;
+}
+.pr-seal.skipped {
+  border-style: solid;
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text) 60%, transparent);
+}
+.pr-seal.learning {
+  border-style: solid;
+  border-color: var(--vermilion);
+  color: var(--vermilion);
+}
+.pr-seal.done {
+  border: 0.12rem solid var(--vermilion);
+  background: var(--vermilion);
+  color: var(--seal-ink);
+  opacity: 0.92;
+}
+.pr-seal.sel {
+  box-shadow: 0 0.35rem 0 -0.15rem var(--accent);
+}
+.pr-seal:hover {
+  border-color: var(--accent);
+}
 .pr-list {
   list-style: none;
   margin: 0;

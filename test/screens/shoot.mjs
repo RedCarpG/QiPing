@@ -3,13 +3,12 @@
 // 和 docs/minigames/board-games/v0.4/shoot.mjs 一样：起一个本机的小服务器放插件的 web/，/_/window.js 是假的宿主，
 // sidecar 那一半会发的消息（偏好、下一局用哪一级、她说的）直接喂给页面，再截图；用插件自带的切字字体。
 // 每张截完把图上实际的字（难度那一行、下面那行灰字、上沿、侧边栏最新的话）打出来，结束报告里照抄。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lowerPriority } from "./nice.mjs";
 import { openSavedPage } from "./menu-page.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -28,16 +27,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const C15 = "ABCDEFGHIJKLMNO";
 const at = (n) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);

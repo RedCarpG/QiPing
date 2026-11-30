@@ -5,7 +5,7 @@
 // 键盘：地图、三选一左右挑、回车定、Esc 都不要；一关里方向键挪光标、回车落子，P 停一手、U 悔一手、V 透视、T 连下。不做闲置动画。
 
 import { brushable } from "./side.js";
-import { createJourneyUi, el, END_NAME, livesText, PLAY_TYPES } from "./journey/ui.js";
+import { createJourneyUi, el, END_NAME, livesText, PLAY_TYPES, runLineText } from "./journey/ui.js";
 import { goBossById, goTrap, herCell, makeGoSearch } from "./journey/go-her.js";
 import { GO_NODES, GoLevelGame, GoPuzzleLevel, goPuzzleSolver, goRecheck, replayGo, replayGoPuzzle } from "./journey/go-level.js";
 import { EDGE_MOVES, TWICE_FROM, edgeOf, zoneOf, ZONE_MOVES } from "./journey/go-rules.js";
@@ -630,7 +630,7 @@ export function createGoJourney(ctx) {
 
   function runLine(r) {
     const ms = runMs(r) - (lv && r.phase === "level" ? (r.level?.ms ?? 0) : 0) + (r.phase === "level" ? levelMs() : 0);
-    return `过了 ${r.passed.filter((p) => PLAY_TYPES.has(p.type)).length} 关 · ${Math.round(ms / 60_000)} 分钟 · ${livesText(r)}`;
+    return runLineText(r, ms);
   }
 
   function modeLine() {

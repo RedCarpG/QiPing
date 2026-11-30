@@ -3,14 +3,14 @@
 // 云端没有 Pikafish：页面发给插件的 xq-pika / xq-engine-* 交给 Node 这边真的 PikaManager（src/pikafish.ts，esbuild 现打包），
 // 它起的是假的 UCI 引擎（test/fake-uci.mjs，一个子进程）。每张截完把图上实际的字打出来；页面检查不对就退出码 1。
 import { spawn as nodeSpawn } from "node:child_process";
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { lowerPriority } from "./nice.mjs";
 import { openSavedPage } from "./menu-page.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -39,16 +39,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const iccs = (t) => (t.charCodeAt(0) - 97 + Number(t[1]) * 9) | ((t.charCodeAt(2) - 97 + Number(t[3]) * 9) << 7);
 const OPENING = "h2e2 h9g7 h0g2 i9h9".split(" ").map(iccs);

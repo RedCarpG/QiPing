@@ -1,7 +1,7 @@
 // 插件那一半的象棋（src/xiangqi.ts）：照页面报的着法自己摆一份、算记谱；长将长捉第二次重复时提醒。
 import { describe, expect, it } from "vitest";
 import { repeatsBy, startXq, xqMove, xqMoveFlags, xqResultText, xqUndo, xqYourMoves } from "../src/xiangqi.js";
-import { countedUpTo } from "../src/index.js";
+import { countedUpTo } from "../src/live.js";
 import type { XqPly } from "../web/xiangqi-analysis.js";
 import { Game, RED, parseIccs } from "../web/xiangqi-rules.js";
 

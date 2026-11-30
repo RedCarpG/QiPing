@@ -77,7 +77,11 @@ export function renderFeed(box, entries, { stickBottom = true, onSee = null } = 
       d.append(el("span", "stamp", e.stamp), document.createTextNode(e.text));
       return box.append(d);
     }
-    if (e.kind === "note") return box.append(el("div", "e note", e.text));
+    if (e.kind === "note") {
+      const d = el("div", "e note", e.text);
+      if (e.title) d.title = e.title;
+      return box.append(d);
+    }
     // 你那一边的一句、点了就做（争一手的「那我下给你看」）
     if (e.kind === "act") {
       const d = el("div", "e you act");
@@ -152,39 +156,80 @@ export function resultText(row, liveId, sealedIds) {
   return row.result === "you" ? { text: "赢", cls: "win" } : { text: "输", cls: "lose" };
 }
 
-/** 以前的对局：一行一条。 */
-export function renderRecords(ul, rows, { selected, liveId, sealedIds, now, onPick }) {
+/** 这一局是哪一天（棋录按天分组的小节头）：今天、昨天，再早写月-日。 */
+export function dayText(ts, now = Date.now()) {
+  const d = new Date(ts);
+  const midnight = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((midnight(new Date(now)) - midnight(d)) / 86400000);
+  if (diff === 0) return "今天";
+  if (diff === 1) return "昨天";
+  return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** 棋种那枚小字印：五 / 围 / 象（揭棋写「揭」）。 */
+export const kindSeal = (r) => (r.game === "go" ? "围" : r.game === "xiangqi" ? (r.jieqi ? "揭" : "象") : "五");
+
+/**
+ * 以前的对局：按天分组（同一天的头一条上面一行日期），一局一行：左边棋种小字印，中间几点、玩法、执什么几手，
+ * 右边输赢一枚小印（赢朱底、输墨框、和淡；没下完的只写字）。onNew：空着时「开一局」打开新局笺。
+ */
+export function renderRecords(ul, rows, { selected, liveId, sealedIds, now, onPick, onNew }) {
   ul.textContent = "";
   if (!rows.length) {
-    ul.append(el("li", "empty", "还没有记录。下完一局就有了。"));
+    const li = el("li", "empty");
+    const slot = el("span", "seal-slot");
+    slot.setAttribute("aria-hidden", "true");
+    const say = el("div", "rec-empty");
+    say.append(el("p", "", "还没有记录。下完一局就有了。"));
+    if (onNew) {
+      const b = el("button", "chip rec-new", "开一局");
+      b.type = "button";
+      b.addEventListener("click", onNew);
+      say.append(b);
+    }
+    li.append(slot, say);
+    ul.append(li);
     return;
   }
+  const XQ_HC = { first: "让先", knight: "让单马", knights: "让双马", rook: "让单车", rookKnight: "让车马" };
+  let day = null;
   for (const r of rows) {
     const li = el("li");
+    const d = dayText(r.startedAt, now);
+    if (d !== day) {
+      day = d;
+      li.classList.add("first");
+      li.append(el("div", "rec-day", d));
+    }
     const b = el("button", r.id === selected ? "on" : "");
     b.type = "button";
     const res = resultText(r, liveId, sealedIds);
-    const XQ_HC = { first: "让先", knight: "让单马", knights: "让双马", rook: "让单车", rookKnight: "让车马" };
+    const kindName = r.game === "go" ? "围棋" : r.game === "xiangqi" ? (r.jieqi ? "揭棋" : "象棋") : "五子棋";
     const what =
       r.game === "go"
-        ? `围棋 ${r.size} 路${r.handicap ? ` 让 ${r.handicap} 子` : ""} · `
-        : r.game === "xiangqi"
-          ? `${r.jieqi ? "揭棋" : "象棋"}${r.xqHandicap && XQ_HC[r.xqHandicap] ? ` ${XQ_HC[r.xqHandicap]}` : ""} · `
-          : // 五子棋也写棋种，和象棋、围棋放在一起分得出
-            "五子棋 · ";
-    const head = `${whenText(r.startedAt, now)} · ${what}${modeText(r.mode, r.level)}`;
-    b.title = head;
-    b.append(el("span", "t", head), el("span", `r ${res.cls}`, res.text));
+        ? `${r.size} 路${r.handicap ? ` 让 ${r.handicap} 子` : ""} · `
+        : r.game === "xiangqi" && r.xqHandicap && XQ_HC[r.xqHandicap]
+          ? `${XQ_HC[r.xqHandicap]} · `
+          : "";
+    const hm = whenText(r.startedAt, now).split(" ").at(-1);
+    const head = `${hm} · ${what}${modeText(r.mode, r.level)}`;
     const meta = [
-      `你执${r.you === "black" ? "黑" : r.you === "red" ? "红" : "白"}`,
+      `执${r.you === "black" ? "黑" : r.you === "red" ? "红" : "白"}`,
       `${r.turns} ${r.game === "xiangqi" ? "步" : "手"}`,
-      r.herSaid ? `她说 ${r.herSaid} 句` : "",
-      r.youAsked ? `你问 ${r.youAsked} 句` : "",
       r.reviewed ? "复盘过" : "",
       // 调试模式里下的（docs/board-games/debug-mode.md「调试模式」）：照记，不算棋缘
       r.debug ? "调试" : "",
     ].filter(Boolean);
-    b.append(el("span", "m", meta.join(" · ")));
+    const full = `${whenText(r.startedAt, now)} · ${kindName} · ${what}${modeText(r.mode, r.level)}`;
+    b.title = full;
+    b.setAttribute("aria-label", `${full} · ${res.text} · ${meta.join(" · ")}`);
+    const k = el("span", `k memo-seal k-game`, kindSeal(r));
+    k.setAttribute("aria-hidden", "true");
+    const mid = el("span", "tm");
+    mid.append(el("span", "t", head), el("span", "m", meta.join(" · ")));
+    // 下完了的盖一枚印（和是淡的）；下着、封盘、没下完只写字
+    const cls = res.cls === "win" || res.cls === "lose" ? `${res.cls} seal` : r.result === "draw" ? "draw seal" : res.cls;
+    b.append(k, mid, el("span", `r ${cls}`, res.text));
     b.addEventListener("click", () => onPick(r.id));
     li.append(b);
     ul.append(li);

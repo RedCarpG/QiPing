@@ -5,13 +5,12 @@
 import { execFileSync } from "node:child_process";
 import { tmpDir } from "./tmp-dir.js";
 import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { listenSafe, pauseClock, NO_LIGHT } from "./dom-setup.js";
+import { listenSafe, pauseClock, NO_LIGHT, pw, type Page, type Browser } from "./dom-setup.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const window: any;
@@ -21,29 +20,6 @@ declare const sessionStorage: any;
 declare const indexedDB: any;
 declare const navigator: any;
 declare const NodeFilter: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  reload(): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown, arg?: unknown, o?: unknown): Promise<unknown>;
-  addInitScript<A>(fn: (a: A) => void, arg: A): Promise<void>;
-  click(sel: string): Promise<void>;
-  $(sel: string): Promise<{ boundingBox(): Promise<{ x: number; y: number }> }>;
-  mouse: { click(x: number, y: number): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  waitForEvent(e: string, o?: unknown): Promise<any>;
-  close(o?: { runBeforeUnload?: boolean }): Promise<void>;
-};
-type Context = { newPage(): Promise<Page>; setOffline(b: boolean): Promise<void>; close(): Promise<void> };
-type Browser = { newPage(o: unknown): Promise<Page>; newContext(o: unknown): Promise<Context>; close(): Promise<void> };
-
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
 
 const root = join(__dirname, "..");
 const dist = join(root, "standalone-dist");

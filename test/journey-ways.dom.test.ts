@@ -2,47 +2,19 @@
 // 侧边栏按路数排着手上的卡和凑到几张、一盘里开局摆蓄势的子和石墙的石头、投石（T）、先机头一手两颗、宽限的手数。
 // 覆盖 web/journey/ui.js、web/journey-view.js、web/style.css 里路数那一块。规则本身在 journey-ways.test.ts。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间用 Playwright 的假时钟。光影关着。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as J from "../src/journey.js";
 import { cardsOf } from "../web/journey/cards.js";
 import { type LevelSpec, type Run } from "../web/journey/run.js";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const window: any;
 declare const document: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown, arg?: unknown, o?: unknown): Promise<unknown>;
-  focus(sel: string): Promise<void>;
-  click(sel: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const WIDE = { width: 1200, height: 780 };
 const NARROW = { width: 380, height: 620 };
 const STAGE = 2;
@@ -74,16 +46,7 @@ let base = "";
 
 describe.skipIf(!pw)("游历的路数：路数印、侧边栏按路数排、会成路的那一行、盘上摆子和投石（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     browser = (await launchBrowser(pw!.chromium, { lit: false })).browser;
   }, 30_000);
   afterAll(async () => {
@@ -122,8 +85,8 @@ describe.skipIf(!pw)("游历的路数：路数印、侧边栏按路数排、会�
         heads: text(document, ".jr-wayhead") as string[],
         madeHeads: text(document, ".jr-wayhead.made") as string[],
         made: text(document, ".jr-made") as string[],
-        hand: text(document, ".jr-hand li b") as string[],
-        handAll: text(document, ".jr-hand li") as string[],
+        hand: text(document, ".jr-hand-chips li b") as string[],
+        handAll: text(document, ".jr-hand-chips li") as string[],
         acts: ["act1", "act2", "act3"].map((id) => {
           const b = document.getElementById(id);
           return b.hidden || b.disabled ? "" : b.textContent;
@@ -139,7 +102,6 @@ describe.skipIf(!pw)("游历的路数：路数印、侧边栏按路数排、会�
       b.click();
     }, t);
   const clickSel = (page: Page, sel: string) => page.evaluate((q) => (document.querySelector(q) as any).click(), sel);
-
 
   const GAME: LevelSpec = { type: "game", you: 1, limit: 20, setup: [], engine: { rung: "G2" } };
   /** 一趟走到第 2 层的一盘里，手上摆几张卡。 */

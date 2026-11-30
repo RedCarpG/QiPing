@@ -7,36 +7,17 @@
 //     都走 2d：#stage 不挂 lit，棋盘照老样子全画在 #board 上。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（install 后 pauseAt）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser, launchSoft } from "./screens/launch.mjs";
-import { pauseClock, readWeb, listenSafe } from "./dom-setup.js";
+import { pauseClock, serveWeb, type Browser, type Page, pw } from "./dom-setup.js";
 
 declare const window: any;
 declare const document: any;
 declare const HTMLCanvasElement: any;
 declare const getComputedStyle: any;
 declare const Image: any;
-type Page = any;
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(o?: unknown): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {},
-    onPause(fn) { window.__pause = fn; }, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 const mv = (t: string) => (t.charCodeAt(0) - 97 + Number(t[1]) * 9) | ((t.charCodeAt(2) - 97 + Number(t[3]) * 9) << 7);
 
@@ -59,16 +40,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.mouse.move(b ? b.x + b.width / 2 : 2, b ? b.y + b.height / 2 : 2);
   };
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层本来就走 gl、产品精度）；拿不到显卡退回 swiftshader + ?litsoft&litq=low（test/screens/launch.mjs）
     const b = await launchBrowser(pw!.chromium, { lit: true });
     browser = b.browser;

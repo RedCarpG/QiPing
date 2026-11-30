@@ -2,34 +2,15 @@
 // 吃子时碎块用的是被吃那颗子上画的角度，悔棋退回去；抬起、悬着、碎块的子和落着的是同一张小图（不另画）；黑方车炮写「車」「砲」。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（install 后 pauseAt）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, listenSafe } from "./dom-setup.js";
+import { pauseClock, serveWeb, pw, type Browser, type Page } from "./dom-setup.js";
 
 // 只在 page.evaluate 里（浏览器那边）用到；tsconfig 不带 DOM 库
 declare const window: any;
 declare const document: any;
-type Page = any;
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {},
-    onPause(fn) { window.__pause = fn; }, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 const mv = (t: string) => (t.charCodeAt(0) - 97 + Number(t[1]) * 9) | ((t.charCodeAt(2) - 97 + Number(t[3]) * 9) << 7);
 const sq = (t: string) => t.charCodeAt(0) - 97 + Number(t[1]) * 9;
@@ -50,16 +31,7 @@ describe.skipIf(!pw)("材质（页面）", () => {
     await page.mouse.move(b ? b.x + b.width / 2 : 2, b ? b.y + b.height / 2 : 2);
   };
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层开着、真的在算光），拿不到显卡退回 swiftshader（test/screens/launch.mjs）
     browser = (await launchBrowser(pw!.chromium)).browser;
   }, 30_000);
@@ -129,7 +101,7 @@ const renders = (page: Page): Promise<number> => page.evaluate('import("/feel-ma
     expect(rook).not.toBe(cannon);
     const r0 = await renders(page);
     await xqTry(page, "h1h3");
-    const cut = await page.evaluate('import("/feel-capture.js").then((m) => m.lastCapture)');
+    const cut = await page.evaluate<{ grain: unknown }>('import("/feel-capture.js").then((m) => m.lastCapture)');
     expect(cut.grain).toBe(cannon);
     expect(await grain(page, "h3")).toBe(rook);
     expect(await grain(page, "h1")).toBe(null);

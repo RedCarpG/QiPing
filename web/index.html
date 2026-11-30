@@ -279,7 +279,7 @@
                   <div class="note" id="jq-note"></div>
                 </div>
               </div>
-              <!-- 棋缘解锁的花样（docs/board-games/bond.md §3.5）：她提过的才出现；点亮的就是这盘带的 -->
+              <!-- 棋缘解锁的花样（docs/board-games/bond.md §3.5）：她提过的才出现；开着的盖朱印；各是什么、什么时候生效写在悬停上 -->
               <div id="variants" hidden>
                 <div class="lbl" id="lbl-variants">花样</div>
                 <div class="chips" role="group" aria-labelledby="lbl-variants">
@@ -288,7 +288,6 @@
                   ><button id="v-renju" class="chip tog" type="button" aria-pressed="false" hidden>连珠禁手</button
                   ><button id="v-mirror" class="chip tog" type="button" aria-pressed="false" hidden>镜子局</button>
                 </div>
-                <div class="note" id="variants-note"></div>
               </div>
             </div>
             <!-- 细则：路数、让子、执红执黑、花样、长说明先收着（docs/board-games-ui.md U2），点笺头的「细则」展开；收没收记在偏好里 -->
@@ -382,7 +381,7 @@
           <div id="album-offer" class="wager album-offer" hidden role="group" aria-label="收进棋谱本" aria-live="polite"></div>
           <div id="olds" class="olds" hidden>
             <ul id="recs" class="recs" aria-label="往局"></ul>
-            <p id="recs-more" class="recs-more" hidden><button id="more">再看 30 局</button></p>
+            <p id="recs-more" class="recs-more" hidden><button id="more" class="chip" type="button">再看 30 局</button></p>
             <!-- 棋缘藏着（没有模型，docs/standalone.md §15）：棋谱本挂在这里（main.js 的 renderOldAlbum）；不藏时空着 -->
             <div id="olds-album" class="olds-album" hidden></div>
             <!--：点开一局直接进右边那张笺的复盘页，这里不再列那一局的对话收进棋谱本、导出挪到复盘页 -->
@@ -445,7 +444,7 @@
 
         <!-- 设置只留「一直这样」的（docs/board-games-ui.md §4）：棋盘 · 她 · 记录。开局前要定的（玩法、难度、路数、让子、执红执黑、花样）在新局笺里 -->
         <section id="p-settings" class="page set" hidden>
-          <!-- 设置的分组：画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记 · 调试；固定的长说明默认收成一行（web/fold.js） -->
+          <!-- 设置的分组：画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记 · 调试；每项一行，说明不常驻：项名旁一个小「?」点开、悬停看（web/fold.js 的 hintNotes） -->
           <h3 class="set-h">画面</h3>
           <div>
             <div class="lbl" id="lbl-textsize">字号</div>
@@ -539,29 +538,36 @@
             <div class="note fold-note" id="invite-note"></div>
           </div>
           <h3 class="set-h">按键</h3>
-          <!--：棋盘下面那一行按键提示不要了（棋盘变大），全的写在这里；鼠标在棋盘上停一会儿也浮出一行（只写这一盘能用的） -->
-          <dl class="keys-all" aria-label="按键">
-            <dt>方向键 + 回车</dt><dd>挪到哪一点、下子（象棋：先挑子再挑落点）</dd>
-            <dt>Esc</dt><dd>放下拿起的子；收起新局笺、确认</dd>
-            <dt>U / Ctrl+Z</dt><dd>悔棋（这一档能悔的时候）</dd>
-            <dt>P</dt><dd>围棋：停一手</dd>
-            <dt>S</dt><dd>暂停、接着下</dd>
-            <dt>H</dt><dd>要提示（指点、启蒙、残局）</dd>
-            <dt>T</dt><dd>象棋指点：标出你被捉的子、她叫杀的线</dd>
-            <dt>← →</dt><dd>复盘：一步步走</dd>
-            <dt>Alt+1 / 2 / 3</dt><dd>换五子棋、围棋、象棋</dd>
-            <dt>回车</dt><dd>下完了：再来一局</dd>
-          </dl>
+          <!-- 棋盘下面不摆按键提示，全的写在这里；默认折成一行（鼠标在棋盘上停一会儿也浮出一行，只写这一盘能用的） -->
+          <details class="set-fold" id="keys-fold">
+            <summary>快捷键</summary>
+            <dl class="keys-all" aria-label="按键">
+              <dt>方向键 + 回车</dt><dd>挪到哪一点、下子（象棋：先挑子再挑落点）</dd>
+              <dt>Esc</dt><dd>放下拿起的子；收起新局笺、确认</dd>
+              <dt>U / Ctrl+Z</dt><dd>悔棋（这一档能悔的时候）</dd>
+              <dt>P</dt><dd>围棋：停一手</dd>
+              <dt>S</dt><dd>暂停、接着下</dd>
+              <dt>H</dt><dd>要提示（指点、启蒙、残局）</dd>
+              <dt>T</dt><dd>象棋指点：标出你被捉的子、她叫杀的线</dd>
+              <dt>← →</dt><dd>复盘：一步步走</dd>
+              <dt>Alt+1 / 2 / 3</dt><dd>换五子棋、围棋、象棋</dd>
+              <dt>回车</dt><dd>下完了：再来一局</dd>
+            </dl>
+          </details>
           <h3 class="set-h">旧记</h3>
-          <!-- 会删东西的，一行一个（以前挤成一段灰字，分不清哪几个字是一个按钮）；点一下变「确定……？」再点才清 -->
-          <ul class="clears">
-            <li><span>棋风笔记</span><button id="clear-notes" class="chip warn">清掉棋风笔记</button></li>
-            <li><span>对局记录（棋谱本里的不动）</span><button id="clear-records" class="chip warn">清掉对局记录</button></li>
-            <li><span>棋谱本</span><button id="clear-album" class="chip warn">清掉棋谱本</button></li>
-            <li id="clear-bond-row"><span>棋缘（默契、旧事、新得）</span><button id="clear-bond" class="chip warn">清掉棋缘</button></li>
-            <li><span>她估的你的水平</span><button id="level-reset" class="chip warn">让她重新看你的水平</button></li>
-            <li><span>启蒙的进度</span><button id="clear-primer" class="chip warn">清掉启蒙的进度</button></li>
-          </ul>
+          <!-- 会删东西的折在「清理」里，一行一个：左边清掉什么，右边一个小按钮；点一下变朱色的「确定……？」，再点才清 -->
+          <details class="set-fold" id="clears-fold">
+            <summary>清理</summary>
+            <ul class="clears">
+              <li><span>棋风笔记</span><button id="clear-notes" class="chip" data-short="清掉">清掉棋风笔记</button></li>
+              <li><span>对局记录<small>棋谱本里的不动</small></span><button id="clear-records" class="chip" data-short="清掉">清掉对局记录</button></li>
+              <li><span>棋谱本</span><button id="clear-album" class="chip" data-short="清掉">清掉棋谱本</button></li>
+              <li id="clear-bond-row"><span>棋缘<small>默契、旧事、新得</small></span><button id="clear-bond" class="chip" data-short="清掉">清掉棋缘</button></li>
+              <li><span>她估的你的水平</span><button id="level-reset" class="chip" data-short="重新看">让她重新看你的水平</button></li>
+              <li><span>启蒙的进度</span><button id="clear-primer" class="chip" data-short="清掉">清掉启蒙的进度</button></li>
+            </ul>
+            <div class="note" id="bond-note" hidden></div>
+          </details>
           <!-- 存档导出、导入（docs/standalone.md §16）：Cirra 里和单独运行时都有；导入点两次、选文件，下次起来时换上（先备份） -->
           <div class="saves">
             <div class="lbl" id="lbl-saves">存档</div>
@@ -570,14 +576,13 @@
             <div class="note fold-note">导出：对局记录、棋谱本、棋缘、设置都打进一个文件，能搬到另一台电脑、或者 Cirra 和网页版之间搬。导入：换掉现在的存档，不合并；换之前先备份一份。</div>
             <div class="note" id="saves-note" aria-live="polite"></div>
           </div>
-          <div class="note" id="bond-note" hidden></div>
           <div class="note" id="stats"></div>
           <!-- 调试（docs/board-games/debug-mode.md「调试模式」）：默认关。
                这里只有一个开关，管菜单里有没有「调试」那一页；「把棋缘当作」和说明挪进调试页 -->
           <div id="debug-set" class="set-debug">
             <h3 class="set-h">调试</h3>
             <label class="tog"><span>调试</span><input type="checkbox" id="debug-on" /><span class="sw" aria-hidden="true"></span></label>
-            <div class="note" id="debug-set-note">打开后菜单里多一页「调试」；调试时棋缘没到的也能用，下的棋不算进棋缘。</div>
+            <div class="note fold-note" id="debug-set-note">打开后菜单里多一页「调试」；调试时棋缘没到的也能用，下的棋不算进棋缘。</div>
           </div>
         </section>
         <!-- 对手（docs/standalone.md §10、§14，）：和她下棋、分析、说话有关的设置都在这一页，分三段 下棋 · 分析 · 说话。
@@ -719,5 +724,8 @@
     <script type="module" src="main.js"></script>
     <!-- 飞行层（web/feel.js 的 c.fly）：围棋被提的子飘进侧边栏时飞出棋盘，盖住整个窗口；点得穿、读屏不念，没在飘时是空的 -->
     <canvas id="fly" aria-hidden="true"></canvas>
+    <!-- 加载页：小窗一打开就盖着（只靠 CSS，不等脚本），
+         main.js 收到插件的第一份偏好、摆好棋盘后淡掉（bootDone）；点得穿（不挡页面测试），脚本出错时 CSS 自己 12 秒后淡掉 -->
+    <div id="boot" class="boot" role="status" aria-label="摆棋盘"><span class="boot-seal" aria-hidden="true">枰</span><span class="boot-say" aria-hidden="true">摆棋盘<i></i><i></i><i></i></span></div>
   </body>
 </html>

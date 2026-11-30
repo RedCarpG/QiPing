@@ -2,13 +2,10 @@
 // 第 4 条乙棋缘页头的手卷（五处落款、走过的盖印、旧事挂在那一段下面、窄窗口横着滚）、升阶后第一次看时落款盖印一次、页签小朱点；
 // 第 4 条丙每天第一盘盘中浮「请」（换成每开一局整窗墨雾里的「请」；动效正常 · 少 · 关）；第 6 条甲盘面上的树影淡一半；第 12 条乙最新一句的书法头。
 // 纯逻辑在 ux-audit2-picks.test.ts。要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 import { openPage, openSavedTab } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
@@ -16,33 +13,7 @@ type Msg = Record<string, unknown>;
 declare const window: any;
 declare const document: any;
 declare const getComputedStyle: any;
-type Page = {
-  keyboard: { press(k: string): Promise<void> };
-  mouse: { click(x: number, y: number): Promise<void> };
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: ((a: A) => T) | string, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown, arg?: unknown, o?: unknown): Promise<unknown>;
-  click(sel: string): Promise<void>;
-  isVisible(sel: string): Promise<boolean>;
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 // 执子定成你先（默认随机）：这里测的不是先后手，开局要和以前一样轮到你
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", seenNew: [] as string[], sides: { gomoku: "first", go: "first", xiangqi: "first" } };
 const WIDE = { width: 1200, height: 780 };
@@ -75,16 +46,7 @@ let query = "";
 
 describe.skipIf(!pw)("选定的几处（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 第 6 条看光照层交没交盘面：本机走显卡，拿不到退回 swiftshader + 测试精度（test/screens/launch.mjs）
     const b = await launchBrowser(pw!.chromium, { lit: true });
     browser = b.browser;

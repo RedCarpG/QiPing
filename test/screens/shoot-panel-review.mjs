@@ -1,16 +1,17 @@
 // 复盘并进右边「本局」那张笺（下完一局、播完动画后，笺展开并切到复盘页）的静帧：真页面（web/）下完一局，等它自己拉开笺、换到复盘，看笺头的样子。
-//   node test/screens/shoot-panel-review.mjs --out <目录> [--theme dark] [--size 1200x900]
+//   node test/screens/shoot-panel-review.mjs --out <目录> [--theme dark] [--size 1200x900] [--lit <时段>[,<天气>]]（开光影、钉住时段，见 launch.mjs 的 litArg）
 //   复盘是压在对话上面的另一张笺，「‹ 对话」回去。
 //   每种四格：下完了、笺拉开（对话）· 换到复盘一半 · 复盘页 · 点回对话；拼成 panel-review-<主题>.png。
 //   CSS 的过渡跟真时间走、拨不稳：「一半」那一格是把两页直接摆在一半的位置上截的。
 // 要 Playwright（NODE_PATH）、Python + Pillow。截图不进 git，放仓库外。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { launchBrowser, litArg, pinLight } from "./launch.mjs";
 import { tmpdir } from "node:os";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,16 +34,7 @@ const FAKE = `
   window.__sent = [];
   window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json", ".svg": "image/svg+xml" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(18744, "127.0.0.1", r));
-const base = `http://127.0.0.1:18744/?theme=${THEME}`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const C15 = "ABCDEFGHIJKLMNO";
 const at15 = (n) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
@@ -54,10 +46,12 @@ const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", ad
 /** 把页面上正在跑的 CSS 过渡停住、拨到 ms（0 起算）。 */
 const finishAnims = (page) => page.evaluate(() => document.getAnimations().forEach((a) => a.finish?.()));
 
-const browser = await chromium.launch();
+const LIT = litArg();
+const browser = LIT ? (await launchBrowser(chromium, { lit: true })).browser : await chromium.launch();
 const shots = [];
 for (const style of STYLES) {
   const page = await browser.newPage({ viewport: { width: VW, height: VH } });
+  await pinLight(page, LIT);
   await page.clock.install({ time: new Date("2026-11-17T11:59:00+08:00") });
   await page.clock.pauseAt(new Date("2026-11-17T12:00:00+08:00"));
   await page.goto(base);

@@ -5,14 +5,14 @@
 //   拼成 <名字><tag>.png（要 Python + Pillow）。1200 × 780 的窗口，假时钟 12:00（--night 21:00）。
 //   默认本机显卡、1 倍像素（快、省内存）；--swiftshader 用软件渲染 + ?litsoft（哪台机器都一样，慢、吃 CPU），--scale 2 要细图。
 //   默认测试精度（?litq=low），--fine 用产品精度（细看光影时）。区别见 test/screens/shoot-l1.mjs 开头。--web 指修之前的 web（比如 git archive origin/DEV web 解出来的）就是修前的样子。截图不进 git。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, mkdirSync } from "node:fs";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { chromePids, memOf } from "./proc-mem.mjs";
 import { lowerPriority } from "./nice.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -33,16 +33,7 @@ const ONLY = typeof opt("only") === "string" ? opt("only").split(",") : ["gomoku
 mkdirSync(OUT, { recursive: true });
 
 const FAKE = `window.__sent = []; window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };`;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json", ".svg": "image/svg+xml" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 const g15 = (x, y) => y * 15 + x;
 const g9 = (x, y) => y * 9 + x;

@@ -17,13 +17,24 @@
     "standalone:tauri": "tauri dev",
     "standalone:tauri:build": "node standalone/tauri/build.mjs",
     "typecheck": "tsc --noEmit -p .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check": "node test/check-changed.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.4",
     "@types/node": "^22.20.5",
-    "cirra-plugins-kit": "github:RedCarpG/cirra-plugins-kit#v0.6.0",
+    "cirra-plugins-kit": "github:RedCarpG/cirra-plugins-kit#v0.10.0",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5"
+  },
+  "cirraScan": {
+    "skip": [
+      "docs/",
+      "CHANGELOG.md",
+      "CLAUDE.md",
+      ".claude/",
+      "publish/",
+      "web/fonts/OFL.txt"
+    ]
   }
 }

@@ -354,7 +354,7 @@ describe("动效设置（web/motion.js、src/index.ts 的偏好）", () => {
   });
 
   it("插件存偏好：motion 认得的留下，别的丢掉、没有就不写（跟系统）", async () => {
-    const { loadPrefs } = await import("../src/index.js");
+    const { loadPrefs } = await import("../src/prefs.js");
     const dir = tmpDir("bg-motion-");
     const file = join(dir, "prefs.json");
     writeFileSync(file, JSON.stringify({ motion: "less" }));

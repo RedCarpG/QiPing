@@ -31,7 +31,7 @@ function fakeShell(init: Record<string, string> = {}) {
 }
 
 describe("存档进文件夹（tauriStore）", () => {
-  it("开窗读一遍：文件夹里的 x.json 就是内存文件系统的 /board-games/x.json（和 Cirra 的 plugin-data\\board-games\\ 一样）；字节的照字节", async () => {
+  it("开窗读一遍：文件夹里的 x.json 就是内存文件系统的 /board-games/x.json（和 Cirra 的 plugin-data\\qiping\\ 里一样）；字节的照字节", async () => {
     const { invoke } = fakeShell({ "prefs.json": '{"v":1}', "records/2026-11/a.json": "[]" });
     const store = tauriStore(invoke);
     expect(store.dir).toBeNull();

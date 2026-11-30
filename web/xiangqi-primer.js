@@ -5,6 +5,7 @@
 // 不做闲置动画：题摆好就不动；演示一手 0.5 秒，减少动态效果时一次摆好、标手数。
 
 import { createXiangqiBoardView } from "./xiangqi-board-view.js";
+import { lessonSeals } from "./primer-seals.js";
 import { FINAL_EXAM, LESSONS, examOf, lessonPuzzles, lessonTitle, puzzleById } from "./primer-xq-bank.js";
 import { Puzzle, demoOf, fenOf, hintOf, options, sqName } from "./primer-xq.js";
 import { LessonRun } from "./primer.js";
@@ -733,6 +734,19 @@ export function createXqPrimer(ctx) {
     box.style.height = wrap ? `${Math.max(240, wrap.clientHeight - 8)}px` : ctx.canvas.style.height;
     box.append(el("h2", "pr-title", "启蒙 · 象棋"));
     if (examNote) box.append(el("p", "pr-note", examNote));
+    // 一排印：一课一枚，学到哪一眼看得出（web/primer-seals.js）
+    box.append(
+      lessonSeals(
+        LESSONS,
+        (k) => lessonState(LESSONS[k].id),
+        sel,
+        (k) => {
+          sel = k;
+          ctx.render();
+        },
+        lessonTitle,
+      ),
+    );
     const ol = el("ol", "pr-list");
     ol.setAttribute("aria-label", "课表");
     LESSONS.forEach((l, k) => {
@@ -746,7 +760,10 @@ export function createXqPrimer(ctx) {
       head.append(el("span", "pr-name", lessonTitle(k)));
       const learning = st === "learning" && data.current?.lesson === l.id;
       const stText = learning ? `正在学：第 ${(data.current.puzzle ?? 0) + 1} 题` : STATE_TEXT[st];
-      head.append(el("span", `pr-st ${st}`, stText + ((data.suggest ?? []).includes(l.id) && st !== "done" ? " · 建议学一下" : "")));
+      // 没学的不写「还没学」（印已经是淡的）；别的照写
+      const suggest = (data.suggest ?? []).includes(l.id) && st !== "done" ? "建议学一下" : "";
+      const stLine = learning ? stText : st === "todo" ? suggest : [stText, suggest].filter(Boolean).join(" · ");
+      head.append(el("span", `pr-st ${st}`, stLine));
       li.append(head);
       if (k === sel) {
         const acts = el("div", "pr-acts");
@@ -760,7 +777,6 @@ export function createXqPrimer(ctx) {
     box.append(ol);
     const foot = el("p", "pr-foot");
     foot.append(button("整套考一下", "chip", () => openExam("all"), "五道结业题，全对直接去第十课"));
-    foot.append(el("span", "muted", "五道结业题，全对直接到第十课。"));
     box.append(foot);
     // 选着的那一行滚进来
     requestAnimationFrame(() => ol.querySelector(".sel")?.scrollIntoView?.({ block: "nearest" }));

@@ -11,6 +11,7 @@ import { isV2, runBoss, type GoGrudge, type Run } from "../web/journey/run.js";
 import { addJourney, type BondData } from "./bond.js";
 import type { Access } from "./access.js";
 import { JourneyStore, handle, journeyView, kitOf, levelText, parseJourneyMsg, runFacts, type JourneyEntry, type JourneyMsg } from "./journey.js";
+import type { ToPage } from "./protocol.js";
 
 /** 主线的 games.nextLeg（§8）要哪一版：还没有，写 1.NEXT；有了改成那一版的号。 */
 export const NEXT_LEG_API = "1.NEXT";
@@ -26,7 +27,7 @@ export interface JourneyDeps {
   store: JourneyStore;
   /** 哪种棋（一种棋一个 host，一份存档）；没写是五子棋。 */
   game?: JourneyGame;
-  post(m: unknown): void;
+  post(m: ToPage): void;
   now(): number;
   seed(): number;
   /** 棋缘那一头（src/access.ts）：游历入口、关主、奇遇格、记仇按它开；调试模式也在这里。 */

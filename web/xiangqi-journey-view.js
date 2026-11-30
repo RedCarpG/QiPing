@@ -5,7 +5,7 @@
 // 键盘：地图、三选一左右挑、回车定、Esc 都不要；一关里方向键挪光标、回车选子 / 落子，U 悔一手、W 预警。不做闲置动画。
 
 import { brushable } from "./side.js";
-import { createJourneyUi, el, END_NAME, livesText, PLAY_TYPES } from "./journey/ui.js";
+import { createJourneyUi, el, END_NAME, livesText, PLAY_TYPES, runLineText } from "./journey/ui.js";
 import { GUARD_LOSS, guardSearch, guardVerdict, makeXqSearch, mimicMove, xqBossById, xqTrap } from "./journey/xq-her.js";
 import { RESIGN_MATE, XQ_NODES, XqLevelGame, leadText, replayXq, replayXqPuzzle, resignOk, xqPuzzleSolver, xqRecheck } from "./journey/xq-level.js";
 import { TYPE_NAME, nodeById } from "./journey/map.js";
@@ -622,7 +622,7 @@ export function createXiangqiJourney(ctx) {
 
   function runLine(r) {
     const ms = runMs(r) - (lv && r.phase === "level" ? (r.level?.ms ?? 0) : 0) + (r.phase === "level" ? levelMs() : 0);
-    return `过了 ${r.passed.filter((p) => PLAY_TYPES.has(p.type)).length} 关 · ${Math.round(ms / 60_000)} 分钟 · ${livesText(r)}`;
+    return runLineText(r, ms);
   }
 
   function modeLine() {

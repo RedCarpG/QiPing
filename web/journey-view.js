@@ -5,7 +5,7 @@
 // 键盘：地图、三选一左右挑、回车定、Esc 都不要；一关里方向键 + 回车下子，U 悔一手、D 双子、F 预判、T 投石、J 解局（题里）。不做闲置动画。
 
 import { brushable } from "./side.js";
-import { createJourneyUi, el, btn, livesText, PLAY_TYPES } from "./journey/ui.js";
+import { createJourneyUi, el, btn, livesText, PLAY_TYPES, runLineText } from "./journey/ui.js";
 import { createHand } from "./journey/hand.js";
 import { GRADES, REVEAL_STEPS, WAYS } from "./journey/cards.js";
 import { BOSSES, bossById, foresee, makeSearch, quickWin, trapMove } from "./journey/her.js";
@@ -741,7 +741,7 @@ export function createGomokuJourney(ctx) {
   /** 这一趟到现在：过了几关、用了多久、还有几次再来。 */
   function runLine(r) {
     const ms = runMs(r) - (lv && r.phase === "level" ? (r.level?.ms ?? 0) : 0) + (r.phase === "level" ? levelMs() : 0);
-    return `过了 ${r.passed.filter((p) => PLAY_TYPES.has(p.type)).length} 关 · ${Math.round(ms / 60_000)} 分钟 · ${livesText(r)}`;
+    return runLineText(r, ms);
   }
 
   /** 上沿第二行：一关里只写这一关的（还有几手、这手还剩几秒、下一块石头），别的时候写这一趟的。 */

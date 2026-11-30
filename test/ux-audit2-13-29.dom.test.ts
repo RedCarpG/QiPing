@@ -1,13 +1,10 @@
 // 侧边栏分页和关主登场（主页签只有「对局 · 棋缘 · 设置」，对局里一行「对话 · 复盘 · 棋录」；对话页她的神色；
 // 复盘页下着时这一局的势）、第 29 条（游历关主那一关：上沿朱色书法、盘中竖写「关主」、名字的朱印落到盘角）在真页面上走一遍。
 // 纯算的在 ux-audit2-13-29.test.ts。要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 import { openPage } from "./helpers.js";
 import * as J from "../src/journey.js";
 import { nodeById } from "../web/journey/map.js";
@@ -16,32 +13,7 @@ type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const window: any;
 declare const document: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: ((a: A) => T) | string, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown, arg?: unknown, o?: unknown): Promise<unknown>;
-  click(sel: string): Promise<void>;
-  focus(sel: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", seenNew: [] as string[] };
 const WIDE = { width: 1200, height: 780 };
 const NARROW = { width: 380, height: 640 };
@@ -57,16 +29,7 @@ let base = "";
 
 describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     browser = (await launchBrowser(pw!.chromium, { lit: false })).browser;
   }, 30_000);
   afterAll(async () => {
@@ -147,6 +110,29 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
       left: document.getElementById("left").textContent,
     }));
     expect(log).toMatchObject({ olds: true, feed: true, on: "棋录", rows: 2, left: "留最近 200 局" });
+    // 一局一行：棋种小字印、输赢一枚印（赢朱底、输墨框），按天分组；不再写她说几句、你问几句
+    const look = await page.evaluate(() => ({
+      text: document.getElementById("recs").textContent,
+      kinds: [...document.querySelectorAll("#recs .k")].map((e) => e.textContent),
+      seals: [...document.querySelectorAll("#recs .r.seal")].map((e) => `${e.textContent}:${e.classList.contains("win") ? "win" : "lose"}`),
+      days: [...document.querySelectorAll("#recs .rec-day")].map((e) => e.textContent),
+      more: document.getElementById("more").className,
+    }));
+    expect(look.text).not.toMatch(/她说|你问/);
+    expect(look.kinds).toEqual(["五", "五"]);
+    expect(look.seals).toEqual(["赢:win", "输:lose"]);
+    // 两局同一天：只一个小节头
+    expect(look.days).toHaveLength(1);
+    expect(look.more).toContain("chip");
+    // 空着：虚线印位 +「开一局」，点了打开新局笺
+    await deliver(page, [{ type: "records", offset: 0, total: 0, rows: [] }]);
+    await page.clock.runFor(50);
+    expect(await page.textContent("#recs .empty")).toContain("还没有记录");
+    await page.click("#recs .rec-new");
+    await page.clock.runFor(100);
+    expect(await page.evaluate(() => document.getElementById("card").dataset.page)).toBe("new");
+    await openPage(page, "old");
+    await page.clock.runFor(100);
     expect(await page.evaluate(() => window.__sent.some((m: Msg) => m.type === "records"))).toBe(true);
     // 回到对话（那三个字不在了，从右边那张笺回去）
     await openPage(page, "talk");

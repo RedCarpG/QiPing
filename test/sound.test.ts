@@ -346,7 +346,7 @@ describe("声音层（web/sound.js）", () => {
   });
 
   it("插件存偏好：sound 只认 true / false，volume 是 0–100 的整数（超出的夹住），以前存的小 · 中 · 大换成对应的数；没有就不写", async () => {
-    const { loadPrefs } = await import("../src/index.js");
+    const { loadPrefs } = await import("../src/prefs.js");
     const dir = tmpDir("bg-sound-");
     const file = join(dir, "prefs.json");
     writeFileSync(file, JSON.stringify({ sound: true, volume: "m" }));
