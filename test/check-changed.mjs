@@ -10,6 +10,7 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { baseRef, changes, pick, runDom } from "./dom-map/pick.mjs";
+import { LOCAL_ONLY } from "./dom-local.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -76,12 +77,18 @@ for (const n of notes) console.log(`  注：${n}`);
 if (files.length) {
   if (args.includes("--dom")) {
     if (runDom(files)) bad++;
-  } else if (files.length > MANY_DOM)
-    console.log(
-      `\n挑出 ${files.length} 个，跑一遍要好几分钟：本地不跑，合进 DEV、同步公开仓库后那边的 CI 跑全套（docs/testing.md「改完一次怎么验」）。` +
-        `\n非要本地跑：npm run check -- --dom`,
-    );
-  else console.log(`\n要跑（${files.length} 个，一两分钟以内）：npm run check -- --dom（或 node test/dom-map/pick.mjs --run）`);
+  } else {
+    const local = files.filter((f) => f.slice(5) in LOCAL_ONLY);
+    const ci = files.filter((f) => !(f.slice(5) in LOCAL_ONLY));
+    if (local.length)
+      console.log(`\nCI 不跑的（光影开着等，test/dom-local.mjs）要在本机跑，跑之前先说一声跑哪几个、大约多久：node node_modules/vitest/vitest.mjs run ${local.join(" ")}`);
+    if (ci.length > MANY_DOM)
+      console.log(
+        `\n另外 ${ci.length} 个跑一遍要好几分钟：本地不跑，合进 DEV、同步公开仓库后那边的 CI 跑（docs/testing.md「改完一次怎么验」）。` +
+          `\n非要本地跑：npm run check -- --dom`,
+      );
+    else if (ci.length) console.log(`\n要跑（${ci.length} 个，一两分钟以内）：npm run check -- --dom（或 node test/dom-map/pick.mjs --run）`);
+  }
 }
 
 console.log(bad ? `\n✗ 有 ${bad} 步没过` : "\n✓ 都过了");

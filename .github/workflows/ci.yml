@@ -52,6 +52,7 @@ jobs:
       - run: npm run standalone
 
   # Page tests (*.dom.test.ts, Playwright): on every push to main or STAGING, and on manual runs with "dom" ticked.
+  # All but the ones in test/dom-local.mjs (lighting on: software rendering here is too slow), which run on a dev machine before a release.
   # The whole suite, split into four shards that run side by side, one worker each (GitHub runners are slower than a dev
   # machine; the lighting and particle tests time out with two). Does not hold up the Pages deploy.
   dom:
@@ -85,7 +86,7 @@ jobs:
           npm init -y > /dev/null && npm install playwright@1.63.0
           npx playwright install --with-deps chromium
       - name: Page tests (shard ${{ matrix.shard }}/4)
-        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node node_modules/vitest/vitest.mjs run --shard=${{ matrix.shard }}/4 --maxWorkers=1 test/*.dom.test.ts
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node node_modules/vitest/vitest.mjs run --shard=${{ matrix.shard }}/4 --maxWorkers=1 $(node test/dom-local.mjs --others)
 
   # GitHub Pages has one site per repo. After the checks pass on main or STAGING, build both branches and deploy them together:
   # main at https://redcarpg.github.io/QiPing/, STAGING (the private repo's DEV) as a preview at .../QiPing/dev/ (separate offline cache and saves).
