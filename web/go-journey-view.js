@@ -54,6 +54,8 @@ export function createGoJourney(ctx) {
   let data = null;
   /** 正在下的一关：{ key, kind: "puzzle" | "game", node, spec, p?, pz?, g?, state: "check" | "ready" | "think" | "over" | "over-sent", ... }。 */
   let lv = null;
+  /** 一关下完、插件已经回了下一步（拿卡、重来、这一趟完了）：先存着，盘上留着这一关的终局，点「接着走」（或回车）再换过去。 */
+  let ahead = null;
   let say = null;
   let heard = null;
   let heardAt = 0;
@@ -91,6 +93,12 @@ export function createGoJourney(ctx) {
 
   function setData(v) {
     if (!v || typeof v !== "object") return;
+    if (holds(v)) {
+      ahead = v;
+      ctx.render();
+      return;
+    }
+    ahead = null;
     data = v;
     const r = run();
     ui.sync();
@@ -100,6 +108,23 @@ export function createGoJourney(ctx) {
       if (!lv || lv.key !== key) loadLevel(r, key);
     } else if (lv) dropLevel();
     ctx.render();
+  }
+
+  /** 这一关刚下完、盘上有终局可看，插件推来的已经不在这一关了：先不换。 */
+  function holds(v) {
+    if (!lv || lv.state !== "over-sent" || !(lv.g || lv.pz)) return false;
+    const r = v.active;
+    return !(r?.phase === "level" && `${r.seed}:${r.level.node}:${r.level.attempt}` === lv.key);
+  }
+
+  /** 看完这一关的终局：换到插件推来的下一步。 */
+  function goOn() {
+    if (!ahead) return false;
+    const v = ahead;
+    ahead = null;
+    dropLevel();
+    setData(v);
+    return true;
   }
 
   function start() {
@@ -212,6 +237,7 @@ export function createGoJourney(ctx) {
 
   function finish(result, why) {
     if (!lv || lv.state === "over-sent") return;
+    lv.result = result;
     const board = Array.from(lv.kind === "puzzle" ? lv.pz.run.cells : lv.g.cells);
     const log = lv.kind === "puzzle" ? lv.pz.log : lv.g.log;
     const moves = lv.kind === "puzzle" ? lv.pz.run.yours.length : lv.g.yourMoves;
@@ -546,6 +572,7 @@ export function createGoJourney(ctx) {
 
   function click(x, y) {
     cursor = null;
+    if (goOn()) return;
     if (dropOops()) return;
     if (ui.showLast && run()?.phase === "tea") {
       ui.showLast = false;
@@ -568,6 +595,12 @@ export function createGoJourney(ctx) {
     const k = e.key;
     const r = run();
     const onBoard = r?.phase === "level" && lv;
+    // 这一关的终局留着：回车、空格接着走
+    if (ahead) {
+      if (k !== "Enter" && k !== " ") return false;
+      e.preventDefault();
+      return goOn();
+    }
     if (ui.showLast && (k === "Escape" || k === "Enter" || k === " ")) {
       e.preventDefault();
       ui.showLast = false;
@@ -614,6 +647,7 @@ export function createGoJourney(ctx) {
     if (paused) return { text: "暂停了", win: false };
     if (!r) return { text: "游历 · 围棋", win: false };
     if (r.phase === "end") return { text: `游历 · ${END_NAME[r.end?.why] ?? "完了"}`, win: r.end?.why === "clear" };
+    if (ahead && lv) return { text: `游历 · ${levelName(lv.node)} · ${lv.result === "win" ? "过了" : "没过"}`, win: lv.result === "win" };
     if (r.phase === "level" && lv) {
       // 关主那一关：main.js 上沿写朱色书法「关主「捉弄」」，摆好时盘中竖着起大字「关主」、按一枚名字的朱印
       // （fresh：这一关刚开，不是关了再开接着下的）
@@ -636,6 +670,8 @@ export function createGoJourney(ctx) {
   function modeLine() {
     const r = run();
     if (!r) return "";
+    // 终局留着：这一关的「还有几手」已经没用了，干粮照插件推来的那一份写
+    if (ahead) return ahead.active ? livesText(ahead.active) : "";
     //不在关里时上沿只写干粮（过了几关、走了几分钟留在「本局」那张纸里）
     if (r.phase !== "level" || !lv || lv.state === "check") return livesText(r);
     const bits = [];
@@ -655,6 +691,12 @@ export function createGoJourney(ctx) {
   function renderActs(a1, a2, a3, setBtn) {
     const r = run();
     const off = (b) => setBtn(b, "", { on: false });
+    if (ahead) {
+      off(a1);
+      off(a2);
+      setBtn(a3, "接着走", { primary: true });
+      return;
+    }
     if (r?.phase === "level" && lv && (lv.state === "ready" || lv.state === "think")) {
       const has = (id) => activeCards(r).includes(id);
       if (lv.kind === "game") {
@@ -678,6 +720,7 @@ export function createGoJourney(ctx) {
   }
 
   function act(k) {
+    if (ahead) return (k === 3 && goOn(), null);
     if (lv?.kind === "game") {
       if (k === 1) pass();
       if (k === 2) useUndo();
@@ -780,7 +823,8 @@ export function createGoJourney(ctx) {
     }
     ui.renderHand(box, r);
     sayBox(box);
-    ui.renderFoot(box, r);
+    // 终局留着的时候插件那边已经不在这一关了：不摆「放弃这一关」
+    if (!ahead) ui.renderFoot(box, r);
     if (!(lv && r.phase === "level") && r.serious >= 1) box.append(el("p", "note", `险途 ${r.serious} 档`));
   }
 
@@ -788,6 +832,7 @@ export function createGoJourney(ctx) {
   function keys() {
     const r = run();
     if (!r || !lv || r.phase !== "level") return null;
+    if (ahead) return ["回车 接着走"];
     const has = (id) => activeCards(r).includes(id);
     return lv.kind === "puzzle" ? ["方向键 + 回车 下子", has("gPeek") && "V 透视"] : ["方向键 + 回车 下子", "P 停一手", has("undo") && "U 悔棋", has("gTwice") && "T 连下"];
   }
@@ -888,6 +933,10 @@ export function createGoJourney(ctx) {
     stop() {
       if (lv) report();
       dropLevel();
+      if (ahead) {
+        data = ahead;
+        ahead = null;
+      }
       view.stop();
       if (tickTimer) clearInterval(tickTimer);
       tickTimer = 0;
@@ -965,6 +1014,8 @@ export function createGoJourney(ctx) {
         mode: "journey",
         game: "go",
         phase: r?.phase ?? "home",
+        // 这一关的终局留着、插件推来的下一步还没换过去（点「接着走」才换）
+        held: ahead ? (ahead.active?.phase ?? "home") : null,
         ask: lv && r?.phase === "level" && lv.state === "ready" ? levelAsk(true) : null,
         level: lv
           ? {
