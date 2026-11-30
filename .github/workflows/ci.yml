@@ -52,7 +52,8 @@ jobs:
       - run: npm run standalone
 
   # Page tests (*.dom.test.ts, Playwright): on every push to main or STAGING, and on manual runs with "dom" ticked.
-  # The whole suite, split into three shards that run side by side. Does not hold up the Pages deploy.
+  # The whole suite, split into four shards that run side by side, one worker each (GitHub runners are slower than a dev
+  # machine; the lighting and particle tests time out with two). Does not hold up the Pages deploy.
   dom:
     if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dom) }}
     runs-on: ubuntu-latest
@@ -60,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     env:
       # Without a UTF-8 locale headless Chromium on Linux renames Chinese download file names to "download".
       LANG: C.UTF-8
@@ -77,13 +78,14 @@ jobs:
         run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
       - run: npm ci
       # Playwright is installed outside the repo and found through NODE_PATH, the same way as on a dev machine.
+      # Pinned to the version the suite is known to pass with (Chromium 158); bump it on purpose, not by accident.
       - name: Install Playwright and Chromium
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
-          npm init -y > /dev/null && npm install playwright
+          npm init -y > /dev/null && npm install playwright@1.63.0
           npx playwright install --with-deps chromium
-      - name: Page tests (shard ${{ matrix.shard }}/3)
-        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node node_modules/vitest/vitest.mjs run --shard=${{ matrix.shard }}/3 --maxWorkers=2 test/*.dom.test.ts
+      - name: Page tests (shard ${{ matrix.shard }}/4)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node node_modules/vitest/vitest.mjs run --shard=${{ matrix.shard }}/4 --maxWorkers=1 test/*.dom.test.ts
 
   # GitHub Pages has one site per repo. After the checks pass on main or STAGING, build both branches and deploy them together:
   # main at https://redcarpg.github.io/QiPing/, STAGING (the private repo's DEV) as a preview at .../QiPing/dev/ (separate offline cache and saves).
