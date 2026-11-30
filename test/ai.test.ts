@@ -176,7 +176,7 @@ describe("时间", () => {
   }
 
   // 用假的钟（每问一次走 1 毫秒）查「到预算就停、每段到切片长度就让」的逻辑，在哪台机器上、别的测试同时跑都一样；
-  // 真的耗时（本机全力一步 30 毫秒左右、最长的一段 16 毫秒，README）用 bench/slice-timing.mjs 量，不进测试。
+  // 真的耗时（本机全力一步 30 毫秒左右、最长的一段 16 毫秒，docs/features.md）用 bench/slice-timing.mjs 量，不进测试。
   it("全力一步不超过 300 毫秒（假的钟）：到预算就停，每段不超过切片长度 + 一次推进", { timeout: 30_000 }, () => {
     const g = midgame();
     expect(g.over).toBe(false);

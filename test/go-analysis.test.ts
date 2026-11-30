@@ -178,7 +178,7 @@ describe("搜索和一盘的分析", () => {
     expect(a.winrate).toBeLessThan(1);
   });
 
-  // 切片用假的钟（每问一次走 1 毫秒），在哪台机器上、别的测试同时跑都一样；真的每片多久（README）用 bench/slice-timing.mjs 量
+  // 切片用假的钟（每问一次走 1 毫秒），在哪台机器上、别的测试同时跑都一样；真的每片多久（docs/features.md）用 bench/slice-timing.mjs 量
   it("一盘从头到尾：每手一个分析、战术错和单独算的一样；切片（假的钟）每片不超过切片长度 + 几次读钟", { timeout: 30_000 }, () => {
     const rng = makeRng(7);
     const g = new Game({ size: 9 });

@@ -3,7 +3,7 @@
 //   node bench/go-bench.mjs match <路数> <局数> <甲> <乙>
 //     甲、乙：random（随机）、simple（简单规则）、easy / normal / hard（三档，模拟次数照小窗里实测的折算，见下面 SIMS）、
 //            或者一个数（每手固定模拟这么多次）。甲乙轮流执黑；输出每局结果和甲的胜局数、每手用时。
-// 这里一口气跑（不切片）；小窗里切片后一个核用 75%，每手的模拟次数照 Chromium 里实测的（README「围棋：自带引擎实测」）。
+// 这里一口气跑（不切片）；小窗里切片后一个核用 75%，每手的模拟次数照 Chromium 里实测的（docs/features.md「围棋：自带引擎实测」）。
 
 import { BLACK, Game, WHITE } from "../web/go-rules.js";
 import { DeadStones, Search, decide, makeRng, randomPlayer, simplePlayer } from "../web/go-engine.js";

@@ -6,7 +6,7 @@
 //     局部死活：启蒙那几种形（直三、弯三、直四、方四、丁四、刀把五、梅花五、角上曲四）各自的节点数和耗时，再加一题 12 个空点的大眼位。
 //   node bench/go-analysis-bench.mjs noise
 //     同一个局面换 10 个种子，胜率的标准差（「好棋」线 2 个百分点的来由）。
-// 这里一口气跑（Node 22）；页面里切片后约慢 1.3 倍（README「围棋：自带引擎实测」）。
+// 这里一口气跑（Node 22）；页面里切片后约慢 1.3 倍（docs/features.md「围棋：自带引擎实测」）。
 
 import { BLACK, Game, WHITE, coordName } from "../web/go-rules.js";
 import { Search, decide, makeRng } from "../web/go-engine.js";

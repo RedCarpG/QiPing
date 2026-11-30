@@ -67,7 +67,7 @@ async function sliced(review: DeepReview, clock: { t: number }, sliceMs = 12) {
 
 describe("局后深算：分片、停", () => {
   // 一片的长度是 DEEP.<棋>.sliceMs（五子棋 8、象棋 12；页面上一帧 16 ms 以内）。照 xiangqi-engine.test.ts 的测法用假的钟：
-  // 每片在钟上不超过切片 + 几次读钟（开头读一次定终点、换下一手时再读一次）；真的每片多久（README「局后深算」）不在单测里卡
+  // 每片在钟上不超过切片 + 几次读钟（开头读一次定终点、换下一手时再读一次）；真的每片多久（docs/features.md「局后深算」）不在单测里卡
   it("五子棋：一片 ≤ 切片 + 读钟，算完每一手都有结果", { timeout: 60_000 }, async () => {
     const moves = gomokuGame(24);
     const c = counter();

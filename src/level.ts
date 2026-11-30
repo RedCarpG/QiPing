@@ -2,7 +2,7 @@
 // 更新（久不下把握变小、卡尔曼式的质量那份、Glicko 单局的胜负那份、偏差 bias）、从对局记录补算、挑梯子上的一级、试探局。
 // 尺子是她自己的梯子（web/rungs.js，「认真」= 1500）；水平分 μ 的意思是「她用分是 μ 的那一级和你下，你的胜率 50%」。
 // 按种分开存（五子棋、象棋、围棋 9 / 13 / 19 路），五子棋、象棋、围棋 9 路会写（13、19 路没有梯子）。LevelStore 读写 level.json（照 bond.json）。
-// 常数都是 bench/adaptive-sim.mjs（§7.2 的重抽模拟）调过的，结果在 README「跟着你」。
+// 常数都是 bench/adaptive-sim.mjs（§7.2 的重抽模拟）调过的，结果在 docs/features.md「跟着你」。
 
 import { GO, GO_QUALITY, GOMOKU, GOMOKU_DEEP_QUALITY, GOMOKU_QUALITY, XIANGQI, XIANGQI_DEEP_QUALITY, XIANGQI_QUALITY, type Rung } from "../web/rungs.js";
 import { JsonFile } from "./json-file.js";
@@ -162,7 +162,7 @@ export interface ShiftConfig {
   agree?: number;
   /** 这几局之前的 μ 高于这个就不判（五子棋的分析只有「认真」那么深：认真往上几级的质量那份分不开，判出来的常常是反的）。 */
   muMax?: number;
-  /** by = llr / cusum：质量那份算不算进去（五子棋的质量那份在梯子两头是反的，见 README「水平突变」）。 */
+  /** by = llr / cusum：质量那份算不算进去（五子棋的质量那份在梯子两头是反的，见 docs/features.md「水平突变」）。 */
   useQuality?: boolean;
   games: number;
   avg: number;
@@ -178,11 +178,11 @@ export interface ShiftConfig {
 export const SHIFT_DESIGN: ShiftConfig = { by: "obs", games: 3, avg: 150, each: 100, eachCount: 2, maxSigma: 120, minGames: 8, cooldownDays: 14, sigmaAfter: 150 };
 
 /**
- * 五子棋（L3，bench/adaptive-sim.mjs 调的，README「水平突变」）：设计的初值每 100 局乱判约 18 次（一天 3 局、有冷却也有 4 次）：
+ * 五子棋（L3，bench/adaptive-sim.mjs 调的，docs/features.md「水平突变」）：设计的初值每 100 局乱判约 18 次（一天 3 局、有冷却也有 4 次）：
  * 一半以上的局没有质量那份（只剩胜负折的 ±400），几级的 p 整体偏低 60–160 分，梯子两头的 p 和水平对不上（G5 → G7 的 p 反而往下）。改成：
  * 只看有质量那份的局；和你自己之前 8 局（有质量那份的）的平均比；最近 2 局平均高（低）≥ 250、两局各 ≥ 100；
  * 这几局的胜负也要往这个方向（得分比预期多 0.3 以上）；μ 高过 1350（认真往下一级多）就不判（分析只有认真那么深，判出来的常常是反的）。
- * 局后深算以后（README「局后深算」）：只看深算过的局（needDeep）；「μ 高过 1350 不判」去掉了（深算看得出认真往上几级，
+ * 局后深算以后（docs/features.md「局后深算」）：只看深算过的局（needDeep）；「μ 高过 1350 不判」去掉了（深算看得出认真往上几级，
  * G5 → G7、G6 → G8 判得出来、判反 0）；深算的质量那份在 G2–G4 噪声更大，门槛只能收紧（2 局平均 ≥ 300、胜负多 0.5），
  * 每一级乱判 ≤ 1 次 / 100 局（G3 0.97 压线）。发现得没变快：≤ 3 局 2% / 2%（浅的 9% / 3%），≤ 10 局 13% / 12%（浅的 20% / 14%）。
  * 试过「深算更新水平分、突变照旧用浅的表现分」：≤ 3 局 3% / 2%、≤ 10 局 9% / 7%，不比这个好，没留。
@@ -192,7 +192,7 @@ const GOMOKU_SHIFT: ShiftConfig = { ...SHIFT_DESIGN, by: "self", needP: true, ne
 /**
  * 五子棋：σ_q × 2、bias 每局 50（封 ±300），胜负权重照设计 0.5。bench/adaptive-sim.mjs 试了 σ_q × 1–5、bias 8–50、
  * 权重 0.5 / 1：× 1 时把握说大了（|μ − E| ≤ 2σ 只有 70% 上下），× 3 以上质量那份几乎不起作用、偏差拉不回来；
- * 哪一组「估得准」（第 8 局）都只有 50–60%（五子棋的质量那份分不开 G1–G3、G5–G6，比认真强的看着像 G1–G3）。结果在 README「跟着你」。
+ * 哪一组「估得准」（第 8 局）都只有 50–60%（五子棋的质量那份分不开 G1–G3、G5–G6，比认真强的看着像 G1–G3）。结果在 docs/features.md「跟着你」。
  */
 export const GOMOKU_CONFIG: KindConfig = {
   ladder: GOMOKU,
@@ -214,15 +214,15 @@ export const GOMOKU_CONFIG: KindConfig = {
 /**
  * 象棋（L2 象棋）：剔掉开局库里的步和前 5 回合（你的前 5 步）、只有一步能走的；大错线 250、好棋线 20（§3.6）。
  * 质量那份分不开几级（L1：σ_q30 = 368，只分得出「X0–X1 | X2 | X3–X6 | X7 | X8+」）；常数是 bench/adaptive-sim.mjs xiangqi 调的，
- * 结果在 README「棋逢对手：象棋」。15 级间隔不匀（44–185 分），一局挪多少按分差（stepPoints）。
+ * 结果在 docs/features.md「棋逢对手：象棋」。15 级间隔不匀（44–185 分），一局挪多少按分差（stepPoints）。
  */
-/** 象棋试探局检查点的 σ 门槛、冷启动 μ（bench/adaptive-sim.mjs xiangqi 调的，README「棋逢对手：象棋」）。 */
+/** 象棋试探局检查点的 σ 门槛、冷启动 μ（bench/adaptive-sim.mjs xiangqi 调的，docs/features.md「棋逢对手：象棋」）。 */
 const PROBE_XQ_SIGMA = 320;
 /**
- * 象棋的突变门槛（L3，bench/adaptive-sim.mjs xiangqi，README「水平突变」）：设计的门槛每 100 局乱判约 18 次、判反最多六成；
+ * 象棋的突变门槛（L3，bench/adaptive-sim.mjs xiangqi，docs/features.md「水平突变」）：设计的门槛每 100 局乱判约 18 次、判反最多六成；
  * 质量那份噪声是五子棋的两倍多（σ_q30 约 370），所以比五子棋严：只看有质量那份的局、和自己之前 8 局比，最近 3 局平均高（低）≥ 500、
  * 至少 2 局各 ≥ 200，胜负得分比预期多 0.9 以上。合起来约 0.4 次 / 100 局（一天 3 局有冷却），X8、X9 约 1.2–1.4 次。
- * 局后深算以后只看深算过的局（needDeep），门槛没改：深算的质量那份和浅的差不多，放松了乱判就过线（README「局后深算」）。
+ * 局后深算以后只看深算过的局（needDeep），门槛没改：深算的质量那份和浅的差不多，放松了乱判就过线（docs/features.md「局后深算」）。
  * 象棋暂时关掉局后深算（几乎没收益、每局多占 1.5–2.5 分钟 CPU），突变照旧用浅的。
  */
 const XQ_SHIFT: ShiftConfig = { ...SHIFT_DESIGN, by: "self", needP: true, base: 8, games: 3, avg: 500, each: 200, eachCount: 2, agree: 0.9 };
@@ -256,8 +256,8 @@ const levelIds = (ladder: Rung[]) => {
  * 围棋 9 路（L1 / L2 围棋）：观测是 go-analysis.js 的 observation(ply)——损失（胜率差的百分点）、战术错（tac，算大错）、
  * 停一手（only）；剔掉你的前 2 手（9 路前 4 手）、局势分 ≥ 90 的（胜率饱和）。大错线 20、好棋线 3（G2a 的分档）。
  * 质量那份噪声大（MCTS 的胜率同一局面换种子差约 2 个百分点、损失是两次相减），分析只有 3000 次模拟（和手下留情差不多深）。
- * 常数是 bench/adaptive-sim.mjs go 调的（README「棋逢对手：围棋」）：σ_q × 1.5、冷启动 μ 1000、检查点把握 ≤ 300、一局挪多少按分差 120。
- * 13、19 路没有梯子（按「认真」下）。没有 deep：局后深算评估了没接（README「局后深算：围棋值不值」）。
+ * 常数是 bench/adaptive-sim.mjs go 调的（docs/features.md「棋逢对手：围棋」）：σ_q × 1.5、冷启动 μ 1000、检查点把握 ≤ 300、一局挪多少按分差 120。
+ * 13、19 路没有梯子（按「认真」下）。没有 deep：局后深算评估了没接（docs/features.md「局后深算：围棋值不值」）。
  * 突变（GO9_SHIFT）：最近 3 局平均 ≥ 550、2 局各 ≥ 250、胜负多 0.9；450 / 200 时有三级乱判过 1 次 / 100 局。
  */
 export const GO9_SHIFT: ShiftConfig = { ...SHIFT_DESIGN, by: "self", needP: true, base: 8, games: 3, avg: 550, each: 250, eachCount: 2, agree: 0.9 };

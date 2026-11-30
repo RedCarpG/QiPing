@@ -97,7 +97,7 @@ describe("自带引擎", () => {
     const g = gameFrom([".........", ".........", "...xxxx..", "..xoooox.", "..xx.xx..", ".........", ".........", ".........", "........."], { turn: BLACK });
     expect(coordName(search(g, 1500).cell, 9)).toBe("E5");
   });
-  // 切片用假的钟（每问一次走 1 毫秒）查逻辑，在哪台机器上、别的测试同时跑都一样；真的每段多久（README：12–14 ms）用 bench/slice-timing.mjs 量
+  // 切片用假的钟（每问一次走 1 毫秒）查逻辑，在哪台机器上、别的测试同时跑都一样；真的每段多久（docs/features.md：12–14 ms）用 bench/slice-timing.mjs 量
   it("切片（假的钟，19 路）：每段算到切片长度就让，不超过切片长度 + 两次读钟；次数到了就停", () => {
     const g = new Game({ size: 19 });
     let t = 0;

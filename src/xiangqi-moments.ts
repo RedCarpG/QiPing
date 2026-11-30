@@ -1,6 +1,6 @@
 // 象棋的关键时刻和轻重（docs/xiangqi.md §3.1）：插件每一步（双方都算）按自己重算的分析（web/xiangqi-analysis.js 的 buildPly）判一次，
 // 满足一条就「值得说」，同一步只挑优先级最高的。叫不叫模型由主线按轻重、间隔、软上限定；这里只管写对 weight。
-// 普通的将军不在这里（X1 的「将！」台词，xiangqi.ts）。阈值都在 XQ_MOMENT 一张表里（自对弈校准，结果在 README）。纯函数。
+// 普通的将军不在这里（X1 的「将！」台词，xiangqi.ts）。阈值都在 XQ_MOMENT 一张表里（自对弈校准，结果在 docs/features.md）。纯函数。
 
 import type { XqPly } from "../web/xiangqi-analysis.js";
 
@@ -16,7 +16,7 @@ export const XQ_MOMENT = {
   winning: -80,
   /** 好棋：损失 ≤ 这么多分、是最好的一手…… */
   goodLoss: 20,
-  /** ……而且局势分涨了这么多（或者解了杀、抽将、捉双）。设计 20，自对弈校准成 15（README）。 */
+  /** ……而且局势分涨了这么多（或者解了杀、抽将、捉双）。设计 20，自对弈校准成 15（docs/features.md）。 */
   goodGain: 15,
   /** 一个来回局势分变了这么多：局面突变。设计 30，自对弈里每局才 0.5 次，校准成 20（每局约 1.6 次）。 */
   swing: 20,

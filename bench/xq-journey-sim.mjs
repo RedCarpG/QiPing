@@ -1,6 +1,6 @@
 // 象棋游历的平衡模拟（docs/board-games/journey-design.md §4.8，R3）：和页面同一份规则、地图、状态机、她的引擎（web/journey/*、xq-*），
 // 「模拟的你」也是她的引擎（梯子上的一级）+ 按概率 p 乱走一步（模拟大错）；杀题按每一步「看出来」的概率走对或走错。
-// 跑完印 Markdown 表（写进 README「象棋游历的模拟」）：每种模拟的你一趟打通多少、每种格、每个关主的通过率、一趟多长；
+// 跑完印 Markdown 表（写进 docs/features.md「象棋游历的模拟」）：每种模拟的你一趟打通多少、每种格、每个关主的通过率、一趟多长；
 // 每张卡带着和不带的通过率差。钟是假的（问一次走 STEP，预算按次数算，和机器快慢无关），同一个种子跑出同样的数。不进打包。
 //
 //   node bench/xq-journey-sim.mjs [--runs 100] [--serious 0] [--players novice,amateur,strong] [--lift 40] [--bosses 40] [--seed 1] [--cards id,id]

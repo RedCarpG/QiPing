@@ -1,6 +1,6 @@
 // 游历的平衡模拟（docs/board-games/journey-design.md §4.8，R2 五子棋）：和页面同一份规则、地图、状态机、她的引擎（web/journey/*），
 // 「模拟的你」也是她的引擎（梯子上的一级）+ 按概率 p 从前 k 个候选里乱挑一手（模拟大错）；题按每一手「看出来」的概率下对或下错。
-// 跑完印一张 Markdown 表（写进 README「游历的模拟」）。钟是假的（节点数定预算），同一个种子跑出同样的数。不进打包。
+// 跑完印一张 Markdown 表（写进 docs/features.md「游历的模拟」）。钟是假的（节点数定预算），同一个种子跑出同样的数。不进打包。
 //
 //   node bench/journey-sim.mjs [--runs 300] [--serious 0] [--players novice,amateur,strong] [--lift 120] [--seed 1] [--wager 0]
 //   分四份并行：--seed 1 --runs 75 --dump a.json、--seed 76 --runs 75 --dump b.json……，再 --merge a.json,b.json,… --lift 0 合起来印表。
@@ -16,7 +16,7 @@
 //
 // 一趟多长：每关的手数 × 你的用时（新手 22 秒一手、业余 18 秒、强 14 秒；题里多想一半）+ 她每手 1 秒 + 茶歇、棋摊各 20 秒。
 // 你一手的用时照 plugin.json 写的「五子棋一局 5–10 分钟」（一局你下 15–20 手）折出来的；对局记录里的实际用时云上拿不到，
-// 以后用棋风笔记里的实际用时换（README 里写着）。
+// 以后用棋风笔记里的实际用时换（docs/features.md 里写着）。
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";

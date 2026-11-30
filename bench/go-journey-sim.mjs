@@ -1,6 +1,6 @@
 // 围棋游历的平衡模拟（docs/board-games/journey-design.md §4.8，R4）：和页面同一份规则、地图、状态机、她的引擎（web/journey/*、go-*），
 // 「模拟的你」也是她的引擎（梯子上的一级）+ 按概率乱下一手（模拟大错）；死活题按每一手「看出来」的概率下对或下错。
-// 跑完印 Markdown 表（写进 README「围棋游历的模拟」）：每种模拟的你一趟打通多少、每种格、每个关主的通过率、一趟多长；
+// 跑完印 Markdown 表（写进 docs/features.md「围棋游历的模拟」）：每种模拟的你一趟打通多少、每种格、每个关主的通过率、一趟多长；
 // 每张卡带着和不带的通过率差。模拟次数固定（不看钟），同一个种子跑出同样的数。不进打包。
 //
 //   node bench/go-journey-sim.mjs [--runs 60] [--serious 0] [--players novice,amateur,strong] [--lift 30] [--bosses 30] [--seed 1] [--scale 1] [--part runs,bosses,cards]
