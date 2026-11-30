@@ -40,7 +40,11 @@ type Tx = { objectStore(n: string): ObjStore; oncomplete: (() => void) | null; o
 type Db = { transaction(n: string, mode: "readonly" | "readwrite"): Tx; objectStoreNames: { contains(n: string): boolean }; createObjectStore(n: string): unknown; close(): void };
 type Idb = { open(name: string, version: number): Req<Db> & { onupgradeneeded: (() => void) | null; onblocked: (() => void) | null } };
 
-export const IDB_NAME = "qiping-standalone";
+/** 打网页版时 standalone/build.mjs 换成 "main" 或 "dev"；测试、别的地方没有它，当正式版。 */
+declare const QIPING_CHANNEL: string | undefined;
+/** 存档的库名：预览版（和正式版在同一个站上）另用一个，两版的存档互不碰。 */
+export const idbNameFor = (channel: string | undefined) => (channel === "dev" ? "qiping-standalone-dev" : "qiping-standalone");
+export const IDB_NAME = idbNameFor(typeof QIPING_CHANNEL === "string" ? QIPING_CHANNEL : undefined);
 const STORE = "files";
 
 /** 网页版：IndexedDB 里一个库（qiping-standalone）、一张表（files），键是路径。 */
@@ -153,7 +157,8 @@ export interface Journal {
 }
 
 type Ls = { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
-export const JOURNAL_KEY = "qiping-standalone-journal";
+/** 日记在 localStorage 里的键：和库名一样，预览版另用一个（同一个站上 localStorage 也是共用的）。 */
+export const JOURNAL_KEY = `${IDB_NAME}-journal`;
 
 /** localStorage 里的一条（只记文字的文件；棋枰的存档都是 JSON）。写不进去（满了、没有 localStorage）就算了。 */
 export function localJournal(key = JOURNAL_KEY, ls: Ls | undefined = (globalThis as { localStorage?: Ls }).localStorage): Journal {

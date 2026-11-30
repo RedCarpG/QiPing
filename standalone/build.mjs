@@ -11,7 +11,8 @@ import { cpSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { addPwa } from "./pwa.mjs";
+import { execFileSync } from "node:child_process";
+import { addPwa, channelOf } from "./pwa.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "standalone-dist");
@@ -27,6 +28,16 @@ const shimNode = {
   },
 };
 
+// QIPING_CHANNEL=dev：打预览版（docs/standalone.md §23）：存档另一个库、离线缓存另一套、页面上写 DEV 和提交号（QIPING_REV，没给就取 git 的）
+const channel = channelOf(process.env.QIPING_CHANNEL);
+const rev = (() => {
+  if (process.env.QIPING_REV) return process.env.QIPING_REV;
+  try {
+    return execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+})();
 const t0 = Date.now();
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
@@ -49,15 +60,16 @@ const r = await build({
   format: "esm",
   plugins: [shimNode],
   // src/ 里读 process.pid（临时文件名）、process.platform（找 Pikafish）、process.env
-  define: { "process.pid": "1", "process.platform": '"browser"', "process.env": "{}" },
+  // QIPING_CHANNEL：standalone/persist.ts 按它挑存档的库名
+  define: { "process.pid": "1", "process.platform": '"browser"', "process.env": "{}", QIPING_CHANNEL: JSON.stringify(channel) },
   metafile: true,
 });
 // PWA 最后加：离线缓存要的是打完的整套文件
-const pwa = addPwa(out, JSON.parse(readFileSync(join(root, "plugin.json"), "utf8")).version);
+const pwa = addPwa(out, JSON.parse(readFileSync(join(root, "plugin.json"), "utf8")).version, { channel, rev });
 writeFileSync(join(out, "_", "README.txt"), "棋枰单独运行版（npm run standalone 打的）。window.js 是页面上的 window.cirra，backend.js 是插件后台。见 docs/standalone.md §12。\n");
 
 const kb = (f) => `${Math.round(statSync(f).size / 1024)} KB`;
 const left = Object.keys(r.metafile.inputs).filter((f) => /^node:/.test(f));
 if (left.length) throw new Error(`包里还有 Node 的模块：${left.join("、")}`);
-console.log(`standalone-dist/ 好了（${Date.now() - t0} ms）：_/backend.js ${kb(join(out, "_", "backend.js"))}，_/window.js ${kb(join(out, "_", "window.js"))}；离线缓存 ${pwa.files} 个文件（${pwa.cache}）`);
+console.log(`standalone-dist/ 好了${channel === "dev" ? "（预览版）" : ""}（${Date.now() - t0} ms）：_/backend.js ${kb(join(out, "_", "backend.js"))}，_/window.js ${kb(join(out, "_", "window.js"))}；离线缓存 ${pwa.files} 个文件（${pwa.cache}）`);
 console.log(`起来看：node ${relative(process.cwd(), join(root, "standalone", "serve.mjs"))}`);

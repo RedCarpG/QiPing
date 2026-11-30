@@ -53,6 +53,10 @@
       <symbol id="wi-min" viewBox="0 0 24 24"><path d="M6 12.2c4-.3 8-.3 12 0" /></symbol>
       <symbol id="wi-max" viewBox="0 0 24 24"><path d="M6.1 6.2c3.9-.3 7.9-.3 11.8 0 .2 3.9.2 7.8 0 11.6-3.9.3-7.9.3-11.8 0-.2-3.8-.2-7.7 0-11.6z" /></symbol>
       <symbol id="wi-restore" viewBox="0 0 24 24"><path d="M9.2 6.1c3-.2 5.9-.2 8.8 0 .2 2.9.2 5.9 0 8.8" /><path d="M6.1 9.2c3-.2 6-.2 8.8 0 .2 2.9.2 5.9 0 8.7-2.9.2-5.9.2-8.8 0-.2-2.8-.2-5.8 0-8.7z" /></symbol>
+      <!-- 音量按钮（关掉、收起左边）：同一个方框里一只喇叭；静音是喇叭旁一个叉，轻一道声纹，响两道 -->
+      <symbol id="wi-vol-off" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.6 10.1c1.2 1.2 2.3 2.5 3.4 3.8M18 10.1c-1.2 1.2-2.3 2.5-3.4 3.8" /></symbol>
+      <symbol id="wi-vol-low" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /></symbol>
+      <symbol id="wi-vol-high" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /><path d="M16.6 7.8c2 2.6 2 5.8 0 8.4" /></symbol>
       <symbol id="wi-close" viewBox="0 0 24 24"><path d="M6.4 6.3c4 3.7 7.7 7.5 11.2 11.4" /><path d="M17.7 6.3c-4.1 3.7-7.8 7.5-11.3 11.4" /></symbol>
     </svg>
     <!-- 布局（docs/minigames-ai.md §3.0 方案 A）：左边棋盘一栏（上沿最左边三个棋签，docs/board-games-ui.md 方案乙），右边 27.2rem 宽（默认 329、272）的侧边栏（对局 · 复盘 · 设置）；
@@ -91,9 +95,36 @@
                这一局的按钮（悔棋 · 认输 · 新局、复盘的上一手 · 下一手、启蒙残局游历的那几个）写成纸签放在棋盘边的桌面上（#slips），
                她的提议（换一档、换成对弈、让子）在侧边栏她的话底下（#soffer）、窄窗口在第二行（#noffer） -->
           <span class="acts">
-            <button id="nmin" class="icon wbtn" type="button" title="收起（窗口收到任务栏，这一局停着等你回来）" aria-label="收起窗口" hidden><svg class="wi" aria-hidden="true"><use href="#wi-min" /></svg></button
+            <!-- 音量：点开一块小板（音量滑块、静音、窗外、曲）；点板外面、Esc 收起。宽窄窗口、网页版都在 -->
+            <button id="vol-btn" class="icon vbtn" type="button" aria-label="音量" aria-haspopup="dialog" aria-expanded="false" aria-controls="vol-panel" title="音量"><svg class="wi" aria-hidden="true"><use href="#wi-vol-off" /></svg></button
+            ><button id="nmin" class="icon wbtn" type="button" title="收起（窗口收到任务栏，这一局停着等你回来）" aria-label="收起窗口" hidden><svg class="wi" aria-hidden="true"><use href="#wi-min" /></svg></button
             ><button id="nmax" class="icon wbtn" type="button" title="放大（铺满屏幕；双击上沿也行）" aria-label="放大窗口" hidden><svg class="wi" aria-hidden="true"><use href="#wi-max" /></svg></button
             ><button id="nclose" class="icon wbtn" type="button" title="关掉" aria-label="关掉"><svg class="wi" aria-hidden="true"><use href="#wi-close" /></svg></button>
+            <div id="vol-panel" class="vol-panel" role="dialog" aria-label="声音" data-no-drag hidden>
+              <div class="vol-slide">
+                <label class="lbl" for="vol-range">音量</label>
+                <input id="vol-range" data-vol type="range" min="0" max="100" step="1" value="73" />
+                <output class="vol-num" for="vol-range">73</output>
+              </div>
+              <div class="vol-row">
+                <span class="lbl" id="lbl-vmute">静音</span>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-vmute">
+                  <button data-mute="on" role="radio">开</button><button data-mute="off" role="radio">关</button>
+                </div>
+              </div>
+              <div class="vol-row">
+                <span class="lbl" id="lbl-vambient">窗外</span>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-vambient">
+                  <button data-ambient="on" role="radio">开</button><button data-ambient="off" role="radio">关</button>
+                </div>
+              </div>
+              <div class="vol-row">
+                <span class="lbl" id="lbl-vmusic">曲</span>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-vmusic">
+                  <button data-music="on" role="radio">开</button><button data-music="off" role="radio">关</button>
+                </div>
+              </div>
+            </div>
           </span>
         </header>
         <!-- 窄窗口第二行：状态 + 她的提议（换一档、换成对弈、让子；窄窗口放这里，上沿放不下，会把「新局」「×」挤出窗口） -->
@@ -446,9 +477,11 @@
             </div>
             <div class="note fold-note">落子、吃子、将军、终局时响一声，木、石、锣鼓的声音。默认关；窗口藏起来、Cirra 全屏时不响。动效关了也照响。</div>
             <div id="volume-row" hidden>
-              <div class="lbl" id="lbl-volume">音量</div>
-              <div class="seg" role="radiogroup" aria-labelledby="lbl-volume">
-                <button data-volume="s" role="radio">小</button><button data-volume="m" role="radio">中</button><button data-volume="l" role="radio">大</button>
+              <label class="lbl" id="lbl-volume" for="volume-range">音量</label>
+              <!-- 和右上音量板里那一条是同一个（main.js 的 [data-vol]） -->
+              <div class="vol-slide">
+                <input id="volume-range" data-vol type="range" min="0" max="100" step="1" value="73" />
+                <output class="vol-num" for="volume-range">73</output>
               </div>
             </div>
             <!-- 窗外（环境声，web/ambient.js）：声音开着才出现，默认开 -->
@@ -458,6 +491,13 @@
                 <button data-ambient="on" role="radio">开</button><button data-ambient="off" role="radio">关</button>
               </div>
               <div class="note fold-note">雨声、虫声、更鼓，跟着天气和时辰。比落子声轻得多；窗口藏起来、Cirra 全屏时不响。</div>
+            </div>
+            <div id="music-row" hidden>
+              <div class="lbl" id="lbl-music">曲</div>
+              <div class="seg" role="radiogroup" aria-labelledby="lbl-music">
+                <button data-music="on" role="radio">开</button><button data-music="off" role="radio">关</button>
+              </div>
+              <div class="note fold-note">古筝、琴箫、竹笛的曲子，跟着时辰和棋种换。打开菜单时放轻；窗口藏起来、Cirra 全屏时不响。</div>
             </div>
           </div>
           <!-- 只给这种棋的（标题是「行棋」，下面第一行写是哪种棋的规矩，main.js 按现在的棋种写） -->

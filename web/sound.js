@@ -8,12 +8,22 @@
 //   - stop()：窗口藏起来（visibilitychange）、宿主 onPause（全屏、打游戏）、页面关掉（pagehide）、关了声音：正在响的也停掉。
 //     pause(true) 以后一直不出声，直到 pause(false)。
 //   - 每一声自己一条 bus（GainNode）接到总出口（音量 → 限幅，sound-synth.js 的 master）；停掉 = 这条 bus 10 毫秒淡到 0 再断开。
+//   - 音量 0–100（web/volume.js 的 gainOf 按分贝换成增益）；拖滑块时增益 30 毫秒跟过去，不会一格一格地咔哒。
+//     音量 0 当作关着：和声音关了一样不出声、「窗外」和曲停掉（AudioContext 建了的留着）。
 //   - 「窗外」环境声（web/ambient.js）借这里的 AudioContext 和总出口：graph() 在能出声时回 { ctx, input }，不能出声回 null；
 //     onChange(f)：开关、音量、暂停、藏起来 / 回来、第一次手势以后叫 f（环境声自己看要不要起、要不要停）。
+//   - 「底」（graph().bed）：「窗外」和背景音乐「曲」（web/music.js）接在这里，不直接接总出口。duck(true)（打开菜单时）把底
+//     DUCK.time 秒内压低 DUCK.db、接一个低通（DUCK.hz），听起来像隔了一层；duck(false) DUCK.back 秒回来。落子这些声不经过它。
+//   - 短句（cue 时带 sting: true，终局大字、升品那一声）：排上以后告诉 onSting 的那几个它什么时候响、什么时候响完
+//     （毫秒，从现在算），曲（web/music.js 的 hold）照这个让一让。
 
-import { VOICES, VOLUMES, leadOf, master } from "./sound-synth.js";
+import { VOICES, leadOf, master } from "./sound-synth.js";
+import { VOLUME_DEFAULT, cleanVolume, gainOf } from "./volume.js";
 
 /** @typedef {ReturnType<typeof createSound>} Sound */
+
+/** 打开菜单时「底」压多少、低通到多少、多快压下去、多快回来。 */
+export const DUCK = Object.freeze({ db: -8, hz: 1200, open: 20000, time: 0.4, back: 0.6 });
 
 /** @type {Sound | null} */
 let current = null;
@@ -32,9 +42,6 @@ export function cue(kind, o = {}) {
   return current ? current.cue(kind, o) : false;
 }
 
-const VOLUME_KEYS = /** @type {const} */ (["s", "m", "l"]);
-/** @param {unknown} v */
-export const isVolume = (v) => v === "s" || v === "m" || v === "l";
 
 /**
  * @param {{ make?: () => any, doc?: any, win?: any, setTimeout?: (f: () => void, ms: number) => unknown }} [o]
@@ -49,13 +56,18 @@ export function createSound(o = {}) {
   const doc = o.doc ?? (typeof document !== "undefined" ? document : null);
   const win = o.win ?? (typeof window !== "undefined" ? window : null);
   const later = o.setTimeout ?? ((f, ms) => setTimeout(f, ms));
+  /** 偏好里声音开着吗；on 是真能出声（开着而且音量不是 0）。 */
+  let want = false;
   let on = false;
-  /** @type {"s" | "m" | "l"} */
-  let volume = "s";
+  let volume = VOLUME_DEFAULT;
   /** @type {any} */
   let ctx = null;
   /** @type {{ input: any, gain: any } | null} */
   let out = null;
+  /** 「底」：压低用的 gain → 低通 → 总出口。 */
+  /** @type {{ gain: any, lp: any } | null} */
+  let bed = null;
+  let ducked = false;
   let gestured = false;
   let paused = false;
   /** 排上的每一声：bus、什么时候开始响（含来势）、什么时候响完（ctx 的秒）。 */
@@ -68,6 +80,8 @@ export function createSound(o = {}) {
   let dropped = 0;
   /** @type {Set<() => void>} */
   const watchers = new Set();
+  /** @type {Set<(w: { from: number, to: number }) => void>} */
+  const stingers = new Set();
   const changed = () => {
     for (const f of watchers) {
       try {
@@ -87,9 +101,45 @@ export function createSound(o = {}) {
       ctx = null;
     }
     if (!ctx) return null;
-    out = master(ctx, VOLUMES[volume]);
+    out = master(ctx, gainOf(volume));
+    bed = makeBed(ctx, out.input);
+    applyDuck(0);
     return ctx;
   }
+  /** 「底」那一条：gain → 低通（没有 BiquadFilter 的环境直接接）→ 总出口。 */
+  function makeBed(c, to) {
+    const gain = c.createGain();
+    gain.gain.value = 1;
+    let lp = null;
+    if (typeof c.createBiquadFilter === "function") {
+      lp = c.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = DUCK.open;
+      gain.connect(lp);
+      lp.connect(to);
+    } else gain.connect(to);
+    return { gain, lp };
+  }
+  /** 把底挪到压着 / 没压着（secs 秒）。 */
+  function applyDuck(secs) {
+    if (!bed || !ctx) return;
+    const t = ctx.currentTime;
+    const g = ducked ? Math.pow(10, DUCK.db / 20) : 1;
+    const f = ducked ? DUCK.hz : DUCK.open;
+    try {
+      bed.gain.gain.cancelScheduledValues(t);
+      bed.gain.gain.setValueAtTime(bed.gain.gain.value, t);
+      bed.gain.gain.linearRampToValueAtTime(g, t + secs);
+      if (bed.lp) {
+        bed.lp.frequency.cancelScheduledValues(t);
+        bed.lp.frequency.setValueAtTime(bed.lp.frequency.value, t);
+        bed.lp.frequency.exponentialRampToValueAtTime(f, t + Math.max(secs, 0.001));
+      }
+    } catch {
+      /* 假的 ctx 可能没有这些 */
+    }
+  }
+
   function wake() {
     if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {
       try {
@@ -156,7 +206,18 @@ export function createSound(o = {}) {
       bus.disconnect();
       return false;
     }
-    live.push({ bus, at: noLead ? t : t - lead, end: end + 0.6 });
+    const at = noLead ? t : t - lead;
+    live.push({ bus, at, end: end + 0.6 });
+    if (o.sting) {
+      const w = { from: Math.max(0, (at - now) * 1000), to: Math.max(0, (end - now) * 1000) };
+      for (const f of stingers) {
+        try {
+          f(w);
+        } catch {
+          /* 听的那一边出错不能连累声音层 */
+        }
+      }
+    }
     cued++;
     log.push([kind, Math.round(delay * 1000), !noLead && lead > 0]);
     if (log.length > 60) log = log.slice(-60);
@@ -186,11 +247,20 @@ export function createSound(o = {}) {
     live = [];
   }
 
-  /** 偏好（sound 开关、volume 小中大）。开着时（又有过手势）当场建 AudioContext；关了全停。 */
-  function setPrefs({ sound = on, volume: vol = volume } = {}) {
-    on = sound === true;
-    if (isVolume(vol)) volume = /** @type {"s" | "m" | "l"} */ (vol);
-    if (out && ctx) out.gain.gain.setValueAtTime(VOLUMES[volume], ctx.currentTime);
+  /** 偏好（sound 开关、volume 0–100；旧的 "s" / "m" / "l" 也认）。能出声时（又有过手势）当场建 AudioContext；关了、音量 0 全停。 */
+  function setPrefs({ sound = want, volume: vol = volume } = {}) {
+    want = sound === true;
+    const v = cleanVolume(vol);
+    if (v !== null) volume = v;
+    on = want && volume > 0;
+    if (out && ctx) {
+      try {
+        out.gain.gain.cancelScheduledValues(ctx.currentTime);
+        out.gain.gain.setTargetAtTime(gainOf(volume), ctx.currentTime, 0.03);
+      } catch {
+        out.gain.gain.setValueAtTime(gainOf(volume), ctx.currentTime);
+      }
+    }
     if (!on) {
       stop();
       changed();
@@ -237,19 +307,31 @@ export function createSound(o = {}) {
     stop,
     pause,
     setPrefs,
-    /** 现在能出声吗：能就回 { ctx, input（总出口的入口：音量 → 限幅） }，不能（关着、没手势过、藏着、暂停着）回 null。 */
+    /** 现在能出声吗：能就回 { ctx, input（总出口的入口：音量 → 限幅）, bed（「底」：会被 duck 压低的那一条） }，不能（关着、没手势过、藏着、暂停着）回 null。 */
     graph() {
       if (quiet() || !ensure()) return null;
       wake();
-      return { ctx, input: out.input };
+      return { ctx, input: out.input, bed: bed?.gain ?? out.input };
+    },
+    /** 打开菜单（true）/ 回到棋盘（false）：「窗外」和背景音乐一起压低、压沉 / 回来。一样的就不动。 */
+    duck(on) {
+      const v = !!on;
+      if (v === ducked) return;
+      ducked = v;
+      applyDuck(v ? DUCK.time : DUCK.back);
     },
     /** 能不能出声可能变了的时候叫 f（开关、音量、暂停、藏起来 / 回来、第一次手势）。回一个取消的函数。 */
     onChange(f) {
       watchers.add(f);
       return () => watchers.delete(f);
     },
-    /** 测试看：开没开、哪一档、建没建 AudioContext、正在排着几声、一共排过几声。 */
-    state: () => ({ on, volume, ctx: !!ctx, live: live.length, cued, dropped, log: log.slice(), paused, gestured }),
+    /** 排上一声短句（cue 带 sting: true）时叫 f({ from, to })：从现在起多少毫秒开始响、多少毫秒响完。回一个取消的函数。 */
+    onSting(f) {
+      stingers.add(f);
+      return () => stingers.delete(f);
+    },
+    /** 测试看：能不能出声、音量（0–100）、建没建 AudioContext、正在排着几声、一共排过几声。 */
+    state: () => ({ on, volume, ctx: !!ctx, live: live.length, cued, dropped, log: log.slice(), paused, gestured, ducked }),
     dispose() {
       stop();
       doc?.removeEventListener?.("pointerdown", gesture, true);
@@ -260,4 +342,3 @@ export function createSound(o = {}) {
   };
 }
 
-export { VOLUME_KEYS };

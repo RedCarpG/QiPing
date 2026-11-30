@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createSound, useSound } from "../web/sound.js";
+import { KNEE, LEGACY_GAINS, LEGACY_VOLUME, LOUD_FROM, RANGE_DB, VOLUME_DEFAULT, cleanVolume, gainOf, volumeIcon, volumeOfGain } from "../web/volume.js";
 import { AMBIENT_GAPS, BEDS, BED_TRIM, BIRDS, DRIP_ON, NIGHT_BIRDS, TRIM, VOICES, VOLUMES, birdBout, clinkPlan, leadOf, seeded, shardTimes } from "../web/sound-synth.js";
 import { END_HIT, PIN_AFTER, pinSound, blockSound, dropSound, endSound, goCaptureSound, illegalSound, keySound, kindOf, moveSound, shardsOf } from "../web/feel-sound.js";
 import { setMotionPref } from "../web/motion.js";
@@ -234,6 +235,24 @@ describe("声音层（web/sound.js）", () => {
     expect(n).toBe(7);
   });
 
+  it("短句（cue 带 sting）：排上时告诉 onSting 从现在起多少毫秒开始响、多少毫秒响完（曲照这个让一让）；别的不报", () => {
+    const { s, doc } = setup();
+    s.setPrefs({ sound: true });
+    doc.fire("pointerdown");
+    const got: { from: number; to: number }[] = [];
+    const off = s.onSting((w) => got.push(w));
+    s.cue("stone", { at: 0 });
+    expect(got).toEqual([]);
+    s.cue("drum", { at: 250, sting: true });
+    expect(got.length).toBe(1);
+    expect(got[0].from).toBeGreaterThanOrEqual(0);
+    expect(got[0].from).toBeLessThanOrEqual(260);
+    expect(got[0].to).toBeGreaterThan(250);
+    off();
+    s.cue("pin", { at: 0, sting: true });
+    expect(got.length).toBe(1);
+  });
+
   it("来势：离命中的时间够才起（吃子、将军），不够就只响命中那一下", () => {
     const { s, doc } = setup();
     s.setPrefs({ sound: true });
@@ -292,18 +311,29 @@ describe("声音层（web/sound.js）", () => {
     expect(s.cue("piece")).toBe(false);
   });
 
-  it("音量三档：默认小；换档改总出口的增益，默认小的峰值留了余量", () => {
+  it("音量 0–100：默认是以前的「小」那么响；换了总出口的增益平滑跟过去；旧的 s / m / l 也认；0 和关着一样不出声", () => {
     const { s, doc, ctx } = setup();
     s.setPrefs({ sound: true });
     doc.fire("pointerdown");
     const vol = ctx()!.nodes.find((n) => n.kind === "gain" && n.outs.some((o: any) => o.kind === "comp"));
-    expect(vol.gain.ev[0][1]).toBe(VOLUMES.s);
-    s.setPrefs({ volume: "l" });
-    expect(vol.gain.ev.at(-1)[1]).toBe(VOLUMES.l);
+    expect(vol.gain.ev[0][1]).toBeCloseTo(gainOf(VOLUME_DEFAULT), 6);
+    expect(s.state().volume).toBe(VOLUME_DEFAULT);
+    s.setPrefs({ volume: 100 });
+    expect(vol.gain.ev.at(-1).slice(0, 2)).toEqual(["target", 1]);
+    s.setPrefs({ volume: "m" });
+    expect(s.state().volume).toBe(LEGACY_VOLUME.m);
     s.setPrefs({ volume: "loud" });
-    expect(s.state().volume).toBe("l");
-    expect(VOLUMES.s).toBeLessThan(VOLUMES.m);
-    expect(VOLUMES.m).toBeLessThan(VOLUMES.l);
+    expect(s.state().volume).toBe(LEGACY_VOLUME.m);
+    s.setPrefs({ volume: 0 });
+    expect(s.state().on).toBe(false);
+    expect(s.cue("stone")).toBe(false);
+    expect(s.graph()).toBeNull();
+    s.setPrefs({ volume: 40 });
+    expect(s.state().on).toBe(true);
+    expect(s.cue("stone")).toBe(true);
+    s.setPrefs({ sound: false });
+    s.setPrefs({ volume: 60 });
+    expect(s.state().on).toBe(false);
   });
 
   it("效果层 finish() 先叫 onFinish（声音跳过还没响的）", () => {
@@ -315,17 +345,63 @@ describe("声音层（web/sound.js）", () => {
     expect(n).toBe(1);
   });
 
-  it("插件存偏好：sound 只认 true / false，volume 只认小中大；没有就不写（关、小）", async () => {
+  it("插件存偏好：sound 只认 true / false，volume 是 0–100 的整数（超出的夹住），以前存的小 · 中 · 大换成对应的数；没有就不写", async () => {
     const { loadPrefs } = await import("../src/index.js");
     const dir = tmpDir("bg-sound-");
     const file = join(dir, "prefs.json");
     writeFileSync(file, JSON.stringify({ sound: true, volume: "m" }));
-    expect(loadPrefs(file)).toMatchObject({ sound: true, volume: "m" });
+    expect(loadPrefs(file)).toMatchObject({ sound: true, volume: LEGACY_VOLUME.m });
+    writeFileSync(file, JSON.stringify({ sound: true, volume: 42.4 }));
+    expect(loadPrefs(file).volume).toBe(42);
+    writeFileSync(file, JSON.stringify({ volume: 180 }));
+    expect(loadPrefs(file).volume).toBe(100);
+    writeFileSync(file, JSON.stringify({ volume: -3 }));
+    expect(loadPrefs(file).volume).toBe(0);
     writeFileSync(file, JSON.stringify({ sound: "yes", volume: "max" }));
     expect(loadPrefs(file).sound).toBeUndefined();
     expect(loadPrefs(file).volume).toBeUndefined();
     writeFileSync(file, JSON.stringify({}));
     expect(loadPrefs(file)).not.toHaveProperty("sound");
+    expect(loadPrefs(file)).not.toHaveProperty("volume");
+  });
+});
+
+describe("音量的数和增益（web/volume.js）", () => {
+  it("以前三档换成的数照原来的增益反推，换过来响度差不到 0.2 dB；默认是以前的「小」", () => {
+    for (const k of ["s", "m", "l"] as const) {
+      const db = 20 * Math.log10(gainOf(LEGACY_VOLUME[k]) / LEGACY_GAINS[k]);
+      expect(Math.abs(db)).toBeLessThan(0.2);
+    }
+    expect(LEGACY_VOLUME).toEqual({ s: 73, m: 88, l: 100 });
+    expect(VOLUME_DEFAULT).toBe(LEGACY_VOLUME.s);
+    expect(VOLUMES).toEqual(LEGACY_GAINS);
+  });
+
+  it("按分贝排：KNEE 以上每一格一样多分贝；KNEE 以下直线到 0；一路只升不降，100 是 1", () => {
+    expect(gainOf(0)).toBe(0);
+    expect(gainOf(100)).toBeCloseTo(1, 9);
+    const step = (v: number) => 20 * Math.log10(gainOf(v + 1) / gainOf(v));
+    expect(step(20)).toBeCloseTo(RANGE_DB / 100, 6);
+    expect(step(90)).toBeCloseTo(RANGE_DB / 100, 6);
+    expect(gainOf(KNEE / 2)).toBeCloseTo(gainOf(KNEE) / 2, 9);
+    for (let v = 0; v < 100; v++) expect(gainOf(v + 1)).toBeGreaterThan(gainOf(v));
+    for (let v = 0; v <= 100; v++) expect(volumeOfGain(gainOf(v))).toBe(v);
+    expect(gainOf(-5)).toBe(0);
+    expect(gainOf(250)).toBeCloseTo(1, 9);
+  });
+
+  it("cleanVolume 认数（取整、夹到 0–100）和旧的 s / m / l，别的回 null；图标三档", () => {
+    expect(cleanVolume(55.6)).toBe(56);
+    expect(cleanVolume("l")).toBe(100);
+    expect(cleanVolume("55")).toBeNull();
+    expect(cleanVolume(Number.NaN)).toBeNull();
+    expect(cleanVolume(undefined)).toBeNull();
+    expect(volumeIcon(false, 80)).toBe("off");
+    expect(volumeIcon(true, 0)).toBe("off");
+    expect(volumeIcon(true, VOLUME_DEFAULT)).toBe("low");
+    expect(volumeIcon(true, LOUD_FROM - 1)).toBe("low");
+    expect(volumeIcon(true, LOUD_FROM)).toBe("high");
+    expect(volumeIcon(true, LEGACY_VOLUME.m)).toBe("high");
   });
 });
 
@@ -400,7 +476,7 @@ describe("哪一刻出哪一声（web/feel-sound.js）", () => {
     expect(shardTimes(8).length).toBeGreaterThan(shardTimes(4).length);
   });
 
-  it("终局：胜鼓、负磬、和小磬、认输木鱼，在大字砸下那一刻；「关」当下", () => {
+  it("终局：胜鼓、负磬、和小磬、认输木鱼，在大字砸下那一刻；「关」当下；都是短句（sting）", () => {
     const log = spy();
     endSound("win", 400);
     endSound("lose");
@@ -414,18 +490,20 @@ describe("哪一刻出哪一声（web/feel-sound.js）", () => {
     ]);
     setMotionPref("off");
     endSound("win", 400);
-    expect(log.at(-1)).toEqual(["drum", { at: 0 }]);
+    expect(log.at(-1)).toEqual(["drum", { at: 0, sting: true }]);
+    // 都是短句（sting）：响的时候曲让一让
+    expect(log.every(([, o]) => o.sting === true)).toBe(true);
   });
 
-  it("定品：升品的短句等终局那一声过去再起，动效「关」也等", () => {
+  it("定品：升品的短句等终局那一声过去再起，动效「关」也等；是短句（sting）", () => {
     const log = spy();
     expect(PIN_AFTER).toBeGreaterThan(END_HIT.win + 1300);
     pinSound();
     setMotionPref("off");
     pinSound();
     expect(log).toEqual([
-      ["pin", { at: PIN_AFTER }],
-      ["pin", { at: PIN_AFTER }],
+      ["pin", { at: PIN_AFTER, sting: true }],
+      ["pin", { at: PIN_AFTER, sting: true }],
     ]);
     expect(VOICES.pin).toBeTypeOf("function");
   });

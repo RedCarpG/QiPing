@@ -123,7 +123,7 @@ describe.skipIf(!pw)("单独运行的网页版（standalone-dist/，存档在 In
     await page.clock.runFor(1000);
   }
 
-  it("界面上不出现「她」：开页面、下两手，字和悬停、读屏的属性里都是「对手」；新局笺上说一声网页版没有模型；设置里没有调试开关", { timeout: 120_000 }, async () => {
+  it("界面上不出现「她」：开页面、下两手，字和悬停、读屏的属性里都是「对手」；新局笺上说一声网页版没有模型；设置里没有调试开关；右上有音量按钮", { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
     await page.emulateMedia({ reducedMotion: "reduce" });
     seedPrefs(page);
@@ -147,6 +147,11 @@ describe.skipIf(!pw)("单独运行的网页版（standalone-dist/，存档在 In
     await twoMoves(page);
     expect(await leftover()).toEqual([]);
     expect(await page.evaluate(() => document.getElementById("debug-set")!.hidden)).toBe(true);
+    // 右上的音量按钮网页版也有，点得开音量板
+    const vol = await page.evaluate(() => document.getElementById("vol-btn")!.getBoundingClientRect().width);
+    expect(vol).toBeGreaterThanOrEqual(32);
+    await page.click("#vol-btn");
+    expect(await page.evaluate(() => document.getElementById("vol-panel")!.hidden)).toBe(false);
     await page.close();
   });
 

@@ -190,6 +190,7 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
     __boardGames(): { kind: string; xiangqi: { moves: number; fen: string } | null; moves: number; go: { cells: number[] } | null };
     __boardGamesDebugPanel(): { longs(): { ms: number }[] } | null;
     __boardGamesLighting: { forced(): unknown };
+    __boardGamesMusic: { forced(): string | null };
   };
   type Doc = { getElementById(id: string): { childElementCount: number; textContent: string } | null };
   const loaded = () => asked.map((p) => p.split("/").pop());
@@ -232,6 +233,9 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
     await page.click("#dbg-light [data-act='real']");
     expect(await page.evaluate(() => (window as never as W).__boardGamesLighting.forced())).toBeNull();
     await page.click("#dbg-light [data-phase='0.5']");
+    // 曲：临时指定一组，关掉调试时回到跟着时辰
+    await page.click("#dbg-replay [data-bgm='night']");
+    expect(await page.evaluate(() => (window as never as W).__boardGamesMusic.forced())).toBe("night");
     expect(await page.textContent("#dbg-num-light")).toMatch(/^光照：算了 \d+ 次/);
     expect(await page.textContent("#dbg-num-raf")).toMatch(/^效果层：rAF (在转|停着)/);
     expect(await page.textContent("#dbg-num-frame")).toContain("最长一帧");
@@ -242,6 +246,7 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
     expect(await page.isVisible("#p-debug")).toBe(false);
     expect(await page.isVisible("#p-settings")).toBe(true);
     expect(await page.evaluate(() => (window as never as W).__boardGamesLighting.forced())).toBeNull();
+    expect(await page.evaluate(() => (window as never as W).__boardGamesMusic.forced())).toBeNull();
     expect(await page.evaluate(() => (document as never as Doc).getElementById("debug-tools")!.childElementCount)).toBe(0);
     expect(await page.evaluate(() => !!(document as never as Doc).getElementById("dbg-say"))).toBe(false);
     await page.close();
@@ -286,10 +291,22 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
     await page.close();
   });
 
-  it("播一遍：摆好、过一会儿照真的走那一步（终局走真的结束）；声音关着时说一句", async () => {
+  it("播一遍：摆好、过一会儿照真的走那一步（终局走真的结束）；声音关着时说一句；「曲」临时指定一组、不存设置", async () => {
     const page = await open();
     await debugOn(page);
     expect(await page.textContent("#dbg-replay-note")).toContain("声音关着");
+    // 曲：五个按钮，默认「跟着时辰」亮着；指定一组不发 prefs；「跟着时辰」回去
+    expect(await page.evaluate(() => (document as never as { querySelectorAll(s: string): { length: number } }).querySelectorAll("#dbg-replay [data-bgm]").length)).toBe(5);
+    expect(await page.getAttribute("#dbg-replay [data-bgm='real']", "aria-pressed")).toBe("true");
+    expect(await page.textContent("#dbg-music-note")).toContain("「曲」关着");
+    const n0 = (await sent(page)).length;
+    await page.click("#dbg-replay [data-bgm='xq-night']");
+    expect(await page.evaluate(() => (window as never as W).__boardGamesMusic.forced())).toBe("xq-night");
+    expect(await page.getAttribute("#dbg-replay [data-bgm='xq-night']", "aria-pressed")).toBe("true");
+    expect(await page.getAttribute("#dbg-replay [data-bgm='real']", "aria-pressed")).toBe("false");
+    await page.click("#dbg-replay [data-bgm='real']");
+    expect(await page.evaluate(() => (window as never as W).__boardGamesMusic.forced())).toBeNull();
+    expect((await sent(page)).slice(n0).filter((m) => m.type === "prefs")).toEqual([]);
     // 定品：升品、降品交给插件（现在这种棋的），不动棋盘
     expect(await page.textContent("#dbg-pin-note")).toContain("不改存档");
     await page.click("#dbg-replay [data-pin='up']");

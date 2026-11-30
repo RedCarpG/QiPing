@@ -17,8 +17,10 @@ import { createLighting, isLighting, isSoftware, useLighting } from "./feel-ligh
 import { createOpening } from "./feel-open.js";
 import { boxSlots, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
 import { handsNow, useBowls, useFeel, warmLayers } from "./feel-hand.js";
-import { createSound, cue, isVolume, useSound } from "./sound.js";
+import { createSound, cue, useSound } from "./sound.js";
+import { VOLUME_DEFAULT, cleanVolume, volumeIcon } from "./volume.js";
 import { createAmbient } from "./ambient.js";
+import { createMusic } from "./music.js";
 import { pinSound } from "./feel-sound.js";
 import { playEnd, sealStyleOf, warmEnd, playBossMark } from "./feel-end.js";
 import { hazeLog } from "./feel-haze.js";
@@ -134,6 +136,14 @@ const ambient = createAmbient({
 lighting.onSky(() => ambient.sync());
 lighting.onFlash(() => ambient.thunder());
 window.__boardGamesAmbient = ambient;
+// 背景音乐「曲」（web/music.js）：默认关；跟光同一个时辰、跟棋盘上那一种棋换组，接在声音层的「底」上（打开菜单时压低）
+const music = createMusic({
+  sound,
+  sky: () => lighting.liveSky(),
+  game: () => prefs.game,
+});
+lighting.onSky(() => music.sync());
+window.__boardGamesMusic = music;
 /** 光照层开着时棋盘占这一栏的多少（四边露出桌子）。 */
 const LIT_INSET = 0.93;
 const feel = createFeel({ fx: $("fx"), big: $("big"), fly: $("fly"), shake: [$("board"), $("fx"), $("lit")], plate: [$("board"), $("lit")], onFinish: () => sound.skip() });
@@ -3616,6 +3626,9 @@ function renderBoss(s) {
 function render() {
   syncClock();
   syncJourneySky();
+  // 菜单开着（含菜单里点进去的页）：「窗外」和曲压低、压沉；换了棋种，曲跟着换组
+  sound.duck(menuOpen || !!pageNow());
+  music.sync();
   const s = statusText();
   $("status").textContent = s.text;
   renderBoss(s);
@@ -5351,11 +5364,14 @@ function renderSettings() {
   for (const b of document.querySelectorAll("[data-textsize]")) setRadio(b, b.dataset.textsize === textSize());
   for (const b of document.querySelectorAll("[data-fx]")) setRadio(b, b.dataset.fx === motion());
   for (const b of document.querySelectorAll("[data-sound]")) setRadio(b, b.dataset.sound === (prefs.sound === true ? "on" : "off"));
-  for (const b of document.querySelectorAll("[data-volume]")) setRadio(b, b.dataset.volume === volumeOf());
   $("volume-row").hidden = prefs.sound !== true;
+  renderVolume();
   // 「窗外」：声音关着时这一行不出现；没挑过就是开
   $("ambient-row").hidden = prefs.sound !== true;
   for (const b of document.querySelectorAll("[data-ambient]")) setRadio(b, b.dataset.ambient === (prefs.ambient !== false ? "on" : "off"));
+  // 「曲」：声音关着时这一行不出现；没挑过就是关
+  $("music-row").hidden = prefs.sound !== true;
+  for (const b of document.querySelectorAll("[data-music]")) setRadio(b, b.dataset.music === (prefs.music === true ? "on" : "off"));
   for (const b of document.querySelectorAll("[data-lighting]")) setRadio(b, b.dataset.lighting === lightingOf());
   const isGo = prefs.game === "go";
   const isXq = prefs.game === "xiangqi";
@@ -5567,6 +5583,12 @@ function syncDebugPanel(on) {
         // 定品：升品 / 降品交给插件（现在这种棋的；只在调试里，不改存档）
         pin: (dir) => send({ type: "debug-pin", dir, game: kind }),
         replayed: () => afterRehearsal(),
+        // 曲：临时指定一组（不改设置；关掉调试时 destroy 回到跟着时辰）
+        music: {
+          force: (k) => music.force(k),
+          forced: () => music.forced(),
+          on: () => prefs.sound === true && prefs.music === true,
+        },
         rites: {
           greet: () => {
             playGreet();
@@ -6682,34 +6704,114 @@ onMotion(() => {
   feel.finish();
   render();
 });
-// 声音（web/sound.js）：开 · 关、音量小 · 中 · 大；挑了就存。点「开」、换音量时出一声落子，听听多响
-/** 音量（偏好里没有 / 不认得的当作「小」）。 */
-const volumeOf = () => (isVolume(prefs.volume) ? prefs.volume : "s");
+// 声音（web/sound.js）：开 · 关、音量 0–100（web/volume.js）；挑了就存。点「开」、松开音量滑块时出一声落子，听听多响。
+// 静音就是声音关着；音量拖到 0 也算静音（声音层不出声）。打开声音、取消静音时音量是 0，回到默认那一格。
+/** 音量（偏好里没有 / 不认得的当作默认；旧存档的小 · 中 · 大插件那边已经换成数）。 */
+const volumeOf = () => cleanVolume(prefs.volume) ?? VOLUME_DEFAULT;
+/** 现在听不听得见：声音开着而且音量不是 0。 */
+const audible = () => prefs.sound === true && volumeOf() > 0;
 const applySound = () => {
   sound.setPrefs({ sound: prefs.sound === true, volume: volumeOf() });
   ambient.setEnabled(prefs.ambient !== false);
+  music.setEnabled(prefs.music === true);
 };
 const soundSample = () => cue(prefs.game === "xiangqi" ? "piece" : prefs.game === "go" ? "goStone" : "stone", { at: 0 });
-for (const b of document.querySelectorAll("[data-sound]"))
-  b.addEventListener("click", () => {
-    prefs.sound = b.dataset.sound === "on";
-    savePrefs();
+/** 打开声音（设置「声音 ▸ 开」、音量板「静音 ▸ 关」）：音量是 0 的回到默认那一格。 */
+function soundOn(on) {
+  prefs.sound = on;
+  if (on && volumeOf() === 0) prefs.volume = VOLUME_DEFAULT;
+  savePrefs();
+  applySound();
+  if (on) soundSample();
+  render();
+}
+for (const b of document.querySelectorAll("[data-sound]")) b.addEventListener("click", () => soundOn(b.dataset.sound === "on"));
+for (const b of document.querySelectorAll("[data-mute]")) b.addEventListener("click", () => soundOn(b.dataset.mute !== "on"));
+// 音量滑块（设置里那一条、音量板里那一条）：拖的时候当场改响度（不存、不整页重画），松开（change）才存、出一声样音。
+// 声音关着时在音量板里拖到 0 以上，就是取消静音
+for (const r of document.querySelectorAll("input[data-vol]")) {
+  r.addEventListener("input", () => {
+    const v = cleanVolume(Number(r.value)) ?? VOLUME_DEFAULT;
+    prefs.volume = v;
+    if (v > 0 && prefs.sound !== true) prefs.sound = true;
     applySound();
-    if (prefs.sound) soundSample();
+    renderVolume();
+  });
+  r.addEventListener("change", () => {
+    savePrefs();
+    if (audible()) soundSample();
     render();
   });
-for (const b of document.querySelectorAll("[data-volume]"))
-  b.addEventListener("click", () => {
-    prefs.volume = b.dataset.volume;
-    savePrefs();
-    applySound();
-    soundSample();
-    render();
-  });
+}
+// 右上的音量按钮和音量板：点按钮开 / 收；开着时点板外面、Esc（先于菜单）、焦点离开板收起。Esc、再点按钮收起时焦点回到按钮
+const volBtn = $("vol-btn");
+const volPanel = $("vol-panel");
+/** 音量按钮的图标、读屏的字，两条滑块和数，音量板里静音那一排；静音时「窗外」「曲」灰着（设置里是不出现）。
+ *  （render() 在这一段跑到之前就会叫它，所以不用上面那两个 const。） */
+function renderVolume() {
+  const volBtn = $("vol-btn");
+  const volPanel = $("vol-panel");
+  const v = volumeOf();
+  const icon = volumeIcon(prefs.sound === true, v);
+  volBtn.querySelector("use").setAttribute("href", `#wi-vol-${icon}`);
+  volBtn.dataset.icon = icon;
+  const what = icon === "off" ? "静音" : `${v}`;
+  volBtn.setAttribute("aria-label", `音量：${what}`);
+  volBtn.title = icon === "off" ? "音量：静音（点开调）" : `音量：${v}`;
+  for (const r of document.querySelectorAll("input[data-vol]")) {
+    if (document.activeElement !== r || r.value !== String(v)) r.value = String(v);
+    r.setAttribute("aria-valuetext", v === 0 ? "0，静音" : `${v}`);
+    const out = r.parentElement.querySelector(".vol-num");
+    if (out) out.textContent = String(v);
+  }
+  for (const b of document.querySelectorAll("[data-mute]")) setRadio(b, b.dataset.mute === (icon === "off" ? "on" : "off"));
+  for (const b of volPanel.querySelectorAll("[data-ambient], [data-music]")) b.disabled = icon === "off";
+}
+const volOpen = () => !volPanel.hidden;
+function toggleVolPanel(open, focusBack = false) {
+  if (open === volOpen()) return;
+  volPanel.hidden = !open;
+  volBtn.setAttribute("aria-expanded", String(open));
+  if (open) {
+    renderVolume();
+    $("vol-range").focus();
+  } else if (focusBack) volBtn.focus();
+}
+volBtn.addEventListener("click", () => toggleVolPanel(!volOpen(), true));
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (volOpen() && !volPanel.contains(e.target) && !volBtn.contains(e.target)) toggleVolPanel(false);
+  },
+  true,
+);
+// Esc 先收音量板（捕获阶段、挡住后面菜单那一层的 Esc）
+window.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key !== "Escape" || !volOpen()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    toggleVolPanel(false, true);
+  },
+  true,
+);
+volPanel.addEventListener("focusout", (e) => {
+  const to = e.relatedTarget;
+  if (to && !volPanel.contains(to) && to !== volBtn) toggleVolPanel(false);
+});
 // 窗外（web/ambient.js）：开（默认）· 关；挑了就存
 for (const b of document.querySelectorAll("[data-ambient]"))
   b.addEventListener("click", () => {
     prefs.ambient = b.dataset.ambient === "on";
+    savePrefs();
+    applySound();
+    render();
+  });
+// 曲（web/music.js）：开 · 关（默认）；挑了就存
+for (const b of document.querySelectorAll("[data-music]"))
+  b.addEventListener("click", () => {
+    prefs.music = b.dataset.music === "on";
     savePrefs();
     applySound();
     render();

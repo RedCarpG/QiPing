@@ -81,7 +81,9 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
         const r = b.getBoundingClientRect();
         return { shown: !b.hidden && r.width > 0, icon: b.querySelector("use")?.getAttribute("href") ?? null, label: b.getAttribute("aria-label"), left: r.left, right: r.right, top: r.top, w: r.width };
       };
-      return { min: one("nmin"), max: one("nmax"), close: one("nclose"), w: window.innerWidth };
+      // 左上那一簇里最靠右的（窄窗口是「玩法」），量音量按钮和它叠不叠
+      const cluster = Math.max(...["menubtn", "kinds", "modeline"].map((id) => document.getElementById(id)).filter((e: any) => e.getClientRects().length).map((e: any) => e.getBoundingClientRect().right));
+      return { vol: one("vol-btn"), min: one("nmin"), max: one("nmax"), close: one("nclose"), w: window.innerWidth, cluster };
     });
 
   it("老的 Cirra（没有 minimize / maximize）：不出这两个按钮，× 照旧", { timeout: 30_000 }, async () => {
@@ -93,10 +95,12 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     await page.close();
   });
 
-  it("有的：× 左边依次「收起」「放大」，点了叫主线；放大着换成「还原」，双击上沿放大、还原也跟着换", { timeout: 30_000 }, async () => {
+  it("有的：× 左边依次「音量」「收起」「放大」，点了叫主线；放大着换成「还原」，双击上沿放大、还原也跟着换", { timeout: 30_000 }, async () => {
     const page = await open(NEW);
     let b = await btns(page);
     expect(b.min.shown && b.max.shown).toBe(true);
+    expect(b.vol.shown).toBe(true);
+    expect(b.vol.right).toBeLessThanOrEqual(b.min.left + 1);
     expect(b.min.right).toBeLessThanOrEqual(b.max.left + 1);
     expect(b.max.right).toBeLessThanOrEqual(b.close.left + 1);
     expect(b.close.right).toBeLessThanOrEqual(b.w);
@@ -114,7 +118,7 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     await page.close();
   });
 
-  it("开的时候已经放大着（maximized() 是 true）：一开始就是「还原」；窄窗口也在 × 左边、不出窗口", { timeout: 30_000 }, async () => {
+  it("开的时候已经放大着（maximized() 是 true）：一开始就是「还原」；窄窗口也在 × 左边、不出窗口，音量按钮不压左上那一簇", { timeout: 30_000 }, async () => {
     const page = await open(NEW.replace("window.__max = false", "window.__max = true"), { width: 380, height: 620 });
     const b = await btns(page);
     expect(b.max).toMatchObject({ shown: true, icon: "#wi-restore" });
@@ -122,6 +126,9 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     expect(b.max.right).toBeLessThanOrEqual(b.close.left + 1);
     expect(b.min.left).toBeGreaterThanOrEqual(0);
     expect(b.close.right).toBeLessThanOrEqual(b.w);
+    // 音量按钮在收起左边，不压左上那一簇
+    expect(b.vol.right).toBeLessThanOrEqual(b.min.left + 1);
+    expect(b.vol.left).toBeGreaterThanOrEqual(b.cluster);
     await page.close();
   });
 });

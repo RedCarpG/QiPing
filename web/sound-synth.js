@@ -5,6 +5,7 @@
 // 同一种每次略有不同：o.rng 给音高 ±4%、响度 ±1.5 dB、衰减 ±10% 的抖动，噪声从缓冲里随机一处起。
 // o.far：她的子（在对面，远一点）——低通 3.2 kHz、轻 3 dB。
 // 各种声音的响度（TRIM）按「音量 1 时峰值约 −3 dBFS（鼓、关键一手），别的更轻」调过，渲染脚本量出来写在 docs/board-games/plan-done.md。
+import { LEGACY_GAINS, VOLUME_DEFAULT, gainOf as volumeGain } from "./volume.js";
 
 /** @typedef {{ rng?: () => number, far?: boolean, game?: "gomoku" | "go" | "xiangqi", piece?: string, by?: string, n?: number, i?: number, gain?: number, noLead?: boolean, on?: string, kind?: string }} VoiceOpts */
 /** @typedef {{ rng?: () => number, level?: "light" | "rain" | "storm" }} BedOpts */
@@ -1741,14 +1742,14 @@ export function wallOf(ctx, out) {
 /** 隔墙那一道的参数（渲样音量过）。 */
 export const WALL = Object.freeze({ lp: 2400, shelf: -5, gain: 1 });
 
-/** 音量三档（设置「音量」：小 · 中 · 大；默认小）。 */
-export const VOLUMES = Object.freeze({ s: 0.4, m: 0.65, l: 1 });
+/** 以前音量三档（小 · 中 · 大）的增益：音量 0.81.0 起是 0–100 连续的（web/volume.js 的 gainOf），渲样音的 --volume s|m|l 还用这三个。 */
+export const VOLUMES = LEGACY_GAINS;
 
 /**
  * 总出口：音量 → 一道保险的限幅（−3 dBFS 以上压住，不削波）→ 扬声器。回 { input, gain }。
  * @param {BaseAudioContext} ctx
  */
-export function master(ctx, volume = VOLUMES.s) {
+export function master(ctx, volume = volumeGain(VOLUME_DEFAULT)) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(volume, 0);
   const lim = ctx.createDynamicsCompressor();

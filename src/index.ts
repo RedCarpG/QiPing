@@ -167,6 +167,7 @@ import type { XqPly } from "../web/xiangqi-analysis.js";
 import { PIKA_STEPS, PikaManager, cleanPikaConfig, findPikafish, type PikaConfig, type SpawnFn, type Timers } from "./pikafish.js";
 import { RAPFI_MS_RANGE, RapfiManager, cleanRapfiConfig, findRapfi, type RapfiConfig } from "./rapfi.js";
 import { addGame, addXqGame, loadStyle, missedOf, notesLines, sideOf, xqNotesLines, type Missed, type StyleData } from "./style-notes.js";
+import { cleanVolume } from "../web/volume.js";
 import { AlbumStore } from "./album.js";
 import { bondQ3, roundSummary } from "./bond-q3.js";
 import { isInviteFreq, type InviteFreq } from "./invite.js";
@@ -1113,10 +1114,12 @@ export interface Prefs {
   motion?: "normal" | "less" | "off";
   /** 声音（web/sound.js）：开（true）· 关；没有就是关。 */
   sound?: boolean;
-  /** 音量：小 · 中 · 大；没有就是小。 */
-  volume?: "s" | "m" | "l";
+  /** 音量 0–100（web/volume.js）；以前存的小 · 中 · 大读进来换成对应的数；没有就是 VOLUME_DEFAULT（以前的「小」）。 */
+  volume?: number;
   /** 窗外（环境声，web/ambient.js）：开 · 关（false）；没有就是开。声音关着时不响。 */
   ambient?: boolean;
+  /** 曲（背景音乐，web/music.js）：开（true）· 关；没有就是关。声音关着时不响。 */
+  music?: boolean;
   /** 光影（web/feel-lighting.js）：跟着时间和天气 · 只跟主题（一直晴天白天）· 关；没有就是跟着时间和天气。 */
   lighting?: "live" | "theme" | "off";
   /** 老玩家：开局时她问过一句「要不要换个下法」（adapt-offer）；看过设置里那一点了（adaptSeen）。 */
@@ -1211,8 +1214,10 @@ function cleanPrefs(raw: Record<string, unknown>): Partial<Prefs> {
   if (raw.textV === 2) out.textV = 2;
   if (raw.motion === "normal" || raw.motion === "less" || raw.motion === "off") out.motion = raw.motion;
   if (typeof raw.sound === "boolean") out.sound = raw.sound;
-  if (raw.volume === "s" || raw.volume === "m" || raw.volume === "l") out.volume = raw.volume;
+  const volume = cleanVolume(raw.volume);
+  if (volume !== null) out.volume = volume;
   if (typeof raw.ambient === "boolean") out.ambient = raw.ambient;
+  if (typeof raw.music === "boolean") out.music = raw.music;
   if (raw.lighting === "live" || raw.lighting === "theme" || raw.lighting === "off") out.lighting = raw.lighting;
   if (raw.levels && typeof raw.levels === "object" && !Array.isArray(raw.levels)) {
     const lv: Partial<Record<GameId, Level | "adaptive">> = {};

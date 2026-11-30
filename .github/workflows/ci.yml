@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, DEV]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -49,23 +49,54 @@ jobs:
           npx playwright install --with-deps chromium
           cd "$GITHUB_WORKSPACE"
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" npx vitest run --maxWorkers=1 test/*.dom.test.ts
-      # The standalone web build goes to GitHub Pages (https://redcarpg.github.io/QiPing/) after the checks pass on main.
-      - name: Upload the web version for Pages
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: standalone-dist
 
+  # GitHub Pages has one site per repo. After the checks pass on main or DEV, build both branches and deploy them together:
+  # main at https://redcarpg.github.io/QiPing/, DEV as a preview at .../QiPing/dev/ (separate offline cache and saves).
   pages:
     needs: check
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/DEV') }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+          persist-credentials: false
+      - name: Is there a DEV branch?
+        id: dev
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" DEV > /dev/null; then echo "has=true" >> "$GITHUB_OUTPUT"; else echo "has=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: ${{ steps.dev.outputs.has == 'true' }}
+        with:
+          ref: DEV
+          path: dev
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build the release web version
+        working-directory: main
+        run: npm ci && npm run standalone && mkdir -p ../site && cp -r standalone-dist/. ../site/
+      - name: Build the DEV preview into dev/
+        if: ${{ steps.dev.outputs.has == 'true' }}
+        working-directory: dev
+        run: |
+          npm ci
+          QIPING_CHANNEL=dev QIPING_REV="$(git rev-parse --short HEAD)" npm run standalone
+          mkdir -p ../site/dev && cp -r standalone-dist/. ../site/dev/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
       - id: deploy
         uses: actions/deploy-pages@v4

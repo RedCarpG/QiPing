@@ -366,6 +366,101 @@
   stroke-linejoin: round;
   filter: drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 5px var(--halo));
 }
+/* 音量按钮：和收起、放大、关掉同一个墨色、晕（一直在，网页版也在） */
+#bar .acts .vbtn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: color-mix(in srgb, var(--table-text) 60%, transparent);
+  opacity: 1;
+}
+#bar .acts .vbtn:hover,
+#bar .acts .vbtn:focus-visible,
+#bar .acts .vbtn[aria-expanded="true"] {
+  color: var(--table-text);
+}
+/* 音量板：挂在右上那排按钮底下、右边对齐；窄窗口不超出窗口 */
+.vol-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: 21rem;
+  max-width: calc(100vw - 1.2rem);
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem 1.2rem 1.1rem;
+  /* 底下她那一句、棋盘透上来会花：再糊一层 */
+  background: var(--sheet-bg, var(--panel));
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--edge);
+  border-radius: 0.4rem;
+  box-shadow: 0 0.8rem 2.6rem rgb(60 45 30 / 0.28);
+  color: var(--text);
+  font: 1.25rem/1.5 var(--font-song);
+  letter-spacing: 0;
+  cursor: default;
+  animation: ink-in 0.2s var(--ease-out) both;
+}
+:root[data-theme="dark"] .vol-panel {
+  box-shadow: 0 0.8rem 2.6rem rgb(0 0 0 / 0.5);
+}
+.vol-panel .lbl {
+  font-size: 1.15rem;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+}
+.vol-row {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+}
+/* 滑块那一行：名字 · 滑块 · 数（设置里那一条没有名字，名字在上面一行） */
+.vol-slide {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.vol-panel .vol-slide .lbl {
+  flex: none;
+  width: 3.6rem;
+}
+.vol-slide input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.vol-num {
+  flex: none;
+  width: 2.2em;
+  text-align: right;
+  font: 1.2rem/1 var(--font-num);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+#bar .acts .vol-panel .seg button {
+  font: 1.2rem/1.5 var(--font-song);
+  padding: 0.25rem 0;
+  opacity: 1;
+  letter-spacing: 0.06em;
+  min-height: 0;
+}
+#bar .acts .vol-panel .seg button.on {
+  color: var(--bg-solid, #f6f0e3);
+}
+:root[data-theme="dark"] #bar .acts .vol-panel .seg button.on {
+  color: #1a1613;
+}
+#bar .acts .vol-panel .seg button:disabled {
+  opacity: 0.4;
+}
+:root[data-motion="off"] .vol-panel {
+  animation: none;
+}
 /* 关掉也是一枚墨线图标（三个按钮风格不统一；以前是字「×」，2.2rem） */
 /* 窄窗口第二行（状态、提议）浮在桌面上 */
 .card[data-layout="narrow"] .nline {

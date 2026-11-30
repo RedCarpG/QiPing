@@ -87,22 +87,22 @@ export function goCaptureSound(n, at) {
   for (const c of clinkPlan(n, landAt)) cue("clink", { at: c.at, gain: c.gain });
 }
 
-/** 终局（E4 大字）：命中是大字砸下 / 洇出那一刻（lead：大字等前一下播完的那段，毫秒）。 */
+/** 终局（E4 大字）：命中是大字砸下 / 洇出那一刻（lead：大字等前一下播完的那段，毫秒）。短句（sting）：响的时候曲让一让。 */
 export const END_HIT = Object.freeze({ win: 250, lose: 250, draw: 100, resign: 280 });
 const END_VOICE = { win: "drum", lose: "qing", draw: "draw", resign: "resign" };
 /** @param {"win" | "lose" | "draw" | "resign"} scene @param {number} lead */
 export function endSound(scene, lead = 0) {
   const v = END_VOICE[scene];
   if (!v) return false;
-  return cue(v, { at: off() ? 0 : lead + END_HIT[scene] });
+  return cue(v, { at: off() ? 0 : lead + END_HIT[scene], sting: true });
 }
 
 /**
- * 定品（docs/board-games/gufeng-refs.md §2）：升品那一局终局以后的一声短句（三个泛音往上走），只有这时候响。
+ * 定品（docs/board-games/gufeng-refs.md §2）：升品那一局终局以后的一声短句（三个泛音往上走），只有这时候响；响的时候曲让一让（sting）。
  * 等终局那一声（鼓、磬）过去再起（PIN_AFTER 毫秒）；动效「关」也等——它跟的是终局那一声，不是画面。
  */
 export const PIN_AFTER = 1800;
-export const pinSound = () => cue("pin", { at: PIN_AFTER });
+export const pinSound = () => cue("pin", { at: PIN_AFTER, sting: true });
 
 /** 指点局大错被拦（「确定吗？」出来那一下）：极轻的一下木击。 */
 export const blockSound = () => cue("block", { at: 0 });

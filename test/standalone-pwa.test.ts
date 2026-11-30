@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error 普通的 .mjs，没有类型
-import { addPwa, manifest, PAPER, serviceWorker } from "../standalone/pwa.mjs";
+import { addPwa, cachePrefix, channelOf, manifest, PAPER, serviceWorker } from "../standalone/pwa.mjs";
+import { IDB_NAME, idbNameFor, JOURNAL_KEY } from "../standalone/persist.js";
 
 /** 一个小小的「打好的」目录。 */
 function fakeOut() {
@@ -145,5 +146,55 @@ describe("单独运行版的 PWA", () => {
     expect(await (await sw.get("/?x=1", "navigate")).text()).toBe("首页 1");
     expect(await (await sw.get("/index.html", "navigate")).text()).toBe("首页 1");
     expect((await sw.get("/nope.js")).type).toBe("error");
+  });
+
+  it("预览版（channel dev）：标题和安装名写预览、左下角写 DEV 和提交号、缓存名另一套", () => {
+    expect(channelOf("dev")).toBe("dev");
+    expect(channelOf(undefined)).toBe("main");
+    expect(channelOf("main")).toBe("main");
+    expect(manifest("1.0.0", "dev").name).toBe("棋枰（预览）");
+    expect(manifest("1.0.0").name).toBe("棋枰");
+    const out = fakeOut();
+    const r = addPwa(out, "0.9.0", { channel: "dev", rev: "abc1234<x>" });
+    expect(r.cache.startsWith(cachePrefix("dev"))).toBe(true);
+    const html = readFileSync(join(out, "index.html"), "utf8");
+    expect(html).toContain("<title>棋枰（预览）</title>");
+    expect(html).toContain('id="preview-tag"');
+    expect(html).toContain("DEV · abc1234");
+    expect(html).not.toContain("<x>");
+    const plain = fakeOut();
+    const r2 = addPwa(plain, "0.9.0");
+    expect(r2.cache.startsWith("qiping-0.9.0-")).toBe(true);
+    expect(readFileSync(join(plain, "index.html"), "utf8")).not.toContain("preview-tag");
+  });
+
+  it("sw.js 同一个站上两版：正式版不删预览版的缓存、不管 dev/ 下的请求；预览版只删自己的旧缓存", async () => {
+    const net = { online: true, files: { "/": "首页", "/main.js": "m", "/dev/main.js": "d" } as Record<string, string> };
+    const main = runSw(serviceWorker("qiping-2", ["./", "main.js"]), net);
+    main.store.set("qiping-1", new Map());
+    main.store.set("qiping-dev-1", new Map());
+    await main.install();
+    await main.activate();
+    expect([...main.store.keys()].sort()).toEqual(["qiping-2", "qiping-dev-1"]);
+    // 自己的文件照常接；dev/ 下的请求不接（respondWith 不叫，交给预览版的 sw.js 或网络）
+    expect(await (await main.get("/main.js")).text()).toBe("m");
+    expect(await main.get("/dev/main.js")).toBeUndefined();
+    expect(main.store.get("qiping-2")!.has("/dev/main.js")).toBe(false);
+
+    const dev = runSw(serviceWorker("qiping-dev-2", ["./"], "dev"), net);
+    dev.store.set("qiping-1", new Map());
+    dev.store.set("qiping-dev-1", new Map());
+    await dev.install();
+    await dev.activate();
+    expect([...dev.store.keys()].sort()).toEqual(["qiping-1", "qiping-dev-2"]);
+  });
+
+  it("存档的库名、关页面时的日记键：预览版另一套", () => {
+    expect(idbNameFor("dev")).toBe("qiping-standalone-dev");
+    expect(idbNameFor("main")).toBe("qiping-standalone");
+    expect(idbNameFor(undefined)).toBe("qiping-standalone");
+    // 没打包时（测试里）是正式版；关页面时的日记键跟着库名走
+    expect(IDB_NAME).toBe("qiping-standalone");
+    expect(JOURNAL_KEY).toBe("qiping-standalone-journal");
   });
 });

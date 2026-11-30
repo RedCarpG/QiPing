@@ -27,7 +27,7 @@ export interface Ambient {
   dispose(): void;
 }
 export function createAmbient(o: {
-  sound: { graph: () => { ctx: any; input: any } | null; onChange: (f: () => void) => unknown };
+  sound: { graph: () => { ctx: any; input: any; bed?: any } | null; onChange: (f: () => void) => unknown };
   sky: () => AmbientSky | null;
   place?: () => AmbientPlace;
   flashing?: () => boolean;

@@ -79,7 +79,7 @@ export const untilHour = (date) => 3600_000 - (date.getTime() % 3600_000);
 
 /**
  * @param {{
- *   sound: { graph: () => { ctx: any, input: any } | null, onChange: (f: () => void) => unknown },
+ *   sound: { graph: () => { ctx: any, input: any, bed?: any } | null, onChange: (f: () => void) => unknown },
  *   sky: () => Sky | null, place?: () => Place, flashing?: () => boolean, journey?: () => boolean,
  *   now?: () => Date, timer?: (f: () => void, ms: number) => any, clearTimer?: (id: any) => void, random?: () => number,
  * }} o
@@ -112,7 +112,8 @@ export function createAmbient(o) {
   /** 一条声像偏好的出口（接到总出口）；没有 StereoPanner 的环境直接接。 */
   /** 屋外的（inside 不是 true）再隔一道窗和墙（sound-synth.js 的 wallOf）。 */
   function panned(g, pan, inside = false) {
-    let to = g.input;
+    // 接在声音层的「底」上（打开菜单时会被压低、压沉），老的 graph() 没有 bed 时接总出口
+    let to = g.bed ?? g.input;
     if (typeof g.ctx.createStereoPanner === "function") {
       const p = g.ctx.createStereoPanner();
       p.pan.setValueAtTime(pan, g.ctx.currentTime);

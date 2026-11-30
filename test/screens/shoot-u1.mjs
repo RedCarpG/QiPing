@@ -95,9 +95,17 @@ const SCENES = {
   "u4-swap-journey-gomoku": { ...W4, msgs: [{ type: "journey", game: "gomoku", view: { open: true } }], clicks: ['#sheet [data-mode="journey"]'] },
   "u4-settings": { ...W4, prefs: { tab: "settings" } },
  // 设置「棋盘」那一段的声音开着（音量那一行出来）
-  "u43-settings-sound": { ...W4, prefs: { tab: "settings", sound: true, volume: "m" } },
+  "u43-settings-sound": { ...W4, prefs: { tab: "settings", sound: true, volume: 88 } },
   "u43-settings-sound-dark": { ...W4, theme: "dark", prefs: { tab: "settings", sound: true } },
   "u43-settings-sound-narrow": { ...N, prefs: { tab: "settings", sound: true } },
+  // 右上的音量按钮和音量板（下着五子棋；声音开、关；深色；窄窗口）
+  "uvol-panel": { ...W4, play: GOMOKU, says: SAYS, prefs: { sound: true, volume: 73 }, clicks: ["#vol-btn"] },
+  "uvol-panel-muted": { ...W4, play: GOMOKU, says: SAYS, clicks: ["#vol-btn"] },
+  "uvol-panel-dark": { ...W4, theme: "dark", play: GOMOKU, says: SAYS, prefs: { sound: true, volume: 95, music: true }, clicks: ["#vol-btn"] },
+  "uvol-panel-narrow": { ...N, goPlay: GO9, prefs: { game: "go", sound: true }, clicks: ["#vol-btn"] },
+  // 设置「声响」：音量是一条滑块（和音量板里那一条是同一个）；窄窗口的设置页要先从新局那一页退出来，这里不截
+  "uvol-settings": { ...W4, prefs: { tab: "settings", sound: true, volume: 88 }, clicks: ['#menu [data-go="settings"]'] },
+  "uvol-settings-dark": { ...W4, theme: "dark", prefs: { tab: "settings", sound: true }, clicks: ['#menu [data-go="settings"]'] },
   "u4-narrow-swap": { ...N, clicks: ['#sheet [data-mode="puzzle"]', "#swap"] },
   "u4-narrow-new-more": { ...N, prefs: { game: "go", sheetMore: true } },
   "u4-narrow-play": { ...N, goPlay: GO9, prefs: { game: "go" } },

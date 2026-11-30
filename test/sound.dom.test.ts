@@ -106,7 +106,7 @@ describe.skipIf(!pw)("声音（页面）", () => {
     await page.close();
   });
 
-  it("设置里点「开」：存进偏好、当场建 AudioContext、出一声样音；音量出来，点「中」也存；点「关」停", { timeout: 30_000 }, async () => {
+  it("设置里点「开」：存进偏好、当场建 AudioContext、出一声样音；音量滑块出来，拖的时候改响度、松开才存和出样音；点「关」停", { timeout: 30_000 }, async () => {
     const page = await open({ tab: "settings" });
     expect(await page.evaluate(() => document.getElementById("volume-row").hidden)).toBe(true);
     await page.click('[data-sound="on"]');
@@ -115,13 +115,138 @@ describe.skipIf(!pw)("声音（页面）", () => {
     expect(await made(page)).toBe(1);
     expect(await kinds(page)).toEqual(["stone"]);
     expect(await page.evaluate(() => document.getElementById("volume-row").hidden)).toBe(false);
-    expect(await page.evaluate(() => document.querySelector('[data-volume="s"]').getAttribute("aria-checked"))).toBe("true");
-    await page.click('[data-volume="m"]');
-    expect(await page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs.volume)).toBe("m");
-    expect((await st(page)).volume).toBe("m");
+    expect(await page.evaluate(() => document.getElementById("volume-range").value)).toBe("73");
+    const saves = () => page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").length);
+    const before = await saves();
+    // 拖（input）：当场改响度，不存、不出样音
+    await page.evaluate(() => {
+      const r = document.getElementById("volume-range");
+      r.value = "90";
+      r.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect((await st(page)).volume).toBe(90);
+    expect(await saves()).toBe(before);
+    expect(await kinds(page)).toEqual(["stone"]);
+    // 松开（change）：存、出一声
+    await page.evaluate(() => document.getElementById("volume-range").dispatchEvent(new Event("change", { bubbles: true })));
+    expect(await page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs.volume)).toBe(90);
+    expect(await kinds(page)).toEqual(["stone", "stone"]);
+    // 键盘：焦点在滑块上按左键，一格一格
+    await page.focus("#volume-range");
+    await page.keyboard.press("ArrowLeft");
+    expect((await st(page)).volume).toBe(89);
     await page.click('[data-sound="off"]');
     expect(await st(page)).toMatchObject({ on: false });
     expect(await made(page)).toBe(1);
+    await page.close();
+  });
+
+  it("右上的音量按钮：在关掉左边；点开音量板（焦点到滑块），取消静音、开曲（和设置那一排是同一个）；Esc 先收板、焦点回按钮，不开菜单", { timeout: 30_000 }, async () => {
+    const page = await open();
+    await gomoku(page);
+    const btn = () =>
+      page.evaluate(() => {
+        const b = document.getElementById("vol-btn");
+        return { icon: b.dataset.icon, label: b.getAttribute("aria-label"), expanded: b.getAttribute("aria-expanded"), controls: b.getAttribute("aria-controls") };
+      });
+    const panelOpen = () => page.evaluate(() => !document.getElementById("vol-panel").hidden);
+    const geo = await page.evaluate(() => {
+      const r = (id: string) => document.getElementById(id).getBoundingClientRect();
+      return { vol: r("vol-btn"), close: r("nclose") };
+    });
+    expect(geo.vol.width).toBeGreaterThanOrEqual(32);
+    expect(geo.vol.right).toBeLessThanOrEqual(geo.close.left + 1);
+    expect(Math.abs(geo.vol.top - geo.close.top)).toBeLessThan(2);
+    expect(await btn()).toEqual({ icon: "off", label: "音量：静音", expanded: "false", controls: "vol-panel" });
+    await page.click("#vol-btn");
+    expect(await panelOpen()).toBe(true);
+    expect((await btn()).expanded).toBe("true");
+    expect(await page.evaluate(() => document.activeElement.id)).toBe("vol-range");
+    const radio = (sel: string) => page.evaluate((q: string) => document.querySelector(q).getAttribute("aria-checked"), sel);
+    const disabled = (sel: string) => page.evaluate((q: string) => document.querySelector(q).disabled, sel);
+    expect(await radio('#vol-panel [data-mute="on"]')).toBe("true");
+    expect(await disabled('#vol-panel [data-music="on"]')).toBe(true);
+    // 取消静音：声音开、建 AudioContext、出一声样音；图标是「轻」（默认音量）
+    await page.click('#vol-panel [data-mute="off"]');
+    const last = () => page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs);
+    expect((await last()).sound).toBe(true);
+    expect(await made(page)).toBe(1);
+    expect(await kinds(page)).toEqual(["stone"]);
+    expect(await btn()).toMatchObject({ icon: "low", label: "音量：73" });
+    expect(await disabled('#vol-panel [data-music="on"]')).toBe(false);
+    // 曲：板里点「开」，存进偏好，设置里那一排跟着
+    await page.click('#vol-panel [data-music="on"]');
+    expect((await last()).music).toBe(true);
+    expect(await radio('#music-row [data-music="on"]')).toBe("true");
+    expect(await panelOpen()).toBe(true);
+    // Esc：先收板、焦点回按钮，菜单那一层不动
+    const menuNow = () => page.evaluate(() => ({ hidden: document.getElementById("menu").hidden, page: document.getElementById("card").dataset.page ?? "" }));
+    const menu0 = await menuNow();
+    await page.keyboard.press("Escape");
+    expect(await panelOpen()).toBe(false);
+    expect(await page.evaluate(() => document.activeElement.id)).toBe("vol-btn");
+    expect(await menuNow()).toEqual(menu0);
+    // 再按一次 Esc 才轮到菜单那一层
+    await page.keyboard.press("Escape");
+    expect(menu0.hidden).toBe(true);
+    expect((await menuNow()).hidden).toBe(false);
+    await page.close();
+  });
+
+  it("音量板：拖到 0 算静音（图标、静音那一排，声音层不出声，偏好里声音还开着）；取消静音回到默认那一格；静音时拖起来就开；点板外面收起", { timeout: 30_000 }, async () => {
+    const page = await open({ sound: true, volume: 95 });
+    const icon = () => page.evaluate(() => document.getElementById("vol-btn").dataset.icon);
+    expect(await icon()).toBe("high");
+    await page.click("#vol-btn");
+    expect(await page.evaluate(() => document.getElementById("vol-range").value)).toBe("95");
+    const drag = (v: number) =>
+      page.evaluate((x: number) => {
+        const r = document.getElementById("vol-range");
+        r.value = String(x);
+        r.dispatchEvent(new Event("input", { bubbles: true }));
+        r.dispatchEvent(new Event("change", { bubbles: true }));
+      }, v);
+    await drag(0);
+    expect(await icon()).toBe("off");
+    expect(await page.evaluate(() => document.querySelector('#vol-panel [data-mute="on"]').getAttribute("aria-checked"))).toBe("true");
+    expect(await st(page)).toMatchObject({ on: false, volume: 0 });
+    const last = () => page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs);
+    expect(await last()).toMatchObject({ sound: true, volume: 0 });
+    await page.click('#vol-panel [data-mute="off"]');
+    expect(await last()).toMatchObject({ sound: true, volume: 73 });
+    expect(await icon()).toBe("low");
+    // 静音（声音关）时拖到 40：声音打开
+    await page.click('#vol-panel [data-mute="on"]');
+    expect((await last()).sound).toBe(false);
+    await drag(40);
+    expect(await last()).toMatchObject({ sound: true, volume: 40 });
+    expect(await st(page)).toMatchObject({ on: true, volume: 40 });
+    // 点板外面（棋盘那一块）收起
+    await page.mouse.click(400, 400);
+    expect(await page.evaluate(() => document.getElementById("vol-panel").hidden)).toBe(true);
+    expect(await page.evaluate(() => document.getElementById("vol-btn").getAttribute("aria-expanded"))).toBe("false");
+    await page.close();
+  });
+
+  it("旧存档的音量（小 · 中 · 大）直接到页面也认成对应的数；窄窗口音量按钮照样在、板不出窗口", { timeout: 30_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 380, height: 700 } });
+    await page.addInitScript(COUNT);
+    await pauseClock(page, new Date("2026-11-22T12:00:01+08:00"));
+    await page.goto(base);
+    await page.waitForFunction(() => !!window.__deliver);
+    await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, sound: true, volume: "m" });
+    await page.clock.runFor(50);
+    expect(await page.evaluate(() => document.getElementById("card").dataset.layout)).toBe("narrow");
+    expect((await st(page)).volume).toBe(88);
+    await page.click("#vol-btn");
+    const box = await page.evaluate(() => {
+      const r = document.getElementById("vol-panel").getBoundingClientRect();
+      return { left: r.left, right: r.right, bottom: r.bottom };
+    });
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.right).toBeLessThanOrEqual(380);
+    expect(box.bottom).toBeLessThanOrEqual(700);
+    expect(await page.evaluate(() => document.getElementById("vol-range").value)).toBe("88");
     await page.close();
   });
 
@@ -136,7 +261,7 @@ describe.skipIf(!pw)("声音（页面）", () => {
     expect((await amb()).beds).toEqual([]);
     await page.click('[data-sound="on"]');
     expect(await row()).toBe(false);
-    expect(await page.evaluate(() => document.querySelector('[data-ambient="on"]').getAttribute("aria-checked"))).toBe("true");
+    expect(await page.evaluate(() => document.querySelector('#ambient-row [data-ambient="on"]').getAttribute("aria-checked"))).toBe("true");
     expect(await amb()).toMatchObject({ enabled: true, beds: ["rain:rain"], sparse: ["drip"] });
     // 滴水是定时器排的（假时钟走 3 秒，雨那一档最长 2.2 秒一滴）
     await page.clock.runFor(3000);
@@ -151,11 +276,11 @@ describe.skipIf(!pw)("声音（页面）", () => {
     await page.evaluate(() => (window.__boardGamesSound.pause(false), 0));
     expect((await amb()).beds).toContain("rain:storm");
     // 点「关」：存进偏好、收掉；音量那一行还在
-    await page.click('[data-ambient="off"]');
+    await page.click('#ambient-row [data-ambient="off"]');
     expect(await page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs.ambient)).toBe(false);
     expect(await amb()).toMatchObject({ enabled: false, beds: [] });
     expect(await page.evaluate(() => document.getElementById("volume-row").hidden)).toBe(false);
-    await page.click('[data-ambient="on"]');
+    await page.click('#ambient-row [data-ambient="on"]');
     expect((await amb()).beds).toContain("rain:storm");
     // 声音整个关掉：那一行收起、不响
     await page.click('[data-sound="off"]');

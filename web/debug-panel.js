@@ -25,6 +25,14 @@ export const WEATHERS = [
 export const FRAME_WINDOW = 10_000;
 /** 看数多久刷新一次（毫秒；这一节收起、窗口藏起来时不刷）。 */
 export const TICK_MS = 1000;
+/** 「播一遍 ▸ 曲」：[按钮上的字, 那一组（web/music.js 的 TRACKS；"real" 跟着时辰）]。白天、夜里是五子棋、围棋共用的两组。 */
+export const MUSIC_LISTS = [
+  ["白天", "day"],
+  ["夜里", "night"],
+  ["象棋白天", "xq-day"],
+  ["象棋夜里", "xq-night"],
+  ["跟着时辰", "real"],
+];
 /** 「播一遍」：摆好以后等这么久再走那一步（新局笺收起、棋盘从糊到清那一下过去）。 */
 export const ACT_DELAY = 500;
 
@@ -44,6 +52,7 @@ const WEATHER_NAME = Object.fromEntries(WEATHERS.map(([t, w]) => [w, t]));
  *   onScene?: () => void,                // 摆好一个场景以后（main.js：窄窗口收起抽屉，看得见棋盘）
  *   pin?: (dir: "up" | "down") => void,  // 「播一遍 ▸ 定品」：升品 / 降品，交给插件（debug-pin）
  *   rites?: { greet(): void, seal(): void }, // 「播一遍 ▸ 仪式」：盘中的「请」、棋缘手卷上落款盖印
+ *   music?: { force(k: string | null): void, forced(): string | null, on(): boolean }, // 「播一遍 ▸ 曲」：临时指定放哪一组（不改设置）
  *   timer?: (f: () => void, ms: number) => any,
  *   clearTimer?: (id: any) => void,
  *   every?: (f: () => void, ms: number) => any,
@@ -214,9 +223,35 @@ export function mountDebugPanel(root, ctx) {
     const c = row(play, "定品");
     c.append(chip("升品", { pin: "up" }), chip("降品", { pin: "down" }));
   }
+  // 曲（web/music.js）：临时指定一组、马上换，不用等到天黑；不改设置，「跟着时辰」或关掉调试就回去
+  /** @type {HTMLElement | null} */
+  let musicRow = null;
+  if (ctx.music) {
+    musicRow = row(play, "曲");
+    for (const [t, k] of MUSIC_LISTS) {
+      const c = chip(t, { bgm: k });
+      c.classList.add("tog");
+      musicRow.append(c);
+    }
+  }
   const playNote = el("div", "note");
   playNote.id = "dbg-replay-note";
   play.append(playNote);
+  const musicNote = el("div", "note");
+  musicNote.id = "dbg-music-note";
+  if (ctx.music) play.append(musicNote);
+  const renderMusic = () => {
+    if (!ctx.music || !musicRow) return;
+    const f = ctx.music.forced();
+    for (const b of musicRow.querySelectorAll("[data-bgm]")) {
+      const on = b.dataset.bgm === (f ?? "real");
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+    musicNote.textContent = `曲：点了马上换到那一组，指定着的再点一下换下一首；临时的，不改设置，点「跟着时辰」或关掉调试就回去。${
+      ctx.music.on() ? "" : "「曲」关着：在设置「声响」里打开声音和「曲」才听得到。"
+    }`;
+  };
   if (ctx.pin) {
     const n = el("div", "note", "定品：升品照真的来一遍（她说一句、响一声、棋缘页的印换掉）；降品只把印退一品，不出声。是现在这种棋的，只在调试里，不改存档，关掉调试就回去。");
     n.id = "dbg-pin-note";
@@ -230,6 +265,11 @@ export function mountDebugPanel(root, ctx) {
     if (pin) {
       ctx.pin?.(pin.dataset.pin === "down" ? "down" : "up");
       return renderPlayNote();
+    }
+    const bgm = /** @type {HTMLElement} */ (e.target).closest?.("[data-bgm]");
+    if (bgm) {
+      ctx.music?.force(bgm.dataset.bgm === "real" ? null : (bgm.dataset.bgm ?? null));
+      return renderMusic();
     }
     const rite = /** @type {HTMLElement} */ (e.target).closest?.("[data-rite]");
     if (rite) return ctx.rites?.[rite.dataset.rite === "greet" ? "greet" : "seal"]();
@@ -301,6 +341,7 @@ export function mountDebugPanel(root, ctx) {
 
   renderLight();
   renderPlayNote();
+  renderMusic();
   renderNums();
 
   return {
@@ -308,6 +349,7 @@ export function mountDebugPanel(root, ctx) {
     refresh() {
       renderLight();
       renderPlayNote();
+      renderMusic();
       renderNums();
     },
     /** 测试：最近记下的长帧。 */
@@ -319,6 +361,7 @@ export function mountDebugPanel(root, ctx) {
       stopEvery(tick);
       po?.disconnect();
       L.force(null);
+      ctx.music?.force(null);
       say.remove();
       root.replaceChildren();
     },
