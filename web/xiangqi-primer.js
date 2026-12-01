@@ -10,7 +10,7 @@ import { FINAL_EXAM, LESSONS, examOf, lessonPuzzles, lessonTitle, puzzleById } f
 import { Puzzle, demoOf, fenOf, hintOf, options, sqName } from "./primer-xq.js";
 import { LessonRun } from "./primer.js";
 import { nextStepNode, stepKey } from "./next-step.js";
-import { helpSlip, slipNode } from "./slip.js";
+import { heardOver, helpSlip, rightSlip, slipNode } from "./slip.js";
 import { BLACK, Game, RED, colorOf, fromOf, moveOf, toOf } from "./xiangqi-rules.js";
 
 const DEMO_MS = 500;
@@ -203,6 +203,8 @@ export function createXqPrimer(ctx) {
     }
     if (run.phase === "try") sayIt(run.tryRight ? "嗯，你已经会了一半。" : (note ?? "对了。"), "ok");
     else sayIt(note ?? "对。", "ok");
+    // 做对了：这一句是一张石绿「对」的小笺（web/slip.js）
+    if (say) say.slip = rightSlip(rec.errors, say.text);
     ctx.render();
   }
 
@@ -909,7 +911,7 @@ export function createXqPrimer(ctx) {
 
   /** 她最新的一句：写死的那几句和插件来的台词、模型的话，哪个新用哪个。 */
   function sayText() {
-    if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };
+    if (heard && heardAt > (say?.at ?? 0)) return heardOver(say, heard);
     return say;
   }
 

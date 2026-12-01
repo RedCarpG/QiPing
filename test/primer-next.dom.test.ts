@@ -112,7 +112,8 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
       const box = (document as never as { querySelector(s: string): { children: ArrayLike<{ className: string }> } }).querySelector("#primer-page");
       return Array.from(box.children).map((e) => e.className);
     });
-    const k = order.findIndex((c) => c.startsWith("pr-say"));
+    // 做对了她那一句是一张小笺（.jr-oops，web/slip.js）
+    const k = order.findIndex((c) => c.startsWith("pr-say") || c.startsWith("jr-oops"));
     expect(order[k + 1]).toBe("nextstep");
     // 回车：讲（「做题 →」），再回车：第二题
     await page.keyboard.press("Enter");

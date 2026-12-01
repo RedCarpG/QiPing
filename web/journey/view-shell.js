@@ -6,7 +6,7 @@
 
 import { brushable } from "../side.js";
 import { createJourneyUi, el, END_NAME, livesText, runLineText } from "./ui.js";
-import { slipNode } from "../slip.js";
+import { heardOver, okSlip, slipNode } from "../slip.js";
 import { TYPE_NAME, nodeById } from "./map.js";
 import { activeCards, isV2, puzzleRules, runMs } from "./run.js";
 import { sliceBudget } from "../think.js";
@@ -253,6 +253,8 @@ export function createJourneyShell(ctx, o) {
     if (!l || l.state === "over-sent") return;
     l.result = result;
     l.big = result !== "win" ? BIG_TEXT.lose : cleared(l) ? BIG_TEXT.win : BIG_TEXT.pass;
+    // 题签里她刚说的那一句（连成了、将死了、超时了……）换成小笺：过了是石绿的「过」，没过是「败」（题做错两次本来就是「败」的小笺，不动）
+    if (say && !say.slip) say.slip = result === "win" ? okSlip("过", "这一关过了", say.text) : { seal: "败", cls: "failed", left: "这一关没过", text: say.text };
     endNew = { game: o.game, result: result === "win" ? "you" : "her", big: l.big };
     const board = Array.from(l.kind === "puzzle" ? l.pz.run.cells : l.g.cells);
     const log = l.kind === "puzzle" ? l.pz.log : l.g.log;
@@ -510,7 +512,8 @@ export function createJourneyShell(ctx, o) {
   function sayBox(box) {
     const her = sayText();
     if (!her) return;
-    if (her.slip) return box.append(slipBox(her));
+    // slip 两样：做错了记的机会（slipBox 画）；过关、没过直接是 slipNode 要的那一套（有 seal）
+    if (her.slip) return box.append(her.slip.seal ? slipNode(her.slip) : slipBox(her));
     const p = el("p", `pr-say jr-say ${her.tone ?? ""}${lv()?.spec.boss && run()?.phase === "level" && her.tone !== "plain" && brushable(her.text) ? " jr-boss-say" : ""}`, her.text);
     p.setAttribute("aria-live", "polite");
     box.append(p);
@@ -531,7 +534,7 @@ export function createJourneyShell(ctx, o) {
   }
 
   function sayText() {
-    if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };
+    if (heard && heardAt > (say?.at ?? 0)) return heardOver(say, heard);
     return say;
   }
 

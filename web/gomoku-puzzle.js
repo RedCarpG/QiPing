@@ -10,7 +10,7 @@ import { SIZE, fiveThrough } from "./gomoku-rules.js";
 import { nextStepNode, stepKey } from "./next-step.js";
 import { sliceBudget } from "./think.js";
 import { herLands } from "./her-lands.js";
-import { helpSlip, slipNode } from "./slip.js";
+import { heardOver, helpSlip, rightSlip, slipNode } from "./slip.js";
 
 /** 页面里再证一道题的节点上限（bench/gen-puzzles.mjs 生成时就挑这个以内的）。 */
 export const PAGE_NODES = 6000;
@@ -229,6 +229,7 @@ export function createGomokuPuzzle(ctx) {
     state = "done";
     const own = rec.level < 2;
     sayIt(own ? (rec.errors ? "对了。" : "一手不差。") : "对了。下回自己来。", "ok");
+    say.slip = rightSlip(rec.errors, say.text);
     ctx.send({ type: "puzzle-done", id: p.id, moves: run.yours.slice(), errors: rec.errors, level: rec.level, skipped: false });
     lastId = p.id;
     ctx.render();
@@ -626,7 +627,7 @@ export function createGomokuPuzzle(ctx) {
   }
 
   function sayText() {
-    if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };
+    if (heard && heardAt > (say?.at ?? 0)) return heardOver(say, heard);
     return say;
   }
 

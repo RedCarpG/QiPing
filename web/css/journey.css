@@ -1697,6 +1697,14 @@ button.jr-card:not([disabled]):hover,
     var(--vermilion);
   opacity: 0.3;
 }
+/* 做对了、过关：印是石绿（web/slip.js 的 okSlip） */
+.jr-oops.ok .jr-oops-seal {
+  background: var(--good);
+}
+/* 深色的石绿很浅，印上的白字看不清：印压深一档 */
+:root[data-theme="dark"] .jr-oops.ok .jr-oops-seal {
+  background: color-mix(in srgb, var(--good) 55%, #10201c);
+}
 /* 残局、启蒙：还没帮到的那几级是空框（web/slip.js 的 helpSlip） */
 .jr-oops-lives i.off {
   background: none;

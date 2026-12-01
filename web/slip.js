@@ -41,3 +41,15 @@ export function helpSlip(level, text) {
   const lv = Math.max(1, Math.min(3, level));
   return { seal: "错", marks: [1, 2, 3].map((k) => (k <= lv ? "" : "off")), left: HELP[lv], text };
 }
+
+/** 做对了、过关：石绿的印（「对」「过」），没有小印。 */
+export const okSlip = (seal, left, text) => ({ seal, cls: "ok", left, text });
+
+/** 残局、启蒙做对了这一题：小字写一次就对还是错了几次。 */
+export const rightSlip = (errors, text) => okSlip("对", errors ? `错了 ${errors} 次` : "一次就对", text);
+
+/**
+ * 她又说了一句（插件来的台词、模型的话，比写死的那一句新）：做对了、过关的小笺留着，里面换成她这一句（「嗯。」「一手不让。」）；
+ * 别的照旧只是她的一句话（做错了的小笺写的是为什么错，不让她的话盖掉——那时她那一句本来也比它旧）。
+ */
+export const heardOver = (say, heard) => (say?.slip?.cls === "ok" ? { ...say, text: heard, slip: { ...say.slip, text: heard } } : { text: heard, tone: "her" });
