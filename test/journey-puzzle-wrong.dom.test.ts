@@ -1,6 +1,7 @@
 // 游历里的残局做错了：
 // 先摆出过程再回题面——你那一颗落下、朱笔划掉，她应的那一颗落下（带朱圈），旁边一张小笺（为什么、还能错几次）；
-// 停着等你点一下（或回车、Esc）才回题面；错第二次这一关没过，小笺一直留着、没有「看正解」。web/journey-view.js 的 showOops / renderOops。
+// 停着等你点一下（或回车、Esc）才回题面；错第二次这一关没过，小笺一直留着、没有「看正解」。web/journey-view.js 的 showOops，
+// 小笺在题签里她那一句的位置（web/journey/view-shell.js 的 sayOops / slipBox）：回题面以后还留着，只是不再写「点一下棋盘回到题面」。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间用 Playwright 的假时钟。光影关着。
 import type { Server } from "node:http";
 import { createRequire } from "node:module";
@@ -113,14 +114,14 @@ describe.skipIf(!pw)("游历：残局做错了（页面）", () => {
     return page;
   }
 
-  it("错一次：先你那一颗、再划掉和她的应手、再出小笺（不盖住她那一点）；停着不自己回去，按回车回题面", { timeout: 60_000 }, async () => {
+  it("错一次：先你那一颗、再划掉和她的应手，题签里一张小笺（不盖住她那一点）；停着不自己回去，按回车回题面、小笺留着", { timeout: 60_000 }, async () => {
     const page = await openPuzzle();
     const start = (await snap(page)).level.cells;
     await page.mouse.click(...(await pt(page, at("J9"))));
     await page.clock.runFor(100);
     let s = await snap(page);
     expect(s.oops).toMatchObject({ mine: "J9", her: "J7", step: 0, failed: false });
-    expect(await note(page)).toBeNull();
+    expect((await note(page))?.text).toContain("还能错 1 次");
     await page.clock.runFor(450);
     expect((await snap(page)).oops.step).toBe(1);
     await page.clock.runFor(450);
@@ -128,7 +129,7 @@ describe.skipIf(!pw)("游历：残局做错了（页面）", () => {
     const n = (await note(page))!;
     expect(n.text).toContain("她挡在 J7");
     expect(n.text).toContain("还能错 1 次");
-    expect(n.text).toContain("点一下回到题面");
+    expect(n.text).toContain("点一下棋盘回到题面");
     expect(n.spent).toBe(1);
     const [hx, hy] = await pt(page, at("J7"));
     expect(hx > n.left && hx < n.right && hy > n.top && hy < n.bottom).toBe(false);
@@ -140,7 +141,9 @@ describe.skipIf(!pw)("游历：残局做错了（页面）", () => {
     await page.clock.runFor(50);
     s = await snap(page);
     expect(s.oops).toBeNull();
-    expect(await note(page)).toBeNull();
+    const kept = (await note(page))!;
+    expect(kept.text).toContain("还能错 1 次");
+    expect(kept.text).not.toContain("回到题面");
     expect(s.level.cells).toEqual(start);
     expect(s.level.moves).toEqual([]);
     await page.close();

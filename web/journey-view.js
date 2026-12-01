@@ -97,7 +97,6 @@ export function createGomokuJourney(ctx) {
     boardKey,
     letters: { u: () => useUndo(), d: () => useDouble(), f: () => useForesee(), t: () => useToss(), j: () => useReveal() },
     beforeDraw: (r) => {
-      if (!oops || lv?.kind !== "puzzle") renderOops();
       hand.render(handData(r));
     },
     draw,
@@ -105,7 +104,7 @@ export function createGomokuJourney(ctx) {
     snap,
     onStop: () => hand.render(null),
   });
-  const { sayIt, send, run, report, finish } = sh;
+  const { sayIt, sayOops, send, run, report, finish } = sh;
   // 卡签「手牌」：你的在下沿、关主的在上沿；卡起作用时探出来按印，成路时盘中按大印
   const hand = createHand({ game: "gomoku", reduced: () => ctx.reduced(), rerender: () => ctx.render(), use: (id) => id === "jieju" && useReveal() });
 
@@ -427,17 +426,19 @@ export function createGomokuJourney(ctx) {
     lv.last = null;
     report();
     showOops(pz, before, i, r);
+    const why = `${r.why}${/[。？！]$/.test(r.why) ? "" : "。"}`;
+    const slip = { why, used: pz.errors, total: PUZZLE_TRIES, forgiven: !!r.forgiven, failed: !!r.failed };
     if (r.failed) {
       lv.state = "over";
-      sayIt(`${r.why}${/[。？！]$/.test(r.why) ? "" : "。"}错了两次，这一关没过。`, "no");
+      sayOops(slip, `${why}错了两次，这一关没过。`);
       finish("lose", "错了两次");
-    } else if (r.forgiven) sayIt(`${r.why}${/[。？！]$/.test(r.why) ? "" : "。"}悔一手：这一次不算，回到题面。`, "hint");
-    else sayIt(`${r.why}${/[。？！]$/.test(r.why) ? "" : "。"}还能错一次。`, "hint");
+    } else if (r.forgiven) sayOops(slip, `${why}悔一手：这一次不算，回到题面。`);
+    else sayOops(slip, `${why}还能错一次。`);
     ctx.render();
     return true;
   }
 
-  /** 错了：盘上摆出你那一手（朱笔划掉）、她怎么应，旁边一张小笺说为什么；停一会儿（点一下）回题面，这一关没过就一直留着。 */
+  /** 错了：盘上摆出你那一手（朱笔划掉）、她怎么应（题签里换成一张小笺说为什么，view-shell 的 sayOops）；点一下回题面，这一关没过就一直摆着。 */
   function showOops(pz, before, i, r) {
     const you = pz.you;
     const herC = you === 1 ? 2 : 1;
@@ -458,8 +459,7 @@ export function createGomokuJourney(ctx) {
     const quick = ctx.reduced();
     oops = { cells, mine: i, her, line, why: r.why, used: pz.errors, total: PUZZLE_TRIES, forgiven: !!r.forgiven, failed: !!r.failed, at: her ?? i, step: quick ? 2 : 0 };
     const o = oops;
-    // 播到 2（小笺出来）以后停着，点一下、回车、Esc 才回题面（——
-    // 以前停 1.8 秒自己回去）；没过的一直留着
+    // 播完（0 你那一颗、1 划掉和她那一颗）停着，点一下、回车、Esc 才回题面；没过的一直留着
     const settle = () => {};
     const next = () => {
       if (oops !== o) return;
@@ -683,80 +683,6 @@ export function createGomokuJourney(ctx) {
     return { cards: r.cards, fine: r.fine ?? [], v2: isV2(r), status, usable: (id) => id === "jieju" && canReveal(), her, center, top };
   }
 
-  /** 错了那一下的小笺：贴在出事的那一点旁边（她应的那一手，没有就是你那一手）。 */
-  function renderOops() {
-    const stage = ctx.canvas.parentElement;
-    let box = stage?.querySelector(":scope > .jr-oops");
-    const show = !!oops && oops.step >= 2 && lv?.kind === "puzzle" && !ctx.canvas.hidden;
-    if (!show) {
-      if (box) box.hidden = true;
-      return;
-    }
-    if (!box) {
-      box = document.createElement("div");
-      box.className = "jr-oops";
-      box.setAttribute("role", "status");
-      // 点小笺本身也回题面（它盖在棋盘上，点到它和点棋盘一样）
-      box.addEventListener("click", (e) => {
-        e.stopPropagation();
-        dropOops();
-      });
-      stage.append(box);
-    }
-    box.hidden = false;
-    box.textContent = "";
-    const head = el("div", "jr-oops-head");
-    head.append(el("span", "jr-oops-seal", oops.failed ? "败" : "错"));
-    const lives = el("span", "jr-oops-lives");
-    lives.setAttribute("aria-label", oops.failed ? "机会用完了" : `还能错 ${oops.total - oops.used} 次`);
-    for (let k = 0; k < oops.total; k++) lives.append(el("i", k < oops.used ? "spent" : ""));
-    head.append(lives, el("span", "jr-oops-left", oops.failed ? "这一关没过" : oops.forgiven ? "悔一手：这次不算" : `还能错 ${oops.total - oops.used} 次`));
-    box.append(head, el("p", "jr-oops-why", oops.why));
-    // 没过就是没过
-    if (!oops.failed) box.append(el("p", "jr-oops-tip", "点一下回到题面"));
-    // 摆在出事那一点的上、下、左、右，挑盖住的子最少的那一边（一样多挑离那一点近的）；不出棋盘那一块
-    const p = view.pointOf(oops.at);
-    const cv = ctx.canvas.getBoundingClientRect();
-    const sr = stage.getBoundingClientRect();
-    const ox = cv.left - sr.left;
-    const oy = cv.top - sr.top;
-    const x = ox + p.x;
-    const y = oy + p.y;
-    const w = box.offsetWidth;
-    const h = box.offsetHeight;
-    const gap = p.step * 0.8;
-    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    // 候选：那一点四周，再加上整块棋盘上每隔半格的位置（盘上子多时找一块空地方）
-    const spots = [
-      [x + gap, y - h / 2],
-      [x - gap - w, y - h / 2],
-      [x - w / 2, y - gap - h],
-      [x - w / 2, y + gap],
-    ];
-    for (let t = 0; t <= sr.height - h; t += p.step / 2) for (let l = 0; l <= sr.width - w; l += p.step / 2) spots.push([l, t]);
-    for (const s of spots) {
-      s[0] = clamp(s[0], 4, sr.width - w - 4);
-      s[1] = clamp(s[1], 4, sr.height - h - 4);
-    }
-    const stones = [];
-    oops.cells.forEach((c, i) => {
-      if (c) {
-        const q = view.pointOf(i);
-        stones.push([ox + q.x, oy + q.y]);
-      }
-    });
-    const cost = ([l, t]) => {
-      const r = p.step * 0.45;
-      const hit = stones.filter(([sx, sy]) => sx + r > l && sx - r < l + w && sy + r > t && sy - r < t + h).length;
-      // 盖住出事那一点本身最糟
-      const self = x > l - gap / 2 && x < l + w + gap / 2 && y > t - gap / 2 && y < t + h + gap / 2 ? 100 : 0;
-      return hit * 10 + self + Math.hypot(l + w / 2 - x, t + h / 2 - y) / 100;
-    };
-    const best = spots.reduce((a, b) => (cost(b) < cost(a) ? b : a));
-    box.style.left = `${best[0]}px`;
-    box.style.top = `${best[1]}px`;
-  }
-
   function draw(r) {
     if (r.phase === "tea") return drawCells(Int8Array.from(r.lastBoard.cells), { still: true });
     if (lv.kind === "puzzle") {
@@ -771,9 +697,8 @@ export function createGomokuJourney(ctx) {
         const cells = oops.step === 0 ? Int8Array.from(oops.cells).map((c, k) => (k === oops.her ? 0 : c)) : oops.cells;
         const late = oops.step >= 1;
         drawCells(cells, { last: late ? (oops.her ?? oops.mine) : oops.mine, ring: late && !oops.line ? oops.her : null, line: late ? oops.line : null, strike: late ? oops.mine : null, small: pz.rules.small, ghost: pz.you });
-        return renderOops();
+        return;
       }
-      renderOops();
       const done = pz.result === "win";
       // 她那一手还没落（lv.pend）：先不画
       const shown = lv.pend ? Int8Array.from(pz.run.cells, (c, k) => (k === lv.pend.cell ? 0 : c)) : pz.run.cells;

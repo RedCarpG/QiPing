@@ -75,7 +75,7 @@ export function createGoJourney(ctx) {
     snap,
     onStop: () => view.stop(),
   });
-  const { sayIt, send, run, report, finish } = sh;
+  const { sayIt, sayOops, send, run, report, finish } = sh;
   const n = () => (lv?.g ? lv.g.n : 9);
   const name = (c) => (c < 0 ? "停一手" : coordName(c, n()));
 
@@ -389,14 +389,14 @@ export function createGoJourney(ctx) {
     const why = `${r.key === "timeout" ? "超时了。" : `${r.why}${ko}${r.refute !== null && r.refute !== undefined && r.refute >= 0 ? `她下 ${name(r.refute)}。` : ""}`}`;
     if (r.failed) {
       lv.state = "over";
-      sayIt(`${why}这一关没过。`, "no");
+      sayOops({ why, used: pz.errors, total: pz.tries, forgiven: false, failed: true }, `${why}这一关没过。`);
       finish("lose", r.key === "timeout" ? "超时" : `错了 ${pz.tries} 次`);
     } else {
       const b = lv.before;
       if (b && cell >= 0) showOops(b.cells, cell, r.refute, b.base);
-      const back = lv.oops ? "点一下回到题面。" : "";
-      if (r.forgiven) sayIt(`${why}悔一手：这一次不算。${back}`, "hint");
-      else sayIt(`${why}还能错 ${r.left ?? 1} 次。${back}`, "hint");
+      const slip = { why, used: pz.errors, total: pz.tries, forgiven: !!r.forgiven, failed: false };
+      if (r.forgiven) sayOops(slip, `${why}悔一手：这一次不算。`);
+      else sayOops(slip, `${why}还能错 ${r.left ?? 1} 次。`);
     }
     lv.before = null;
     ctx.render();

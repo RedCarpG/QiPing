@@ -10,7 +10,7 @@ import { el } from "./journey/ui.js";
 import { createJourneyShell, runGen } from "./journey/view-shell.js";
 import { herLands } from "./her-lands.js";
 import { GUARD_LOSS, guardSearch, guardVerdict, makeXqSearch, mimicMove, xqBossById, xqTrap } from "./journey/xq-her.js";
-import { RESIGN_MATE, XQ_NODES, XqLevelGame, leadText, replayXq, replayXqPuzzle, resignOk, xqPuzzleSolver, xqRecheck } from "./journey/xq-level.js";
+import { PUZZLE_TRIES, RESIGN_MATE, XQ_NODES, XqLevelGame, leadText, replayXq, replayXqPuzzle, resignOk, xqPuzzleSolver, xqRecheck } from "./journey/xq-level.js";
 import { activeCards, levelRules } from "./journey/run.js";
 import { mainLine } from "./solvers/xiangqi.js";
 import { createXiangqiBoardView } from "./xiangqi-board-view.js";
@@ -79,7 +79,7 @@ export function createXiangqiJourney(ctx) {
     pageLevel,
     snap,
   });
-  const { sayIt, send, run, report, finish } = sh;
+  const { sayIt, sayOops, send, run, report, finish } = sh;
 
   function halt() {
     stopThink?.();
@@ -416,14 +416,15 @@ export function createXiangqiJourney(ctx) {
       if (r.refute !== undefined && r.refute !== null) marks = [toOf(r.refute)];
       report();
       const why = `${r.why}${r.refute ? `（她走 ${iccs(r.refute)}）` : ""}`;
+      const slip = { why, used: pz.errors, total: PUZZLE_TRIES, forgiven: !!r.forgiven, failed: !!r.failed };
       if (r.failed) {
         lv.state = "over";
-        sayIt(`${why}错了两次，这一关没过。`, "no");
+        sayOops(slip, `${why}错了两次，这一关没过。`);
         finish("lose", "错了两次");
       } else {
         showOops(fen0, m, r.refute, base0);
-        if (r.forgiven) sayIt(`${why}悔一手：这一次不算。点一下回到题面。`, "hint");
-        else sayIt(`${why}还能错一次。点一下回到题面。`, "hint");
+        if (r.forgiven) sayOops(slip, `${why}悔一手：这一次不算。`);
+        else sayOops(slip, `${why}还能错一次。`);
       }
       ctx.render();
     });

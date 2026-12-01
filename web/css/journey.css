@@ -1590,20 +1590,19 @@ button.jr-card:not([disabled]):hover,
   animation: none;
 }
 
-/* ── 残局做错了（错了只是一行字、不知道错在哪）：盘上划掉你那一手、她应的落下，旁边一张小笺 ── */
+/* ── 游历的题做错了：盘上划掉你那一手、她应的落下；题签里她那一句换成一张小笺（view-shell.js 的 sayOops / slipBox） ── */
 .jr-oops {
   /* 小笺的纸色跟着主题（同 paper.css 那几张纸）：浅色旧宣纸，深色染了墨的旧纸，字照主题的 --text */
   --slip-bg: rgb(244 235 216);
-  position: absolute;
-  z-index: 30;
-  width: min(17rem, 60%);
+  margin: 0.6rem 0 0.4rem;
   padding: 0.7rem 0.9rem 0.8rem;
   border-radius: 0.6rem;
   background: var(--slip-bg);
-  box-shadow: 0 0.3rem 1.2rem rgb(0 0 0 / 0.18), 0 0 0 1px var(--edge);
+  box-shadow: 0 0.2rem 0.8rem rgb(0 0 0 / 0.14), 0 0 0 1px var(--edge);
   font: 1.25rem/1.55 var(--font-song);
   color: var(--text);
-  pointer-events: auto;
+  /* 题签的字靠一圈桌色的晕托着；小笺自己有底，不要晕 */
+  text-shadow: none;
 }
 :root[data-theme="dark"] .jr-oops {
   --slip-bg: rgb(38 29 21);
@@ -1650,8 +1649,17 @@ button.jr-card:not([disabled]):hover,
   font-size: 1.15rem;
   color: var(--muted);
 }
-.jr-oops-why {
+/* 为什么那一句挂着 pr-say（题签逐字写出），样子照小笺：宋体、不要前面那枚小菱形 */
+.jr-oops .jr-oops-why,
+.prdesk .jr-oops .jr-oops-why {
   margin: 0;
+  padding: 0;
+  font: 400 1.3rem/1.6 var(--font-song);
+  letter-spacing: 0;
+  color: var(--text);
+}
+.prdesk .jr-oops .jr-oops-why::before {
+  content: none;
 }
 .jr-oops-tip {
   margin: 0.4rem 0 0;

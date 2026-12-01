@@ -82,6 +82,11 @@ export function createJourneyShell(ctx, o) {
   const lv = o.lv;
   const run = () => data?.active ?? null;
   const sayIt = (text, tone = "plain") => (say = text ? { text, tone, at: Date.now() } : null);
+  /**
+   * 题做错了：题签里她那一句换成一张小笺（「错」字印、几枚表示机会的小印、还能错几次、为什么、怎么回题面）。
+   * slip：{ why, used, total, forgiven, failed }；text 是整句（读屏念的、换成别的一句以前留着）。
+   */
+  const sayOops = (slip, text) => (say = { text, tone: slip.failed ? "no" : "hint", at: Date.now(), slip });
   const narrow = () => document.getElementById("card")?.dataset.layout === "narrow" || window.innerWidth < NARROW;
   const levelName = (node) => `第 ${node.layer + 1} 层 · ${TYPE_NAME[node.type]}`;
   const ui = createJourneyUi({
@@ -478,10 +483,12 @@ export function createJourneyShell(ctx, o) {
     if (r.phase === "level" && l) {
       box.append(el("div", l.spec.boss ? "lbl jr-bossname" : "lbl", levelName(l.node)));
       box.append(el("p", "pr-ask", o.levelAsk(true)));
+      // 做错了的小笺紧跟在题面下面（题签下面一截规矩、卡，排在最后会被挤到要滚才看得见）
+      if (slipped()) sayBox(box);
       o.pageLevel(box, r, l, boss);
     }
     ui.renderHand(box, r);
-    sayBox(box);
+    if (!(r.phase === "level" && l && slipped())) sayBox(box);
     // 终局留着的时候插件那边已经不在这一关了：不摆「放弃这一关」
     if (!ahead) ui.renderFoot(box, r);
     // 没在下的时候：只写「险途」（≥ 1 档才写）；种子是调试用的，不给你看
@@ -493,10 +500,33 @@ export function createJourneyShell(ctx, o) {
   function sayBox(box) {
     const her = sayText();
     if (!her) return;
+    if (her.slip) return box.append(slipBox(her));
     const p = el("p", `pr-say jr-say ${her.tone ?? ""}${lv()?.spec.boss && run()?.phase === "level" && her.tone !== "plain" && brushable(her.text) ? " jr-boss-say" : ""}`, her.text);
     p.setAttribute("aria-live", "polite");
     box.append(p);
   }
+
+  /** 做错了的那张小笺（在题签里，她那一句的位置）：摆着错的那一手时写「点一下回到题面」，回去了小笺留着、这一行不写。 */
+  function slipBox(her) {
+    const s = her.slip;
+    const box = el("div", `jr-oops${s.failed ? " failed" : ""}`);
+    box.setAttribute("role", "status");
+    const head = el("div", "jr-oops-head");
+    head.append(el("span", "jr-oops-seal", s.failed ? "败" : "错"));
+    const lives = el("span", "jr-oops-lives");
+    lives.setAttribute("aria-hidden", "true");
+    for (let k = 0; k < s.total; k++) lives.append(el("i", k < s.used ? "spent" : ""));
+    head.append(lives, el("span", "jr-oops-left", s.failed ? "这一关没过" : s.forgiven ? "悔一手：这次不算" : `还能错 ${s.total - s.used} 次`));
+    // 为什么那一句用 pr-say：题签逐字写出来（main.js 的 writeDeskSay）、读屏念整句
+    const why = el("p", "pr-say jr-oops-why", s.why);
+    why.setAttribute("aria-label", her.text);
+    why.setAttribute("aria-live", "polite");
+    box.append(head, why);
+    if (!s.failed && o.oopsOpen?.()) box.append(el("p", "jr-oops-tip", "点一下棋盘回到题面"));
+    return box;
+  }
+
+  const slipped = () => !!sayText()?.slip;
 
   function sayText() {
     if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };
@@ -657,6 +687,7 @@ export function createJourneyShell(ctx, o) {
     send,
     run,
     sayIt,
+    sayOops,
     levelName,
     narrow,
     newLevel,
