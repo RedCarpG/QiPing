@@ -4403,10 +4403,15 @@ function renderSide() {
 let deskOn = false;
 const wantDesk = () => {
   const which = sideNow();
-  return (which === "primer" || which === "puzzle") && prefs.tab === "primer" && !pageNow() && !$("board").hidden && !!pp().renderPage;
+  return (which === "primer" || which === "puzzle") && !pageNow() && !$("board").hidden && !!pp().renderPage;
 };
 function renderDesk() {
   const on = wantDesk();
+  // 菜单里点过别的页（设置、棋录……）再回到棋桌：那一页（prefs.tab）还停在别处，题签那一页没画。回到「启蒙」那一页再画一次
+  if (on && prefs.tab !== "primer") {
+    prefs.tab = "primer";
+    renderSide();
+  }
   const desk = $("prdesk");
   const pg = $("p-primer");
   if (on && pg.parentNode !== desk) desk.append(pg);
@@ -4469,7 +4474,8 @@ function renderBoardNext() {
   const st = primerOn() && !viewing && !review && !sheetShown() && !desk ? pp().nextStep?.() : null;
   // 宽窗口：那一行挪到棋盘上面那一条（位置一直留着，免得出来、收起时棋盘跳）；窄窗口照旧在棋盘上
   const row = $("nextrow");
-  const wantRow = card.dataset.layout !== "narrow" && primerOn() && !viewing && !review && !$("board").hidden && !desk;
+  // 游历没有「下一步」这一条（pp().nextStep 没有）：不给它留
+  const wantRow = card.dataset.layout !== "narrow" && primerOn() && !viewing && !review && !$("board").hidden && !desk && !!pp().nextStep;
   const home = wantRow ? row : $("stage");
   if (b.parentElement !== home) home.append(b);
   if (row.hidden === wantRow) {

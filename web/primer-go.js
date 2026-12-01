@@ -493,8 +493,12 @@ export function valueOf(p, g = gameOf(p)) {
   throw new Error(`${p.id}：不认得的 rule ${p.rule}`);
 }
 
-/** 「黑胜 ¾ 子（1.5 目）」：result 题的选项字。 */
-export const resultText = (margin) => (margin === 0 ? "和棋" : `${margin > 0 ? "黑" : "白"}胜 ${marginText(margin)}`);
+/** 「黑胜 1.5 目（¾ 子）」：result 题的选项字。启蒙先教目（一个点一目），子放在括号里（两目算一子，对局结果写的是子）。 */
+export const resultText = (margin) => {
+  if (margin === 0) return "和棋";
+  const zi = marginText(margin).split(" 子")[0];
+  return `${margin > 0 ? "黑" : "白"}胜 ${num(Math.abs(margin))} 目（${zi} 子）`;
+};
 
 // ── 提示 ─────────────────────────────
 
@@ -510,6 +514,8 @@ export function hintOf(p, level) {
 export function demoOf(p) {
   const d = p.hints?.[2]?.demo;
   if (d) return { demo: cells(d) };
+  // 数子的题（谁赢、一方多少、赢多少）：她一行行数给你看（countFrames），数完指着那个答案
+  if (p.kind === "choice" && (p.rule === "winner" || p.rule === "area" || p.rule === "result")) return { choose: answerOf(p), count: true };
   if (p.kind === "choice") return { choose: answerOf(p) };
   if (p.kind === "points") return { points: answerOf(p) };
   return {};
@@ -545,6 +551,66 @@ export function demoFrames(p) {
       });
     });
   }
+  return frames;
+}
+
+/** 小数照写，整数不带「.0」。 */
+const num = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+/**
+ * 数子的演示（第七课 · 数，docs/primer.md §9.5）：先拿掉死子；黑一行一行数（子和它围住的空点，标 1、2、3……，空点铺上黑的小方块），
+ * 再数白；白加贴目；最后比一比、说赢几目、几子。回 [{ cells, owner, numbers, say, hold }]：
+ * owner 已经数到的地（1 黑、2 白，棋盘画小方块）；numbers 标的数；say 这一帧她说的（没有就不换）；hold 这一帧停多久（毫秒）。
+ * 单官（两边都不是的空点）不数。
+ */
+export function countFrames(p) {
+  const g = gameOf(p);
+  const dead = cells(p.dead);
+  const s = g.score(dead);
+  const own = s.owner;
+  const base = Int8Array.from(g.cells);
+  for (const c of dead) base[c] = EMPTY;
+  const frames = [{ cells: Int8Array.from(g.cells), owner: null, numbers: [], say: "我数一遍：先黑，后白。", hold: 1400 }];
+  if (dead.length) frames.push({ cells: base, owner: null, numbers: [], say: `先拿掉死子 ${dead.map(cellName).join("、")}：那一点算对方的。`, hold: 1800 });
+  // 地的小方块：一方数完才铺上（数着的时候数字写在点上，方块会盖住数字）
+  const shown = new Int8Array(N * N);
+  const counted = { [BLACK]: 0, [WHITE]: 0 };
+  for (const color of [BLACK, WHITE]) {
+    let k = 0;
+    const nums = [];
+    const before = Int8Array.from(shown);
+    for (let y = 0; y < N; y++) {
+      let any = false;
+      for (let x = 0; x < N; x++) {
+        const i = y * N + x;
+        if (own[i] !== color) continue;
+        any = true;
+        nums.push({ s: i, n: ++k });
+        if (!base[i]) shown[i] = color;
+      }
+      if (any) frames.push({ cells: base, owner: before.some(Boolean) ? before : null, numbers: nums.map((x) => ({ ...x })), say: null, hold: 450 });
+    }
+    counted[color] = k;
+    const last = frames[frames.length - 1];
+    last.say = color === BLACK ? `黑：子加它围住的空点，一共 ${k}。一个点算一目。` : `白：一共 ${k}。`;
+    last.hold = 2000;
+  }
+  const komi = s.komi + s.bonus;
+  const nb = counted[BLACK];
+  const nw = counted[WHITE] + komi;
+  const tail = frames[frames.length - 1];
+  frames.push({ ...tail, say: `黑先下，占了便宜，所以白再加 ${num(komi)} 目（叫贴目）：${counted[WHITE]} + ${num(komi)} = ${num(nw)}。`, hold: 2400 });
+  const m = nb - nw;
+  const who = m > 0 ? "黑" : "白";
+  const zi = marginText(m).split(" 子")[0];
+  frames.push({
+    ...tail,
+    // 最后：两边的地都铺上，数字收起来
+    owner: Int8Array.from(shown),
+    numbers: [],
+    say: m === 0 ? `黑 ${num(nb)}，白 ${num(nw)}：一样多，和棋。` : `黑 ${num(nb)}，白 ${num(nw)}：${who}多 ${num(Math.abs(m))}，${who}胜 ${num(Math.abs(m))} 目。按子说，两目算一子：${who}胜 ${zi} 子。`,
+    hold: 0,
+  });
   return frames;
 }
 

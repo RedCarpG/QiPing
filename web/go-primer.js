@@ -7,7 +7,7 @@
 import { createGoBoardView } from "./go-board-view.js";
 import { lessonSeals } from "./primer-seals.js";
 import { FINAL_EXAM, LESSONS, examOf, lessonPuzzles, lessonTitle, puzzleById } from "./primer-go-bank.js";
-import { N, Puzzle, cell as cellOf, cellName, demoFrames, demoOf, focusOf, gameOf, hintOf, youOf } from "./primer-go.js";
+import { N, Puzzle, cell as cellOf, cellName, countFrames, demoFrames, demoOf, focusOf, gameOf, hintOf, youOf } from "./primer-go.js";
 import { LessonRun } from "./primer.js";
 import { nextStepNode, stepKey } from "./next-step.js";
 
@@ -337,6 +337,7 @@ export function createGoPrimer(ctx) {
   function playDemo(d, hint) {
     stopDemo();
     const q = p();
+    if (d.count) return playCount(q, d, hint);
     if (d.choose !== undefined) {
       showRight = d.choose;
       sayIt(hint ? "是这个。你来选。" : "是这个。", "hint");
@@ -375,6 +376,41 @@ export function createGoPrimer(ctx) {
       }
     };
     demo.timer = setTimeout(tick, DEMO_MS);
+  }
+
+  /**
+   * 数子的演示（第七课 · 数）：一帧一帧数（countFrames），每帧停的时间不一样，她边数边说；数完指着答案（提示里）。
+   * 动效「关」直接到最后一帧。
+   */
+  function playCount(q, d, hint) {
+    const frames = countFrames(q).map((f) => ({ cells: f.cells, owner: f.owner, labels: f.numbers, links: [], ghosts: [], say: f.say, hold: f.hold }));
+    const finish = () => {
+      if (!demo) return;
+      demo.done = true;
+      demo.timer = 0;
+      if (d.choose !== undefined) showRight = d.choose;
+      const last = demo.frames[demo.frames.length - 1].say;
+      sayIt(hint && d.choose !== undefined ? `${last}你来选。` : last, "hint");
+      ctx.render();
+    };
+    demo = { frames, k: 0, hint, timer: 0, done: false };
+    if (ctx.reduced()) {
+      demo.k = frames.length - 1;
+      return finish();
+    }
+    if (frames[0].say) sayIt(frames[0].say, "hint");
+    ctx.render();
+    const tick = () => {
+      if (!demo) return;
+      if (demo.k >= demo.frames.length - 1) return finish();
+      demo.k++;
+      const f = demo.frames[demo.k];
+      if (f.say) sayIt(f.say, "hint");
+      ctx.render();
+      if (demo.k >= demo.frames.length - 1) return finish();
+      demo.timer = setTimeout(tick, f.hold || DEMO_MS);
+    };
+    demo.timer = setTimeout(tick, frames[0].hold || DEMO_MS);
   }
 
   function stopDemo() {
@@ -765,6 +801,8 @@ export function createGoPrimer(ctx) {
       picked: puzzle && !demo ? [...puzzle.picked] : [],
       labels: f?.labels ?? [],
       links: f?.links ?? [],
+      // 数子的演示：已经数到的地（小方块）
+      owner: f?.owner ?? null,
       ghosts: f?.ghosts ?? [],
     });
   }
@@ -868,6 +906,9 @@ export function createGoPrimer(ctx) {
       const talk = el("div", "pr-talk");
       for (const t of run.tryRight ? [l.talk[0]] : l.talk) talk.append(el("p", "", t));
       box.append(talk);
+      // 她边摆边说的（数子的演示一句句说）
+      const her = demo ? sayText() : null;
+      if (her) box.append(sayNode(her));
       const st = nextStep();
       if (st) box.append(nextStepNode(st, ctx));
       box.append(el("p", "note", "棋盘上摆的是试试看那一题。"));

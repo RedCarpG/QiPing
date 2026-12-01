@@ -2,7 +2,7 @@
 // 死活题照 go-life 的结论；构建时的检查（checkBank）全过。
 import { describe, expect, it } from "vitest";
 import { FINAL_EXAM, LESSONS, PUZZLES, examOf, lessonPuzzles, puzzleById } from "../web/primer-go-bank.js";
-import { Puzzle, answerOf, cell, cellName, checkBank, demoFrames, gameOf, lifeAfter, replay, solutions } from "../web/primer-go.js";
+import { Puzzle, answerOf, cell, cellName, checkBank, countFrames, demoFrames, demoOf, gameOf, lifeAfter, replay, solutions } from "../web/primer-go.js";
 import { solveLife } from "../web/go-life.js";
 import { goRightTrace } from "./primer-go-helpers.js";
 
@@ -49,6 +49,28 @@ describe("围棋启蒙的题库", () => {
       expect(g.size).toBe(9);
       expect(demoFrames(p).length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe("数子的演示（第七课 · 数）", () => {
+  it("黑一行行数，数到的数和 Game.score 一样；死子先拿掉；最后一句说赢几目、几子", () => {
+    for (const id of ["go-shu-1", "go-shu-4", "go-shu-5", "go-shu-x"]) {
+      const p = byId(id);
+      const fs = countFrames(p);
+      const s = gameOf(p).score((p.dead ?? []).map(cell));
+      const last = fs.at(-1)!;
+      // 最后一帧白数到的最大的数 + 黑数完那一帧最大的数，合起来等于两边的地加子
+      const blackDone = fs.find((f) => f.say?.startsWith("黑："))!;
+      const nb = Math.max(...blackDone.numbers.map((x) => x.n));
+      expect(nb).toBe(s.black);
+      expect(last.say).toContain(s.margin > 0 ? "黑胜" : "白胜");
+      expect(last.say).toContain("两目算一子");
+      if (p.dead?.length) expect(fs[1].say).toContain("先拿掉死子");
+    }
+  });
+  it("数子的题，提示第三级是数一遍再指着答案", () => {
+    expect(demoOf(byId("go-shu-4"))).toMatchObject({ count: true });
+    expect(demoOf(byId("go-qi-1")).count).toBeUndefined();
   });
 });
 
@@ -157,7 +179,7 @@ describe("错了说为什么（规则查的）", () => {
     expect(byId("go-shu-2").options![answerOf(byId("go-shu-2")) as number].value).toBe(42);
     expect(pick("go-shu-3", "B6")).toMatchObject({ ok: false, why: "还少 1 个点。" });
     expect(pick("go-shu-3", "B6", "H4")).toMatchObject({ ok: true });
-    expect(byId("go-shu-4").options![answerOf(byId("go-shu-4")) as number].text).toBe("白胜 2¼ 子（4.5 目）");
+    expect(byId("go-shu-4").options![answerOf(byId("go-shu-4")) as number].text).toBe("白胜 4.5 目（2¼ 子）");
   });
 
   it("亮着的那一块外面点了不算错（不记错一次）", () => {
