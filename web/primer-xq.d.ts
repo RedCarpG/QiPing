@@ -36,7 +36,7 @@ export function options(p: PrimerPuzzle): { text: string; wrong?: string; key?: 
 export function answerOf(p: PrimerPuzzle): number[] | number | null;
 export function blockers(pos: Position, from: number, to: number, key: string): number[];
 export function hintOf(p: PrimerPuzzle, level: number): { text?: string; mark?: number[]; demo?: number[]; points?: number[]; choose?: number };
-export function demoOf(p: PrimerPuzzle): { demo?: number[]; points?: number[]; choose?: number };
+export function demoOf(p: PrimerPuzzle): { demo?: number[]; points?: number[]; from?: number; choose?: number };
 export function replay(p: PrimerPuzzle, trace: { moves?: number[]; picks?: number[]; choose?: number }): boolean;
 export function checkPuzzle(p: PrimerPuzzle): string[];
 export function solutions(p: PrimerPuzzle): number[];

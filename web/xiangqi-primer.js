@@ -307,7 +307,9 @@ export function createXqPrimer(ctx) {
     } else if (d.points) {
       const cells = Int8Array.from(puzzle ? puzzle.cells : new Game({ fen: fenOf(q) }).pos.cells);
       frames.push({ cells, numbers: [] });
-      d.points.forEach((s, k) => frames.push({ cells, numbers: d.points.slice(0, k + 1).map((x, j) => ({ s: x, n: j + 1 })) }));
+      // 点出能走的点：从这颗子到每一点画一条路（马拐过马腿），手数标在点上
+      const paths = (k) => (d.from === undefined ? [] : d.points.slice(0, k + 1).map((to) => ({ from: d.from, to })));
+      d.points.forEach((s, k) => frames.push({ cells, numbers: d.points.slice(0, k + 1).map((x, j) => ({ s: x, n: j + 1 })), paths: paths(k) }));
     } else if (d.choose !== undefined) {
       showRight = d.choose;
       sayIt(hint ? "是这个。你来选。" : "是这个。", "hint");
@@ -706,6 +708,7 @@ export function createXqPrimer(ctx) {
       picked: puzzle && !demo ? [...puzzle.picked] : [],
       ghosts: f?.ghosts ?? [],
       numbers: f?.numbers ?? [],
+      paths: f?.paths ?? [],
     });
   }
 

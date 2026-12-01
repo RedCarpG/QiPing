@@ -1,5 +1,5 @@
 // 手感的效果层（「E1 基础」，设计 docs/board-games-feel.md §4、§6 E1、§11；样子见 docs/board-games-ui.md「手感基础」）。
-// 棋盘上面叠一张效果 canvas（#fx，和 #board 一样大、一样位置），后面的 PR（拿起和落下、终局大字、关键时刻、吃子）都往这里加「一下」：
+// 棋盘上面叠一张效果 canvas（#fx，和 #board 同一个坐标，四边多出 FX_BLEED），后面的 PR（拿起和落下、终局大字、关键时刻、吃子）都往这里加「一下」：
 //   feel.play({ dur, frame(c, t), done?() })：t 是这一下开始以后过了多少毫秒（0 … dur）；frame 每一帧从头画（效果层每帧先清空）。
 //   c.g、c.W、c.H：效果 canvas 的 2d 和大小（CSS 像素，和棋盘同一个坐标）；c.motion：「normal」「less」「off」（web/motion.js）；
 //   c.tremble(at, amp, dur)：棋盘一颤（web/feel-physics.js 的 tremble，≤ 3 像素；只在「正常」时有，只动棋盘那一层）；
@@ -59,9 +59,22 @@ const VARS = {
  * @param {{ fx: HTMLCanvasElement, big?: HTMLCanvasElement | null, shake?: HTMLElement[], motion?: () => string,
  *   raf?: (f: FrameRequestCallback) => number, caf?: (id: number) => void, now?: () => number, dpr?: () => number, onFinish?: () => void }} o
  */
+/**
+ * 效果层往棋盘外多出这么一圈（CSS 像素）：边上那一路的子拿在手上、抬起、落下、碎开时伸出棋盘的那半边不被画布切掉。
+ * 坐标照旧是棋盘的（0,0 是棋盘左上角），画布本身往左上挪 FX_BLEED。
+ */
+export const FX_BLEED = 64;
+
 export function createFeel(o) {
   const fx = o.fx;
   const g = fx.getContext("2d");
+  /** 整张效果层清空（连棋盘外那一圈）。 */
+  const clearFx = () => {
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, fx.width, fx.height);
+    g.restore();
+  };
   const big = o.big ?? null;
   const bg = big ? big.getContext("2d") : null;
   const fly = o.fly ?? null;
@@ -141,7 +154,7 @@ export function createFeel(o) {
     }
     flyDirty = true;
     const r = fx.getBoundingClientRect();
-    return { g: flg, x0: r.left, y0: r.top, W: FW, H: FH };
+    return { g: flg, x0: r.left + FX_BLEED, y0: r.top + FX_BLEED, W: FW, H: FH };
   }
   function clearFly() {
     if (!flyDirty || !flg) return;
@@ -235,7 +248,7 @@ export function createFeel(o) {
 
   /** 这些一下全画到 t（或最后），返回播完了的。 */
   function drawAll(at, toEnd) {
-    g.clearRect(0, 0, W, H);
+    clearFx();
     clearFly();
     drawHolds(at);
     const acc = [0, 0];
@@ -258,7 +271,7 @@ export function createFeel(o) {
     if (!running.length) {
       clearPlate();
       clearFly();
-      g.clearRect(0, 0, W, H);
+      clearFx();
       drawHolds(now());
       applyShake([0, 0]);
       if (bigDirty && bigApi) {
@@ -344,7 +357,7 @@ export function createFeel(o) {
     if (hd) hd.frame = spec.frame;
     else holds.set(key, { frame: spec.frame, t0: now(), settled: false });
     if (running.length) return void (frame || spin());
-    g.clearRect(0, 0, W, H);
+    clearFx();
     drawHolds(now());
     if (restless()) spin();
   }
@@ -353,7 +366,7 @@ export function createFeel(o) {
   function release(key) {
     if (!holds.delete(key)) return;
     if (running.length) return;
-    g.clearRect(0, 0, W, H);
+    clearFx();
     drawHolds(now());
     if (!restless() && frame) {
       caf(frame);
@@ -404,10 +417,10 @@ export function createFeel(o) {
     sc.width = fx.width;
     sc.height = fx.height;
     const sg = sc.getContext("2d");
-    sg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sg.setTransform(dpr, 0, 0, dpr, FX_BLEED * dpr, FX_BLEED * dpr);
     drawIt(sg);
-    const px = Math.min(fx.width - 1, Math.max(0, Math.floor(x * dpr)));
-    const py = Math.min(fx.height - 1, Math.max(0, Math.floor(y * dpr)));
+    const px = Math.min(fx.width - 1, Math.max(0, Math.floor((x + FX_BLEED) * dpr)));
+    const py = Math.min(fx.height - 1, Math.max(0, Math.floor((y + FX_BLEED) * dpr)));
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.beginPath();
@@ -438,30 +451,31 @@ export function createFeel(o) {
     for (const [x, y] of at) g.clearRect(x, y, 1, 1);
     g.restore();
     if (holds.size) {
-      g.clearRect(0, 0, W, H);
+      clearFx();
       drawHolds(now());
     }
   }
 
-  /** 改了大小：效果层、大字层跟棋盘一样大（CSS 像素）。 */
+  /** 改了大小：大字层跟棋盘一样大，效果层四边再多 FX_BLEED（CSS 像素）。 */
   function resize(w, h = w) {
     W = Math.max(1, Math.floor(w));
     H = Math.max(1, Math.floor(h));
     const dpr = dprOf();
-    for (const [cv, cg] of [
-      [fx, g],
-      [big, bg],
+    for (const [cv, cg, pad] of [
+      [fx, g, FX_BLEED],
+      [big, bg, 0],
     ]) {
       if (!cv || !cg) continue;
-      cv.width = Math.round(W * dpr);
-      cv.height = Math.round(H * dpr);
-      cv.style.width = `${W}px`;
-      cv.style.height = `${H}px`;
-      cg.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cv.width = Math.round((W + 2 * pad) * dpr);
+      cv.height = Math.round((H + 2 * pad) * dpr);
+      cv.style.width = `${W + 2 * pad}px`;
+      cv.style.height = `${H + 2 * pad}px`;
+      if (pad) cv.style.left = cv.style.top = `${-pad}px`;
+      cg.setTransform(dpr, 0, 0, dpr, pad * dpr, pad * dpr);
     }
     if (running.length) drawAll(now(), false);
     else if (holds.size) {
-      g.clearRect(0, 0, W, H);
+      clearFx();
       drawHolds(now());
     }
   }

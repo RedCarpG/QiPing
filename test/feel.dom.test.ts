@@ -71,7 +71,9 @@ describe.skipIf(!pw)("手感基础（页面）", () => {
     for (const l of layers) expect(l).toEqual({ hidden: "true", pe: "none", pos: "absolute", tab: -1 });
     // 效果层和棋盘一样大、一样位置
     const box = await page.evaluate(() => ["board", "fx"].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
-    expect(box[1]).toEqual(box[0]);
+    // 效果层和棋盘同一个坐标，四边多出 FX_BLEED（64）：边上的子伸出棋盘那半边不被切掉
+    const B = 64;
+    expect(box[1]).toMatchObject({ x: box[0].x - B, y: box[0].y - B, width: box[0].width + 2 * B, height: box[0].height + 2 * B });
     await page.close();
   });
 

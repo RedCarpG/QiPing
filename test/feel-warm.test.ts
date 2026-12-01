@@ -3,7 +3,7 @@
 // 正在播 / 动效「关」不画、每种棋 × 画法 × 动效只一次、画的姿势里有拿起、拍下去、压实、落定、悬停（象棋：选着、走着、放下）。
 // 不用真时钟：rAF、时间、空闲回调都是假的。
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WARM_CLEAR, createFeel } from "../web/feel.js";
+import { WARM_CLEAR, createFeel, FX_BLEED } from "../web/feel.js";
 import { setMotionPref } from "../web/motion.js";
 import { forgetWarm, rehearse, rehearseSoon, useFeel, warmLayers } from "../web/feel-hand.js";
 import { HEIGHT } from "../web/feel-light.js";
@@ -83,16 +83,19 @@ describe("预热（web/feel.js warm）", () => {
     expect(inside.mock.calls[0][0] === sc.getContext()).toBe(true);
     expect([sc.width, sc.height]).toEqual([fx.width, fx.height]);
     expect(sc.log.some(([n]) => n === "clip")).toBe(false);
-    expect(sc.log.find(([n]) => n === "setTransform")![1]).toEqual([1.5, 0, 0, 1.5, 0, 0]);
-    // 贴到效果层：先回到设备像素（单位变换），rect(⌊101 × 1.5⌋, ⌊52 × 1.5⌋, 1, 1) 裁剪，再贴
-    expect(fx.log.find(([n]) => n === "rect")![1]).toEqual([151, 78, 1, 1]);
+    // 效果层四边多出 FX_BLEED：棋盘坐标挪进来再乘 dpr
+    expect(sc.log.find(([n]) => n === "setTransform")![1]).toEqual([1.5, 0, 0, 1.5, FX_BLEED * 1.5, FX_BLEED * 1.5]);
+    // 贴到效果层：先回到设备像素（单位变换），rect(⌊(101 + FX_BLEED) × 1.5⌋, ⌊(52 + FX_BLEED) × 1.5⌋, 1, 1) 裁剪，再贴
+    const px = Math.floor((101 + FX_BLEED) * 1.5);
+    const py = Math.floor((52 + FX_BLEED) * 1.5);
+    expect(fx.log.find(([n]) => n === "rect")![1]).toEqual([px, py, 1, 1]);
     const names = fx.log.map(([n]) => n);
     expect(names.indexOf("clip")).toBeLessThan(names.indexOf("drawImage"));
     expect(fx.log.find(([n]) => n === "drawImage")![1][0]).toBe(sc);
     expect(fx.log.filter(([n]) => n === "clearRect").length).toBe(0);
     frame();
     // 擦的只是那一个像素（擦整张会把前面画的整个丢掉）
-    expect(fx.log.filter(([n]) => n === "clearRect").map(([, a]) => a)).toEqual([[151, 78, 1, 1]]);
+    expect(fx.log.filter(([n]) => n === "clearRect").map(([, a]) => a)).toEqual([[px, py, 1, 1]]);
     expect([sc.width, sc.height]).toEqual([0, 0]);
     expect(asked()).toBe(0);
     expect(feel.spinning()).toBe(false);
