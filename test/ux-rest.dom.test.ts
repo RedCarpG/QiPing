@@ -325,17 +325,15 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await page.close();
   }, 30_000);
 
-  it("第 5 条：残局里和「下一步」并存——「下一步」那一行在棋盘上面，按键提示悬停时浮在棋盘里", async () => {
+  it("第 5 条：残局里和「下一步」并存——「下一步」在题签里（棋盘边上不另挂一条），按键提示悬停时浮在棋盘里", async () => {
     const page = await open();
     await puzzle(page);
     expect(await tipAfterHover(page)).toBe("方向键 + 回车 下子 · H 提示");
     await page.mouse.move(2, 2);
     await page.evaluate(() => window.__boardGamesPrimer.test().solveForTest());
-    expect(await page.isVisible("#boardnext")).toBe(true);
+    expect(await page.isVisible("#boardnext")).toBe(false);
+    expect(await page.isVisible("#prdesk .nx-go")).toBe(true);
     expect(await tipAfterHover(page)).toBe("回车 下一道");
-    const next = await rect(page, "#nextrow");
-    const board = await rect(page, "#board");
-    expect(next.bottom).toBeLessThanOrEqual(board.top + 1);
     expect(await page.evaluate(() => document.querySelectorAll("#primer-page .note.keys").length)).toBe(0);
     await page.close();
   }, 30_000);

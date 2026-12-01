@@ -75,6 +75,8 @@ export function createGomokuPuzzle(ctx) {
     p = null;
     run = null;
     sayIt(null);
+    // 要下一道之前，上一道她说的那一句（插件来的）也不再挂着
+    heard = null;
     ctx.send({ type: "puzzle-want", brk, ...(lastId ? { avoid: lastId } : {}) });
     ctx.render();
   }

@@ -4417,15 +4417,53 @@ function renderDesk() {
     deskOn = on;
     queueMicrotask(layout);
   }
+  if (on) writeDeskSay();
+}
+/**
+ * 题签里她那一句也逐字写出（同她竖写在桌上的那一句，writeIn）：换了一句新的从头写；
+ * 题签每次 render 都整页重画（元素是新的），所以记着这一句什么时候出来的，新元素接着播到那一刻。
+ */
+const deskSay = { text: "", at: 0 };
+function writeDeskSay() {
+  const el = $("primer-page").querySelector(".pr-say");
+  const text = el?.textContent ?? "";
+  const now = performance.now();
+  if (text !== deskSay.text) {
+    deskSay.text = text;
+    deskSay.at = now;
+  }
+  const m = motion();
+  if (!el || !text || m === "off" || !el.animate) return;
+  const t = now - deskSay.at;
+  if (m !== "normal") {
+    if (t < 200) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" }).currentTime = t;
+    return;
+  }
+  const dur = Math.max(280, Math.min(1300, [...text].length * 70));
+  if (t >= dur) return;
+  el.classList.add("writein-h");
+  const a = el.animate(
+    [
+      { maskPosition: "100% 0%", webkitMaskPosition: "100% 0%", filter: "blur(0.8px)" },
+      { maskPosition: "0% 0%", webkitMaskPosition: "0% 0%", filter: "blur(0px)" },
+    ],
+    { duration: dur, easing: "cubic-bezier(0.3, 0.1, 0.4, 1)" },
+  );
+  a.currentTime = t;
+  const done = () => el.classList.remove("writein-h");
+  a.addEventListener("finish", done);
+  a.addEventListener("cancel", done);
 }
 
 /** 启蒙、残局的「下一步」在棋盘边上那一行（web/next-step.js）：做对了、看完演示、学完一课、多选题点了点以后才有。 */
 function renderBoardNext() {
   const b = $("boardnext");
-  const st = primerOn() && !viewing && !review && !sheetShown() ? pp().nextStep?.() : null;
+  // 题签开着：「下一步」那个朱签就在题签里（她的话下面），棋盘边上不再挂一条（回车照旧）
+  const desk = wantDesk();
+  const st = primerOn() && !viewing && !review && !sheetShown() && !desk ? pp().nextStep?.() : null;
   // 宽窗口：那一行挪到棋盘上面那一条（位置一直留着，免得出来、收起时棋盘跳）；窄窗口照旧在棋盘上
   const row = $("nextrow");
-  const wantRow = card.dataset.layout !== "narrow" && primerOn() && !viewing && !review && !$("board").hidden;
+  const wantRow = card.dataset.layout !== "narrow" && primerOn() && !viewing && !review && !$("board").hidden && !desk;
   const home = wantRow ? row : $("stage");
   if (b.parentElement !== home) home.append(b);
   if (row.hidden === wantRow) {

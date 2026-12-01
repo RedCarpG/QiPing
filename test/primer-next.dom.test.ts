@@ -94,18 +94,19 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     await page.close();
   }, 20_000);
 
-  it("围棋启蒙：点了点「好了」亮、回车交；做对了说明正下方「下一题 →」，棋盘边上「做对了 · 回车 下一题」；回车往下", async () => {
+  it("围棋启蒙：点了点「好了」亮、回车交；做对了说明正下方「下一题 →」，棋盘边上不再另挂一条；回车往下", async () => {
     const page = await open("go");
     await P(page, "open", 0, "go");
     for (const c of ["E6", "D5"]) await P(page, "tap", c);
     expect(await mainBtn(page)).toEqual({ text: "好了", disabled: false });
-    expect(await pill(page)).toBe("点了 2 个点 · 回车 好了");
+    // 题签开着：棋盘边上不再挂那一条（下一步就是题签里的朱签）
+    expect(await pill(page)).toBeNull();
     for (const c of ["F5", "E4"]) await P(page, "tap", c);
     await focusBoard(page);
     await page.keyboard.press("Enter");
     expect((await snap(page)).records[0]).toMatchObject({ done: true, own: true });
     expect(await mainBtn(page)).toEqual({ text: "下一题 →", disabled: false });
-    expect(await pill(page)).toBe("做对了 · 回车 下一题");
+    expect(await pill(page)).toBeNull();
     // 主按钮紧跟在她的话后面
     const order = await page.evaluate(() => {
       const box = (document as never as { querySelector(s: string): { children: ArrayLike<{ className: string }> } }).querySelector("#primer-page");
@@ -122,17 +123,17 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     await page.close();
   }, 20_000);
 
-  it("围棋启蒙：收题做完是「学完这一课」，学完了是「下一课 →」，回车开下一课；点棋盘边上那一行也一样", async () => {
+  it("围棋启蒙：收题做完是「学完这一课」，学完了是「下一课 →」，回车开下一课；点题签里的朱签也一样", async () => {
     const page = await open("go");
     await P(page, "open", 0, "go");
     await jump(page, 5);
     await P(page, "solveForTest");
     expect(await mainBtn(page)).toEqual({ text: "学完这一课", disabled: false });
-    expect(await pill(page)).toBe("做对了 · 回车 学完这一课");
-    await page.click("#boardnext");
+    expect(await pill(page)).toBeNull();
+    await page.click("#prdesk .nx-go");
     expect((await snap(page)).phase).toBe("done");
     expect(await mainBtn(page)).toEqual({ text: "下一课 →", disabled: false });
-    expect(await pill(page)).toBe("学完了 · 回车 下一课");
+    expect(await pill(page)).toBeNull();
     // 点完焦点回到棋盘，回车接着往下
     expect(await page.evaluate(() => document.activeElement?.id)).toBe("board");
     await page.keyboard.press("Enter");
@@ -158,7 +159,7 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     expect(await mainBtn(page)).toBeNull();
     await P(page, "solveForTest");
     expect(await mainBtn(page)).toEqual({ text: "下一题 →", disabled: false });
-    expect(await pill(page)).toMatch(/^做(对|完)了 · 回车 下一题$/);
+    expect(await pill(page)).toBeNull();
     await focusBoard(page);
     await page.keyboard.press("Enter");
     expect((await snap(page)).phase).toBe("talk");
@@ -201,19 +202,19 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     await P(page, "solveForTest");
     expect((await snap(page)).state).toBe("done");
     expect(await mainBtn(page)).toEqual({ text: "下一道 →", disabled: false });
-    expect(await pill(page)).toBe("做对了 · 回车 下一道");
+    expect(await pill(page)).toBeNull();
     await focusBoard(page);
     await page.keyboard.press("Enter");
     expect((await snap(page)).state).toBe("wait");
     await page.close();
   }, 30_000);
 
-  it("窄窗口：侧边栏收在抽屉里，棋盘边上那一行就是入口", async () => {
+  it("窄窗口：题签在棋盘下面，里面的朱签就是入口（棋盘上不另挂一条）", async () => {
     const page = await open("go", { narrow: true });
     await P(page, "open", 0, "go");
     await P(page, "solveForTest");
-    expect(await pill(page)).toBe("做对了 · 回车 下一题");
-    await page.click("#boardnext");
+    expect(await pill(page)).toBeNull();
+    await page.click("#prdesk .nx-go");
     expect((await snap(page)).phase).toBe("talk");
     await page.close();
   }, 20_000);

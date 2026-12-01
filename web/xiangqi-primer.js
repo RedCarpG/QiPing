@@ -65,6 +65,8 @@ export function createXqPrimer(ctx) {
 
   function sayIt(text, tone = "plain") {
     say = text ? { text, tone, at: Date.now() } : null;
+    // 清掉就连插件来的那一句一起清（换了一题，上一题她说的不再挂着）
+    if (!text) heard = null;
   }
 
   // ── 课表、开课、考 ─────────────────────────────
@@ -132,7 +134,6 @@ export function createXqPrimer(ctx) {
     marks = [];
     // 回课表：题里她说的那一句（提示、对错）不再挂着；课表上她要说的由插件再给
     sayIt(null);
-    heard = null;
     sel = defaultRow();
     send({ type: "primer-list", game: "xiangqi" });
     ctx.render();
@@ -246,8 +247,9 @@ export function createXqPrimer(ctx) {
   }
 
   function finishLesson() {
-    send({ type: "primer-done", game: "xiangqi", lesson: run.lesson, summary: run.summary() });
+    // 先清，插件回的课末那一句才留得住
     sayIt(null);
+    send({ type: "primer-done", game: "xiangqi", lesson: run.lesson, summary: run.summary() });
     ctx.render();
   }
 
@@ -265,6 +267,7 @@ export function createXqPrimer(ctx) {
       return;
     }
     const results = run.records.map((r) => ({ id: r.id, ok: r.done && r.own, trace: r.trace }));
+    sayIt(null);
     send({ type: "primer-exam", game: "xiangqi", scope: examScope, results });
     const allOk = results.every((r) => r.ok);
     examNote =
@@ -280,7 +283,6 @@ export function createXqPrimer(ctx) {
     sel = examScope === "all" ? (allOk ? LESSONS.length - 1 : defaultRow()) : k >= 0 ? k : sel;
     run = null;
     puzzle = null;
-    sayIt(null);
     ctx.render();
   }
 
