@@ -193,6 +193,8 @@ export function createXiangqi(ctx) {
   }
 
   function start(by = "page", opts = {}) {
+    // 开新局照全局重设（封盘、暂停以后这里会留着 paused，新开的一局就一直停着）
+    paused = !!ctx.paused?.();
     stopThinking();
     gen++;
     firstWait = opts.branch ? 0 : openPause(by);

@@ -141,6 +141,9 @@ export function createGo(ctx) {
 
   /** opts.herColor：分先时指定她执哪一方（只给摆局面的 setup 用，真下棋时照轮流）；opts.primer：启蒙第八课那一盘（9 路指点、她让 4 子）。 */
   function start(by = "page", opts = {}) {
+    // 开新局照全局重设：封盘（sealGame）、暂停时全部停下以后只接着下棋盘上那一个，这里会留着 paused，
+    // 不重设的话新开的这一局就一直停着（她不下、表不走），得去菜单停一下再接着下才好
+    paused = !!ctx.paused?.();
     stopThinking();
     stopCounting();
     resetAnalysis();

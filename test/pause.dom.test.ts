@@ -130,4 +130,27 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     expect(await page.isVisible('#menu [data-go="pause"]')).toBe(false);
     await page.close();
   }, 30_000);
+  it("暂停过再接着下以后，换到围棋、象棋开新局：照常开始、她照常落子（不停在「暂停了」）", async () => {
+    // 五子棋下着时停一下再接着下：全部停下、只接着下棋盘上那一个，围棋、象棋那两局自己的 paused 还留着
+    const page = await open();
+    await host(page, true);
+    await host(page, false);
+    // 围棋、象棋都让她先（开局轮到她，暂停着她就不落子）
+    await page.evaluate((p) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "prefs", prefs: { ...(p as object), sides: { gomoku: "second", go: "second", xiangqi: "second" } }, talkLevel: "normal" }), PREFS);
+    for (const k of ["go", "xiangqi"] as const) {
+      // 换棋（左上「围」「象」）：五子棋那一局封起来，这一种棋还没下，出新局笺
+      await page.click(`#k-${k}`);
+      await page.clock.runFor(300);
+      await page.click("#sheet-go");
+      let g = null as null | { moves: number };
+      for (let n = 0; n < 100; n++) {
+        await page.clock.runFor(100);
+        g = await page.evaluate((kk) => (window as never as { __boardGames(): Record<string, { moves: number } | null> }).__boardGames()[kk], k);
+        if (g && g.moves >= 1) break;
+      }
+      expect((await st(page)).status, k).not.toBe("暂停了");
+      expect(g?.moves, k).toBeGreaterThanOrEqual(1);
+    }
+    await page.close();
+  }, 60_000);
 });

@@ -245,6 +245,8 @@ function takeSeat() {
 }
 for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, takeSeat, true);
 const altCtx = {
+  // 全局停着没有（主线叫停、你按的）：围棋、象棋开新局时照它重设自己的 paused
+  paused: () => paused,
   waitSeat,
   seatWaiting,
   engine,
@@ -301,6 +303,8 @@ const goNow = () => goBranch ?? go;
 // 动效「关」（web/motion.js：设置里挑的，没挑过跟系统的「减少动态效果」）：直接画成最后的样子
 const reducedMotion = still;
 const primerCtx = {
+  // 全局停着没有：游历进来时照它重设自己的 paused
+  paused: () => paused,
   canvas: $("board"),
   listBox: $("primer-list"),
   send: (d) => send(d),

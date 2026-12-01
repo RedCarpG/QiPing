@@ -162,6 +162,8 @@ export function createJourneyShell(ctx, o) {
   }
 
   function start() {
+    // 进「游历」照全局重设暂停（暂停时全部停下以后只接着下棋盘上那一个，这里会留着 paused，一关摆上来就停着）
+    paused = !!ctx.paused?.();
     // 进「游历」：要插件推一份（正在走的一趟、局外的）
     send({ type: "journey-open" });
     ctx.showPage?.();
