@@ -26,13 +26,15 @@ const NAMES = "ABCDEFGHIJKLMNO";
 const at = (n: string) => (15 - Number(n.slice(1))) * 15 + NAMES.indexOf(n[0]);
 
 /** 一趟走到第 2 层的一道题里（五子棋的卡都解锁了，手上没卡）。 */
-function inPuzzle() {
+function inPuzzle(boss = false) {
   const d = J.emptyJourney();
   d.stats = { ...d.stats, walked: 3, cleared: 1 };
   d.unlocked = GOMOKU.map((c) => c.id).filter((id) => id !== "grudge");
   J.handle(d, { type: "journey-start", serious: 0 }, O);
   J.handle(d, { type: "journey-pick", id: null, drop: null }, O);
   const to = d.active!.map.layers[1][0].id;
+  // boss：把这一格当成关主那一格（过了这一趟就打通，run.js 的 finishLevel）
+  if (boss) d.active!.map.layers[1][0].type = "boss";
   d.active = { ...d.active!, cards: [], fine: [], phase: "level", at: to, path: ["0-0", to], level: { node: to, attempt: 1, spec: { type: "puzzle", you: 2, candidates: [P] } as any, log: [], puzzle: P.id, ms: 0 } };
   return d;
 }
@@ -65,9 +67,10 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     return [r.x + x, r.y + y] as [number, number];
   };
 
-  async function open(d: J.JourneyData) {
-    const page = await browser.newPage({ viewport: { width: 1200, height: 780 } });
-    await page.emulateMedia({ reducedMotion: "reduce" });
+  async function open(d: J.JourneyData, o: { moving?: boolean; width?: number; height?: number } = {}) {
+    const page = await browser.newPage({ viewport: { width: o.width ?? 1200, height: o.height ?? 780 } });
+    // 动效：默认「关」（系统减少动态效果）；moving 照产品默认（正常）
+    await page.emulateMedia({ reducedMotion: o.moving ? "no-preference" : "reduce" });
     await pauseClock(page, new Date("2026-11-24T12:00:01"));
     await page.goto(base);
     await page.waitForFunction(() => !!window.__deliver);
@@ -104,6 +107,13 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     expect(await page.textContent("#status")).toContain("过了");
     expect(await page.textContent("#act3")).toBe("下一关");
     expect(await page.evaluate(() => document.getElementById("seal").dataset.text)).toBe("过关");
+    // 过了一关：大字写「过」（打通才是「胜」），印是白文朱印，上沿朱色
+    expect(s.big).toBe("过");
+    expect(await page.evaluate(() => document.getElementById("seal").className)).toBe("solid");
+    expect(await page.evaluate(() => document.getElementById("status").classList.contains("win"))).toBe(true);
+    // 大字播完：棋盘下沿一行「点「下一关」或棋盘往下走」，纸签朱色晕着
+    await page.clock.runFor(3000);
+    expect(await page.evaluate(() => ({ hint: document.getElementById("gohint").hidden ? null : document.getElementById("gohint").textContent, beckon: document.getElementById("act3").classList.contains("beckon") }))).toEqual({ hint: "点「下一关」或棋盘往下走", beckon: true });
     // 放弃这一关不摆了（插件那边已经不在这一关）
     expect(await page.evaluate(() => !!document.querySelector(".jr-quit"))).toBe(false);
     // 插件这时又推一份（比如她说完话）：照旧留着，换成最新的那一份
@@ -115,6 +125,55 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     expect(await snap(page)).toMatchObject({ phase: "pick", held: null, level: null });
     expect(await page.evaluate(() => document.getElementById("seal").dataset.text)).toBe("");
     expect(await shown(page)).toEqual({ board: false, list: true });
+    // 换过去了：引导收起；动效「关」直接换，不起过渡
+    expect(await page.evaluate(() => ({ hint: document.getElementById("gohint").hidden, beckon: document.getElementById("act3").classList.contains("beckon") }))).toEqual({ hint: true, beckon: false });
+    expect((await snap(page)).swap).toMatchObject({ to: "list:pick", how: "none" });
+    expect(await page.evaluate(() => document.getElementById("stage").classList.contains("jr-swap"))).toBe(false);
+    await page.close();
+  });
+
+  it("关主那一格过了、这一趟打通：大字「胜」，印「通关」（朱印），纸签「看这一趟」", { timeout: 60_000 }, async () => {
+    const d = inPuzzle(true);
+    const page = await open(d);
+    await page.evaluate(() => window.__boardGamesPrimer.test().solve());
+    await page.clock.runFor(100);
+    await answer(page, d);
+    // 这一趟完了：插件收进以前的几趟（active 空了）
+    expect(d.active).toBeNull();
+    expect((d.history.at(-1) as any)?.why).toBe("clear");
+    const s = await snap(page);
+    expect(s).toMatchObject({ held: "home", big: "胜" });
+    expect(await page.evaluate(() => [document.getElementById("seal").dataset.text, document.getElementById("seal").className])).toEqual(["通关", "solid"]);
+    expect(await page.textContent("#act3")).toBe("看这一趟");
+    await page.clock.runFor(3000);
+    expect(await page.textContent("#gohint")).toBe("点「看这一趟」或棋盘往下走");
+    await page.close();
+  });
+
+  it("动效照默认（正常）：点「下一关」换到三选一时棋盘那一块墨晕开（过渡），过一会儿收掉；窄窗口引导在棋盘下面、不压子", { timeout: 60_000 }, async () => {
+    const d = inPuzzle();
+    const page = await open(d, { moving: true, width: 390, height: 780 });
+    await page.evaluate(() => window.__boardGamesPrimer.test().solve());
+    await page.clock.runFor(100);
+    await answer(page, d);
+    // 大字播着时引导不出（不和大字抢）
+    expect(await page.evaluate(() => document.getElementById("gohint").hidden)).toBe(true);
+    await page.clock.runFor(3500);
+    const hint = await page.evaluate(() => {
+      const h = document.getElementById("gohint").getBoundingClientRect();
+      const b = document.getElementById("stage").getBoundingClientRect();
+      // 不压棋盘（在棋盘下面、纸签上面），在窗口里
+      return { shown: !document.getElementById("gohint").hidden, clear: h.width > 0 && h.top >= b.bottom - 1 && h.left >= 0 && h.right <= window.innerWidth && h.bottom <= window.innerHeight };
+    });
+    expect(hint).toEqual({ shown: true, clear: true });
+    // 点棋盘也往下走
+    const b = (await (await page.$("#board"))!.boundingBox())!;
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await page.clock.runFor(50);
+    expect((await snap(page)).swap).toMatchObject({ from: expect.stringMatching(/^level:/), to: "list:pick", how: "ink" });
+    expect(await page.evaluate(() => document.getElementById("stage").classList.contains("jr-swap"))).toBe(true);
+    await page.clock.runFor(600);
+    expect(await page.evaluate(() => document.getElementById("stage").classList.contains("jr-swap"))).toBe(false);
     await page.close();
   });
 
@@ -136,7 +195,8 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     expect(await shown(page)).toEqual({ board: true, list: false });
     expect(await page.textContent("#status")).toContain("没过");
     expect(await page.textContent("#act3")).toBe("接着走");
-    expect(await page.evaluate(() => document.getElementById("seal").dataset.text)).toBe("未过");
+    expect(await page.evaluate(() => [document.getElementById("seal").dataset.text, document.getElementById("seal").className])).toEqual(["未过", "line"]);
+    expect((await snap(page)).big).toBe("负");
     // 终局大字播着时回车只跳过大字（和对局一样）；等它播完
     await page.clock.runFor(3000);
     // 别的键不换页

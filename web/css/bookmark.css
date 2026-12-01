@@ -157,3 +157,21 @@
 :root[data-motion="off"] .slips > button {
   transition: none;
 }
+/* 游历一关下完、终局留着：往下走的那个纸签朱色一晕一晕（main.js 的 renderGoHint 挂 .beckon）；动效「少」「关」只描一圈朱边，不动 */
+.slips > button.beckon {
+  animation: slip-beckon 1.6s ease-in-out infinite;
+}
+@keyframes slip-beckon {
+  0%,
+  100% {
+    filter: drop-shadow(1px 3px 3px rgb(30 18 8 / 0.28)) drop-shadow(0 0 0 rgb(200 70 40 / 0));
+  }
+  50% {
+    filter: drop-shadow(1px 3px 3px rgb(30 18 8 / 0.28)) drop-shadow(0 0 0.55rem rgb(214 78 44 / 0.75));
+  }
+}
+:root[data-motion="off"] .slips > button.beckon,
+:root[data-motion="less"] .slips > button.beckon {
+  animation: none;
+  filter: drop-shadow(1px 3px 3px rgb(30 18 8 / 0.28)) drop-shadow(0 0 0.2rem rgb(214 78 44 / 0.9));
+}

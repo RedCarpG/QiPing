@@ -16,7 +16,8 @@ import { drawEndHaze } from "./feel-haze.js";
 import { DUST, darkNow, drawGrains, grains } from "./feel-dust.js";
 
 /** 大字用的字（fonts/subset.py 的 BIG 照这个切；test/fonts.test.ts 查）。 */
-export const BIG_TEXT = Object.freeze({ win: "胜", lose: "负", draw: "和", resign: "负", resignLine: "认输", check: "将", boss: "关主" });
+/** pass：游历一关过了（照「胜」的样子播，换这个字；打通整趟才是「胜」）。 */
+export const BIG_TEXT = Object.freeze({ win: "胜", lose: "负", draw: "和", resign: "负", resignLine: "认输", check: "将", boss: "关主", pass: "过" });
 /** 每种终局多长（毫秒，不含等最后一手落定的那一小段 lead）。都 ≤ 1.8 秒（§4.1）。 */
 export const END_DUR = Object.freeze({ win: 1760, lose: 1700, draw: 1500, resign: 1600 });
 /** 「关」时静态的字停多久。 */
@@ -36,8 +37,9 @@ export const loseSink = (t) => {
   const u = Math.min(1, Math.max(0, (t - S.back) / S.up));
   return S.px * ease.out(d) * (1 - ease.inOut(u));
 };
-/** 印的样子：胜是白文朱印（实底），负、和是墨框印。 */
-export const sealStyleOf = (text) => (text === "你胜" ? "solid" : "line");
+/** 印的样子：胜（游历的过关、通关也是）是白文朱印（实底），负、和、未过是墨框印。 */
+const SOLID_SEALS = new Set(["你胜", "过关", "通关"]);
+export const sealStyleOf = (text) => (SOLID_SEALS.has(text) ? "solid" : "line");
 export const BIG_FONT = '"BG Big", "BG Brush", "STKaiti", "KaiTi", serif';
 
 const ease = {
@@ -410,7 +412,7 @@ export const END_SCENES = {
         o.cache.mist ??= grains(DUST.win, 53, { room: 1050 + 500 - imp });
         drawGrains(c, o.cache.mist, t - imp, { cx, cy, step: size, kind: "ink", g: B.g, color: col.win });
       }
-      const G = glyph(BIG_TEXT.win, size, col.win, { seed: 7, dry: 0.55, angle: 0.55, halo: col.winUnder });
+      const G = glyph(o.text ?? BIG_TEXT.win, size, col.win, { seed: 7, dry: 0.55, angle: 0.55, halo: col.winUnder });
       const w = seg(t, imp - write, write);
       const sc = !full ? 1 : w < 1 ? 1.3 - 0.3 * ease.in(w) : 1 - 0.03 * Math.sin(Math.PI * seg(t, imp, 180));
       drawGlyph(B.g, G, cx, cy, { reveal: ease.in(w), angle: 0.55, soft: 0.16, scale: sc, rot: -0.05 });
@@ -419,10 +421,10 @@ export const END_SCENES = {
       if (t < 1000) hideSeal(o.seal);
       else pressSeal(o.seal, t, 1000, full);
     },
-    still(c) {
+    still(c, o) {
       const { W, H } = c;
       wash(c.big.g, W, H, c.colors.endWash, 1);
-      drawGlyph(c.big.g, glyph(BIG_TEXT.win, W * 0.52, c.colors.win, { seed: 7, dry: 0.55, angle: 0.55, halo: c.colors.winUnder }), W / 2, H * 0.47);
+      drawGlyph(c.big.g, glyph(o?.text ?? BIG_TEXT.win, W * 0.52, c.colors.win, { seed: 7, dry: 0.55, angle: 0.55, halo: c.colors.winUnder }), W / 2, H * 0.47);
     },
   },
   lose: {
@@ -437,7 +439,7 @@ export const END_SCENES = {
         const e = ease.out(seg(t, 120, 1050));
         drawSmoke(B.g, W, H, { mode: "rise", t, k: [-1.35 + 1.6 * e, 0.65, 0.35 * seg(t, 650, 1050), 0], color: inkOf(c), alpha: 0.72 * Math.pow(1 - seg(t, 1000, 700), 1.2), cx: W / 2, cy: H / 2, seed: 0.53 });
       }
-      sink(c, t, { text: BIG_TEXT.lose, size: W * 0.48, cx: W / 2, cy: H * 0.44, start: 280, out: 1100, drips: true });
+      sink(c, t, { text: o.text ?? BIG_TEXT.lose, size: W * 0.48, cx: W / 2, cy: H * 0.44, start: 280, out: 1100, drips: true });
       if (c.motion === "normal") {
         // 粒子：几片纸灰从字上头慢慢飘下来、左右摆，落过沉下去的字（单位是字的大小）。画在效果层上：大字层化开时整层糊掉，灰在上面就看不见了
         const size = W * 0.48;
@@ -450,10 +452,10 @@ export const END_SCENES = {
       if (t < 1050) hideSeal(o.seal);
       else bleedSeal(o.seal, t, 1050);
     },
-    still(c) {
+    still(c, o) {
       const { W, H } = c;
       paper(c.big.g, W, H, c.colors.paper, 0.6);
-      drawGlyph(c.big.g, glyph(BIG_TEXT.lose, W * 0.48, inkOf(c), { seed: 9, dry: 0.3, angle: Math.PI / 2, halo: c.colors.winUnder }), W / 2, H * 0.44, { alpha: 0.75 });
+      drawGlyph(c.big.g, glyph(o?.text ?? BIG_TEXT.lose, W * 0.48, inkOf(c), { seed: 9, dry: 0.3, angle: Math.PI / 2, halo: c.colors.winUnder }), W / 2, H * 0.44, { alpha: 0.75 });
     },
   },
   draw: {
@@ -575,7 +577,8 @@ function restSeal(el) {
 }
 
 /**
- * 起一个终局大字。scene：win / lose / draw / resign；seal：#seal（已经由 main.js 换好字和样子）。
+ * 起一个终局大字。scene：win / lose / draw / resign；seal：#seal（已经由 main.js 换好字和样子）；
+ * text：换掉这一种的大字（只管 win、lose：游历一关过了照「胜」的样子写「过」），字要在 BIG_TEXT 里（字体子集只切了这几个）。
  * 最后一手还在落（feel.remaining() > 0）就先等它落定（最多 LEAD_MAX），再起大字；关键一手 +「敲」、将死的将军（lead）等它整段播完
  * （最多 LEAD_KEY_MAX）。返回 feel.play 的句柄（end() 跳到最后）。
  * @param {import("./feel.js").Feel} feel
@@ -583,13 +586,13 @@ function restSeal(el) {
  * haze（「L4」，象棋）：盘面上再贴一层很淡的硝烟（web/feel-haze.js），画在大字层最底下，跟着大字化开。
  * onLand：大字砸下那一刻（和终局那一声同一刻，END_HIT）叫一次；「关」、跳到最后、播完时还没叫就当时叫。
  * main.js 用它等大字落下再亮出上沿的结果。
- * @param {{ scene: "win" | "lose" | "draw" | "resign", seal?: HTMLElement | null, onDone?: () => void, onLand?: () => void, haze?: boolean }} o
+ * @param {{ scene: "win" | "lose" | "draw" | "resign", text?: string, seal?: HTMLElement | null, onDone?: () => void, onLand?: () => void, haze?: boolean }} o
  */
-export function playEnd(feel, { scene, seal = null, onDone = undefined, onLand = undefined, haze = false }) {
+export function playEnd(feel, { scene, text = undefined, seal = null, onDone = undefined, onLand = undefined, haze = false }) {
   const S = END_SCENES[scene];
   if (!S) return null;
   const lead = Math.round(Math.max(Math.min(LEAD_MAX, Math.max(0, feel.remaining?.() ?? 0)), Math.min(LEAD_KEY_MAX, Math.max(0, feel.remaining?.("lead") ?? 0))));
-  const o = { seal, cache: {} };
+  const o = { seal, cache: {}, text };
   // 声音（web/feel-sound.js）：胜一声鼓（砸下那一刻）、负低磬、和小磬、认输木鱼；动效关了当下就响
   endSound(scene, lead);
   seal?.classList.add("waiting");
@@ -627,6 +630,7 @@ export function warmEnd(W, colors) {
   if (!W || !colors || typeof document === "undefined") return;
   const run = () => {
     glyph(BIG_TEXT.win, W * 0.52, colors.win, { seed: 7, dry: 0.55, angle: 0.55, halo: colors.winUnder });
+    glyph(BIG_TEXT.pass, W * 0.52, colors.win, { seed: 7, dry: 0.55, angle: 0.55, halo: colors.winUnder });
     const ink = colors.inkHill || colors.text;
     glyph(BIG_TEXT.lose, W * 0.48, ink, { seed: 9, dry: 0.3, angle: Math.PI / 2, halo: colors.winUnder });
     glyph(BIG_TEXT.draw, W * 0.46, colors.text, { seed: 4, dry: 0.45, angle: 0, halo: colors.winUnder });
@@ -637,7 +641,7 @@ export function warmEnd(W, colors) {
   const go = () => idle(() => (fontReady() ? run() : undefined));
   if (fontReady()) return void go();
   document.fonts
-    ?.load(`40px ${BIG_FONT}`, "胜负和认输将")
+    ?.load(`40px ${BIG_FONT}`, "胜负和认输将过")
     .then(go)
     .catch(() => {});
 }

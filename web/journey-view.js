@@ -6,7 +6,7 @@
 // 换页、终局留着、计时上报、上沿、纸签和键盘的公共分发、暂停停下在共用壳 web/journey/view-shell.js。
 
 import { el } from "./journey/ui.js";
-import { createJourneyShell } from "./journey/view-shell.js";
+import { createJourneyShell, herLands } from "./journey/view-shell.js";
 import { createHand } from "./journey/hand.js";
 import { GRADES, REVEAL_STEPS, WAYS } from "./journey/cards.js";
 import { BOSSES, bossById, foresee, makeSearch, quickWin, trapMove } from "./journey/her.js";
@@ -210,8 +210,7 @@ export function createGomokuJourney(ctx) {
     const rules = g.rules;
     const engine = lv.spec.engine ?? { rung: "G4" };
     const place = (m, trap = null) => {
-      const wait = Math.max(0, MIN_THINK_MS - (performance.now() - t0));
-      const id = setTimeout(() => {
+      stopThink = herLands(t0, () => {
         stopThink = null;
         if (!lv || lv.key !== key || !g || g.over || g.turn !== g.her) return;
         const r = g.herPlay(m);
@@ -227,8 +226,7 @@ export function createGomokuJourney(ctx) {
           askPlace();
           ctx.render();
         }
-      }, wait);
-      stopThink = () => clearTimeout(id);
+      }, MIN_THINK_MS);
     };
     const want = g.mirrorWant();
     if (want !== null) return place(want);

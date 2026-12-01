@@ -7,7 +7,7 @@
 // 换页、终局留着、计时上报、上沿、纸签和键盘的公共分发、暂停停下在共用壳 web/journey/view-shell.js。
 
 import { el } from "./journey/ui.js";
-import { createJourneyShell, runGen } from "./journey/view-shell.js";
+import { createJourneyShell, herLands, runGen } from "./journey/view-shell.js";
 import { GUARD_LOSS, guardSearch, guardVerdict, makeXqSearch, mimicMove, xqBossById, xqTrap } from "./journey/xq-her.js";
 import { RESIGN_MATE, XQ_NODES, XqLevelGame, leadText, replayXq, replayXqPuzzle, resignOk, xqPuzzleSolver, xqRecheck } from "./journey/xq-level.js";
 import { activeCards, levelRules } from "./journey/run.js";
@@ -164,8 +164,7 @@ export function createXiangqiJourney(ctx) {
     const t0 = performance.now();
     const engine = lv.spec.engine ?? { rung: "X8" };
     const place = (m, trap = null, resign = false) => {
-      const wait = Math.max(0, MIN_THINK_MS - (performance.now() - t0));
-      const id = setTimeout(() => {
+      stopThink = herLands(t0, () => {
         stopThink = null;
         if (!lv || lv.key !== key || g.over || g.turn !== g.her) return;
         if (resign && g.herResign()) {
@@ -182,8 +181,7 @@ export function createXiangqiJourney(ctx) {
         lv.trap = trap;
         after();
         if (r.again) herTurn();
-      }, wait);
-      stopThink = () => clearTimeout(id);
+      }, MIN_THINK_MS);
     };
     const search = makeXqSearch(g, engine, g.rules, {});
     stopThink = runSliced(search, (best) => {

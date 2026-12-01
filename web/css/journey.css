@@ -1885,3 +1885,31 @@ button.jr-card:not([disabled]):hover,
 #card[data-layout="narrow"] .jr-slip b {
   font-size: 1.35rem;
 }
+
+/* ── 游历换页的过渡（web/journey/view-shell.js 的 swapTo）：棋盘那一块从中间晕开，像一滴墨在纸上化开；0.42 秒，不挡操作 ── */
+@property --jr-ink {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 160%;
+}
+#stage.jr-swap {
+  -webkit-mask-image: radial-gradient(circle at 50% 46%, #000 calc(var(--jr-ink) - 30%), transparent var(--jr-ink));
+  mask-image: radial-gradient(circle at 50% 46%, #000 calc(var(--jr-ink) - 30%), transparent var(--jr-ink));
+  animation: jr-swap 0.42s cubic-bezier(0.25, 0.7, 0.3, 1) both;
+}
+@keyframes jr-swap {
+  from {
+    --jr-ink: 8%;
+    opacity: 0.3;
+  }
+  to {
+    --jr-ink: 160%;
+    opacity: 1;
+  }
+}
+:root[data-motion="off"] #stage.jr-swap,
+:root[data-motion="less"] #stage.jr-swap {
+  animation: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}

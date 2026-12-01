@@ -3714,6 +3714,7 @@ function render() {
   renderKeys();
   fitStrip(s);
   placeSlips();
+  placeGoHint();
   trackMove();
   sendSnap();
   $("paused").hidden = !paused;
@@ -3872,6 +3873,42 @@ function renderKeys() {
   if (!keyTipText) hideKeyTip();
   else if (!tip.hidden) tip.textContent = keyTipText;
 }
+/**
+ * 游历一关下完、终局留着：大字和印播完以后，棋盘下沿里面一行「点「下一关」或棋盘往下走」，第三个纸签朱色一晕一晕（.beckon，
+ * 动效「少」「关」只描一圈朱边不动）。宽窄窗口都在棋盘上，不靠悬停。键盘提示那一行这时不浮（同一个位置）。
+ */
+function renderGoHint() {
+  const text = primerOn() && !viewing && !review ? (pp().goHint?.() ?? "") : "";
+  const on = !!text && !$("board").hidden && !endFx?.live() && !$("seal").classList.contains("waiting");
+  const hint = $("gohint");
+  $("act3").classList.toggle("beckon", on);
+  if (!on) {
+    hint.hidden = true;
+    return;
+  }
+  if (hint.textContent !== text) hint.textContent = text;
+  const was = hint.hidden;
+  hint.hidden = false;
+  if (was) hideKeyTip();
+  placeGoHint();
+}
+/**
+ * 那一行放在棋盘外面，不压子：纸签横着一排（窄窗口）放在纸签上面；竖着一列（宽窗口）放在棋盘下沿外面，放不下就贴着窗口底。
+ * placeSlips 摆完纸签再摆一次（render 里纸签在它后面摆）。
+ */
+function placeGoHint() {
+  const hint = $("gohint");
+  if (hint.hidden) return;
+  const wr = $("wrap").getBoundingClientRect();
+  const sr = $("stage").getBoundingClientRect();
+  if (!sr.width) return;
+  const h = hint.offsetHeight;
+  const sl = $("slips").getBoundingClientRect();
+  const row = $("slips").dataset.dir !== "v" && sl.width > 0 && sl.top >= sr.bottom - 2;
+  const top = row ? sl.top - h - 10 : Math.min(sr.bottom + 6, window.innerHeight - h - 6);
+  hint.style.left = `${Math.round(sr.left - wr.left + sr.width / 2)}px`;
+  hint.style.top = `${Math.round(top - wr.top)}px`;
+}
 function hideKeyTip() {
   clearTimeout(keyTipT);
   keyTipT = 0;
@@ -3883,7 +3920,7 @@ function armKeyTip() {
 }
 function showKeyTip() {
   keyTipT = 0;
-  if (!keyTipText || $("board").hidden || sheetShown()) return;
+  if (!keyTipText || $("board").hidden || sheetShown() || !$("gohint").hidden) return;
   const tip = $("keytip");
   tip.textContent = keyTipText;
   tip.hidden = false;
@@ -4074,7 +4111,7 @@ function renderSeal_() {
     const r = viewing.meta.result;
     text = r === "you" ? "你胜" : r === "her" ? "她胜" : r === "draw" ? "和棋" : "";
   } else text = alt().seal();
-  // 游历一关刚下完：照对局终局一样起大字（印写「过关」「未过」）
+  // 游历一关刚下完：照对局终局一样起大字（印写「过关」「未过」，打通这一趟「通关」）
   const jEnd = primerOn() ? (alt().takeEnd?.() ?? null) : null;
   const fresh = endFresh ?? jEnd;
   endFresh = null;
@@ -4105,7 +4142,8 @@ function renderSeal_() {
         render();
       }
       // 象棋另在盘面上贴一层很淡的硝烟
-      endFx = playEnd(feel, { scene, seal, onDone: renderAgain, onLand: () => holdStatus(false), haze: kind === "xiangqi" });
+      // 游历：一关过了大字写「过」，打通这一趟才是「胜」（jEnd.big）
+      endFx = playEnd(feel, { scene, text: jEnd?.big, seal, onDone: renderAgain, onLand: () => holdStatus(false), haze: kind === "xiangqi" });
       // 这一局刚下完，大字和印播完以后去复盘（renderAgain 里）；游历没有复盘
       if (!jEnd) autoReviewArm = true;
       renderAgain();
@@ -4136,6 +4174,7 @@ function renderAgain() {
   // 下完了会自动复盘这一局，复盘着照旧留着（落款跟着印：复盘停在别的手、印收起时落款也收）
   const done = over && !primerOn() && !primerGame && !(review && review.src !== "live") && !viewing && !branch && !xqBranch && !goBranch && !endFx?.live() && !$("seal").classList.contains("waiting");
   renderEndCard(done && endCard?.game === kind ? endCard : null);
+  renderGoHint();
   if (done && autoReviewArm) {
     autoReviewArm = false;
     queueMicrotask(autoReview);

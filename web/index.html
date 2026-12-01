@@ -331,6 +331,8 @@
           </section>
           <!-- 按键提示：鼠标在棋盘上停一会儿浮出一行（keyHint 拼，只写这一盘真能用的）；全的写在设置「按键」里 -->
           <p id="keytip" class="keytip" aria-hidden="true" hidden></p>
+          <!-- 游历一关的终局留着时：棋盘下沿里面一行「点「下一关」或棋盘往下走」（renderGoHint）；纸签和上沿已经给读屏念了 -->
+          <p id="gohint" class="keytip gohint" aria-hidden="true" hidden></p>
           <!-- 棋盘下沿外面那一行（placeSlips 摆）。以前下完了在这里浮出「下完了 · 回车 再来一局」；拿掉，只留纸签「再来一局」，回车照旧 -->
           <div id="keyrow" class="keyrow"></div>
         </div>

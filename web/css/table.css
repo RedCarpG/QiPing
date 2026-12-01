@@ -974,3 +974,11 @@
 :root[data-theme="dark"] .rite-qing {
   color: rgb(226 214 192);
 }
+/* 游历一关的终局留着时那一行（和按键提示同一个位置、同一个样子，字是朱色、一直在） */
+.gohint {
+  color: var(--vermilion, #b8442c);
+}
+:root[data-motion="off"] .gohint,
+:root[data-motion="less"] .gohint {
+  animation: none;
+}

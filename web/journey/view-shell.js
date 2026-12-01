@@ -10,10 +10,15 @@ import { TYPE_NAME, nodeById } from "./map.js";
 import { activeCards, puzzleRules, runMs } from "./run.js";
 import { sliceBudget } from "../think.js";
 import { bossPinName } from "../pins.js";
+import { BIG_TEXT } from "../feel-end.js";
+import { feelNow } from "../feel-hand.js";
+import { motion } from "../motion.js";
 
 const SLICE_MS = 10;
 const NARROW = 600;
 const OK_KEYS = new Set(["Escape", "Enter", " "]);
+/** 换页的过渡多长（毫秒；CSS 的 jr-swap 同一个数）。 */
+export const SWAP_MS = 420;
 
 /** 切片跑一个生成器（求解器）：done(值)；抛错（节点超了）done(undefined)。回停下的函数。 */
 export function runGen(gen, done) {
@@ -39,6 +44,29 @@ export function runGen(gen, done) {
   return () => (stopped = true);
 }
 
+/** 她算完了也要等你那一步落定再落：最多再等这么久（毫秒）。 */
+export const HER_WAIT_MAX = 1200;
+
+/**
+ * 她这一步什么时候落到盘上（三种棋的游历一样）：从 t0 起至少想 minMs；你刚走的那一步、吃子碎开这些还在效果层上播
+ * （feel.remaining()，不算尾巴），就等它播完再落——不然两颗子一起在动，她那一步看着像跳过去的（对局里她多半算得久，碰不上）。
+ * 等最多 HER_WAIT_MAX；动效「关」、没有效果层就不等。回一个函数，调了就不落了。
+ */
+export function herLands(t0, land, minMs) {
+  let timer = 0;
+  const until = t0 + minMs;
+  const cap = performance.now() + Math.max(0, until - performance.now()) + HER_WAIT_MAX;
+  const check = () => {
+    const now = performance.now();
+    const fx = motion() === "off" ? 0 : (feelNow()?.remaining() ?? 0);
+    const w = Math.min(Math.max(until - now, fx), cap - now);
+    if (w > 0) timer = setTimeout(check, Math.min(w, 120));
+    else land();
+  };
+  timer = setTimeout(check, Math.max(0, until - performance.now()));
+  return () => clearTimeout(timer);
+}
+
 /**
  * @param {{ canvas: HTMLCanvasElement, listBox: HTMLElement, send(d: unknown): void, render(): void, reduced(): boolean, showPage?(): void }} ctx
  * @param {object} o 各棋的那一半：
@@ -58,7 +86,11 @@ export function createJourneyShell(ctx, o) {
   let data = null;
   /** 一关下完、插件已经回了下一步（拿卡、重来、这一趟完了）：先存着，盘上留着这一关的终局，点「接着走」（或回车）再换过去。 */
   let ahead = null;
-  /** 刚下完的这一关，等 main.js 起终局大字（takeEnd 取一次就清）：{ game, result: "you" | "her" }。 */
+  /**
+   * 刚下完的这一关，等 main.js 起终局大字（takeEnd 取一次就清）：{ game, result: "you" | "her", big }。
+   * big：大字写什么——过了一关「过」，关主那一关赢下（这一趟打通，run.js 的 finishLevel 同一条）「胜」，没过「负」。
+   * 在页面这边就定下来，不等插件回话：大字起的时候插件多半还没回，等它再起会晚、先起再换字会闪。
+   */
   let endNew = null;
   let say = null;
   let heard = null;
@@ -234,7 +266,8 @@ export function createJourneyShell(ctx, o) {
     const l = lv();
     if (!l || l.state === "over-sent") return;
     l.result = result;
-    endNew = { game: o.game, result: result === "win" ? "you" : "her" };
+    l.big = result !== "win" ? BIG_TEXT.lose : cleared(l) ? BIG_TEXT.win : BIG_TEXT.pass;
+    endNew = { game: o.game, result: result === "win" ? "you" : "her", big: l.big };
     const board = Array.from(l.kind === "puzzle" ? l.pz.run.cells : l.g.cells);
     const log = l.kind === "puzzle" ? l.pz.log : l.g.log;
     const moves = l.kind === "puzzle" ? l.pz.run.yours.length : l.g.yourMoves;
@@ -243,6 +276,9 @@ export function createJourneyShell(ctx, o) {
     l.t0 = 0;
     o.halt();
   }
+
+  /** 这一关赢下就打通了这一趟：关主那一格（run.js 的 finishLevel：关主过了 endRun "clear"）。 */
+  const cleared = (l) => l.result === "win" && l.node?.type === "boss";
 
   // ── 钟（暂停停表） ─────────────────────────────
 
@@ -401,6 +437,40 @@ export function createJourneyShell(ctx, o) {
     return o.keys(r, has);
   }
 
+  // ── 换页的过渡 ─────────────────────────────
+  // 首页、舆图、一关（棋盘）、三选一、没过、这一趟完了、棋摊之间换过去：整个棋盘那一块（#stage）从中间晕开（墨晕开、淡入，SWAP_MS），
+  // 不挡操作（只是遮罩和透明度）。动效「少」「关」直接换。自己有进场的不再叠：茶歇（三滴墨落下）、关主那一关（关主登场）；
+  // 终局不换页（盘上留着，大字是 main.js 起的）。表在 docs/board-games/journey-design.md「换页的过渡」。
+
+  /** 现在摆的是哪一页：棋盘那一关 / 茶歇里看上一关 / 列表的哪一步（摆题时照舆图）。 */
+  let sceneKey = null;
+  let swapT = 0;
+  /** 最近一次换页用的过渡（快照、测试看）：{ from, to, how: "ink" | "none" }。 */
+  let lastSwap = null;
+
+  function sceneOf(r, l, boardOn) {
+    if (boardOn) return r.phase === "tea" ? "last" : `level:${l.key}`;
+    const ph = r?.phase ?? "home";
+    return `list:${ph === "level" ? "map" : ph}`;
+  }
+
+  function swapTo(key, r, l) {
+    const was = sceneKey;
+    sceneKey = key;
+    if (was === null || was === key) return;
+    const own = key === "list:tea" || (key.startsWith("level:") && l?.spec.boss && !resumed);
+    const how = own || motion() !== "normal" ? "none" : "ink";
+    lastSwap = { from: was, to: key, how };
+    const stage = ctx.canvas.parentElement;
+    if (!stage) return;
+    clearTimeout(swapT);
+    stage.classList.remove("jr-swap");
+    if (how === "none") return;
+    void stage.offsetWidth;
+    stage.classList.add("jr-swap");
+    swapT = setTimeout(() => stage.classList.remove("jr-swap"), SWAP_MS + 60);
+  }
+
   // ── 画：棋盘那一块 ─────────────────────────────
 
   function drawBoard() {
@@ -410,6 +480,7 @@ export function createJourneyShell(ctx, o) {
     // 题没摆上（还在证，或者候选都证不过、这一关直接算过）就没有盘可画，照「她在摆题」那样摆着舆图
     const boardOn = r?.phase === "level" && l && l.state !== "check" && (l.kind === "puzzle" ? !!l.pz : !!l.g) ? true : r?.phase === "tea" && ui.showLast && !!r.lastBoard;
     ensureTick();
+    swapTo(sceneOf(r, l, boardOn), r, l);
     if (boardOn) {
       ctx.listBox.hidden = true;
       ctx.canvas.hidden = false;
@@ -499,10 +570,13 @@ export function createJourneyShell(ctx, o) {
       modeLine,
       renderActs,
       act,
-      // 终局的印：这一关下完（报过插件、盘上还摆着终局）写「过关」「未过」
+      /** 终局留着时棋盘下沿那一行（main.js 的 renderGoHint，大字播完才出）：点哪儿往下走。 */
+      goHint: () => (ahead ? `点「${goOnLabel()}」或棋盘往下走` : ""),
+      // 终局的印：这一关下完（报过插件、盘上还摆着终局）写「过关」「未过」；关主那一关赢下、这一趟打通写「通关」
       seal: () => {
         const l = lv();
-        return l && l.state === "over-sent" && (l.g || l.pz) && l.result ? (l.result === "win" ? "过关" : "未过") : "";
+        if (!(l && l.state === "over-sent" && (l.g || l.pz) && l.result)) return "";
+        return l.result !== "win" ? "未过" : cleared(l) ? "通关" : "过关";
       },
       /** 刚下完的这一关（main.js 起终局大字用，取一次就清）。 */
       takeEnd() {
@@ -553,6 +627,9 @@ export function createJourneyShell(ctx, o) {
           ahead = null;
         }
         o.onStop?.();
+        sceneKey = null;
+        clearTimeout(swapT);
+        ctx.canvas.parentElement?.classList.remove("jr-swap");
         if (tickTimer) clearInterval(tickTimer);
         tickTimer = 0;
       },
@@ -577,6 +654,9 @@ export function createJourneyShell(ctx, o) {
           at: r?.at ?? null,
           offer: r?.offer ?? null,
           resumed,
+          swap: lastSwap,
+          // 这一关下完起的大字（过 / 胜 / 负），没下完是 null
+          big: l?.big ?? null,
         };
       },
     };

@@ -6,7 +6,7 @@
 // 换页、终局留着、计时上报、上沿、纸签和键盘的公共分发、暂停停下在共用壳 web/journey/view-shell.js。
 
 import { el } from "./journey/ui.js";
-import { createJourneyShell, runGen } from "./journey/view-shell.js";
+import { createJourneyShell, herLands, runGen } from "./journey/view-shell.js";
 import { goBossById, goTrap, herCell, makeGoSearch } from "./journey/go-her.js";
 import { GO_NODES, GoLevelGame, goPuzzleSolver, goRecheck, replayGo, replayGoPuzzle } from "./journey/go-level.js";
 import { EDGE_MOVES, TWICE_FROM, edgeOf, zoneOf, ZONE_MOVES } from "./journey/go-rules.js";
@@ -185,8 +185,7 @@ export function createGoJourney(ctx) {
           trap = t.trap;
         }
       }
-      const wait = Math.max(0, MIN_THINK_MS - (performance.now() - t0));
-      const id = setTimeout(() => {
+      stopThink = herLands(t0, () => {
         stopThink = null;
         if (!lv || lv.key !== key || g.over || g.turn !== g.her) return;
         g.herPlay(cell);
@@ -194,8 +193,7 @@ export function createGoJourney(ctx) {
         lv.trap = trap;
         lv.state = "ready";
         after(cell < 0 ? "她停一手。" : null);
-      }, wait);
-      stopThink = () => clearTimeout(id);
+      }, MIN_THINK_MS);
     });
     ctx.render();
   }
