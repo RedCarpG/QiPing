@@ -142,6 +142,13 @@ describe("光照层：退路（board-view 照老样子画）", () => {
     expect(L.sky()?.wind).toBeUndefined();
     L.destroy();
   });
+  it("没有 WebGL：窗外的鸟不来，叫它来也不来", () => {
+    const { L } = make(() => null);
+    L.force({ phase: 0, weather: "clear" });
+    expect(L.birdNow()).toBe(false);
+    expect(L.birds()).toMatchObject({ visit: false, timer: false, visits: 0 });
+    L.destroy();
+  });
   it("没有 WebGL：树影不摇，也不排摇的计时器", () => {
     const { L, timers } = make(() => null);
     L.refresh();

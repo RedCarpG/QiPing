@@ -24,6 +24,7 @@ import { setSceneLight } from "./feel-light.js";
 import { rand, rgba } from "./feel-material.js";
 import { DRIFT, SWAY, driftAt, driftMotes, homesOf, rainStreaks, streakAt, swayAt, swayOf, windOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
+import { BIRDS, birdsAt, birdsKey, birdsWeather, nextGap, paintBirds, planVisit } from "./feel-birds.js";
 import { woodSlab, woodTable } from "./feel-wood.js";
 
 /** 样片里盘的位置和边长（换算用）。 */
@@ -543,13 +544,22 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
   g.filter = `blur(${1.6 * soft * S}px)`;
   g.strokeStyle = `rgba(${leaf},${leaf},${leaf},.9)`;
   g.lineCap = "round";
+  // 鸟能落的地方（parts.perches，样片坐标）：中间两层枝上各取三处（主干太粗、梢上全是叶子）
+  const perches = split ? (parts.perches = []) : null;
   const branch = (x, y, a, len, w, depth) => {
     const x2 = x + Math.cos(a) * len;
     const y2 = y + Math.sin(a) * len;
     g.lineWidth = w;
     g.beginPath();
     g.moveTo(x, y);
-    g.quadraticCurveTo((x + x2) / 2 + (R() - 0.5) * len * 0.3, (y + y2) / 2 + (R() - 0.5) * len * 0.3, x2, y2);
+    const cx = (x + x2) / 2 + (R() - 0.5) * len * 0.3;
+    const cy = (y + y2) / 2 + (R() - 0.5) * len * 0.3;
+    if (perches && (depth === 1 || depth === 2))
+      for (const t of [0.35, 0.6, 0.8]) {
+        const u = 1 - t;
+        perches.push({ x: u * u * x + 2 * u * t * cx + t * t * x2, y: u * u * y + 2 * u * t * cy + t * t * y2 });
+      }
+    g.quadraticCurveTo(cx, cy, x2, y2);
     g.stroke();
     if (depth > 0) {
       branch(x2, y2, a + 0.35 + R() * 0.35, len * 0.7, w * 0.62, depth - 1);
@@ -592,7 +602,10 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
       g.fillStyle = `rgba(0,0,0,${1 - (calm.keep ?? TREE_ON_BOARD)})`;
       g.fillRect(calm.x, calm.y, calm.w, calm.h);
     }
-    if (split) parts.tree = layer;
+    if (split) {
+      parts.tree = layer;
+      parts.leaf = leaf;
+    }
     g = outer;
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -609,23 +622,37 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
  * 着色器摇的时候按位移重取 b，r 加上 (g − leaf) × (b − b')，不摇（位移 0）时就是 r 原样。
  * full：paintGoboTree 画好的画布；parts：它的 parts（base、tree）。回一张新画布（不透明）。
  */
-export function packGobo(full, parts) {
+export function packGobo(full, parts, birds = null, into = null) {
   const w = full.width;
   const h = full.height;
   const px = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
-  const F = px(full);
-  const B = parts?.base ? px(parts.base) : F;
-  const T = parts?.tree ? px(parts.tree) : null;
-  const out = document.createElement("canvas");
-  out.width = w;
-  out.height = h;
+  // 读回来的几张留着（鸟每动一下都要重拼，树、窗格不用再读）
+  const cache = parts ? (parts.px ??= { F: px(full), B: parts.base ? px(parts.base) : null, T: parts.tree ? px(parts.tree) : null }) : { F: px(full), B: null, T: null };
+  const F = cache.F;
+  const B = cache.B ?? F;
+  const T = cache.T;
+  // 鸟（birds：一张同样大的画布，只看不透明度）：盖在树和窗格上面，算进「树那一层」（摇的时候跟着枝动），r 照「一个灰盖上去」算
+  const A = birds ? px(birds) : null;
+  const leaf = parts?.leaf ?? 60;
+  const out = into ?? document.createElement("canvas");
+  if (out.width !== w || out.height !== h) {
+    out.width = w;
+    out.height = h;
+  }
   const og = out.getContext("2d");
   const img = og.createImageData(w, h);
   const D = img.data;
   for (let i = 0; i < D.length; i += 4) {
-    D[i] = F[i];
+    const t = T ? T[i + 3] : 0;
+    if (A && A[i + 3]) {
+      const a = A[i + 3] / 255;
+      D[i] = F[i] * (1 - a) + leaf * a;
+      D[i + 2] = 255 - (255 - t) * (1 - a);
+    } else {
+      D[i] = F[i];
+      D[i + 2] = t;
+    }
     D[i + 1] = B[i];
-    D[i + 2] = T ? T[i + 3] : 0;
     D[i + 3] = 255;
   }
   og.putImageData(img, 0, 0);
@@ -1426,6 +1453,7 @@ export function createLighting(o) {
       if (swayT) clearTimer(swayT);
       swayT = 0;
       swayShown = false;
+      dropBirds();
     }
     applyShadow();
     o.onMode?.(mode);
@@ -1719,6 +1747,7 @@ export function createLighting(o) {
   function stopSway() {
     if (swayT) clearTimer(swayT);
     swayT = 0;
+    dropBirds();
     G?.setSway(null);
     // 窗口藏着时不画（回来时要么接着摇，要么那时再画回静的）
     if (doc?.hidden) return;
@@ -1728,12 +1757,15 @@ export function createLighting(o) {
   function startSway() {
     if (!swayOk()) return stopSway();
     if (!swayT) swayT = timer(drawSway, Math.round(1000 / SWAY.fps));
+    if (birdsKind()) scheduleBirds(true);
   }
   function drawSway() {
     swayT = 0;
     const L = cfg();
     if (!swayOk(L) || G.lost()) return stopSway();
     const t0 = clock();
+    stepBirds(L);
+    if (!visit && !birdT && birdsKind()) scheduleBirds();
     G.setSway(swayArgs());
     G.drawLights(L, drawArgs(), setGobo, swayCached ? "read" : "write");
     swayCached = true;
@@ -1743,6 +1775,112 @@ export function createLighting(o) {
     swayStat.ms += ms;
     swayStat.maxMs = Math.max(swayStat.maxMs, ms);
     swayT = timer(drawSway, Math.round(1000 / SWAY.fps));
+  }
+  // —— 窗外的鸟（docs/board-games-lighting.md §2.5，web/feel-birds.js）：跟着树影摇那一圈走——只在摇着的时候来（条件一样），
+  // 另外要晴、阴的白天（birdsWeather）。来的时候把鸟画进窗影的「树那一层」（packGobo 的 birds），摇的那几帧照样读缓存的阴影，
+  // 鸟停着、样子没变时不重拼窗影。隔多久来一次、停多久在 feel-birds.js 的 BIRDS。
+  let birdT = 0;
+  /** 正在来的这一趟：{ start（毫秒）, plan, landed（已经叫过的落下）}；没来 null。 */
+  let visit = null;
+  /** 带鸟的窗影：{ of（不带鸟的那张）, cv, key }。 */
+  let birdGobo = null;
+  let birdCv = null;
+  const birdStat = { visits: 0, lands: 0, repacks: 0, ms: 0 };
+  /** 这一刻每只鸟在光照画布上哪（CSS 像素；看数、测试用）。 */
+  let birdsNow = [];
+  /** @type {Set<() => void>} */
+  const birdWatchers = new Set();
+  const birdsKind = () => birdsWeather(sky);
+  function dropBirds() {
+    if (birdT) clearTimer(birdT);
+    birdT = 0;
+    visit = null;
+    if (birdGobo) {
+      birdGobo = null;
+      goboUp = null;
+    }
+  }
+  function scheduleBirds(first = false) {
+    if (birdT || visit) return;
+    birdT = timer(() => {
+      birdT = 0;
+      startVisit();
+    }, nextGap(rnd, first));
+  }
+  /** 来一趟（调试页「来只鸟」也叫它）：回来了没有。 */
+  function startVisit() {
+    const kind = birdsKind();
+    const L = cfg();
+    const gb = goboOf(L.a);
+    const meta = gb && goboMeta.get(gb);
+    if (!kind || !meta || !swayOk(L)) {
+      scheduleBirds();
+      return false;
+    }
+    const plan = planVisit(Math.floor(rnd() * 1e9), meta.perches, meta.bounds, kind);
+    if (!plan) {
+      scheduleBirds();
+      return false;
+    }
+    if (birdT) clearTimer(birdT);
+    birdT = 0;
+    visit = { start: now().getTime(), plan, landed: 0 };
+    birdStat.visits++;
+    return true;
+  }
+  /** 摇的那一帧之前叫：鸟到哪了，变了就重拼带鸟的窗影。回要不要重传（setGobo 会传）。 */
+  function stepBirds(L) {
+    if (!visit) return;
+    const gb = goboOf(L.a);
+    const meta = gb && goboMeta.get(gb);
+    if (!meta || !birdsKind()) {
+      // 天变了（下雨了、天黑了）、窗影换了：这一趟作罢
+      visit = null;
+      birdGobo = null;
+      goboUp = null;
+      scheduleBirds();
+      return;
+    }
+    const t = (now().getTime() - visit.start) / 1000;
+    if (t > visit.plan.dur) {
+      visit = null;
+      birdGobo = null;
+      goboUp = null;
+      scheduleBirds();
+      return;
+    }
+    while (visit.landed < visit.plan.lands.length && t >= visit.plan.lands[visit.landed]) {
+      visit.landed++;
+      birdStat.lands++;
+      tell(birdWatchers);
+    }
+    const list = birdsAt(visit.plan, t);
+    birdsNow = list.map((b) => ({ kind: b.kind, x: Math.round((meta.ox + b.x * meta.S) / GOBO_SCALE), y: Math.round((meta.oy + b.y * meta.S) / GOBO_SCALE) }));
+    const key = birdsKey(list);
+    if (birdGobo && birdGobo.of === gb && birdGobo.key === key) return;
+    const t0 = clock();
+    const { full, parts, S, ox, oy, soft } = meta;
+    birdCv ??= make(full.width, full.height);
+    if (birdCv.width !== full.width || birdCv.height !== full.height) {
+      birdCv.width = full.width;
+      birdCv.height = full.height;
+    }
+    const g = birdCv.getContext("2d", { willReadFrequently: true });
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, birdCv.width, birdCv.height);
+    if (list.length) {
+      g.setTransform(S, 0, 0, S, ox, oy);
+      // 和树枝一样糊（离窗一样远），再糊一点
+      g.filter = `blur(${BIRDS.blur * soft * S}px)`;
+      g.fillStyle = g.strokeStyle = "rgba(0,0,0,.9)";
+      paintBirds(g, list);
+      g.filter = "none";
+    }
+    const cv = packGobo(full, parts, list.length ? birdCv : null, birdGobo?.cv ?? make(full.width, full.height));
+    birdGobo = { of: gb, cv, key };
+    goboUp = null;
+    birdStat.repacks++;
+    birdStat.ms += clock() - t0;
   }
   const offMotion = onMotion(() => {
     startDrift();
@@ -1871,6 +2009,7 @@ export function createLighting(o) {
     gobos.clear();
     goboUp = null;
     swayCached = false;
+    dropBirds();
     dropOverlays();
     ALB = HGT = MAT = null;
     sceneKey = "";
@@ -1944,16 +2083,33 @@ export function createLighting(o) {
     const parts = {};
     paintGoboTree(cv.getContext("2d"), cv.width, cv.height, S, q * (bx - REF.x * kk), q * (by - REF.y * kk), { ...c.goboOpts, calm, parts });
     const out = parts.tree ? packGobo(cv, parts) : cv;
+    if (parts.tree) {
+      // 鸟要的：画的时候怎么换算、能落在哪（窗格那一张照得到的地方、画面里），画布在样片坐标里的边
+      const ox = q * (bx - REF.x * kk);
+      const oy = q * (by - REF.y * kk);
+      const bd = parts.base.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, cv.width, cv.height).data;
+      const lit = (x, y) => {
+        const px = Math.round(ox + x * S);
+        const py = Math.round(oy + y * S);
+        return px >= 4 && py >= 8 && px < cv.width - 4 && py < cv.height - 4 && bd[(py * cv.width + px) * 4] > 200;
+      };
+      // 落下的地方：脚下和头顶那一块都要照得到
+      const perches = (parts.perches ?? []).filter((p) => lit(p.x, p.y) && lit(p.x, p.y - 18) && lit(p.x - 14, p.y - 12) && lit(p.x + 16, p.y - 8));
+      goboMeta.set(out, { full: cv, parts, S, ox, oy, perches, bounds: { left: -ox / S, right: (cv.width - ox) / S, top: -oy / S, bottom: (cv.height - oy) / S }, soft: c.goboOpts?.soft ?? 1 });
+    }
     gobos.set(key, out);
     while (gobos.size > 2) gobos.delete(gobos.keys().next().value);
     gobo = out;
     goboKey = key;
     return out;
   }
-  /** 这一遍要的窗影传给显卡（同一张不重传）。 */
+  /** 窗影画的时候留下的（鸟要的）：packGobo 拼好的那张 → { full, parts, S, ox, oy, perches, bounds, soft }。 */
+  const goboMeta = new WeakMap();
+  /** 这一遍要的窗影传给显卡（同一张不重传）。有鸟时传带鸟的那张（birdGobo）。 */
   let goboUp = null;
   function setGobo(c) {
-    const gb = goboOf(c);
+    let gb = goboOf(c);
+    if (gb && birdGobo && birdGobo.of === gb) gb = birdGobo.cv;
     if (gb && gb !== goboUp) {
       G.upload(3, gb);
       goboUp = gb;
@@ -2448,6 +2604,18 @@ export function createLighting(o) {
     motes: () => ({ on: !!motesCv, n: motesN }),
     /** 测试、看数：会动的那一层在不在转、上一回画了几颗浮尘几道水痕、转过几回、每回多少毫秒。 */
     drift: () => ({ on: !!driftCv, timer: !!driftT, homes: driftList.length, rain: driftRain.length, ...driftStat, avgMs: driftStat.ticks ? driftStat.ms / driftStat.ticks : 0 }),
+    /** 窗外的鸟落下时叫（「窗外」叫一声）。返回取消的函数。 */
+    onBird(f) {
+      birdWatchers.add(f);
+      return () => birdWatchers.delete(f);
+    },
+    /** 调试页「来只鸟」：现在就来一趟（要在摇着、晴阴的白天）；回来了没有。 */
+    birdNow: () => !visit && swayOk() && !!birdsKind() && startVisit(),
+    /** 测试、看数：鸟在不在、排着没有、能落的地方几处、来过几趟、落下几回、重拼过几次窗影、一共多少毫秒。 */
+    birds: () => {
+      const gb = sky && mode === "gl" ? goboOf(cfg().a) : null;
+      return { visit: !!visit, timer: !!birdT, perches: (gb && goboMeta.get(gb)?.perches.length) ?? 0, kind: birdsKind(), at: visit ? birdsNow.map((b) => ({ ...b })) : [], ...birdStat };
+    },
     /** 测试、看数：树影摇不摇（timer 排着没有、画面上是不是摇着的那一帧）、摇过几帧、每帧多少毫秒（CPU 这边）。 */
     sway: () => ({ timer: !!swayT, shown: swayShown, cached: swayCached, ...swayStat, avgMs: swayStat.ticks ? swayStat.ms / swayStat.ticks : 0, ...swayCfg() }),
     /**
@@ -2498,6 +2666,7 @@ export function createLighting(o) {
       tick = 0;
       if (swayT) clearTimer(swayT);
       swayT = 0;
+      dropBirds();
       dropOverlays();
       dropMotes();
       offMotion();

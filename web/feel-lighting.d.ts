@@ -111,6 +111,12 @@ export type Lighting = {
   dark(): boolean;
   motes(): { on: boolean; n: number };
   /** 会动的那一层：浮尘、雨天的水痕。 */
+  /** 窗外的鸟落下时叫。 */
+  onBird(f: () => void): () => void;
+  /** 调试页「来只鸟」：现在就来一趟；回来了没有。 */
+  birdNow(): boolean;
+  /** 窗外的鸟：在不在、排着没有、能落的地方几处、什么天来（perch / pass / null）、来过几趟、落下几回、重拼几次、一共多少毫秒。 */
+  birds(): { visit: boolean; timer: boolean; perches: number; kind: "perch" | "pass" | null; at: { kind: string; x: number; y: number }[]; visits: number; lands: number; repacks: number; ms: number };
   /** 树影摇（L3）：计时器排着没有、画面上是不是摇着的那一帧、缓存有没有、摇过几帧、每帧 CPU 这边多少毫秒、这会儿的风。 */
   sway(): { timer: boolean; shown: boolean; cached: boolean; ticks: number; ms: number; maxMs: number; avgMs: number; amp: number; speed: number };
   /** 量摇一帧多久（毫秒）；不走光照层、没有窗影回 null。 */

@@ -304,6 +304,11 @@ export function createAmbient(o) {
       enabled = v !== false;
       sync();
     },
+    /** 窗外的鸟落在树上（光照层的 onBird）：白天叫一两声麻雀。 */
+    chirp() {
+      if (want.night) return;
+      play("bird", { kind: "chirp" });
+    },
     /** 光照层闪电亮起那一下叫：THUNDER_LAG 秒以后雷声到。 */
     thunder() {
       if (lagT || !want.sparse.includes("thunder")) return;

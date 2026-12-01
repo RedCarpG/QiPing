@@ -138,6 +138,7 @@ const ambient = createAmbient({
 });
 lighting.onSky(() => ambient.sync());
 lighting.onFlash(() => ambient.thunder());
+lighting.onBird(() => ambient.chirp());
 window.__boardGamesAmbient = ambient;
 // 背景音乐「曲」（web/music.js）：默认关；跟光同一个时辰、跟棋盘上那一种棋换组，接在声音层的「底」上（打开菜单时压低）
 const music = createMusic({

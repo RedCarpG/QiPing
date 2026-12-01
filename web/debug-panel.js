@@ -167,7 +167,7 @@ export function mountDebugPanel(root, ctx) {
   const lightActs = row(light, "");
   // 大风：叠在哪种天气上都行（树影摇得大，「窗外」有风声）；再点一下收起
   const galeChip = chip("大风", { act: "wind" });
-  lightActs.append(galeChip, chip("马上闪一次", { act: "flash" }), chip("照实际", { act: "real" }));
+  lightActs.append(galeChip, chip("来只鸟", { act: "bird" }), chip("马上闪一次", { act: "flash" }), chip("照实际", { act: "real" }));
   const lightNote = el("div", "note");
   lightNote.id = "dbg-light-note";
   light.append(lightNote);
@@ -203,6 +203,13 @@ export function mountDebugPanel(root, ctx) {
       const s = skyNow();
       L.force({ phase: s.phase, weather: s.weather, wind: s.wind ? null : true });
       return renderLight();
+    }
+    if (b.dataset.act === "bird") {
+      // 鸟只在晴、阴的白天来：不是就先换成晴天白天
+      const s = skyNow();
+      if (!(s.phase < 0.5) || (s.weather !== "clear" && s.weather !== "cloudy")) L.force({ phase: 0, weather: "clear", wind: s.wind });
+      const ok = L.birdNow?.();
+      return renderLight(ok ? "" : "没来：要走光照层、动效「正常」、窗口看得见、新局笺没开；刚来过一趟的等它飞走。");
     }
     if (b.dataset.act === "real") {
       L.force(null);

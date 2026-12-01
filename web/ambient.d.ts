@@ -27,6 +27,8 @@ export interface Ambient {
   sync(): void;
   setEnabled(v: boolean): void;
   thunder(): void;
+  /** 窗外的鸟落在树上：白天叫一两声麻雀。 */
+  chirp(): void;
   state(): { enabled: boolean; beds: string[]; sparse: string[]; started: number; played: string[]; want: AmbientWant; hour: boolean; clock: boolean };
   dispose(): void;
 }
