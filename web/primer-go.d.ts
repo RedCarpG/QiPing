@@ -38,7 +38,7 @@ export function valueOf(p: GoPuzzle, g?: Game): unknown;
 export function resultText(margin: number): string;
 export function hintOf(p: GoPuzzle, level: number): { text?: string; mark?: number[]; area?: number[]; demo?: number[]; points?: number[]; choose?: number };
 export function demoOf(p: GoPuzzle): { demo?: number[]; points?: number[]; choose?: number };
-export function demoFrames(p: GoPuzzle): { cells: Int8Array; numbers: { s: number; n: number }[] }[];
+export function demoFrames(p: GoPuzzle): { cells: Int8Array; numbers: { s: number; n: number }[]; links?: { from: number; to: number }[] }[];
 export function replay(p: GoPuzzle, trace: { moves?: number[]; picks?: number[]; choose?: number }): boolean;
 export function solutions(p: GoPuzzle): number[];
 export function firstMoves(p: GoPuzzle): number[];

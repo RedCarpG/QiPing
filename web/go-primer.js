@@ -331,6 +331,7 @@ export function createGoPrimer(ctx) {
     const frames = base.map((f) => ({
       cells: f.cells,
       labels: f.numbers,
+      links: f.links ?? [],
       ghosts: d.demo ? [...f.cells.keys()].filter((i) => f.cells[i] && f.cells[i] !== start[i]) : [],
     }));
     if (frames.length < 2) return;
@@ -720,6 +721,7 @@ export function createGoPrimer(ctx) {
       area: demo ? [] : areaMarks,
       picked: puzzle && !demo ? [...puzzle.picked] : [],
       labels: f?.labels ?? [],
+      links: f?.links ?? [],
       ghosts: f?.ghosts ?? [],
     });
   }

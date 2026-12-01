@@ -515,7 +515,7 @@ export function demoOf(p) {
   return {};
 }
 
-/** 照演示摆出每一帧的局面（页面画、检查用）：回 [{ cells, numbers: [{ s, n }] }]。 */
+/** 照演示摆出每一帧的局面（页面画、检查用）：回 [{ cells, numbers: [{ s, n }], links?: [{ from, to }] }]（links：数气的题每口气连到哪颗子）。 */
 export function demoFrames(p) {
   const d = demoOf(p);
   const g = gameOf(p);
@@ -530,7 +530,20 @@ export function demoFrames(p) {
       frames.push({ cells: Int8Array.from(g.cells), numbers: nums.map((x) => ({ ...x })) });
     });
   } else if (d.points) {
-    d.points.forEach((s, k) => frames.push({ cells: frames[0].cells, numbers: d.points.slice(0, k + 1).map((x, j) => ({ s: x, n: j + 1 })) }));
+    // 数气的题：每一口气连一笔到挨着它的那颗子（看得出是谁的气）
+    const stones = p.rule === "libs" && p.of ? groupOf(g, cell(p.of)).stones : [];
+    const linkOf = (s) => {
+      const from = around(s).find((q) => stones.includes(q));
+      return from === undefined ? null : { from, to: s };
+    };
+    d.points.forEach((s, k) => {
+      const shown = d.points.slice(0, k + 1);
+      frames.push({
+        cells: frames[0].cells,
+        numbers: shown.map((x, j) => ({ s: x, n: j + 1 })),
+        links: shown.map(linkOf).filter((x) => x !== null),
+      });
+    });
   }
   return frames;
 }

@@ -79,6 +79,8 @@ export function createGoBoardView(canvas) {
   /** 点错的那一点闪一下（启蒙）：{ i, t }。 */
   let flash = null;
   const FLASH_MS = 600;
+  /** 数气演示里连着子的那口气画多大（格距的倍数）：比一般的虚线圈（0.42）小，好让那一笔连线看得见。 */
+  const LINKED_R = 0.3;
   /** 正在给光照层（web/feel-lighting.js）画底色：落着的子只画底色、记下来给高度图。 */
   let albedo = false;
   /** 正在画记号那一层（光照层开着）：坐标字垫晕。 */
@@ -414,7 +416,7 @@ export function createGoBoardView(canvas) {
    *   owner：点目时每个格子归谁（1 黑地、2 白地，有子的格子不画）；dead：判死的子；pending：两步落子点的第一下（格子号）；
    *   captured：这一手刚提掉的子（飘进侧边栏）；fadeColor 它们的颜色；capCount 提完以后提子的那一方一共提了几颗（侧边栏的数一颗颗加）；numbers：每个格子上标的手数（看以前的局时，0 不标）。
    *   启蒙（docs/primer.md §9）：focus 只亮的那几个格子（外面淡一层）；marks 标的点（虚线圈）；area 标的一片（淡方框）；
-   *   picked 点了的点（多选）；labels 演示时标的手数 [{ s, n }]（子上写数字，空点上虚线圈加数字）；ghosts 演示摆上去的子（半透明）。
+   *   picked 点了的点（多选）；labels 演示时标的手数 [{ s, n }]（子上写数字，空点上虚线圈加数字）；links 数气演示里每口气连到哪颗子 [{ from, to }]（一笔短线）；ghosts 演示摆上去的子（半透明）。
    */
   function draw(next) {
     // 局面变了、碰到效果层拿着的子（她提了正在被震的子、悔棋……）：先把那几下跳到最后，不然效果层在原处再画一颗
@@ -770,10 +772,39 @@ export function createGoBoardView(canvas) {
       else g.fillRect(cx - r, cy - r, r * 2, r * 2);
       g.restore();
     }
+    // 数气的演示：每口气连一笔到挨着它的那颗子（从子边到虚线圈边）
+    for (const { from, to } of state.links ?? []) {
+      const [ax, ay] = xy(from);
+      const [bx, by] = xy(to);
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      const ux = (bx - ax) / len;
+      const uy = (by - ay) / len;
+      g.save();
+      g.strokeStyle = colors.markInk;
+      g.lineWidth = Math.max(2.5, step * 0.1);
+      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(ax + ux * step * 0.46, ay + uy * step * 0.46);
+      g.lineTo(bx - ux * step * LINKED_R, by - uy * step * LINKED_R);
+      g.stroke();
+      g.restore();
+    }
+    const linked = new Set((state.links ?? []).map((l) => l.to));
     for (const { s: i, n: k } of state.labels ?? []) {
       const [cx, cy] = xy(i);
       g.save();
-      if (!state.cells[i]) {
+      if (!state.cells[i] && linked.has(i)) {
+        // 连着子的那口气：小一圈、淡淡填一层，那一笔连线露得出来
+        g.beginPath();
+        g.arc(cx, cy, step * LINKED_R, 0, Math.PI * 2);
+        g.globalAlpha = 0.16;
+        g.fillStyle = colors.markInk;
+        g.fill();
+        g.globalAlpha = 1;
+        g.strokeStyle = colors.markInk;
+        g.lineWidth = 1.6;
+        g.stroke();
+      } else if (!state.cells[i]) {
         g.strokeStyle = colors.markInk;
         g.lineWidth = 1.4;
         g.setLineDash([3, 2.5]);

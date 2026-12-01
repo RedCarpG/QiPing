@@ -52,6 +52,19 @@ describe("围棋启蒙的题库", () => {
   });
 });
 
+describe("数气的演示", () => {
+  it("每口气连到挨着它的那颗子", () => {
+    const last = demoFrames(byId("go-qi-1")).at(-1)!;
+    expect(last.links?.map((l) => [cellName(l.from), cellName(l.to)]).sort()).toEqual([["E5", "D5"], ["E5", "E4"], ["E5", "E6"], ["E5", "F5"]].sort());
+    const block = demoFrames(byId("go-qi-6")).at(-1)!;
+    expect(block.links).toHaveLength(4);
+    for (const l of block.links!) expect(["D5", "E5", "E4"]).toContain(cellName(l.from));
+  });
+  it("不是数气的题不连", () => {
+    expect(demoFrames(byId("go-qi-5")).every((f) => !f.links?.length)).toBe(true);
+  });
+});
+
 describe("错了说为什么（规则查的）", () => {
   it("第一课 · 气：点了斜角 → 斜着的不算；点了白子 → 白子占着的不算；少点了 → 还少几个", () => {
     expect(pick("go-qi-1", "E6", "D5", "F5", "E4", "D6")).toMatchObject({ ok: false, why: expect.stringContaining("斜着的不算气") });
