@@ -780,6 +780,46 @@
   visibility: hidden;
 }
 
+/* ══ 题签：启蒙、残局做题时，这一题（#p-primer 那一页）摆在桌上（main.js renderDesk、placeSlips；docs/primer.md §9.2） ══
+   宽窗口在棋盘右边，窄窗口在棋盘下面；一张半透明的宣纸（同「本局」那张笺的底色），字多了里面自己滚。 */
+.prdesk {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: 1.2rem 1.4rem 0.8rem;
+  border-radius: 2px;
+  background: rgb(243 232 210 / 0.82);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--table-text) 55%, transparent);
+  color: var(--text);
+  text-shadow: none;
+  overflow: hidden;
+}
+:root[data-theme="dark"] .prdesk {
+  background: rgb(20 13 8 / 0.82);
+}
+.prdesk[hidden] {
+  display: none;
+}
+.prdesk > #p-primer {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.prdesk #primer-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+/* 题签开着：窄窗口棋盘下面那一句（她的话在题签里）不再重复 */
+.card.desk .oneline {
+  display: none !important;
+}
+
 /* ══ 整窗一张棋桌第三步：纸签只剩字；吃子落进棋罐、棋盒；窄窗口她那一句浮几秒淡掉 ══ */
 /* 这一局的按钮：没有纸，只有墨字（一圈桌色的晕），新局、开始、再来一盘朱色；竖着时字之间一个小点 */
 .slips > button,

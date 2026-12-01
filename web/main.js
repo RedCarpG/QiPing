@@ -1559,7 +1559,7 @@ function renderHerline() {
   const narrow = card.dataset.layout === "narrow";
   const her = herNow();
   const offer = OFFERS.some((id) => !$(id).hidden);
-  box.hidden = narrow || (!her?.text && !her?.thinking && !offer) || !!pageNow();
+  box.hidden = narrow || (!her?.text && !her?.thinking && !offer) || !!pageNow() || deskOn;
   if (box.hidden) return;
   const say = $("herline-say");
   say.textContent = "";
@@ -3713,6 +3713,7 @@ function render() {
   renderSlip();
   renderSide();
   renderMenu();
+  renderDesk();
   renderHerline();
   renderChat();
   renderKinds();
@@ -4383,6 +4384,36 @@ function renderSide() {
   renderRetryHint();
   if (prefs.tab === "bond") renderBondPage();
   renderSettings();
+}
+
+/**
+ * 启蒙、残局做题时的题签（#prdesk，docs/primer.md §9.2）：这一题的题面、她讲的、选项、下一步、小圆点（#p-primer 那一页）
+ * 摆在桌上——宽窗口棋盘右边（替掉她那一句竖写），窄窗口棋盘下面（替掉题面那一行和她那一句）。
+ * 课表、游历、菜单里点进去的页、新局笺、复盘、看以前的局时不出，#p-primer 回侧边栏（菜单「启蒙 / 残局」那一页照旧是它）。
+ */
+let deskOn = false;
+const wantDesk = () => {
+  const which = sideNow();
+  return (which === "primer" || which === "puzzle") && prefs.tab === "primer" && !pageNow() && !$("board").hidden && !!pp().renderPage;
+};
+function renderDesk() {
+  const on = wantDesk();
+  const desk = $("prdesk");
+  const pg = $("p-primer");
+  if (on && pg.parentNode !== desk) desk.append(pg);
+  if (!on && pg.parentNode !== $("side")) $("side").insertBefore(pg, $("side").querySelector(".page"));
+  if (on) pg.hidden = false;
+  desk.hidden = !on;
+  card.classList.toggle("desk", on);
+  if (on) {
+    // 题面、她的话都在题签里：窄窗口棋盘上面那一行、下面那一句不再重复
+    $("pq").hidden = true;
+    $("pq").textContent = "";
+  }
+  if (on !== deskOn) {
+    deskOn = on;
+    queueMicrotask(layout);
+  }
 }
 
 /** 启蒙、残局的「下一步」在棋盘边上那一行（web/next-step.js）：做对了、看完演示、学完一课、多选题点了点以后才有。 */
@@ -5902,6 +5933,11 @@ const CHAT_EM = 27;
 const CHAT_MAX_K = 0.4;
 /** 窄窗口复盘：棋盘缩到窗口高的这么多以上，下面是复盘那张笺（以前笺从棋盘一半往下盖）。 */
 const RV_NARROW_TOP = 0.52;
+/** 题签（#prdesk）：宽窗口最窄多少个根字号、离棋盘多远；窄窗口棋盘最多占到窗口高的多少（下面是题签）。 */
+const DESK_EM = 24;
+const DESK_GAP = 16;
+const DESK_NARROW_TOP = 0.6;
+const deskMin = () => Math.max(230, Math.round(rootEm() * DESK_EM));
 /** 上一次 layout 时是不是在复盘（换了才播棋盘缩放的过渡）。 */
 let rvWas = false;
 /** 上次 layout 给那一簇让的那一条（rt）和算它用的量：那一簇的字变长了（游历「过了 0 关 · 0 分钟 · 干粮 3 份」这类在 layout 之后才写上），重算一次 */
@@ -5959,8 +5995,12 @@ function layout() {
   if (!narrow && !panel) {
     // 棋盘不居中：左边那条桌面约占空出来的三分之一（她的棋罐），右边留给她那一句、你的棋罐、「本局」
     side = Math.floor(Math.min(W - tab - 8, H - ry) * inset);
+    // 题签（启蒙、残局做题）：右边至少让出 deskMin() 宽，放不下棋盘就小一点
+    const dm = deskOn ? deskMin() : 0;
+    if (dm) side = Math.max(Math.min(side, 200), Math.min(side, W - tab - dm - DESK_GAP * 2 - 8));
     const free = Math.max(0, W - tab - side);
-    const L = Math.min(free / 2, Math.max(8, Math.round(free * 0.34)));
+    let L = Math.min(free / 2, Math.max(8, Math.round(free * 0.34)));
+    if (dm) L = Math.max(8, Math.min(L, free - dm - DESK_GAP * 2));
     rx = tab + Math.max(0, free - 2 * L);
     stage.style.marginRight = rx ? `${Math.round(rx)}px` : "";
   } else {
@@ -5968,6 +6008,8 @@ function layout() {
     side = Math.floor(Math.min(W - rx - (panel ? PANEL_GAP : 0), H - ry) * inset);
     // 窄窗口复盘：笺在下面，棋盘缩到上面那一截（不被笺盖住）
     if (narrow && lowPaper) side = Math.min(side, Math.floor(H0 * RV_NARROW_TOP - rt - 8));
+    // 窄窗口做题：题签在棋盘下面，棋盘最多到窗口高的 DESK_NARROW_TOP
+    else if (narrow && deskOn) side = Math.max(Math.min(side, 220), Math.min(side, Math.floor(H0 * DESK_NARROW_TOP - rt - 8)));
   }
   $("slips").dataset.dir = dir;
   setSlipEdge(rootEm() * SLIP_EDGE_EM);
@@ -6090,6 +6132,25 @@ function placeSlips() {
       one.style.top = `${Math.round(oneDy + bottom + 6)}px`;
       sx = W / 2 - sw / 2;
       sy = Math.min(H - sh - 4, bottom + 6 + (one.textContent ? oneH + 8 : 0));
+    }
+  }
+  // 题签：宽窗口在棋盘右边（上沿和棋盘齐，下面让出你那只罐 / 盒）；窄窗口在纸签那一行下面到窗口底
+  const desk = $("prdesk");
+  if (!desk.hidden) {
+    if (narrow) {
+      const top = Math.round(Math.max(b.y + b.s + 6, sy + sh + 6));
+      desk.style.left = "8px";
+      desk.style.width = `${Math.max(160, W - 16 - chatTab())}px`;
+      desk.style.top = `${top}px`;
+      desk.style.maxHeight = `${Math.max(90, H - top - 8)}px`;
+    } else {
+      const x = b.x + b.s + DESK_GAP;
+      const w = Math.max(160, Math.min(rootEm() * 34, W - x - chatTab() - DESK_GAP));
+      const bottom = Math.max(b.y + 160, rightPropTop(kind, b.s, H) - 12);
+      desk.style.left = `${Math.round(x)}px`;
+      desk.style.width = `${Math.round(w)}px`;
+      desk.style.top = `${Math.round(Math.max(8, b.y))}px`;
+      desk.style.maxHeight = `${Math.round(bottom - Math.max(8, b.y))}px`;
     }
   }
   // 她那一句（宽、中窗口）：纸签外面那一条的正中，从棋盘上沿往下

@@ -316,6 +316,9 @@
             <p id="herline-say" class="herline-say" role="status" aria-live="polite"></p>
             <div id="herline-offer" class="herline-offer" role="group" aria-label="她提议"></div>
           </div>
+          <!-- 启蒙、残局做题时的题签（docs/primer.md §9.2）：这一题、她讲的、选项、下一步、这一课的小圆点摆在桌上（宽窗口棋盘右边，窄窗口棋盘下面），
+               #p-primer 挪进来；Esc 菜单「启蒙 / 残局」那一页、课表时挪回侧边栏。placeSlips 摆 -->
+          <section id="prdesk" class="prdesk" aria-label="这一题" hidden></section>
           <!-- 这一局（对话记录；挪到右边，
                又把菜单「和她说话」那一页并进来）：平常只露窗口右沿一条竖写的「这一局」（书签那样一条淡墨）；
                点了一张笺从右边滑出来，里面就是「这一局」那一页（#p-game 挪进 #chat-body），书签跟着挪到笺的左沿，再点或 Esc 收回。
