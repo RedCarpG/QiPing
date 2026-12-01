@@ -58,6 +58,8 @@ export function createJourneyShell(ctx, o) {
   let data = null;
   /** 一关下完、插件已经回了下一步（拿卡、重来、这一趟完了）：先存着，盘上留着这一关的终局，点「接着走」（或回车）再换过去。 */
   let ahead = null;
+  /** 刚下完的这一关，等 main.js 起终局大字（takeEnd 取一次就清）：{ game, result: "you" | "her" }。 */
+  let endNew = null;
   let say = null;
   let heard = null;
   let heardAt = 0;
@@ -139,6 +141,7 @@ export function createJourneyShell(ctx, o) {
   function dropLevel() {
     stopCheck?.();
     stopCheck = null;
+    endNew = null;
     o.clear();
   }
 
@@ -231,6 +234,7 @@ export function createJourneyShell(ctx, o) {
     const l = lv();
     if (!l || l.state === "over-sent") return;
     l.result = result;
+    endNew = { game: o.game, result: result === "win" ? "you" : "her" };
     const board = Array.from(l.kind === "puzzle" ? l.pz.run.cells : l.g.cells);
     const log = l.kind === "puzzle" ? l.pz.log : l.g.log;
     const moves = l.kind === "puzzle" ? l.pz.run.yours.length : l.g.yourMoves;
@@ -360,12 +364,19 @@ export function createJourneyShell(ctx, o) {
     return o.levelBits(r, l).join(" · ");
   }
 
+  /** 终局留着时那个纸签：过了去拿卡是「下一关」；这一趟到头了（打通、干粮吃完）是「看这一趟」；没过还能重来是「接着走」。 */
+  function goOnLabel() {
+    const phase = ahead?.active?.phase;
+    if (!ahead?.active || phase === "end") return "看这一趟";
+    return phase === "pick" ? "下一关" : "接着走";
+  }
+
   function renderActs(a1, a2, a3, setBtn) {
     const off = (b) => setBtn(b, "", { on: false });
     if (ahead) {
       off(a1);
       off(a2);
-      setBtn(a3, "接着走", { primary: true });
+      setBtn(a3, goOnLabel(), { primary: true });
       return;
     }
     if (o.acts(run(), a1, a2, a3, setBtn, off)) return;
@@ -385,7 +396,7 @@ export function createJourneyShell(ctx, o) {
   function keys() {
     const r = run();
     if (!r || !lv() || r.phase !== "level") return null;
-    if (ahead) return ["回车 接着走"];
+    if (ahead) return [`回车 ${goOnLabel()}`];
     const has = (id) => activeCards(r).includes(id);
     return o.keys(r, has);
   }
@@ -488,7 +499,17 @@ export function createJourneyShell(ctx, o) {
       modeLine,
       renderActs,
       act,
-      seal: () => "",
+      // 终局的印：这一关下完（报过插件、盘上还摆着终局）写「过关」「未过」
+      seal: () => {
+        const l = lv();
+        return l && l.state === "over-sent" && (l.g || l.pz) && l.result ? (l.result === "win" ? "过关" : "未过") : "";
+      },
+      /** 刚下完的这一关（main.js 起终局大字用，取一次就清）。 */
+      takeEnd() {
+        const e = endNew;
+        endNew = null;
+        return e;
+      },
       drawBoard,
       renderPanel(box) {
         box.textContent = "";

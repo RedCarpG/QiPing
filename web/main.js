@@ -1653,6 +1653,8 @@ function renderChat() {
   chat.hidden = !show;
   if (!show && chatOpen) chatOpen = false;
   chat.classList.toggle("open", chatOpen);
+  // 窄窗口：笺开着时棋盘缩到上面、笺在下面（layout 里的 lowPaper），开、收了要重排
+  if (card.dataset.layout === "narrow" && (chatOpen && show) !== rvWas) queueMicrotask(layout);
   $("chat-toggle").setAttribute("aria-expanded", String(chatOpen));
   // 右沿那一条竖写的「这一局」一直是这三个字（开着时挪到笺的左沿，再点收回）
   $("chat-toggle").setAttribute("aria-label", chatOpen ? "收起本局" : "本局");
@@ -4072,7 +4074,9 @@ function renderSeal_() {
     const r = viewing.meta.result;
     text = r === "you" ? "你胜" : r === "her" ? "她胜" : r === "draw" ? "和棋" : "";
   } else text = alt().seal();
-  const fresh = endFresh;
+  // 游历一关刚下完：照对局终局一样起大字（印写「过关」「未过」）
+  const jEnd = primerOn() ? (alt().takeEnd?.() ?? null) : null;
+  const fresh = endFresh ?? jEnd;
   endFresh = null;
   if (seal.dataset.text === text) return;
   // 换了字（新局、去复盘、换棋）：还在播的大字跳到最后
@@ -4085,7 +4089,7 @@ function renderSeal_() {
   const [a, b] = seal.children;
   a.textContent = text[0] ?? "";
   b.textContent = text[1] ?? "";
-  const live = !review && !viewing && !branch && !primerOn() && !primerGame;
+  const live = !review && !viewing && !branch && (jEnd ? true : !primerOn()) && !primerGame;
   if (!fresh || !text || !live || fresh.game !== kind) return;
   const scene = fresh.result === "you" ? "win" : fresh.result === "draw" ? "draw" : fresh.resigned ? "resign" : "lose";
   // 等这一次 render 画完棋盘（最后一手的落下已经起了），再起大字：它会等那一手落定
@@ -4102,8 +4106,8 @@ function renderSeal_() {
       }
       // 象棋另在盘面上贴一层很淡的硝烟
       endFx = playEnd(feel, { scene, seal, onDone: renderAgain, onLand: () => holdStatus(false), haze: kind === "xiangqi" });
-      // 这一局刚下完，大字和印播完以后去复盘（renderAgain 里）
-      autoReviewArm = true;
+      // 这一局刚下完，大字和印播完以后去复盘（renderAgain 里）；游历没有复盘
+      if (!jEnd) autoReviewArm = true;
       renderAgain();
     } else {
       seal.classList.remove("waiting");
@@ -5898,10 +5902,12 @@ function layout() {
   // 复盘时棋盘不动，复盘那张笺浮在右边
   // （placeSlips 里笺只占棋盘右边空出来的桌面）；以前棋盘往左让出整张笺。窄窗口棋盘缩到上面那一截，笺在下面
   const rvOpen = chatOpen && panelView === "review" && !!review && !menuPanel;
+  // 窄窗口：「本局」那张笺开着（对话、复盘一样）就摆在棋盘下面，棋盘缩到上面那一截；以前只有复盘这样，对话从右边盖住整个棋盘
+  const lowPaper = narrow ? chatOpen && !$("chat").hidden && !menuPanel : rvOpen;
   const panel = menuPanel;
-  // 窄窗口进出复盘时棋盘大小变了：记下原来的位置，换完播一下缩放（动效「少」「关」直接到位）
-  const flip = narrow && rvOpen !== rvWas && motion() === "normal" ? $("board").getBoundingClientRect() : null;
-  rvWas = rvOpen;
+  // 窄窗口拉开、收起笺时棋盘大小变了：记下原来的位置，换完播一下缩放（动效「少」「关」直接到位）
+  const flip = narrow && lowPaper !== rvWas && motion() === "normal" ? $("board").getBoundingClientRect() : null;
+  rvWas = lowPaper;
   card.style.setProperty("--panel-w", `${panel}px`);
   // 对话记录收在右沿（那一条竖写的字），棋盘那一块右边让出它（和她说话、复盘那一页时不出）
   const tab = menuPanel ? 0 : chatTab();
@@ -5925,7 +5931,7 @@ function layout() {
     stage.style.marginRight = rx ? `${rx + (panel ? SLIP_COL : 0)}px` : "";
     side = Math.floor(Math.min(W - rx - (panel ? SLIP_COL : 0), H - ry) * inset);
     // 窄窗口复盘：笺在下面，棋盘缩到上面那一截（不被笺盖住）
-    if (narrow && rvOpen) side = Math.min(side, Math.floor(H0 * RV_NARROW_TOP - rt - 8));
+    if (narrow && lowPaper) side = Math.min(side, Math.floor(H0 * RV_NARROW_TOP - rt - 8));
   }
   $("slips").dataset.dir = dir;
   stage.style.marginTop = rt ? `${rt}px` : "";
@@ -6014,7 +6020,7 @@ function placeSlips() {
   one.style.top = `${Math.round(narrow ? b.y + b.s + 6 : Math.min(H - oneH - 2, b.y + b.s + 4))}px`;
   if (narrow) sy = Math.max(sy, b.y + b.s + 6 + oneH + 8);
   // 窄窗口复盘时纸签那一行紧贴棋盘下面（笺开着时她那一句不出；「下完了」那一条拿掉了），下面整块留给笺（以前纸签在棋盘和窗口底中间，笺只剩一百来像素）
-  if (narrow && chatOpen && panelView === "review" && review) sy = b.y + b.s + 8;
+  if (narrow && chatOpen && !$("chat").hidden) sy = b.y + b.s + 8;
   // 窄窗口的课表、游历舆图、选卡（#primer-list，不是方的）：她那一句、纸签按这一块真的底边摆（以前拿它的宽当棋盘边长，
   // 「棋盘下面」算到了舆图中间，那一句和「换玩法」压在格子上）。layout 给 --list-h 时在底下让出了这两行（NARROW_LIST_FOOT）
   if (narrow && listShown()) {
@@ -6052,7 +6058,8 @@ function placeSlips() {
     // 窄窗口复盘时笺在棋盘下面（以前复盘那一页也是这样），上面看得见棋盘。
     // 以前接在棋盘下沿 8 像素，「下完了 · 回车 再来一局」那一条、纸签那一行
     // （上一手 · 下一手 · 再来一局）都压在笺头「‹ 对话 复盘」和讲解上：现在接在纸签那一行下面（那一条后来整个拿掉了，只留纸签「再来一局」）
-    const rvN = narrow && chatOpen && panelView === "review" && !!review;
+    // 对话也一样（窄窗口笺开着就在下面）
+    const rvN = narrow && chatOpen;
     const top = rvN ? Math.round(Math.max(b.y + b.s + 8, sy + sh + 6)) : Math.max(8, b.y);
     const ht = Math.max(rvN ? 160 : 220, narrow ? H - top - 8 : Math.min(H - top - 8, b.s));
     ch.style.top = `${Math.round(top)}px`;

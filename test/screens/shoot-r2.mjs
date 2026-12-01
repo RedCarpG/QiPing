@@ -111,7 +111,7 @@ async function enter(c, id) {
 async function goOn(c) {
   await c.page.evaluate(() => {
     const b = document.getElementById("act3");
-    if (b && !b.hidden && b.textContent === "接着走") b.click();
+    if (b && !b.hidden && ["下一关", "接着走", "看这一趟"].includes(b.textContent)) b.click();
   });
   await c.pump();
 }
