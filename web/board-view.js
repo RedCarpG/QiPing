@@ -12,6 +12,13 @@
 
 const WIN_MS = 900;
 
+/** 这次比上次多出来的子（1、2 是棋子；3 是游历的石头，不算）。 */
+export function newStones(before, after) {
+  const out = [];
+  for (let i = 0; i < after.length; i++) if ((after[i] === 1 || after[i] === 2) && before[i] !== after[i]) out.push(i);
+  return out;
+}
+
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 /** 棋盘上的坐标、手数、推荐点的 1 2：正常字体（马善政里的数字会变形）。 */
 import { SHOULD_ALPHA, drawShould } from "./should-mark.js";
@@ -345,10 +352,14 @@ export function createBoardView(canvas, spec) {
     noteSlipLine(px, px - geo.margin + frameOut(geo.step) + 1);
     // 局面变了、碰到效果层拿着的子（她提了正在被震的子、悔棋……）：先把那几下跳到最后，不然效果层在原处再画一颗
     settleTouched({ lifted, drops, before: seen, after: next.cells });
+    const before = seen;
     seen = Array.from(next.cells);
     const now = performance.now();
     const calm = still();
     const fresh = next.moves > lastMoves && lastMoves >= 0 && next.last !== undefined && next.last >= 0 && next.drop !== false;
+    // 一次多了两手（你那一手和她应的一起摆上）：last 之外那一颗也落下，不让它直接冒出来。
+    // 该由调用的一方分两次画（她那一手等你那颗落定再上盘，web/her-lands.js），这里只兜底、在控制台说一声
+    const extra = fresh && next.moves - lastMoves === 2 ? newStones(before, next.cells).filter((c) => c !== next.last) : [];
     if (next.moves < lastMoves) for (const d of drops.splice(0)) d.end();
     lastMoves = next.moves;
     const key = next.line ? next.line.join(",") : "";
@@ -358,6 +369,11 @@ export function createBoardView(canvas, spec) {
     }
     state = next;
     // 新下了一手（悔棋、新局不算）：那颗子从空中落下（你从下方来、她从上方来）
+    if (extra.length === 1) {
+      console.warn("棋盘：一次重画多了两手，前一手照样落下；该分两次画", extra[0], next.last);
+      const c = next.cells[extra[0]];
+      dropStone(A, { kind: "gomoku", cell: extra[0], color: c, by: next.ghost && c !== next.ghost ? "her" : "you", doubt: null });
+    }
     if (fresh) {
       const c = next.cells[next.last];
       const by = next.drop?.by ?? (next.ghost && c !== next.ghost ? "her" : "you");

@@ -9,10 +9,13 @@ import { BLACK, PuzzleRun, cellOf, mainLine, nameOf, solverOf, verifyGen } from 
 import { SIZE, fiveThrough } from "./gomoku-rules.js";
 import { nextStepNode, stepKey } from "./next-step.js";
 import { sliceBudget } from "./think.js";
+import { herLands } from "./her-lands.js";
 
 /** 页面里再证一道题的节点上限（bench/gen-puzzles.mjs 生成时就挑这个以内的）。 */
 export const PAGE_NODES = 6000;
 const DEMO_MS = 500;
+/** 你落下以后她至少隔这么久再落；你那颗还在落就等它落定（web/her-lands.js）。两颗各播各的落下，不在同一帧一起出现。 */
+export const REPLY_MIN_MS = 250;
 const SLICE_MS = 10;
 
 const AREA = (i) => {
@@ -56,6 +59,9 @@ export function createGomokuPuzzle(ctx) {
    * { cells, mine, her, line }；看演示时不摆。
    */
   let oops = null;
+  let stopOops = null;
+  /** 你这一手落下了、她那一手还没摆上：{ cell, text, stop }；这时盘上不画她那颗，也不让你下。 */
+  let pend = null;
 
   const sayIt = (text, tone = "plain") => (say = text ? { text, tone, at: Date.now() } : null);
 
@@ -69,6 +75,7 @@ export function createGomokuPuzzle(ctx) {
   /** 进「残局」：要一道（插件按难度挑）。brk：休息提醒开的（只出简单的）。 */
   function start(by) {
     brk = by === "break" || by === true;
+    dropReply();
     stopDemo();
     oops = null;
     state = "wait";
@@ -83,6 +90,7 @@ export function createGomokuPuzzle(ctx) {
 
   /** 摆一道题：先在页面里再证一次（分片），过了才让你下。 */
   function load(puzzle, isBreak) {
+    dropReply();
     stopDemo();
     oops = null;
     stopCheck?.();
@@ -149,7 +157,21 @@ export function createGomokuPuzzle(ctx) {
 
   const youColor = () => (p?.turn === "w" ? 2 : 1);
   const colorName = () => (p?.turn === "w" ? "白" : "黑");
-  const inPuzzle = () => state === "ready" && !!run && !run.done && !demo;
+  const inPuzzle = () => state === "ready" && !!run && !run.done && !demo && !pend;
+
+  /** 她那一手马上摆上（要提示、看演示时不等）。 */
+  function settleReply() {
+    if (!pend) return;
+    pend.stop();
+    last = pend.cell;
+    sayIt(pend.text, "plain");
+    pend = null;
+  }
+  /** 换题、跳过、收起：她那一手不用再摆。 */
+  function dropReply() {
+    pend?.stop();
+    pend = null;
+  }
 
   function choose(i) {
     if (i === null || i === undefined) return false;
@@ -162,6 +184,8 @@ export function createGomokuPuzzle(ctx) {
       oops = null;
       return true;
     }
+    // 她还没应：这一下不算
+    if (pend) return true;
     if (!inPuzzle()) return false;
     const before = Int8Array.from(run.cells);
     const r = run.move(i);
@@ -172,7 +196,7 @@ export function createGomokuPuzzle(ctx) {
       }
       const res = wrong(r.why, r.at ?? i);
       // 停着等你点：怎么回去写在上沿第二格（modeLine）；她那一句本来就长，不往后加
-      if (!demo) oops = oopsOf(before, i, r);
+      if (!demo) showOops(oopsOf(before, i, r));
       return res;
     }
     last = r.reply ?? i;
@@ -180,7 +204,20 @@ export function createGomokuPuzzle(ctx) {
     ring = null;
     if (r.done) return right();
     const left = run.left;
-    sayIt(r.reply !== undefined ? `她挡在 ${nameOf(r.reply)}。还有 ${left} 手。` : `还有 ${left} 手。`, "plain");
+    const text = r.reply !== undefined ? `她挡在 ${nameOf(r.reply)}。还有 ${left} 手。` : `还有 ${left} 手。`;
+    // 你那颗先落下，隔一会儿她的再落（同一帧一起摆上，棋盘只认得出最后那一颗、只播她的）
+    if (r.reply !== undefined && !ctx.reduced()) {
+      last = i;
+      const q = { cell: r.reply, text, stop: () => {} };
+      pend = q;
+      q.stop = herLands(performance.now(), () => {
+        if (pend !== q) return;
+        settleReply();
+        ctx.render();
+      }, REPLY_MIN_MS);
+      return true;
+    }
+    sayIt(text, "plain");
     return true;
   }
 
@@ -220,7 +257,20 @@ export function createGomokuPuzzle(ctx) {
       cells[at] = her;
       line = fiveThrough(cells, at % SIZE, Math.floor(at / SIZE), her);
     }
-    return { cells, mine: i, her: at, line };
+    return { cells, mine: i, her: at, line, step: 1 };
+  }
+
+  /** 摆出错的那一步：你那颗先落下（step 0），隔一会儿她连成的那一手和朱笔划掉再出来（step 1）。 */
+  function showOops(o) {
+    stopOops?.();
+    oops = o;
+    if (ctx.reduced()) return;
+    o.step = 0;
+    stopOops = herLands(performance.now(), () => {
+      if (oops !== o) return;
+      o.step = 1;
+      ctx.render();
+    }, REPLY_MIN_MS);
   }
 
   function firstKind() {
@@ -253,6 +303,7 @@ export function createGomokuPuzzle(ctx) {
   }
 
   function hint() {
+    settleReply();
     if (!inPuzzle()) return;
     oops = null;
     // 下到一半要提示：回到题面再标（标的是第一手）
@@ -266,6 +317,7 @@ export function createGomokuPuzzle(ctx) {
 
   function skip() {
     if (state !== "ready" && state !== "check") return;
+    dropReply();
     stopDemo();
     stopCheck?.();
     if (p) ctx.send({ type: "puzzle-done", id: p.id, moves: [], errors: rec?.errors ?? 0, level: 3, skipped: true });
@@ -281,6 +333,7 @@ export function createGomokuPuzzle(ctx) {
   // ── 演示 ─────────────────────────────
 
   function playDemo() {
+    dropReply();
     stopDemo();
     oops = null;
     const line = mainLine(p, run.solver) ?? (p.line ? p.line.split(" ").map(cellOf) : []);
@@ -453,18 +506,30 @@ export function createGomokuPuzzle(ctx) {
     ctx.canvas.hidden = false;
     const f = demo ? demo.frames[demo.k] : null;
     if (oops && !f) {
-      view.draw({ cells: oops.cells, moves: -1, ghost: youColor(), last: oops.her ?? oops.mine, strike: oops.mine, line: oops.line, hints: [], threats: [] });
+      // 照对局落下（moves 是盘上几颗子）：先你那颗，再她那颗；回题面时子少了，没播完的收掉
+      const first = oops.step === 0;
+      const cells = first && oops.her !== null ? Int8Array.from(oops.cells, (c, k) => (k === oops.her ? 0 : c)) : oops.cells;
+      view.draw({
+        cells,
+        moves: stonesOf(cells),
+        ghost: youColor(),
+        last: first ? oops.mine : (oops.her ?? oops.mine),
+        strike: first ? null : oops.mine,
+        line: first ? null : oops.line,
+        hints: [],
+        threats: [],
+      });
       return;
     }
-    const cells = f ? f.cells : run ? run.cells : p ? safeCells() : new Int8Array(SIZE * SIZE);
+    let cells = f ? f.cells : run ? run.cells : p ? safeCells() : new Int8Array(SIZE * SIZE);
+    // 她那一手还没摆上：先不画
+    if (!f && pend) cells = Int8Array.from(cells, (c, k) => (k === pend.cell ? 0 : c));
     // 和游历一样：做题时鼠标上拿着一颗你的子、吸在鼠标下的空点；你、她的每一手照对局落下。
     // 看演示（带手数的那几帧）不播
     const hold = inPuzzle() && !paused;
-    let stones = 0;
-    if (!f) for (const c of cells) if (c === 1 || c === 2) stones++;
     view.draw({
       cells,
-      moves: f ? -1 : stones,
+      moves: f ? -1 : stonesOf(cells),
       ghost: youColor(),
       hand: hold ? (hover ? hover[1] * SIZE + hover[0] : cursor) : null,
       free: hold && cursor === null ? (ctx.floatAt?.() ?? null) : null,
@@ -479,6 +544,12 @@ export function createGomokuPuzzle(ctx) {
       threats: !f && ring !== null && !cells[ring] ? [ring] : [],
       cursor: inPuzzle() && cursor !== null ? [cursor % SIZE, Math.floor(cursor / SIZE)] : null,
     });
+  }
+
+  function stonesOf(cells) {
+    let n = 0;
+    for (const c of cells) if (c === 1 || c === 2) n++;
+    return n;
   }
 
   function safeCells() {
@@ -606,6 +677,7 @@ export function createGomokuPuzzle(ctx) {
       paused = false;
     },
     stop() {
+      dropReply();
       stopDemo();
       stopCheck?.();
     },

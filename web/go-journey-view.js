@@ -6,7 +6,8 @@
 // 换页、终局留着、计时上报、上沿、纸签和键盘的公共分发、暂停停下在共用壳 web/journey/view-shell.js。
 
 import { el } from "./journey/ui.js";
-import { createJourneyShell, herLands, runGen } from "./journey/view-shell.js";
+import { createJourneyShell, runGen } from "./journey/view-shell.js";
+import { herLands } from "./her-lands.js";
 import { goBossById, goTrap, herCell, makeGoSearch } from "./journey/go-her.js";
 import { GO_NODES, GoLevelGame, goPuzzleSolver, goRecheck, replayGo, replayGoPuzzle } from "./journey/go-level.js";
 import { EDGE_MOVES, TWICE_FROM, edgeOf, zoneOf, ZONE_MOVES } from "./journey/go-rules.js";
@@ -17,6 +18,8 @@ import { Game, cellOf, coordName } from "./go-rules.js";
 import { runSliced } from "./think.js";
 
 const MIN_THINK_MS = 350;
+/** 死活题里你落下以后她至少隔这么久再落（等你那颗落定，web/her-lands.js）。 */
+const PUZZLE_REPLY_MS = 250;
 const HURRY_AT = 5_000;
 
 /**
@@ -80,6 +83,9 @@ export function createGoJourney(ctx) {
   function halt() {
     stopThink?.();
     stopThink = null;
+    // 死活题里先摆着的你那一手：她算到一半停下就收回；她算完了在等你那颗落定，就直接摆上她那一手
+    const q = lv?.pend;
+    if (q) q.land ? q.land() : (lv.pend = null);
   }
 
   // ── 一关 ─────────────────────────────
@@ -261,6 +267,21 @@ export function createGoJourney(ctx) {
    * lv.oops：{ frames：两帧的格子（你下完、她应完），lasts：两帧各自刚落的那一点，step，base：落之前盘上几手 }。换关时跟 lv 一起没了。
    */
   const OOPS_LAND = 420;
+  /** 你那一手下了以后的盘面（她还没应）：{ cells, base, last, t0 }；下不了回 null。 */
+  function yourFrame(before, cell) {
+    const N = Math.round(Math.sqrt(before.cells.length));
+    const black = [];
+    const white = [];
+    before.cells.forEach((c, i) => (c === 1 ? black.push(i) : c === 2 ? white.push(i) : 0));
+    try {
+      const g = new Game({ size: N, setup: { black, white, turn: lv.pz.run.you ?? 1 } });
+      if (!g.play(cell)) return null;
+      return { cells: Int8Array.from(g.cells), base: before.base, last: cell, t0: performance.now(), land: null };
+    } catch {
+      return null;
+    }
+  }
+
   function showOops(before, cell, refute, base) {
     const N = Math.round(Math.sqrt(before.length));
     const black = [];
@@ -300,6 +321,8 @@ export function createGoJourney(ctx) {
   function puzzleMove(cell) {
     const pz = lv.pz;
     lv.before = { cells: Int8Array.from(pz.run.cells), base: pz.run.played.length };
+    // 她算的时候盘上先摆着你那一手（照对局落下）；她的等算完、你那颗落定再落
+    lv.pend = yourFrame(lv.before, cell);
     lv.state = "think";
     const key = lv.key;
     stopThink = runGen(pz.move(cell), (r) => {
@@ -308,6 +331,7 @@ export function createGoJourney(ctx) {
       lv.state = "ready";
       if (!r) r = { ok: false, why: "这一路太绕，我一下子算不清。换一手试试。", key: "unknown" };
       if (!r.ok && (r.illegal || r.key === "unknown")) {
+        lv.pend = null;
         sayIt(r.why, "plain");
         if (r.illegal) view.flashAt(cell);
         ctx.render();
@@ -325,6 +349,29 @@ export function createGoJourney(ctx) {
     lv.turnAt = performance.now();
     lv.clockLeft = lv.clockMs;
     lv.hurried = false;
+    const q = lv.pend;
+    if (r.ok && !r.done && q && r.reply !== undefined && r.reply !== null && r.reply >= 0 && !ctx.reduced()) {
+      const at = lv;
+      last = cell;
+      at.state = "think";
+      q.land = () => {
+        if (at.pend !== q) return;
+        at.pend = null;
+        if (at.state === "think") at.state = "ready";
+        at.turnAt = performance.now();
+        last = r.reply;
+        sayIt(`她应 ${name(r.reply)}。还有 ${pz.run.left} 手。`, "plain");
+      };
+      report();
+      stopThink = herLands(q.t0, () => {
+        stopThink = null;
+        q.land();
+        ctx.render();
+      }, PUZZLE_REPLY_MS);
+      ctx.render();
+      return;
+    }
+    lv.pend = null;
     if (r.ok) {
       last = r.reply ?? cell;
       report();
@@ -514,7 +561,9 @@ export function createGoJourney(ctx) {
       const pz = lv.pz;
       // 做错的那一下：摆着你那一手、她的应手（showOops）
       const oo = lv.oops;
-      const cells = oo ? oo.frames[oo.step] : pz.run.cells;
+      // 你那一手先摆着、她的还没落（lv.pend）
+      const pd = oo ? null : lv.pend;
+      const cells = oo ? oo.frames[oo.step] : pd ? pd.cells : pz.run.cells;
       const focus = [];
       for (let i = 0; i < cells.length; i++) if (cells[i] || lv.p.region.includes(i)) focus.push(i);
       const live = lv.state === "ready" && !pz.over && !oo;
@@ -522,8 +571,8 @@ export function createGoJourney(ctx) {
       return view.draw({
         size: 9,
         cells,
-        moves: oo ? oo.base + 1 + oo.step : pz.run.played.length,
-        last: oo ? oo.lasts[oo.step] : last,
+        moves: oo ? oo.base + 1 + oo.step : pd ? pd.base + 1 : pz.run.played.length,
+        last: oo ? oo.lasts[oo.step] : pd ? pd.last : last,
         hover: ghostOk ? hover : null,
         ghost: 1,
         cursor: live ? cursor : null,

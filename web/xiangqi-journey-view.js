@@ -7,7 +7,8 @@
 // 换页、终局留着、计时上报、上沿、纸签和键盘的公共分发、暂停停下在共用壳 web/journey/view-shell.js。
 
 import { el } from "./journey/ui.js";
-import { createJourneyShell, herLands, runGen } from "./journey/view-shell.js";
+import { createJourneyShell, runGen } from "./journey/view-shell.js";
+import { herLands } from "./her-lands.js";
 import { GUARD_LOSS, guardSearch, guardVerdict, makeXqSearch, mimicMove, xqBossById, xqTrap } from "./journey/xq-her.js";
 import { RESIGN_MATE, XQ_NODES, XqLevelGame, leadText, replayXq, replayXqPuzzle, resignOk, xqPuzzleSolver, xqRecheck } from "./journey/xq-level.js";
 import { activeCards, levelRules } from "./journey/run.js";
@@ -18,6 +19,8 @@ import { runSliced } from "./think.js";
 import { Q2 } from "./variants.js";
 
 const MIN_THINK_MS = 350;
+/** 残局里你走了以后她至少隔这么久再走（等你那一步落定，web/her-lands.js）。 */
+const PUZZLE_REPLY_MS = 250;
 const HURRY_AT = 10_000;
 const FILES = "abcdefghi";
 /** 格子的名字（ICCS 的一半：e0、h7）。 */
@@ -82,6 +85,9 @@ export function createXiangqiJourney(ctx) {
   function halt() {
     stopThink?.();
     stopThink = null;
+    // 残局里先摆着的你那一步：她算到一半停下就收回；她算完了在等你那一步落定，就直接摆上她那一步
+    const q = lv?.pend;
+    if (q) q.land ? q.land() : (lv.pend = null);
   }
 
   // ── 一关 ─────────────────────────────
@@ -308,6 +314,17 @@ export function createXiangqiJourney(ctx) {
    * lv.oops：{ frames：两帧的格子（你走完、她应完），last：两帧各自刚落的那一格，step，base：落之前盘上几手 }。换关时跟 lv 一起没了。
    */
   const OOPS_LAND = 420;
+  /** 你那一步走了以后的盘面（她还没应）：{ cells, base, last, t0 }；走不了回 null。 */
+  function yourFrame(fen, m, base) {
+    try {
+      const pos = new Position(fen);
+      pos.make(m);
+      return { cells: Int8Array.from(pos.cells), base, last: m, t0: performance.now(), land: null };
+    } catch {
+      return null;
+    }
+  }
+
   function showOops(fen, m, refute, base) {
     const frames = [];
     const lasts = [];
@@ -315,11 +332,12 @@ export function createXiangqiJourney(ctx) {
       const pos = new Position(fen);
       pos.make(m);
       frames.push(Int8Array.from(pos.cells));
-      lasts.push(toOf(m));
+      // 棋盘认的 last 是整步（from | to << 7），不是落点
+      lasts.push(m);
       if (refute !== undefined && refute !== null && refute >= 0) {
         pos.make(refute);
         frames.push(Int8Array.from(pos.cells));
-        lasts.push(toOf(refute));
+        lasts.push(refute);
       }
     } catch {
       return;
@@ -345,6 +363,8 @@ export function createXiangqiJourney(ctx) {
     const pz = lv.pz;
     const fen0 = pz.run.pos.fen();
     const base0 = pz.run.played.length;
+    // 她算的时候盘上先摆着你那一步（照对局走过去）；她的等算完、你那一步落定再走
+    lv.pend = yourFrame(fen0, m, base0);
     lv.state = "think";
     const key = lv.key;
     stopThink = runGen(pz.move(m), (r) => {
@@ -352,6 +372,29 @@ export function createXiangqiJourney(ctx) {
       if (!lv || lv.key !== key) return;
       lv.state = "ready";
       if (!r) r = { ok: false, why: "这一路太绕，我一下子算不清。换一步试试。", key: "unknown" };
+      const q = lv.pend;
+      if (r.ok && !r.done && q && r.reply !== undefined && r.reply !== null && !ctx.reduced()) {
+        const at = lv;
+        last = m;
+        at.state = "think";
+        marks = [];
+        q.land = () => {
+          if (at.pend !== q) return;
+          at.pend = null;
+          if (at.state === "think") at.state = "ready";
+          last = r.reply;
+          sayIt(`她应 ${iccs(r.reply)}。还有 ${pz.run.left} 步。`, "plain");
+        };
+        report();
+        stopThink = herLands(q.t0, () => {
+          stopThink = null;
+          q.land();
+          ctx.render();
+        }, PUZZLE_REPLY_MS);
+        ctx.render();
+        return;
+      }
+      lv.pend = null;
       if (!r.ok && (r.illegal || r.key === "unknown")) {
         sayIt(r.why, "plain");
         if (r.illegal) view.flashAt(toOf(m));
@@ -505,6 +548,9 @@ export function createXiangqiJourney(ctx) {
     // 做错的那一下：摆着你那一步、她的应手（showOops）
     const oo = lv.oops;
     if (oo) return drawCells(oo.frames[oo.step], { last: oo.lasts[oo.step], moves: oo.base + 1 + oo.step });
+    // 你那一步先摆着、她的还没走（lv.pend）
+    const pd = lv.kind === "puzzle" ? lv.pend : null;
+    if (pd) return drawCells(pd.cells, { last: pd.last, moves: pd.base + 1 });
     const cells = lv.kind === "puzzle" ? lv.pz.run.cells : lv.g.cells;
     const pos = lv.kind === "puzzle" ? lv.pz.run.pos : lv.g.pos;
     const check = pos.inCheck(pos.side) ? pos.kings[pos.side] : null;

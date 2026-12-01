@@ -18,6 +18,8 @@ import { SIZE } from "./gomoku-rules.js";
 import { runSliced } from "./think.js";
 
 const MIN_THINK_MS = 350;
+/** 残局里你落下以后她至少隔这么久再落（她早算好了，只是等你那颗落定）。 */
+const PUZZLE_REPLY_MS = 250;
 const HURRY_AT = 10_000;
 
 /**
@@ -111,6 +113,8 @@ export function createGomokuJourney(ctx) {
   function halt() {
     stopThink?.();
     stopThink = null;
+    // 残局里她那一手还等着落（等你那颗落定）：停下时直接摆上
+    lv?.pend?.land();
   }
 
   // ── 一关 ─────────────────────────────
@@ -310,7 +314,8 @@ export function createGomokuJourney(ctx) {
 
   function choose(i) {
     if (i === null || i === undefined || !lv || lv.state !== "ready") return false;
-    if (lv.kind === "puzzle") return puzzleMove(i);
+    // 她那一手还没落：这一下不算
+    if (lv.kind === "puzzle") return stopThink ? true : puzzleMove(i);
     const g = lv.g;
     if (stopThink) return false;
     // 等你摆的（开局的子、石头，你挑的落石）、投石：这一下点的是摆在哪
@@ -369,7 +374,13 @@ export function createGomokuJourney(ctx) {
     return true;
   }
 
+  /** 残局里她那一手马上摆上（截图的 solve 连下几手时）。 */
+  function settlePend() {
+    if (lv?.pend) halt();
+  }
+
   function puzzleMove(i) {
+    settlePend();
     const pz = lv.pz;
     const before = Int8Array.from(pz.run.cells);
     const r = pz.move(i);
@@ -387,7 +398,29 @@ export function createGomokuJourney(ctx) {
         lv.state = "over";
         sayIt("连成了。", "ok");
         finish("win", "连成五个了");
-      } else sayIt(r.reply !== undefined ? `她挡在 ${nameOf(r.reply)}。还有 ${pz.run.left} 手。` : `还有 ${pz.run.left} 手。`, "plain");
+      } else {
+        const text = r.reply !== undefined ? `她挡在 ${nameOf(r.reply)}。还有 ${pz.run.left} 手。` : `还有 ${pz.run.left} 手。`;
+        // 你那颗先落下，落定了她的再落（一起摆上，棋盘只播最后那一颗）
+        if (r.reply !== undefined && !ctx.reduced()) {
+          const at = lv;
+          lv.last = i;
+          const q = {
+            cell: r.reply,
+            land: () => {
+              if (at.pend !== q) return;
+              at.pend = null;
+              at.last = q.cell;
+              sayIt(text, "plain");
+            },
+          };
+          lv.pend = q;
+          stopThink = herLands(performance.now(), () => {
+            stopThink = null;
+            q.land();
+            ctx.render();
+          }, PUZZLE_REPLY_MS);
+        } else sayIt(text, "plain");
+      }
       ctx.render();
       return true;
     }
@@ -743,7 +776,9 @@ export function createGomokuJourney(ctx) {
       }
       renderOops();
       const done = pz.result === "win";
-      return drawCells(pz.run.cells, { last: lv.last ?? undefined, ring: ring !== null && pz.run.cells[ring] ? ring : null, threats: ring !== null && !pz.run.cells[ring] ? [ring] : [], hidden, small: pz.rules.small, line: done ? fiveLine(pz.run.cells, pz.run.yours.at(-1), pz.you) : null, ghost: pz.you, should: revealMarks() });
+      // 她那一手还没落（lv.pend）：先不画
+      const shown = lv.pend ? Int8Array.from(pz.run.cells, (c, k) => (k === lv.pend.cell ? 0 : c)) : pz.run.cells;
+      return drawCells(shown, { last: lv.last ?? undefined, ring: ring !== null && pz.run.cells[ring] ? ring : null, threats: ring !== null && !pz.run.cells[ring] ? [ring] : [], hidden, small: pz.rules.small, line: done ? fiveLine(pz.run.cells, pz.run.yours.at(-1), pz.you) : null, ghost: pz.you, should: revealMarks() });
     }
     const g = lv.g;
     return drawCells(g.cells, { last: lv.last ?? undefined, line: g.line, hidden: g.hidden(), small: g.rules.small, ghost: g.you });

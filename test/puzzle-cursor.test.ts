@@ -1,19 +1,21 @@
 // 「残局」的键盘光标：传给 board-view 的必须是 [x, y]（不是格子号）。
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createGomokuPuzzle } from "../web/gomoku-puzzle.js";
 import { BANK } from "../src/puzzle.js";
+import { cellOf } from "../web/solvers/gomoku.js";
 
 const key = (k: string) => ({ key: k, preventDefault() {}, ctrlKey: false, metaKey: false, altKey: false });
 
-async function ready() {
+async function ready(opts: { reduced?: boolean } = {}) {
   const draws: any[] = [];
+  const motion = { reduced: opts.reduced ?? true };
   const ctx = {
     canvas: { hidden: false },
     listBox: { hidden: true },
     view: { draw: (s: any) => draws.push(s), resize() {}, cellAt: (x: number, y: number) => [x, y] },
     send() {},
     render() {},
-    reduced: () => true,
+    reduced: () => motion.reduced,
   };
   const g: any = createGomokuPuzzle(ctx as any);
   g.setData({ puzzle: BANK[0], level: BANK[0].level, done: 0, own: 0, total: BANK.length });
@@ -73,5 +75,47 @@ describe("残局：做错了先摆着（照游历）", () => {
     g.key(key("Enter"));
     g.drawBoard();
     expect(draws.at(-1).strike).toBeUndefined();
+  });
+});
+
+describe("残局：你那颗先落下，她的隔一会儿再落", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("下对一手：先只多你那一颗（last 是你那一手），到点她那一颗再摆上；没摆上之前点棋盘不算", async () => {
+    const { g, draws } = await ready({ reduced: false });
+    vi.useFakeTimers();
+    g.drawBoard();
+    const n0 = draws.at(-1).moves;
+    const first = cellOf(BANK[0].first);
+    g.click(first % 15, Math.floor(first / 15));
+    g.drawBoard();
+    expect(draws.at(-1).moves).toBe(n0 + 1);
+    expect(draws.at(-1).last).toBe(first);
+    expect(draws.at(-1).hand).toBeNull();
+    // 她还没应：点哪都不算一手
+    g.click(0, 0);
+    expect(g.snapshot().played.length).toBe(2);
+    vi.advanceTimersByTime(1000);
+    g.drawBoard();
+    expect(draws.at(-1).moves).toBe(n0 + 2);
+    expect(draws.at(-1).last).not.toBe(first);
+    expect(draws.at(-1).cells[draws.at(-1).last]).not.toBe(g.youColor());
+  });
+
+  it("下错：先落你那颗、不划；到点朱笔划掉", async () => {
+    const { g, draws } = await ready({ reduced: false });
+    vi.useFakeTimers();
+    g.drawBoard();
+    const n0 = draws.at(-1).moves;
+    const start = Array.from(draws.at(-1).cells as ArrayLike<number>);
+    const corner = [0, 14, 210, 224].find((c) => !start[c])!;
+    g.click(corner % 15, Math.floor(corner / 15));
+    g.drawBoard();
+    expect(draws.at(-1).moves).toBe(n0 + 1);
+    expect(draws.at(-1).last).toBe(corner);
+    expect(draws.at(-1).strike).toBeNull();
+    vi.advanceTimersByTime(1000);
+    g.drawBoard();
+    expect(draws.at(-1).strike).toBe(corner);
   });
 });
