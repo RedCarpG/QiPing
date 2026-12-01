@@ -315,4 +315,27 @@ describe.skipIf(!pw)("粒子（页面）", () => {
     expect(await page.evaluate(() => window.__boardGamesLighting.birdNow())).toBe(false);
     await page.close();
   });
+  it("窗上的雨滴往下滑（光影开）：雨天几颗在滑，只重拼一小块；晴天、动效「少」时没有", { timeout: 180_000 }, async () => {
+    const page = await open({ lit: true, prefs: { game: "gomoku" } });
+    await scene(page, "gomoku-drop");
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "rain" }));
+    await page.clock.runFor(3000);
+    const r = () => page.evaluate(() => window.__boardGamesLighting.rainSlide());
+    const a = await r();
+    expect(a.n).toBe(3);
+    expect(a.spots).toBeGreaterThan(0);
+    await page.clock.runFor(10_000);
+    const b = await r();
+    expect(b.repacks).toBeGreaterThan(a.repacks);
+    // 平均一次重拼的像素远少于整张（只拼滑的那一小块）
+    const g = await page.evaluate(() => window.__boardGamesLighting.geometry());
+    expect((b.px - a.px) / (b.repacks - a.repacks)).toBeLessThan((g.W * g.H) / 16 / 3);
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "storm" }));
+    await page.clock.runFor(3000);
+    expect((await r()).n).toBe(5);
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "clear" }));
+    await page.clock.runFor(3000);
+    expect((await r()).live).toBe(false);
+    await page.close();
+  });
 });

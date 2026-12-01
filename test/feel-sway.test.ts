@@ -1,6 +1,6 @@
 // 窗外的树影摇（光照层 L3，web/feel-drift.js 的 swayOf / swayAt）：风多大按天气定（以后按风速），位置是解析式，时间都是给定的数（不用真钟）。
 import { describe, expect, it } from "vitest";
-import { GALE, SWAY, swayAt, swayMax, swayOf, windOf } from "../web/feel-drift.js";
+import { GALE, RAIN_SLIDE, SWAY, rainSlides, slideAt, slidesOf, swayAt, swayMax, swayOf, windOf } from "../web/feel-drift.js";
 
 describe("树影摇：风多大", () => {
   it("晴天很轻；阴天、下雪差不多；下雨大一些；雷雨最大、也最快", () => {
@@ -89,5 +89,50 @@ describe("树影摇：t 秒时摇到哪", () => {
     expect(step("clear")).toBeGreaterThan(0);
     expect(step("storm")).toBeLessThan(0.5);
     for (let i = 0; i < 3; i++) expect(arc(swayAt(swayOf("storm"), T + 1 / SWAY.fps).ph[i], swayAt(swayOf("storm"), T).ph[i])).toBeLessThan(0.65);
+  });
+});
+
+describe("窗上的雨滴往下滑", () => {
+  const spots = [
+    { x: 100, y: 100 },
+    { x: 200, y: 160 },
+    { x: 300, y: 80 },
+  ];
+  it("几颗：雨 3、雷雨 5、别的天 0", () => {
+    expect(slidesOf("rain")).toBe(RAIN_SLIDE.n.rain);
+    expect(slidesOf("storm")).toBe(RAIN_SLIDE.n.storm);
+    for (const w of ["clear", "cloudy", "snow"]) expect(slidesOf(w)).toBe(0);
+  });
+  it("同一个 t 同一个样子；没地方滑回 null", () => {
+    const [s] = rainSlides(1);
+    expect(slideAt(s, 1234.5, spots)).toEqual(slideAt(s, 1234.5, spots));
+    expect(slideAt(s, 1, [])).toBeNull();
+  });
+  it("一个周期里：冒出来 → 停 → 往下滑（只往下、不往回）→ 慢慢干掉；滑的距离在范围里", () => {
+    for (const s of rainSlides(4, 9)) {
+      const k0 = slideAt(s, 0, spots)!.k;
+      const ts: number[] = [];
+      for (let T = 0; T < s.cycle * 3; T += 0.05) ts.push(T);
+      let prev: ReturnType<typeof slideAt> = null;
+      for (const T of ts) {
+        const d = slideAt(s, T, spots)!;
+        expect(d.a).toBeGreaterThanOrEqual(0);
+        expect(d.a).toBeLessThanOrEqual(1);
+        const dist = Math.hypot(d.x - d.x0, d.y - d.y0);
+        expect(dist).toBeLessThanOrEqual(RAIN_SLIDE.dist[1] + 1e-9);
+        // 往窗上的「往下」走：y 只增不减
+        expect(d.y).toBeGreaterThanOrEqual(d.y0);
+        if (prev && prev.k === d.k) expect(d.y).toBeGreaterThanOrEqual(prev.y - 1e-9);
+        prev = d;
+      }
+      // 换了周期换一颗（多半换地方）
+      expect(slideAt(s, s.cycle * 2.5, spots)!.k).not.toBe(k0);
+    }
+  });
+  it("周期开头淡入、结尾干掉（浓淡接近 0）", () => {
+    const s = { seed: 5, cycle: 6, ph: 0 };
+    expect(slideAt(s, 0.01, spots)!.a).toBeLessThan(0.1);
+    expect(slideAt(s, 5.99, spots)!.a).toBeLessThan(0.1);
+    expect(slideAt(s, 3, spots)!.a).toBe(1);
   });
 });

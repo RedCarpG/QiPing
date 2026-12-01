@@ -38,7 +38,7 @@ export type GoboOpts = {
   parts?: { base?: any; tree?: any } | null;
 };
 /** 摇树影用的窗影：r 平时的窗影、g 只有窗格、b 树那一层的不透明度。 */
-export function packGobo(full: any, parts: { base?: any; tree?: any } | null): any;
+export function packGobo(full: any, parts: { base?: any; tree?: any } | null, birds?: any, into?: any, o?: { over?: any; rect?: number[] | null }): any;
 /** 盘面上的树影留几成。 */
 export const TREE_ON_BOARD: number;
 export type LightingSetting = "live" | "theme" | "off";
@@ -111,6 +111,8 @@ export type Lighting = {
   dark(): boolean;
   motes(): { on: boolean; n: number };
   /** 会动的那一层：浮尘、雨天的水痕。 */
+  /** 窗上的雨滴往下滑：几颗、正在画没有、能从哪儿滑几处、重拼几次、一共重拼多少像素、多少毫秒。 */
+  rainSlide(): { n: number; live: boolean; spots: number; at: { x: number; y: number; a: number }[]; repacks: number; px: number; ms: number };
   /** 窗外的鸟落下时叫。 */
   onBird(f: () => void): () => void;
   /** 调试页「来只鸟」：现在就来一趟；回来了没有。 */

@@ -119,6 +119,62 @@ export function streakAt(s, T) {
   return { x: s.x0 + s.ux * d, y: s.y0 + s.uy * d, len: s.len * (0.6 + 0.4 * v), a };
 }
 
+// —— 窗上的雨滴往下滑（docs/board-games-lighting.md §2.4、L3 的后一半）——
+// 窗影里本来有一层静的、糊开的雨滴（web/feel-lighting.js 的 paintRainDrops）；这里是隔一会儿有一颗「松开」：
+// 先冒出来、停一会，一顿一顿地顺着玻璃往下滑一段（窗格那张图里的「往下」：窗是斜着投下来的，往下是 (0.38, 1) 那个方向），
+// 留一道淡痕，慢慢干掉，再换别处一颗。几颗各走各的周期。纯函数：位置都从种子和周期数算。
+
+export const RAIN_SLIDE = Object.freeze({
+  /** 同时几颗（雨、雷雨）。 */
+  n: Object.freeze({ rain: 3, storm: 5 }),
+  /** 一颗一个周期多久（秒）。 */
+  cycle: Object.freeze([4, 9]),
+  /** 滑多久（秒）、多远（样片像素）。 */
+  move: Object.freeze([0.6, 1.3]),
+  dist: Object.freeze([22, 55]),
+  /** 多大（样片像素半径）。 */
+  r: Object.freeze([4.5, 7.5]),
+  /** 冒出来、干掉各多久（秒）。 */
+  fadeIn: 0.5,
+  fadeOut: 1.6,
+  /** 窗上的「往下」（样片坐标，单位向量）。 */
+  down: Object.freeze([0.355, 0.935]),
+});
+
+/** 这种天气有几颗在滑（weatherOf 的叫法；雨 3、雷雨 5，别的 0）。 */
+export const slidesOf = (weather) => (weather === "storm" ? RAIN_SLIDE.n.storm : weather === "rain" ? RAIN_SLIDE.n.rain : 0);
+
+/** n 颗各自的节拍：{ seed, cycle（秒）, ph（错开多少，0…1）}。 */
+export function rainSlides(n, seed = 31) {
+  const R = rng(seed);
+  return Array.from({ length: n }, (_, i) => ({ seed: seed * 101 + i * 7919, cycle: between(R, RAIN_SLIDE.cycle), ph: R() }));
+}
+
+/**
+ * 一颗在 T 秒时（纯函数）：spots 是窗光照得到的地方 [{ x, y }]（样片坐标）。回 { x, y（头）, x0, y0（起点）, r, a（浓淡 0…1）, k（第几个周期）}；
+ * 没地方回 null。一个周期里：冒出来 → 停 → 一顿一顿地滑（快慢起伏，但一直往下）→ 停在那儿、连痕带珠慢慢干掉。
+ */
+export function slideAt(s, T, spots) {
+  if (!spots || spots.length === 0) return null;
+  const u = T / s.cycle + s.ph;
+  const k = Math.floor(u);
+  const t = (u - k) * s.cycle;
+  const R = rng(s.seed + k * 977);
+  const p = spots[Math.floor(R() * spots.length) % spots.length];
+  const r = between(R, RAIN_SLIDE.r);
+  const move = between(R, RAIN_SLIDE.move);
+  const dist = between(R, RAIN_SLIDE.dist);
+  const end = s.cycle - RAIN_SLIDE.fadeOut;
+  const t0 = RAIN_SLIDE.fadeIn + R() * Math.max(0.1, end - move - RAIN_SLIDE.fadeIn - 0.3);
+  const v = Math.max(0, Math.min(1, (t - t0) / move));
+  // 一顿一顿：两三下快、中间慢，但一直往前
+  const q = Math.min(1, v + (0.6 * Math.sin(v * Math.PI * 5)) / (Math.PI * 5));
+  const d = dist * Math.max(0, q);
+  const a = Math.min(1, t / RAIN_SLIDE.fadeIn) * Math.min(1, Math.max(0, (s.cycle - t) / RAIN_SLIDE.fadeOut));
+  const [dx, dy] = RAIN_SLIDE.down;
+  return { x: p.x + dx * d, y: p.y + dy * d, x0: p.x, y0: p.y, r, a, k };
+}
+
 // —— 窗外的树影摇（docs/board-games-lighting.md §2.4、L3）——
 // 树影烘在窗影那张图里（web/feel-lighting.js 的 paintGoboTree）；摇的时候着色器把「树」那一层按这里给的位移错开取样，
 // 窗格不动。位移离树根（画面右边外）越远越大，几处叶子的相位不一样（看起来是一簇簇在动，不是整张图平移）。

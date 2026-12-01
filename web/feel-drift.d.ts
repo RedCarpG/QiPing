@@ -25,3 +25,19 @@ export function swayOf(weather: string, wind?: number | boolean | null): Sway;
 export const SWAY_HARM: readonly number[];
 export function swayAt(sw: Sway, t: number): { x: number; y: number; ph: number[] };
 export function swayMax(sw: Sway): number;
+
+/** 窗上的雨滴往下滑（光照层 L3 的后一半）。 */
+export const RAIN_SLIDE: Readonly<{
+  n: Readonly<{ rain: number; storm: number }>;
+  cycle: readonly [number, number];
+  move: readonly [number, number];
+  dist: readonly [number, number];
+  r: readonly [number, number];
+  fadeIn: number;
+  fadeOut: number;
+  down: readonly [number, number];
+}>;
+export function slidesOf(weather: string): number;
+export type RainSlide = { seed: number; cycle: number; ph: number };
+export function rainSlides(n: number, seed?: number): RainSlide[];
+export function slideAt(s: RainSlide, T: number, spots: { x: number; y: number }[]): { x: number; y: number; x0: number; y0: number; r: number; a: number; k: number } | null;

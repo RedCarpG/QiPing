@@ -22,7 +22,7 @@
 
 import { setSceneLight } from "./feel-light.js";
 import { rand, rgba } from "./feel-material.js";
-import { DRIFT, SWAY, driftAt, driftMotes, homesOf, rainStreaks, streakAt, swayAt, swayOf, windOf } from "./feel-drift.js";
+import { DRIFT, SWAY, driftAt, driftMotes, homesOf, rainSlides, rainStreaks, slideAt, slidesOf, streakAt, swayAt, swayOf, windOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
 import { BIRDS, birdsAt, birdsKey, birdsWeather, nextGap, paintBirds, planVisit } from "./feel-birds.js";
 import { woodSlab, woodTable } from "./feel-wood.js";
@@ -622,7 +622,7 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
  * 着色器摇的时候按位移重取 b，r 加上 (g − leaf) × (b − b')，不摇（位移 0）时就是 r 原样。
  * full：paintGoboTree 画好的画布；parts：它的 parts（base、tree）。回一张新画布（不透明）。
  */
-export function packGobo(full, parts, birds = null, into = null) {
+export function packGobo(full, parts, birds = null, into = null, { over = null, rect = null } = {}) {
   const w = full.width;
   const h = full.height;
   const px = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
@@ -632,30 +632,44 @@ export function packGobo(full, parts, birds = null, into = null) {
   const B = cache.B ?? F;
   const T = cache.T;
   // 鸟（birds：一张同样大的画布，只看不透明度）：盖在树和窗格上面，算进「树那一层」（摇的时候跟着枝动），r 照「一个灰盖上去」算
-  const A = birds ? px(birds) : null;
   const leaf = parts?.leaf ?? 60;
   const out = into ?? document.createElement("canvas");
+  // rect：只重拼这一块（[x, y, w, h]，画布像素；雨滴滑那一小块）。out 得是上一次拼好的、一样大的那张
+  let [rx, ry, rw, rh] = rect && out.width === w && out.height === h ? rect : [0, 0, w, h];
+  rx = Math.max(0, Math.floor(rx));
+  ry = Math.max(0, Math.floor(ry));
+  rw = Math.min(w - rx, Math.ceil(rw));
+  rh = Math.min(h - ry, Math.ceil(rh));
   if (out.width !== w || out.height !== h) {
     out.width = w;
     out.height = h;
   }
+  if (rw <= 0 || rh <= 0) return out;
+  const part = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(rx, ry, rw, rh).data;
+  // over：拿它代替整张窗影的 r（雨滴滑的时候：原来那张上再叠上滑着的雨滴）
+  const O = over ? part(over) : null;
+  const A = birds ? part(birds) : null;
   const og = out.getContext("2d");
-  const img = og.createImageData(w, h);
+  const img = og.createImageData(rw, rh);
   const D = img.data;
-  for (let i = 0; i < D.length; i += 4) {
-    const t = T ? T[i + 3] : 0;
-    if (A && A[i + 3]) {
-      const a = A[i + 3] / 255;
-      D[i] = F[i] * (1 - a) + leaf * a;
-      D[i + 2] = 255 - (255 - t) * (1 - a);
-    } else {
-      D[i] = F[i];
-      D[i + 2] = t;
+  for (let yy = 0; yy < rh; yy++)
+    for (let xx = 0; xx < rw; xx++) {
+      const i = (yy * rw + xx) * 4;
+      const j = ((ry + yy) * w + rx + xx) * 4;
+      const f = O ? O[i] : F[j];
+      const t = T ? T[j + 3] : 0;
+      if (A && A[i + 3]) {
+        const a = A[i + 3] / 255;
+        D[i] = f * (1 - a) + leaf * a;
+        D[i + 2] = 255 - (255 - t) * (1 - a);
+      } else {
+        D[i] = f;
+        D[i + 2] = t;
+      }
+      D[i + 1] = B[j];
+      D[i + 3] = 255;
     }
-    D[i + 1] = B[i];
-    D[i + 3] = 255;
-  }
-  og.putImageData(img, 0, 0);
+  og.putImageData(img, rx, ry);
   return out;
 }
 
@@ -1765,6 +1779,7 @@ export function createLighting(o) {
     if (!swayOk(L) || G.lost()) return stopSway();
     const t0 = clock();
     stepBirds(L);
+    stepRain(L);
     if (!visit && !birdT && birdsKind()) scheduleBirds();
     G.setSway(swayArgs());
     G.drawLights(L, drawArgs(), setGobo, swayCached ? "read" : "write");
@@ -1795,6 +1810,7 @@ export function createLighting(o) {
     if (birdT) clearTimer(birdT);
     birdT = 0;
     visit = null;
+    rainLast = null;
     if (birdGobo) {
       birdGobo = null;
       goboUp = null;
@@ -1881,6 +1897,124 @@ export function createLighting(o) {
     goboUp = null;
     birdStat.repacks++;
     birdStat.ms += clock() - t0;
+  }
+  // —— 窗上的雨滴往下滑（§2.4，feel-drift.js 的 slideAt）：下雨、雷雨时几颗各走各的，和鸟一样画进窗影（带鸟的那张 birdGobo，
+  // 下雨天没有鸟，两样不同时有）；每回只重画、重拼雨滴上一回和这一回占的那一小块（packGobo 的 rect）。
+  /** 上一回画的那几颗（key、占的那一块）；没有 null。 */
+  let rainLast = null;
+  let rainSlots = [];
+  let overCv = null;
+  let dropCv = null;
+  const rainStat = { repacks: 0, ms: 0, px: 0 };
+  /** 这一刻滑着的几颗在光照画布上哪（CSS 像素；看数、测试用）。 */
+  let rainNow = [];
+  function stepRain(L) {
+    const gb = goboOf(L.a);
+    const meta = gb && goboMeta.get(gb);
+    const n = meta && meta.rain > 0 && meta.spots.length ? slidesOf(sky?.weather === "flash" ? "storm" : sky?.weather) : 0;
+    if (!n) {
+      if (rainLast) {
+        rainLast = null;
+        if (birdGobo?.rain) {
+          birdGobo = null;
+          goboUp = null;
+        }
+      }
+      return;
+    }
+    if (rainSlots.length !== n) rainSlots = rainSlides(n);
+    const T = now().getTime() / 1000;
+    const { full, parts, S, ox, oy, soft } = meta;
+    const list = rainSlots.map((sl) => slideAt(sl, T, meta.spots)).filter((d) => d && d.a > 0.04);
+    rainNow = list.map((d) => ({ x: Math.round((ox + d.x * S) / GOBO_SCALE), y: Math.round((oy + d.y * S) / GOBO_SCALE), a: Math.round(d.a * 100) / 100 }));
+    const key = list.map((d) => `${Math.round(d.x * 2)},${Math.round(d.y * 2)},${Math.round(d.a * 10)}`).join("|");
+    const fresh = !birdGobo || birdGobo.of !== gb || !birdGobo.rain;
+    if (!fresh && rainLast && rainLast.key === key) return;
+    const t0 = clock();
+    // 占的那一块（画布像素）：每颗从起点到头，加上糊开的一圈
+    const pad = (6 + 3 * soft) * S + 4;
+    const boxOf = (ds) => {
+      if (!ds.length) return null;
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const d of ds) {
+        x0 = Math.min(x0, ox + (Math.min(d.x0, d.x) - d.r) * S);
+        y0 = Math.min(y0, oy + (Math.min(d.y0, d.y) - d.r) * S);
+        x1 = Math.max(x1, ox + (Math.max(d.x0, d.x) + d.r) * S);
+        y1 = Math.max(y1, oy + (Math.max(d.y0, d.y) + d.r) * S);
+      }
+      return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+    };
+    const a = boxOf(list);
+    const b = fresh ? [0, 0, full.width, full.height] : rainLast?.box;
+    const u = a && b ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : (a ?? b);
+    if (!u) {
+      rainLast = { key, box: null };
+      return;
+    }
+    const rect = [Math.max(0, Math.floor(u[0])), Math.max(0, Math.floor(u[1])), 0, 0];
+    rect[2] = Math.min(full.width, Math.ceil(u[2])) - rect[0];
+    rect[3] = Math.min(full.height, Math.ceil(u[3])) - rect[1];
+    overCv ??= make(full.width, full.height);
+    dropCv ??= make(full.width, full.height);
+    for (const c of [overCv, dropCv])
+      if (c.width !== full.width || c.height !== full.height) {
+        c.width = full.width;
+        c.height = full.height;
+      }
+    const og = overCv.getContext("2d", { willReadFrequently: true });
+    const dg = dropCv.getContext("2d");
+    // 那一块先擦回原来的窗影，再把滑着的雨滴叠上去：暗边亮心（静的雨滴用 overlay，照满光的地方叠了也还是白、看不出来；
+    // 滑的这几颗直接盖：一圈暗、中间亮回去一点）
+    og.setTransform(1, 0, 0, 1, 0, 0);
+    og.globalCompositeOperation = "copy";
+    og.drawImage(full, rect[0], rect[1], rect[2], rect[3], rect[0], rect[1], rect[2], rect[3]);
+    og.globalCompositeOperation = "source-over";
+    if (list.length && rect[2] > 0 && rect[3] > 0) {
+      dg.setTransform(1, 0, 0, 1, 0, 0);
+      dg.clearRect(rect[0], rect[1], rect[2], rect[3]);
+      dg.setTransform(S, 0, 0, S, ox, oy);
+      // 比静的雨滴清楚一点（滑的是贴在玻璃上的大水珠；照静的那么糊就看不出在动）
+      dg.filter = `blur(${0.6 * soft * S}px)`;
+      dg.lineCap = "round";
+      for (const d of list) {
+        // 滑过的痕：一道窄的暗边、中间一线亮
+        const moved = Math.hypot(d.x - d.x0, d.y - d.y0);
+        if (moved > 0.5) {
+          dg.strokeStyle = `rgba(0,0,0,${0.22 * d.a})`;
+          dg.lineWidth = d.r * 0.9;
+          dg.beginPath();
+          dg.moveTo(d.x0, d.y0);
+          dg.lineTo(d.x, d.y);
+          dg.stroke();
+          dg.strokeStyle = `rgba(255,255,255,${0.25 * d.a})`;
+          dg.lineWidth = d.r * 0.3;
+          dg.stroke();
+        }
+        dg.fillStyle = `rgba(0,0,0,${0.42 * d.a})`;
+        dg.beginPath();
+        dg.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        dg.fill();
+        dg.fillStyle = `rgba(255,255,255,${0.5 * d.a})`;
+        dg.beginPath();
+        dg.arc(d.x + d.r * 0.15, d.y + d.r * 0.3, d.r * 0.45, 0, Math.PI * 2);
+        dg.fill();
+      }
+      dg.filter = "none";
+      og.globalCompositeOperation = "source-over";
+      og.drawImage(dropCv, rect[0], rect[1], rect[2], rect[3], rect[0], rect[1], rect[2], rect[3]);
+      og.globalCompositeOperation = "source-over";
+    }
+    const into = fresh ? make(full.width, full.height) : birdGobo.cv;
+    const cv = packGobo(full, parts, null, into, { over: overCv, rect: fresh ? null : rect });
+    birdGobo = { of: gb, cv, key: "", rain: true };
+    goboUp = null;
+    rainLast = { key, box: a };
+    rainStat.repacks++;
+    rainStat.px += fresh ? full.width * full.height : rect[2] * rect[3];
+    rainStat.ms += clock() - t0;
   }
   const offMotion = onMotion(() => {
     startDrift();
@@ -2095,7 +2229,13 @@ export function createLighting(o) {
       };
       // 落下的地方：脚下和头顶那一块都要照得到
       const perches = (parts.perches ?? []).filter((p) => lit(p.x, p.y) && lit(p.x, p.y - 18) && lit(p.x - 14, p.y - 12) && lit(p.x + 16, p.y - 8));
-      goboMeta.set(out, { full: cv, parts, S, ox, oy, perches, bounds: { left: -ox / S, right: (cv.width - ox) / S, top: -oy / S, bottom: (cv.height - oy) / S }, soft: c.goboOpts?.soft ?? 1 });
+      const bounds = { left: -ox / S, right: (cv.width - ox) / S, top: -oy / S, bottom: (cv.height - oy) / S };
+      // 雨滴能从哪儿滑（下雨时）：窗光里每 14 样片像素一处，往下滑一段还在窗光里
+      const spots = [];
+      if ((c.goboOpts?.rain ?? 0) > 0)
+        for (let y = bounds.top + 10; y < bounds.bottom - 70; y += 14)
+          for (let x = bounds.left + 10; x < bounds.right - 30; x += 14) if (lit(x, y) && lit(x + 20, y + 55)) spots.push({ x, y });
+      goboMeta.set(out, { full: cv, parts, S, ox, oy, perches, spots, bounds, soft: c.goboOpts?.soft ?? 1, rain: c.goboOpts?.rain ?? 0 });
     }
     gobos.set(key, out);
     while (gobos.size > 2) gobos.delete(gobos.keys().next().value);
@@ -2604,6 +2744,11 @@ export function createLighting(o) {
     motes: () => ({ on: !!motesCv, n: motesN }),
     /** 测试、看数：会动的那一层在不在转、上一回画了几颗浮尘几道水痕、转过几回、每回多少毫秒。 */
     drift: () => ({ on: !!driftCv, timer: !!driftT, homes: driftList.length, rain: driftRain.length, ...driftStat, avgMs: driftStat.ticks ? driftStat.ms / driftStat.ticks : 0 }),
+    /** 测试、看数：窗上的雨滴往下滑：几颗、能从哪儿滑几处、重拼过几次、一共重拼多少像素、多少毫秒。 */
+    rainSlide: () => {
+      const gb = sky && mode === "gl" ? goboOf(cfg().a) : null;
+      return { n: rainSlots.length, live: !!rainLast, spots: (gb && goboMeta.get(gb)?.spots.length) ?? 0, at: rainLast ? rainNow.map((d) => ({ ...d })) : [], ...rainStat };
+    },
     /** 窗外的鸟落下时叫（「窗外」叫一声）。返回取消的函数。 */
     onBird(f) {
       birdWatchers.add(f);
