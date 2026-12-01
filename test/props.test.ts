@@ -75,6 +75,18 @@ describe("桌上的摆件", () => {
     expect(n[1].x).toBeGreaterThan(230);
   });
 
+  it("窄窗口象棋的两只盒子位置不跟着纸签走（下棋和复盘时纸签宽窄不一样，盒子不挪）", () => {
+    const nb = { x: 12, y: 6, s: 330 };
+    const at = (slips: { x: number; y: number; w: number; h: number }) => propsFor({ kind: "xiangqi", narrow: true, W: 353, H: 440, board: nb, slips }).map((p) => [p.x, p.y]);
+    // 下棋：悔棋 · 认负 · 求和；复盘：上一手 · 下一手 · 再来一局（更宽）；开局就认输的复盘：只有再来一局（更窄）
+    const play = at({ x: 75, y: 360, w: 200, h: 30 });
+    expect(at({ x: 28, y: 360, w: 300, h: 30 })).toEqual(play);
+    expect(at({ x: 130, y: 360, w: 100, h: 30 })).toEqual(play);
+    // 各从窗口边露进来一截：左边那只的右沿在窗口里，右边那只的左沿在窗口里
+    const n = propsFor({ kind: "xiangqi", narrow: true, W: 353, H: 440, board: nb });
+    for (const p of n) if (p.type === "box") expect(p.x - p.w / 2 < 0 || p.x + p.w / 2 > 353).toBe(true);
+  });
+
   it("棋盘没摆（课表、地图）不放", () => {
     expect(propsFor({ kind: "go", narrow: false, W: 766, H: 700, board: null })).toEqual([]);
   });

@@ -20,7 +20,7 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
 
 /**
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
- * slips：纸签那一块（避开它）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
+ * slips：纸签那一块（现在不看它：窄窗口的盒子、罐子都固定从窗口边露进来一截）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
  */
 export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], you = 1 }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
@@ -57,15 +57,16 @@ export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], y
     const hers = caps.filter((q) => q.by === "her").slice(0, 16);
     if (narrow) {
       if (below < 44) return [];
-      // 窄窗口：棋盘下面两角各一只横放的扁盒（中间是纸签），你的在右
+      // 窄窗口：棋盘下面两角各一只横放的扁盒（中间是纸签），你的在右；各从窗口边露进来 BOX_SHOW。
+      // 位置不看纸签（以前让着纸签，下棋时「悔棋 · 认负 · 求和」和复盘时「上一手 · 下一手 · 再来一局」宽窄不一样，一进复盘盒子就挪一下）；
+      // 纸签宽了压在盒子上面，和五子棋、围棋的罐子一样
       const h = Math.round(Math.min(64, below * 0.62));
       const w = Math.round(h * 1.7);
-      const sl = slips ? slips.x : W / 2;
-      const sr = slips ? slips.x + slips.w : W / 2;
       const y = by + s + below / 2 + 2;
+      const show = w * BOX_SHOW;
       return [
-        { type: "box", who: "her", x: Math.min(-w * 0.18 + w / 2, sl - w / 2 - 10), y, w, h, pieces: hers },
-        { type: "box", who: "you", x: Math.max(W + w * 0.18 - w / 2, sr + w / 2 + 10), y, w, h, pieces: mine },
+        { type: "box", who: "her", x: show - w / 2, y, w, h, pieces: hers },
+        { type: "box", who: "you", x: W - show + w / 2, y, w, h, pieces: mine },
       ];
     }
     const { w, h } = cornerSize(kind, s);
@@ -77,6 +78,8 @@ export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], y
   return [];
 }
 
+/** 窄窗口象棋的扁盒从窗口边露进来多少（× 盒宽）。 */
+const BOX_SHOW = 0.55;
 /** 左上那一簇（枰、三枚棋签、状态）占多高：她那只从这下面放。窗口右下角那只离底多远。 */
 const TOP_CLEAR = 56;
 const CORNER_PAD = 12;
