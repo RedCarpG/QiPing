@@ -92,6 +92,7 @@ describe.skipIf(!pw)("游历的路数：路数印、侧边栏按路数排、会�
           return b.hidden || b.disabled ? "" : b.textContent;
         }) as string[],
         say: (document.querySelector(".jr-say")?.textContent ?? "") as string,
+        ask: (document.querySelector("#p-primer .pr-ask")?.textContent ?? "") as string,
       };
     });
   const sent = (page: Page) => page.evaluate(() => window.__sent.filter((m: Msg) => String(m.type).startsWith("journey-") && m.type !== "journey-open") as Msg[]);
@@ -238,7 +239,8 @@ describe.skipIf(!pw)("游历的路数：路数印、侧边栏按路数排、会�
     // 禁手成路「宽限」：这一盘写 28 手
     page = await openLevel(inGame({ cards: ["shallow", "roomy", "overline"] }));
     await page.clock.runFor(300);
-    expect((await look(page)).say).toBe("你执黑，28 手内连成五个。");
+    // 题面写 28 手（进这一关她那一句和题面一样，题签里不重复写）
+    expect((await look(page)).ask).toBe("你执黑，28 手内连成五个。");
     await page.close();
   });
 });

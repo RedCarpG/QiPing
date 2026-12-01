@@ -774,8 +774,12 @@ export function createGomokuJourney(ctx) {
   // ── 侧边栏「游历」页（这一关的规则） ─────────────────────────────
 
   function pageLevel(box, r, l, boss) {
-    if (lv.kind === "puzzle" && lv.p) box.append(el("p", "pr-rule", lv.p.kind === "vcf" ? "每一手都要冲四；她每一步挑最难缠的挡法。错两次这一关就输了。" : "每一手都要逼她：冲四或者做活三。错两次这一关就输了。"));
-    if (lv.kind === "puzzle" && lv.p) box.append(el("p", "note", `题由求解器证过，带着现在的卡又证了一遍（第 ${lv.p.level} 档）。`));
+    if (lv.kind === "puzzle" && lv.p) {
+      const rule = el("p", "pr-rule", lv.p.kind === "vcf" ? "每一手都要冲四；她每一步挑最难缠的挡法。错两次这一关就输了。" : "每一手都要逼她：冲四或者做活三。错两次这一关就输了。");
+      // 题怎么证的不占题签的地方：放在规矩上，指上去看得到
+      rule.title = `题由求解器证过，带着现在的卡又证了一遍（第 ${lv.p.level} 档）。`;
+      box.append(rule);
+    }
     if (lv.spec.boss) box.append(el("p", "pr-rule", boss?.plain ?? ""));
   }
 

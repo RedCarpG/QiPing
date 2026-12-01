@@ -491,6 +491,58 @@ button.jr-card:not([disabled]):hover,
 .jr-food i.on {
   background: currentColor;
 }
+/* 一关里题签的笺头：这一关一行毛笔（不折行），下面一行小字（关主、过了几关、几分钟、干粮） */
+.jr-levelname {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prdesk .pr-page > .e.jr-levelname {
+  font-size: 1.9rem;
+  margin-bottom: 0;
+  padding-bottom: 0;
+  background: none;
+}
+.prdesk .pr-page > .jr-subline {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0.1rem 0 0.6rem;
+  padding-bottom: 0.5rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
+}
+/* 一关里的卡收成一行：「这一关的卡」小字 + 卡名，放不下省略；右边「展开 / 收起」（样子同 fold.js 的） */
+.jr-cardsline {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0.4rem 0;
+  font-size: 1.2rem;
+}
+.jr-cardsline-text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jr-cardsline.open .jr-cardsline-text {
+  white-space: normal;
+}
+.jr-cardsline-text .lbl {
+  display: inline;
+  margin-right: 0.6rem;
+}
+.jr-cardsline-btn {
+  flex: none;
+  font: 1.1rem/1.6 var(--font-song);
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  padding: 0 0.2rem;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.3rem;
+}
 .jr-foodline {
   margin: 0 0 0.6rem;
   font-size: 1.3rem;

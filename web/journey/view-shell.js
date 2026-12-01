@@ -7,7 +7,7 @@
 import { brushable } from "../side.js";
 import { createJourneyUi, el, END_NAME, livesText, runLineText } from "./ui.js";
 import { TYPE_NAME, nodeById } from "./map.js";
-import { activeCards, puzzleRules, runMs } from "./run.js";
+import { activeCards, isV2, puzzleRules, runMs } from "./run.js";
 import { sliceBudget } from "../think.js";
 import { bossPinName } from "../pins.js";
 import { BIG_TEXT } from "../feel-end.js";
@@ -475,20 +475,29 @@ export function createJourneyShell(ctx, o) {
     const r = run();
     if (ui.renderIdle(box, sayBox)) return;
     const boss = o.boss(r.boss.id);
-    box.append(el("div", "e jr-bossname", `这一趟 · 关主「${boss?.name ?? ""}」`));
-    // 过了几关、走了几分钟、干粮：以前不在关里时上沿写着这一行、这里不写；起上沿只写干粮，这里总是写
-    box.append(el("p", "note", runLine(r)));
-    o.pageNote?.(box, r);
     const l = lv();
     if (r.phase === "level" && l) {
-      box.append(el("div", l.spec.boss ? "lbl jr-bossname" : "lbl", levelName(l.node)));
+      // 一关里题签放不下就要滚，所以要紧的往上排、能省的省：
+      // 笺头是这一关（一行毛笔），下面一行小字写关主、过了几关、几分钟、干粮；然后题面、她那一句（做错了是小笺）、规矩（收成一行）、卡（收成一行）
+      box.append(el("div", `e jr-levelname${l.spec.boss ? " jr-bossname" : ""}`, levelName(l.node)));
+      // 窄了放不下就省掉后面的：干粮写在最前（新的一趟；旧一趟「还能再来几次」在 runLine 里）
+      const sub = el("p", "note jr-subline", isV2(r) ? `${livesText(r)} · ` : "");
+      // 关主那一关：关主的名字朱色（同上沿的名帖）
+      sub.append(el("span", l.spec.boss ? "jr-bossname" : "", `关主「${boss?.name ?? ""}」`), ` · ${runLine(r)}`);
+      box.append(sub);
       box.append(el("p", "pr-ask", o.levelAsk(true)));
-      // 做错了的小笺紧跟在题面下面（题签下面一截规矩、卡，排在最后会被挤到要滚才看得见）
-      if (slipped()) sayBox(box);
+      // 进这一关她说的就是题面的短说法（levelAsk()）：题面下面再写一遍是重复，不写
+      if (sayText()?.text !== o.levelAsk()) sayBox(box);
       o.pageLevel(box, r, l, boss);
+      ui.renderHand(box, r, { folded: true });
+    } else {
+      box.append(el("div", "e jr-bossname", `这一趟 · 关主「${boss?.name ?? ""}」`));
+      // 过了几关、走了几分钟、干粮：以前不在关里时上沿写着这一行、这里不写；起上沿只写干粮，这里总是写
+      box.append(el("p", "note", runLine(r)));
+      o.pageNote?.(box, r);
+      ui.renderHand(box, r);
+      sayBox(box);
     }
-    ui.renderHand(box, r);
-    if (!(r.phase === "level" && l && slipped())) sayBox(box);
     // 终局留着的时候插件那边已经不在这一关了：不摆「放弃这一关」
     if (!ahead) ui.renderFoot(box, r);
     // 没在下的时候：只写「险途」（≥ 1 档才写）；种子是调试用的，不给你看
@@ -525,8 +534,6 @@ export function createJourneyShell(ctx, o) {
     if (!s.failed && o.oopsOpen?.()) box.append(el("p", "jr-oops-tip", "点一下棋盘回到题面"));
     return box;
   }
-
-  const slipped = () => !!sayText()?.slip;
 
   function sayText() {
     if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };

@@ -259,6 +259,7 @@ export function createJourneyUi(env) {
   let pickRulesOpen = null; // 三选一底下折起来的规矩：点过开 / 关以后照点的来
   let serious = 0;
   let showLast = false;
+  let handOpen = false; // 一关里题签上收成一行的卡展开着没有（整页常重画，记在这里）
   let teaShown = { key: "", at: 0 }; // 茶歇的进场动画哪一处、什么时候开始放的
   let teaSub = null;
   let failShown = ""; // 没过那一页：刚吃掉那份干粮的动画放过了没有（这一处、第几次）
@@ -1150,15 +1151,41 @@ export function createJourneyUi(env) {
   }
 
   /** 这一关（或者这一趟）起作用的卡；新的一趟上面先写一行干粮。 */
-  function renderHand(box, r) {
+  /**
+   * 带着的卡。folded（一关里）：干粮已经写在笺头下面那一行，这里不写；卡收成一行「这一关的卡　落石 初、投石 初……」，
+   * 点「展开」才是按路数排的整张单子（展开没有记在 handOpen，整页重画以后照样开着）；一张卡都没有就不写这一块。
+   */
+  function renderHand(box, r, { folded = false } = {}) {
     const cards = activeCards(r);
-    if (isV2(r) && r.phase !== "end") {
+    if (isV2(r) && r.phase !== "end" && !folded) {
       const p = el("p", "jr-foodline", "干粮 ");
       p.append(foodEl(r.rations ?? 0), ` ${r.rations ?? 0} 份`);
       p.title = "输一关吃一份、这一关从头再来；吃完了这一趟到头。茶歇能补一份。";
       box.append(p);
     }
-    box.append(el("div", "lbl", r.phase === "level" ? "这一关的卡" : "带着的卡"));
+    if (folded) {
+      if (!cards.length) return;
+      const line = el("div", `jr-cardsline${handOpen ? " open" : ""}`);
+      const names = cards.map((id) => {
+        const c = cardById(id);
+        if (!c) return "";
+        const gr = r.cards.includes(id) && c.fine ? gradeIn(r, id) : 0;
+        return `${c.name}${c.fine && r.cards.includes(id) && isV2(r) ? ` ${GRADES[gr]}` : ""}`;
+      });
+      const sum = el("span", "jr-cardsline-text");
+      sum.append(el("span", "lbl", "这一关的卡"), names.filter(Boolean).join("、"));
+      const tog = el("button", "jr-cardsline-btn", handOpen ? "收起" : "展开");
+      tog.type = "button";
+      tog.setAttribute("aria-expanded", String(handOpen));
+      tog.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handOpen = !handOpen;
+        ctx.render();
+      });
+      line.append(sum, tog);
+      box.append(line);
+      if (!handOpen) return;
+    } else box.append(el("div", "lbl", r.phase === "level" ? "这一关的卡" : "带着的卡"));
     if (!cards.length) box.append(el("p", "note", "没有。"));
     else {
       // 路数（新的一趟、这种棋分了路数）：手上的卡按路数排，每一路写凑到几张、成了路写那条规则；不归路数的、关主带的、赌注排在最后

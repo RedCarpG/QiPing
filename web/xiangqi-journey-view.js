@@ -584,8 +584,12 @@ export function createXiangqiJourney(ctx) {
   // ── 侧边栏「游历」页（这一关的规则） ─────────────────────────────
 
   function pageLevel(box, r, l, boss) {
-    if (lv.kind === "puzzle" && lv.p) box.append(el("p", "pr-rule", "每一步都要将军；不将军、走了以后剩下的步数里杀不到都算错。错两次这一关就输了。"));
-    if (lv.kind === "puzzle" && lv.p) box.append(el("p", "note", `题由求解器证过（连将杀和放开到所有着都证了），带着现在的卡又证了一遍（${lv.p.n} 步杀）。`));
+    if (lv.kind === "puzzle" && lv.p) {
+      const rule = el("p", "pr-rule", "每一步都要将军；不将军、走了以后剩下的步数里杀不到都算错。错两次这一关就输了。");
+      // 题怎么证的不占题签的地方：放在规矩上，指上去看得到
+      rule.title = `题由求解器证过（连将杀和放开到所有着都证了），带着现在的卡又证了一遍（${lv.p.n} 步杀）。`;
+      box.append(rule);
+    }
     if (lv.spec.boss) box.append(el("p", "pr-rule", boss?.plain ?? ""));
     if (lv.g?.jq) box.append(el("p", "pr-rule", `她也不知道扣着的是什么：她只按还没露面的子算。${lv.g.jq.dark ? "暗着吃：被吃的暗子不翻，你吃的暗子不算分。" : "被吃的暗子翻开给双方看。"}${lv.g.jq.free[lv.g.you] ? "士象自由：你翻开的士、象哪里都能去。" : ""}`));
     if (lv.g?.sentryAt() >= 0) box.append(el("p", "pr-rule", `藏车：${sqName(lv.g.sentryAt())} 那个兵其实是车，第一次吃子时翻出来（她不知道）。`));

@@ -606,8 +606,10 @@ export function createGoJourney(ctx) {
 
   function pageLevel(box, r, l, boss) {
     if (lv.kind === "puzzle" && lv.p) {
-      box.append(el("p", "pr-rule", `只在亮着的那一块里下。下到「定了」就过：${lv.p.goal === "kill" ? "她再怎么下也活不了" : "她再怎么下也杀不了"}。错 ${lv.pz?.tries ?? 2} 次这一关就输了。`));
-      box.append(el("p", "note", `题由求解器证过（净${lv.p.goal === "kill" ? "杀" : "活"}、第一手唯一、${lv.p.n} 手定）；形：${lv.p.shape}。`));
+      const rule = el("p", "pr-rule", `只在亮着的那一块里下。下到「定了」就过：${lv.p.goal === "kill" ? "她再怎么下也活不了" : "她再怎么下也杀不了"}。错 ${lv.pz?.tries ?? 2} 次这一关就输了。`);
+      // 题怎么证的不占题签的地方：放在规矩上，指上去看得到
+      rule.title = `题由求解器证过（净${lv.p.goal === "kill" ? "杀" : "活"}、第一手唯一、${lv.p.n} 手定）；形：${lv.p.shape}。`;
+      box.append(rule);
     }
     if (lv.spec.boss) box.append(el("p", "pr-rule", boss?.plain ?? ""));
     if (lv.spec.boss === "grudge" && r.grudge) box.append(el("p", "note", `那一盘：${r.grudge.text}`));
