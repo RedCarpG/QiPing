@@ -22,7 +22,7 @@
 
 import { setSceneLight } from "./feel-light.js";
 import { rand, rgba } from "./feel-material.js";
-import { DRIFT, SWAY, driftAt, driftMotes, homesOf, rainSlides, rainStreaks, slideAt, slidesOf, streakAt, swayAt, swayOf, windOf } from "./feel-drift.js";
+import { DRIFT, GLASS_DOWN, SWAY, driftAt, driftMotes, homesOf, rainSlides, rainStreaks, slideAt, slidesOf, streakAt, swayAt, swayOf, windOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
 import { BIRDS, birdsAt, birdsKey, birdsWeather, nextGap, paintBirds, planVisit } from "./feel-birds.js";
 import { woodSlab, woodTable } from "./feel-wood.js";
@@ -2096,9 +2096,8 @@ export function createLighting(o) {
     driftList = driftMotes(homesOf(bright, W, H, DRIFT.max, 7), 11, kk);
     driftRain = [];
     if (goboLum && /rain|drizzle|storm/.test(sky.weather ?? "")) {
-      const d = shadowFn(day, [bx, by])(bw / 2, bh / 2) ?? [0.55, 0.83];
-      const n = Math.hypot(d[0], d[1]) || 1;
-      driftRain = rainStreaks(homesOf((x, y) => Math.max(0, Math.min(1, (goboLum(x, y) - 0.5) * 2.2)) * wDay, W, H, DRIFT.rain, 29), [d[0] / n, d[1] / n], 23, kk);
+      // 水痕往窗上的「往下」淌：投在桌上是顺着窗格竖条朝窗那边（GLASS_DOWN；rainStreaks 往 −dir 走）
+      driftRain = rainStreaks(homesOf((x, y) => Math.max(0, Math.min(1, (goboLum(x, y) - 0.5) * 2.2)) * wDay, W, H, DRIFT.rain, 29), [-GLASS_DOWN[0], -GLASS_DOWN[1]], 23, kk);
     }
     driftDots = dots;
     startDrift();
@@ -2227,14 +2226,15 @@ export function createLighting(o) {
         const py = Math.round(oy + y * S);
         return px >= 4 && py >= 8 && px < cv.width - 4 && py < cv.height - 4 && bd[(py * cv.width + px) * 4] > 200;
       };
-      // 落下的地方：脚下和头顶那一块都要照得到
-      const perches = (parts.perches ?? []).filter((p) => lit(p.x, p.y) && lit(p.x, p.y - 18) && lit(p.x - 14, p.y - 12) && lit(p.x + 16, p.y - 8));
+      // 落下的地方：脚下和整只鸟那一块都要照得到（窗影倒着，鸟倒挂在枝下面：身子顺着窗格竖条往画面下方，GLASS_DOWN 的反方向）
+      const up = (p, d, dx = 0) => [p.x - GLASS_DOWN[0] * d + dx, p.y - GLASS_DOWN[1] * d];
+      const perches = (parts.perches ?? []).filter((p) => lit(p.x, p.y) && lit(...up(p, 18)) && lit(...up(p, 12, -14)) && lit(...up(p, 8, 16)));
       const bounds = { left: -ox / S, right: (cv.width - ox) / S, top: -oy / S, bottom: (cv.height - oy) / S };
-      // 雨滴能从哪儿滑（下雨时）：窗光里每 14 样片像素一处，往下滑一段还在窗光里
+      // 雨滴能从哪儿滑（下雨时）：窗光里每 14 样片像素一处，滑到头（朝窗那边 55）还在窗光里
       const spots = [];
       if ((c.goboOpts?.rain ?? 0) > 0)
-        for (let y = bounds.top + 10; y < bounds.bottom - 70; y += 14)
-          for (let x = bounds.left + 10; x < bounds.right - 30; x += 14) if (lit(x, y) && lit(x + 20, y + 55)) spots.push({ x, y });
+        for (let y = bounds.top + 60; y < bounds.bottom - 10; y += 14)
+          for (let x = bounds.left + 30; x < bounds.right - 10; x += 14) if (lit(x, y) && lit(x + GLASS_DOWN[0] * 58, y + GLASS_DOWN[1] * 58)) spots.push({ x, y });
       goboMeta.set(out, { full: cv, parts, S, ox, oy, perches, spots, bounds, soft: c.goboOpts?.soft ?? 1, rain: c.goboOpts?.rain ?? 0 });
     }
     gobos.set(key, out);

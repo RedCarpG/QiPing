@@ -67,11 +67,14 @@ describe("窗外的鸟：一次来访", () => {
     const start = birdsAt(v, 0.01);
     expect(start[0].kind).toBe("fly");
     expect(start[0].x).toBeGreaterThan(BOUNDS.right);
+    // 窗影上下倒着：从高处落下来，影子从枝的画面下方靠过来；飞走往高处，影子往画面下方
+    expect(start[0].y).toBeGreaterThan(PERCHES[0].y);
     const sit = birdsAt(v, b.t0 + BIRDS.flyIn + 0.5);
     expect(sit[0]).toMatchObject({ kind: "perch", x: PERCHES[0].x, y: PERCHES[0].y });
     const gone = birdsAt(v, b.t0 + BIRDS.flyIn + b.stay + BIRDS.flyOut - 0.01);
     expect(gone[0].kind).toBe("fly");
     expect(gone[0].x).toBeGreaterThan(BOUNDS.right);
+    expect(gone[0].y).toBeGreaterThan(PERCHES[0].y);
     expect(birdsAt(v, v.dur + 0.1)).toEqual([]);
     expect(birdsAt(null, 1)).toEqual([]);
   });

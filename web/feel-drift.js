@@ -119,9 +119,16 @@ export function streakAt(s, T) {
   return { x: s.x0 + s.ux * d, y: s.y0 + s.uy * d, len: s.len * (0.6 + 0.4 * v), a };
 }
 
+/**
+ * 窗上的「往下」投到桌上是哪个方向（样片坐标、画布坐标一样，单位向量）。窗子在左上（光从左上照进来），投下来的窗影是上下倒过来的：
+ * 窗台那头离墙近（画面左上），窗顶那头落得远（画面右下）。所以玻璃上往下淌的水，影子顺着窗格的竖条朝窗那边走（画面上往上、略偏左）；
+ * 窗外往上的东西（鸟的头、飞走），影子顺着竖条往画面下方去。竖条的方向照窗格那张图的斜切（paintGoboTree 的 transform(1, 0.12, 0.38, 1)）。
+ */
+export const GLASS_DOWN = Object.freeze([-0.355, -0.935]);
+
 // —— 窗上的雨滴往下滑（docs/board-games-lighting.md §2.4、L3 的后一半）——
 // 窗影里本来有一层静的、糊开的雨滴（web/feel-lighting.js 的 paintRainDrops）；这里是隔一会儿有一颗「松开」：
-// 先冒出来、停一会，一顿一顿地顺着玻璃往下滑一段（窗格那张图里的「往下」：窗是斜着投下来的，往下是 (0.38, 1) 那个方向），
+// 先冒出来、停一会，一顿一顿地顺着玻璃往下滑一段（影子朝窗那边走，GLASS_DOWN），
 // 留一道淡痕，慢慢干掉，再换别处一颗。几颗各走各的周期。纯函数：位置都从种子和周期数算。
 
 export const RAIN_SLIDE = Object.freeze({
@@ -137,8 +144,8 @@ export const RAIN_SLIDE = Object.freeze({
   /** 冒出来、干掉各多久（秒）。 */
   fadeIn: 0.5,
   fadeOut: 1.6,
-  /** 窗上的「往下」（样片坐标，单位向量）。 */
-  down: Object.freeze([0.355, 0.935]),
+  /** 窗上的「往下」投在桌上的方向（GLASS_DOWN）。 */
+  down: GLASS_DOWN,
 });
 
 /** 这种天气有几颗在滑（weatherOf 的叫法；雨 3、雷雨 5，别的 0）。 */

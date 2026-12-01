@@ -27,6 +27,8 @@ export function swayAt(sw: Sway, t: number): { x: number; y: number; ph: number[
 export function swayMax(sw: Sway): number;
 
 /** 窗上的雨滴往下滑（光照层 L3 的后一半）。 */
+/** 窗上的「往下」投在桌上的方向（单位向量；窗影上下倒过来，朝窗那边）。 */
+export const GLASS_DOWN: readonly [number, number];
 export const RAIN_SLIDE: Readonly<{
   n: Readonly<{ rain: number; storm: number }>;
   cycle: readonly [number, number];

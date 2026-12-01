@@ -1,6 +1,6 @@
 // 窗外的树影摇（光照层 L3，web/feel-drift.js 的 swayOf / swayAt）：风多大按天气定（以后按风速），位置是解析式，时间都是给定的数（不用真钟）。
 import { describe, expect, it } from "vitest";
-import { GALE, RAIN_SLIDE, SWAY, rainSlides, slideAt, slidesOf, swayAt, swayMax, swayOf, windOf } from "../web/feel-drift.js";
+import { GALE, GLASS_DOWN, RAIN_SLIDE, SWAY, rainSlides, slideAt, slidesOf, swayAt, swayMax, swayOf, windOf } from "../web/feel-drift.js";
 
 describe("树影摇：风多大", () => {
   it("晴天很轻；阴天、下雪差不多；下雨大一些；雷雨最大、也最快", () => {
@@ -98,6 +98,14 @@ describe("窗上的雨滴往下滑", () => {
     { x: 200, y: 160 },
     { x: 300, y: 80 },
   ];
+  it("窗上的「往下」投在桌上朝窗那边（画面上往上、略偏左，顺着窗格竖条）", () => {
+    expect(GLASS_DOWN[1]).toBeLessThan(0);
+    expect(GLASS_DOWN[0]).toBeLessThan(0);
+    expect(Math.hypot(GLASS_DOWN[0], GLASS_DOWN[1])).toBeCloseTo(1, 3);
+    // 窗格竖条的斜度：transform(1, 0.12, 0.38, 1) 的 (0.38, 1)
+    expect(GLASS_DOWN[0] / GLASS_DOWN[1]).toBeCloseTo(0.38, 2);
+    expect(RAIN_SLIDE.down).toEqual(GLASS_DOWN);
+  });
   it("几颗：雨 3、雷雨 5、别的天 0", () => {
     expect(slidesOf("rain")).toBe(RAIN_SLIDE.n.rain);
     expect(slidesOf("storm")).toBe(RAIN_SLIDE.n.storm);
@@ -120,9 +128,10 @@ describe("窗上的雨滴往下滑", () => {
         expect(d.a).toBeLessThanOrEqual(1);
         const dist = Math.hypot(d.x - d.x0, d.y - d.y0);
         expect(dist).toBeLessThanOrEqual(RAIN_SLIDE.dist[1] + 1e-9);
-        // 往窗上的「往下」走：y 只增不减
-        expect(d.y).toBeGreaterThanOrEqual(d.y0);
-        if (prev && prev.k === d.k) expect(d.y).toBeGreaterThanOrEqual(prev.y - 1e-9);
+        // 窗上往下淌，影子朝窗那边走（窗影上下倒过来）：画面上 y 只减不增、略往左
+        expect(d.y).toBeLessThanOrEqual(d.y0);
+        expect(d.x).toBeLessThanOrEqual(d.x0);
+        if (prev && prev.k === d.k) expect(d.y).toBeLessThanOrEqual(prev.y + 1e-9);
         prev = d;
       }
       // 换了周期换一颗（多半换地方）

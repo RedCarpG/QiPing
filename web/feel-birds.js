@@ -3,7 +3,12 @@
 // 刮大风时不停留，只偶尔一只掠过窗光。这里只有纯函数：什么天气来、一次来访怎么排（planVisit）、t 秒时每只鸟在哪（birdsAt）。
 // 坐标都是样片坐标（web/feel-lighting.js 的 REF，和树枝一样）；画布外的边界由调用的一方给（bounds）。
 
-import { rng } from "./feel-drift.js";
+import { GLASS_DOWN, rng } from "./feel-drift.js";
+
+// 窗影是上下倒过来的（feel-drift.js 的 GLASS_DOWN）：窗外往上的方向，投在桌上顺着窗格竖条往画面下方。
+// UP 是「窗外往上」在样片坐标里的方向；鸟的剪影（本来头朝上画）用 FLIP 换过去：头在脚的下方（顺着竖条），整只倒挂在枝下面。
+const UP = [-GLASS_DOWN[0], -GLASS_DOWN[1]];
+const FLIP = [1, 0, -UP[0] / UP[1], -1];
 
 export const BIRDS = Object.freeze({
   /** 两次来访隔多久（秒）：在这个范围里均匀抽（平均两分半）。 */
@@ -77,9 +82,9 @@ export function planVisit(seed, perches, bounds, kind = "perch") {
     used.push(p);
     const t0 = i === 0 ? 0 : between(r, BIRDS.lag);
     const stay = between(r, BIRDS.stay);
-    // 从画面右边外飞进来（窗外那棵树在右边），飞走往右上
-    const from = [right + 50 + 40 * r(), p.y - 60 - 80 * r()];
-    const to = [right + 60 + 40 * r(), Math.max(top - 40, p.y - 140 - 80 * r())];
+    // 从画面右边外飞进来（窗外那棵树在右边），从高处落下来：影子从枝的「上方」（画面下方）靠过来；飞走往高处去，影子往画面下方
+    const from = [right + 50 + 40 * r(), p.y + 60 + 80 * r()];
+    const to = [right + 60 + 40 * r(), Math.min(bottom + 40, p.y + 140 + 80 * r())];
     // 一开始朝左（朝飞来的方向），停着时换样子
     const poses = [];
     let face = 1;
@@ -96,10 +101,10 @@ export function planVisit(seed, perches, bounds, kind = "perch") {
 
 const ease = (u) => 1 - (1 - u) * (1 - u);
 const easeIn = (u) => u * u;
-/** 二次曲线上一点（控制点抬高一点，像一道弧）。 */
+/** 二次曲线上一点（控制点往窗外的「上」拱一点，像一道弧；窗影倒着，所以在画面上往下拱）。 */
 function arc(a, b, u, lift) {
   const cx = (a[0] + b[0]) / 2;
-  const cy = Math.min(a[1], b[1]) - lift;
+  const cy = Math.max(a[1], b[1]) + lift;
   const v = 1 - u;
   return [v * v * a[0] + 2 * v * u * cx + u * u * b[0], v * v * a[1] + 2 * v * u * cy + u * u * b[1]];
 }
@@ -119,7 +124,7 @@ export function birdsAt(visit, t) {
       if (u0 < 0 || u0 > b.dur) continue;
       const u = u0 / b.dur;
       const x = b.from[0] + (b.to[0] - b.from[0]) * u;
-      const y = b.from[1] + (b.to[1] - b.from[1]) * u + Math.sin(u * Math.PI) * -12;
+      const y = b.from[1] + (b.to[1] - b.from[1]) * u + Math.sin(u * Math.PI) * 12;
       out.push({ kind: "fly", x, y, a: Math.atan2(b.to[1] - b.from[1], b.to[0] - b.from[0]) + Math.PI, flap: flapAt(t) });
       continue;
     }
@@ -129,7 +134,7 @@ export function birdsAt(visit, t) {
       const u = u0 / BIRDS.flyIn;
       const [x, y] = arc(b.from, p, ease(u), 25);
       // 快落下时翅膀张开滑一下
-      out.push({ kind: "fly", x, y: y - 8, a: Math.atan2(p[1] - b.from[1], p[0] - b.from[0]) + Math.PI, flap: u > 0.75 ? 1 : flapAt(t) });
+      out.push({ kind: "fly", x, y: y + 8, a: Math.atan2(p[1] - b.from[1], p[0] - b.from[0]) + Math.PI, flap: u > 0.75 ? 1 : flapAt(t) });
       continue;
     }
     const sat = u0 - BIRDS.flyIn;
@@ -143,7 +148,7 @@ export function birdsAt(visit, t) {
     const v = (sat - b.stay) / BIRDS.flyOut;
     if (v > 1) continue;
     const [x, y] = arc(p, b.to, easeIn(v), 20);
-    out.push({ kind: "fly", x, y: y - 8, a: Math.atan2(b.to[1] - p[1], b.to[0] - p[0]) + Math.PI, flap: flapAt(t) });
+    out.push({ kind: "fly", x, y: y + 8, a: Math.atan2(b.to[1] - p[1], b.to[0] - p[0]) + Math.PI, flap: flapAt(t) });
   }
   return out;
 }
@@ -161,6 +166,8 @@ export function paintBirds(g, list, size = BIRDS.size) {
     g.save();
     g.translate(b.x, b.y);
     if (b.kind === "perch") {
+      // 倒挂：头朝窗外的「上」（画面上顺着竖条往下）
+      g.transform(...FLIP, 0, 0);
       g.translate(0, -2);
       g.scale(b.face * size, size);
       sparrow(g, b.pose);
