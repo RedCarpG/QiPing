@@ -60,8 +60,6 @@ export function createGomokuJourney(ctx) {
     view,
     // 发给插件的不带 game（插件那边没写 game 的就是五子棋）
     plainSend: true,
-    // 上沿「过了」只在 state 正好是 over 时（报给插件以后是 over-sent）
-    strictOver: true,
     lv: () => lv,
     clear: () => dropLevel(),
     loadLevel,

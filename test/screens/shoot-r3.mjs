@@ -103,16 +103,35 @@ const ready = (page) => page.waitForFunction(() => {
 }, null, { timeout: 20_000 });
 const idle = (page) => page.waitForFunction(() => !window.__boardGamesPrimer.snapshot().level || !document.querySelector("#status.thinking"), null, { timeout: 20_000 });
 
+/** 进地图上的一格：能下赌注的先弹赌注页，点「不赌，直接进」。 */
+async function walkIn(c, id) {
+  await call(c.page, "choose", id);
+  await c.page.evaluate(() => [...document.querySelectorAll("#primer-list button")].find((b) => b.textContent === "不赌，直接进")?.click());
+}
+
+/** 一关下完盘上留着终局：点「接着走」换到插件推来的下一步。 */
+async function goOn(c) {
+  await c.page.evaluate(() => {
+    const b = document.getElementById("act3");
+    if (b && !b.hidden && b.textContent === "接着走") b.click();
+  });
+  await c.pump();
+}
+
 /** 出发、做完开局那道题（照主线），回到三选一。 */
 async function toPick(c) {
   await c.page.evaluate(() => document.querySelector(".jr-go")?.click());
   await c.pump();
-  await call(c.page, "choose", "0-0");
+  // 出发先挑一张：不要
+  await call(c.page, "pick", null);
+  await c.pump();
+  await walkIn(c, "0-0");
   await c.pump();
   await ready(c.page);
   await c.pump();
   await call(c.page, "solve");
   await c.pump();
+  await goOn(c);
 }
 
 /** 直接把 Node 那边的这一趟摆到某一格前（截图用：不用一关关打过去）。 */
@@ -136,7 +155,7 @@ async function enter(c, layer, type, cards) {
   const g = c.d.active.map.layers[layer].find((n) => n.type === type) ?? c.d.active.map.layers[layer][0];
   nodeById(c.d.active.map, c.d.active.at).next = [g.id];
   await c.push();
-  await call(c.page, "choose", g.id);
+  await walkIn(c, g.id);
   await c.pump();
   await ready(c.page);
   await idle(c.page);
@@ -164,7 +183,7 @@ const SCENES = {
     if (p) nodeById(c.d.active.map, c.d.active.at).next = [p.id];
     else c.d.active.map.layers[2][0].type = "puzzle";
     await c.push();
-    await call(c.page, "choose", (p ?? c.d.active.map.layers[2][0]).id);
+    await walkIn(c, (p ?? c.d.active.map.layers[2][0]).id);
     await c.pump();
     await ready(c.page);
     await c.deliver([her("两步杀。每一步都要将。")]);
@@ -187,7 +206,7 @@ const SCENES = {
   guard: async (c) => {
     const run = jump(c, 5, ["xPawn", "undo"]);
     await c.push();
-    await call(c.page, "choose", run.map.layers[5][0].id);
+    await walkIn(c, run.map.layers[5][0].id);
     await c.pump();
     await ready(c.page);
     await idle(c.page);

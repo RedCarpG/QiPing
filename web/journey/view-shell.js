@@ -46,7 +46,7 @@ export function runGen(gen, done) {
  *   plainSend：发给插件的不带 game（五子棋，插件那边没写 game 的就是五子棋）；
  *   lv()：现在这一关（各棋自己存）；clear()：收掉这一关（各棋的那一半：停她想、清标记、lv = null）；
  *   loadLevel(r, key)：摆一关；levelAsk(full)：这一关要你做什么；busy()：她在想；halt()：停下她想；herTurn()：轮到她就下；
- *   whyMax：终局的「为什么」最多几个字；finishExtra(lv)：终局多报的字段；strictOver：上沿「过了」只认 state === "over"；
+ *   whyMax：终局的「为什么」最多几个字；finishExtra(lv)：终局多报的字段；
  *   hurryAt、clockOn(lv)、ticks(lv)、timeout(lv)：钟；
  *   levelBits(r, lv)：上沿第二行；acts(r, a1, a2, a3, setBtn, off)：纸签按钮（画了回 true）；act(k)：按了第几个；
  *   keys(r, has)：键盘提示；oopsClick()、oopsOpen()、dropOops()：做错的那一下摆着；tap(x, y)：点棋盘；boardKey(e)：一关里的键（没管回 undefined）；
@@ -333,8 +333,7 @@ export function createJourneyShell(ctx, o) {
       // （fresh：这一关刚开，不是关了再开接着下的）
       const boss = l.spec.boss ? { name: o.boss(r.boss.id)?.name ?? "", pin: bossPinName(o.pin, l.spec.engine?.rung ?? ""), key: l.key, fresh: !resumed, ready: l.state === "ready" } : null;
       if (l.state === "check") return { text: `游历 · ${levelName(l.node)} · 摆题`, win: false, boss };
-      const over = o.strictOver ? l.state === "over" : l.state.startsWith("over");
-      return { boss, text: `游历 · ${levelName(l.node)}`, win: over && (l.g?.result === "win" || l.pz?.result === "win") };
+      return { boss, text: `游历 · ${levelName(l.node)}`, win: l.state.startsWith("over") && (l.g?.result === "win" || l.pz?.result === "win") };
     }
     if (r.phase === "failed") return { text: "游历 · 这一关没过", win: false };
     if (r.phase === "pick") return { text: "游历 · 拿一张卡", win: false };

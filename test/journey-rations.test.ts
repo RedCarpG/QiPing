@@ -295,6 +295,22 @@ describe("赌注", () => {
     expect(wagerFor(mapRun({ game: "go", seed: 3, pool: GO_START_POOL }), "0-0")).toBe("gFast");
   });
 
+  it("象棋的局、守、精英：页面上算赌注不带题库，用题库空着时的局面，不出错", () => {
+    for (const seed of [3, 5, 8, 13]) {
+      const xq = mapRun({ game: "xiangqi", seed, pool: XQ_START_POOL });
+      let seen = 0;
+      for (const layer of xq.map.layers.slice(0, -1))
+        for (const from of layer)
+          for (const id of from.next) {
+            const n = nodeById(xq.map, id)!;
+            if (!["game", "defend", "elite"].includes(n.type)) continue;
+            seen++;
+            expect(() => wagerFor({ ...xq, at: from.id }, id)).not.toThrow();
+          }
+      expect(seen).toBeGreaterThan(0);
+    }
+  });
+
   it("下了赌注：这一关多背那张诅咒（只管这一关），过了四选一、必有少见的，诅咒不留在手上", () => {
     let run = mapRun({ seed: 11, pool });
     const w = wagerFor(run, "0-0")!;

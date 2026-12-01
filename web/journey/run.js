@@ -422,7 +422,7 @@ function xqLevelSpec(run, node, bank) {
 export const JQ_LIMIT = 20;
 export const JQ_LEAD = 3;
 
-/** 题库空着时（不该发生）用的局面：车马对单士。
+/** 题库空着时（页面上算赌注时没带题库）用的局面：车马对单士、士对车。 */
 const FALLBACK_PLAY = "3k5/4a4/9/9/9/9/9/9/4N4/R3K4 w - - 0 1";
 const FALLBACK_HOLD = "4k4/9/9/9/9/9/9/4r4/4A4/3AK4 w - - 0 1";
 
