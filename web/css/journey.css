@@ -1592,16 +1592,21 @@ button.jr-card:not([disabled]):hover,
 
 /* ── 残局做错了（错了只是一行字、不知道错在哪）：盘上划掉你那一手、她应的落下，旁边一张小笺 ── */
 .jr-oops {
+  /* 小笺的纸色跟着主题（同 paper.css 那几张纸）：浅色旧宣纸，深色染了墨的旧纸，字照主题的 --text */
+  --slip-bg: rgb(244 235 216);
   position: absolute;
   z-index: 30;
   width: min(17rem, 60%);
   padding: 0.7rem 0.9rem 0.8rem;
   border-radius: 0.6rem;
-  background: var(--slip-bg, var(--paper, #f6f0e3));
+  background: var(--slip-bg);
   box-shadow: 0 0.3rem 1.2rem rgb(0 0 0 / 0.18), 0 0 0 1px var(--edge);
   font: 1.25rem/1.55 var(--font-song);
   color: var(--text);
   pointer-events: auto;
+}
+:root[data-theme="dark"] .jr-oops {
+  --slip-bg: rgb(38 29 21);
 }
 .jr-oops[hidden] {
   display: none;
@@ -1637,7 +1642,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-oops-lives i.spent {
   background:
-    linear-gradient(118deg, transparent 46%, var(--paper, #f6f0e3) 47% 55%, transparent 56%),
+    linear-gradient(118deg, transparent 46%, var(--slip-bg) 47% 55%, transparent 56%),
     var(--vermilion);
   opacity: 0.3;
 }
