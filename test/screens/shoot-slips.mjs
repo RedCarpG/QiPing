@@ -1,6 +1,7 @@
 // 棋盘下沿那一行按钮（刻在盘边上）的静帧：能点 / 不能点 × 光影关 / 开 × 宽窗口 1200×780、手机 390×664 × 浅深色。
 //   node test/screens/shoot-slips.mjs --out <目录> [--theme light,dark] [--lit off,on] [--sizes wide,phone]
-//   场景：start 刚开局（悔棋、求和还不能点）· play 下了几手（都能点）· review 复盘到最后一手（下一手不能点、再来一局填朱）
+//   场景：start 刚开局（悔棋、求和还不能点）· play 下了几手（都能点）· hover 同 play、鼠标停在「认负」上 ·
+//   review 复盘到最后一手（下一手不能点、再来一局填朱）· xiangqi 象棋开局（--scenes 挑）
 //   光影开用软件渲染（?litsoft），和本机显卡画出来的边缘略有不同。
 //   出：<场景>-<主题>-<光影>-<宽>.png（整张）、crop-…png（按钮那一行附近），拼图 slips-<光影>.png。要 Playwright、Python + Pillow。截图不进 git。
 import { createRequire } from "node:module";
@@ -26,6 +27,7 @@ const SIZES = [
   { name: "wide", w: 1200, h: 780, dpr: 1 },
   { name: "phone", w: 390, h: 664, dpr: 2 },
 ].filter((s) => list("sizes", ["wide", "phone"]).includes(s.name));
+const SCENES = list("scenes", ["start", "play", "hover", "review", "xiangqi"]);
 const PY = process.platform === "win32" ? "python" : "python3";
 mkdirSync(OUT, { recursive: true });
 
@@ -46,15 +48,17 @@ const shots = [];
 for (const lit of LITS) {
   for (const theme of THEMES) {
     for (const size of SIZES) {
-      for (const scene of ["start", "play", "review"]) {
+      for (const scene of SCENES) {
         const page = await browser.newPage({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.dpr });
         await page.clock.install({ time: new Date("2026-11-17T11:59:00+08:00") });
         await page.clock.pauseAt(new Date("2026-11-17T12:00:00+08:00"));
         await page.goto(`${base}?theme=${theme}${lit === "on" ? "&litsoft" : ""}`);
         await page.waitForFunction(() => !!window.__deliver);
-        const prefs = { lighting: lit === "on" ? "live" : "off", collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
+        const game = scene === "xiangqi" ? "xiangqi" : "gomoku";
+        const prefs = { lighting: lit === "on" ? "live" : "off", collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game, talkLevel: "normal" };
         await page.evaluate((p) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), prefs);
-        await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black" }), window.__boardGamesHush()), scene === "start" ? [] : GOMOKU);
+        if (game === "xiangqi") await page.click("#sheet-go");
+        else await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black" }), window.__boardGamesHush()), scene === "start" ? [] : GOMOKU);
         if (scene === "review") {
           await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
           for (let k = 0; k < 120 && !(await page.evaluate(() => document.getElementById("chat").classList.contains("open"))); k++) await page.clock.runFor(100);
@@ -64,6 +68,10 @@ for (const lit of LITS) {
         // 光照层合成、算光要真时间
         await page.waitForTimeout(lit === "on" ? 2500 : 400);
         await finish(page);
+        if (scene === "hover") {
+          await page.hover("#act2");
+          await page.waitForTimeout(400);
+        }
         const tag = `${scene}-${theme}-${lit}-${size.name}`;
         const file = join(OUT, `${tag}.png`);
         await page.screenshot({ path: file });
@@ -92,7 +100,7 @@ def font(n):
     except Exception: pass
   return ImageFont.load_default()
 f=font(18)
-SC={'start':'刚开局（悔棋、求和不能点）','play':'下了几手（都能点）','review':'复盘到最后（下一手不能点）'}
+SC={'start':'刚开局（悔棋、求和不能点）','play':'下了几手（都能点）','hover':'鼠标停在认负上','review':'复盘到最后（下一手不能点）','xiangqi':'象棋'}
 for lit in sorted(set(s['lit'] for s in d['shots'])):
   rows=[]
   for s in d['shots']:

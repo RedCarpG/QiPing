@@ -777,11 +777,11 @@ export function label(g, text, x, y, halo) {
 const CARVE_DEPTH = 1.6;
 // 深色（夜里的木头本来就暗，墨色刻进去看不出）：槽里填淡粉，同刻字填白
 const CARVE_TONE = {
-  ink: "rgba(52, 34, 18, 0.62)",
-  red: "rgba(168, 48, 28, 0.86)",
+  ink: "rgba(46, 30, 14, 0.8)",
+  red: "rgba(172, 46, 26, 0.94)",
   off: "rgba(70, 52, 34, 0.2)",
-  "ink-d": "rgba(226, 210, 184, 0.62)",
-  "red-d": "rgba(214, 84, 56, 0.85)",
+  "ink-d": "rgba(232, 218, 194, 0.86)",
+  "red-d": "rgba(228, 96, 66, 0.95)",
   "off-d": "rgba(200, 186, 164, 0.16)",
 };
 

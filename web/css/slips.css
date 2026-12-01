@@ -103,12 +103,19 @@
 }
 .slips > button:hover:not(:disabled)::before,
 .slips > button:focus-visible::before {
-  opacity: 0.16;
+  opacity: 0.3;
 }
-.slips:not(.carved) > button:hover:not(:disabled) {
-  color: color-mix(in srgb, var(--text) 82%, transparent);
+/* 指上去：字整个清楚起来（墨浓、一圈桌色的晕托住）；光照层开着时字本来透明，这时也写出来，浮在刻痕上 */
+.slips > button:is(:hover, :focus-visible):not(:disabled),
+:root[data-theme="dark"] .slips > button:is(:hover, :focus-visible):not(:disabled),
+.slips.carved > button:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--text);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 8px var(--halo);
 }
-.slips:not(.carved) > button:is(.primary, .red):hover:not(:disabled) {
+.slips > button:is(.primary, .red):is(:hover, :focus-visible):not(:disabled),
+.slips.carved > button:is(.primary, .red):is(:hover, :focus-visible):not(:disabled) {
   color: var(--vermilion);
 }
 .slips > button:active:not(:disabled) {
@@ -116,7 +123,7 @@
   scale: 0.97;
 }
 .slips > button:active:not(:disabled)::before {
-  opacity: 0.32;
+  opacity: 0.5;
 }
 /* 键盘：朱色虚线框（主按钮那一笔本来就在，光靠它看不出焦点） */
 .slips > button:focus-visible {

@@ -5910,9 +5910,11 @@ function statsText() {
     : `${LEVEL_NAME[prefs.level]}：还没下过`;
 }
 
-/** 这一局的按钮那一行：盘边至少多高（根字号的倍数：字 1.5rem 加上下留白；web/board-edge.js）、写在课表和舆图底下时占多高。
+/** 这一局的按钮那一行：盘边至少多高（根字号的倍数：字 1.5rem 加上下留白，字离棋盘下沿要有一截；web/board-edge.js）、写在课表和舆图底下时占多高。
  * 和棋盘菜单页并排时（和她说话那一页）棋盘右边再让出的宽 PANEL_GAP。 */
-const SLIP_EDGE_EM = 2.3;
+const SLIP_EDGE_EM = 3;
+/** 窄窗口（手机）盘边窄一点：多了棋盘网格就太小。 */
+const SLIP_EDGE_EM_NARROW = 2.6;
 const SLIP_ROW = 50;
 const PANEL_GAP = 48;
 /** 左上那一簇占多宽、多高（宽、中窗口）；窄窗口上面让多少（那一簇 + 第二行）；棋盘下面她那一句多高。 */
@@ -6012,7 +6014,7 @@ function layout() {
     else if (narrow && deskOn) side = Math.max(Math.min(side, 220), Math.min(side, Math.floor(H0 * DESK_NARROW_TOP - rt - 8)));
   }
   $("slips").dataset.dir = dir;
-  setSlipEdge(rootEm() * SLIP_EDGE_EM);
+  setSlipEdge(rootEm() * (narrow ? SLIP_EDGE_EM_NARROW : SLIP_EDGE_EM));
   stage.style.marginTop = rt ? `${rt}px` : "";
   stage.style.marginBottom = (ry && !narrow) || rb ? `${(narrow ? 0 : ry) + rb}px` : "";
   view.resize(side);
