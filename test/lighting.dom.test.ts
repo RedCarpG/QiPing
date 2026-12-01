@@ -144,11 +144,13 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     );
 
   it.each(["gomoku", "go", "xiangqi"])("%s：走光照层；同一局面算两次，整张图逐像素一样；静着 0 次 rAF、不再算", { timeout: 120_000 }, async (game) => {
-    const page = await open({ prefs: { game } });
+    // 动效「少」：窗外的树影不摇（动效「正常」时每秒摇 12 回，隔几秒的两张图本来就不一样），这里比的是同一个光算两次
+    const page = await open({ prefs: { game, motion: "less" } });
     await setup(page, game);
     await settle(page);
     expect(await mode(page)).toEqual({ mode: "gl", lit: true });
     expect(await page.evaluate(() => window.__boardGamesLighting.quality())).toBe(gpu ? "fine" : "low");
+    expect((await page.evaluate(() => window.__boardGamesLighting.sway())).timer).toBe(false);
     const a = await snap(page);
     const s0 = await stats(page);
     expect(s0.composes).toBeGreaterThan(0);

@@ -24,7 +24,7 @@ export const PAN = Object.freeze({ out: -0.4, far: -0.2, room: 0.15 });
 /** phase 过了这个数算夜里（虫、炭火、更鼓）；没过算白天（鸟）。 */
 export const NIGHT_FROM = 0.5;
 
-/** @typedef {{ phase: number, weather: string, kind?: string | null }} Sky */
+/** @typedef {{ phase: number, weather: string, kind?: string | null, wind?: number }} Sky */
 /** @typedef {{ lat: number, lon: number } | null} Place */
 
 /**
@@ -39,6 +39,9 @@ export function seasonOf(date, place = null) {
   const summer = m >= 4 && m <= 10;
   return summer === lat >= 0 ? "warm" : "cold";
 }
+
+/** 风多大（米/秒）起有风声、鸟不出来。 */
+export const GALE_SOUND = 8;
 
 /**
  * 现在该有哪些声音（纯函数）。回：
@@ -63,14 +66,17 @@ export function ambientOf({ sky, date, place = null }) {
     if (level === "storm") sparse.push("thunder");
   } else if (w === "cloudy") beds.push("wind");
   else if (w === "snow") beds.push("snow");
+  // 刮大风（sky.wind，米/秒；调试窗口、游历的「大风」）：叠在哪种天上都有风声，鸟不出来
+  const gale = (sky.wind ?? 0) >= GALE_SOUND;
+  if (gale && !beds.includes("wind")) beds.push("wind");
   if (night) {
     if (seasonOf(date, place) === "cold") {
       beds.push("fire");
       sparse.push("crackle");
     } else if (w === "clear" || w === "cloudy") beds.push("insects");
     // 夜里的鸟：不下雨不下雪的夜
-    if (w === "clear" || w === "cloudy") sparse.push("nightbird");
-  } else if (w === "clear") sparse.push("bird");
+    if ((w === "clear" || w === "cloudy") && !gale) sparse.push("nightbird");
+  } else if (w === "clear" && !gale) sparse.push("bird");
   return { beds, sparse, level, night };
 }
 

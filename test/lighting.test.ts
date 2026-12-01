@@ -128,6 +128,20 @@ describe("光照层：退路（board-view 照老样子画）", () => {
     useLighting(L);
     return { L, lit, stage, board, timers };
   }
+  it("大风叠在天气上：调试指定、游历带 wind 时光里有风速（米/秒），不带时没有这一项", () => {
+    const { L } = make(() => null);
+    L.force({ phase: 0, weather: "rain", wind: true });
+    expect(L.sky()).toEqual({ phase: 0, weather: "rain", wind: 12 });
+    expect(L.sway().amp).toBeGreaterThan(7.5);
+    L.force({ phase: 0, weather: "rain" });
+    expect(L.sky()).toEqual({ phase: 0, weather: "rain" });
+    L.force(null);
+    L.journey({ phase: 0.5, kind: "snow", wind: true });
+    expect(L.sky()).toMatchObject({ weather: "snow", wind: 12 });
+    L.journey({ phase: 0.5, kind: "snow" });
+    expect(L.sky()?.wind).toBeUndefined();
+    L.destroy();
+  });
   it("没有 WebGL：树影不摇，也不排摇的计时器", () => {
     const { L, timers } = make(() => null);
     L.refresh();

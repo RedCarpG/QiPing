@@ -3,7 +3,7 @@
 // 雷跟着闪电晚一点到，光照层不闪时自己排；夜里整点一声更鼓；声像往窗那一边偏。假的 AudioContext、假的定时器，不用真时钟。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest";
-import { FADE, CUT, PAN, ambientOf, createAmbient, seasonOf, untilHour } from "../web/ambient.js";
+import { FADE, CUT, GALE_SOUND, PAN, ambientOf, createAmbient, seasonOf, untilHour } from "../web/ambient.js";
 import { AMBIENT_GAPS, THUNDER_LAG } from "../web/sound-synth.js";
 
 function param(v = 0) {
@@ -283,5 +283,20 @@ describe("窗外：接线", () => {
     expect(n.pans()[0].pan.ev[0][1]).toBe(PAN.room);
     // 炭火在屋里：不隔墙，直接接声像
     expect(fadeOf(n.ctx).outs[0].kind).toBe("pan");
+  });
+});
+
+describe("窗外：刮大风", () => {
+  const noon = new Date(2026, 6, 1, 12);
+  it("叠在哪种天上都有风声；鸟不出来；不刮时照旧", () => {
+    for (const weather of ["clear", "cloudy", "rain", "storm", "snow"]) {
+      const a = ambientOf({ sky: { phase: 0, weather, wind: GALE_SOUND + 4 }, date: noon });
+      expect(a.beds.filter((b) => b === "wind"), weather).toHaveLength(1);
+      expect(a.sparse).not.toContain("bird");
+    }
+    expect(ambientOf({ sky: { phase: 0, weather: "clear" }, date: noon }).beds).not.toContain("wind");
+    expect(ambientOf({ sky: { phase: 0, weather: "clear", wind: 2 }, date: noon }).sparse).toContain("bird");
+    // 雨照样有雨声
+    expect(ambientOf({ sky: { phase: 0, weather: "rain", wind: GALE_SOUND }, date: noon }).beds).toContain("rain:rain");
   });
 });

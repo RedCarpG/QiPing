@@ -19,7 +19,9 @@ export const SWAY: Readonly<{
   gust: Readonly<{ period: number; gain: number }>;
 }>;
 export type Sway = { amp: number; speed: number };
-export function swayOf(weather: string, wind?: number | null): Sway;
+export const GALE: number;
+export function windOf(v: unknown): number | null;
+export function swayOf(weather: string, wind?: number | boolean | null): Sway;
 export const SWAY_HARM: readonly number[];
 export function swayAt(sw: Sway, t: number): { x: number; y: number; ph: number[] };
 export function swayMax(sw: Sway): number;

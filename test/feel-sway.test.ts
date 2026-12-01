@@ -1,6 +1,6 @@
 // 窗外的树影摇（光照层 L3，web/feel-drift.js 的 swayOf / swayAt）：风多大按天气定（以后按风速），位置是解析式，时间都是给定的数（不用真钟）。
 import { describe, expect, it } from "vitest";
-import { SWAY, swayAt, swayMax, swayOf } from "../web/feel-drift.js";
+import { GALE, SWAY, swayAt, swayMax, swayOf, windOf } from "../web/feel-drift.js";
 
 describe("树影摇：风多大", () => {
   it("晴天很轻；阴天、下雪差不多；下雨大一些；雷雨最大、也最快", () => {
@@ -20,14 +20,29 @@ describe("树影摇：风多大", () => {
     expect(swayOf("flash")).toEqual(swayOf("storm"));
     expect(swayOf("whatever")).toEqual(swayOf("clear"));
   });
-  it("有风速时按风速走、不看天气：风越大摇得越大，过了上限不再涨", () => {
-    const a = swayOf("storm", 0);
+  it("有风速时风和天气两样取大的：风越大摇得越大，过了上限不再涨；下雨又刮大风不比只下雨小", () => {
+    const a = swayOf("clear", 0);
     const b = swayOf("clear", 7);
     const m = swayOf("clear", SWAY.wind.at);
-    expect(a.amp).toBe(SWAY.wind.calm);
+    expect(a.amp).toBe(Math.max(SWAY.wind.calm, swayOf("clear").amp));
     expect(b.amp).toBeGreaterThan(a.amp);
     expect(m.amp).toBe(SWAY.wind.max);
     expect(swayOf("clear", 100)).toEqual(m);
+    expect(swayOf("storm", 0)).toEqual(swayOf("storm"));
+    for (const w of ["clear", "cloudy", "rain", "storm", "snow"]) {
+      const g = swayOf(w, GALE);
+      expect(g.amp, w).toBeGreaterThanOrEqual(swayOf(w).amp);
+      expect(g.speed, w).toBeGreaterThanOrEqual(swayOf(w).speed);
+    }
+    // 大风：晴天也摇得差不多和雷雨一样大
+    expect(swayOf("clear", GALE).amp).toBeGreaterThan(swayOf("rain").amp);
+    expect(swayOf("clear", true)).toEqual(swayOf("clear", GALE));
+  });
+  it("认得的风：true 是大风，不小于 0 的数照用，别的不算", () => {
+    expect(windOf(true)).toBe(GALE);
+    expect(windOf(5)).toBe(5);
+    expect(windOf(0)).toBe(0);
+    for (const v of [null, undefined, false, -1, Number.NaN, "12"]) expect(windOf(v)).toBeNull();
     // 风速不是数（还没接上）时照天气
     expect(swayOf("rain", null)).toEqual(swayOf("rain"));
     expect(swayOf("rain", Number.NaN)).toEqual(swayOf("rain"));

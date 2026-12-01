@@ -25,7 +25,7 @@ export type LightCfg = {
   H?: number;
 };
 export type Weather = "clear" | "cloudy" | "rain" | "storm" | "snow" | "flash";
-export type Sky = { phase: number; weather: Weather };
+export type Sky = { phase: number; weather: Weather; /** 风多大（米/秒）；刮大风时有。 */ wind?: number };
 export type GoboOpts = {
   soft?: number;
   floor?: number;
@@ -102,8 +102,8 @@ export type Lighting = {
   calm(): boolean;
   setSky(o: { place?: GeoPlace | null; kind?: string | null }): void;
   pause(p: boolean): void;
-  force(next: { phase: number; weather: string } | null): void;
-  journey(next: { phase: number; kind?: string; weather?: string } | null): void;
+  force(next: { phase: number; weather: string; wind?: number | boolean | null } | null): void;
+  journey(next: { phase: number; kind?: string; weather?: string; wind?: number | boolean | null } | null): void;
   journeySky(): Sky | null;
   forced(): Sky | null;
   overlays(): { fade: boolean; flash: boolean; flashTimer: boolean; fades: number; flashes: number };

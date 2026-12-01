@@ -1,7 +1,7 @@
 // 游历的天气（docs/board-games/gufeng-refs.md §5 第一步）：种子 → 每层的时辰和天气，纯函数。
 import { describe, expect, it } from "vitest";
 import { emptyJourney, handle, runFacts } from "../src/journey.js";
-import { LAYER_PHASE, MOTIFS, clearLayers, journeySkies, layerOfRun, markOf, skyFact, skyLabel, skyOfRun } from "../web/journey/weather.js";
+import { GALE_CHANCE, LAYER_PHASE, MOTIFS, clearLayers, journeySkies, markSvg, layerOfRun, markOf, skyFact, skyLabel, skyOfRun } from "../web/journey/weather.js";
 
 const GAMES = ["gomoku", "go", "xiangqi"] as const;
 type Sky = { phase: number; kind: string };
@@ -130,5 +130,44 @@ describe("游历的天气", () => {
     const top = { ...run, at: run.map.layers[5][0].id };
     expect(runFacts(top)).toContain(skyFact(list[5]));
     expect(skyFact(list[5])).toMatch(/^这一程下着(雨|雷雨)，已经入夜$/);
+  });
+});
+
+describe("游历的大风（叠在天气上）", () => {
+  type Windy = { phase: number; kind: string; wind?: boolean };
+  it("一样的种子一样；有的层刮、有的层不刮；开头保晴天的那几层不刮", () => {
+    for (const g of GAMES) {
+      let windy = 0;
+      let all = 0;
+      for (let s = 1; s <= 400; s++) {
+        const list: Windy[] = journeySkies(s, g, 6, 0);
+        expect(journeySkies(s, g, 6, 0)).toEqual(list);
+        expect(list.slice(0, clearLayers(0)).some((x) => x.wind)).toBe(false);
+        for (const x of list) {
+          all++;
+          if (x.wind) windy++;
+          // 不刮的层不带 wind 这一项（和以前一样）
+          if (!x.wind) expect("wind" in x).toBe(false);
+        }
+      }
+      const rate = windy / all;
+      expect(rate, g).toBeGreaterThan(GALE_CHANCE[g] * 0.5);
+      expect(rate, g).toBeLessThan(GALE_CHANCE[g]);
+    }
+  });
+  it("哪种天都能刮（晴、阴、雨、雪……），不只晴天", () => {
+    const kinds = new Set<string>();
+    for (const g of GAMES) for (let s = 1; s <= 400; s++) for (const x of journeySkies(s, g, 6, 3) as Windy[]) if (x.wind) kinds.add(x.kind);
+    expect(kinds.has("clear")).toBe(true);
+    expect([...kinds].some((k) => k !== "clear" && k !== "cloudy")).toBe(true);
+  });
+  it("记号、小字、给她的话", () => {
+    expect(markOf({ phase: 0, kind: "clear", wind: true })).toBe("wind");
+    expect(markOf({ phase: 0.5, kind: "cloudy", wind: true })).toBe("wind");
+    expect(markOf({ phase: 0.5, kind: "rain", wind: true })).toBe("rain");
+    expect(markSvg("wind")).not.toBe(markSvg("sun"));
+    expect(skyLabel({ phase: 0.5, kind: "rain", wind: true })).toBe("黄昏 · 雨 · 大风");
+    expect(skyLabel({ phase: 0, kind: "clear" })).toBe("白天 · 晴");
+    expect(skyFact({ phase: 0.75, kind: "rain", wind: true })).toBe("这一程下着雨，刮着大风，天快黑了");
   });
 });

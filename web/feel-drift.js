@@ -122,7 +122,8 @@ export function streakAt(s, T) {
 // —— 窗外的树影摇（docs/board-games-lighting.md §2.4、L3）——
 // 树影烘在窗影那张图里（web/feel-lighting.js 的 paintGoboTree）；摇的时候着色器把「树」那一层按这里给的位移错开取样，
 // 窗格不动。位移离树根（画面右边外）越远越大，几处叶子的相位不一样（看起来是一簇簇在动，不是整张图平移）。
-// 风多大：主线的天气接口还没有风速，先按天气种类定；以后有了风速（米/秒）传进 swayOf 的 wind，按风速走。
+// 风多大：按天气种类定一份；另外天上可以带风速（米/秒，sky.wind：调试窗口、游历的「大风」是 GALE，
+// 以后主线的天气接口给了真风速也走这里），风和天气两样取大的——下雨又刮大风，摇得比只下雨大。
 
 export const SWAY = Object.freeze({
   /** 每秒画几次（摇得慢，12 次看不出顿）。 */
@@ -135,7 +136,7 @@ export const SWAY = Object.freeze({
     rain: Object.freeze({ amp: 7.5, speed: 1.35 }),
     storm: Object.freeze({ amp: 12, speed: 1.75 }),
   }),
-  /** 有风速时：0 米/秒摇多大、到 WIND_MAX 米/秒摇多大（中间线性）。 */
+  /** 有风速时：0 米/秒摇多大、到 at 米/秒摇多大（max，中间线性）。 */
   wind: Object.freeze({ calm: 2.6, max: 14, at: 14 }),
   /** 一个来回多久（秒，× 1 / speed）。 */
   period: 3.4,
@@ -143,18 +144,26 @@ export const SWAY = Object.freeze({
   gust: Object.freeze({ period: 9.7, gain: 0.45 }),
 });
 
+/** 「大风」多少米/秒（调试窗口、游历叠在天气上的那一档；七级风上下）。 */
+export const GALE = 12;
+
+/** 天上带的风：true 当大风（GALE），不小于 0 的数照用（米/秒），别的（没有、不认得）回 null。 */
+export function windOf(v) {
+  if (v === true) return GALE;
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+}
+
 /**
  * 这种天气（web/feel-lighting.js 的 weatherOf：clear / cloudy / rain / storm / snow，闪电那一下 flash 当 storm）摇多大：
- * { amp（样片像素）, speed（倍数）}。wind 是风速（米/秒，主线接口给了以后传进来），有就按风速走、不看天气种类。
+ * { amp（样片像素）, speed（倍数）}。wind 是风速（米/秒，windOf 认得的）：有就按风速再算一份，两份取大的。
  */
 export function swayOf(weather, wind = null) {
-  if (Number.isFinite(wind) && wind >= 0) {
-    const W = SWAY.wind;
-    const s = Math.min(1, wind / W.at);
-    return { amp: W.calm + (W.max - W.calm) * s, speed: 0.9 + 0.9 * s };
-  }
   const w = SWAY.weather[weather === "flash" ? "storm" : weather] ?? SWAY.weather.clear;
-  return { amp: w.amp, speed: w.speed };
+  const v = windOf(wind);
+  if (v === null) return { amp: w.amp, speed: w.speed };
+  const W = SWAY.wind;
+  const s = Math.min(1, v / W.at);
+  return { amp: Math.max(w.amp, W.calm + (W.max - W.calm) * s), speed: Math.max(w.speed, 0.9 + 0.9 * s) };
 }
 
 /** 着色器里叠的三个正弦各转多快（倍数）。 */

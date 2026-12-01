@@ -4,7 +4,11 @@ export interface AmbientSky {
   phase: number;
   weather: string;
   kind?: string | null;
+  /** 风多大（米/秒）；刮大风时有。 */
+  wind?: number;
 }
+/** 风多大（米/秒）起有风声、鸟不出来。 */
+export const GALE_SOUND: number;
 export type AmbientPlace = { lat: number; lon: number } | null;
 export interface AmbientWant {
   beds: string[];

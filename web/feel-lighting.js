@@ -22,7 +22,7 @@
 
 import { setSceneLight } from "./feel-light.js";
 import { rand, rgba } from "./feel-material.js";
-import { DRIFT, SWAY, driftAt, driftMotes, homesOf, rainStreaks, streakAt, swayAt, swayOf } from "./feel-drift.js";
+import { DRIFT, SWAY, driftAt, driftMotes, homesOf, rainStreaks, streakAt, swayAt, swayOf, windOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
 
 /** 样片里盘的位置和边长（换算用）。 */
@@ -1297,6 +1297,11 @@ export function createLighting(o) {
   let journeySky = null;
   /** 游历这一层原来的天气种类（分小雨和雨、雾和阴；给「窗外」环境声）。 */
   let journeyKind = null;
+  /** 天上带的风（windOf 认得的才放进去；没有就不带 wind 这一项，和以前一样）。 */
+  const withWind = (s, w) => {
+    const v = windOf(w);
+    return v === null ? s : { ...s, wind: v };
+  };
   const skyNow = () => {
     if (setting === "off") return null;
     if (forced) return { ...forced };
@@ -1438,6 +1443,12 @@ export function createLighting(o) {
   /** 光换了：交叉淡变（旧的画面叠在上面 FADE_MS 里淡掉；动效「关」时直接换）。 */
   function relight(next) {
     const same = !!sky && !!next && sky.phase === next.phase && sky.weather === next.weather;
+    // 只是风变了：光不变（不重算、不淡变），树影摇的幅度、「窗外」的风声跟着新的风
+    if (same && sky.wind !== next.wind) {
+      sky = next;
+      startSway();
+      return false;
+    }
     if (same || (!sky && !next)) return false;
     const prev = mode === "gl" && sceneKey && motionOf() !== "off" && !paused ? snapshot() : null;
     sky = next;
@@ -2359,21 +2370,21 @@ export function createLighting(o) {
       checkTime();
     },
     /**
-     * 调试页：临时指定光（{ phase: 0 白天 … 1 夜里, weather: clear / cloudy / rain / storm / snow }），null 照实际。
+     * 调试页：临时指定光（{ phase: 0 白天 … 1 夜里, weather: clear / cloudy / rain / storm / snow, wind?: true 大风 / 米/秒 }），null 照实际。
      * 不改设置、偏好（只在内存里）；换了照样交叉淡变、雷雨照样排闪电。
      */
     force(next) {
-      forced = next ? { phase: Math.min(1, Math.max(0, Number(next.phase) || 0)), weather: weatherOf(next.weather) } : null;
+      forced = next ? withWind({ phase: Math.min(1, Math.max(0, Number(next.phase) || 0)), weather: weatherOf(next.weather) }, next.wind) : null;
       checkTime();
     },
     /**
-     * 游历这一层的天：{ phase: 0 白天 … 1 夜里, kind: Cirra 的天气种类（或 weather）}，null 回到实际的。和上一次一样就什么都不做
+     * 游历这一层的天：{ phase: 0 白天 … 1 夜里, kind: Cirra 的天气种类（或 weather）, wind?: true 大风 }，null 回到实际的。和上一次一样就什么都不做
      * （main.js 每次 render 都叫）；变了交叉淡变（FADE_MS）。不要天气权限、不进设置。
      */
     journey(next) {
-      const j = next ? { phase: Math.min(1, Math.max(0, Number(next.phase) || 0)), weather: weatherOf(next.kind ?? next.weather) } : null;
+      const j = next ? withWind({ phase: Math.min(1, Math.max(0, Number(next.phase) || 0)), weather: weatherOf(next.kind ?? next.weather) }, next.wind) : null;
       const jk = next ? (next.kind ?? null) : null;
-      if (j === journeySky || (j && journeySky && j.phase === journeySky.phase && j.weather === journeySky.weather && jk === journeyKind)) return;
+      if (j === journeySky || (j && journeySky && j.phase === journeySky.phase && j.weather === journeySky.weather && j.wind === journeySky.wind && jk === journeyKind)) return;
       journeySky = j;
       journeyKind = jk;
       checkTime();

@@ -165,7 +165,9 @@ export function mountDebugPanel(root, ctx) {
   const phaseSeg = seg("dbg-lbl-phase", "时间", PHASES, "phase");
   const weatherSeg = seg("dbg-lbl-weather", "天气", WEATHERS, "weather");
   const lightActs = row(light, "");
-  lightActs.append(chip("马上闪一次", { act: "flash" }), chip("照实际", { act: "real" }));
+  // 大风：叠在哪种天气上都行（树影摇得大，「窗外」有风声）；再点一下收起
+  const galeChip = chip("大风", { act: "wind" });
+  lightActs.append(galeChip, chip("马上闪一次", { act: "flash" }), chip("照实际", { act: "real" }));
   const lightNote = el("div", "note");
   lightNote.id = "dbg-light-note";
   light.append(lightNote);
@@ -176,32 +178,38 @@ export function mountDebugPanel(root, ctx) {
     const f = L.forced();
     for (const b of phaseSeg.querySelectorAll("button")) setOn(b, !!f && Number(b.dataset.phase) === f.phase);
     for (const b of weatherSeg.querySelectorAll("button")) setOn(b, !!f && b.dataset.weather === f.weather);
+    setOn(galeChip, !!f?.wind);
     const s = L.sky();
-    const now = s ? `${PHASE_NAME(s.phase)} · ${WEATHER_NAME[s.weather] ?? s.weather}` : "光影关着";
+    const now = s ? `${PHASE_NAME(s.phase)} · ${WEATHER_NAME[s.weather] ?? s.weather}${s.wind ? " · 大风" : ""}` : "光影关着";
     const off = L.mode() !== "gl" ? "光照层没开（光影「关」，或者没有显卡在走老画法），换了也看不出来。" : "";
     lightNote.textContent = `现在：${now}${f ? "（临时指定，不改设置；关掉调试或点「照实际」就回去）" : "（照实际）"}。${off}${extra}`;
   }
   phaseSeg.addEventListener("click", (e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest?.("[data-phase]");
     if (!b) return;
-    L.force({ phase: Number(b.dataset.phase), weather: skyNow().weather });
+    L.force({ phase: Number(b.dataset.phase), weather: skyNow().weather, wind: skyNow().wind });
     renderLight();
   });
   weatherSeg.addEventListener("click", (e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest?.("[data-weather]");
     if (!b) return;
-    L.force({ phase: skyNow().phase, weather: b.dataset.weather });
+    L.force({ phase: skyNow().phase, weather: b.dataset.weather, wind: skyNow().wind });
     renderLight();
   });
   lightActs.addEventListener("click", (e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest?.("[data-act]");
     if (!b) return;
+    if (b.dataset.act === "wind") {
+      const s = skyNow();
+      L.force({ phase: s.phase, weather: s.weather, wind: s.wind ? null : true });
+      return renderLight();
+    }
     if (b.dataset.act === "real") {
       L.force(null);
       return renderLight();
     }
     // 闪电只在雷雨时有：不是雷雨先换成雷雨（时间照现在的）
-    if (skyNow().weather !== "storm") L.force({ phase: skyNow().phase, weather: "storm" });
+    if (skyNow().weather !== "storm") L.force({ phase: skyNow().phase, weather: "storm", wind: skyNow().wind });
     const before = L.overlays().flashes;
     L.flashNow();
     renderLight(L.overlays().flashes > before ? "" : "没闪：要走光照层、动效不是「关」、窗口看得见。");
