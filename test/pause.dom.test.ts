@@ -1,5 +1,5 @@
 // 暂停：主线叫停（全屏、打游戏模式）时那块写清为什么、
-// 「接着下」本地解除（主线再叫停就再停）；S 键、Esc 菜单「暂停」手动停，主线 resume 不解你手动的。
+// 「接着下」本地解除（主线再叫停就再停）；S 键手动停，主线 resume 不解你手动的；Esc 菜单开着棋就停着（不出那一块、声音照响），收起接着下。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟。
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -87,11 +87,11 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     await page.close();
   }, 40_000);
 
-  it("手动暂停：S 停、S 接着下；主线 resume 不解你手动的；Esc 菜单里「暂停」「取消暂停」同一件事", async () => {
+  it("手动暂停：S 停、S 接着下；主线 resume 不解你手动的", async () => {
     const page = await open();
     await page.focus("#board");
     await page.keyboard.press("s");
-    let s = await st(page);
+    const s = await st(page);
     expect(s).toMatchObject({ shown: true, why: "you" });
     expect(s.text).toContain("你按了暂停");
     await page.clock.runFor(8000);
@@ -103,23 +103,50 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     await page.keyboard.press("S");
     expect((await st(page)).shown).toBe(false);
     expect(await herMoved(page)).toBe(1);
-    // Esc 菜单：「暂停」一行（只在下着时有）。先等她落子的动效播完（正在播时 Esc 只用来跳过）
+    await page.close();
+  }, 40_000);
+
+  it("Esc 菜单开着棋就停着：她不落子、不出「暂停了」那一块、声音层不停；菜单里没有「暂停」；「续弈」收起就接着下", async () => {
+    const page = await open();
+    await page.keyboard.press("Escape");
+    expect(await page.isVisible("#menu")).toBe(true);
+    expect(await page.$('#menu [data-go="pause"]')).toBeNull();
+    await page.clock.runFor(8000);
+    const s = await st(page);
+    expect(s).toMatchObject({ moves: 0, shown: false });
+    expect(await page.evaluate(() => (window as never as { __boardGamesSound: { state(): { paused: boolean } } }).__boardGamesSound.state().paused)).toBe(false);
+    // 点进菜单里的页（设置）也停着
+    await page.click('#menu [data-go="settings"]');
+    await page.clock.runFor(4000);
+    expect((await st(page)).moves).toBe(0);
+    // 收起：接着下
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    expect(await page.isVisible("#menu")).toBe(false);
+    expect(await herMoved(page)).toBe(1);
+    // 再开菜单，点「续弈」
     await page.clock.runFor(2000);
     await page.keyboard.press("Escape");
-    expect(await page.isVisible('#menu [data-go="pause"]')).toBe(true);
-    expect(await page.textContent("#menu-pause-name")).toBe("暂停");
-    await page.click('#menu [data-go="pause"]');
-    s = await st(page);
-    expect(s).toMatchObject({ shown: true, why: "you" });
+    await page.click('#menu [data-go="back"]');
     expect(await page.isVisible("#menu")).toBe(false);
-    await page.keyboard.press("Escape");
-    expect(await page.textContent("#menu-pause-name")).toBe("取消暂停");
-    await page.click('#menu [data-go="pause"]');
     expect((await st(page)).shown).toBe(false);
     await page.close();
   }, 40_000);
 
-  it("没在下的时候（新局页）S 不停，菜单里没有「暂停」", async () => {
+  it("你按的暂停：开菜单再收起还停着，出「暂停了」那一块", async () => {
+    const page = await open();
+    await page.focus("#board");
+    await page.keyboard.press("s");
+    await page.keyboard.press("Escape");
+    expect(await page.isVisible("#menu")).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await page.isVisible("#menu")).toBe(false);
+    await page.clock.runFor(4000);
+    expect(await st(page)).toMatchObject({ shown: true, why: "you", moves: 0 });
+    await page.close();
+  }, 40_000);
+
+  it("没在下的时候（新局页）S 不停", async () => {
     const page = await browser.newPage({ viewport: { width: 760, height: 520 } });
     await pauseClock(page, new Date("2026-11-17T12:00:01+08:00"));
     await page.goto(base);
@@ -127,7 +154,6 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     await page.evaluate((p) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), PREFS);
     await page.keyboard.press("s");
     expect((await st(page)).shown).toBe(false);
-    expect(await page.isVisible('#menu [data-go="pause"]')).toBe(false);
     await page.close();
   }, 30_000);
   it("暂停过再接着下以后，换到围棋、象棋开新局：照常开始、她照常落子（不停在「暂停了」）", async () => {

@@ -1407,14 +1407,10 @@ function renderMenu() {
     if (g === "primer") b.hidden = !primerOn();
     if (g === "debug") b.hidden = !Q2.access.debug;
     if (g === "bond") b.hidden = bondHidden();
-    // 正下着才有「暂停」；停着时写「取消暂停」
-    if (g === "pause") b.hidden = !paused && !canPause();
     if (pg && g === pg) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   }
   $("menu-primer-name").textContent = primerName();
-  $("menu-pause-name").textContent = paused ? "取消暂停" : "暂停";
-  $("menu-pause-name").parentElement.querySelector("use").setAttribute("href", paused ? "#mi-play" : "#mi-pause");
   // 这一局下完了（或在复盘、看以前的局）：没有可以接着下的，第一项写「棋桌」（同菜单底下「Esc 回到棋桌」）
   $("menu-back-name").textContent = alt().started && !alt().over && !review && !viewing ? "续弈" : "棋桌";
   // 「新局」后面写下一局开的是什么（以前照抄上沿那一行，玩法换成残局、游历，这里还写「对弈 · 棋逢对手」；复盘时写成「左右键一步步走」）
@@ -1481,10 +1477,6 @@ $("menu").addEventListener("click", (e) => {
   }
   const g = b.dataset.go;
   if (g === "back") return closeMenu();
-  if (g === "pause") {
-    togglePause();
-    return closeMenu();
-  }
   if (g) openPage(g);
 });
 // 上下键在菜单里挪（只挪看得见的按钮）
@@ -3662,6 +3654,7 @@ function renderBoss(s) {
 // ── 重画：render()、棋盘、按钮、键位提示 ───────────────────
 
 function render() {
+  syncMenuPause();
   syncClock();
   syncJourneySky();
   // 菜单开着（含菜单里点进去的页）：「环境」和曲压低、压沉；换了棋种，曲跟着换组
@@ -3735,7 +3728,8 @@ function render() {
   placeGoHint();
   trackMove();
   sendSnap();
-  $("paused").hidden = !paused;
+  // 只是菜单开着停的：菜单盖着棋盘，收起就接着下，不出「暂停了」那一块
+  $("paused").hidden = !paused || pauseWhy() === "menu";
   if (paused) {
     const why = pauseWhy();
     $("paused").dataset.why = why;
@@ -7302,25 +7296,41 @@ function deepStart(m) {
 }
 
 // ── 暂停───────────────────────────────────
-// 两处来的分开记：主线叫停（全屏、打游戏模式，cirra.onPause）和你自己按的（S 键、菜单「暂停」）。
-// 主线 resume 只解主线那一处；「接着下」两处都解（主线再叫停就再停）。
+// 三处来的分开记：主线叫停（全屏、打游戏模式，cirra.onPause）、你自己按的（S 键）、菜单开着（Esc 菜单和点进去的页，
+// 「本局」那张纸、调试页不算）。主线 resume 只解主线那一处；「接着下」解主线和你按的（主线再叫停就再停）；收起菜单解菜单那一处。
+// 菜单那一处只停棋（钟、她想、分析）：声音照响（只是压低压闷，sound.duck）、光照照走、引擎不关；另两处连这些一起停。
 let hostPaused = false;
 let selfPaused = false;
-/** 现在为什么停着："host"（主线）、"you"（你按的）、null（没停）。页面测试也读 #paused 的 data-why。 */
-const pauseWhy = () => (selfPaused ? "you" : hostPaused ? "host" : null);
-function setPaused({ host = hostPaused, self = selfPaused } = {}) {
+let menuPaused = false;
+/** 现在为什么停着："host"（主线）、"you"（你按的）、"menu"（菜单开着）、null（没停）。页面测试也读 #paused 的 data-why。 */
+const pauseWhy = () => (selfPaused ? "you" : hostPaused ? "host" : menuPaused ? "menu" : null);
+/** 改三处里的几处，照新旧停哪些、接哪些；不重画（叫的人自己 render）。 */
+function applyPaused({ host = hostPaused, self = selfPaused, menu = menuPaused } = {}) {
+  const was = paused;
+  const wasFull = hostPaused || selfPaused;
   hostPaused = host;
   selfPaused = self;
-  const now = hostPaused || selfPaused;
-  if (now === paused) return render();
-  paused = now;
-  if (now) pauseAll();
-  else resumeAll();
+  menuPaused = menu;
+  const full = hostPaused || selfPaused;
+  paused = full || menuPaused;
+  if (paused && !was) pauseGame();
+  if (full && !wasFull) pauseRest();
+  if (!full && wasFull) resumeRest();
+  if (!paused && was) resumeGame();
+}
+function setPaused(o) {
+  applyPaused(o);
   render();
 }
-/** S 键、菜单那一行：停着就接着下（两处都解），没停就停（你按的）。没在下的时候不管。 */
+/** 菜单开着（菜单或点进去的页；「本局」那张纸、调试页不算：那两处是看着棋盘用的）就停棋，收起就接着下；render() 开头叫，变了才动。 */
+function syncMenuPause() {
+  const p = pageNow();
+  const want = (menuOpen || (!!p && !PANEL_PAGES.includes(p))) && p !== "debug" && (menuPaused || canPause());
+  if (want !== menuPaused) applyPaused({ menu: want });
+}
+/** S 键：你按的或主线的停着就接着下，没停就停（你按的）。没在下的时候不管。 */
 function togglePause() {
-  if (paused) return setPaused({ host: false, self: false });
+  if (hostPaused || selfPaused) return setPaused({ host: false, self: false });
   if (!canPause()) return;
   setPaused({ self: true });
 }
@@ -7333,15 +7343,10 @@ $("paused-go").addEventListener("click", () => {
   setPaused({ host: false, self: false });
   board.focus();
 });
-function pauseAll() {
-  // 正在播的效果跳到最后（web/feel.js）；声音全停、暂停期间不出声（web/sound.js）
+/** 停棋：效果跳到最后、钟停、她别想、分析停（三处都要）。 */
+function pauseGame() {
+  // 正在播的效果跳到最后（web/feel.js）
   feel.finish();
-  sound.pause(true);
-  // 光影：不闪电
-  lighting.pause(true);
-  // 全屏、打游戏：Pikafish、Rapfi 马上关（回来用到时再起）
-  engine.pause();
-  rapfi.pause();
   go.pause();
   xq.pause();
   gzj.pause();
@@ -7356,10 +7361,19 @@ function pauseAll() {
     review.busy = null;
   }
 }
-function resumeAll() {
+/** 主线叫停、你按的才停的：声音全停、暂停期间不出声（web/sound.js）；光影不闪电；全屏、打游戏时 Pikafish、Rapfi 马上关（回来用到时再起）。 */
+function pauseRest() {
+  sound.pause(true);
+  lighting.pause(true);
+  engine.pause();
+  rapfi.pause();
+}
+function resumeRest() {
   sound.pause(false);
   // 光照层：停着的时候可能跨过了 7 点、18 点
   lighting.pause(false);
+}
+function resumeGame() {
   if (!review && !viewing) alt().resume();
   reviewTick();
 }

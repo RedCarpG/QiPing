@@ -25,7 +25,7 @@ import { VOLUME_DEFAULT, cleanVolume, gainOf } from "./volume.js";
 /** @typedef {ReturnType<typeof createSound>} Sound */
 
 /** 打开菜单时「底」压多少、低通到多少、多快压下去、多快回来。 */
-export const DUCK = Object.freeze({ db: -8, hz: 1200, open: 20000, time: 0.4, back: 0.6 });
+export const DUCK = Object.freeze({ db: -12, hz: 500, open: 20000, time: 0.4, back: 0.6 });
 
 /** @type {Sound | null} */
 let current = null;

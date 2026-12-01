@@ -210,7 +210,7 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await page.keyboard.press("Escape");
     expect(await page.isVisible("#menu")).toBe(true);
     // 菜单里拿掉了「收起小窗」（它其实是关窗，和右上 × 一样；最小化写进给主线的提案）
-    expect(await page.evaluate(() => [...document.querySelectorAll("#menu [data-go]")].filter((b: any) => !b.hidden).map((b: any) => b.dataset.go))).toEqual(["back", "pause", "new", "old", "bond", "ai", "settings"]); // 多了「暂停」（正下着时）、多了「对手」 // 「和她说话」并进了右边那张「这一局」；下着时没有「复盘本局」
+    expect(await page.evaluate(() => [...document.querySelectorAll("#menu [data-go]")].filter((b: any) => !b.hidden).map((b: any) => b.dataset.go))).toEqual(["back", "new", "old", "bond", "ai", "settings"]); // 多了「对手」；没有「暂停」（菜单开着棋就停着） // 「和她说话」并进了右边那张「这一局」；下着时没有「复盘本局」
     expect(await page.evaluate(() => document.activeElement?.dataset.go)).toBe("back");
     // 点「棋缘」：整屏那一页，菜单收起来，左上「‹ 菜单 棋缘」
     await page.click('#menu [data-go="bond"]');
@@ -239,7 +239,7 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await puzzle(page);
     // 菜单里那一项跟着叫「残局」
     await page.evaluate(() => document.getElementById("menubtn").click());
-    expect(await page.evaluate(() => [...document.querySelectorAll("#menu [data-go]")].filter((b: any) => !b.hidden).map((b: any) => b.querySelector("span").textContent))).toEqual(["续弈", "暂停", "新局", "残局", "棋录", "棋缘", "对手", "设置"]); // 多了「暂停」、多了「对手」 // 拿掉了「收起小窗」（是关窗，和 × 一样）、「和她说话」（并进了右边那张「本局」）；用词改了：接着下 → 续弈、复盘这一局 → 复盘本局；没下完时没有「复盘本局」
+    expect(await page.evaluate(() => [...document.querySelectorAll("#menu [data-go]")].filter((b: any) => !b.hidden).map((b: any) => b.querySelector("span").textContent))).toEqual(["续弈", "新局", "残局", "棋录", "棋缘", "对手", "设置"]); // 多了「对手」；没有「暂停」（菜单开着棋就停着） // 拿掉了「收起小窗」（是关窗，和 × 一样）、「和她说话」（并进了右边那张「本局」）；用词改了：接着下 → 续弈、复盘这一局 → 复盘本局；没下完时没有「复盘本局」
     await page.click('#menu [data-go="primer"]');
     expect(await page.evaluate(() => document.querySelector("#side > .page:not([hidden])")?.id.slice(2))).toBe("primer");
     await page.close();

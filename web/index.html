@@ -46,9 +46,6 @@
       <symbol id="mi-settings" viewBox="0 0 24 24"><path d="M10.6 2.8h2.8l.5 2.6 1.7.7 2.2-1.5 2 2-1.5 2.2.7 1.7 2.6.5v2.8l-2.6.5-.7 1.7 1.5 2.2-2 2-2.2-1.5-1.7.7-.5 2.6h-2.8l-.5-2.6-1.7-.7-2.2 1.5-2-2 1.5-2.2-.7-1.7-2.6-.5v-2.8l2.6-.5.7-1.7-1.5-2.2 2-2 2.2 1.5 1.7-.7z" /><circle cx="12" cy="12" r="3.3" /><circle cx="12" cy="12" r="1.2" fill="var(--vermilion)" stroke="none" /></symbol>
       <!-- 调试：一把扳手，柄尾一点朱 -->
       <symbol id="mi-debug" viewBox="0 0 24 24"><path d="M14.6 3.4a5 5 0 0 0-4.9 6.6l-6 6a2.1 2.1 0 0 0 3 3l6-6a5 5 0 0 0 6.6-4.9l-3 3-2.8-.6-.6-2.8z" /><circle cx="5.2" cy="18.8" r="1" fill="var(--vermilion)" stroke="none" /></symbol>
-      <!-- 暂停（Esc 菜单「暂停 / 取消暂停」那一行）：平时是两道竖杠；暂停着换成往右的三角（main.js 换 href） -->
-      <symbol id="mi-pause" viewBox="0 0 24 24"><path d="M9 5.5v13M15 5.5v13" stroke-width="2.6" /></symbol>
-      <symbol id="mi-play" viewBox="0 0 24 24"><path d="M8.2 5.4c4 2 7.5 4.2 10.4 6.6-2.9 2.4-6.4 4.6-10.4 6.6-.3-4.4-.3-8.8 0-13.2z" fill="currentColor" /></symbol>
       <!-- 右上的窗口按钮（关掉一直有；收起、放大要主线 1.41 有 cirra.minimize / maximize 才出）：三个同一套——同一个方框（6–18）里、同样粗的墨线。
            收起是一笔横；放大是一只方框；放大着时是两只错开的方框（还原）；关掉是两笔交叉 -->
       <symbol id="wi-min" viewBox="0 0 24 24"><path d="M6 12.2c4-.3 8-.3 12 0" /></symbol>
@@ -730,7 +727,6 @@
         <div class="menu-rule" aria-hidden="true"></div>
         <ul class="menu-items">
           <li><button type="button" data-go="back"><svg class="mi" aria-hidden="true"><use href="#mi-back" /></svg><span id="menu-back-name">续弈</span><small>Esc</small></button></li>
-          <li><button type="button" data-go="pause" hidden><svg class="mi" aria-hidden="true"><use href="#mi-pause" /></svg><span id="menu-pause-name">暂停</span><small>S</small></button></li>
           <li><button type="button" data-go="new"><svg class="mi" aria-hidden="true"><use href="#mi-new" /></svg><span>新局</span><small id="menu-new-sub"></small></button></li>
           <li><button type="button" data-go="review"><svg class="mi" aria-hidden="true"><use href="#mi-review" /></svg><span>复盘本局</span><small></small></button></li>
           <li><button type="button" data-go="primer" hidden><svg class="mi" aria-hidden="true"><use href="#mi-primer" /></svg><span id="menu-primer-name">启蒙</span><small></small></button></li>

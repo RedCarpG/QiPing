@@ -66,11 +66,11 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     // 「和她说话」那一页并进了右边那张「这一局」，菜单里没有了
     // 用词：接着下 → 续弈、复盘这一局 → 复盘本局
     // 下着时菜单里没有「复盘本局」（以前下着时点进去看这一局的势）
-    // 正下着时多一行「暂停」（S）；「对手」一页（AI 的设置，docs/standalone.md §14）
-    expect(items).toEqual(["续弈", "暂停", "新局", "棋录", "棋缘", "对手", "设置"]);
+    // 「对手」一页（AI 的设置，docs/standalone.md §14）；没有「暂停」：菜单开着棋就停着，「续弈」收起菜单接着下
+    expect(items).toEqual(["续弈", "新局", "棋录", "棋缘", "对手", "设置"]);
     expect(await page.evaluate(() => document.activeElement.dataset.go)).toBe("back");
     await page.keyboard.press("ArrowDown");
-    expect(await page.evaluate(() => document.activeElement.dataset.go)).toBe("pause");
+    expect(await page.evaluate(() => document.activeElement.dataset.go)).toBe("new");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     // 再往上是最上面那两排（玩法、换棋），上下键在整个菜单里挪
