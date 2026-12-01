@@ -355,8 +355,11 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
       if (motion === "normal") {
         expect(plays.some((p) => p.lead), motion).toBe(true);
         expect(await flyInk(page), motion).toBeGreaterThan(0);
+        // 归位播着时不算开局分析（一片片在主线程上跑，会抢动画的帧），播完才算
+        expect(await page.evaluate(() => window.__boardGames().xiangqi?.analyzed), motion).toBe(false);
       } else expect(plays.length, motion).toBe(0);
       await page.clock.runFor(1500);
+      expect(await page.evaluate(() => window.__boardGames().xiangqi?.analyzed), `${motion}：播完算好了`).toBe(true);
       await page.evaluate(() => window.__boardGamesHush());
       expect(await flyInk(page), motion).toBe(0);
       await page.close();

@@ -383,9 +383,22 @@ export function createXiangqi(ctx) {
     };
   }
 
+  /** 等效果层上那一下（归位、关键一手）播完再算（fxWait 的计时器）。 */
+  let fxT = 0;
+  /** 效果层上 lead 的那一下（「再来一局」的归位、将死……）还在播：回 true，播完再叫 fn。
+   *  分析、她的搜索都是一片片在主线程上跑的，和动画一起跑会抢掉动画的帧。 */
+  function fxWait(fn) {
+    const w = feelNow()?.remaining("lead") ?? 0;
+    if (w <= 0) return false;
+    clearTimeout(fxT);
+    fxT = setTimeout(fn, w + 30);
+    return true;
+  }
+
   function schedule() {
     // 揭棋不做分析（自带的分析会看到暗子的真身份）
     if (jq || analyzing || paused || !started || ctx.busy()) return;
+    if (fxWait(schedule)) return;
     // 她在想时不算（不抢她的时间），除非她在等这个局面的分析（「跟着你」）
     if (thinking && !waiters.length) return;
     let k = -1;
@@ -601,8 +614,9 @@ export function createXiangqi(ctx) {
 
   function herMove() {
     if (!started || over || game.over || paused || ctx.busy()) return;
-    const t0 = performance.now();
     const g = gen;
+    if (fxWait(() => g === gen && herMove())) return;
+    const t0 = performance.now();
     //Cirra 替你开的那一盘（聊天里叫的、邀约……，firstWait > 0）
     // 她先：等你在小窗里点一下或按个键（main.js 的 waitSeat），再停 firstWait 落第一手；开局的墨雾在播时也等它散完
     if (ctx.waitSeat?.(firstWait > 0, () => g === gen && herMove())) return;
@@ -1593,7 +1607,18 @@ export function createXiangqi(ctx) {
     refreshColors: () => view.refreshColors(),
     /** 再来一局：现在盘上的局面；新局摆好以后从它归位（盘上的滑回去、吃掉的从棋盒里出来）。 */
     boardCells: () => view.cells(),
-    home: (before) => view.home(before, youColor()),
+    home(before) {
+      if (!view.home(before, youColor())) return false;
+      // 新局一开就排上的开局分析、她的第一手已经起头了：先停下，归位播完再算（一片片在主线程上跑，会抢动画的帧）
+      const was = !!thinking;
+      stopAnalysis();
+      schedule();
+      if (was) {
+        stopThinking();
+        herMove();
+      }
+      return true;
+    },
     drawRecord,
     drawReview,
     reviewSource,

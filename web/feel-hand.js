@@ -219,11 +219,11 @@ export function homePieces(A, { before, after, colorOf, isKing, youColor = 0 }) 
   if (!list.length) return false;
   const all = list.map((q) => q.to);
   A.lift(all, true);
-  const down = new Set();
-  const land = (i) => {
-    if (down.has(i)) return;
-    down.add(i);
-    A.lift([i], false);
+  let back = false;
+  const land = () => {
+    if (back) return;
+    back = true;
+    A.lift(all, false);
   };
   const T = (q) => A.point(q.to);
   if (m !== "normal") {
@@ -239,7 +239,7 @@ export function homePieces(A, { before, after, colorOf, isKing, youColor = 0 }) 
           A.draw(fl.g, fl.x0 + P.x, fl.y0 + P.y, q.p, { h: 0, alpha: a, cell: q.to });
         }
       },
-      done: () => all.forEach(land),
+      done: land,
     });
     return true;
   }
@@ -272,8 +272,7 @@ export function homePieces(A, { before, after, colorOf, isKing, youColor = 0 }) 
           const b = boxOf(q.p);
           if (!b) {
             // 没有盒（窄窗口放不下）：原地淡入
-            if (u > 0) A.draw(fl.g, x1, y1, q.p, { h: 0, alpha: clamp(u), cell: q.to });
-            if (u >= 1) land(q.to);
+            if (u > 0) A.draw(fl.g, x1, y1, q.p, { h: 0, alpha: clamp(u), cell: q.to, at: [P.x, P.y] });
             continue;
           }
           x0 = b.x;
@@ -281,21 +280,22 @@ export function homePieces(A, { before, after, colorOf, isKing, youColor = 0 }) 
         }
         if (u <= 0) {
           // 还没起：盘上的照原样画在原处；盒里的还在盒里
-          if (q.from !== null) A.draw(fl.g, x0, y0, q.p, { h: 0, cell: q.from });
+          if (q.from !== null) A.draw(fl.g, x0, y0, q.p, { h: 0, cell: q.from, at: [P.x, P.y] });
           continue;
         }
         if (u >= 1) {
-          land(q.to);
+          // 落定了也先画在飞行层上，播完一次放回棋盘（一颗一放，每放一颗整盘连光照层重画一次）
+          A.draw(fl.g, x1, y1, q.p, { h: 0, cell: q.to, at: [P.x, P.y] });
           continue;
         }
         const e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2;
         // 拿起来贴着盘面滑过去：低低抬一点，从盒里出来的抬高一点、先淡入
         const lift = q.from === null ? 1.2 : 0.5;
         const h = lift * Math.sin(Math.PI * u);
-        A.draw(fl.g, x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, q.p, { h, alpha: q.from === null && u < 0.25 ? u / 0.25 : 1, cell: q.to });
+        A.draw(fl.g, x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, q.p, { h, alpha: q.from === null && u < 0.25 ? u / 0.25 : 1, cell: q.to, at: [P.x, P.y] });
       }
     },
-    done: () => all.forEach(land),
+    done: land,
   });
   return true;
 }
