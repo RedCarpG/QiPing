@@ -226,7 +226,9 @@ export function createGoPrimer(ctx) {
     const q = p();
     const h1 = hintOf(q, 1).text;
     if (level <= 1) {
-      sayIt(why ? `${why}${h1 ? `${/[。？！]$/.test(why) ? "" : "。"}${h1}` : ""}` : h1, "hint");
+      // 数子的题：第一级提示起棋盘上标出数
+      const h = isCountChoice(q) ? `${h1}我把数标在棋盘上了。` : h1;
+      sayIt(why ? `${why}${h ? `${/[。？！]$/.test(why) ? "" : "。"}${h}` : ""}` : h, "hint");
     } else if (level === 2) {
       const h2 = hintOf(q, 2);
       marks = h2.mark ?? [];
@@ -721,7 +723,8 @@ export function createGoPrimer(ctx) {
       setBtn(a3, "回课表");
       return;
     }
-    setBtn(a1, "提示", { disabled: solved || !!demo });
+    // 「提示」挪进题签（题目下面）；盘边这一格空着
+    setBtn(a1, "", { on: false });
     setBtn(a2, solved ? (run.last ? "学完这一课" : "下一题") : "跳过", { primary: solved });
     setBtn(a3, "回课表");
   }
@@ -779,9 +782,11 @@ export function createGoPrimer(ctx) {
     const q = p();
     const f = demo ? demo.frames[demo.k] : null;
     const st = demo ? null : stage;
-    // 数子的题：棋盘上一直标着数（死子拿掉），你看着比、算贴目，不用一个个点着数
-    const counted = !f && q && isCountChoice(q) ? countLabels(q) : null;
-    const cells = f ? f.cells : counted ? counted.cells : st ? st.cells : puzzle ? puzzle.cells : q && q.kind !== "game" ? gameOf(q).cells : new Int8Array(N * N);
+    // 数子的题：死子一直标着（淡、打 ×）；要了提示（或答错一回）以后棋盘上才标出数，先让你自己数
+    const countQ = !f && q && isCountChoice(q);
+    const deadCells = countQ ? (q.dead ?? []).map(cellOf) : [];
+    const counted = countQ && run && run.record.level >= 1 ? countLabels(q) : null;
+    const cells = f ? f.cells : st ? st.cells : puzzle ? puzzle.cells : q && q.kind !== "game" ? gameOf(q).cells : new Int8Array(N * N);
     const live = inPuzzle() && !demo && !st;
     const lastMv = puzzle && !demo ? puzzle.game.moves.at(-1) : null;
     const last = st ? st.last : (lastMv?.cell ?? -1);
@@ -803,6 +808,7 @@ export function createGoPrimer(ctx) {
       picked: puzzle && !demo ? [...puzzle.picked] : [],
       labels: f?.labels ?? counted?.numbers ?? [],
       own: counted?.tint ?? null,
+      dead: deadCells,
       links: f?.links ?? [],
       // 数子的演示：已经数到的地（小方块）
       owner: f?.owner ?? null,
@@ -934,6 +940,13 @@ export function createGoPrimer(ctx) {
           g.append(b);
         });
         box.append(g);
+      }
+      // 「提示」在题目下面（以前在盘边那一排）：做着题、没在摆的时候才有；H 键照旧
+      if (mode === "lesson" && inPuzzle() && !demo) {
+        const row = el("div", "pr-acts pr-hint");
+        const level = run.record.level;
+        row.append(button(level >= 3 ? "再摆一遍" : "提示", "chip", () => (hint(), ctx.render()), "要一点提示（H）：先说方向，再标出来，最后摆一遍"));
+        box.append(row);
       }
       const her = sayText();
       if (her) box.append(sayNode(her));

@@ -496,7 +496,8 @@ export function createGomokuPuzzle(ctx) {
       setBtn(a3, "", { on: false });
       return;
     }
-    setBtn(a1, "提示", { disabled: !!demo });
+    // 「提示」挪进题签（题目下面）；盘边这一格空着
+    setBtn(a1, "", { on: false });
     setBtn(a2, "跳过这道", {}); // 没做完就换（以前叫「换一道」，和做完的「下一道」分不开）
     setBtn(a3, "", { on: false });
   }
@@ -596,6 +597,16 @@ export function createGomokuPuzzle(ctx) {
       box.append(el("div", "lbl", "这一题"));
       box.append(el("p", "pr-ask", `你执${colorName()}，${p.n} 手内连五。`));
       box.append(el("p", "pr-rule", p.kind === "vcf" ? "每一手都要冲四。她每一步都挑最难缠的挡法。" : "每一手都要逼她：冲四或者做活三。她每一步都挑最难缠的挡法。"));
+      // 「提示」在题目下面（以前在盘边那一排）；H 键照旧
+      if (state === "ready" && !demo) {
+        const row = el("div", "pr-acts pr-hint");
+        const btn = el("button", "chip", "提示");
+        btn.type = "button";
+        btn.title = "要一点提示（H）";
+        btn.addEventListener("click", () => (hint(), ctx.render()));
+        row.append(btn);
+        box.append(row);
+      }
       const her = sayText();
       if (her) {
         const n = el("p", `pr-say ${her.tone ?? ""}`, her.text);

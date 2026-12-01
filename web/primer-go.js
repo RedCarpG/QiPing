@@ -618,7 +618,7 @@ export function countFrames(p) {
 export const isCountChoice = (p) => p.kind === "choice" && (p.rule === "winner" || p.rule === "area" || p.rule === "result");
 
 /**
- * 数子的题棋盘上标的数：死子拿掉，黑的子和地标 1、2、3……（一行一行往下），白的也从 1 标起；单官不标。
+ * 数子的题棋盘上标的数：死子算对方的（标对方的数），黑的子和地标 1、2、3……（一行一行往下），白的也从 1 标起；单官不标。
  * 回 { cells, numbers, tint }：cells 拿掉死子以后的局面；tint 每个点归谁（1 黑、-1 白，棋盘画淡淡一层底色）。
  */
 export function countLabels(p) {

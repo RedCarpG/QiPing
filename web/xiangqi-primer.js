@@ -690,7 +690,8 @@ export function createXqPrimer(ctx) {
       setBtn(a3, "回课表");
       return;
     }
-    setBtn(a1, "提示", { disabled: solved || !!demo });
+    // 「提示」挪进题签（题目下面）；盘边这一格空着
+    setBtn(a1, "", { on: false });
     setBtn(a2, solved ? (run.last ? "学完这一课" : "下一题") : "跳过", { primary: solved });
     setBtn(a3, "回课表");
   }
@@ -885,6 +886,13 @@ export function createXqPrimer(ctx) {
           g.append(b);
         });
         box.append(g);
+      }
+      // 「提示」在题目下面（以前在盘边那一排）：做着题、没在摆的时候才有；H 键照旧
+      if (mode === "lesson" && inPuzzle() && !demo) {
+        const row = el("div", "pr-acts pr-hint");
+        const level = run.record.level;
+        row.append(button(level >= 3 ? "再摆一遍" : "提示", "chip", () => (hint(), ctx.render()), "要一点提示（H）：先说方向，再标出来，最后摆一遍"));
+        box.append(row);
       }
       const her = sayText();
       if (her) box.append(sayNode(her));
