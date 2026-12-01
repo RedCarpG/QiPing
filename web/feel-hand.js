@@ -97,6 +97,77 @@ export function sweepStones(A, { cells }) {
   });
   return true;
 }
+/**
+ * 摆子：一盘（下一道题、再来一局）开出来时盘上本来就有的子，一颗颗从那一色的罐里拈过来摆上（离罐近的先摆）。
+ * 刚收过子（sweepStones 还在播）就等它收完再摆。摆上之前那几格先不画（A.lift），落定一颗放一颗。
+ * 「少」：原地淡入；「关」、没有罐、没有飞行层：不播。cells：摆好以后的局面。回 true 表示播了。
+ */
+export function layStones(A, { cells }) {
+  const feel = current;
+  const m = motion();
+  if (!feel || m === "off" || !bowls) return false;
+  const byColor = (v) => [bowls.you, bowls.her].find((b) => b?.color === v) ?? null;
+  const list = [];
+  for (let i = 0; i < cells.length; i++) if (cells[i] === 1 || cells[i] === 2) list.push({ i, v: cells[i], P: A.point(i) });
+  if (!list.length) return false;
+  const wait = feel.remaining();
+  const all = list.map((s) => s.i);
+  A.lift(all, true);
+  const down = new Set();
+  const land = (i) => {
+    if (down.has(i)) return;
+    down.add(i);
+    A.lift([i], false);
+  };
+  if (m !== "normal") {
+    feel.play({
+      dur: wait + SWEEP.less,
+      frame(c, t) {
+        const a = clamp((t - wait) / SWEEP.less);
+        const fl = c.fly;
+        if (!fl || a <= 0) return;
+        for (const s of list) A.draw(fl.g, fl.x0 + s.P.x, fl.y0 + s.P.y, s.v, { h: 0, alpha: a, at: [s.P.x, s.P.y] });
+      },
+      done: () => all.forEach(land),
+    });
+    return true;
+  }
+  let base = null;
+  const gap = Math.min(SWEEP.gap * 2, SWEEP.spread / Math.max(1, list.length - 1));
+  feel.play({
+    dur: wait + SWEEP.spread + SWEEP.fly + 20,
+    frame(c, t) {
+      const fl = c.fly;
+      if (!fl) return;
+      if (!base) {
+        base = { x0: fl.x0, y0: fl.y0 };
+        for (const s of list) {
+          s.from = byColor(s.v);
+          s.d = s.from ? Math.hypot(fl.x0 + s.P.x - s.from.x, fl.y0 + s.P.y - s.from.y) : 0;
+        }
+        list.sort((a, b) => a.d - b.d);
+        list.forEach((s, k) => (s.at = wait + k * gap));
+      }
+      for (const s of list) {
+        const u = (t - s.at) / SWEEP.fly;
+        if (u <= 0) continue;
+        if (u >= 1 || !s.from) {
+          land(s.i);
+          continue;
+        }
+        const x1 = base.x0 + s.P.x;
+        const y1 = base.y0 + s.P.y;
+        const e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2;
+        const [x, y] = reachArc(s.from.x, s.from.y - s.from.r * 0.2, x1, y1, e);
+        // 从罐口拈起来（先淡入、小一点），升到 1.6 再落到盘面
+        const h = u < 0.6 ? 1.6 * (u / 0.6) : 1.6 * (1 - (u - 0.6) / 0.4);
+        A.draw(fl.g, x, y, s.v, { h, scale: 0.82 + 0.18 * e, alpha: u < 0.2 ? u / 0.2 : 1, at: [s.P.x, s.P.y] });
+      }
+    },
+    done: () => all.forEach(land),
+  });
+  return true;
+}
 /** 收子：一颗飞多久、一颗接一颗隔多久（最多）、最晚那颗什么时候起飞、「少」时淡掉多久（毫秒）。 */
 export const SWEEP = { fly: 300, gap: 18, spread: 380, less: 200 };
 

@@ -6,13 +6,13 @@ import { cellOf } from "../web/solvers/gomoku.js";
 
 const key = (k: string) => ({ key: k, preventDefault() {}, ctrlKey: false, metaKey: false, altKey: false });
 
-async function ready(opts: { reduced?: boolean } = {}) {
+async function ready(opts: { reduced?: boolean; view?: Record<string, unknown> } = {}) {
   const draws: any[] = [];
   const motion = { reduced: opts.reduced ?? true };
   const ctx = {
     canvas: { hidden: false },
     listBox: { hidden: true },
-    view: { draw: (s: any) => draws.push(s), resize() {}, cellAt: (x: number, y: number) => [x, y] },
+    view: { draw: (s: any) => draws.push(s), resize() {}, cellAt: (x: number, y: number) => [x, y], ...opts.view },
     send() {},
     render() {},
     reduced: () => motion.reduced,
@@ -117,5 +117,32 @@ describe("残局：你那颗先落下，她的隔一会儿再落", () => {
     vi.advanceTimersByTime(1000);
     g.drawBoard();
     expect(draws.at(-1).strike).toBe(corner);
+  });
+});
+
+describe("残局：换一道时先收子、再摆子", () => {
+  it("下一道：上一道的子交给棋盘收（sweep，盘已经空了），下一道画上以后交给棋盘摆（lay）一次；第一次进来不摆", async () => {
+    const calls: { what: string; cells: number[] }[] = [];
+    const view = {
+      sweep: (c: ArrayLike<number>) => calls.push({ what: "sweep", cells: Array.from(c) }),
+      lay: (c: ArrayLike<number>) => calls.push({ what: "lay", cells: Array.from(c) }),
+    };
+    const { g, draws } = await ready({ view });
+    g.drawBoard();
+    expect(calls).toEqual([]);
+    const before = Array.from(draws.at(-1).cells as ArrayLike<number>);
+    // 跳过这道（没做完就换，和「下一道」同一条路）
+    g.act(2);
+    expect(calls.map((c) => c.what)).toEqual(["sweep"]);
+    expect(calls[0].cells).toEqual(before);
+    g.drawBoard();
+    expect(Array.from(draws.at(-1).cells as ArrayLike<number>).every((c) => c === 0)).toBe(true);
+    // 插件给了下一道：画上以后摆一次，再画不再摆
+    const nextP = BANK.find((p) => p.id !== BANK[0].id)!;
+    g.setData({ puzzle: nextP, level: nextP.level, done: 0, own: 0, total: BANK.length });
+    g.drawBoard();
+    g.drawBoard();
+    expect(calls.map((c) => c.what)).toEqual(["sweep", "lay"]);
+    expect(calls[1].cells).toEqual(Array.from(draws.at(-1).cells as ArrayLike<number>));
   });
 });

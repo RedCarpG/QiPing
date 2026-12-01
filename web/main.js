@@ -207,7 +207,7 @@ let inputAt = -1;
 let seatQueue = [];
 const seated = () => inputAt > seatFrom;
 /**
- * 开局的墨雾（web/feel-open.js）：每开一局（对弈、指点）整窗墨雾散开、中间浮出「请」。墨雾在播（动效「正常」）时她的第一手也等它散完；
+ * 开局的墨雾（web/feel-open.js）：每开一局（对弈、指点）整窗墨雾散开、中间浮出「请」（「再来一局」收了子的不播：relayed）。墨雾在播（动效「正常」）时她的第一手也等它散完；
  * 「少」那一版短，不等。点一下、按个键就收掉。
  */
 const opening = createOpening({
@@ -628,7 +628,10 @@ const playOf = (k) => (k === "go" ? go : k === "xiangqi" ? xq : gm);
  * 摆局面（截图、页面测试的 __boardGamesSetup）不播。
  */
 let riteQuiet = 0;
+/** 这一次开局收了子（再来一局）：不播「请」，收子、摆子就是开场。 */
+let relayed = false;
 function startGame(by = "page") {
+  relayed = false;
   const want = !riteQuiet && by !== "break";
   ritePending = want && motion() === "normal";
   let r;
@@ -637,7 +640,7 @@ function startGame(by = "page") {
   } finally {
     ritePending = false;
   }
-  if (want && !primerOn() && !asking() && !viewing && !review && !branch && alt().started && !alt().over && !$("board").hidden) opening.play(() => flushSeat());
+  if (want && !relayed && !primerOn() && !asking() && !viewing && !review && !branch && alt().started && !alt().over && !$("board").hidden) opening.play(() => flushSeat());
   else opening.finish();
   flushSeat();
   return r;
@@ -662,7 +665,15 @@ function startGame_(by = "page") {
     const a = kind === "xiangqi" ? null : playOf(kind);
     const sw = a?.started && a.over ? { cells: a.boardCells, sweep: a.sweep } : null;
     const old = sw?.cells?.() ?? [];
-    if (old.some((v) => v)) queueMicrotask(() => sw.sweep(old));
+    if (old.some((v) => v)) {
+      relayed = true;
+      queueMicrotask(() => {
+        sw.sweep(old);
+        // 新局盘上本来就有的子（围棋让子）：收完再一颗颗摆上来
+        const now = a.boardCells?.() ?? [];
+        if (now.some((v) => v === 1 || v === 2)) a.lay?.(now);
+      });
+    }
   }
   // 老玩家在新局笺上看过「棋逢对手」那一点了（以前是离开设置页时记）
   if (offerShown && !prefs.adaptSeen) {

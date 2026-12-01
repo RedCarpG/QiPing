@@ -1425,6 +1425,8 @@ export function createGo(ctx) {
     /** 下完收子：现在盘上的子、让它们飞回各自的罐里。 */
     boardCells: () => view.cells(),
     sweep: (cells) => view.sweep(cells),
+    /** 再来一局：新局盘上本来就有的子（让子）从罐里一颗颗摆上来（等收子播完）。 */
+    lay: (cells) => view.lay(cells),
     /** 换到别的棋：棋盘上的动画停下（画布共用）。 */
     halt: () => view.stop(),
     refreshColors: () => view.refreshColors(),

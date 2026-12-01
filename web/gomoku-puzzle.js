@@ -62,6 +62,8 @@ export function createGomokuPuzzle(ctx) {
   let stopOops = null;
   /** 你这一手落下了、她那一手还没摆上：{ cell, text, stop }；这时盘上不画她那颗，也不让你下。 */
   let pend = null;
+  /** 换了一道（下一道、跳过）：上一道的子收回罐里，这一道摆上来的时候一颗颗摆（drawBoard 里画上以后再交给棋盘）。 */
+  let layNext = false;
 
   const sayIt = (text, tone = "plain") => (say = text ? { text, tone, at: Date.now() } : null);
 
@@ -75,6 +77,7 @@ export function createGomokuPuzzle(ctx) {
   /** 进「残局」：要一道（插件按难度挑）。brk：休息提醒开的（只出简单的）。 */
   function start(by) {
     brk = by === "break" || by === true;
+    layNext = false;
     dropReply();
     stopDemo();
     oops = null;
@@ -322,12 +325,21 @@ export function createGomokuPuzzle(ctx) {
     stopCheck?.();
     if (p) ctx.send({ type: "puzzle-done", id: p.id, moves: [], errors: rec?.errors ?? 0, level: 3, skipped: true });
     lastId = p?.id ?? null;
-    start(brk);
+    relay();
   }
 
   function next() {
     stopDemo();
+    relay();
+  }
+
+  /** 换一道：盘上的子先收回罐里（盘这时已经空了），下一道的子到了再摆上来。 */
+  function relay() {
+    const old = run ? Array.from(run.cells) : p ? Array.from(safeCells()) : [];
+    oops = null;
     start(brk);
+    layNext = true;
+    if (old.some((v) => v === 1 || v === 2)) ctx.view.sweep?.(old);
   }
 
   // ── 演示 ─────────────────────────────
@@ -544,6 +556,11 @@ export function createGomokuPuzzle(ctx) {
       threats: !f && ring !== null && !cells[ring] ? [ring] : [],
       cursor: inPuzzle() && cursor !== null ? [cursor % SIZE, Math.floor(cursor / SIZE)] : null,
     });
+    // 换了一道、这一道的子刚画上：交给棋盘一颗颗摆（摆好之前那几格不画）
+    if (layNext && p && !f && stonesOf(cells)) {
+      layNext = false;
+      view.lay?.(cells);
+    }
   }
 
   function stonesOf(cells) {

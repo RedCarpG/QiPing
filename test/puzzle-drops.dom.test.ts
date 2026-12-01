@@ -66,10 +66,10 @@ describe.skipIf(!pw)("残局：你那颗先落下，她的等你落定再落（�
   const record = (page: Page) =>
     page.evaluate(() => {
       const f = window.__boardGamesFeel;
-      const plays: { t: number; dur: number }[] = (window.__plays = []);
+      const plays: { t: number; dur: number; lead: boolean }[] = (window.__plays = []);
       const play = f.play.bind(f);
       f.play = (e: any) => {
-        if (!e.tail) plays.push({ t: performance.now(), dur: e.dur });
+        if (!e.tail) plays.push({ t: performance.now(), dur: e.dur, lead: !!e.lead });
         return play(e);
       };
     });
@@ -104,7 +104,7 @@ describe.skipIf(!pw)("残局：你那颗先落下，她的等你落定再落（�
     await page.close();
   }
 
-  it("五子棋残局（玩法「残局」）", { timeout: 120_000 }, async () => {
+  it("五子棋残局（玩法「残局」）；做完了连五那一手是「敲」", { timeout: 120_000 }, async () => {
     const errs: string[] = [];
     const page = await openPage("gomoku", errs);
     await page.evaluate(() => window.__boardGamesPrimer.puzzle("page"));
@@ -116,6 +116,15 @@ describe.skipIf(!pw)("残局：你那颗先落下，她的等你落定再落（�
     await page.evaluate((x) => window.__boardGamesPrimer.test().tap(x), GM.first);
     await expectStaged(page);
     expect((await snap(page)).played.length).toBe(2);
+    // 照主线下完：连成五的那一手是「关键一手 +「敲」」（效果层上 lead 的那一下），同对弈
+    const line = GM.line.split(" ");
+    for (let k = 2; k < line.length; k += 2) {
+      await page.evaluate((x) => window.__boardGamesPrimer.test().tap(x), line[k]);
+      await page.clock.runFor(4000);
+    }
+    expect((await snap(page)).state).toBe("done");
+    const plays: { lead: boolean }[] = await page.evaluate(() => window.__plays);
+    expect(plays.some((p) => p.lead), "连成五那一下敲").toBe(true);
     expect(errs).toEqual([]);
     await page.close();
   });

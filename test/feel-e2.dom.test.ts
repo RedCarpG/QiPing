@@ -305,7 +305,7 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
     await page.close();
   });
 
-  it("下完收子：下完了点「再来一局」，盘上的子一颗颗飞回罐里（飞行层上有子），不到一秒收完；「关」不播", { timeout: 40_000 }, async () => {
+  it("下完收子：下完了点「再来一局」，盘上的子一颗颗飞回罐里（飞行层上有子），不到一秒收完，不播开局的「请」；「关」不播", { timeout: 40_000 }, async () => {
     for (const motion of ["normal", "off"]) {
       const page = await open({ motion });
       await gomoku(page);
@@ -316,6 +316,8 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
       expect(await page.textContent("#act3")).toBe("再来一局");
       await page.evaluate(() => document.getElementById("act3").click());
       await page.clock.runFor(120);
+      // 收子就是开场：不再盖一层墨雾浮「请」
+      expect(await page.evaluate(() => !document.getElementById("open-rite").hidden), motion).toBe(false);
       if (motion === "normal") expect(await flyInk(page), motion).toBeGreaterThan(0);
       else expect(await flyInk(page), motion).toBe(0);
       expect(await page.evaluate(() => window.__boardGames().moves), motion).toBeLessThanOrEqual(1);

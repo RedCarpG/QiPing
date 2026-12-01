@@ -26,7 +26,7 @@ import { coordBand, coordIndices, coordMargin, coordPx, coordStride } from "./co
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { motion, still } from "./motion.js";
 import { NUM_FADE_LESS_MS, NUM_FADE_MS, numFade } from "./num-fade.js";
-import { dropStone, hoverHold, rehearseSoon, settleTouched, sweepStones } from "./feel-hand.js";
+import { dropStone, feelNow, hoverHold, layStones, rehearseSoon, settleTouched, sweepStones } from "./feel-hand.js";
 import { blockFocus, drawGood, goodMark, keyDrop } from "./feel-key.js";
 import { blockSound, dropSound, keySound } from "./feel-sound.js";
 import { BLEED_KINDS, BLEED_R, matOf, quant, paintBleed, paintStone, paintSurface, sprite, stamp } from "./feel-material.js";
@@ -377,11 +377,14 @@ export function createBoardView(canvas, spec) {
     if (fresh) {
       const c = next.cells[next.last];
       const by = next.drop?.by ?? (next.ghost && c !== next.ghost ? "her" : "you");
-      // 赢的那一手：关键一手 +「敲」；别的照常落下
-      const key = next.dots && next.line?.includes(next.last) && keyDrop(A, { cell: next.last, color: c, by, line: next.line, lineBy: next.lineBy ?? by });
+      // 赢的那一手（对弈、残局、游历都算）：关键一手 +「敲」；别的照常落下
+      const wins = !!next.line?.includes(next.last);
+      const key = wins && keyDrop(A, { cell: next.last, color: c, by, line: next.line, lineBy: next.lineBy ?? by });
       if (!key) dropStone(A, { kind: "gomoku", cell: next.last, color: c, by, doubt: next.drop?.doubt ?? null });
+      // 残局、游历那条金线：等「敲」完了再从一头描到另一头
+      if (key && !next.dots && winAt) winAt = now + (feelNow()?.remaining("lead") ?? 0);
       // 声音（web/feel-sound.js）：拍到盘面那一刻；动效关了照响
-      if (next.dots && next.line?.includes(next.last)) keySound({ by });
+      if (wins) keySound({ by });
       else dropSound({ kind: "gomoku", by, doubt: next.drop?.doubt ?? null, cell: next.last });
       // 指点局里你这一手是好棋：落定那一刻圆相圈住、字漂起来
       if (next.good === next.last) goodMark(A, { cell: next.last, at: motion() === "normal" ? 300 : 140 });
@@ -595,7 +598,7 @@ export function createBoardView(canvas, spec) {
       }
       g.restore();
     } else if (state.line && state.line.length) {
-      const t = winAt ? Math.min(1, (now - winAt) / WIN_MS) : 1;
+      const t = winAt ? Math.max(0, Math.min(1, (now - winAt) / WIN_MS)) : 1;
       if (t < 1) busy = true;
       const e = easeOut(t);
       const ends = [Math.min(...state.line), Math.max(...state.line)];
@@ -856,6 +859,7 @@ export function createBoardView(canvas, spec) {
     cells: () => (state ? Array.from(state.cells) : []),
     /** 下完收子：cells（开新局前抄的那份）的子一颗颗飞回那一色现在的罐里（飞行层画；棋盘照新局面画）。新局摆好以后叫。 */
     sweep: (cells) => sweepStones(A, { cells }),
+    lay: (cells) => layStones(A, { cells }),
     animating,
     /** 效果层正拿着的格子（测试看）。 */
     lifted: () => [...lifted.keys()],

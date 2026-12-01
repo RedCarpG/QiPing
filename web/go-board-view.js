@@ -16,7 +16,7 @@ import { haloOf, label, litFor, solid, paintStoneAlbedo, reliefStone } from "./f
 import { motion, still } from "./motion.js";
 import { NUM_FADE_LESS_MS, NUM_FADE_MS, numFade } from "./num-fade.js";
 import { blockFocus, drawGood, goodMark } from "./feel-key.js";
-import { dropImpact, dropStone, hoverHold, rehearseSoon, settleTouched, sweepStones } from "./feel-hand.js";
+import { dropImpact, dropStone, hoverHold, rehearseSoon, layStones, settleTouched, sweepStones } from "./feel-hand.js";
 import { goCapture } from "./feel-capture.js";
 import { blockSound, dropSound, goCaptureSound } from "./feel-sound.js";
 import { BLEED_KINDS, BLEED_R, matOf, quant, paintBleed, paintStone, paintSurface, sprite, stamp } from "./feel-material.js";
@@ -948,6 +948,7 @@ export function createGoBoardView(canvas) {
     cells: () => (state ? Array.from(state.cells) : []),
     /** 下完收子：cells（开新局前抄的那份）的子一颗颗飞回那一色现在的罐里（飞行层画；棋盘照新局面画）。新局摆好以后叫。 */
     sweep: (cells) => sweepStones(A, { cells }),
+    lay: (cells) => layStones(A, { cells }),
     /** 交叉点间距（CSS 像素）：两步落子看它。 */
     step: () => geometry().step,
     pointOf: (i) => {
