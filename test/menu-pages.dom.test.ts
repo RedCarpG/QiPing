@@ -261,9 +261,24 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     expect(h.vis.endsWith("…")).toBe(true);
     // 读屏那一份是整句
     expect(h.all.includes(LONG)).toBe(true);
+    // 截断以后再排一次：棋盘边那排按钮换一套的动画（element.animate，走真时间、不归假时钟管）播完会再摆一次。
+    // 这里直接让它播完，再看一次：照样按整句截断，不拿截过的那半句当整句
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+    await page.clock.runFor(500);
+    h = await look();
+    expect(h).toMatchObject({ cut: true });
+    expect(h.cols).toBeLessThanOrEqual(2);
+    expect(h.vis.endsWith("…")).toBe(true);
+    expect(h.all.endsWith(LONG)).toBe(true);
+    expect(h.all.split(LONG).length).toBe(2);
     await page.click("#herline-say");
     await page.clock.runFor(500);
     expect(await page.evaluate(() => document.getElementById("chat").classList.contains("open"))).toBe(true);
+    // 截断过以后换一句短的：写的是新的那句，不放回旧的
+    await say("好。");
+    await page.clock.runFor(1500);
+    h = await look();
+    expect(h).toMatchObject({ cut: false, all: "好。" });
     await page.close();
   }, 30_000);
 

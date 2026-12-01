@@ -1586,7 +1586,13 @@ function renderHerline() {
  */
 const HERLINE_MIN = 24;
 const HERLINE_MIN_LOW = 20;
+// 截断前那一句原来的节点：截断以后再排一次（按钮换一套的动画播完、窗口改大小）先放回原句再量，不拿截过的那半句当整句。
+// 只在里面还是截断时放的那两段才放回（renderHerline 换了一句就不是）
+const herlineWhole = new WeakMap();
 function fitHerline(say, avail, minFs) {
+  const was = herlineWhole.get(say);
+  if (was && say.childNodes.length === was.cut.length && was.cut.every((n, i) => say.childNodes[i] === n)) say.replaceChildren(...was.whole);
+  herlineWhole.delete(say);
   say.style.fontSize = "";
   say.style.height = "";
   say.classList.remove("cut");
@@ -1623,6 +1629,7 @@ function fitHerline(say, avail, minFs) {
   // 下限的字号折成两列
   if (at(minFs) <= 2) return;
   // 两列也放不下：截断，最后补「…」；整句另给读屏
+  const whole = [...say.childNodes];
   const chars = [...full];
   let k0 = 1;
   let k1 = chars.length - 1;
@@ -1642,6 +1649,7 @@ function fitHerline(say, avail, minFs) {
   sr.className = "herline-full";
   sr.textContent = full;
   say.replaceChildren(shown, sr);
+  herlineWhole.set(say, { whole, cut: [shown, sr] });
   say.classList.add("cut");
   say.tabIndex = 0;
   say.title = "全句在「本局」（点开）";
