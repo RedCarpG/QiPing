@@ -1414,6 +1414,7 @@ function renderMenu() {
   }
   $("menu-primer-name").textContent = primerName();
   $("menu-pause-name").textContent = paused ? "取消暂停" : "暂停";
+  $("menu-pause-name").parentElement.querySelector("use").setAttribute("href", paused ? "#mi-play" : "#mi-pause");
   // 这一局下完了（或在复盘、看以前的局）：没有可以接着下的，第一项写「棋桌」（同菜单底下「Esc 回到棋桌」）
   $("menu-back-name").textContent = alt().started && !alt().over && !review && !viewing ? "续弈" : "棋桌";
   // 「新局」后面写下一局开的是什么（以前照抄上沿那一行，玩法换成残局、游历，这里还写「对弈 · 棋逢对手」；复盘时写成「左右键一步步走」）

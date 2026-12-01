@@ -849,6 +849,26 @@ span.dot {
 #p-settings .saves > .note:empty {
   display: none;
 }
+/* 「声音」那一组（声音 · 音量 · 音效 · 环境 · 曲）是一个块：里面每一项和外面的项隔得一样远，不挤成一团 */
+#p-settings :is(#volume-row, #sfx-row, #ambient-row, #music-row) {
+  margin-top: calc(1.1rem - 0.4rem);
+}
+/* 大屏：项和项、段和段之间再松一点 */
+@media (min-width: 900px) {
+  #p-settings.set {
+    gap: 1.6rem;
+  }
+  #p-settings :is(#volume-row, #sfx-row, #ambient-row, #music-row) {
+    margin-top: calc(1.6rem - 0.4rem);
+  }
+  #p-settings .set-h {
+    margin-top: 1.4rem;
+    margin-bottom: -0.2rem;
+  }
+  #p-settings .set-h:first-child {
+    margin-top: 0;
+  }
+}
 /* 「对手」页：项名和「?」同一行，下面照常（选项、状态、说明各占一行） */
 #p-ai div:has(> .set-hint) {
   display: flex;
