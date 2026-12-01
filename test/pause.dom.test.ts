@@ -106,7 +106,7 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     await page.close();
   }, 40_000);
 
-  it("Esc 菜单开着棋就停着：她不落子、不出「暂停了」那一块、声音层不停；菜单里没有「暂停」；「续弈」收起就接着下", async () => {
+  it("Esc 菜单开着棋就停着：她不落子、不出「暂停了」那一块、上沿也不写、声音层不停；菜单里没有「暂停」；「续弈」收起就接着下", async () => {
     const page = await open();
     await page.keyboard.press("Escape");
     expect(await page.isVisible("#menu")).toBe(true);
@@ -114,6 +114,7 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     await page.clock.runFor(8000);
     const s = await st(page);
     expect(s).toMatchObject({ moves: 0, shown: false });
+    expect(s.status).not.toBe("暂停了");
     expect(await page.evaluate(() => (window as never as { __boardGamesSound: { state(): { paused: boolean } } }).__boardGamesSound.state().paused)).toBe(false);
     // 点进菜单里的页（设置）也停着
     await page.click('#menu [data-go="settings"]');

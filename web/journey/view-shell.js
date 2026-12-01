@@ -366,7 +366,7 @@ export function createJourneyShell(ctx, o) {
   function statusText() {
     const r = run();
     const l = lv();
-    if (paused) return { text: "暂停了", win: false };
+    if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (!r) return { text: `游历 · ${o.title}`, win: false };
     if (r.phase === "end") return { text: `游历 · ${END_NAME[r.end?.why] ?? "完了"}`, win: r.end?.why === "clear" };
     if (ahead && l) return { text: `游历 · ${levelName(l.node)} · ${l.result === "win" ? "过了" : "没过"}`, win: l.result === "win" };

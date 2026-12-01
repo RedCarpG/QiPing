@@ -638,7 +638,7 @@ export function createGomoku(ctx) {
       const sd = sideOf(p, "gomoku");
       return { text: `${sd === "random" ? "先后随机" : sd === "first" ? "你执黑先下" : "你执白"} · ${LEVEL_NAME[p.level]}${p.mode === "guide" ? " · 指点" : ""}`, win: false };
     }
-    if (paused()) return { text: "暂停了", win: false };
+    if (paused() && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (hand?.done) return ctx.handStatus?.() ?? { text: "下完了", win: false };
     if (game.over) {
       if (resigned) return { text: "你认输了，她赢了", win: false };

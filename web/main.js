@@ -251,6 +251,8 @@ for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, takeSea
 const altCtx = {
   // 全局停着没有（主线叫停、你按的）：围棋、象棋开新局时照它重设自己的 paused
   paused: () => paused,
+  // 上沿写不写「暂停了」：只是菜单开着停的不写（菜单盖着，收起就接着下）
+  pauseShown: () => pauseWhy() !== "menu",
   waitSeat,
   seatWaiting,
   engine,
@@ -289,6 +291,8 @@ const gmCtx = {
   view,
   viewing: () => !!viewing,
   paused: () => paused,
+  // 上沿写不写「暂停了」：只是菜单开着停的不写（菜单盖着，收起就接着下）
+  pauseShown: () => pauseWhy() !== "menu",
   onBoard: () => kind === "gomoku",
   gomokuAdaptPlan: () => adaptPlan,
   floatAt: () => floatLocal(),
@@ -309,6 +313,8 @@ const reducedMotion = still;
 const primerCtx = {
   // 全局停着没有：游历进来时照它重设自己的 paused
   paused: () => paused,
+  // 上沿写不写「暂停了」：只是菜单开着停的不写（菜单盖着，收起就接着下）
+  pauseShown: () => pauseWhy() !== "menu",
   canvas: $("board"),
   listBox: $("primer-list"),
   send: (d) => send(d),
@@ -7358,7 +7364,9 @@ let hostPaused = false;
 let selfPaused = false;
 let menuPaused = false;
 /** 现在为什么停着："host"（主线）、"you"（你按的）、"menu"（菜单开着）、null（没停）。页面测试也读 #paused 的 data-why。 */
-const pauseWhy = () => (selfPaused ? "you" : hostPaused ? "host" : menuPaused ? "menu" : null);
+function pauseWhy() {
+  return selfPaused ? "you" : hostPaused ? "host" : menuPaused ? "menu" : null;
+}
 /** 改三处里的几处，照新旧停哪些、接哪些；不重画（叫的人自己 render）。 */
 function applyPaused({ host = hostPaused, self = selfPaused, menu = menuPaused } = {}) {
   const was = paused;

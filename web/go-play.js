@@ -766,7 +766,7 @@ export function createGo(ctx) {
 
   function statusText() {
     if (!started) return { text: `围棋 ${ctx.prefs().goSize ?? 9} 路 · 点「开始」`, win: false };
-    if (paused) return { text: "暂停了", win: false };
+    if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (phase === "over") return { text: resultText(), win: result?.result === "you" };
     if (phase === "counting") return { text: "双方都停了一手 · 她在数子……", win: false };
     if (phase === "score") return { text: "点目 · 点棋子改死活", win: false };

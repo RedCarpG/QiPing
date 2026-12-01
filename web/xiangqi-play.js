@@ -847,7 +847,7 @@ export function createXiangqi(ctx) {
 
   function statusText() {
     if (!started) return { text: "象棋 · 点「开始」", win: false };
-    if (paused) return { text: "暂停了", win: false };
+    if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (hand?.done) return ctx.handStatus?.() ?? { text: "走完了", win: false };
     if (over) return { text: resultText(), win: result?.result === "you" };
     // 象棋一律数「步」（上沿以前写「第 3 回合」，封盘、复盘写「步」，混着）；这一步是第几步
