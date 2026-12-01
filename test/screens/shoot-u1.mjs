@@ -135,13 +135,14 @@ const SCENES = {
 };
 lowerPriority();
 const LIT = litArg();
-const browser = LIT ? (await launchBrowser(chromium, { lit: true })).browser : await chromium.launch();
+// 没显卡时光照层要地址带上 litQuery（软件渲染也照算光），不然走 2d 退路、截出来没有光
+const { browser, litQuery } = LIT ? await launchBrowser(chromium, { lit: true }) : { browser: await chromium.launch(), litQuery: "" };
 for (const [name, s] of Object.entries(SCENES)) {
   if (only && !name.startsWith(only)) continue;
   const page = await browser.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: dsf });
   await pinLight(page, LIT);
   page.on("pageerror", (e) => console.error(name, e.message));
-  await page.goto(`${base}?${s.theme ? `theme=${s.theme}` : ""}`);
+  await page.goto(`${base}?${[s.theme ? `theme=${s.theme}` : "", litQuery].filter(Boolean).join("&")}`);
   await page.waitForFunction(() => !!window.__deliver);
   const deliver = (list) => page.evaluate((ms) => ms.forEach((m) => window.__deliver(m)), list);
   // 改前的 web/ 里没有的东西（--tag 带 before 时跳过）
@@ -169,7 +170,7 @@ for (const [name, s] of Object.entries(SCENES)) {
   }
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(2, s.h - 2);
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(LIT && litQuery ? 4000 : 900);
   await page.screenshot({ path: join(outDir, `${name}${tag}.png`) });
   const text = await page.evaluate(() => {
     const vis = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent !== null || e.getClientRects().length);

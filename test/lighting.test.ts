@@ -2,7 +2,7 @@
 // 没 WebGL、软件渲染（failIfMajorPerformanceCaveat 建不出来）时走「2d」，board-view 照老样子画；不排 rAF，钟只用一个 setTimeout。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterEach, describe, expect, it } from "vitest";
-import { DAY, QUALITY, createLighting, encoder, haloOf, inkOn, isSoftware, lightOf, litFor, shadowFn, solid, timeOf, untilChange, untilSwitch, useLighting } from "../web/feel-lighting.js";
+import { DAY, QUALITY, createLighting, encoder, haloOf, inkOn, isSoftware, lightOf, litFor, shadowFn, solid, timeOf, trunkRoot, untilChange, untilSwitch, useLighting, windowRightAt } from "../web/feel-lighting.js";
 import { setSceneLight, shadowDirAt, shadowOf } from "../web/feel-light.js";
 
 const at = (h: number, m = 0) => new Date(2026, 10, 22, h, m, 0);
@@ -128,6 +128,15 @@ describe("光照层：退路（board-view 照老样子画）", () => {
     useLighting(L);
     return { L, lit, stage, board, timers };
   }
+  it("没有 WebGL：树影不摇，也不排摇的计时器", () => {
+    const { L, timers } = make(() => null);
+    L.refresh();
+    L.pause(false);
+    expect(L.sway()).toMatchObject({ timer: false, shown: false, ticks: 0 });
+    expect(L.benchSway()).toBeNull();
+    expect(timers.filter((t) => t.ms === Math.round(1000 / 12))).toEqual([]);
+    L.destroy();
+  });
   it("没有 WebGL：走 2d，litFor 回 null，#stage 不挂 lit", () => {
     const { L, stage, board } = make(() => null);
     expect(L.mode()).toBe("2d");
@@ -345,5 +354,25 @@ describe("光照层：坐标字的晕", () => {
   it("坐标字在光照层上不透明", () => {
     expect(solid("rgb(35 28 22 / 0.62)")).toBe("rgb(35 28 22)");
     expect(solid("#2a221a")).toBe("rgb(42 34 26)");
+  });
+});
+
+describe("光照层：窗外的树枝从画面外伸进来", () => {
+  it("窗框是斜的：越往下右沿越靠右", () => {
+    expect(windowRightAt(240)).toBeGreaterThan(windowRightAt(10));
+    expect(windowRightAt(240)).toBeCloseTo(450 + 0.38 * (240 - 28.8), 6);
+  });
+  it("主干的根退到窗框右沿和画布右边以外，并且在枝的延长线上", () => {
+    const a = 2.95;
+    for (const right of [480, 700, 1400]) {
+      const [sx, sy] = trunkRoot(500, 240, a, right);
+      expect(sx).toBeGreaterThanOrEqual(Math.max(right, windowRightAt(sy)) + 40 - 1e-6);
+      // 同一条线上：(sx - 500, sy - 240) 和 (-cos a, -sin a) 同向
+      const t = (sx - 500) / -Math.cos(a);
+      expect(sy).toBeCloseTo(240 - Math.sin(a) * t, 6);
+    }
+  });
+  it("画布越宽，根退得越远", () => {
+    expect(trunkRoot(500, 240, 2.95, 1400)[0]).toBeGreaterThan(trunkRoot(500, 240, 2.95, 480)[0]);
   });
 });

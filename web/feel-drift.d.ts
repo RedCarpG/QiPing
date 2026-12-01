@@ -9,3 +9,17 @@ export function driftMotes(homes: Home[], seed?: number, k?: number): Mote[];
 export function driftAt(m: Mote, T: number): { x: number; y: number; a: number };
 export function rainStreaks(homes: Home[], dir: number[], seed?: number, k?: number): Streak[];
 export function streakAt(s: Streak, T: number): { x: number; y: number; len: number; a: number };
+
+/** 窗外的树影摇（光照层 L3）。 */
+export const SWAY: Readonly<{
+  fps: number;
+  weather: Readonly<Record<string, Readonly<{ amp: number; speed: number }>>>;
+  wind: Readonly<{ calm: number; max: number; at: number }>;
+  period: number;
+  gust: Readonly<{ period: number; gain: number }>;
+}>;
+export type Sway = { amp: number; speed: number };
+export function swayOf(weather: string, wind?: number | null): Sway;
+export const SWAY_HARM: readonly number[];
+export function swayAt(sw: Sway, t: number): { x: number; y: number; ph: number[] };
+export function swayMax(sw: Sway): number;

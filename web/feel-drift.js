@@ -118,3 +118,66 @@ export function streakAt(s, T) {
   const a = s.b * Math.min(1, v / 0.12) * Math.min(1, (1 - v) / 0.2);
   return { x: s.x0 + s.ux * d, y: s.y0 + s.uy * d, len: s.len * (0.6 + 0.4 * v), a };
 }
+
+// —— 窗外的树影摇（docs/board-games-lighting.md §2.4、L3）——
+// 树影烘在窗影那张图里（web/feel-lighting.js 的 paintGoboTree）；摇的时候着色器把「树」那一层按这里给的位移错开取样，
+// 窗格不动。位移离树根（画面右边外）越远越大，几处叶子的相位不一样（看起来是一簇簇在动，不是整张图平移）。
+// 风多大：主线的天气接口还没有风速，先按天气种类定；以后有了风速（米/秒）传进 swayOf 的 wind，按风速走。
+
+export const SWAY = Object.freeze({
+  /** 每秒画几次（摇得慢，12 次看不出顿）。 */
+  fps: 12,
+  /** 各种天气摇多大（样片像素，× 光照层的缩放 k）、多快（倍数）。 */
+  weather: Object.freeze({
+    clear: Object.freeze({ amp: 1.6, speed: 1 }),
+    cloudy: Object.freeze({ amp: 2.2, speed: 1.1 }),
+    snow: Object.freeze({ amp: 1.4, speed: 0.85 }),
+    rain: Object.freeze({ amp: 4, speed: 1.35 }),
+    storm: Object.freeze({ amp: 7, speed: 1.75 }),
+  }),
+  /** 有风速时：0 米/秒摇多大、到 WIND_MAX 米/秒摇多大（中间线性）。 */
+  wind: Object.freeze({ calm: 1.2, max: 8, at: 14 }),
+  /** 一个来回多久（秒，× 1 / speed）。 */
+  period: 3.4,
+  /** 一阵风：多久一回（秒）、风大的时候摇幅大多少（倍）。 */
+  gust: Object.freeze({ period: 9.7, gain: 0.45 }),
+});
+
+/**
+ * 这种天气（web/feel-lighting.js 的 weatherOf：clear / cloudy / rain / storm / snow，闪电那一下 flash 当 storm）摇多大：
+ * { amp（样片像素）, speed（倍数）}。wind 是风速（米/秒，主线接口给了以后传进来），有就按风速走、不看天气种类。
+ */
+export function swayOf(weather, wind = null) {
+  if (Number.isFinite(wind) && wind >= 0) {
+    const W = SWAY.wind;
+    const s = Math.min(1, wind / W.at);
+    return { amp: W.calm + (W.max - W.calm) * s, speed: 0.9 + 0.9 * s };
+  }
+  const w = SWAY.weather[weather === "flash" ? "storm" : weather] ?? SWAY.weather.clear;
+  return { amp: w.amp, speed: w.speed };
+}
+
+/** 着色器里叠的三个正弦各转多快（倍数）。 */
+export const SWAY_HARM = Object.freeze([1, 1.37, 2.3]);
+
+/**
+ * t 秒时摇到哪儿：{ x, y（这一刻的摇幅，样片像素；横的小、竖的大）, ph（三个正弦的相位，弧度，各自折回 0…2π）}。
+ * 解析式：同一个 t 同一个样子，有界。摇幅跟着「一阵风」起落（两个周期不同的正弦叠起来，不会整齐地一下一下）。
+ * 相位在这里折回 0…2π 再交给着色器：t 是钟的秒数（十几亿），着色器里的 32 位浮点放不下，直接传进去 sin 就不动了。
+ */
+export function swayAt(sw, t) {
+  const tau = Math.PI * 2;
+  const G = SWAY.gust;
+  const gust = 1 + G.gain * (0.6 * Math.sin((tau * t) / G.period) + 0.4 * Math.sin((tau * t) / (G.period * 0.43) + 1.7));
+  const a = sw.amp * gust;
+  // 折回时先按「圈数」取小数部分（t 很大时也准），再乘 2π
+  const turns = (t * sw.speed) / SWAY.period;
+  const ph = SWAY_HARM.map((h) => {
+    const n = turns * h;
+    return (n - Math.floor(n)) * tau;
+  });
+  return { x: a * 0.45, y: a, ph };
+}
+
+/** 摇幅最大能到多少（样片像素，给测试和文档）。 */
+export const swayMax = (sw) => sw.amp * (1 + SWAY.gust.gain);

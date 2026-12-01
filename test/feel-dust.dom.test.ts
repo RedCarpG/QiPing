@@ -234,4 +234,60 @@ describe.skipIf(!pw)("粒子（页面）", () => {
     expect([o.on, o.timer, o.ticks]).toEqual([false, false, 0]);
     await off.close();
   });
+  it("窗外的树影摇（光影开，L3）：白天有窗影时用定时器摇（每秒约 12 回，不排 rAF）；暂停、藏起来、动效「少」「关」、晴天夜里不摇，回来再摇", { timeout: 180_000 }, async () => {
+    const page = await open({ lit: true, prefs: { game: "gomoku" } });
+    await scene(page, "gomoku-drop");
+    const sway = () => page.evaluate(() => window.__boardGamesLighting.sway());
+    const s0 = await sway();
+    expect([s0.timer, s0.shown, s0.cached]).toEqual([true, true, true]);
+    const r0 = await page.evaluate(() => window.__rafN);
+    await page.clock.runFor(2000);
+    const s1 = await sway();
+    expect(s1.ticks - s0.ticks).toBeGreaterThanOrEqual(20);
+    expect(s1.ticks - s0.ticks).toBeLessThanOrEqual(26);
+    expect(await page.evaluate(() => window.__rafN)).toBe(r0);
+    // 宿主暂停：停，画回不摇的那一帧；回来再摇
+    await page.evaluate(() => window.__pause());
+    await page.clock.runFor(300);
+    let s = await sway();
+    expect([s.timer, s.shown]).toEqual([false, false]);
+    const t0 = s.ticks;
+    await page.clock.runFor(1000);
+    expect((await sway()).ticks).toBe(t0);
+    await page.evaluate(() => window.__resume());
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(true);
+    // 窗口藏起来：停；看得见了再摇
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(false);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(true);
+    // 动效「少」「关」：停在不摇的样子上；回「正常」再摇
+    for (const m of ["less", "off"]) {
+      await page.evaluate((mm: string) => window.__deliver({ type: "prefs", prefs: { motion: mm }, talkLevel: "normal" }), m);
+      await page.clock.runFor(300);
+      s = await sway();
+      expect([s.timer, s.shown], m).toEqual([false, false]);
+    }
+    await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { motion: "normal" }, talkLevel: "normal" }));
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(true);
+    // 雨天摇得比晴天大；晴天夜里没有窗影，不摇
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "rain" }));
+    await page.clock.runFor(2600);
+    expect((await sway()).amp).toBeGreaterThan(s0.amp);
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 1, weather: "clear" }));
+    await page.clock.runFor(2600);
+    s = await sway();
+    expect([s.timer, s.shown]).toEqual([false, false]);
+    await page.close();
+  });
 });

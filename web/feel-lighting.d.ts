@@ -34,7 +34,11 @@ export type GoboOpts = {
   rain?: number;
   /** 盘面那一块（画布像素）：树影只留 keep（默认 TREE_ON_BOARD），边上糊开 feather 像素。 */
   calm?: { x: number; y: number; w: number; h: number; keep?: number; feather?: number } | null;
+  /** 给了就把「只有窗格」那一张（base）和单独一层的树（tree）留在这里（摇树影用，packGobo）。 */
+  parts?: { base?: any; tree?: any } | null;
 };
+/** 摇树影用的窗影：r 平时的窗影、g 只有窗格、b 树那一层的不透明度。 */
+export function packGobo(full: any, parts: { base?: any; tree?: any } | null): any;
 /** 盘面上的树影留几成。 */
 export const TREE_ON_BOARD: number;
 export type LightingSetting = "live" | "theme" | "off";
@@ -67,6 +71,10 @@ export function shadowFn(cfg: LightCfg, b?: number[]): (x: number, y: number) =>
 export function encoder(hmax: number): { hmax: number; hv(h: number): string; mv(gloss: number, sss?: number, unlit?: number): string };
 export function woodRect(g: any, x: number, y: number, w: number, h: number, base: string, grain: string, seed: number, o?: any): void;
 export function paperRect(g: any, x: number, y: number, w: number, h: number, base: string, fiber: string, seed: number): void;
+/** 窗框右沿在样片坐标里的 x（窗框斜着，越往下越靠右）。 */
+export function windowRightAt(y: number): number;
+/** 一根枝的主干从哪儿起：顺着朝向往回退到窗框外、画布右边（right，样片坐标）外再多 margin。 */
+export function trunkRoot(x: number, y: number, a: number, right?: number, margin?: number): [number, number];
 export function paintGoboTree(g: any, cw: number, ch: number, S: number, ox: number, oy: number, o?: GoboOpts): void;
 export function paintStoneAlbedo(g: any, x: number, y: number, r: number, color: number, c: any, seed?: number): void;
 export function reliefStone(hg: any, mg: any, e: any, top: number, x: number, y: number, r: number, color: number): void;
@@ -103,6 +111,10 @@ export type Lighting = {
   dark(): boolean;
   motes(): { on: boolean; n: number };
   /** 会动的那一层：浮尘、雨天的水痕。 */
+  /** 树影摇（L3）：计时器排着没有、画面上是不是摇着的那一帧、缓存有没有、摇过几帧、每帧 CPU 这边多少毫秒、这会儿的风。 */
+  sway(): { timer: boolean; shown: boolean; cached: boolean; ticks: number; ms: number; maxMs: number; avgMs: number; amp: number; speed: number };
+  /** 量摇一帧多久（毫秒）；不走光照层、没有窗影回 null。 */
+  benchSway(n?: number): number | null;
   drift(): { on: boolean; timer: boolean; homes: number; rain: number; ticks: number; ms: number; maxMs: number; avgMs: number; n: number; streaks: number };
   begin(key: string, w?: number, h?: number): any;
   commit(spec?: { relief?: (hg: any, mg: any, e: any, top: number) => void; surface?: { x: number; y: number; w: number; h: number } }): void;

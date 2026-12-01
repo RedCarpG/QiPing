@@ -22,7 +22,7 @@
 
 import { setSceneLight } from "./feel-light.js";
 import { rand, rgba } from "./feel-material.js";
-import { DRIFT, driftAt, driftMotes, homesOf, rainStreaks, streakAt } from "./feel-drift.js";
+import { DRIFT, SWAY, driftAt, driftMotes, homesOf, rainStreaks, streakAt, swayAt, swayOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
 
 /** 样片里盘的位置和边长（换算用）。 */
@@ -454,6 +454,37 @@ export function paperRect(g, x, y, w, h, base, fiber, seed) {
   g.restore();
 }
 
+/** 窗外那棵树的两根枝（样片坐标）：[根 x, 根 y, 朝向（弧度）, 粗, 长]。 */
+const TRUNKS = Object.freeze([
+  Object.freeze([REF.W + 30, 10, 2.6, 9, 130]),
+  Object.freeze([REF.W + 20, 240, 2.95, 7, 110]),
+]);
+
+/**
+ * 窗框的右沿在样片坐标里的 x（窗格那张图：窗 60…490 × 30…500，先 translate(-40, -30) 再 transform(1, 0.12, 0.38, 1)）。
+ * 窗框是斜的，越往下越靠右。
+ */
+export function windowRightAt(y) {
+  return 490 - 40 + 0.38 * (y - (0.12 * 490 - 30));
+}
+
+/**
+ * 一根枝的主干从哪儿起（样片坐标）：从枝的根 (x, y) 顺着朝向 a 往回退，退到窗框右沿外、画布右边外（right = 画布右边的样片 x），
+ * 再多退 margin（树影是糊的，糊开的那一圈也不能露在画面里）。
+ */
+export function trunkRoot(x, y, a, right = REF.W, margin = 40) {
+  const ux = -Math.cos(a);
+  const uy = -Math.sin(a);
+  if (!(ux > 0.05)) return [x, y];
+  let t = 0;
+  for (let i = 0; i < 4; i++) {
+    const yy = y + uy * t;
+    const need = Math.max(right, windowRightAt(yy)) + margin;
+    t = Math.max(t, (need - x) / ux);
+  }
+  return [x + ux * t, y + uy * t];
+}
+
 /** 盘面上的树影留几成（淡一半；桌面、盘边照旧，窗格影不动）。 */
 export const TREE_ON_BOARD = 0.5;
 
@@ -462,7 +493,7 @@ export const TREE_ON_BOARD = 0.5;
  * ox、oy = 样片原点在画布上的位置，画布像素）。filter 的模糊不跟着变换走，所以按 S 乘上去。
  * calm：{ x, y, w, h, keep?, feather? }（画布像素）盘面那一块，树影只留 keep（默认 TREE_ON_BOARD）。
  */
-export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf = 60, snow = false, rain = 0, calm = null } = {}) {
+export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf = 60, snow = false, rain = 0, calm = null, parts = null } = {}) {
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = `rgb(${floor},${floor},${floor})`;
@@ -490,8 +521,16 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
   }
   g.restore();
   const R = rand(123);
+  const split = !!parts && typeof document !== "undefined";
+  if (split) {
+    // 摇的时候要（packGobo）：只有窗格的那一张，和下面单独一层的树
+    parts.base = document.createElement("canvas");
+    parts.base.width = cw;
+    parts.base.height = ch;
+    parts.base.getContext("2d").drawImage(g.canvas, 0, 0);
+  }
   // 盘面上淡一半：树另画一层，盘面那一块挖掉一半（边上糊开一点），再贴回来；窗格不动
-  const layer = calm && typeof document !== "undefined" ? document.createElement("canvas") : null;
+  const layer = (calm || split) && typeof document !== "undefined" ? document.createElement("canvas") : null;
   const outer = g;
   if (layer) {
     layer.width = cw;
@@ -532,15 +571,27 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
       g.restore();
     }
   };
-  branch(REF.W + 30, 10, 2.6, 130, 9, 3);
-  branch(REF.W + 20, 240, 2.95, 110, 7, 3);
+  // 两根枝各从一段主干上长出来：主干顺着枝的方向往回（往右）一直伸到画布外、窗框外，
+  // 不管光照画布往右伸多宽（edgesOf），枝的根都不会在窗光里露出一个断头。主干不用 R()（后面的枝叶照旧）。
+  for (const [x, y, a, w] of TRUNKS) {
+    const [sx, sy] = trunkRoot(x, y, a, (cw - ox) / S);
+    g.lineWidth = w * 1.25;
+    g.beginPath();
+    g.moveTo(sx, sy);
+    g.quadraticCurveTo((sx + x) / 2, (sy + y) / 2 - 6, x, y);
+    g.stroke();
+  }
+  for (const [x, y, a, w, len] of TRUNKS) branch(x, y, a, len, w, 3);
   g.restore();
   if (layer) {
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.globalCompositeOperation = "destination-out";
-    g.filter = `blur(${Math.max(1, calm.feather ?? 2)}px)`;
-    g.fillStyle = `rgba(0,0,0,${1 - (calm.keep ?? TREE_ON_BOARD)})`;
-    g.fillRect(calm.x, calm.y, calm.w, calm.h);
+    if (calm) {
+      g.globalCompositeOperation = "destination-out";
+      g.filter = `blur(${Math.max(1, calm.feather ?? 2)}px)`;
+      g.fillStyle = `rgba(0,0,0,${1 - (calm.keep ?? TREE_ON_BOARD)})`;
+      g.fillRect(calm.x, calm.y, calm.w, calm.h);
+    }
+    if (split) parts.tree = layer;
     g = outer;
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -549,6 +600,35 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
   }
   g.restore();
   if (rain > 0 && typeof document !== "undefined") paintRainDrops(g, cw, ch, S, ox, oy, rain);
+}
+
+/**
+ * 摇树影用的窗影（一张图三个通道）：r = 平时的窗影（paintGoboTree 画出来的那张，不摇时就用它），g = 只有窗格（没有树、雨滴），
+ * b = 树那一层盖住多少（不透明度）。树那一层是一个灰（leaf）画的，所以 r ≈ g × (1 − b) + leaf × b；
+ * 着色器摇的时候按位移重取 b，r 加上 (g − leaf) × (b − b')，不摇（位移 0）时就是 r 原样。
+ * full：paintGoboTree 画好的画布；parts：它的 parts（base、tree）。回一张新画布（不透明）。
+ */
+export function packGobo(full, parts) {
+  const w = full.width;
+  const h = full.height;
+  const px = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const F = px(full);
+  const B = parts?.base ? px(parts.base) : F;
+  const T = parts?.tree ? px(parts.tree) : null;
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h;
+  const og = out.getContext("2d");
+  const img = og.createImageData(w, h);
+  const D = img.data;
+  for (let i = 0; i < D.length; i += 4) {
+    D[i] = F[i];
+    D[i + 1] = B[i];
+    D[i + 2] = T ? T[i + 3] : 0;
+    D[i + 3] = 255;
+  }
+  og.putImageData(img, 0, 0);
+  return out;
 }
 
 /**
@@ -768,6 +848,7 @@ uniform vec3 uGrade;uniform float uVig;
 uniform float uSteps,uStepMul,uDirs;
 uniform vec3 uLight2,uCol2;uniform float uRange2,uSoft2,uOn2;
 uniform sampler2D uUnder;uniform float uMix;
+uniform float uPass,uSwayOn,uLeaf;uniform vec3 uSway,uPh;uniform vec2 uRoot;uniform sampler2D uCache;
 float Hh(vec2 p){return texture2D(uHgt,(p-uOrigin)/uTex).r*uHmax;}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 float shadowAt(vec2 p,float h0,vec3 L,float soft){
@@ -794,19 +875,33 @@ void main(){
   float dist=length(Lv);vec3 L=Lv/dist;
   float nl=dot(n,L);
   float diff=max(nl,0.);
-  float sh=shadowAt(p,h0,L,uSoft);
-  float occ=0.;
-  for(int i=0;i<12;i++){
-    if(float(i)>=uDirs)break;
-    float a=float(i)*6.2832/uDirs;
-    vec2 o=vec2(cos(a),sin(a));
-    occ+=clamp((Hh(p+o*3.5*uK)-h0)/(3.5*uK),0.,1.)*.6;
-    occ+=clamp((Hh(p+o*9.*uK)-h0)/(9.*uK),0.,1.);
+  vec3 L2v=uLight2-vec3(p,h0);float d2=length(L2v);vec3 L2=L2v/d2;
+  float sh;float ao;float sh2=1.;
+  if(uPass>1.5){vec4 cc=texture2D(uCache,gl_FragCoord.xy/(uView*uDpr));sh=cc.r;ao=cc.g;sh2=cc.b;}
+  else{
+    sh=shadowAt(p,h0,L,uSoft);
+    float occ=0.;
+    for(int i=0;i<12;i++){
+      if(float(i)>=uDirs)break;
+      float a=float(i)*6.2832/uDirs;
+      vec2 o=vec2(cos(a),sin(a));
+      occ+=clamp((Hh(p+o*3.5*uK)-h0)/(3.5*uK),0.,1.)*.6;
+      occ+=clamp((Hh(p+o*9.*uK)-h0)/(9.*uK),0.,1.);
+    }
+    ao=1.-clamp(occ/uDirs,0.,1.)*.85;
+    if(uOn2>.5)sh2=shadowAt(p,h0,L2,uSoft2);
   }
-  float ao=1.-clamp(occ/uDirs,0.,1.)*.85;
+  if(uPass>.5&&uPass<1.5){gl_FragColor=vec4(sh,ao,sh2,1.);return;}
   float atten=uDirectional>.5?1.:1./(1.+pow(dist/uRange,2.));
   float gobo=1.;
-  if(uGoboOn>.5){vec2 gp=p+L.xy/max(L.z,.2)*h0;gobo=texture2D(uGobo,gp/uSize).r;}
+  if(uGoboOn>.5){
+    vec2 gp=p+L.xy/max(L.z,.2)*h0;vec4 gt=texture2D(uGobo,gp/uSize);gobo=gt.r;
+    if(uSwayOn>.5){
+      float lev=clamp((uRoot.x-gp.x)/uRoot.y,0.,1.);
+      vec2 d=lev*vec2(uSway.x*sin(uPh.x+gp.y*uSway.z),uSway.y*(.7*sin(uPh.y+gp.x*uSway.z+1.1)+.3*sin(uPh.z+gp.y*uSway.z*1.7)));
+      gobo=clamp(gt.r+(gt.g-uLeaf)*(gt.b-texture2D(uGobo,(gp+d)/uSize).b),0.,1.);
+    }
+  }
   vec3 direct=uLightCol*atten*sh*gobo;
   float wrap=max((nl+.45)/1.45,0.);
   vec3 dl=mix(vec3(diff),vec3(wrap)*vec3(1.,.82,.66),mat.g*.55);
@@ -817,9 +912,8 @@ void main(){
   float sp=pow(max(dot(n,Hv),0.),mix(6.,120.,g*g))*(.04+g*.9)*diff;
   col+=direct*sp*(g>.25?1.:.3);
   if(uOn2>.5){
-    vec3 L2v=uLight2-vec3(p,h0);float d2=length(L2v);vec3 L2=L2v/d2;
     float df2=max(dot(n,L2),0.);
-    vec3 dr2=uCol2/(1.+pow(d2/uRange2,2.))*shadowAt(p,h0,L2,uSoft2);
+    vec3 dr2=uCol2/(1.+pow(d2/uRange2,2.))*sh2;
     float sp2=pow(max(dot(n,normalize(L2+V)),0.),mix(6.,120.,g*g))*(.04+g*.9)*df2;
     col+=alb*dr2*df2+dr2*sp2*(g>.25?1.:.3);
   }
@@ -898,7 +992,7 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
     return t;
   });
   const U = {};
-  for (const n of ["uAlb", "uHgt", "uMat", "uGobo", "uSize", "uDpr", "uHmax", "uK", "uCeil", "uOrigin", "uTex", "uView", "uLight", "uDirectional", "uDir", "uLightCol", "uAmb", "uRange", "uSoft", "uGoboOn", "uExpo", "uGrade", "uVig", "uSteps", "uStepMul", "uDirs", "uLight2", "uCol2", "uRange2", "uSoft2", "uOn2", "uUnder", "uMix"])
+  for (const n of ["uAlb", "uHgt", "uMat", "uGobo", "uSize", "uDpr", "uHmax", "uK", "uCeil", "uOrigin", "uTex", "uView", "uLight", "uDirectional", "uDir", "uLightCol", "uAmb", "uRange", "uSoft", "uGoboOn", "uExpo", "uGrade", "uVig", "uSteps", "uStepMul", "uDirs", "uLight2", "uCol2", "uRange2", "uSoft2", "uOn2", "uUnder", "uMix", "uPass", "uSwayOn", "uLeaf", "uSway", "uPh", "uRoot", "uCache"])
     U[n] = gl.getUniformLocation(pr, n);
   gl.uniform1i(U.uAlb, 0);
   gl.uniform1i(U.uHgt, 1);
@@ -915,6 +1009,38 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
   };
   bindUnder(blank);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+  // 摇树影（uPass、uCache，单元 4）：整张画布的那几遍不用 4、5、6（那是效果层的子的），借单元 4 放「阴影、接触影」的缓存。
+  // 算光时先把每一遍的阴影、接触影、第二盏灯的阴影写进一张贴图（uPass 1），摇的那几帧直接读它（uPass 2），
+  // 不再走 56 步阴影和 12 个方向的接触影——一帧只剩取几张图、算漫反射，比整张重算省一个数量级。
+  gl.uniform1i(U.uCache, 4);
+  gl.uniform1f(U.uPass, 0);
+  gl.uniform1f(U.uSwayOn, 0);
+  /** 缓存：0 是黄昏「一组灯」那一遍，1 是窗光（或只有一遍时的那一遍）。 */
+  const caches = [null, null];
+  let cacheFbo = null;
+  /** 摇到哪儿（setSway 给的，CSS 像素）；null 不摇。 */
+  let sway = null;
+  const bindCache = (t) => {
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+  };
+  function cacheTex(slot) {
+    const w = gl.drawingBufferWidth;
+    const h = gl.drawingBufferHeight;
+    let c = caches[slot];
+    if (!c) c = caches[slot] = { tex: gl.createTexture(), w: 0, h: 0 };
+    if (c.w !== w || c.h !== h) {
+      bindCache(c.tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      c.w = w;
+      c.h = h;
+    }
+    return c.tex;
+  }
   let under = null;
   let underTex = null;
   let underW = 0;
@@ -932,7 +1058,17 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     },
     /** 画一次（piece：画效果层的一颗子那一小块，{ x, y, w, h } 是它在光照画布上的位置和大小，贴图用 4、5、6）。 */
-    draw(cfg, { W, H, dpr, k, hmax, ceil = hmax, piece = null, mix = 0 }) {
+    draw(cfg, { W, H, dpr, k, hmax, ceil = hmax, piece = null, mix = 0, pass = 0, slot = 1 }) {
+      gl.uniform1f(U.uPass, piece ? 0 : pass);
+      if (!piece && pass === 2) bindCache(caches[slot]?.tex ?? blank);
+      const sw = !piece && pass !== 1 && sway && cfg.gobo ? sway : null;
+      gl.uniform1f(U.uSwayOn, sw ? 1 : 0);
+      if (sw) {
+        gl.uniform3f(U.uSway, sw.x, sw.y, sw.f);
+        gl.uniform3f(U.uPh, sw.ph[0], sw.ph[1], sw.ph[2]);
+        gl.uniform2f(U.uRoot, sw.root, sw.span);
+        gl.uniform1f(U.uLeaf, (cfg.goboOpts?.leaf ?? 60) / 255);
+      }
       if (!piece) gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.uniform1f(U.uMix, mix);
       gl.uniform2f(U.uSize, W, H);
@@ -974,10 +1110,28 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
      * 画整张画布，带黄昏的混：L = lightsOf() 的 { a, b, mix }。有 b 时先把 b 画进一张和画布一样大的离屏贴图，
      * 再画 a、按 mix 混上去；没有就只画 a。
      */
-    drawLights(L, args, setGobo) {
-      if (!L.b || !(L.mix > 0)) {
+    drawLights(L, args, setGobo, cache = null) {
+      const two = !!L.b && L.mix > 0;
+      // cache「write」：先把这几遍的阴影、接触影写进缓存，再照常画（读缓存，省得再算一遍）；「read」：直接读上一次写的
+      if (cache === "write") {
+        for (const [slot, c] of two ? [[0, L.b], [1, L.a]] : [[1, L.a]]) {
+          const t = cacheTex(slot);
+          bindCache(blank);
+          bindUnder(blank);
+          if (!cacheFbo) cacheFbo = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, cacheFbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+          try {
+            this.draw(c, { ...args, pass: 1 });
+          } finally {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          }
+        }
+      }
+      const pass = cache ? 2 : 0;
+      if (!two) {
         setGobo?.(L.a);
-        this.draw(L.a, args);
+        this.draw(L.a, { ...args, pass, slot: 1 });
         return;
       }
       const w = gl.drawingBufferWidth;
@@ -1001,14 +1155,21 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, underTex, 0);
       try {
         setGobo?.(L.b);
-        this.draw(L.b, args);
+        this.draw(L.b, { ...args, pass, slot: 0 });
       } finally {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       }
       bindUnder(underTex);
       setGobo?.(L.a);
-      this.draw(L.a, { ...args, mix: L.mix });
+      this.draw(L.a, { ...args, mix: L.mix, pass, slot: 1 });
       bindUnder(blank);
+    },
+    /**
+     * 摇树影：{ x, y（摇幅）, ph（三个相位，0…2π，feel-drift.js 的 swayAt）, f（空间频率，弧度 / 像素）, root（树根的 x）, span（从根到「摇得最大」有多远）}，
+     * 都是光照画布的 CSS 像素；null 不摇（和以前一模一样）。只影响整张画布的那几遍，效果层的子不摇。
+     */
+    setSway(v) {
+      sway = v;
     },
     /**
      * 效果层的一颗子：画到一张离屏的贴图上（不碰画布上的画面），读回来。w、h 是像素。回 RGBA（行从下往上）。
@@ -1250,6 +1411,9 @@ export function createLighting(o) {
     if (mode !== "gl") {
       dropOverlays();
       dropMotes();
+      if (swayT) clearTimer(swayT);
+      swayT = 0;
+      swayShown = false;
     }
     applyShadow();
     o.onMode?.(mode);
@@ -1294,6 +1458,7 @@ export function createLighting(o) {
     if (doc && !doc.hidden) checkTime();
     scheduleFlash();
     startDrift();
+    startSway();
   };
   doc?.addEventListener?.("visibilitychange", onVis);
   schedule();
@@ -1513,7 +1678,58 @@ export function createLighting(o) {
     driftStat.streaks = ns;
     driftT = timer(drawDrift, Math.round(1000 / DRIFT.fps));
   }
-  const offMotion = onMotion(() => startDrift());
+  // —— 窗外的树影摇（docs/board-games-lighting.md §2.4、L3）：一个 timer 接一个，每秒 SWAY.fps 回，每回按缓存的阴影重算一遍光
+  // （G.drawLights(…, "read")，不走阴影和接触影那两大段），只有树那一层按位移错开（feel-drift.js 的 swayAt）。
+  // 只在：走光照层、有窗影（白天、黄昏，夜里阴雨雪的那一点窗光）、动效「正常」、没暂停、窗口看得见、新局笺没开时转；
+  // 停的时候按不摇的样子画回一遍（静的样子和以前一模一样）。
+  let swayT = 0;
+  /** 缓存的阴影、接触影是不是这一次的光（render 写过、大小没变）。 */
+  let swayCached = false;
+  /** 画面上现在是不是摇着的那一帧（停的时候要画回不摇的）。 */
+  let swayShown = false;
+  const swayStat = { ticks: 0, ms: 0, maxMs: 0 };
+  const hasGobo = (L) => !!(L.a?.gobo || (L.b && L.mix > 0 && L.b.gobo));
+  /** 这一刻的风（主线的天气接口给了风速以后从 sky.wind 来；现在按天气种类）。 */
+  const swayCfg = () => swayOf(sky?.weather ?? "clear", sky?.wind ?? null);
+  const swayOk = (L = cfg()) => mode === "gl" && !!G && !!sky && !paused && !doc?.hidden && motionOf() === "normal" && !calm && !!sceneKey && W > 1 && hasGobo(L) && swayCfg().amp > 0;
+  /** 给着色器的那一份（光照画布的 CSS 像素）。 */
+  function swayArgs() {
+    const kk = k();
+    const q = swayAt(swayCfg(), now().getTime() / 1000);
+    return { x: q.x * kk, y: q.y * kk, ph: q.ph, f: (Math.PI * 2) / (260 * kk), root: bx + (REF.W + 20 - REF.x) * kk, span: 380 * kk };
+  }
+  function stopSway() {
+    if (swayT) clearTimer(swayT);
+    swayT = 0;
+    G?.setSway(null);
+    // 窗口藏着时不画（回来时要么接着摇，要么那时再画回静的）
+    if (doc?.hidden) return;
+    if (swayShown && G && mode === "gl" && sceneKey && !G.lost()) G.drawLights(cfg(), drawArgs(), setGobo);
+    swayShown = false;
+  }
+  function startSway() {
+    if (!swayOk()) return stopSway();
+    if (!swayT) swayT = timer(drawSway, Math.round(1000 / SWAY.fps));
+  }
+  function drawSway() {
+    swayT = 0;
+    const L = cfg();
+    if (!swayOk(L) || G.lost()) return stopSway();
+    const t0 = clock();
+    G.setSway(swayArgs());
+    G.drawLights(L, drawArgs(), setGobo, swayCached ? "read" : "write");
+    swayCached = true;
+    swayShown = true;
+    const ms = clock() - t0;
+    swayStat.ticks++;
+    swayStat.ms += ms;
+    swayStat.maxMs = Math.max(swayStat.maxMs, ms);
+    swayT = timer(drawSway, Math.round(1000 / SWAY.fps));
+  }
+  const offMotion = onMotion(() => {
+    startDrift();
+    startSway();
+  });
   /** 这一盘要不要浮尘：每次算光时直接读主题变量（换棋种时 data-game 可能比 refresh 晚一步换）。 */
   const wantMotes = () => {
     if (typeof getComputedStyle !== "function") return theme.motes;
@@ -1636,6 +1852,7 @@ export function createLighting(o) {
     goboKey = "";
     gobos.clear();
     goboUp = null;
+    swayCached = false;
     dropOverlays();
     ALB = HGT = MAT = null;
     sceneKey = "";
@@ -1694,12 +1911,15 @@ export function createLighting(o) {
     const S = q * kk;
     // 盘面那一块（棋盘交来的，棋盘坐标）：树影淡一半
     const calm = surf ? { x: q * (bx + surf.x), y: q * (by + surf.y), w: q * surf.w, h: q * surf.h, feather: Math.max(1, q * 6) } : null;
-    paintGoboTree(cv.getContext("2d"), cv.width, cv.height, S, q * (bx - REF.x * kk), q * (by - REF.y * kk), { ...c.goboOpts, calm });
-    gobos.set(key, cv);
+    // 树那一层单独留一份、拼成三个通道（packGobo）：摇树影时着色器只错开树、窗格不动
+    const parts = {};
+    paintGoboTree(cv.getContext("2d"), cv.width, cv.height, S, q * (bx - REF.x * kk), q * (by - REF.y * kk), { ...c.goboOpts, calm, parts });
+    const out = parts.tree ? packGobo(cv, parts) : cv;
+    gobos.set(key, out);
     while (gobos.size > 2) gobos.delete(gobos.keys().next().value);
-    gobo = cv;
+    gobo = out;
     goboKey = key;
-    return cv;
+    return out;
   }
   /** 这一遍要的窗影传给显卡（同一张不重传）。 */
   let goboUp = null;
@@ -1855,7 +2075,18 @@ export function createLighting(o) {
       return;
     }
     const t0 = clock();
-    G.drawLights(cfg(), drawArgs(), setGobo);
+    const L = cfg();
+    // 摇着的时候：这一遍顺手把阴影、接触影写进缓存（摇的那几帧读它），画面按这一刻摇到的位置画（不会一跳）
+    const swaying = swayOk(L);
+    G.setSway(swaying ? swayArgs() : null);
+    G.drawLights(L, drawArgs(), setGobo, swaying ? "write" : null);
+    swayCached = swaying;
+    swayShown = swaying;
+    if (swaying) startSway();
+    else if (swayT) {
+      clearTimer(swayT);
+      swayT = 0;
+    }
     stats.renderMs = clock() - t0;
     stats.renders++;
     // 读过的边带先留着当旧的用，空闲时再换（见 shotStale）；闪电那一遍（quiet）也一样，只是不排重画
@@ -2158,6 +2389,7 @@ export function createLighting(o) {
       else checkTime();
       scheduleFlash();
       startDrift();
+      startSway();
     },
     /** 深色主题吗（象棋硝烟挑颜色）。 */
     dark: () => theme.dark,
@@ -2165,6 +2397,29 @@ export function createLighting(o) {
     motes: () => ({ on: !!motesCv, n: motesN }),
     /** 测试、看数：会动的那一层在不在转、上一回画了几颗浮尘几道水痕、转过几回、每回多少毫秒。 */
     drift: () => ({ on: !!driftCv, timer: !!driftT, homes: driftList.length, rain: driftRain.length, ...driftStat, avgMs: driftStat.ticks ? driftStat.ms / driftStat.ticks : 0 }),
+    /** 测试、看数：树影摇不摇（timer 排着没有、画面上是不是摇着的那一帧）、摇过几帧、每帧多少毫秒（CPU 这边）。 */
+    sway: () => ({ timer: !!swayT, shown: swayShown, cached: swayCached, ...swayStat, avgMs: swayStat.ticks ? swayStat.ms / swayStat.ticks : 0, ...swayCfg() }),
+    /**
+     * 量摇一帧多久（毫秒，连画 n 遍只读回一次、除以 n），和整张重算（benchBatch）比。走光照层、有窗影时才有数。
+     */
+    benchSway(n = 15) {
+      if (!G || mode !== "gl") return null;
+      const L = cfg();
+      if (!hasGobo(L)) return null;
+      G.setSway(swayArgs());
+      G.drawLights(L, drawArgs(), setGobo, "write");
+      G.pixel();
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) {
+        G.setSway({ ...swayArgs(), ph: [i * 0.3, i * 0.41, i * 0.87] });
+        G.drawLights(L, drawArgs(), setGobo, "read");
+      }
+      G.pixel();
+      const ms = (performance.now() - t0) / n;
+      swayCached = true;
+      swayShown = true;
+      return ms;
+    },
     /** 测试：叠着的两张在不在、淡变和闪电各有过几次；flashNow() 马上闪一下。 */
     overlays: () => ({ fade: !!fadeCv, flash: !!flashCv, flashTimer: !!flashT, ...fx }),
     flashNow: () => flash(),
@@ -2190,6 +2445,8 @@ export function createLighting(o) {
     destroy() {
       if (tick) clearTimer(tick);
       tick = 0;
+      if (swayT) clearTimer(swayT);
+      swayT = 0;
       dropOverlays();
       dropMotes();
       offMotion();
