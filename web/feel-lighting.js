@@ -24,6 +24,7 @@ import { setSceneLight } from "./feel-light.js";
 import { rand, rgba } from "./feel-material.js";
 import { DRIFT, SWAY, driftAt, driftMotes, homesOf, rainStreaks, streakAt, swayAt, swayOf, windOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
+import { woodSlab, woodTable } from "./feel-wood.js";
 
 /** 样片里盘的位置和边长（换算用）。 */
 const REF = Object.freeze({ x: 40, y: 70, s: 400, W: 480, H: 520 });
@@ -1214,6 +1215,9 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
   };
 }
 
+/** 木纹、纸纹的起伏有多高（CSS 像素；web/feel-wood.js 的高度图 0…1 乘它）：深色红木桌打磨得平，起伏只有四分之一。 */
+const WOOD_AMP = Object.freeze({ table: 1.1, tableDark: 0.25, slab: 0.7, paper: 0.3 });
+
 // —— 主题里读的（web/theme.css、go-theme.css、xiangqi-theme.css 的「光照层」一段） ——
 function readScene(el) {
   const s = typeof getComputedStyle === "function" && el ? getComputedStyle(el) : null;
@@ -1232,6 +1236,9 @@ function readScene(el) {
     // 木纹里亮的那几道带子：浅色木头用暖白；深色木头给一个只亮一点的（不然像划痕）
     slabHi: v("--lit-slab-hi", "#fff3dc"),
     slabH: num("--lit-slab-h", 14),
+    // 木纹贴图用哪种木（web/feel-wood.js woodOf；不写按深浅色定）
+    tableWood: v("--lit-table-wood", ""),
+    slabWood: v("--lit-slab-wood", ""),
     // 平时的浮尘（「L4」）：象棋给 1（web/xiangqi-theme.css），五子棋、围棋没有
     motes: num("--lit-motes", 1) > 0,
     dark: typeof document !== "undefined" && document.documentElement.dataset.theme === "dark",
@@ -1895,15 +1902,26 @@ export function createLighting(o) {
     table = make(Math.round(W * dpr), Math.round(H * dpr));
     const g = table.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    woodRect(g, 0, 0, W, H, theme.table, theme.tableGrain, 3, { alpha: theme.tableAlpha, angle: 1.52, scale: 1.6 });
+    const wt = tableWood();
+    if (wt) g.drawImage(wt.alb, 0, 0, W, H);
+    else woodRect(g, 0, 0, W, H, theme.table, theme.tableGrain, 3, { alpha: theme.tableAlpha, angle: 1.52, scale: 1.6 });
     return table;
+  }
+  /** 木纹贴图（web/feel-wood.js）铺的桌面、底板：贴图没读好回 null，照程序纹理画。磨损在你手边（盘下沿正中往下）。 */
+  function tableWood() {
+    return woodTable(W, H, Math.min(dpr, 1.5), theme, { x: bx + bw / 2, y: H });
+  }
+  function slabWood() {
+    return woodSlab(bw, bh, Math.min(dpr, 1.5), theme);
   }
   function slabOf() {
     if (slab) return slab;
     slab = make(Math.round(bw * dpr), Math.round(bh * dpr));
     const g = slab.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (theme.slabKind === "paper") paperRect(g, 0, 0, bw, bh, theme.slab, theme.slabGrain, 7);
+    const ws = slabWood();
+    if (ws) g.drawImage(ws.alb, 0, 0, bw, bh);
+    else if (theme.slabKind === "paper") paperRect(g, 0, 0, bw, bh, theme.slab, theme.slabGrain, 7);
     else woodRect(g, 0, 0, bw, bh, theme.slab, theme.slabGrain, 7, { alpha: 0.16, angle: 0.06, hi: theme.slabHi });
     return slab;
   }
@@ -2018,6 +2036,15 @@ export function createLighting(o) {
     hg.setTransform(hd, 0, 0, hd, 0, 0);
     hg.fillStyle = e.hv(0);
     hg.fillRect(0, 0, W, H);
+    // 木纹的起伏按振幅加上去（板缝最低）
+    const wt = tableWood();
+    if (wt) {
+      hg.save();
+      hg.globalCompositeOperation = "lighter";
+      hg.globalAlpha = Math.min(1, (theme.dark ? WOOD_AMP.tableDark : WOOD_AMP.table) / e.hmax);
+      hg.drawImage(wt.hgt, 0, 0, W, H);
+      hg.restore();
+    }
     hg.fillStyle = e.hv(top);
     hg.fillRect(bx, by, bw, bh);
     hg.lineWidth = 1;
@@ -2029,6 +2056,7 @@ export function createLighting(o) {
     mg.setTransform(hd, 0, 0, hd, 0, 0);
     mg.fillStyle = e.mv(0.12);
     mg.fillRect(0, 0, W, H);
+    if (wt) mg.drawImage(wt.gls, 0, 0, W, H);
     if (props.length && propsPaint) {
       for (const g of [hg, mg]) {
         g.save();
@@ -2049,6 +2077,18 @@ export function createLighting(o) {
     }
     mg.fillStyle = e.mv(paperSlab ? 0.04 : 0.18);
     mg.fillRect(bx, by, bw, bh);
+    const ws = slabWood();
+    if (ws) {
+      mg.drawImage(ws.gls, bx, by, bw, bh);
+      hg.save();
+      hg.globalCompositeOperation = "lighter";
+      hg.globalAlpha = Math.min(1, (paperSlab ? WOOD_AMP.paper : WOOD_AMP.slab) / e.hmax);
+      hg.beginPath();
+      hg.rect(bx + 3, by + 3, bw - 6, bh - 6);
+      hg.clip();
+      hg.drawImage(ws.hgt, bx, by, bw, bh);
+      hg.restore();
+    }
     if (relief) {
       for (const g of [hg, mg]) {
         g.save();

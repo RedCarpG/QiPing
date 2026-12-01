@@ -74,6 +74,13 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.waitForFunction(() => !!window.__deliver);
     await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...prefs });
     await page.evaluate(() => document.fonts.ready);
+    // 木纹贴图（web/feel-wood.js）是后台读的，读好了会重画一次：等它读好（或读不到）再开始比
+    for (let i = 0; i < 200; i++) {
+      // 写成字符串：vitest 会改写测试文件里的 import()
+      const st = await page.evaluate('import("./feel-wood.js").then((m) => m.woodStats().state)');
+      if (st !== "loading" && st !== "idle") break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
     await page.clock.runFor(50);
     await page.evaluate(() => {
       window.__rafN = 0;

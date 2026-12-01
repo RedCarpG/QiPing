@@ -14,6 +14,8 @@ import { motion, onMotion, setMotionPref, still } from "./motion.js";
 import { slipsAnim } from "./slips-anim.js";
 import { bindFinish, createFeel } from "./feel.js";
 import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./feel-lighting.js";
+import { loadWoods } from "./feel-wood.js";
+import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
 import { boxSlots, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
 import { handsNow, useBowls, useFeel, warmLayers } from "./feel-hand.js";
@@ -7619,13 +7621,22 @@ function sizeMid() {
 }
 const sideObserver = new ResizeObserver(sizeMid);
 for (const id of ["bar", "kinds", "debug-mark"]) sideObserver.observe($(id));
-new MutationObserver(() => {
+/** 换了主题、深浅色、棋种（或者木纹贴图刚读好）：各层重读颜色、作废缓存、重画。 */
+function reTheme() {
   feel.refresh();
   lighting.refresh();
   warmEnd($("fx").clientWidth, feel.colors());
   alt().refreshColors();
   render();
-}).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "data-game"] });
+}
+new MutationObserver(reTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "data-game"] });
+// 木纹贴图（web/feel-wood.js）：后台读，读好以前照程序纹理画；读好了盘面、摆件的小图缓存作废，重画一次
+loadWoods().then((ok) => {
+  if (!ok) return;
+  clearMaterial();
+  props2dKey = "";
+  reTheme();
+});
 // 设置里的说明收进项名旁的「?」：字不变，开页时包一次
 hintNotes($("p-settings"), { onToggle: markOverflow });
 // 「对手」页同一套：引擎的许可说明、分析说明、她的话、今天的额度收进项名旁的「?」；引擎的状态行、难度那一句照常摆着

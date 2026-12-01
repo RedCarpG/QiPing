@@ -9,6 +9,7 @@
 
 import { paintStoneAlbedo, reliefStone, reliefPiece } from "./feel-lighting.js";
 import { rand } from "./feel-material.js";
+import { woodBowlAlbedo, woodBowlRelief, woodBoxAlbedo, woodBoxRelief } from "./feel-wood.js";
 
 /** 枣木的颜色（罐身、盒子）：外沿深、中间亮一点。 */
 const WOOD = { hi: "#b07a4a", mid: "#8a5530", lo: "#4d2c14", grain: "rgba(40,20,6,0.2)", mouth: "#24160c" };
@@ -148,6 +149,11 @@ function boxPieces(p) {
 /** 一只罐的底色（罐身木纹、罐口、罐里的子）。 */
 function bowlAlbedo(g, p, c) {
   const { x, y, r } = p;
+  // 木纹贴图读好了用枣木的纹（web/feel-wood.js），没读好照下面的渐变 + 几圈线
+  if (woodBowlAlbedo(g, x, y, r, p.color)) {
+    bowlInside(g, p, c);
+    return;
+  }
   const wood = g.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
   wood.addColorStop(0, WOOD.hi);
   wood.addColorStop(0.6, WOOD.mid);
@@ -164,6 +170,11 @@ function bowlAlbedo(g, p, c) {
     g.ellipse(x + (R() - 0.5) * 3, y + (R() - 0.5) * 3, r * (0.8 + k * 0.035), r * (0.78 + k * 0.035), R(), 0, Math.PI * 2);
     g.stroke();
   }
+  bowlInside(g, p, c);
+}
+/** 罐口和罐里的子。 */
+function bowlInside(g, p, c) {
+  const { x, y } = p;
   const { ri, sr, pts } = bowlStones(p);
   g.fillStyle = WOOD.mouth;
   g.beginPath();
@@ -180,13 +191,17 @@ function boxAlbedo(g, p) {
   const { x, y, w, h } = p;
   const x0 = x - w / 2;
   const y0 = y - h / 2;
+  const { pad, at } = boxPieces(p);
+  if (woodBoxAlbedo(g, x0, y0, w, h, pad * 0.6, Math.min(w, h) * 0.08)) {
+    for (const q of at) pieceAlbedo(g, q);
+    return;
+  }
   const wood = g.createLinearGradient(x0, y0, x0 + w, y0 + h);
   wood.addColorStop(0, WOOD.hi);
   wood.addColorStop(1, WOOD.mid);
   g.fillStyle = wood;
   roundRect(g, x0, y0, w, h, Math.min(w, h) * 0.08);
   g.fill();
-  const { pad, at } = boxPieces(p);
   g.fillStyle = "#6e4426";
   roundRect(g, x0 + pad * 0.6, y0 + pad * 0.6, w - pad * 1.2, h - pad * 1.2, Math.min(w, h) * 0.05);
   g.fill();
@@ -267,6 +282,7 @@ function bowlRelief(hg, mg, e, p) {
   mg.beginPath();
   mg.arc(x, y, r, 0, Math.PI * 2);
   mg.fill();
+  woodBowlRelief(hg, mg, e, x, y, r, p.color);
   const { ri, sr, pts } = bowlStones(p);
   for (const g of [hg, mg]) {
     g.save();
@@ -293,6 +309,7 @@ function boxRelief(hg, mg, e, p) {
   mg.fillStyle = e.mv(0.3, 0);
   roundRect(mg, x0, y0, p.w, p.h, 4);
   mg.fill();
+  woodBoxRelief(hg, mg, e, x0, y0, p.w, p.h, pad * 0.6, Math.min(p.w, p.h) * 0.08);
   for (const q of at) reliefPiece(hg, mg, e, 1.5, q.x, q.y, q.r, q.dark ? null : q.face, `700 ${Math.max(7, Math.round(q.r * 1.12))}px ${FONT}`);
 }
 
