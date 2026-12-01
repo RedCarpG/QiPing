@@ -6204,8 +6204,9 @@ function placeSlips() {
   kr.style.top = `${Math.round(b.y + b.s + 4)}px`;
   // 按键提示那一行：浮着时跟着棋盘
   if (!$("keytip").hidden) placeKeyTip(b);
-  // 桌上的摆件：棋盘看得见时才放（课表、游历地图那几页不放）；象棋盒里装着吃掉的子
-  const on = !$("board").hidden && !sheetShown();
+  // 桌上的摆件：棋盘看得见时才放（课表、游历地图那几页不放）；象棋盒里装着吃掉的子。
+  // 窄窗口题签开着时也不放：题签的字直接写在棋盘下面的桌上，两角的罐 / 盒会压住字
+  const on = !$("board").hidden && !sheetShown() && !(narrow && deskOn);
   const capsAll = on && kind === "xiangqi" ? (alt()?.caps?.() ?? []) : [];
   // 刚吃的那一颗先不画进棋盒（桌上那一颗从淡到实落进去，CAP_HOLD 毫秒后再画进光照层）
   // 只在吃子动画真的在播时扣住（摆局面、悔棋、关了再开不扣）；到点还没被 finish 放掉才补画一次

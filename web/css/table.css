@@ -781,7 +781,7 @@
 }
 
 /* ══ 题签：启蒙、残局做题时，这一题（#p-primer 那一页）摆在桌上（main.js renderDesk、placeSlips；docs/primer.md §9.2） ══
-   宽窗口在棋盘右边，窄窗口在棋盘下面；纸的样子在 paper.css「启蒙、残局的题签和课表也是一张笺」，字多了里面自己滚。 */
+   宽窗口在棋盘右边，窄窗口在棋盘下面；字的样子在 paper.css「启蒙、残局的题签和课表：字直接写在桌上」，字多了里面自己滚。 */
 .prdesk {
   position: absolute;
   z-index: 5;
