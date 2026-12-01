@@ -8,7 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { CirraHost, PluginDeed, PluginGameRecord, PluginGameStart, PluginPlace, PluginReaction, PluginSource, PluginWeatherNow } from "cirra-plugins-kit/api";
-import { activate, askText, cleanText, emptyStats, endKind, loadStats, parse, summary, tally } from "../src/index.js";
+import { activate } from "../src/index.js";
+import { askText } from "../src/ask-text.js";
+import { cleanText, parse } from "../src/protocol.js";
+import { emptyStats, endKind, loadStats, summary, tally } from "../src/stats.js";
 import { emptyBond } from "../src/bond.js";
 import { emptyLedger, guideEvents } from "../src/ledger.js";
 import { LINES, pickLine } from "../src/lines.js";
@@ -1036,7 +1039,7 @@ describe("复盘（§3.6）", () => {
     expect(parse({ type: "review-ask", id, turn: 9, text: "  " })).toBeNull();
   });
 
-  it("从这里换一手：指导、不进记录、不算成绩、不交代给她；局面接着那几手", () => {
+  it("从这里接着下：指导、不进记录、不算成绩、不交代给她；局面接着那几手", () => {
     const { f } = played();
     const rows = f.index().length;
     const rounds = f.rounds.length;
@@ -2028,7 +2031,7 @@ describe("棋逢对手：围棋 9 路（L1–L3 围棋）", () => {
 
 /**
  * level.json：五子棋 μ 1300、σ 100、算了 20 局；最近 base 局（有质量那份的）表现 1300，再往后几局是 xs（μ0 都是 1300）；bond.json 的阶段 stage。
- * 五子棋的门槛（README「水平突变」）：最近 2 局（有质量那份的）比之前 8 局的平均高（低）≥ 250、两局各 ≥ 100。
+ * 五子棋的门槛（docs/features.md「水平突变」）：最近 2 局（有质量那份的）比之前 8 局的平均高（低）≥ 250、两局各 ≥ 100。
  * 品已经定到头了（pin）：这几条只看突变，不让「头一回定品」那句掺进来（定品另测，文件最后）。
  */
 function shiftFiles(xs: number[], stage = 0, extra: Record<string, unknown> = {}, at = Date.now(), base = 8) {

@@ -1,0 +1,173 @@
+/* ══ 这一局的按钮：写在棋盘下沿的盘边里 ══
+   #slips 是一行字，摆在棋盘外框线和画布下沿之间那一条（main.js 的 placeSlips；棋盘留够这一条：web/board-edge.js）。
+   宽窗口、窄窗口一样，棋盘左边不再立一列。字像刻在盘边上：阴刻（字凹进去，上沿一道暗、下沿一道亮），墨色不浓；
+   新局、开始、再来一局这些主按钮的槽里填朱；点不了的刻得浅、灰。指上去字底下一笔很淡的朱墨，按下更浓（同菜单、新局笺选中的那一笔）。
+   光照层开着时（.carved，main.js 的 placeSlips）字刻进光照层的底色和高度里、跟着光走（web/feel-lighting.js setCarve），这里的字透明，只留指上去那一笔。
+   盖掉 table.css 里纸签的纸底、字的晕、字之间的小点、指上去的下划线。换一套时的动画在 web/slips-anim.js。 */
+.slips {
+  /* 刻字：槽里的墨、下沿那道亮、上沿那道暗；填朱；点不了的灰 */
+  --carve-ink: color-mix(in srgb, var(--text) 66%, transparent);
+  --carve-hi: rgb(255 250 238 / 0.6);
+  --carve-lo: rgb(45 28 12 / 0.38);
+  --carve-red: color-mix(in srgb, var(--vermilion) 82%, transparent);
+  --carve-off: rgb(128 122 114 / 0.62);
+  --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'%3E%3Cpath fill='%23b8371f' d='M2 22 C 20 8, 60 6, 120 9 C 190 12, 250 8, 292 14 C 298 18, 296 26, 288 28 C 240 33, 180 31, 120 33 C 70 35, 30 36, 8 32 C 0 30, -2 26, 2 22 Z'/%3E%3C/svg%3E");
+  gap: 1.4rem;
+  align-items: center;
+}
+.slips > button,
+:root[data-theme="dark"] .slips > button,
+.slips[data-dir] > button {
+  isolation: isolate;
+  min-width: 0;
+  min-height: 0;
+  /* 上下留白不显眼，点得着（盘边多高它就多高） */
+  padding: 0.3rem 0.4rem;
+  border-radius: 0;
+  writing-mode: horizontal-tb;
+  font: 400 1.5rem/1 var(--font-brush);
+  letter-spacing: 0.18em;
+  color: var(--carve-ink);
+  text-shadow:
+    0 1px 0 var(--carve-hi),
+    0 -1px 0 var(--carve-lo);
+  background: none;
+  box-shadow: none;
+  filter: none;
+  rotate: 0deg !important;
+  transition: scale 0.08s ease-out;
+}
+.slips > button.primary,
+.slips > button.red,
+:root[data-theme="dark"] .slips > button.primary,
+:root[data-theme="dark"] .slips > button.red {
+  color: var(--carve-red);
+  background: none;
+}
+.slips > .swap {
+  color: color-mix(in srgb, var(--carve-ink) 75%, transparent);
+}
+/* 点不了：灰、刻得浅（只剩下沿一道淡亮） */
+.slips > button:disabled,
+:root[data-theme="dark"] .slips > button:disabled {
+  opacity: 1;
+  color: var(--carve-off);
+  text-shadow: 0 1px 0 color-mix(in srgb, var(--carve-hi) 50%, transparent);
+}
+:root[data-theme="dark"] .slips {
+  --carve-ink: color-mix(in srgb, var(--text) 56%, transparent);
+  --carve-hi: rgb(255 238 214 / 0.12);
+  --carve-lo: rgb(0 0 0 / 0.7);
+  --carve-red: color-mix(in srgb, var(--vermilion) 72%, transparent);
+  --carve-off: rgb(150 142 132 / 0.34);
+}
+/* 光照层开着：字刻在光照层里，这里透明 */
+.slips.carved > button,
+.slips.carved > button:disabled,
+:root[data-theme="dark"] .slips.carved > button {
+  color: transparent;
+  text-shadow: none;
+}
+/* 字底下那一笔朱墨（平时藏着；主按钮一直铺着）。盖掉字之间的小点 */
+.slips > button::before,
+.slips > button + button::before,
+.slips[data-dir] > button + button::before,
+.slips > button.first::before {
+  content: "";
+  display: block;
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 50%;
+  width: auto;
+  height: 1.6em;
+  margin: 0;
+  border-radius: 0;
+  translate: 0 -50%;
+  background: var(--stroke) center / 100% 100% no-repeat;
+  box-shadow: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.slips > button::after {
+  display: none;
+}
+.slips > button:hover:not(:disabled),
+.slips > button:focus-visible {
+  translate: none;
+  transform: none;
+  text-decoration: none;
+  outline: none;
+}
+.slips > button:hover:not(:disabled)::before,
+.slips > button:focus-visible::before {
+  opacity: 0.3;
+}
+/* 指上去：字整个清楚起来（墨浓、一圈桌色的晕托住）；光照层开着时字本来透明，这时也写出来，浮在刻痕上 */
+.slips > button:is(:hover, :focus-visible):not(:disabled),
+:root[data-theme="dark"] .slips > button:is(:hover, :focus-visible):not(:disabled),
+.slips.carved > button:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--text);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 8px var(--halo);
+}
+.slips > button:is(.primary, .red):is(:hover, :focus-visible):not(:disabled),
+.slips.carved > button:is(.primary, .red):is(:hover, :focus-visible):not(:disabled) {
+  color: var(--vermilion);
+}
+.slips > button:active:not(:disabled) {
+  translate: none;
+  scale: 0.97;
+}
+.slips > button:active:not(:disabled)::before {
+  opacity: 0.5;
+}
+/* 键盘：朱色虚线框（主按钮那一笔本来就在，光靠它看不出焦点） */
+.slips > button:focus-visible {
+  outline: 1.5px dashed color-mix(in srgb, var(--vermilion) 70%, transparent);
+  outline-offset: 3px;
+}
+/* 悔棋的次数 */
+.slips .cnt {
+  width: auto;
+  height: auto;
+  margin: 0 0 0 0.3rem;
+  border: none;
+  font-family: var(--font-num);
+  font-size: 0.95rem;
+  letter-spacing: 0;
+  opacity: 0.6;
+}
+/* 盘边上放不下（窄窗口、下完了印和落款挡着）：收紧一档 */
+.slips.tight {
+  gap: 0.25rem;
+}
+.slips.tight > button {
+  font-size: 1.25rem;
+  letter-spacing: 0.02em;
+  padding: 0.3rem 0.25rem;
+}
+.card[data-layout="narrow"] .slips:not(.tight) {
+  gap: 0.6rem;
+}
+.card[data-layout="narrow"] .slips > button {
+  font-size: 1.4rem;
+  letter-spacing: 0.1em;
+  padding: 0.4rem 0.35rem;
+}
+.card[data-layout="narrow"] .slips.tight > button {
+  font-size: 1.2rem;
+  letter-spacing: 0.02em;
+  padding: 0.4rem 0.25rem;
+}
+/* 换下来的那一套（web/slips-anim.js 摆的影子，淡掉时看得见、点不着） */
+.slips.slips-ghost {
+  pointer-events: none;
+}
+:root[data-motion="off"] .slips > button,
+:root[data-motion="off"] .slips > button::before {
+  transition: none;
+}

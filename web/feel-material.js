@@ -9,6 +9,7 @@
 //   只有图没画过（新的大小、新的主题、新的木纹角度）才画一次；局面不变、静着的时候不画、也不排 rAF（这一层没有自己的循环）。
 //   renders 记一共画了几张（测试看「静着不画」）。没有 document（单元测试）时 sprite() 回 null，画的人退回直接画。
 
+import { woodSurface2d } from "./feel-wood.js";
 const TAU = Math.PI * 2;
 
 /** 木纹角度的范围（弧度）：大致横着，−35° … 35°（和碎子以前的随机角度一样宽）。 */
@@ -269,6 +270,8 @@ export function paintBleed(g, cx, cy, r, ink, alpha, kind = 0) {
  */
 export function paintSurface(g, w, h, m, { seed = 1, feather = 0.06 } = {}) {
   if (m.surface === "none" || !(m.fiber > 0)) return;
+  // 木纹贴图读好了（web/feel-wood.js）：盘面的木纹 / 纸纹用它
+  if (woodSurface2d(g, w, h, m)) return;
   const R = rand(seed * 7919 + 13);
   const fade = (x, y) => {
     if (!feather) return 1;

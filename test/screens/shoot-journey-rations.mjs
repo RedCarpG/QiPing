@@ -2,13 +2,13 @@
 // 赌注赢了的四选一、没过（吃了一份干粮）。五子棋；浅色宽窗口各一张，另加茶歇的深色、窄窗口和出发的窄窗口。生成 test/screens/rations-*.png（不进 git）。
 //   node test/screens/shoot-journey-rations.mjs [--only <名字前缀>]   （要 Playwright：NODE_PATH 指到装了 playwright 的 node_modules）
 // 照 shoot-map.mjs：本机小服务器 + 假宿主，插件那一半是真的（src/journey.ts 用 esbuild 编一份），这一趟直接摆到要截的那一页。光影不开。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchBrowser } from "./launch.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -35,16 +35,7 @@ const FAKE = `
   window.__sent = [];
   window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const STAGE = 2;
 const LEFT = { type: "left", available: true, left: { round: 9, day: 71, dayMax: 100, low: false, ready: true, level: "normal" } };
@@ -112,6 +103,8 @@ LIST.push({ name: "rations-tea-dark", what: "tea", theme: "dark", w: 1200, h: 78
 LIST.push({ name: "rations-tea-narrow", what: "tea", theme: "light", w: 380, h: 620 });
 LIST.push({ name: "rations-start-narrow", what: "start", theme: "light", w: 380, h: 620 });
 LIST.push({ name: "rations-bet-narrow", what: "bet", theme: "light", w: 380, h: 620 });
+LIST.push({ name: "rations-bet-dark", what: "bet", theme: "dark", w: 1200, h: 780 });
+LIST.push({ name: "rations-pick4-dark", what: "pick4", theme: "dark", w: 1200, h: 780 });
 for (const s of LIST) if (!only || s.name.startsWith(only)) await shoot(s);
 await browser.close();
 server.close();

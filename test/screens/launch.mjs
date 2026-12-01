@@ -10,17 +10,29 @@
 //   - 环境变量 QIPING_PW_SOFT=1：不试显卡，直接走上面的退回（要每台机器结果一致、复现 CI 时用）。
 //   - litQuery：光照层开着要往地址里加的参数——显卡时光照层本来就走 gl，是 ""；swiftshader 时是 "litsoft&litq=low"
 //     （软件渲染也照算光，用测试精度）；lit: false 退回时是 ""。
+//   - 环境变量 QIPING_DOM_MAP=<目录>：记页面测试用到了 web/ 的哪些函数、CSS 规则（test/dom-map/build.mjs 设，平常不起作用）。
 //   专门测「软件渲染走退路」的测试自己另起一个 swiftshader 的浏览器（launchSoft），不用这个。
+//   - Linux 上没设 UTF-8 的字符集（LANG、LC_ALL、LC_CTYPE 都空或是 C/POSIX，云端容器常这样）时，给浏览器补 LC_CTYPE=C.UTF-8：
+//     Chromium 在 Linux 上按这个字符集把下载的文件名转成本机文件名，转不了的（中文名）整个换成 "download"，
+//     <a download="棋枰存档-….json"> 在这种环境里就拿不到原名。只动字符集，不动界面语言（navigator.language 照旧）。
 import { lowerPriority } from "./nice.mjs";
+import { track } from "../dom-map/capture.mjs";
 
 export const GPU_ARGS = ["--enable-gpu", "--use-angle=d3d11", "--ignore-gpu-blocklist"];
 export const SOFT_ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render|\bwarp\b/i;
 
+/** 起浏览器用的环境变量（见文件头：Linux 上补 UTF-8 字符集）。 */
+export function browserEnv(env = process.env, platform = process.platform) {
+  if (platform !== "linux") return { ...env };
+  const ctype = env.LC_ALL || env.LC_CTYPE || env.LANG || "";
+  return /utf-?8/i.test(ctype) ? { ...env } : { ...env, LC_ALL: "", LC_CTYPE: "C.UTF-8" };
+}
+
 /** 起一个 swiftshader 的浏览器（测退路、或者没显卡时）。 */
 export async function launchSoft(chromium) {
   lowerPriority();
-  return chromium.launch({ args: SOFT_ARGS });
+  return chromium.launch({ args: SOFT_ARGS, env: browserEnv() });
 }
 
 /** 这个浏览器的 WebGL 渲染器名字（拿不到 WebGL 回 null）。 */
@@ -45,21 +57,21 @@ export async function launchBrowser(chromium, { lit = false } = {}) {
   if (process.env.QIPING_PW_SOFT !== "1") {
     let browser = null;
     try {
-      browser = await chromium.launch({ args: GPU_ARGS });
+      browser = await chromium.launch({ args: GPU_ARGS, env: browserEnv() });
       const renderer = await rendererOf(browser);
-      if (renderer && !SOFTWARE.test(renderer)) return { browser, gpu: true, renderer, litQuery: "" };
+      if (renderer && !SOFTWARE.test(renderer)) return { browser: track(browser), gpu: true, renderer, litQuery: "" };
     } catch {
       // 起不来：退回软件渲染
     }
     await browser?.close().catch(() => {});
   }
   if (!lit) {
-    const browser = await chromium.launch();
-    return { browser, gpu: false, renderer: null, litQuery: "" };
+    const browser = await chromium.launch({ env: browserEnv() });
+    return { browser: track(browser), gpu: false, renderer: null, litQuery: "" };
   }
   const browser = await launchSoft(chromium);
   const renderer = await rendererOf(browser).catch(() => null);
-  return { browser, gpu: false, renderer, litQuery: "litsoft&litq=low" };
+  return { browser: track(browser), gpu: false, renderer, litQuery: "litsoft&litq=low" };
 }
 
 /**

@@ -173,35 +173,6 @@
   pointer-events: auto;
 }
 
-/* 按键提示：鼠标在棋盘上停一会儿，棋盘下沿里面浮出一行 */
-.keytip {
-  position: absolute;
-  z-index: 5;
-  margin: 0;
-  padding: 0.25rem 0.9rem;
-  border-radius: 999px;
-  font: 1.1rem/1.6 var(--font-song);
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  background: color-mix(in srgb, var(--paper-solid, #f6f0e3) 88%, transparent);
-  box-shadow: 0 0.1rem 0.6rem rgb(0 0 0 / 0.1);
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translateX(-50%);
-  animation: keytip-in 0.25s ease-out;
-}
-:root[data-theme="dark"] .keytip {
-  background: color-mix(in srgb, #1e1a16 88%, transparent);
-}
-.keytip[hidden] {
-  display: none;
-}
-@keyframes keytip-in {
-  from {
-    opacity: 0;
-  }
-}
-
 /* 她的提议（侧边栏她的话底下） */
 .soffer {
   display: flex;
@@ -778,6 +749,36 @@
 /* 开着对话记录时，她那一句（右边竖写）先让开：笺里最后一句就是它 */
 .main:has(.chat.open) .herline {
   visibility: hidden;
+}
+
+/* ══ 题签：启蒙、残局做题时，这一题（#p-primer 那一页）摆在桌上（main.js renderDesk、placeSlips；docs/primer.md §9.2） ══
+   宽窗口在棋盘右边，窄窗口在棋盘下面；字的样子在 paper.css「启蒙、残局的题签和课表：字直接写在桌上」，字多了里面自己滚。 */
+.prdesk {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: visible;
+}
+.prdesk[hidden] {
+  display: none;
+}
+.prdesk > #p-primer {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.prdesk #primer-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+/* 题签开着：窄窗口棋盘下面那一句（她的话在题签里）不再重复 */
+.card.desk .oneline {
+  display: none !important;
 }
 
 /* ══ 整窗一张棋桌第三步：纸签只剩字；吃子落进棋罐、棋盒；窄窗口她那一句浮几秒淡掉 ══ */

@@ -5,7 +5,7 @@
 //   象棋「认真」（预算 400 ms，不用开局库）最长的一段；
 //   围棋 19 路 600 次模拟最长的一段、中位数；
 //   围棋一盘（9 路 40 手，每局面 300 次）逐手分析最长的一片、九成的片。
-// 每段 12 ms（和页面一样）。README 里的实测数是本机量的；机器忙（别的测试同时跑）时会长，这里只是看看。
+// 每段 12 ms（和页面一样）。docs/features.md 里的实测数是本机量的；机器忙（别的测试同时跑）时会长，这里只是看看。
 
 import { Search as GomokuSearch } from "../web/gomoku-ai.js";
 import { SIZE, newGame, play } from "../web/gomoku-rules.js";

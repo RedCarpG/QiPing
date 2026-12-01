@@ -32,6 +32,11 @@ let bowls = null;
 export const useBowls = (b) => {
   bowls = b;
 };
+/** 象棋桌上两只棋盒在窗口里的位置（main.js 每次摆完桌子给 { you, her }，各 { x, y }，窗口 CSS 像素；没有是 null）：归位时吃掉的子从这里出来。 */
+let boxes = null;
+export const useBoxes = (b) => {
+  boxes = b;
+};
 /** 从罐里送到落点上方多久（毫秒）。 */
 export const REACH = 220;
 /**
@@ -97,6 +102,204 @@ export function sweepStones(A, { cells }) {
   });
   return true;
 }
+/**
+ * 摆子：一盘（下一道题、再来一局）开出来时盘上本来就有的子，一颗颗从那一色的罐里拈过来摆上（离罐近的先摆）。
+ * 刚收过子（sweepStones 还在播）就等它收完再摆。摆上之前那几格先不画（A.lift），落定一颗放一颗。
+ * 「少」：原地淡入；「关」、没有罐、没有飞行层：不播。cells：摆好以后的局面。回 true 表示播了。
+ */
+export function layStones(A, { cells }) {
+  const feel = current;
+  const m = motion();
+  if (!feel || m === "off" || !bowls) return false;
+  const byColor = (v) => [bowls.you, bowls.her].find((b) => b?.color === v) ?? null;
+  const list = [];
+  for (let i = 0; i < cells.length; i++) if (cells[i] === 1 || cells[i] === 2) list.push({ i, v: cells[i], P: A.point(i) });
+  if (!list.length) return false;
+  const wait = feel.remaining();
+  const all = list.map((s) => s.i);
+  A.lift(all, true);
+  const down = new Set();
+  const land = (i) => {
+    if (down.has(i)) return;
+    down.add(i);
+    A.lift([i], false);
+  };
+  if (m !== "normal") {
+    feel.play({
+      dur: wait + SWEEP.less,
+      frame(c, t) {
+        const a = clamp((t - wait) / SWEEP.less);
+        const fl = c.fly;
+        if (!fl || a <= 0) return;
+        for (const s of list) A.draw(fl.g, fl.x0 + s.P.x, fl.y0 + s.P.y, s.v, { h: 0, alpha: a, at: [s.P.x, s.P.y] });
+      },
+      done: () => all.forEach(land),
+    });
+    return true;
+  }
+  let base = null;
+  const gap = Math.min(SWEEP.gap * 2, SWEEP.spread / Math.max(1, list.length - 1));
+  feel.play({
+    dur: wait + SWEEP.spread + SWEEP.fly + 20,
+    frame(c, t) {
+      const fl = c.fly;
+      if (!fl) return;
+      if (!base) {
+        base = { x0: fl.x0, y0: fl.y0 };
+        for (const s of list) {
+          s.from = byColor(s.v);
+          s.d = s.from ? Math.hypot(fl.x0 + s.P.x - s.from.x, fl.y0 + s.P.y - s.from.y) : 0;
+        }
+        list.sort((a, b) => a.d - b.d);
+        list.forEach((s, k) => (s.at = wait + k * gap));
+      }
+      for (const s of list) {
+        const u = (t - s.at) / SWEEP.fly;
+        if (u <= 0) continue;
+        if (u >= 1 || !s.from) {
+          land(s.i);
+          continue;
+        }
+        const x1 = base.x0 + s.P.x;
+        const y1 = base.y0 + s.P.y;
+        const e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2;
+        const [x, y] = reachArc(s.from.x, s.from.y - s.from.r * 0.2, x1, y1, e);
+        // 从罐口拈起来（先淡入、小一点），升到 1.6 再落到盘面
+        const h = u < 0.6 ? 1.6 * (u / 0.6) : 1.6 * (1 - (u - 0.6) / 0.4);
+        A.draw(fl.g, x, y, s.v, { h, scale: 0.82 + 0.18 * e, alpha: u < 0.2 ? u / 0.2 : 1, at: [s.P.x, s.P.y] });
+      }
+    },
+    done: () => all.forEach(land),
+  });
+  return true;
+}
+/** 象棋归位：一颗滑多久、最晚那颗什么时候起、「少」时多久（毫秒）。 */
+export const HOME = { move: 520, spread: 320, less: 240 };
+
+/**
+ * 两个局面怎么对上（纯函数，测试用）：after 上每一颗子从 before 的哪一格来（同一种子、离得近的先配）；
+ * 原地没动的不算；配不上的（吃掉了的）from 是 null。回 [{ to, from, p }]。
+ */
+export function homeMoves(before, after) {
+  const out = [];
+  const left = new Map();
+  for (let s = 0; s < before.length; s++) {
+    const p = before[s];
+    if (!p || after[s] === p) continue;
+    if (!left.has(p)) left.set(p, []);
+    left.get(p).push(s);
+  }
+  const want = [];
+  for (let s = 0; s < after.length; s++) if (after[s] && before[s] !== after[s]) want.push(s);
+  // 先配离得近的：所有（目标, 来处）按距离排，挨个占
+  const pairs = [];
+  for (const to of want) for (const from of left.get(after[to]) ?? []) pairs.push({ to, from, d: Math.hypot((to % 9) - (from % 9), ((to / 9) | 0) - ((from / 9) | 0)) });
+  pairs.sort((a, b) => a.d - b.d || a.to - b.to || a.from - b.from);
+  const got = new Map();
+  const used = new Set();
+  for (const q of pairs) {
+    if (got.has(q.to) || used.has(q.from)) continue;
+    got.set(q.to, q.from);
+    used.add(q.from);
+  }
+  for (const to of want) out.push({ to, from: got.has(to) ? got.get(to) : null, p: after[to] });
+  return out;
+}
+
+/**
+ * 象棋「再来一局」归位：盘上的子各自滑回开局的位置，吃掉的从棋盒里出来补回原位（红子从吃它的那一方的盒里来）。
+ * 新局已经摆在盘上了；这几格先不画（A.lift），滑到了一颗放一颗。帅、将先动，别的离得近的先动，最多拖 HOME.spread。
+ * 「少」：在新位置上淡入；「关」：不播。before：上一盘最后的局面；after：新局；colorOf(p) 是 0 红 1 黑；youColor：你执哪色。回 true 表示播了。
+ */
+export function homePieces(A, { before, after, colorOf, isKing, youColor = 0 }) {
+  const feel = current;
+  const m = motion();
+  if (!feel || m === "off") return false;
+  const list = homeMoves(before, after);
+  if (!list.length) return false;
+  const all = list.map((q) => q.to);
+  A.lift(all, true);
+  let back = false;
+  const land = () => {
+    if (back) return;
+    back = true;
+    A.lift(all, false);
+  };
+  const T = (q) => A.point(q.to);
+  if (m !== "normal") {
+    feel.play({
+      dur: HOME.less,
+      lead: true,
+      frame(c, t) {
+        const fl = c.fly;
+        if (!fl) return;
+        const a = clamp(t / HOME.less);
+        for (const q of list) {
+          const P = T(q);
+          A.draw(fl.g, fl.x0 + P.x, fl.y0 + P.y, q.p, { h: 0, alpha: a, cell: q.to });
+        }
+      },
+      done: land,
+    });
+    return true;
+  }
+  // 吃掉的那一颗从吃它那一方的盒里来：你执红，红子被她吃了在她的盒里
+  const boxOf = (p) => (boxes ? boxes[colorOf(p) === youColor ? "her" : "you"] : null);
+  const kings = list.filter((q) => isKing(q.p));
+  const rest = list.filter((q) => !isKing(q.p));
+  rest.sort((a, b) => (a.from === null) - (b.from === null) || a.to - b.to);
+  const order = [...kings, ...rest];
+  const gap = HOME.spread / Math.max(1, order.length - 1);
+  order.forEach((q, k) => (q.at = kings.includes(q) ? 0 : Math.min(HOME.spread, 80 + k * gap)));
+  feel.play({
+    dur: HOME.spread + HOME.move + 20,
+    lead: true,
+    frame(c, t) {
+      const fl = c.fly;
+      if (!fl) return;
+      for (const q of order) {
+        const u = (t - q.at) / HOME.move;
+        const P = T(q);
+        const x1 = fl.x0 + P.x;
+        const y1 = fl.y0 + P.y;
+        let x0;
+        let y0;
+        if (q.from !== null) {
+          const F = A.point(q.from);
+          x0 = fl.x0 + F.x;
+          y0 = fl.y0 + F.y;
+        } else {
+          const b = boxOf(q.p);
+          if (!b) {
+            // 没有盒（窄窗口放不下）：原地淡入
+            if (u > 0) A.draw(fl.g, x1, y1, q.p, { h: 0, alpha: clamp(u), cell: q.to, at: [P.x, P.y] });
+            continue;
+          }
+          x0 = b.x;
+          y0 = b.y;
+        }
+        if (u <= 0) {
+          // 还没起：盘上的照原样画在原处；盒里的还在盒里
+          if (q.from !== null) A.draw(fl.g, x0, y0, q.p, { h: 0, cell: q.from, at: [P.x, P.y] });
+          continue;
+        }
+        if (u >= 1) {
+          // 落定了也先画在飞行层上，播完一次放回棋盘（一颗一放，每放一颗整盘连光照层重画一次）
+          A.draw(fl.g, x1, y1, q.p, { h: 0, cell: q.to, at: [P.x, P.y] });
+          continue;
+        }
+        const e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2;
+        // 拿起来贴着盘面滑过去：低低抬一点，从盒里出来的抬高一点、先淡入
+        const lift = q.from === null ? 1.2 : 0.5;
+        const h = lift * Math.sin(Math.PI * u);
+        A.draw(fl.g, x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, q.p, { h, alpha: q.from === null && u < 0.25 ? u / 0.25 : 1, cell: q.to, at: [P.x, P.y] });
+      }
+    },
+    done: land,
+  });
+  return true;
+}
+
 /** 收子：一颗飞多久、一颗接一颗隔多久（最多）、最晚那颗什么时候起飞、「少」时淡掉多久（毫秒）。 */
 export const SWEEP = { fly: 300, gap: 18, spread: 380, less: 200 };
 

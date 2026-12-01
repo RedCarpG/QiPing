@@ -9,18 +9,17 @@
 // 要 Playwright（NODE_PATH）、esbuild、Python + Pillow；走本机显卡（光照层要 WebGL；没显卡会退回软件渲染，很慢）。
 // 出完逐张看一遍（没有调试面板、本机路径），再放进公开仓库 RedCarpG/assets 的 qiping/readme/，README 里链 raw.githubusercontent.com。
 // 截图不进 git。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { launchBrowser } from "./launch.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
-const web = join(here, "..", "..", "web");
 const args = process.argv.slice(2);
 const opt = (k) => {
   const i = args.indexOf(`--${k}`);
@@ -99,16 +98,7 @@ if (own.length) {
     window.__sent = [];
     window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
   `;
-  const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json", ".svg": "image/svg+xml" };
-  const server = createServer((req, res) => {
-    const url = new URL(req.url, "http://x");
-    if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-    const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-    if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-    res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-  });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const base = `http://127.0.0.1:${server.address().port}/`;
+  const { server, base } = await serveWeb(FAKE);
   const { browser, gpu, renderer } = await launchBrowser(chromium, { lit: true });
   console.error("renderer", gpu ? renderer : "(软件渲染)");
   const GAME = (scene) => (scene.startsWith("xq") ? "xiangqi" : scene.startsWith("go") ? "go" : "gomoku");

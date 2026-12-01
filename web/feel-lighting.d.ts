@@ -1,6 +1,8 @@
 // feel-lighting.js 的类型（测试从 TypeScript 引它时用这份）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const EXT: number;
+/** 光照画布、#props 四边比 #wrap 多出多少（CSS 像素）：至少 EXT，左、右、下伸到整张桌面（.card）的边。 */
+export function edgesOf(wrap: any): { l: number; t: number; r: number; b: number };
 export const DAY: Readonly<{ from: number; to: number }>;
 export function timeOf(d: Date): "day" | "night";
 export function untilSwitch(d: Date): number;
@@ -23,7 +25,7 @@ export type LightCfg = {
   H?: number;
 };
 export type Weather = "clear" | "cloudy" | "rain" | "storm" | "snow" | "flash";
-export type Sky = { phase: number; weather: Weather };
+export type Sky = { phase: number; weather: Weather; /** 风多大（米/秒）；刮大风时有。 */ wind?: number };
 export type GoboOpts = {
   soft?: number;
   floor?: number;
@@ -32,7 +34,11 @@ export type GoboOpts = {
   rain?: number;
   /** 盘面那一块（画布像素）：树影只留 keep（默认 TREE_ON_BOARD），边上糊开 feather 像素。 */
   calm?: { x: number; y: number; w: number; h: number; keep?: number; feather?: number } | null;
+  /** 给了就把「只有窗格」那一张（base）和单独一层的树（tree）留在这里（摇树影用，packGobo）。 */
+  parts?: { base?: any; tree?: any } | null;
 };
+/** 摇树影用的窗影：r 平时的窗影、g 只有窗格、b 树那一层的不透明度。 */
+export function packGobo(full: any, parts: { base?: any; tree?: any } | null, birds?: any, into?: any, o?: { over?: any; rect?: number[] | null }): any;
 /** 盘面上的树影留几成。 */
 export const TREE_ON_BOARD: number;
 export type LightingSetting = "live" | "theme" | "off";
@@ -65,6 +71,10 @@ export function shadowFn(cfg: LightCfg, b?: number[]): (x: number, y: number) =>
 export function encoder(hmax: number): { hmax: number; hv(h: number): string; mv(gloss: number, sss?: number, unlit?: number): string };
 export function woodRect(g: any, x: number, y: number, w: number, h: number, base: string, grain: string, seed: number, o?: any): void;
 export function paperRect(g: any, x: number, y: number, w: number, h: number, base: string, fiber: string, seed: number): void;
+/** 窗框右沿在样片坐标里的 x（窗框斜着，越往下越靠右）。 */
+export function windowRightAt(y: number): number;
+/** 一根枝的主干从哪儿起：顺着朝向往回退到窗框外、画布右边（right，样片坐标）外再多 margin。 */
+export function trunkRoot(x: number, y: number, a: number, right?: number, margin?: number): [number, number];
 export function paintGoboTree(g: any, cw: number, ch: number, S: number, ox: number, oy: number, o?: GoboOpts): void;
 export function paintStoneAlbedo(g: any, x: number, y: number, r: number, color: number, c: any, seed?: number): void;
 export function reliefStone(hg: any, mg: any, e: any, top: number, x: number, y: number, r: number, color: number): void;
@@ -80,7 +90,7 @@ export type Lighting = {
   mode(): "gl" | "2d" | "off";
   time(): "day" | "dusk" | "night";
   sky(): Sky | null;
-  /** 屋外现在什么样（「窗外」环境声问的）：不看光影那一项设置；kind 是 Cirra 给的天气种类（调试页指定时 null）。 */
+  /** 屋外现在什么样（「环境」环境声问的）：不看光影那一项设置；kind 是 Cirra 给的天气种类（调试页指定时 null）。 */
   liveSky(): Sky & { kind: string | null };
   place(): { lat: number; lon: number } | null;
   onSky(f: () => void): () => void;
@@ -92,8 +102,8 @@ export type Lighting = {
   calm(): boolean;
   setSky(o: { place?: GeoPlace | null; kind?: string | null }): void;
   pause(p: boolean): void;
-  force(next: { phase: number; weather: string } | null): void;
-  journey(next: { phase: number; kind?: string; weather?: string } | null): void;
+  force(next: { phase: number; weather: string; wind?: number | boolean | null } | null): void;
+  journey(next: { phase: number; kind?: string; weather?: string; wind?: number | boolean | null } | null): void;
   journeySky(): Sky | null;
   forced(): Sky | null;
   overlays(): { fade: boolean; flash: boolean; flashTimer: boolean; fades: number; flashes: number };
@@ -101,6 +111,18 @@ export type Lighting = {
   dark(): boolean;
   motes(): { on: boolean; n: number };
   /** 会动的那一层：浮尘、雨天的水痕。 */
+  /** 窗上的雨滴往下滑：几颗、正在画没有、能从哪儿滑几处、重拼几次、一共重拼多少像素、多少毫秒。 */
+  rainSlide(): { n: number; live: boolean; spots: number; at: { x: number; y: number; a: number }[]; repacks: number; px: number; ms: number };
+  /** 窗外的鸟落下时叫。 */
+  onBird(f: () => void): () => void;
+  /** 调试页「来只鸟」：现在就来一趟；回来了没有。 */
+  birdNow(): boolean;
+  /** 窗外的鸟：在不在、排着没有、能落的地方几处、什么天来（perch / pass / null）、来过几趟、落下几回、重拼几次、一共多少毫秒。 */
+  birds(): { visit: boolean; timer: boolean; perches: number; kind: "perch" | "pass" | null; at: { kind: string; x: number; y: number }[]; visits: number; lands: number; repacks: number; ms: number };
+  /** 树影摇（L3）：计时器排着没有、画面上是不是摇着的那一帧、缓存有没有、摇过几帧、每帧 CPU 这边多少毫秒、这会儿的风。 */
+  sway(): { timer: boolean; shown: boolean; cached: boolean; ticks: number; ms: number; maxMs: number; avgMs: number; amp: number; speed: number };
+  /** 量摇一帧多久（毫秒）；不走光照层、没有窗影回 null。 */
+  benchSway(n?: number): number | null;
   drift(): { on: boolean; timer: boolean; homes: number; rain: number; ticks: number; ms: number; maxMs: number; avgMs: number; n: number; streaks: number };
   begin(key: string, w?: number, h?: number): any;
   commit(spec?: { relief?: (hg: any, mg: any, e: any, top: number) => void; surface?: { x: number; y: number; w: number; h: number } }): void;

@@ -62,13 +62,16 @@
 :root[data-motion="less"] .chat {
   transition-property: none;
 }
-.chat.rv .chat-body > #p-game {
-  opacity: 0.25;
+/* 底下的对话淡一点（多深在下面纸那一节）；笺头右上那枚「今日还能说」不淡（它在复盘那张纸上面露着） */
+.chat .chat-body > #p-game > :not(.sub2) {
+  transition: opacity 0.34s ease;
 }
 /* 「少」「关」：直接换，不滑 */
 :root[data-motion="less"] .chat-body > #p-game,
+:root[data-motion="less"] .chat-body > #p-game > *,
 :root[data-motion="less"] .chat-body > #p-review,
 :root[data-motion="off"] .chat-body > #p-game,
+:root[data-motion="off"] .chat-body > #p-game > *,
 :root[data-motion="off"] .chat-body > #p-review {
   transition: none;
 }
@@ -282,7 +285,7 @@
   -webkit-mask-repeat: repeat-y, no-repeat;
   mask-repeat: repeat-y, no-repeat;
 }
-.chat.rv .chat-body > #p-game {
+.chat.rv .chat-body > #p-game > :not(.sub2) {
   opacity: 0.4;
 }
 
@@ -505,11 +508,51 @@
   pointer-events: none;
   background: linear-gradient(180deg, transparent, var(--paper));
 }
+/* 复盘那张纸放不下时整张滚：没到底时底边一层纸色渐隐，下面写一行「往下还有 ⌄」（main.js markOverflow 标 data-more-below） */
+.chat .chat-body > #p-review[data-more-below]::after {
+  content: "往下还有 ⌄";
+  position: sticky;
+  bottom: -1.2rem;
+  flex: none;
+  display: grid;
+  place-items: end center;
+  height: 4.4rem;
+  margin-top: -4.4rem;
+  padding-bottom: 1.3rem;
+  pointer-events: none;
+  font-size: 1.05rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  background: linear-gradient(180deg, transparent, var(--paper) 45%, var(--paper));
+}
+/* 摆在笺头那一行的右边，和「本局 / 复盘」几个字齐（不压笺头底下那道横线） */
 .chat .chat-body > #p-game > .sub2 {
   position: absolute;
-  top: -2.1rem;
+  top: -3.15rem;
   right: 0;
   margin: 0;
+}
+/* 「今日还能说 N 句」：一枚小印式的数（淡朱框，数字大、两边小字）；快用完时框和底都朱一点 */
+.chat-body .sub2 .r.count {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.15rem;
+  padding: 0.05rem 0.45rem 0.1rem;
+  border: 1px solid color-mix(in srgb, var(--vermilion) 45%, transparent);
+  border-radius: 0.2rem;
+  font: 400 0.95rem/1.5 var(--font-song);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.chat-body .sub2 .r.count b {
+  font: 400 1.35rem/1 var(--font-num);
+  font-variant-numeric: lining-nums;
+  color: var(--vermilion);
+}
+.chat-body .sub2 .r.count.low {
+  border-color: var(--vermilion);
+  background: color-mix(in srgb, var(--vermilion) 10%, transparent);
 }
 .chat:has(.chat-head .ch-go.fwd) .chat-body > #p-game > .sub2 {
   position: static;
@@ -526,4 +569,358 @@
 .chat .chat-body > #p-review.rv-ghost {
   transition-timing-function: cubic-bezier(0.8, 0, 0.8, 0.2);
   pointer-events: none;
+}
+
+/* ── 启蒙、残局的题签和课表：字直接写在桌上 ───────────────────────────
+   题签（#prdesk，main.js renderDesk）和课表（#primer-list）以前是侧边栏那一套（方框按钮、灰的小标题、竖线引着的她说、实心墨块的「下一步」）。
+   现在不垫纸：字直接写在桌上，一圈桌色的晕托着（同她竖写在桌上的那一句）；题签左边一道淡墨竖线。笺头是这一课的大字（毛笔），
+   下面一行小字写第几题；题面宋体；她的话用毛笔，前面一枚小菱形（对了石绿，错了、提示朱红）；「下一步」是一枚朱签（同新局笺的「开始」）；
+   「这条规则再说一遍」「为什么？」、选择题的选项、课表里的「接着学」这些是字，指上去底下一笔淡朱墨，选中的一笔浓朱墨（同菜单、新局笺）。 */
+.prdesk,
+.card .primer-list:not(.jr) {
+  --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'%3E%3Cpath fill='%23b8371f' d='M2 22 C 20 8, 60 6, 120 9 C 190 12, 250 8, 292 14 C 298 18, 296 26, 288 28 C 240 33, 180 31, 120 33 C 70 35, 30 36, 8 32 C 0 30, -2 26, 2 22 Z'/%3E%3C/svg%3E");
+  isolation: isolate;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  border: none;
+  border-radius: 0;
+  color: var(--table-text, var(--text));
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 8px var(--halo),
+    0 0 14px var(--halo);
+}
+.prdesk {
+  padding: 0.6rem 1rem 0.6rem 1.6rem;
+  border-left: 1px solid color-mix(in srgb, var(--table-text, var(--text)) 24%, transparent);
+}
+.card .primer-list:not(.jr) {
+  padding: 1rem 1.6rem 1rem 1.6rem;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transparent;
+}
+/* 课表、游历那一块底下不再垫盘（一块糊了边的白纸色方块）：字直接写在窗底的宣纸上 */
+#stage:has(> #primer-list:not([hidden]))::before {
+  display: none;
+}
+/* 朱签、铺着朱墨的字不要晕（白字晕开发糊） */
+.prdesk :is(.nx-go, .chip.on, .chip.primary),
+.card .primer-list:not(.jr) :is(.chip.primary, .pr-row.sel .pr-name) {
+  text-shadow: none;
+}
+
+/* 笺头：这一课的大字（毛笔）+ 一行小字，底下一道淡墨 */
+.prdesk .pr-page > .e {
+  margin: 0;
+  font: 400 2.2rem/1.25 var(--font-brush);
+  letter-spacing: 0.12em;
+  color: var(--text);
+}
+.prdesk .pr-page > .lbl,
+.prdesk .pr-page > .e + .pr-goal {
+  margin: 0.15rem 0 0.7rem;
+  padding-bottom: 0.6rem;
+  font: 400 1.15rem/1.4 var(--font-song);
+  letter-spacing: 0.3em;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
+}
+/* 她讲、学完、课表时笺头下面没有那一行小字：分隔挪到大字底下 */
+.prdesk .pr-page > .e:not(:has(+ .lbl)) {
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.7rem;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
+}
+.prdesk .pr-ask {
+  margin: 0 0 0.8rem;
+  font: 400 1.5rem/1.7 var(--font-song);
+  color: var(--text);
+}
+.prdesk .pr-talk p {
+  margin: 0 0 0.5rem;
+  font: 400 1.5rem/1.7 var(--font-song);
+  color: var(--text);
+}
+/* 她的话：毛笔，前面一枚小朱点（她说这一句的口气：对了石绿，错了、提示朱红，平常淡墨） */
+.prdesk .pr-say {
+  position: relative;
+  margin: 0.2rem 0 1rem;
+  padding: 0 0 0 1.4rem;
+  border: none;
+  font: 400 1.75rem/1.45 var(--font-brush);
+  letter-spacing: 0.04em;
+  color: var(--ink-brown, var(--text));
+}
+.prdesk .pr-say::before {
+  content: "";
+  position: absolute;
+  left: 0.15rem;
+  top: 0.75em;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 1px;
+  rotate: 45deg;
+  background: color-mix(in srgb, var(--text) 40%, transparent);
+}
+.prdesk .pr-say:is(.no, .hint)::before {
+  background: var(--vermilion);
+}
+.prdesk .pr-say.ok::before {
+  background: var(--good);
+}
+/* 「下一步」：一枚朱签（同新局笺的「开始」）；多选题还没点点时是刻得浅的灰字 */
+.prdesk .nextstep {
+  margin: 0.2rem 0 1rem;
+}
+.prdesk .nx-go {
+  min-width: 0;
+  border: none;
+  border-radius: 2px;
+  padding: 0.5rem 2.2rem;
+  font: 400 1.5rem/1.5 var(--font-song);
+  letter-spacing: 0.3em;
+  color: #fff4ea;
+  background: linear-gradient(180deg, #b8432a, #9a311f);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    2px 5px 8px rgb(30 18 8 / 0.3);
+}
+:root[data-theme="dark"] .prdesk .nx-go {
+  color: #f6e2d4;
+  background: linear-gradient(180deg, #a83c26, #86291a);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    2px 5px 9px rgb(0 0 0 / 0.55);
+}
+.prdesk .nx-go:hover:not(:disabled),
+.prdesk .nx-go:focus-visible {
+  color: #fff;
+  filter: brightness(1.06);
+}
+.prdesk .nx-go:disabled,
+:root[data-theme="dark"] .prdesk .nx-go:disabled {
+  color: color-mix(in srgb, var(--text) 42%, transparent);
+  border: none;
+  background: none;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
+}
+.prdesk .nx-note {
+  font: 400 1.15rem/1.4 var(--font-song);
+  letter-spacing: 0.1em;
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+}
+.prdesk .note {
+  font-size: 1.15rem;
+  color: color-mix(in srgb, var(--text) 58%, transparent);
+}
+
+/* 字按钮：选择题的选项、「这条规则再说一遍」「为什么？」、课表里的「接着学」「考一道」「整套考一下」。
+   没有框，指上去底下一笔淡朱墨；选择题看过演示时指着的那一项一笔浓朱墨 */
+:is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip {
+  isolation: isolate;
+  position: relative;
+  min-height: 0;
+  padding: 0.25rem 0.6rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font: 400 1.3rem/1.5 var(--font-song);
+  letter-spacing: 0.08em;
+  color: var(--text);
+  outline: none;
+}
+:is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 50% -0.15rem auto -0.15rem;
+  height: 1.75em;
+  translate: 0 -50%;
+  background: var(--stroke) center / 100% 100% no-repeat;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+:is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip::after {
+  display: none;
+}
+:is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip:is(:hover, :focus-visible)::before {
+  opacity: 0.22;
+}
+:is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip:focus-visible {
+  outline: 1px dotted color-mix(in srgb, var(--text) 60%, transparent);
+  outline-offset: 1px;
+}
+:is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip.on,
+:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.primary {
+  color: #fffaf2;
+}
+:is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip.on::before,
+:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.primary::before {
+  opacity: 0.88;
+}
+/* 选项一行一个（选项是一整句时并排挤着不好读） */
+.prdesk .pr-opts {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  margin: 0 0 0.8rem;
+}
+.prdesk .pr-acts {
+  gap: 0.4rem 1rem;
+  padding: 0.4rem 0 0;
+  margin-left: -0.6rem;
+}
+/* 这一课的小圆点：墨圈，自己做对的填墨，正在做的底下一点朱 */
+.prdesk .pr-dots {
+  gap: 0.55rem;
+  margin: 0.4rem 0 0.4rem;
+}
+.prdesk .pr-dot {
+  width: 0.9rem;
+  height: 0.9rem;
+  border: 1.5px solid color-mix(in srgb, var(--text) 62%, transparent);
+}
+.prdesk .pr-dot.own {
+  background: color-mix(in srgb, var(--text) 78%, transparent);
+  border-color: transparent;
+}
+.prdesk .pr-dot.demo::after {
+  inset: 0.2rem;
+  background: color-mix(in srgb, var(--text) 70%, transparent);
+}
+.prdesk .pr-dot.todo {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--text) 32%, transparent);
+}
+.prdesk .pr-dot.cur {
+  box-shadow: none;
+}
+.prdesk .pr-dot.cur::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -0.55rem;
+  width: 0.3rem;
+  height: 0.3rem;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--vermilion);
+}
+
+/* 课表：笺头「启蒙 · 围棋」大字；一排课印；一行一课，课名毛笔，选着的那一行课名底下一笔朱墨、下面一排字按钮 */
+.card .primer-list:not(.jr) .pr-title {
+  margin: 0 0 0.6rem;
+  padding-bottom: 0.6rem;
+  font: 400 2.3rem/1.25 var(--font-brush);
+  letter-spacing: 0.16em;
+  color: var(--text);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
+}
+.card .primer-list:not(.jr) .pr-seals {
+  justify-content: flex-start;
+  margin: 0.4rem 0 0.8rem;
+}
+.card .primer-list:not(.jr) .pr-row,
+.card .primer-list:not(.jr) .pr-row.cur,
+.card .primer-list:not(.jr) .pr-row.sel {
+  border: none;
+  border-radius: 0;
+  background: none;
+  margin: 0;
+}
+.card .primer-list:not(.jr) .pr-row + .pr-row {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--text) 12%, transparent), transparent 80%) 0 0 / 100% 1px no-repeat;
+}
+.card .primer-list:not(.jr) .pr-pick {
+  padding: 0.5rem 0.2rem;
+}
+.card .primer-list:not(.jr) .pr-name {
+  isolation: isolate;
+  position: relative;
+  font: 400 1.65rem/1.35 var(--font-brush);
+  letter-spacing: 0.1em;
+}
+.card .primer-list:not(.jr) .pr-name::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 50% -0.9rem auto -0.7rem;
+  height: 1.7em;
+  translate: 0 -50%;
+  background: var(--stroke) center / 100% 100% no-repeat;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.card .primer-list:not(.jr) .pr-pick:hover .pr-name::before {
+  opacity: 0.18;
+}
+.card .primer-list:not(.jr) .pr-row.sel .pr-name {
+  color: #fffaf2;
+}
+.card .primer-list:not(.jr) .pr-row.sel .pr-name::before {
+  opacity: 0.88;
+}
+.card .primer-list:not(.jr) .pr-st {
+  font: 400 1.15rem/1.4 var(--font-song);
+  letter-spacing: 0.08em;
+}
+.card .primer-list:not(.jr) .pr-acts {
+  padding: 0 0 0.7rem;
+  gap: 0.3rem 0.9rem;
+}
+.card .primer-list:not(.jr) .pr-foot {
+  margin: 1rem 0 0.2rem -0.6rem;
+}
+.card .primer-list:not(.jr) .pr-note {
+  margin: 0 0 0.6rem;
+}
+
+/* 第一次选围棋、象棋她问「会下吗」：新局笺上那三个答案。「不会，你教我」是一枚朱签（同「开始」），另两个是字，指上去一笔淡朱墨 */
+.card[data-page="new"] #sheet .sheet-ask .lbl {
+  font: 400 2rem/1.3 var(--font-brush);
+  letter-spacing: 0.12em;
+  color: var(--text);
+  margin-bottom: 0.6rem;
+}
+.card[data-page="new"] #sheet .sheet-ask .chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary) {
+  isolation: isolate;
+  position: relative;
+  padding: 0.3rem 0.6rem;
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 1.4rem;
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 50% -0.15rem auto -0.15rem;
+  height: 1.75em;
+  translate: 0 -50%;
+  background: var(--stroke) center / 100% 100% no-repeat;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary)::after {
+  display: none;
+}
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary):is(:hover, :focus-visible)::before {
+  opacity: 0.22;
+}
+.card[data-page="new"] #sheet .sheet-ask .chip.primary {
+  font-size: 1.4rem;
+  letter-spacing: 0.12em;
+  padding: 0.5rem 1.8rem;
 }

@@ -1,18 +1,9 @@
 // 页面测试（*.dom.test.ts）共用的搭建（让页面测试跑快、机器忙时不抖）。只管搭建，不管断言。
 
-import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 
-const files = new Map<string, Buffer>();
-
-/**
- * web/ 下一个文件的内容：第一次读盘，之后从内存给（测试跑着时 web/ 不会变）。
- * 每条测试都开新页，一页约 100 个请求、4.7 MB；每个请求都同步读盘时请求排着队，开一页慢约 140 ms（量过的）。
- */
-export function readWeb(file: string): Buffer {
-  let b = files.get(file);
-  if (!b) files.set(file, (b = readFileSync(file)));
-  return b;
-}
+// 服务器、假宿主在 screens/serve.mjs（截图脚本也用），这里转一手，页面测试照旧从 dom-setup 拿。
+export { FAKE_CIRRA, listenSafe, readWeb, serveWeb } from "./screens/serve.mjs";
 
 type Clocked = { clock: { install(o?: { time?: Date }): Promise<void>; pauseAt(t: Date): Promise<void> } };
 
@@ -26,25 +17,51 @@ export async function pauseClock(page: Clocked, at: Date): Promise<void> {
   await page.clock.pauseAt(at);
 }
 
-/** Chrome 不让打开的端口（net::ERR_UNSAFE_PORT），listen(0) 偶尔会拿到（拿到过 6000，整个文件的测试一起挂）。 */
-const UNSAFE_PORTS = new Set([1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080]);
-
-type Listening = { listen(port: number, host: string, cb: () => void): unknown; close(cb?: () => void): unknown; address(): unknown };
-
-/** 在本机随便挑一个 Chrome 打得开的端口听着，回那个端口。 */
-export async function listenSafe(server: Listening): Promise<number> {
-  for (;;) {
-    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
-    const a = server.address();
-    const port = typeof a === "object" && a ? (a as { port: number }).port : 0;
-    if (!UNSAFE_PORTS.has(port)) return port;
-    await new Promise<void>((r) => server.close(() => r()));
-  }
-}
-
 /**
  * 页面测试默认关光影（开发、测试、截图时和光影无关的一律关掉，只有测光影或截光影效果时才开；产品默认值 live 不改）。
  * 各文件发给页面的偏好里打头展开它（{ ...NO_LIGHT, ... }），测光影的那几条自己写 lighting: "live" 盖过去。
  * lighting.dom、feel-e6 整个文件测光影，不用它。
  */
 export const NO_LIGHT = { lighting: "off" } as const;
+
+/**
+ * 页面测试用到的那一截 Playwright 页面（playwright 不在依赖里，类型自己写；只写这些测试用到的）。
+ * page.evaluate 里的函数在页面里跑，各文件照旧自己 declare window / document。
+ */
+export type Box = { x: number; y: number; width: number; height: number };
+export type Page = {
+  goto(u: string): Promise<unknown>;
+  reload(): Promise<unknown>;
+  evaluate<T, A = unknown>(fn: ((a: A) => T) | string, arg?: A): Promise<T>;
+  waitForFunction<A = unknown>(fn: ((a: A) => unknown) | string, arg?: A, o?: unknown): Promise<unknown>;
+  /** "download" 回下载（suggestedFilename、path），"filechooser" 回选文件框（setFiles），"load" 什么都不用。 */
+  waitForEvent(e: string, o?: unknown): Promise<{ suggestedFilename(): string; path(): Promise<string>; setFiles(f: string): Promise<void> }>;
+  addInitScript<A = unknown>(fn: ((a: A) => void) | string, arg?: A): Promise<void>;
+  click(sel: string): Promise<void>;
+  dblclick(sel: string): Promise<void>;
+  focus(sel: string): Promise<void>;
+  isVisible(sel: string): Promise<boolean>;
+  isDisabled(sel: string): Promise<boolean>;
+  textContent(sel: string): Promise<string | null>;
+  getAttribute(sel: string, a: string): Promise<string | null>;
+  locator(sel: string): { boundingBox(): Promise<Box | null> };
+  $(sel: string): Promise<{ boundingBox(): Promise<Box> }>;
+  keyboard: { press(k: string): Promise<void> };
+  mouse: { move(x: number, y: number, o?: { steps?: number }): Promise<void>; click(x: number, y: number): Promise<void> };
+  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void>; fastForward(ms: number): Promise<void> };
+  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
+  setViewportSize(o: { width: number; height: number }): Promise<void>;
+  on(ev: "pageerror", fn: (e: Error) => void): void;
+  close(o?: { runBeforeUnload?: boolean }): Promise<void>;
+};
+export type Context = { newPage(): Promise<Page>; setOffline(b: boolean): Promise<void>; close(): Promise<void> };
+export type Browser = { newPage(o?: unknown): Promise<Page>; newContext(o?: unknown): Promise<Context>; close(): Promise<void> };
+
+/** 装了 Playwright 就是它，没装（CI）是 null：describe.skipIf(!pw) 整组跳过。 */
+export const pw: { chromium: { launch(o?: unknown): Promise<Browser> } } | null = (() => {
+  try {
+    return createRequire(import.meta.url)("playwright");
+  } catch {
+    return null;
+  }
+})();

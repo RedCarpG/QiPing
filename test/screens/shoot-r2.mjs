@@ -3,12 +3,12 @@
 // 和 shoot-puzzle.mjs 一样是本机小服务器 + 假宿主；不一样的是插件那一半是真的：src/journey.ts 用 esbuild 编一份，
 // 页面发来的 journey-* 照真的 handle() 处理、再把 journeyView 推回去（她说的话是截图里写死的几句）。
 // 每张截完把图上实际的字打出来，结束报告照抄、核对。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { serveWeb } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -37,16 +37,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const PREFS = { collapsed: false, tab: "primer", mode: "journey", level: "adaptive", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 const LEFT = { type: "left", available: true, left: { round: 9, day: 71, dayMax: 100, low: false, ready: true, level: "normal" } };
@@ -110,16 +101,39 @@ const ready = (page) => page.waitForFunction(() => {
 }, null, { timeout: 20_000 });
 const idle = (page) => page.waitForFunction(() => !window.__boardGamesPrimer.snapshot().level || !document.querySelector("#status.thinking"), null, { timeout: 20_000 });
 
-/** 出发、做完开局那道题（照主线），回到三选一。 */
-async function toPick(c) {
+/** 进地图上的一格：能下赌注的先弹赌注页，点「不赌，直接进」。 */
+async function enter(c, id) {
+  await call(c.page, "choose", id);
+  await c.page.evaluate(() => [...document.querySelectorAll("#primer-list button")].find((b) => b.textContent === "不赌，直接进")?.click());
+}
+
+/** 一关下完盘上留着终局：点「接着走」换到插件推来的下一步。 */
+async function goOn(c) {
+  await c.page.evaluate(() => {
+    const b = document.getElementById("act3");
+    if (b && !b.hidden && ["下一关", "接着走", "看这一趟"].includes(b.textContent)) b.click();
+  });
+  await c.pump();
+}
+
+/** 出发（出发先挑一张：不要），进开局那一格。 */
+async function depart(c) {
   await c.page.evaluate(() => document.querySelector(".jr-go")?.click());
   await c.pump();
-  await call(c.page, "choose", "0-0");
+  await call(c.page, "pick", null);
+  await c.pump();
+  await enter(c, "0-0");
+}
+
+/** 出发、做完开局那道题（照主线），回到三选一。 */
+async function toPick(c) {
+  await depart(c);
   await c.pump();
   await ready(c.page);
   await c.pump();
   await call(c.page, "solve");
   await c.pump();
+  await goOn(c);
 }
 
 /** 直接把 Node 那边的这一趟摆到某一格前（截图用：不用一关关打过去）。 */
@@ -158,7 +172,7 @@ const SCENES = {
     const g = c.d.active.map.layers[1].find((n) => n.type === "game") ?? c.d.active.map.layers[1][0];
     c.d.active.map.layers[0][0].next = [g.id];
     await c.push();
-    await call(c.page, "choose", g.id);
+    await enter(c, g.id);
     await c.pump();
     await ready(c.page);
     await idle(c.page);
@@ -171,7 +185,7 @@ const SCENES = {
   boss: async (c) => {
     const run = jump(c, 5, ["first", "shallow"]);
     await c.push();
-    await call(c.page, "choose", run.map.layers[5][0].id);
+    await enter(c, run.map.layers[5][0].id);
     await c.pump();
     await ready(c.page);
     await idle(c.page);
@@ -181,15 +195,14 @@ const SCENES = {
   },
   // 没过：开局那道题错两次，停在「再来一次 / 到此为止」
   fail: async (c) => {
-    await c.page.evaluate(() => document.querySelector(".jr-go")?.click());
-    await c.pump();
-    await call(c.page, "choose", "0-0");
+    await depart(c);
     await c.pump();
     await ready(c.page);
     for (const q of ["A1", "A1"]) {
       await call(c.page, "tap", q);
       await c.pump();
     }
+    await goOn(c);
     await c.deliver([her("……再来？", "moment")]);
   },
   // 打通以后：回到游历的首页，上一趟打通了

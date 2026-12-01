@@ -3,118 +3,94 @@
 // 9 路的局（赢几目以上）、关主（较真、捉弄、急性子、记仇），和带着的卡（悔一手、透视、试错、连下、快手……）。
 // 一趟的状态在插件那边（src/journey.ts 存、核），这里画、下棋、把每一手报过去；关了小窗再开照事件重放回到同一手（§4.7）。
 // 键盘：地图、三选一左右挑、回车定、Esc 都不要；一关里方向键挪光标、回车落子，P 停一手、U 悔一手、V 透视、T 连下。不做闲置动画。
+// 换页、终局留着、计时上报、上沿、纸签和键盘的公共分发、暂停停下在共用壳 web/journey/view-shell.js。
 
-import { brushable } from "./side.js";
-import { createJourneyUi, el, END_NAME, livesText, PLAY_TYPES } from "./journey/ui.js";
+import { el } from "./journey/ui.js";
+import { createJourneyShell, runGen } from "./journey/view-shell.js";
+import { herLands } from "./her-lands.js";
 import { goBossById, goTrap, herCell, makeGoSearch } from "./journey/go-her.js";
-import { GO_NODES, GoLevelGame, GoPuzzleLevel, goPuzzleSolver, goRecheck, replayGo, replayGoPuzzle } from "./journey/go-level.js";
+import { GO_NODES, GoLevelGame, goPuzzleSolver, goRecheck, replayGo, replayGoPuzzle } from "./journey/go-level.js";
 import { EDGE_MOVES, TWICE_FROM, edgeOf, zoneOf, ZONE_MOVES } from "./journey/go-rules.js";
-import { TYPE_NAME, nodeById } from "./journey/map.js";
-import { activeCards, levelRules, puzzleRules, runMs } from "./journey/run.js";
+import { activeCards, levelRules } from "./journey/run.js";
 import { mainLine } from "./solvers/go.js";
 import { createGoBoardView } from "./go-board-view.js";
 import { Game, cellOf, coordName } from "./go-rules.js";
-import { runSliced, sliceBudget } from "./think.js";
-import { bossPinName } from "./pins.js";
+import { runSliced } from "./think.js";
 
 const MIN_THINK_MS = 350;
-const SLICE_MS = 10;
+/** 死活题里你落下以后她至少隔这么久再落（等你那颗落定，web/her-lands.js）。 */
+const PUZZLE_REPLY_MS = 250;
 const HURRY_AT = 5_000;
-const NARROW = 600;
-
-/** 切片跑一个生成器（求解器）：done(值)；节点超了 done(undefined)。回停下的函数。 */
-function runGen(gen, done) {
-  let stopped = false;
-  const tick = () => {
-    if (stopped) return;
-    const more = sliceBudget(SLICE_MS);
-    try {
-      while (more()) {
-        const x = gen.next();
-        if (x.done) {
-          stopped = true;
-          return done(x.value);
-        }
-      }
-    } catch {
-      stopped = true;
-      return done(undefined);
-    }
-    setTimeout(tick, 0);
-  };
-  setTimeout(tick, 0);
-  return () => (stopped = true);
-}
 
 /**
  * @param {{ canvas: HTMLCanvasElement, listBox: HTMLElement, send(d: unknown): void, render(): void, prefs(): any, reduced(): boolean, showPage?(): void }} ctx
  */
 export function createGoJourney(ctx) {
   const view = createGoBoardView(ctx.canvas);
-  let data = null;
   /** 正在下的一关：{ key, kind: "puzzle" | "game", node, spec, p?, pz?, g?, state: "check" | "ready" | "think" | "over" | "over-sent", ... }。 */
   let lv = null;
-  let say = null;
-  let heard = null;
-  let heardAt = 0;
-  let paused = false;
   let cursor = null;
   let hover = null;
-  let stopCheck = null;
   let stopThink = null;
-  let resumed = false;
   let marks = [];
   let last = -1;
   let peeking = false;
 
-  const run = () => data?.active ?? null;
-  const sayIt = (text, tone = "plain") => (say = text ? { text, tone, at: Date.now() } : null);
-  const narrow = () => document.getElementById("card")?.dataset.layout === "narrow" || window.innerWidth < NARROW;
-  const levelName = (node) => `第 ${node.layer + 1} 层 · ${TYPE_NAME[node.type]}`;
-  const ui = createJourneyUi({
-    ctx,
+  const sh = createJourneyShell(ctx, {
     game: "go",
     title: "围棋",
     homeRules: "游历里照中国规则数子（贴 7.5 目）；平时不许悔棋。死活题要净杀、净活：打成劫不算。局是 9 路，要赢够目数。",
     bossNote: "关主是她：较真、捉弄、急性子；到了「老对手」还有记仇……地图一开就看得到她是哪一种、带哪条规则。",
-    data: () => data,
     boss: (id) => goBossById(id),
-    levelName,
-    dropLevel: () => dropLevel(),
-    narrow,
+    pin: "go9",
+    view,
+    lv: () => lv,
+    clear: () => dropLevel(),
+    loadLevel,
+    levelAsk,
+    busy: () => !!stopThink,
+    halt,
+    herTurn: () => herTurn(),
+    whyMax: 40,
+    hurryAt: HURRY_AT,
+    clockOn: (l) => l.clockMs && !(l.kind === "game" && !l.g.yourTurn),
+    ticks: (l) => l.clockMs,
+    timeout,
+    levelBits,
+    acts: renderActs,
+    act,
+    oopsClick: () => dropOops(),
+    oopsOpen: () => !!lv?.oops,
+    dropOops: () => dropOops(),
+    tap: (x, y) => {
+      if (lv && lv.state === "ready") tap(cellAtXY(x, y));
+    },
+    boardKey,
+    letters: { u: () => useUndo(), v: () => usePeek(), t: () => useTwice(), p: () => pass() },
+    draw,
+    pageNote: (box, r) => {
+      if (r.boss.id === "grudge" && r.grudge && r.phase !== "level") box.append(el("p", "pr-rule", `记仇：${r.grudge.text}`));
+    },
+    pageLevel,
+    snap,
+    onStop: () => view.stop(),
   });
-  const send = ui.send;
+  const { sayIt, sayOops, send, run, report, finish } = sh;
   const n = () => (lv?.g ? lv.g.n : 9);
   const name = (c) => (c < 0 ? "停一手" : coordName(c, n()));
 
-  // ── 插件来的 ─────────────────────────────
-
-  function setData(v) {
-    if (!v || typeof v !== "object") return;
-    data = v;
-    const r = run();
-    ui.sync();
-    if (!r) dropLevel();
-    else if (r.phase === "level") {
-      const key = `${r.seed}:${r.level.node}:${r.level.attempt}`;
-      if (!lv || lv.key !== key) loadLevel(r, key);
-    } else if (lv) dropLevel();
-    ctx.render();
-  }
-
-  function start() {
-    send({ type: "journey-open" });
-    ctx.showPage?.();
-    ctx.render();
+  function halt() {
+    stopThink?.();
+    stopThink = null;
+    // 死活题里先摆着的你那一手：她算到一半停下就收回；她算完了在等你那颗落定，就直接摆上她那一手
+    const q = lv?.pend;
+    if (q) q.land ? q.land() : (lv.pend = null);
   }
 
   // ── 一关 ─────────────────────────────
 
   function dropLevel() {
-    stopCheck?.();
-    stopCheck = null;
-    stopThink?.();
-    stopThink = null;
+    halt();
     lv = null;
     marks = [];
     last = -1;
@@ -126,12 +102,9 @@ export function createGoJourney(ctx) {
   const clockOf = (spec, rules) => [spec.clockMs || 0, rules.fastMs || 0].filter((x) => x > 0).reduce((a, b) => Math.min(a, b), Infinity);
 
   function loadLevel(r, key) {
-    dropLevel();
+    sh.dropLevel();
     const spec = r.level.spec;
-    const node = nodeById(r.map, r.level.node);
-    lv = { key, node, spec, kind: spec.type, state: "check", base: r.level.ms ?? 0, t0: 0, trap: null, trapped: false, hurried: false, clockMs: 0, clockLeft: 0, turnAt: 0 };
-    resumed = (r.level.log?.length ?? 0) > 0;
-    sayIt(null);
+    lv = sh.newLevel(r, key, { clockMs: 0, clockLeft: 0 });
     if (spec.type === "puzzle") return checkPuzzle(r);
     const rules = levelRules(r);
     lv.rules = rules;
@@ -141,9 +114,7 @@ export function createGoJourney(ctx) {
     lv.clockLeft = Number.isFinite(lv.clockMs) ? lv.clockMs : 0;
     if (!Number.isFinite(lv.clockMs)) lv.clockMs = 0;
     last = lastMove(lv.g);
-    lv.state = lv.g.over ? "over" : "ready";
-    begin();
-    sayIt(resumed ? `接着来。${levelName(node)}。` : levelAsk(), "plain");
+    sh.settle();
     if (!lv.g.over && lv.g.turn === lv.g.her) herTurn();
     ctx.render();
   }
@@ -152,77 +123,25 @@ export function createGoJourney(ctx) {
 
   /** 题：候选按顺序再证（§4.3），用第一道证得过的；存过的那道直接用。 */
   function checkPuzzle(r) {
-    const spec = r.level.spec;
-    // 定过的那道先证；它带着现在的卡证不过了（规则、求解器变了）就接着证别的候选，换上的那道从头做（插件也证过才让换）
-    const fixed = r.level.puzzle ? spec.candidates.filter((p) => p.id === r.level.puzzle) : [];
-    const list = [...fixed, ...spec.candidates.filter((p) => p.id !== r.level.puzzle)];
-    let k = 0;
-    const next = () => {
-      if (!lv) return;
-      const p = list[k++];
-      if (!p) {
-        lv.state = "over-sent";
-        sayIt("这一档的题都证不出来……这一关算你过。", "plain");
-        send({ type: "journey-finish", result: "win", why: "没有证得过的题", log: [], ms: 0, board: null, moves: 0, trapped: false });
-        ctx.render();
-        return;
-      }
-      const rules = puzzleRules(r, p);
-      const solver = goPuzzleSolver(p, GO_NODES);
-      stopCheck = runGen(goRecheck(p, solver), (ok) => {
-        stopCheck = null;
-        if (!lv) return;
-        if (!ok) {
-          send({ type: "journey-bad", id: p.id, why: ok === undefined ? "节点超了" : "证不过" });
-          return next();
-        }
+    sh.checkPuzzle(r, {
+      none: "这一档的题都证不出来……这一关算你过。",
+      bad: "证不过",
+      prove: (p) => {
+        const solver = goPuzzleSolver(p, GO_NODES);
+        return { gen: goRecheck(p, solver), solver };
+      },
+      ready: (p, rules, solver, log) => {
         solver.nodes = 0;
         lv.p = p;
         lv.rules = rules;
-        lv.pz = replayGoPuzzle(p, rules, r.level.puzzle === p.id ? r.level.log : [], solver);
+        lv.pz = replayGoPuzzle(p, rules, log, solver);
         lv.clockMs = rules.fastMs || 0;
         lv.clockLeft = lv.clockMs;
         last = lv.pz.run.played.at(-1) ?? -1;
-        lv.state = lv.pz.over ? "over" : "ready";
-        if (r.level.puzzle !== p.id) {
-          resumed = false;
-          send({ type: "journey-puzzle", id: p.id });
-        }
-        begin();
-        sayIt(resumed ? `接着来。${levelName(lv.node)}。` : levelAsk(), "plain");
-        ctx.render();
-      });
-    };
-    next();
-    ctx.showPage?.();
+      },
+    });
   }
 
-  function begin() {
-    lv.t0 = paused ? 0 : performance.now();
-    lv.turnAt = performance.now();
-  }
-
-  const levelMs = () => (lv ? lv.base + (lv.t0 ? performance.now() - lv.t0 : 0) : 0);
-
-  function report() {
-    if (!lv || lv.state === "check" || (lv.kind === "puzzle" && !lv.pz) || (lv.kind === "game" && !lv.g)) return;
-    const log = lv.kind === "puzzle" ? lv.pz.log : lv.g.log;
-    send({ type: "journey-progress", log, ms: Math.round(levelMs()) });
-  }
-
-  function finish(result, why) {
-    if (!lv || lv.state === "over-sent") return;
-    const board = Array.from(lv.kind === "puzzle" ? lv.pz.run.cells : lv.g.cells);
-    const log = lv.kind === "puzzle" ? lv.pz.log : lv.g.log;
-    const moves = lv.kind === "puzzle" ? lv.pz.run.yours.length : lv.g.yourMoves;
-    send({ type: "journey-finish", result, why: why.slice(0, 40), log, ms: Math.round(levelMs()), board, moves, trapped: lv.trapped });
-    lv.state = "over-sent";
-    lv.t0 = 0;
-    stopThink?.();
-    stopThink = null;
-  }
-
-  /** 这一关要你做什么（一句）。 */
   /**
    * 这一关要你做什么。full 是整句（「本局」那张纸、快照）；不给是短的（她说的那一句，
    * 定的「1 步杀」这样：细则都在「本局」那张纸里）。
@@ -253,7 +172,7 @@ export function createGoJourney(ctx) {
 
   function herTurn() {
     const g = lv?.g;
-    if (!g || g.over || g.turn !== g.her || paused || stopThink) return;
+    if (!g || g.over || g.turn !== g.her || sh.paused || stopThink) return;
     const key = lv.key;
     const t0 = performance.now();
     const engine = lv.spec.engine ?? { rung: "Go6" };
@@ -271,8 +190,7 @@ export function createGoJourney(ctx) {
           trap = t.trap;
         }
       }
-      const wait = Math.max(0, MIN_THINK_MS - (performance.now() - t0));
-      const id = setTimeout(() => {
+      stopThink = herLands(t0, () => {
         stopThink = null;
         if (!lv || lv.key !== key || g.over || g.turn !== g.her) return;
         g.herPlay(cell);
@@ -280,8 +198,7 @@ export function createGoJourney(ctx) {
         lv.trap = trap;
         lv.state = "ready";
         after(cell < 0 ? "她停一手。" : null);
-      }, wait);
-      stopThink = () => clearTimeout(id);
+      }, MIN_THINK_MS);
     });
     ctx.render();
   }
@@ -349,6 +266,21 @@ export function createGoJourney(ctx) {
    * lv.oops：{ frames：两帧的格子（你下完、她应完），lasts：两帧各自刚落的那一点，step，base：落之前盘上几手 }。换关时跟 lv 一起没了。
    */
   const OOPS_LAND = 420;
+  /** 你那一手下了以后的盘面（她还没应）：{ cells, base, last, t0 }；下不了回 null。 */
+  function yourFrame(before, cell) {
+    const N = Math.round(Math.sqrt(before.cells.length));
+    const black = [];
+    const white = [];
+    before.cells.forEach((c, i) => (c === 1 ? black.push(i) : c === 2 ? white.push(i) : 0));
+    try {
+      const g = new Game({ size: N, setup: { black, white, turn: lv.pz.run.you ?? 1 } });
+      if (!g.play(cell)) return null;
+      return { cells: Int8Array.from(g.cells), base: before.base, last: cell, t0: performance.now(), land: null };
+    } catch {
+      return null;
+    }
+  }
+
   function showOops(before, cell, refute, base) {
     const N = Math.round(Math.sqrt(before.length));
     const black = [];
@@ -388,6 +320,8 @@ export function createGoJourney(ctx) {
   function puzzleMove(cell) {
     const pz = lv.pz;
     lv.before = { cells: Int8Array.from(pz.run.cells), base: pz.run.played.length };
+    // 她算的时候盘上先摆着你那一手（照对局落下）；她的等算完、你那颗落定再落
+    lv.pend = yourFrame(lv.before, cell);
     lv.state = "think";
     const key = lv.key;
     stopThink = runGen(pz.move(cell), (r) => {
@@ -396,6 +330,7 @@ export function createGoJourney(ctx) {
       lv.state = "ready";
       if (!r) r = { ok: false, why: "这一路太绕，我一下子算不清。换一手试试。", key: "unknown" };
       if (!r.ok && (r.illegal || r.key === "unknown")) {
+        lv.pend = null;
         sayIt(r.why, "plain");
         if (r.illegal) view.flashAt(cell);
         ctx.render();
@@ -413,6 +348,29 @@ export function createGoJourney(ctx) {
     lv.turnAt = performance.now();
     lv.clockLeft = lv.clockMs;
     lv.hurried = false;
+    const q = lv.pend;
+    if (r.ok && !r.done && q && r.reply !== undefined && r.reply !== null && r.reply >= 0 && !ctx.reduced()) {
+      const at = lv;
+      last = cell;
+      at.state = "think";
+      q.land = () => {
+        if (at.pend !== q) return;
+        at.pend = null;
+        if (at.state === "think") at.state = "ready";
+        at.turnAt = performance.now();
+        last = r.reply;
+        sayIt(`她应 ${name(r.reply)}。还有 ${pz.run.left} 手。`, "plain");
+      };
+      report();
+      stopThink = herLands(q.t0, () => {
+        stopThink = null;
+        q.land();
+        ctx.render();
+      }, PUZZLE_REPLY_MS);
+      ctx.render();
+      return;
+    }
+    lv.pend = null;
     if (r.ok) {
       last = r.reply ?? cell;
       report();
@@ -431,14 +389,14 @@ export function createGoJourney(ctx) {
     const why = `${r.key === "timeout" ? "超时了。" : `${r.why}${ko}${r.refute !== null && r.refute !== undefined && r.refute >= 0 ? `她下 ${name(r.refute)}。` : ""}`}`;
     if (r.failed) {
       lv.state = "over";
-      sayIt(`${why}这一关没过。`, "no");
+      sayOops({ why, used: pz.errors, total: pz.tries, forgiven: false, failed: true }, `${why}这一关没过。`);
       finish("lose", r.key === "timeout" ? "超时" : `错了 ${pz.tries} 次`);
     } else {
       const b = lv.before;
       if (b && cell >= 0) showOops(b.cells, cell, r.refute, b.base);
-      const back = lv.oops ? "点一下回到题面。" : "";
-      if (r.forgiven) sayIt(`${why}悔一手：这一次不算。${back}`, "hint");
-      else sayIt(`${why}还能错 ${r.left ?? 1} 次。${back}`, "hint");
+      const slip = { why, used: pz.errors, total: pz.tries, forgiven: !!r.forgiven, failed: false };
+      if (r.forgiven) sayOops(slip, `${why}悔一手：这一次不算。`);
+      else sayOops(slip, `${why}还能错 ${r.left ?? 1} 次。`);
     }
     lv.before = null;
     ctx.render();
@@ -502,38 +460,14 @@ export function createGoJourney(ctx) {
 
   // ── 钟（快手、急性子：暂停停表） ─────────────────────────────
 
-  function syncClock() {
-    if (!lv || !lv.clockMs || lv.state !== "ready" || paused) return;
-    if (lv.kind === "game" && !lv.g.yourTurn) return;
-    const now = performance.now();
-    lv.clockLeft = Math.max(0, lv.clockLeft - (now - lv.turnAt));
-    lv.turnAt = now;
-    if (lv.clockLeft <= HURRY_AT && !lv.hurried) {
-      lv.hurried = true;
-      send({ type: "journey-moment", key: "hurry" });
-    }
-    if (lv.clockLeft <= 0) {
-      send({ type: "journey-moment", key: "timeout" });
-      if (lv.kind === "game") {
-        sayIt("超时了：算你停一手。", "no");
-        gameMove(-1);
-      } else {
-        const r = lv.pz.timeout();
-        if (r) afterPuzzle(-1, r);
-      }
-    }
-  }
-  let tickTimer = 0;
-  function ensureTick() {
-    const need = lv && lv.clockMs && lv.state === "ready" && !paused;
-    if (need && !tickTimer) {
-      tickTimer = setInterval(() => {
-        syncClock();
-        ctx.render();
-      }, 500);
-    } else if (!need && tickTimer) {
-      clearInterval(tickTimer);
-      tickTimer = 0;
+  function timeout() {
+    send({ type: "journey-moment", key: "timeout" });
+    if (lv.kind === "game") {
+      sayIt("超时了：算你停一手。", "no");
+      gameMove(-1);
+    } else {
+      const r = lv.pz.timeout();
+      if (r) afterPuzzle(-1, r);
     }
   }
 
@@ -544,42 +478,9 @@ export function createGoJourney(ctx) {
     return c ? c[1] * n() + c[0] : null;
   };
 
-  function click(x, y) {
-    cursor = null;
-    if (dropOops()) return;
-    if (ui.showLast && run()?.phase === "tea") {
-      ui.showLast = false;
-      ctx.render();
-      return;
-    }
-    if (lv && lv.state === "ready") tap(cellAtXY(x, y));
-    ctx.render();
-  }
-
-  function move(x, y) {
-    if (!lv || lv.state !== "ready") return false;
-    const c = view.cellAt(x, y);
-    const same = (c && hover && c[0] === hover[0] && c[1] === hover[1]) || (!c && !hover);
-    hover = c;
-    return !same;
-  }
-
-  function key(e) {
+  /** 一关里的方向键、回车、Esc（没管回 undefined，字母键在壳里）。 */
+  function boardKey(e) {
     const k = e.key;
-    const r = run();
-    const onBoard = r?.phase === "level" && lv;
-    if (ui.showLast && (k === "Escape" || k === "Enter" || k === " ")) {
-      e.preventDefault();
-      ui.showLast = false;
-      ctx.render();
-      return true;
-    }
-    if (!onBoard && !ui.showLast) return ui.listKey(e);
-    if (lv?.oops && (k === "Escape" || k === "Enter" || k === " ")) {
-      e.preventDefault();
-      return dropOops();
-    }
-    if (!lv || lv.state !== "ready") return false;
     const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if (ARROWS[k]) {
       e.preventDefault();
@@ -599,45 +500,12 @@ export function createGoJourney(ctx) {
       peeking = false;
       return true;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return false;
-    if (k === "u" || k === "U") return useUndo(), true;
-    if (k === "v" || k === "V") return usePeek(), true;
-    if (k === "t" || k === "T") return useTwice(), true;
-    if (k === "p" || k === "P") return pass(), true;
-    return false;
+    return undefined;
   }
 
   // ── 上沿、按钮 ─────────────────────────────
 
-  function statusText() {
-    const r = run();
-    if (paused) return { text: "暂停了", win: false };
-    if (!r) return { text: "游历 · 围棋", win: false };
-    if (r.phase === "end") return { text: `游历 · ${END_NAME[r.end?.why] ?? "完了"}`, win: r.end?.why === "clear" };
-    if (r.phase === "level" && lv) {
-      // 关主那一关：main.js 上沿写朱色书法「关主「捉弄」」，摆好时盘中竖着起大字「关主」、按一枚名字的朱印
-      // （fresh：这一关刚开，不是关了再开接着下的）
-      const boss = lv.spec.boss ? { name: goBossById(r.boss.id)?.name ?? "", pin: bossPinName("go9", lv.spec.engine?.rung ?? ""), key: lv.key, fresh: !resumed, ready: lv.state === "ready" } : null;
-      if (lv.state === "check") return { text: `游历 · ${levelName(lv.node)} · 摆题`, win: false, boss };
-      return { boss, text: `游历 · ${levelName(lv.node)}`, win: lv.state.startsWith("over") && (lv.g?.result === "win" || lv.pz?.result === "win") };
-    }
-    if (r.phase === "failed") return { text: "游历 · 这一关没过", win: false };
-    if (r.phase === "pick") return { text: "游历 · 拿一张卡", win: false };
-    if (r.phase === "tea") return { text: "游历 · 茶歇", win: false };
-    if (r.phase === "stall") return { text: "游历 · 棋摊", win: false };
-    return { text: `游历 · ${r.at ? levelName(nodeById(r.map, r.at)) : "开局"}`, win: false };
-  }
-
-  function runLine(r) {
-    const ms = runMs(r) - (lv && r.phase === "level" ? (r.level?.ms ?? 0) : 0) + (r.phase === "level" ? levelMs() : 0);
-    return `过了 ${r.passed.filter((p) => PLAY_TYPES.has(p.type)).length} 关 · ${Math.round(ms / 60_000)} 分钟 · ${livesText(r)}`;
-  }
-
-  function modeLine() {
-    const r = run();
-    if (!r) return "";
-    //不在关里时上沿只写干粮（过了几关、走了几分钟留在「本局」那张纸里）
-    if (r.phase !== "level" || !lv || lv.state === "check") return livesText(r);
+  function levelBits() {
     const bits = [];
     if (lv.kind === "puzzle" && lv.pz) {
       bits.push(`还有 ${lv.pz.run.left} 手`, `还能错 ${lv.pz.tries - lv.pz.errors} 次`);
@@ -649,12 +517,10 @@ export function createGoJourney(ctx) {
       if (lv.g.need > 0.5) bits.push(`要赢 ${lv.g.need} 目以上`);
       if (lv.g.twiceArmed) bits.push("连下");
     }
-    return bits.join(" · ");
+    return bits;
   }
 
-  function renderActs(a1, a2, a3, setBtn) {
-    const r = run();
-    const off = (b) => setBtn(b, "", { on: false });
+  function renderActs(r, a1, a2, a3, setBtn, off) {
     if (r?.phase === "level" && lv && (lv.state === "ready" || lv.state === "think")) {
       const has = (id) => activeCards(r).includes(id);
       if (lv.kind === "game") {
@@ -664,17 +530,15 @@ export function createGoJourney(ctx) {
         else off(a2);
         if (has("gTwice")) setBtn(a3, g.twiceArmed ? "连下（开着）" : "连下", { disabled: g.twiceLeft <= 0 || !g.yourTurn || g.yourMoves < TWICE_FROM });
         else off(a3);
-        return;
+        return true;
       }
       if (has("gPeek")) setBtn(a1, peeking ? "不透视" : "透视", { disabled: lv.pz.peekLeft <= 0 || lv.state !== "ready" });
       else off(a1);
       off(a2);
       off(a3);
-      return;
+      return true;
     }
-    off(a1);
-    off(a2);
-    off(a3);
+    return false;
   }
 
   function act(k) {
@@ -683,231 +547,137 @@ export function createGoJourney(ctx) {
       if (k === 2) useUndo();
       if (k === 3) useTwice();
     } else if (k === 1) usePeek();
-    ctx.render();
-    return null;
   }
 
   // ── 画 ─────────────────────────────
 
-  function drawBoard() {
-    const r = run();
-    // 题没摆上（还在证，或者候选都证不过、这一关直接算过）就没有盘可画，照「她在摆题」那样摆着舆图
-    const boardOn = r?.phase === "level" && lv && lv.state !== "check" && (lv.kind === "puzzle" ? !!lv.pz : !!lv.g) ? true : r?.phase === "tea" && ui.showLast && !!r.lastBoard;
-    ensureTick();
-    if (boardOn) {
-      ctx.listBox.hidden = true;
-      ctx.canvas.hidden = false;
-      if (r.phase === "tea") {
-        const cells = Int8Array.from(r.lastBoard.cells);
-        return view.draw({ size: Math.round(Math.sqrt(cells.length)), cells, moves: -1, last: -1 });
-      }
-      if (lv.kind === "puzzle") {
-        const pz = lv.pz;
-        // 做错的那一下：摆着你那一手、她的应手（showOops）
-        const oo = lv.oops;
-        const cells = oo ? oo.frames[oo.step] : pz.run.cells;
-        const focus = [];
-        for (let i = 0; i < cells.length; i++) if (cells[i] || lv.p.region.includes(i)) focus.push(i);
-        const live = lv.state === "ready" && !pz.over && !oo;
-        const ghostOk = live && hover && pz.run.legal().includes(hover[1] * 9 + hover[0]);
-        return view.draw({
-          size: 9,
-          cells,
-          moves: oo ? oo.base + 1 + oo.step : pz.run.played.length,
-          last: oo ? oo.lasts[oo.step] : last,
-          hover: ghostOk ? hover : null,
-          ghost: 1,
-          cursor: live ? cursor : null,
-          ko: live ? pz.run.koCell : null,
-          focus,
-          marks,
-        });
-      }
-      const g = lv.g;
-      const N = g.n;
-      const live = lv.state === "ready" && g.yourTurn;
-      const ghostOk = live && hover && g.whyNot(hover[1] * N + hover[0]) === null;
-      const area = [];
-      if (lv.rules.zone && g.game.moves.length < (lv.rules.zoneMoves ?? ZONE_MOVES)) area.push(...zoneOf(N, lv.rules.seed));
+  function draw(r) {
+    if (r.phase === "tea") {
+      const cells = Int8Array.from(r.lastBoard.cells);
+      return view.draw({ size: Math.round(Math.sqrt(cells.length)), cells, moves: -1, last: -1 });
+    }
+    if (lv.kind === "puzzle") {
+      const pz = lv.pz;
+      // 做错的那一下：摆着你那一手、她的应手（showOops）
+      const oo = lv.oops;
+      // 你那一手先摆着、她的还没落（lv.pend）
+      const pd = oo ? null : lv.pend;
+      const cells = oo ? oo.frames[oo.step] : pd ? pd.cells : pz.run.cells;
+      const focus = [];
+      for (let i = 0; i < cells.length; i++) if (cells[i] || lv.p.region.includes(i)) focus.push(i);
+      const live = lv.state === "ready" && !pz.over && !oo;
+      const ghostOk = live && hover && pz.run.legal().includes(hover[1] * 9 + hover[0]);
       return view.draw({
-        size: N,
-        cells: g.cells,
-        moves: g.game.moves.length,
-        last,
-        captured: g.game.moves.at(-1)?.captured ?? [],
+        size: 9,
+        cells,
+        moves: oo ? oo.base + 1 + oo.step : pd ? pd.base + 1 : pz.run.played.length,
+        last: oo ? oo.lasts[oo.step] : pd ? pd.last : last,
         hover: ghostOk ? hover : null,
-        ghost: g.you,
+        ghost: 1,
         cursor: live ? cursor : null,
-        ko: live ? g.game.koCell : null,
+        ko: live ? pz.run.koCell : null,
+        focus,
         marks,
-        area,
-        ...(g.over && g.final ? { owner: g.final.owner, dead: g.final.dead } : {}),
       });
     }
-    ctx.canvas.hidden = true;
-    ctx.listBox.hidden = false;
-    ctx.listBox.setAttribute("aria-label", "游历：方向键挑、回车定");
-    ui.renderList(ctx.listBox);
+    const g = lv.g;
+    const N = g.n;
+    const live = lv.state === "ready" && g.yourTurn;
+    const ghostOk = live && hover && g.whyNot(hover[1] * N + hover[0]) === null;
+    const area = [];
+    if (lv.rules.zone && g.game.moves.length < (lv.rules.zoneMoves ?? ZONE_MOVES)) area.push(...zoneOf(N, lv.rules.seed));
+    return view.draw({
+      size: N,
+      cells: g.cells,
+      moves: g.game.moves.length,
+      last,
+      captured: g.game.moves.at(-1)?.captured ?? [],
+      hover: ghostOk ? hover : null,
+      ghost: g.you,
+      cursor: live ? cursor : null,
+      ko: live ? g.game.koCell : null,
+      marks,
+      area,
+      ...(g.over && g.final ? { owner: g.final.owner, dead: g.final.dead } : {}),
+    });
   }
 
-  // ── 侧边栏「游历」页 ─────────────────────────────
+  // ── 侧边栏「游历」页（这一关的规则） ─────────────────────────────
 
-  function renderPage(box) {
-    box.textContent = "";
-    const r = run();
-    if (ui.renderIdle(box, sayBox)) return;
-    const boss = goBossById(r.boss.id);
-    box.append(el("div", "e jr-bossname", `这一趟 · 关主「${boss?.name ?? ""}」`));
-    // 过了几关、走了几分钟、干粮：以前不在关里时上沿写着这一行、这里不写；起上沿只写干粮，这里总是写
-    box.append(el("p", "note", runLine(r)));
-    if (r.boss.id === "grudge" && r.grudge && r.phase !== "level") box.append(el("p", "pr-rule", `记仇：${r.grudge.text}`));
-    if (r.phase === "level" && lv) {
-      box.append(el("div", lv.spec.boss ? "lbl jr-bossname" : "lbl", levelName(lv.node)));
-      box.append(el("p", "pr-ask", levelAsk(true)));
-      if (lv.kind === "puzzle" && lv.p) {
-        box.append(el("p", "pr-rule", `只在亮着的那一块里下。下到「定了」就过：${lv.p.goal === "kill" ? "她再怎么下也活不了" : "她再怎么下也杀不了"}。错 ${lv.pz?.tries ?? 2} 次这一关就输了。`));
-        box.append(el("p", "note", `题由求解器证过（净${lv.p.goal === "kill" ? "杀" : "活"}、第一手唯一、${lv.p.n} 手定）；形：${lv.p.shape}。`));
-      }
-      if (lv.spec.boss) box.append(el("p", "pr-rule", boss?.plain ?? ""));
-      if (lv.spec.boss === "grudge" && r.grudge) box.append(el("p", "note", `那一盘：${r.grudge.text}`));
-      // 磨过（精）：禁区管前 10 手、封边这一盘一直封（rules 里的 zoneMoves、edgeMoves）
-      const zoneN = lv.rules?.zoneMoves ?? ZONE_MOVES;
-      const edgeN = lv.rules?.edgeMoves ?? EDGE_MOVES;
-      if (lv.rules?.zone && lv.g && lv.g.game.moves.length < zoneN) box.append(el("p", "pr-rule", `禁区：前 ${zoneN} 手她不能下在盘上框着的那块（还有 ${zoneN - lv.g.game.moves.length} 手）。`));
-      if (lv.rules?.edge && lv.g && edgeN > 400) box.append(el("p", "pr-rule", "封边：这一盘她一直不能下一线。"));
-      else if (lv.rules?.edge && lv.g && lv.g.game.moves.length < edgeN) box.append(el("p", "pr-rule", `封边：前 ${edgeN} 手她不能下一线（还有 ${edgeN - lv.g.game.moves.length} 手）。`));
-      if (lv.g?.over && lv.g.final) box.append(el("p", "pr-rule", `数子：黑 ${lv.g.final.black}，白 ${lv.g.final.white}（含贴目${lv.g.final.caps ? `、提子翻倍 ${lv.g.final.caps > 0 ? "黑" : "白"}多 ${Math.abs(lv.g.final.caps)}` : ""}）。`));
+  function pageLevel(box, r, l, boss) {
+    if (lv.kind === "puzzle" && lv.p) {
+      const rule = el("p", "pr-rule", `只在亮着的那一块里下。下到「定了」就过：${lv.p.goal === "kill" ? "她再怎么下也活不了" : "她再怎么下也杀不了"}。错 ${lv.pz?.tries ?? 2} 次这一关就输了。`);
+      // 题怎么证的不占题签的地方：放在规矩上，指上去看得到
+      rule.title = `题由求解器证过（净${lv.p.goal === "kill" ? "杀" : "活"}、第一手唯一、${lv.p.n} 手定）；形：${lv.p.shape}。`;
+      box.append(rule);
     }
-    ui.renderHand(box, r);
-    sayBox(box);
-    ui.renderFoot(box, r);
-    if (!(lv && r.phase === "level") && r.serious >= 1) box.append(el("p", "note", `险途 ${r.serious} 档`));
+    if (lv.spec.boss) box.append(el("p", "pr-rule", boss?.plain ?? ""));
+    if (lv.spec.boss === "grudge" && r.grudge) box.append(el("p", "note", `那一盘：${r.grudge.text}`));
+    // 磨过（精）：禁区管前 10 手、封边这一盘一直封（rules 里的 zoneMoves、edgeMoves）
+    const zoneN = lv.rules?.zoneMoves ?? ZONE_MOVES;
+    const edgeN = lv.rules?.edgeMoves ?? EDGE_MOVES;
+    if (lv.rules?.zone && lv.g && lv.g.game.moves.length < zoneN) box.append(el("p", "pr-rule", `禁区：前 ${zoneN} 手她不能下在盘上框着的那块（还有 ${zoneN - lv.g.game.moves.length} 手）。`));
+    if (lv.rules?.edge && lv.g && edgeN > 400) box.append(el("p", "pr-rule", "封边：这一盘她一直不能下一线。"));
+    else if (lv.rules?.edge && lv.g && lv.g.game.moves.length < edgeN) box.append(el("p", "pr-rule", `封边：前 ${edgeN} 手她不能下一线（还有 ${edgeN - lv.g.game.moves.length} 手）。`));
+    if (lv.g?.over && lv.g.final) box.append(el("p", "pr-rule", `数子：黑 ${lv.g.final.black}，白 ${lv.g.final.white}（含贴目${lv.g.final.caps ? `、提子翻倍 ${lv.g.final.caps > 0 ? "黑" : "白"}多 ${Math.abs(lv.g.final.caps)}` : ""}）。`));
   }
 
-  /** 键盘提示（main.js 画在棋盘下沿那一条）：只写现在真能用的；没有就回 null。 */
-  function keys() {
-    const r = run();
-    if (!r || !lv || r.phase !== "level") return null;
-    const has = (id) => activeCards(r).includes(id);
-    return lv.kind === "puzzle" ? ["方向键 + 回车 下子", has("gPeek") && "V 透视"] : ["方向键 + 回车 下子", "P 停一手", has("undo") && "U 悔棋", has("gTwice") && "T 连下"];
-  }
-
-  function sayBox(box) {
-    const her = sayText();
-    if (!her) return;
-    const p = el("p", `pr-say jr-say ${her.tone ?? ""}${lv?.spec.boss && run()?.phase === "level" && her.tone !== "plain" && brushable(her.text) ? " jr-boss-say" : ""}`, her.text);
-    p.setAttribute("aria-live", "polite");
-    box.append(p);
-  }
-
-  function sayText() {
-    if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };
-    return say;
-  }
-
-  function hear(text) {
-    if (!text) return;
-    heard = text;
-    heardAt = Date.now();
+  /** 快照里围棋自己的那几样。 */
+  function snap(r) {
+    return {
+      game: "go",
+      level: lv
+        ? {
+            node: lv.node.id,
+            type: lv.node.type,
+            kind: lv.kind,
+            state: lv.state,
+            puzzle: lv.p?.id ?? null,
+            size: lv.g ? lv.g.n : 9,
+            moves: lv.g ? lv.g.game.moves.map((m) => name(m.cell)) : (lv.pz?.run.played.map(name) ?? []),
+            // 做错的那一下摆着（showOops）：播到第几帧、一共几帧
+            oops: lv.oops ? { step: lv.oops.step, frames: lv.oops.frames.length } : null,
+            turn: lv.g?.turn ?? null,
+            result: lv.g?.result ?? lv.pz?.result ?? null,
+            final: lv.g?.final ? { mine: lv.g.final.mine } : null,
+          }
+        : null,
+      marks,
+      boss: r?.boss ?? null,
+    };
   }
 
   const parseCell = (t) => (typeof t === "number" ? t : t === "pass" ? -1 : cellOf(t, n()));
 
-  return {
-    start,
-    setData,
-    fail: (why) => ui.fail(why),
+  return sh.expose({
     /** 这一关你执哪一色（main.js 摆棋罐）；题（ghost 1）执黑，局问 g.you */
     youColor: () => (lv?.kind === "puzzle" ? 1 : lv?.g?.you),
-    hear,
-    sayText,
-    renderPage,
-    keys,
-    syncClock,
-    get started() {
-      return true;
-    },
-    get over() {
-      return false;
-    },
-    get thinking() {
-      return !!stopThink || lv?.state === "check";
-    },
     get moves() {
       return lv?.g ? lv.g.game.moves.length : 0;
     },
-    get listMode() {
-      return !(run()?.phase === "level" && lv);
+    click(x, y) {
+      cursor = null;
+      sh.click(x, y);
     },
-    get data() {
-      return data;
+    move(x, y) {
+      if (!lv || lv.state !== "ready") return false;
+      const c = view.cellAt(x, y);
+      const same = (c && hover && c[0] === hover[0] && c[1] === hover[1]) || (!c && !hover);
+      hover = c;
+      return !same;
     },
-    statusText,
-    modeLine,
-    renderActs,
-    act,
-    seal: () => "",
-    drawBoard,
-    renderPanel(box) {
-      box.textContent = "";
-      box.hidden = true;
-    },
-    click,
-    down: () => false,
-    move,
-    up: () => false,
     leave() {
       hover = null;
     },
-    key,
     takeBack() {
       useUndo();
     },
-    pause() {
-      if (paused) return;
-      paused = true;
-      if (lv?.t0) {
-        lv.base += performance.now() - lv.t0;
-        lv.t0 = 0;
-      }
-      syncClock();
-      stopThink?.();
-      stopThink = null;
-      if (lv?.state === "think") lv.state = "ready";
-      if (lv) report();
-    },
-    resume() {
-      if (!paused) return;
-      paused = false;
-      if (lv && (lv.state === "ready" || lv.state === "check")) {
-        lv.t0 = performance.now();
-        lv.turnAt = performance.now();
-      }
-      if (lv?.g && !lv.g.over && lv.g.turn === lv.g.her) herTurn();
-    },
-    stop() {
-      if (lv) report();
-      dropLevel();
-      view.stop();
-      if (tickTimer) clearInterval(tickTimer);
-      tickTimer = 0;
-    },
-    inProgress: () => false,
-    backToList() {},
-    resize: (px) => view.resize(px),
-    refreshColors: () => view.refreshColors?.(),
-    pointOf: (s) => view.pointOf(s),
     test: {
+      ...sh.testBase,
       /** 下一手（「C3」、格子号或 "pass"）。 */
       tap: (t) => {
         if (!lv || lv.state !== "ready") return;
         tap(parseCell(t));
-        ctx.render();
-      },
-      choose: (id) => ui.chooseNode(id),
-      pick: (id) => ui.pickCard(id),
-      serious: (k) => {
-        ui.serious = k;
         ctx.render();
       },
       hover: (t) => {
@@ -916,14 +686,6 @@ export function createGoJourney(ctx) {
         ctx.render();
       },
       peek: () => usePeek(),
-      showLast: () => {
-        ui.showLast = true;
-        ctx.render();
-      },
-      armQuit: () => {
-        ui.armQuit();
-        ctx.render();
-      },
       /** 题照主线做对（截图用；同步算）。 */
       solve(steps = 99) {
         if (!lv?.pz || lv.state !== "ready") return;
@@ -944,8 +706,7 @@ export function createGoJourney(ctx) {
       /** 一盘里摆几手（你和她轮着；截图用，她不自己下）。 */
       setup(list) {
         if (!lv?.g) return;
-        stopThink?.();
-        stopThink = null;
+        halt();
         lv.state = "ready";
         for (const t of list) {
           const c = parseCell(t);
@@ -959,38 +720,5 @@ export function createGoJourney(ctx) {
       bossStyle: (id) => goBossById(id)?.style ?? "",
       edge: (k) => edgeOf(k),
     },
-    snapshot: () => {
-      const r = run();
-      return {
-        mode: "journey",
-        game: "go",
-        phase: r?.phase ?? "home",
-        ask: lv && r?.phase === "level" && lv.state === "ready" ? levelAsk(true) : null,
-        level: lv
-          ? {
-              node: lv.node.id,
-              type: lv.node.type,
-              kind: lv.kind,
-              state: lv.state,
-              puzzle: lv.p?.id ?? null,
-              size: lv.g ? lv.g.n : 9,
-              moves: lv.g ? lv.g.game.moves.map((m) => name(m.cell)) : (lv.pz?.run.played.map(name) ?? []),
-              // 做错的那一下摆着（showOops）：播到第几帧、一共几帧
-              oops: lv.oops ? { step: lv.oops.step, frames: lv.oops.frames.length } : null,
-              turn: lv.g?.turn ?? null,
-              result: lv.g?.result ?? lv.pz?.result ?? null,
-              final: lv.g?.final ? { mine: lv.g.final.mine } : null,
-            }
-          : null,
-        say: sayText()?.text ?? null,
-        marks,
-        cards: r?.cards ?? [],
-        map: r ? r.map.layers.map((l) => l.map((x) => `${x.id}:${x.type}`)) : null,
-        at: r?.at ?? null,
-        offer: r?.offer ?? null,
-        boss: r?.boss ?? null,
-        resumed,
-      };
-    },
-  };
+  });
 }

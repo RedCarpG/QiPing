@@ -2,42 +2,23 @@
 // 落子、她落子在拍到盘面时排；被跳到最后时还没响的不补响；动效「关」照响；窗口藏起来、onPause 不出声；复盘（moves -1）不出声；
 // 象棋蹩马腿一下小的警告；认输的终局一声。要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（install 后 pauseAt）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page } from "./dom-setup.js";
 import { openPage, openSavedTab } from "./helpers.js";
 
 // 只在 page.evaluate 里（浏览器那边）用到；tsconfig 不带 DOM 库
 declare const window: any;
 declare const document: any;
 declare const Event: any;
-type Page = any;
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {},
-    onPause(fn) { window.__pause = fn; }, onResume() {} };
-`;
 /** AudioContext 建了几个（包一层真的）。 */
 const COUNT = `
   window.__acMade = 0;
   const Real = window.AudioContext;
   window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__acMade++; } };
 `;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 const C15 = "ABCDEFGHIJKLMNO";
 const at15 = (n: string) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
@@ -50,16 +31,7 @@ let base = "";
 
 describe.skipIf(!pw)("声音（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层开着、真的在算光），拿不到显卡退回 swiftshader（test/screens/launch.mjs）
     browser = (await launchBrowser(pw!.chromium)).browser;
   }, 30_000);
@@ -228,6 +200,37 @@ describe.skipIf(!pw)("声音（页面）", () => {
     await page.close();
   });
 
+  it("音效：音量板、设置里同一个开关；关了下棋不出声、存进偏好，环境照开；音效、环境、曲全关时图标是静音，静音那一排不变", { timeout: 30_000 }, async () => {
+    const page = await open({ sound: true, volume: 60, music: false });
+    const icon = () => page.evaluate(() => document.getElementById("vol-btn").dataset.icon);
+    const last = () => page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs);
+    await gomoku(page);
+    await page.click("#vol-btn");
+    await page.click('#vol-panel [data-sfx="off"]');
+    expect((await last()).sfx).toBe(false);
+    expect(await st(page)).toMatchObject({ on: true, fx: false });
+    expect(await icon()).toBe("low");
+    // 下一手：不排声
+    const cued = (await st(page)).cued;
+    await page.mouse.click(...(await pt(page, at15("H7"))));
+    await page.clock.runFor(1000);
+    expect((await st(page)).cued).toBe(cued);
+    // 环境也关：什么也听不见，图标静音；「静音」那一排还是「关」
+    await page.click('#vol-btn');
+    await page.click('#vol-panel [data-ambient="off"]');
+    expect(await icon()).toBe("off");
+    expect(await page.evaluate(() => document.querySelector('#vol-panel [data-mute="off"]').getAttribute("aria-checked"))).toBe("true");
+    // 设置里那一排跟着
+    await openPage(page, "settings");
+    await page.clock.runFor(50);
+    expect(await page.evaluate(() => document.getElementById("sfx-row").hidden)).toBe(false);
+    expect(await page.evaluate(() => document.querySelector('#sfx-row [data-sfx="off"]').getAttribute("aria-checked"))).toBe("true");
+    await page.click('#sfx-row [data-sfx="on"]');
+    expect(await st(page)).toMatchObject({ fx: true });
+    expect(await icon()).toBe("low");
+    await page.close();
+  });
+
   it("旧存档的音量（小 · 中 · 大）直接到页面也认成对应的数；窄窗口音量按钮照样在、板不出窗口", { timeout: 30_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 380, height: 700 } });
     await page.addInitScript(COUNT);
@@ -250,7 +253,7 @@ describe.skipIf(!pw)("声音（页面）", () => {
     await page.close();
   });
 
-  it("窗外（环境声）：声音关着时那一行不出现；开了默认开，跟着调试页指定的天起对应的底；点「关」存进偏好、收掉；声音层暂停时也收掉", { timeout: 30_000 }, async () => {
+  it("环境（环境声）：声音关着时那一行不出现；开了默认开，跟着调试页指定的天起对应的底；点「关」存进偏好、收掉；声音层暂停时也收掉", { timeout: 30_000 }, async () => {
     const page = await open({ tab: "settings" });
     const amb = () => page.evaluate(() => window.__boardGamesAmbient.state());
     const row = () => page.evaluate(() => document.getElementById("ambient-row").hidden);

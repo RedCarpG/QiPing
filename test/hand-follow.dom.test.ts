@@ -3,13 +3,10 @@
 // 光标到按钮上、离开窗口、轮到她时收起；键盘光标在用时不跟鼠标；动效「关」不跟、「少」照样跟。五子棋、围棋都走。
 // 覆盖 web/feel-hand.js（hoverHold 的 free、BLOCK、收起淡掉）、web/board-view.js 和 web/go-board-view.js（float、handOf）、web/go-play.js（float、freeOk）、web/main.js（floatClient、floatNow）。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟（pauseClock）。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { listenSafe, pauseClock, readWeb, NO_LIGHT } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 import { openSavedTab } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
@@ -17,35 +14,8 @@ declare const window: unknown;
 declare const document: { getElementById(id: string): { getContext(k: string): { getImageData(x: number, y: number, w: number, h: number): { data: ArrayLike<number> } }; width: number; getBoundingClientRect(): { left: number; top: number; width: number } } | null; documentElement: { dispatchEvent(e: unknown): boolean } };
 declare const PointerEvent: new (t: string, o?: unknown) => unknown;
 type Box = { x: number; y: number; width: number; height: number };
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown): Promise<unknown>;
-  click(sel: string): Promise<void>;
-  mouse: { move(x: number, y: number, o?: { steps?: number }): Promise<void>; click(x: number, y: number): Promise<void> };
-  keyboard: { press(k: string): Promise<void> };
-  focus(sel: string): Promise<void>;
-  locator(sel: string): { boundingBox(): Promise<Box | null> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 type Hand = { key: string; blocked: boolean; target: [number, number] };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, goGiver: "her", sides: { gomoku: "first", go: "first", xiangqi: "first" } };
 const C15 = "ABCDEFGHIJKLMNO";
 const at15 = (n: string) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
@@ -60,14 +30,7 @@ let base = "";
 
 describe.skipIf(!pw)("子一直拿在手上（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    base = `http://127.0.0.1:${await listenSafe(server)}/`;
+    ({ server, base } = await serveWeb());
     browser = (await launchBrowser(pw!.chromium)).browser;
   }, 30_000);
   afterAll(async () => {

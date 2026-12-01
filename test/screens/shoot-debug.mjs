@@ -2,12 +2,11 @@
 // 带「调试」印的下棋画面（浅、深）； 调试页（tabs-off*：调试关着侧边栏没有那一页；settings-go：设置里那一句；panel-*：调试页的上半、下半，浅深、宽窄；say-*：跳到场景以后棋盘上面那一行；
 // dusk-rain：光和天气指定成黄昏 2 · 雨）。宽 1080×720、窄 420×720，DSF 2。图在这个目录（不进 git）。
 // node test/screens/shoot-debug.mjs [--only <名字前缀>]（要 Playwright；起浏览器走 launch.mjs：本机显卡，光照层开着）。做法照 shoot-q2.mjs：假宿主、直接喂插件会发的消息；时间用 Playwright 的假时钟。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchBrowser } from "./launch.mjs";
+import { serveWeb } from "./serve.mjs";
 import { openSavedPage } from "./menu-page.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -26,16 +25,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 
 

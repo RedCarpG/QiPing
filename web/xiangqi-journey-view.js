@@ -4,118 +4,95 @@
 // 一趟的状态在插件那边（src/journey.ts 存、核），这里画、下棋、把每一步报过去；关了小窗再开照事件重放回到同一步（§4.7）。
 // 键盘：地图、三选一左右挑、回车定、Esc 都不要；一关里方向键挪光标、回车选子 / 落子，U 悔一手、W 预警。不做闲置动画。
 
-import { brushable } from "./side.js";
-import { createJourneyUi, el, END_NAME, livesText, PLAY_TYPES } from "./journey/ui.js";
+// 换页、终局留着、计时上报、上沿、纸签和键盘的公共分发、暂停停下在共用壳 web/journey/view-shell.js。
+
+import { el } from "./journey/ui.js";
+import { createJourneyShell, runGen } from "./journey/view-shell.js";
+import { herLands } from "./her-lands.js";
 import { GUARD_LOSS, guardSearch, guardVerdict, makeXqSearch, mimicMove, xqBossById, xqTrap } from "./journey/xq-her.js";
-import { RESIGN_MATE, XQ_NODES, XqLevelGame, leadText, replayXq, replayXqPuzzle, resignOk, xqPuzzleSolver, xqRecheck } from "./journey/xq-level.js";
-import { TYPE_NAME, nodeById } from "./journey/map.js";
-import { activeCards, levelRules, puzzleRules, runMs } from "./journey/run.js";
+import { PUZZLE_TRIES, RESIGN_MATE, XQ_NODES, XqLevelGame, leadText, replayXq, replayXqPuzzle, resignOk, xqPuzzleSolver, xqRecheck } from "./journey/xq-level.js";
+import { activeCards, levelRules } from "./journey/run.js";
 import { mainLine } from "./solvers/xiangqi.js";
 import { createXiangqiBoardView } from "./xiangqi-board-view.js";
 import { Position, RED, fromOf, iccs, moveOf, parseIccs, toOf } from "./xiangqi-rules.js";
-import { runSliced, sliceBudget } from "./think.js";
+import { runSliced } from "./think.js";
 import { Q2 } from "./variants.js";
-import { bossPinName } from "./pins.js";
 
 const MIN_THINK_MS = 350;
-const SLICE_MS = 10;
+/** 残局里你走了以后她至少隔这么久再走（等你那一步落定，web/her-lands.js）。 */
+const PUZZLE_REPLY_MS = 250;
 const HURRY_AT = 10_000;
-const NARROW = 600;
 const FILES = "abcdefghi";
 /** 格子的名字（ICCS 的一半：e0、h7）。 */
 const sqName = (s) => `${FILES[s % 9]}${Math.floor(s / 9)}`;
-
-/** 切片跑一个生成器（求解器）：done(值)；节点超了 done(undefined)。回停下的函数。 */
-function runGen(gen, done) {
-  let stopped = false;
-  const tick = () => {
-    if (stopped) return;
-    const more = sliceBudget(SLICE_MS);
-    try {
-      while (more()) {
-        const x = gen.next();
-        if (x.done) {
-          stopped = true;
-          return done(x.value);
-        }
-      }
-    } catch {
-      stopped = true;
-      return done(undefined);
-    }
-    setTimeout(tick, 0);
-  };
-  setTimeout(tick, 0);
-  return () => (stopped = true);
-}
 
 /**
  * @param {{ canvas: HTMLCanvasElement, listBox: HTMLElement, send(d: unknown): void, render(): void, prefs(): any, reduced(): boolean, showPage?(): void }} ctx
  */
 export function createXiangqiJourney(ctx) {
   const view = createXiangqiBoardView(ctx.canvas);
-  let data = null;
   /** 正在下的一关：{ key, kind: "puzzle" | "game", node, spec, pz?, g?, p?, state: "check" | "ready" | "guard" | "over" | "over-sent", ... }。 */
   let lv = null;
-  let say = null;
-  let heard = null;
-  let heardAt = 0;
-  let paused = false;
   let cursor = null;
   let selected = null;
-  let stopCheck = null;
   let stopThink = null;
-  let resumed = false;
   let marks = [];
   let threatsShown = null;
   let last = -1;
 
-  const run = () => data?.active ?? null;
-  const sayIt = (text, tone = "plain") => (say = text ? { text, tone, at: Date.now() } : null);
-  const narrow = () => document.getElementById("card")?.dataset.layout === "narrow" || window.innerWidth < NARROW;
-  const levelName = (node) => `第 ${node.layer + 1} 层 · ${TYPE_NAME[node.type]}`;
-  const ui = createJourneyUi({
-    ctx,
+  const sh = createJourneyShell(ctx, {
     game: "xiangqi",
     title: "象棋",
     homeRules: "游历里照象棋的规矩：长将不许、困毙算输；平时不许悔棋。杀题每一步都要将军（连将杀）。",
     bossNote: "关主是她：较真、捉弄、急性子，熟了以后还有护短、学你……地图一开就看得到她是哪一种、带哪条规则。",
-    data: () => data,
     boss: (id) => xqBossById(id),
-    levelName,
-    dropLevel: () => dropLevel(),
-    narrow,
+    pin: "xiangqi",
+    view,
+    lv: () => lv,
+    clear: () => dropLevel(),
+    loadLevel,
+    levelAsk,
+    busy: () => !!stopThink,
+    halt,
+    herTurn: () => herTurn(),
+    finishExtra: (l) => ({ guarded: l.guarded }),
+    hurryAt: HURRY_AT,
+    clockOn: (l) => l.kind === "game" && l.spec.clockMs && l.g.yourTurn,
+    ticks: (l) => l.kind === "game" && l.spec.clockMs,
+    timeout: () => {
+      lv.state = "over";
+      sayIt("超时了。", "no");
+      finish("lose", "超时");
+    },
+    levelBits,
+    acts: renderActs,
+    act,
+    oopsClick: () => dropOops(),
+    oopsOpen: () => !!lv?.oops,
+    dropOops: () => dropOops(),
+    tap: (x, y) => {
+      if (lv && lv.state === "ready") tapSquare(view.cellAt(x, y));
+    },
+    boardKey,
+    letters: { u: () => useUndo(), w: () => useWarn() },
+    draw,
+    pageLevel,
+    snap,
   });
-  const send = ui.send;
+  const { sayIt, sayOops, send, run, report, finish } = sh;
 
-  // ── 插件来的 ─────────────────────────────
-
-  function setData(v) {
-    if (!v || typeof v !== "object") return;
-    data = v;
-    const r = run();
-    ui.sync();
-    if (!r) dropLevel();
-    else if (r.phase === "level") {
-      const key = `${r.seed}:${r.level.node}:${r.level.attempt}`;
-      if (!lv || lv.key !== key) loadLevel(r, key);
-    } else if (lv) dropLevel();
-    ctx.render();
-  }
-
-  function start() {
-    send({ type: "journey-open" });
-    ctx.showPage?.();
-    ctx.render();
+  function halt() {
+    stopThink?.();
+    stopThink = null;
+    // 残局里先摆着的你那一步：她算到一半停下就收回；她算完了在等你那一步落定，就直接摆上她那一步
+    const q = lv?.pend;
+    if (q) q.land ? q.land() : (lv.pend = null);
   }
 
   // ── 一关 ─────────────────────────────
 
   function dropLevel() {
-    stopCheck?.();
-    stopCheck = null;
-    stopThink?.();
-    stopThink = null;
+    halt();
     lv = null;
     marks = [];
     threatsShown = null;
@@ -124,20 +101,15 @@ export function createXiangqiJourney(ctx) {
   }
 
   function loadLevel(r, key) {
-    dropLevel();
+    sh.dropLevel();
     const spec = r.level.spec;
-    const node = nodeById(r.map, r.level.node);
-    lv = { key, node, spec, kind: spec.type, state: "check", base: r.level.ms ?? 0, t0: 0, trap: null, trapped: false, guarded: false, hurried: false, clockLeft: spec.clockMs || 0, turnAt: 0, pending: null };
-    resumed = (r.level.log?.length ?? 0) > 0;
-    sayIt(null);
+    lv = sh.newLevel(r, key, { guarded: false, clockLeft: spec.clockMs || 0, pending: null });
     if (spec.type === "puzzle") return checkPuzzle(r);
     const rules = levelRules(r);
     const back = replayXq(spec, rules, r.level.log ?? []);
     lv.g = back.ok ? back.game : new XqLevelGame(spec, rules);
     last = lastMove(lv.g);
-    lv.state = lv.g.over ? "over" : "ready";
-    begin();
-    sayIt(resumed ? `接着来。${levelName(node)}。` : levelAsk(), "plain");
+    sh.settle();
     if (!lv.g.over && lv.g.turn === lv.g.her) herTurn();
     ctx.render();
   }
@@ -149,71 +121,20 @@ export function createXiangqiJourney(ctx) {
 
   /** 题：候选按顺序在现在的规则下再证（§4.3），用第一道证得过的；存过的那道直接用。 */
   function checkPuzzle(r) {
-    const spec = r.level.spec;
-    // 定过的那道先证；它带着现在的卡证不过了（规则、求解器变了）就接着证别的候选，换上的那道从头做（插件也证过才让换）
-    const fixed = r.level.puzzle ? spec.candidates.filter((p) => p.id === r.level.puzzle) : [];
-    const list = [...fixed, ...spec.candidates.filter((p) => p.id !== r.level.puzzle)];
-    let k = 0;
-    const next = () => {
-      if (!lv) return;
-      const p = list[k++];
-      if (!p) {
-        lv.state = "over-sent";
-        sayIt("这一档的题带着这些卡都证不出来……这一关算你过。", "plain");
-        send({ type: "journey-finish", result: "win", why: "没有证得过的题", log: [], ms: 0, board: null, moves: 0, trapped: false });
-        ctx.render();
-        return;
-      }
-      const rules = puzzleRules(r, p);
-      const solver = xqPuzzleSolver(p, rules, XQ_NODES);
-      stopCheck = runGen(xqRecheck(p, solver), (ok) => {
-        stopCheck = null;
-        if (!lv) return;
-        if (!ok) {
-          send({ type: "journey-bad", id: p.id, why: ok === undefined ? "节点超了" : "带卡证不过" });
-          return next();
-        }
+    sh.checkPuzzle(r, {
+      none: "这一档的题带着这些卡都证不出来……这一关算你过。",
+      bad: "带卡证不过",
+      prove: (p, rules) => {
+        const solver = xqPuzzleSolver(p, rules, XQ_NODES);
+        return { gen: xqRecheck(p, solver), solver };
+      },
+      ready: (p, rules, solver, log) => {
         solver.nodes = 0;
         lv.p = p;
-        lv.pz = replayXqPuzzle(p, rules, r.level.puzzle === p.id ? r.level.log : [], solver);
+        lv.pz = replayXqPuzzle(p, rules, log, solver);
         last = lv.pz.run.played.at(-1) ?? -1;
-        lv.state = lv.pz.over ? "over" : "ready";
-        if (r.level.puzzle !== p.id) {
-          resumed = false;
-          send({ type: "journey-puzzle", id: p.id });
-        }
-        begin();
-        sayIt(resumed ? `接着来。${levelName(lv.node)}。` : levelAsk(), "plain");
-        ctx.render();
-      });
-    };
-    next();
-    ctx.showPage?.();
-  }
-
-  function begin() {
-    lv.t0 = paused ? 0 : performance.now();
-    lv.turnAt = performance.now();
-  }
-
-  const levelMs = () => (lv ? lv.base + (lv.t0 ? performance.now() - lv.t0 : 0) : 0);
-
-  function report() {
-    if (!lv || lv.state === "check" || (lv.kind === "puzzle" && !lv.pz) || (lv.kind === "game" && !lv.g)) return;
-    const log = lv.kind === "puzzle" ? lv.pz.log : lv.g.log;
-    send({ type: "journey-progress", log, ms: Math.round(levelMs()) });
-  }
-
-  function finish(result, why) {
-    if (!lv || lv.state === "over-sent") return;
-    const board = Array.from(lv.kind === "puzzle" ? lv.pz.run.cells : lv.g.cells);
-    const log = lv.kind === "puzzle" ? lv.pz.log : lv.g.log;
-    const moves = lv.kind === "puzzle" ? lv.pz.run.yours.length : lv.g.yourMoves;
-    send({ type: "journey-finish", result, why, log, ms: Math.round(levelMs()), board, moves, trapped: lv.trapped, guarded: lv.guarded });
-    lv.state = "over-sent";
-    lv.t0 = 0;
-    stopThink?.();
-    stopThink = null;
+      },
+    });
   }
 
   /**
@@ -243,13 +164,12 @@ export function createXiangqiJourney(ctx) {
 
   function herTurn() {
     const g = lv?.g;
-    if (!g || g.over || g.turn !== g.her || paused || stopThink) return;
+    if (!g || g.over || g.turn !== g.her || sh.paused || stopThink) return;
     const key = lv.key;
     const t0 = performance.now();
     const engine = lv.spec.engine ?? { rung: "X8" };
     const place = (m, trap = null, resign = false) => {
-      const wait = Math.max(0, MIN_THINK_MS - (performance.now() - t0));
-      const id = setTimeout(() => {
+      stopThink = herLands(t0, () => {
         stopThink = null;
         if (!lv || lv.key !== key || g.over || g.turn !== g.her) return;
         if (resign && g.herResign()) {
@@ -266,8 +186,7 @@ export function createXiangqiJourney(ctx) {
         lv.trap = trap;
         after();
         if (r.again) herTurn();
-      }, wait);
-      stopThink = () => clearTimeout(id);
+      }, MIN_THINK_MS);
     };
     const search = makeXqSearch(g, engine, g.rules, {});
     stopThink = runSliced(search, (best) => {
@@ -394,6 +313,17 @@ export function createXiangqiJourney(ctx) {
    * lv.oops：{ frames：两帧的格子（你走完、她应完），last：两帧各自刚落的那一格，step，base：落之前盘上几手 }。换关时跟 lv 一起没了。
    */
   const OOPS_LAND = 420;
+  /** 你那一步走了以后的盘面（她还没应）：{ cells, base, last, t0 }；走不了回 null。 */
+  function yourFrame(fen, m, base) {
+    try {
+      const pos = new Position(fen);
+      pos.make(m);
+      return { cells: Int8Array.from(pos.cells), base, last: m, t0: performance.now(), land: null };
+    } catch {
+      return null;
+    }
+  }
+
   function showOops(fen, m, refute, base) {
     const frames = [];
     const lasts = [];
@@ -401,11 +331,12 @@ export function createXiangqiJourney(ctx) {
       const pos = new Position(fen);
       pos.make(m);
       frames.push(Int8Array.from(pos.cells));
-      lasts.push(toOf(m));
+      // 棋盘认的 last 是整步（from | to << 7），不是落点
+      lasts.push(m);
       if (refute !== undefined && refute !== null && refute >= 0) {
         pos.make(refute);
         frames.push(Int8Array.from(pos.cells));
-        lasts.push(toOf(refute));
+        lasts.push(refute);
       }
     } catch {
       return;
@@ -431,6 +362,8 @@ export function createXiangqiJourney(ctx) {
     const pz = lv.pz;
     const fen0 = pz.run.pos.fen();
     const base0 = pz.run.played.length;
+    // 她算的时候盘上先摆着你那一步（照对局走过去）；她的等算完、你那一步落定再走
+    lv.pend = yourFrame(fen0, m, base0);
     lv.state = "think";
     const key = lv.key;
     stopThink = runGen(pz.move(m), (r) => {
@@ -438,6 +371,29 @@ export function createXiangqiJourney(ctx) {
       if (!lv || lv.key !== key) return;
       lv.state = "ready";
       if (!r) r = { ok: false, why: "这一路太绕，我一下子算不清。换一步试试。", key: "unknown" };
+      const q = lv.pend;
+      if (r.ok && !r.done && q && r.reply !== undefined && r.reply !== null && !ctx.reduced()) {
+        const at = lv;
+        last = m;
+        at.state = "think";
+        marks = [];
+        q.land = () => {
+          if (at.pend !== q) return;
+          at.pend = null;
+          if (at.state === "think") at.state = "ready";
+          last = r.reply;
+          sayIt(`她应 ${iccs(r.reply)}。还有 ${pz.run.left} 步。`, "plain");
+        };
+        report();
+        stopThink = herLands(q.t0, () => {
+          stopThink = null;
+          q.land();
+          ctx.render();
+        }, PUZZLE_REPLY_MS);
+        ctx.render();
+        return;
+      }
+      lv.pend = null;
       if (!r.ok && (r.illegal || r.key === "unknown")) {
         sayIt(r.why, "plain");
         if (r.illegal) view.flashAt(toOf(m));
@@ -460,14 +416,15 @@ export function createXiangqiJourney(ctx) {
       if (r.refute !== undefined && r.refute !== null) marks = [toOf(r.refute)];
       report();
       const why = `${r.why}${r.refute ? `（她走 ${iccs(r.refute)}）` : ""}`;
+      const slip = { why, used: pz.errors, total: PUZZLE_TRIES, forgiven: !!r.forgiven, failed: !!r.failed };
       if (r.failed) {
         lv.state = "over";
-        sayIt(`${why}错了两次，这一关没过。`, "no");
+        sayOops(slip, `${why}错了两次，这一关没过。`);
         finish("lose", "错了两次");
       } else {
         showOops(fen0, m, r.refute, base0);
-        if (r.forgiven) sayIt(`${why}悔一手：这一次不算。点一下回到题面。`, "hint");
-        else sayIt(`${why}还能错一次。点一下回到题面。`, "hint");
+        if (r.forgiven) sayOops(slip, `${why}悔一手：这一次不算。`);
+        else sayOops(slip, `${why}还能错一次。`);
       }
       ctx.render();
     });
@@ -512,67 +469,11 @@ export function createXiangqiJourney(ctx) {
     }
   }
 
-  // ── 钟（急性子：你每步 40 秒，暂停停表） ─────────────────────────────
-
-  function syncClock() {
-    if (!lv || lv.kind !== "game" || !lv.spec.clockMs || lv.state !== "ready" || paused || !lv.g.yourTurn) return;
-    const now = performance.now();
-    lv.clockLeft = Math.max(0, lv.clockLeft - (now - lv.turnAt));
-    lv.turnAt = now;
-    if (lv.clockLeft <= HURRY_AT && !lv.hurried) {
-      lv.hurried = true;
-      send({ type: "journey-moment", key: "hurry" });
-    }
-    if (lv.clockLeft <= 0) {
-      lv.state = "over";
-      sayIt("超时了。", "no");
-      finish("lose", "超时");
-    }
-  }
-  let tickTimer = 0;
-  function ensureTick() {
-    const need = lv && lv.kind === "game" && lv.spec.clockMs && lv.state === "ready" && !paused;
-    if (need && !tickTimer) {
-      tickTimer = setInterval(() => {
-        syncClock();
-        ctx.render();
-      }, 500);
-    } else if (!need && tickTimer) {
-      clearInterval(tickTimer);
-      tickTimer = 0;
-    }
-  }
-
   // ── 输入 ─────────────────────────────
 
-  function click(x, y) {
-    cursor = null;
-    if (dropOops()) return;
-    if (ui.showLast && run()?.phase === "tea") {
-      ui.showLast = false;
-      ctx.render();
-      return;
-    }
-    if (lv && lv.state === "ready") tapSquare(view.cellAt(x, y));
-    ctx.render();
-  }
-
-  function key(e) {
+  /** 一关里的方向键、回车、Esc（没管回 undefined，字母键在壳里）。 */
+  function boardKey(e) {
     const k = e.key;
-    const r = run();
-    const onBoard = r?.phase === "level" && lv;
-    if (ui.showLast && (k === "Escape" || k === "Enter" || k === " ")) {
-      e.preventDefault();
-      ui.showLast = false;
-      ctx.render();
-      return true;
-    }
-    if (!onBoard && !ui.showLast) return ui.listKey(e);
-    if (lv?.oops && (k === "Escape" || k === "Enter" || k === " ")) {
-      e.preventDefault();
-      return dropOops();
-    }
-    if (!lv || lv.state !== "ready") return false;
     const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
     if (ARROWS[k]) {
       e.preventDefault();
@@ -593,43 +494,12 @@ export function createXiangqiJourney(ctx) {
       selected = null;
       return true;
     }
-    if (e.ctrlKey || e.metaKey || e.altKey) return false;
-    if (k === "u" || k === "U") return useUndo(), true;
-    if (k === "w" || k === "W") return useWarn(), true;
-    return false;
+    return undefined;
   }
 
   // ── 上沿、按钮 ─────────────────────────────
 
-  function statusText() {
-    const r = run();
-    if (paused) return { text: "暂停了", win: false };
-    if (!r) return { text: "游历 · 象棋", win: false };
-    if (r.phase === "end") return { text: `游历 · ${END_NAME[r.end?.why] ?? "完了"}`, win: r.end?.why === "clear" };
-    if (r.phase === "level" && lv) {
-      // 关主那一关：main.js 上沿写朱色书法「关主「捉弄」」，摆好时盘中竖着起大字「关主」、按一枚名字的朱印
-      // （fresh：这一关刚开，不是关了再开接着下的）
-      const boss = lv.spec.boss ? { name: xqBossById(r.boss.id)?.name ?? "", pin: bossPinName("xiangqi", lv.spec.engine?.rung ?? ""), key: lv.key, fresh: !resumed, ready: lv.state === "ready" } : null;
-      if (lv.state === "check") return { text: `游历 · ${levelName(lv.node)} · 摆题`, win: false, boss };
-      return { boss, text: `游历 · ${levelName(lv.node)}`, win: lv.state.startsWith("over") && (lv.g?.result === "win" || lv.pz?.result === "win") };
-    }
-    if (r.phase === "failed") return { text: "游历 · 这一关没过", win: false };
-    if (r.phase === "pick") return { text: "游历 · 拿一张卡", win: false };
-    if (r.phase === "tea") return { text: "游历 · 茶歇", win: false };
-    if (r.phase === "stall") return { text: "游历 · 棋摊", win: false };
-    return { text: `游历 · ${r.at ? levelName(nodeById(r.map, r.at)) : "开局"}`, win: false };
-  }
-
-  function runLine(r) {
-    const ms = runMs(r) - (lv && r.phase === "level" ? (r.level?.ms ?? 0) : 0) + (r.phase === "level" ? levelMs() : 0);
-    return `过了 ${r.passed.filter((p) => PLAY_TYPES.has(p.type)).length} 关 · ${Math.round(ms / 60_000)} 分钟 · ${livesText(r)}`;
-  }
-
-  function modeLine() {
-    const r = run();
-    if (!r) return "";
-    //不在关里时上沿只写干粮（过了几关、走了几分钟留在「本局」那张纸里）
-    if (r.phase !== "level" || !lv || lv.state === "check") return livesText(r);
+  function levelBits() {
     const bits = [];
     if (lv.kind === "puzzle" && lv.pz) bits.push(`还有 ${lv.pz.run.left} 步`);
     if (lv.kind === "game" && lv.g) {
@@ -638,17 +508,15 @@ export function createXiangqiJourney(ctx) {
       if (lv.g.jq) bits.push(leadText(lv.g.lead()));
       if (lv.g.twoLeft) bits.push("她先走两步");
     }
-    return bits.join(" · ");
+    return bits;
   }
 
-  function renderActs(a1, a2, a3, setBtn) {
-    const r = run();
-    const off = (b) => setBtn(b, "", { on: false });
+  function renderActs(r, a1, a2, a3, setBtn, off) {
     if (r?.phase === "level" && lv && lv.state === "ready" && lv.pending !== null && lv.pending !== undefined) {
       setBtn(a1, "就走这步", {});
       setBtn(a2, "换一步", {});
       off(a3);
-      return;
+      return true;
     }
     if (r?.phase === "level" && lv && lv.state === "ready") {
       const g = lv.g;
@@ -658,11 +526,9 @@ export function createXiangqiJourney(ctx) {
       if (lv.kind === "game" && has("xWarn")) setBtn(a2, "预知", { disabled: g.warnLeft <= 0 || !g.yourTurn });
       else off(a2);
       off(a3);
-      return;
+      return true;
     }
-    off(a1);
-    off(a2);
-    off(a3);
+    return false;
   }
 
   function act(k) {
@@ -673,37 +539,26 @@ export function createXiangqiJourney(ctx) {
       if (k === 1) useUndo();
       if (k === 2) useWarn();
     }
-    ctx.render();
-    return null;
   }
 
   // ── 画 ─────────────────────────────
 
-  function drawBoard() {
-    const r = run();
-    // 题没摆上（还在证，或者候选都证不过、这一关直接算过）就没有盘可画，照「她在摆题」那样摆着舆图
-    const boardOn = r?.phase === "level" && lv && lv.state !== "check" && (lv.kind === "puzzle" ? !!lv.pz : !!lv.g) ? true : r?.phase === "tea" && ui.showLast && !!r.lastBoard;
-    ensureTick();
-    if (boardOn) {
-      ctx.listBox.hidden = true;
-      ctx.canvas.hidden = false;
-      if (r.phase === "tea") return drawCells(Int8Array.from(r.lastBoard.cells), {});
-      // 做错的那一下：摆着你那一步、她的应手（showOops）
-      const oo = lv.oops;
-      if (oo) return drawCells(oo.frames[oo.step], { last: oo.lasts[oo.step], moves: oo.base + 1 + oo.step });
-      const cells = lv.kind === "puzzle" ? lv.pz.run.cells : lv.g.cells;
-      const pos = lv.kind === "puzzle" ? lv.pz.run.pos : lv.g.pos;
-      const check = pos.inCheck(pos.side) ? pos.kings[pos.side] : null;
-      const sentry = lv.g ? lv.g.sentryAt() : -1;
-      // 护短拦着的那一步：起点抬起、落点圈出来
-      const pend = lv.pending ?? null;
-      const show = [...(sentry >= 0 ? [sentry] : []), ...(pend !== null ? [toOf(pend)] : [])];
-      return drawCells(cells, { check, show, numbers: sentry >= 0 ? [{ s: sentry, n: "车" }] : [], selected: pend !== null ? fromOf(pend) : undefined });
-    }
-    ctx.canvas.hidden = true;
-    ctx.listBox.hidden = false;
-    ctx.listBox.setAttribute("aria-label", "游历：方向键挑、回车定");
-    ui.renderList(ctx.listBox);
+  function draw(r) {
+    if (r.phase === "tea") return drawCells(Int8Array.from(r.lastBoard.cells), {});
+    // 做错的那一下：摆着你那一步、她的应手（showOops）
+    const oo = lv.oops;
+    if (oo) return drawCells(oo.frames[oo.step], { last: oo.lasts[oo.step], moves: oo.base + 1 + oo.step });
+    // 你那一步先摆着、她的还没走（lv.pend）
+    const pd = lv.kind === "puzzle" ? lv.pend : null;
+    if (pd) return drawCells(pd.cells, { last: pd.last, moves: pd.base + 1 });
+    const cells = lv.kind === "puzzle" ? lv.pz.run.cells : lv.g.cells;
+    const pos = lv.kind === "puzzle" ? lv.pz.run.pos : lv.g.pos;
+    const check = pos.inCheck(pos.side) ? pos.kings[pos.side] : null;
+    const sentry = lv.g ? lv.g.sentryAt() : -1;
+    // 护短拦着的那一步：起点抬起、落点圈出来
+    const pend = lv.pending ?? null;
+    const show = [...(sentry >= 0 ? [sentry] : []), ...(pend !== null ? [toOf(pend)] : [])];
+    return drawCells(cells, { check, show, numbers: sentry >= 0 ? [{ s: sentry, n: "车" }] : [], selected: pend !== null ? fromOf(pend) : undefined });
   }
 
   function drawCells(cells, o) {
@@ -726,139 +581,58 @@ export function createXiangqiJourney(ctx) {
     });
   }
 
-  // ── 侧边栏「游历」页 ─────────────────────────────
+  // ── 侧边栏「游历」页（这一关的规则） ─────────────────────────────
 
-  function renderPage(box) {
-    box.textContent = "";
-    const r = run();
-    if (ui.renderIdle(box, sayBox)) return;
-    const boss = xqBossById(r.boss.id);
-    box.append(el("div", "e jr-bossname", `这一趟 · 关主「${boss?.name ?? ""}」`));
-    // 过了几关、走了几分钟、干粮：以前不在关里时上沿写着这一行、这里不写；起上沿只写干粮，这里总是写
-    box.append(el("p", "note", runLine(r)));
-    if (r.phase === "level" && lv) {
-      box.append(el("div", lv.spec.boss ? "lbl jr-bossname" : "lbl", levelName(lv.node)));
-      box.append(el("p", "pr-ask", levelAsk(true)));
-      if (lv.kind === "puzzle" && lv.p) box.append(el("p", "pr-rule", "每一步都要将军；不将军、走了以后剩下的步数里杀不到都算错。错两次这一关就输了。"));
-      if (lv.kind === "puzzle" && lv.p) box.append(el("p", "note", `题由求解器证过（连将杀和放开到所有着都证了），带着现在的卡又证了一遍（${lv.p.n} 步杀）。`));
-      if (lv.spec.boss) box.append(el("p", "pr-rule", boss?.plain ?? ""));
-      if (lv.g?.jq) box.append(el("p", "pr-rule", `她也不知道扣着的是什么：她只按还没露面的子算。${lv.g.jq.dark ? "暗着吃：被吃的暗子不翻，你吃的暗子不算分。" : "被吃的暗子翻开给双方看。"}${lv.g.jq.free[lv.g.you] ? "士象自由：你翻开的士、象哪里都能去。" : ""}`));
-      if (lv.g?.sentryAt() >= 0) box.append(el("p", "pr-rule", `藏车：${sqName(lv.g.sentryAt())} 那个兵其实是车，第一次吃子时翻出来（她不知道）。`));
+  function pageLevel(box, r, l, boss) {
+    if (lv.kind === "puzzle" && lv.p) {
+      const rule = el("p", "pr-rule", "每一步都要将军；不将军、走了以后剩下的步数里杀不到都算错。错两次这一关就输了。");
+      // 题怎么证的不占题签的地方：放在规矩上，指上去看得到
+      rule.title = `题由求解器证过（连将杀和放开到所有着都证了），带着现在的卡又证了一遍（${lv.p.n} 步杀）。`;
+      box.append(rule);
     }
-    ui.renderHand(box, r);
-    sayBox(box);
-    ui.renderFoot(box, r);
-    // 没在下的时候：只写「险途」（≥ 1 档才写）；种子是调试用的，不给你看
-    if (!(lv && r.phase === "level") && r.serious >= 1) box.append(el("p", "note", `险途 ${r.serious} 档`));
+    if (lv.spec.boss) box.append(el("p", "pr-rule", boss?.plain ?? ""));
+    if (lv.g?.jq) box.append(el("p", "pr-rule", `她也不知道扣着的是什么：她只按还没露面的子算。${lv.g.jq.dark ? "暗着吃：被吃的暗子不翻，你吃的暗子不算分。" : "被吃的暗子翻开给双方看。"}${lv.g.jq.free[lv.g.you] ? "士象自由：你翻开的士、象哪里都能去。" : ""}`));
+    if (lv.g?.sentryAt() >= 0) box.append(el("p", "pr-rule", `藏车：${sqName(lv.g.sentryAt())} 那个兵其实是车，第一次吃子时翻出来（她不知道）。`));
   }
 
-  /** 键盘提示（main.js 画在棋盘下沿那一条）：只写现在真能用的；没有就回 null。 */
-  function keys() {
-    const r = run();
-    if (!r || !lv || r.phase !== "level") return null;
-    const has = (id) => activeCards(r).includes(id);
-    return ["方向键 + 回车 走子", lv.kind === "game" && has("undo") && "U 悔棋", lv.kind === "game" && has("xWarn") && "W 预知"];
+  /** 快照里象棋自己的那几样。 */
+  function snap() {
+    return {
+      game: "xiangqi",
+      level: lv
+        ? {
+            node: lv.node.id,
+            type: lv.node.type,
+            kind: lv.kind,
+            state: lv.state,
+            puzzle: lv.p?.id ?? null,
+            // 揭棋：快照只给公开的局面（暗子写 x）
+            fen: lv.g ? lv.g.pos.fen().replace(/\*([a-zA-Z])/g, (_, ch) => (ch === ch.toUpperCase() ? "X" : "x")) : (lv.pz?.run.pos.fen() ?? null),
+            moves: lv.g ? lv.g.log.filter((e) => e[0] === "y" || e[0] === "h").map((e) => iccs(e[1])) : (lv.pz?.run.played.map(iccs) ?? []),
+            // 做错的那一下摆着（showOops）：播到第几帧、一共几帧
+            oops: lv.oops ? { step: lv.oops.step, frames: lv.oops.frames.length } : null,
+            turn: lv.g?.turn ?? null,
+            pending: lv.pending ?? null,
+            sentry: lv.g?.sentryAt() ?? -1,
+          }
+        : null,
+      marks,
+    };
   }
 
-  function sayBox(box) {
-    const her = sayText();
-    if (!her) return;
-    const n = el("p", `pr-say jr-say ${her.tone ?? ""}${lv?.spec.boss && run()?.phase === "level" && her.tone !== "plain" && brushable(her.text) ? " jr-boss-say" : ""}`, her.text);
-    n.setAttribute("aria-live", "polite");
-    box.append(n);
-  }
-
-  function sayText() {
-    if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };
-    return say;
-  }
-
-  function hear(text) {
-    if (!text) return;
-    heard = text;
-    heardAt = Date.now();
-  }
-
-  return {
-    start,
-    setData,
-    fail: (why) => ui.fail(why),
-    hear,
-    sayText,
-    renderPage,
-    keys,
-    syncClock,
-    get started() {
-      return true;
-    },
-    get over() {
-      return false;
-    },
-    get thinking() {
-      return !!stopThink || lv?.state === "check";
-    },
+  return sh.expose({
     get moves() {
       return lv?.g ? lv.g.log.length : 0;
     },
-    get listMode() {
-      return !(run()?.phase === "level" && lv);
+    click(x, y) {
+      cursor = null;
+      sh.click(x, y);
     },
-    get data() {
-      return data;
-    },
-    statusText,
-    modeLine,
-    renderActs,
-    act,
-    seal: () => "",
-    drawBoard,
-    renderPanel(box) {
-      box.textContent = "";
-      box.hidden = true;
-    },
-    click,
-    down: () => false,
-    move: () => false,
-    up: () => false,
-    leave() {},
-    key,
     takeBack() {
       useUndo();
     },
-    pause() {
-      if (paused) return;
-      paused = true;
-      if (lv?.t0) {
-        lv.base += performance.now() - lv.t0;
-        lv.t0 = 0;
-      }
-      syncClock();
-      stopThink?.();
-      stopThink = null;
-      if (lv?.state === "think" || lv?.state === "guard") lv.state = "ready";
-      if (lv) report();
-    },
-    resume() {
-      if (!paused) return;
-      paused = false;
-      if (lv && (lv.state === "ready" || lv.state === "check")) {
-        lv.t0 = performance.now();
-        lv.turnAt = performance.now();
-      }
-      if (lv?.g && !lv.g.over && lv.g.turn === lv.g.her) herTurn();
-    },
-    stop() {
-      if (lv) report();
-      dropLevel();
-      if (tickTimer) clearInterval(tickTimer);
-      tickTimer = 0;
-    },
-    inProgress: () => false,
-    backToList() {},
-    resize: (px) => view.resize(px),
-    refreshColors: () => view.refreshColors?.(),
-    pointOf: (s) => view.pointOf(s),
     test: {
+      ...sh.testBase,
       /** 走一步（ICCS，h2e2）。 */
       tap: (text) => {
         const m = parseIccs(text);
@@ -867,25 +641,11 @@ export function createXiangqiJourney(ctx) {
         tryMove(m);
         ctx.render();
       },
-      choose: (id) => ui.chooseNode(id),
-      pick: (id) => ui.pickCard(id),
-      serious: (n) => {
-        ui.serious = n;
-        ctx.render();
-      },
       select: (text) => {
         selected = parseIccs(`${text}${text}`) & 127;
         ctx.render();
       },
       warn: () => useWarn(),
-      showLast: () => {
-        ui.showLast = true;
-        ctx.render();
-      },
-      armQuit: () => {
-        ui.armQuit();
-        ctx.render();
-      },
       /** 题照主线做对（截图用；同步算）。 */
       solve() {
         if (!lv?.pz || lv.state !== "ready") return;
@@ -905,8 +665,7 @@ export function createXiangqiJourney(ctx) {
       /** 一盘里摆几步（ICCS，你和她轮着；截图用，她不自己走）。 */
       setup(list) {
         if (!lv?.g) return;
-        stopThink?.();
-        stopThink = null;
+        halt();
         for (const t of list) {
           const m = parseIccs(t);
           if (lv.g.turn === lv.g.you) lv.g.play(m);
@@ -919,38 +678,5 @@ export function createXiangqiJourney(ctx) {
       bossStyle: (id) => xqBossById(id)?.style ?? "",
       guardSay: () => GUARD_LOSS,
     },
-    snapshot: () => {
-      const r = run();
-      return {
-        mode: "journey",
-        game: "xiangqi",
-        phase: r?.phase ?? "home",
-        ask: lv && r?.phase === "level" && lv.state === "ready" ? levelAsk(true) : null,
-        level: lv
-          ? {
-              node: lv.node.id,
-              type: lv.node.type,
-              kind: lv.kind,
-              state: lv.state,
-              puzzle: lv.p?.id ?? null,
-              // 揭棋：快照只给公开的局面（暗子写 x）
-              fen: lv.g ? lv.g.pos.fen().replace(/\*([a-zA-Z])/g, (_, ch) => (ch === ch.toUpperCase() ? "X" : "x")) : (lv.pz?.run.pos.fen() ?? null),
-              moves: lv.g ? lv.g.log.filter((e) => e[0] === "y" || e[0] === "h").map((e) => iccs(e[1])) : (lv.pz?.run.played.map(iccs) ?? []),
-              // 做错的那一下摆着（showOops）：播到第几帧、一共几帧
-              oops: lv.oops ? { step: lv.oops.step, frames: lv.oops.frames.length } : null,
-              turn: lv.g?.turn ?? null,
-              pending: lv.pending ?? null,
-              sentry: lv.g?.sentryAt() ?? -1,
-            }
-          : null,
-        say: sayText()?.text ?? null,
-        marks,
-        cards: r?.cards ?? [],
-        map: r ? r.map.layers.map((l) => l.map((n) => `${n.id}:${n.type}`)) : null,
-        at: r?.at ?? null,
-        offer: r?.offer ?? null,
-        resumed,
-      };
-    },
-  };
+  });
 }

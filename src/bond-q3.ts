@@ -15,6 +15,7 @@ import type { HandedOut, OutFile } from "./hand-out.js";
 import { namedOf, openingOf, type PastGameLite } from "./openings-name.js";
 import type { GameRecord, Records } from "./records.js";
 import { STAKE_TEXT, inkOf } from "./wager.js";
+import type { ToPage } from "./protocol.js";
 
 export interface Q3Prefs {
   /** 她约你下棋：常约 / 偶尔（默认）/ 不约。 */
@@ -29,7 +30,7 @@ export interface Q3Deps {
   records: Records;
   album: AlbumStore;
   prefs(): Q3Prefs;
-  post(data: unknown): void;
+  post(data: ToPage): void;
   /** 叫她用模型说一句（题记）；叫不了回 null。 */
   talk(req: Omit<PluginTalkRequest, "onText">): Promise<string | null>;
   /** 说一句台词（回她说的；说不了回 null）。 */

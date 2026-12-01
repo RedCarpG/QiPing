@@ -7,14 +7,14 @@
 //   --perf：平时那一层（idle-*）真时钟转 6 秒，打出每回画多少毫秒（JS）、多少颗、帧间隔；不出图。
 //   默认本机显卡、光影开（这是测粒子和光影的脚本）、1 倍像素、测试精度（?litq=low）。要 Playwright（NODE_PATH）、Python + Pillow。
 //   截图不进 git，放仓库外（默认系统临时目录下 qiping-dust）。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { launchBrowser } from "./launch.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -40,16 +40,7 @@ const FAKE = `
   window.__sent = [];
   window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json", ".svg": "image/svg+xml" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const LOOK = {
   "day-light": { time: "2026-11-22T12:00:00", theme: "light" },

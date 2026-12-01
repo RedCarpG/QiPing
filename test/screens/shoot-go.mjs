@@ -2,14 +2,13 @@
 // 第六课 · 活演示、结业、第一次选围棋她问「会下吗」、指点局拦一手（「确定吗？」+ 理由）和侧边栏形势块；浅色、深色、窄窗口。
 // node test/screens/shoot-go.mjs [--only <名字>]（要 Playwright）。和 shoot-primer.mjs 一样：本机小服务器放 web/，假的宿主，
 // 插件会发的消息直接喂给页面。每张截完把图上实际的字和棋盘上的东西打出来（结束报告里照抄、核对）。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cellOf, coordName } from "../../web/go-rules.js";
 import { lowerPriority } from "./nice.mjs";
 import { openSavedPage } from "./menu-page.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -27,16 +26,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const PREFS = { collapsed: false, tab: "primer", mode: "primer", level: "normal", adaptSeen: true, game: "go", goSize: 9, goHandicap: 0, talkLevel: "normal" };
 const LEFT = { type: "left", available: true, left: { round: 4, day: 71, dayMax: 100, low: false, ready: true, level: "normal" } };
@@ -154,7 +144,7 @@ for (const [name, s] of Object.entries(SCENES)) {
       页: document.getElementById("card").dataset.page ?? null,
       棋盘上面: t("#pq"),
       侧边栏: t("#p-primer .e, #p-primer .lbl, #p-primer .pr-ask, #p-primer .pr-say, #p-primer .pr-goal, #p-primer .pr-talk p, #p-primer .pr-opts button"),
-      下一步: t("#p-primer .nextstep, #boardnext"),
+      下一步: t("#p-primer .nextstep"),
       小圆点: vis(".pr-dots").map((e) => e.getAttribute("aria-label")),
       课表: t(".pr-row .pr-pick").map((x) => x.replace(/\s+/g, " ")),
       课表按钮: t(".pr-row .pr-acts button, .pr-foot button"),

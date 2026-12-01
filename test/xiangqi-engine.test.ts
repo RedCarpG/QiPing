@@ -1,5 +1,5 @@
 // 象棋自带引擎：杀法题（暴力核过几步杀）、开局库、不走长将、三档互下拉得开、对随机走全胜、切片不卡页面。
-// 用假的钟（每问一次走 1 毫秒），在哪台机器上跑结果都一样；真的速度在 README（scripts 里的实测）。
+// 用假的钟（每问一次走 1 毫秒），在哪台机器上跑结果都一样；真的速度在 docs/features.md（scripts 里的实测）。
 import { describe, expect, it } from "vitest";
 import { LINES, bookMoves, buildBook, openingName } from "../web/xiangqi-book.js";
 import { Search, bestMove, clearTable, mateIn, type Level } from "../web/xiangqi-engine.js";
@@ -189,7 +189,7 @@ describe("三档拉得开", () => {
 });
 
 describe("切片", () => {
-  // 假的钟（每问一次走 1 毫秒）查「每段到切片长度就让、到预算就停、中途停得下」；真的每段多久（README：十几毫秒）用 bench/slice-timing.mjs 量
+  // 假的钟（每问一次走 1 毫秒）查「每段到切片长度就让、到预算就停、中途停得下」；真的每段多久（docs/features.md：十几毫秒）用 bench/slice-timing.mjs 量
   it("每段不超过切片长度 + 一次推进；到预算就停；中途停得下", { timeout: 30_000 }, async () => {
     const g = new Game();
     for (const t of "h2e2 h9g7 h0g2 i9h9 i0h0 b9c7 c3c4 g6g5".split(" ")) g.play(parseIccs(t));

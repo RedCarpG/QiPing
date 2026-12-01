@@ -1,5 +1,5 @@
 // 「跟着你」象棋的梯子 L1（docs/adaptive-level.md §5.3、§8、§10）：没有 persona 时和改之前一模一样；漏看「同一个子同一类一直看不见」、
-// 那个子动了才重抽；漏看的几类认得对；给了保得住的几步就在里面挑；原来三档还是那三档；梯子单调、相邻差 40–200（实测 44–185；§7.3 要 80–150，没全过，见 README）。
+// 那个子动了才重抽；漏看的几类认得对；给了保得住的几步就在里面挑；原来三档还是那三档；梯子单调、相邻差 40–200（实测 44–185；§7.3 要 80–150，没全过，见 docs/features.md）。
 import { describe, expect, it } from "vitest";
 import { Analysis } from "../web/xiangqi-analysis.js";
 import { MISS_KINDS, Search, clearTable, moveKinds, newMemory, type Level, type Persona } from "../web/xiangqi-engine.js";

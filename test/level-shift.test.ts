@@ -177,7 +177,7 @@ describe("给她的话（§6.3）", () => {
   });
 });
 
-describe("调过的门槛（README「水平突变」）", () => {
+describe("调过的门槛（docs/features.md「水平突变」）", () => {
   const G = GOMOKU_CONFIG;
   /** 之前 8 局有质量那份的表现 1300（μ 是 1100：人的质量那份整体偏高也不要紧，和自己比）；最近几局赢（输）了对手分 1100 的那一级。 */
   const withBase = (xs: number[], o: Partial<Observation> = {}) => {

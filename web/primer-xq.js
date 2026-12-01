@@ -503,7 +503,8 @@ export function demoOf(p) {
   const d = h[2]?.demo;
   if (d) return { demo: d.map(mv) };
   if (p.kind === "choice" || (p.kind === "why" && p.pick === "reason")) return { choose: answerOf(p) };
-  return { points: answerOf(p) };
+  // 点出能走的点：带上起点，演示时画出从这颗子走过去的路
+  return p.kind === "targets" && p.from ? { points: answerOf(p), from: sq(p.from) } : { points: answerOf(p) };
 }
 
 /** 做过的那几下（插件核对用）：{ moves } / { picks } / { choose }。 */

@@ -40,11 +40,12 @@
   --cursor: #1f4f86;
   --cursor-glow: rgb(31 79 134 / 0.16);
   /* 启蒙、题（docs/primer.md §9）：只亮一块时外面那一层。由近到远渐暗、边上糊开：
-     紧挨着亮那块只压四成半，每远一格再浓三成，糊开半格（web/go-board-view.js 的 drawDimSoft）。以前是一格一格盖纸色淡罩 */
-  --primer-dim: rgb(30 22 14 / 0.48);
-  --primer-dim-lit: rgb(30 22 14 / 0.56);
+     紧挨着亮那块压六成，每远一格再浓三成，糊开半格（web/go-board-view.js 的 drawDimSoft）。以前是一格一格盖纸色淡罩；
+     木纹盘上压得太轻时亮的那块看不出来，所以比最早浓一些 */
+  --primer-dim: rgb(30 22 14 / 0.62);
+  --primer-dim-lit: rgb(30 22 14 / 0.66);
   --primer-dim-soft: 0.5;
-  --primer-dim-near: 0.45;
+  --primer-dim-near: 0.6;
   --primer-dim-fall: 0.3;
   --primer-dim-blend: source-over;
   --primer-mark: #1f4f86;
@@ -92,8 +93,8 @@
   --cursor: #a9c8ff;
   --cursor-glow: rgb(169 200 255 / 0.16);
   /* 深色里「只亮一块」也是由近到远渐暗（以前光照层开着时是深色纸色的淡罩） */
-  --primer-dim: rgb(10 8 6 / 0.66);
-  --primer-dim-lit: rgb(10 8 6 / 0.6);
+  --primer-dim: rgb(10 8 6 / 0.74);
+  --primer-dim-lit: rgb(10 8 6 / 0.7);
   --primer-mark: #a9c8ff;
   --primer-area: rgb(169 200 255 / 0.14);
   --primer-pick: #ff6a4d;

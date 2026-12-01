@@ -5,34 +5,15 @@
 //     回来再转；雨天窗光里有水痕。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（test/dom-setup.ts 的 pauseClock）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { listenSafe, NO_LIGHT, pauseClock, readWeb } from "./dom-setup.js";
+import { NO_LIGHT, pauseClock, serveWeb, type Browser, type Page, pw } from "./dom-setup.js";
 
 declare const window: any;
 declare const document: any;
 declare const Event: any;
-type Page = any;
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(o?: unknown): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {},
-    onPause(fn) { window.__pause = fn; }, onResume(fn) { window.__resume = fn; } };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 const GAMES = { gomoku: "gomoku-drop", go: "go-drop", xiangqi: "xq-move" } as const;
 
@@ -43,14 +24,7 @@ let base = "";
 
 describe.skipIf(!pw)("粒子（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    base = `http://127.0.0.1:${await listenSafe(server)}/`;
+    ({ server, base } = await serveWeb());
     const b = await launchBrowser(pw!.chromium, { lit: true });
     browser = b.browser;
     litQuery = b.litQuery;
@@ -259,5 +233,109 @@ describe.skipIf(!pw)("粒子（页面）", () => {
     const o = await off.evaluate(() => window.__boardGamesLighting.drift());
     expect([o.on, o.timer, o.ticks]).toEqual([false, false, 0]);
     await off.close();
+  });
+  it("窗外的树影摇（光影开，L3）：白天有窗影时用定时器摇（每秒约 12 回，不排 rAF）；暂停、藏起来、动效「少」「关」、晴天夜里不摇，回来再摇", { timeout: 180_000 }, async () => {
+    const page = await open({ lit: true, prefs: { game: "gomoku" } });
+    await scene(page, "gomoku-drop");
+    const sway = () => page.evaluate(() => window.__boardGamesLighting.sway());
+    const s0 = await sway();
+    expect([s0.timer, s0.shown, s0.cached]).toEqual([true, true, true]);
+    const r0 = await page.evaluate(() => window.__rafN);
+    await page.clock.runFor(2000);
+    const s1 = await sway();
+    expect(s1.ticks - s0.ticks).toBeGreaterThanOrEqual(20);
+    expect(s1.ticks - s0.ticks).toBeLessThanOrEqual(26);
+    expect(await page.evaluate(() => window.__rafN)).toBe(r0);
+    // 宿主暂停：停，画回不摇的那一帧；回来再摇
+    await page.evaluate(() => window.__pause());
+    await page.clock.runFor(300);
+    let s = await sway();
+    expect([s.timer, s.shown]).toEqual([false, false]);
+    const t0 = s.ticks;
+    await page.clock.runFor(1000);
+    expect((await sway()).ticks).toBe(t0);
+    await page.evaluate(() => window.__resume());
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(true);
+    // 窗口藏起来：停；看得见了再摇
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(false);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(true);
+    // 动效「少」「关」：停在不摇的样子上；回「正常」再摇
+    for (const m of ["less", "off"]) {
+      await page.evaluate((mm: string) => window.__deliver({ type: "prefs", prefs: { motion: mm }, talkLevel: "normal" }), m);
+      await page.clock.runFor(300);
+      s = await sway();
+      expect([s.timer, s.shown], m).toEqual([false, false]);
+    }
+    await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { motion: "normal" }, talkLevel: "normal" }));
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(true);
+    // 雨天摇得比晴天大；晴天夜里没有窗影，不摇
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "rain" }));
+    await page.clock.runFor(2600);
+    expect((await sway()).amp).toBeGreaterThan(s0.amp);
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 1, weather: "clear" }));
+    await page.clock.runFor(2600);
+    s = await sway();
+    expect([s.timer, s.shown]).toEqual([false, false]);
+    await page.close();
+  });
+  it("窗外的鸟（光影开）：晴天白天叫一只来，飞来、落下（叫一声）、飞走；动效「少」时不来", { timeout: 180_000 }, async () => {
+    const page = await open({ lit: true, prefs: { game: "gomoku" } });
+    await scene(page, "gomoku-drop");
+    const birds = () => page.evaluate(() => window.__boardGamesLighting.birds());
+    const b0 = await birds();
+    expect(b0.kind).toBe("perch");
+    expect(b0.perches).toBeGreaterThan(0);
+    expect(b0.timer).toBe(true);
+    expect(await page.evaluate(() => window.__boardGamesLighting.birdNow())).toBe(true);
+    await page.clock.runFor(1500);
+    let b = await birds();
+    expect(b.visit).toBe(true);
+    expect(b.lands).toBe(b0.lands + 1);
+    expect(b.at.length).toBeGreaterThan(0);
+    await page.clock.runFor(20_000);
+    b = await birds();
+    expect(b.visit).toBe(false);
+    expect(b.timer).toBe(true);
+    await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { motion: "less" }, talkLevel: "normal" }));
+    await page.clock.runFor(300);
+    b = await birds();
+    expect([b.visit, b.timer]).toEqual([false, false]);
+    expect(await page.evaluate(() => window.__boardGamesLighting.birdNow())).toBe(false);
+    await page.close();
+  });
+  it("窗上的雨滴往下滑（光影开）：雨天几颗在滑，只重拼一小块；晴天、动效「少」时没有", { timeout: 180_000 }, async () => {
+    const page = await open({ lit: true, prefs: { game: "gomoku" } });
+    await scene(page, "gomoku-drop");
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "rain" }));
+    await page.clock.runFor(3000);
+    const r = () => page.evaluate(() => window.__boardGamesLighting.rainSlide());
+    const a = await r();
+    expect(a.n).toBe(3);
+    expect(a.spots).toBeGreaterThan(0);
+    await page.clock.runFor(10_000);
+    const b = await r();
+    expect(b.repacks).toBeGreaterThan(a.repacks);
+    // 平均一次重拼的像素远少于整张（只拼滑的那一小块）
+    const g = await page.evaluate(() => window.__boardGamesLighting.geometry());
+    expect((b.px - a.px) / (b.repacks - a.repacks)).toBeLessThan((g.W * g.H) / 16 / 3);
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "storm" }));
+    await page.clock.runFor(3000);
+    expect((await r()).n).toBe(5);
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "clear" }));
+    await page.clock.runFor(3000);
+    expect((await r()).live).toBe(false);
+    await page.close();
   });
 });

@@ -34,6 +34,7 @@ import {
   type Stake,
   type WagerOwe,
 } from "./wager.js";
+import type { ToPage } from "./protocol.js";
 
 /** 欠着的那一注页面上怎么写（「这盘你执后手」「她欠你一句「我下不过你」」）。 */
 export function oweText(o: Pick<WagerOwe, "stake" | "loser" | "line">): string {
@@ -80,7 +81,7 @@ export interface Q2Deps {
   ledger: LedgerStore;
   records: Records;
   prefs(): VariantPrefs;
-  post(data: unknown): void;
+  post(data: ToPage): void;
   /** 说一句台词（回她说的；说不了回 null）。 */
   sayLine(id: string, values?: Record<string, string | number>): string | null;
   /** 你在侧边栏说的一句记进这一局（「愿赌服输」）。 */
@@ -215,7 +216,7 @@ export function bondPlay(d: Q2Deps) {
     // 学你的比例照她「当作」的那一段（调试时当作初识也给熟识那档，不然打开了也看不出来）
     const rate = a.can("mimic") ? (RATE[Math.max(1, a.stage)] ?? 0) : 0;
     for (const g of game ? [game] : (["gomoku", "xiangqi", "go"] as const)) {
-      const msg = { type: "mimic", game: g, profile: rate || a.can("mirror") ? profile(g) : null, rate };
+      const msg = { type: "mimic" as const, game: g, profile: rate || a.can("mirror") ? profile(g) : null, rate };
       const key = JSON.stringify(msg);
       if (onlyChanged && mimicSent.get(g) === key) continue;
       mimicSent.set(g, key);

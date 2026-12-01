@@ -126,7 +126,7 @@ export function createXiangqi(ctx) {
   let jq = null;
   /** 启蒙第十课那一盘（docs/primer.md §4.1）：指点局、她让双马、她用「手下留情」那档；下完上沿「回课表」。 */
   let primer = false;
-  /** 复盘里「从这里换一手」的那一盘（X3）：指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」。 */
+  /** 复盘里「从这里接着下」的那一盘（X3）：指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」。 */
   let branch = false;
   /**
    * 争一手第二步「亲手下」（docs/board-games/gufeng-refs.md §4）：换一手的一种，从你不服的那一步以后接着走，她用全力（装了 Pikafish 用它）罚，
@@ -193,6 +193,8 @@ export function createXiangqi(ctx) {
   }
 
   function start(by = "page", opts = {}) {
+    // 开新局照全局重设（封盘、暂停以后这里会留着 paused，新开的一局就一直停着）
+    paused = !!ctx.paused?.();
     stopThinking();
     gen++;
     firstWait = opts.branch ? 0 : openPause(by);
@@ -381,9 +383,22 @@ export function createXiangqi(ctx) {
     };
   }
 
+  /** 等效果层上那一下（归位、关键一手）播完再算（fxWait 的计时器）。 */
+  let fxT = 0;
+  /** 效果层上 lead 的那一下（「再来一局」的归位、将死……）还在播：回 true，播完再叫 fn。
+   *  分析、她的搜索都是一片片在主线程上跑的，和动画一起跑会抢掉动画的帧。 */
+  function fxWait(fn) {
+    const w = feelNow()?.remaining("lead") ?? 0;
+    if (w <= 0) return false;
+    clearTimeout(fxT);
+    fxT = setTimeout(fn, w + 30);
+    return true;
+  }
+
   function schedule() {
     // 揭棋不做分析（自带的分析会看到暗子的真身份）
     if (jq || analyzing || paused || !started || ctx.busy()) return;
+    if (fxWait(schedule)) return;
     // 她在想时不算（不抢她的时间），除非她在等这个局面的分析（「跟着你」）
     if (thinking && !waiters.length) return;
     let k = -1;
@@ -599,8 +614,9 @@ export function createXiangqi(ctx) {
 
   function herMove() {
     if (!started || over || game.over || paused || ctx.busy()) return;
-    const t0 = performance.now();
     const g = gen;
+    if (fxWait(() => g === gen && herMove())) return;
+    const t0 = performance.now();
     //Cirra 替你开的那一盘（聊天里叫的、邀约……，firstWait > 0）
     // 她先：等你在小窗里点一下或按个键（main.js 的 waitSeat），再停 firstWait 落第一手；开局的墨雾在播时也等它散完
     if (ctx.waitSeat?.(firstWait > 0, () => g === gen && herMove())) return;
@@ -845,7 +861,7 @@ export function createXiangqi(ctx) {
 
   function statusText() {
     if (!started) return { text: "象棋 · 点「开始」", win: false };
-    if (paused) return { text: "暂停了", win: false };
+    if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (hand?.done) return ctx.handStatus?.() ?? { text: "走完了", win: false };
     if (over) return { text: resultText(), win: result?.result === "you" };
     // 象棋一律数「步」（上沿以前写「第 3 回合」，封盘、复盘写「步」，混着）；这一步是第几步
@@ -1589,6 +1605,20 @@ export function createXiangqi(ctx) {
     /** 换到别的棋：棋盘上的动画停下（画布共用）。 */
     halt: () => view.stop(),
     refreshColors: () => view.refreshColors(),
+    /** 再来一局：现在盘上的局面；新局摆好以后从它归位（盘上的滑回去、吃掉的从棋盒里出来）。 */
+    boardCells: () => view.cells(),
+    home(before) {
+      if (!view.home(before, youColor())) return false;
+      // 新局一开就排上的开局分析、她的第一手已经起头了：先停下，归位播完再算（一片片在主线程上跑，会抢动画的帧）
+      const was = !!thinking;
+      stopAnalysis();
+      schedule();
+      if (was) {
+        stopThinking();
+        herMove();
+      }
+      return true;
+    },
     drawRecord,
     drawReview,
     reviewSource,

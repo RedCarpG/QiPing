@@ -53,6 +53,8 @@ export interface Feel {
 export const GRAINS_MAX: number;
 /** 预热贴上去的那一个像素多久以后擦（毫秒）。 */
 export const WARM_CLEAR: number;
+/** 效果层往棋盘外多出的一圈（CSS 像素）。 */
+export const FX_BLEED: number;
 export function createFeel(o: {
   fx: any;
   big?: any;

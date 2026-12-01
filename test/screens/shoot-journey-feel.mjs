@@ -6,14 +6,14 @@
 //   卡签三个方向：a 碗边竖签 · b 盘边小印 · c 盘上一行题签；成路的朱印两个：m1 盘中按大印 · m2 只在签上按。
 //   每幕每个方向浅色 / 深色 × 1200×780 / 380×620 各一张，再拼一张 <幕>-sheet.png（带标签，要 Python + Pillow）。--base 只截不叠的（看现在的样子）。
 //   要 Playwright（NODE_PATH）、esbuild（编 src/journey.ts）。光影关。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
 import { launchBrowser } from "./launch.mjs";
+import { serveWeb } from "./serve.mjs";
 import { OVERLAY } from "./journey-feel-draw.mjs";
 
 const require = createRequire(import.meta.url);
@@ -47,16 +47,7 @@ const FAKE = `
   window.__sent = [];
   window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const STAGE = 2;
 const LEFT = { type: "left", available: true, left: { round: 9, day: 71, dayMax: 100, low: false, ready: true, level: "normal" } };

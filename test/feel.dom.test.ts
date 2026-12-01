@@ -2,13 +2,10 @@
 // 宿主 onPause 跳到最后；一颤只动棋盘和效果层、≤ 3 像素；动效设置默认跟系统、点了存进偏好、偏好到了照偏好。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间一律用 Playwright 的假时钟（install 后 pauseAt），不用真时钟。
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 import { openPage, openSavedTab } from "./helpers.js";
 
 declare const window: any;
@@ -16,32 +13,7 @@ declare const document: any;
 // 只在 page.evaluate 里（浏览器那边）用到；tsconfig 不带 DOM 库，照别的页面测试在这里声明
 declare const getComputedStyle: any;
 declare const PointerEvent: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown): Promise<unknown>;
-  click(sel: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {},
-    onPause(fn) { window.__pause = fn; }, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "settings", mode: "play", level: "adaptive", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 
 let server: Server;
@@ -50,16 +22,7 @@ let base = "";
 
 describe.skipIf(!pw)("手感基础（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层开着、真的在算光），拿不到显卡退回 swiftshader（test/screens/launch.mjs）
     browser = (await launchBrowser(pw!.chromium)).browser;
   }, 30_000);
@@ -108,7 +71,9 @@ describe.skipIf(!pw)("手感基础（页面）", () => {
     for (const l of layers) expect(l).toEqual({ hidden: "true", pe: "none", pos: "absolute", tab: -1 });
     // 效果层和棋盘一样大、一样位置
     const box = await page.evaluate(() => ["board", "fx"].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()));
-    expect(box[1]).toEqual(box[0]);
+    // 效果层和棋盘同一个坐标，四边多出 FX_BLEED（64）：边上的子伸出棋盘那半边不被切掉
+    const B = 64;
+    expect(box[1]).toMatchObject({ x: box[0].x - B, y: box[0].y - B, width: box[0].width + 2 * B, height: box[0].height + 2 * B });
     await page.close();
   });
 

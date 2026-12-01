@@ -4,14 +4,14 @@
 //   node test/screens/shoot-overlap.mjs [--only <场景名的一段>] [--size wide|mid|narrow|<宽>x<高>] [--theme light|dark] [--out <目录>] [--json] [--all（没问题的也截）] [--eval <在页面里算的式子，调试用>]
 //   退出码：有问题 1，没有 0。要 Playwright（NODE_PATH）。光影关着（同页面测试）；动效照产品默认，截之前 finish() 所有动画。
 // 截图不进 git：默认放系统临时目录 qiping-overlap/。已知、有意的（比如棋盘上的坐标字被 canvas 盖着）写进 IGNORE。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { tmpdir } from "node:os";
 import { scanLayout } from "./overlap.mjs";
 import { launchBrowser } from "./launch.mjs";
+import { serveWeb } from "./serve.mjs";
 import { lowerPriority } from "./nice.mjs";
 import { openMenuPage } from "./menu-page.mjs";
 
@@ -45,16 +45,7 @@ const FAKE = `
   window.__sent = [];
   window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json", ".svg": "image/svg+xml" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 // ── 假数据（照 shoot-q2.mjs、shoot-puzzle.mjs、shoot-primer.mjs）
 const C15 = "ABCDEFGHIJKLMNO";

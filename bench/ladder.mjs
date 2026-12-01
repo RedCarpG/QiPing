@@ -204,7 +204,7 @@ function cmdPlay(args, game = GOMOKU_GAME) {
   // 参数没变的那几对接着用（指纹对得上的才算下过）
   opts.deep = args.deep === "1" || args.deep === "true";
   const deepOk = (rec) => !opts.deep || rec.deep === DEEP_TAG[game === GOMOKU_GAME ? "gomoku" : "xiangqi"];
-  if (opts.deep && game === GO_GAME) throw new Error("围棋没有局后深算（README「梯子：围棋」）");
+  if (opts.deep && game === GO_GAME) throw new Error("围棋没有局后深算（docs/features.md「梯子：围棋」）");
   if (existsSync(out)) for (const rec of readRecords([out])) if (game.current(rec, byId, opts) && deepOk(rec)) done.add(`${rec.pair}:${rec.k}`);
   // 先按局号、再按对交错排：分段停下时每一对都下了差不多的局数
   const jobs = [];
@@ -576,7 +576,7 @@ const GOMOKU_GAME = {
 // 存每一步的损失、档、局势分；persona 的几级另存这一步看不见的「对方哪个子 × 哪一类」（输在哪用）。
 // 随机开局：两局一组，先照开局库随机走 XQ_OPEN 步（两局换先）。到 XQ_MAX_PLIES 步还没完算和（记 cap）。
 // 假的钟：每问一次走 XQ_CLOCK_MS 毫秒。Node 里实测每毫秒问约 31 次（每 16 个搜索节点问两次），所以「认真」「全力」、分析的
-// 预算按名义值算、实际花 1 / (31 × XQ_CLOCK_MS) 那么多时间（见 README）。
+// 预算按名义值算、实际花 1 / (31 × XQ_CLOCK_MS) 那么多时间（见 docs/features.md）。
 
 const XQ_CLOCK_MS = 1 / 15;
 const XQ_OPEN = 4;
@@ -1031,7 +1031,7 @@ function separation(ids, perRung, E) {
 // 她停一手照页面（go-engine.js 的 decide）；她认输照页面「认真」的规矩（9 路她这边胜率连续 5 手 < 5%），「棋逢对手」里每一级都这样。
 // 双方停一手以后照页面判死子（DeadStones，固定种子）数子。
 // 时间：persona 的几级按模拟次数；原来三档里按时间的「认真」「全力以赴」用假的钟：每问一次走 GO_CLOCK_MS（每次模拟问一次），
-// 9 路小窗里切片后约 7.5 千次 / 秒（README「围棋：自带引擎实测」），所以 1 / 7.5 毫秒：「认真」2 秒约 1.5 万次、「全力以赴」5 秒约 3.7 万次。
+// 9 路小窗里切片后约 7.5 千次 / 秒（docs/features.md「围棋：自带引擎实测」），所以 1 / 7.5 毫秒：「认真」2 秒约 1.5 万次、「全力以赴」5 秒约 3.7 万次。
 
 const GO_CLOCK_MS = 1 / 7.5;
 const GO_SIZE = 9;

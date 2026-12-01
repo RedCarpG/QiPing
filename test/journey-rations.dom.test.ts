@@ -1,48 +1,20 @@
 // 游历的底子（docs/board-games/journey-cards-redesign.md §2）在真页面上走一遍：出发先挑一张（卡上「初」的小签、「磨过以后」）、
-// 茶歇三样（补干粮、磨一张、去一张、什么都不要）、进关前的赌注（点一格先问一页，Esc 回地图）、下了赌注过关四选一、没过那一页写干粮；
+// 茶歇四枚签（补干粮、讨悔棋、磨一张、去一张、什么都不要；磨、去点开才摆卡）、进关前的赌注（点一格先问一页，Esc 回地图）、下了赌注过关四选一、没过那一页写干粮；
 // 存档里 v1 的旧一趟茶歇还是二选一、点一格直接进。状态机的规矩在 journey-rations.test.ts。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间用 Playwright 的假时钟。光影关着。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as J from "../src/journey.js";
 import { cardsOf } from "../web/journey/cards.js";
 import { finishLevel, wagerFor, type Run } from "../web/journey/run.js";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const window: any;
 declare const document: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown, arg?: unknown, o?: unknown): Promise<unknown>;
-  focus(sel: string): Promise<void>;
-  click(sel: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const WIDE = { width: 1200, height: 780 };
 const NARROW = { width: 380, height: 620 };
 const STAGE = 2;
@@ -74,16 +46,7 @@ let base = "";
 
 describe.skipIf(!pw)("游历的底子：出发先挑一张、茶歇三样、赌注、干粮（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     browser = (await launchBrowser(pw!.chromium, { lit: false })).browser;
   }, 30_000);
   afterAll(async () => {
@@ -145,42 +108,74 @@ describe.skipIf(!pw)("游历的底子：出发先挑一张、茶歇三样、赌�
     expect(v.ups).toHaveLength(canHone);
     expect(v.buttons.at(-1)).toBe("都不要");
     expect(v.wide).toBe(false);
+    // 底下只一行按键；规矩折起来（走过几趟了：关着）
+    const foot = await page.evaluate(() => ({
+      keys: document.querySelector("#primer-list .jr-pick-foot .jr-keys")?.textContent,
+      fold: document.querySelector("#primer-list .jr-pick details.jr-fold summary")?.textContent,
+      open: (document.querySelector("#primer-list .jr-pick details.jr-fold") as any)?.open,
+    }));
+    expect(foot).toEqual({ keys: "带着 0 / 5 张 · ←→ 挑 · 回车 拿 · Esc 都不要", fold: "挑卡的规矩", open: false });
     await clickSel(page, "#primer-list button.jr-card");
     expect(await sent(page)).toEqual([{ type: "journey-pick", id: offer[0], drop: null, game: "gomoku" }]);
     await page.close();
+    // 头一趟：规矩打开着
+    const first = fresh();
+    first.stats = { ...first.stats, walked: 0, cleared: 0 };
+    const p2 = await open(first);
+    expect(await p2.evaluate(() => (document.querySelector("#primer-list .jr-pick details.jr-fold") as any).open)).toBe(true);
+    await p2.close();
   });
 
-  it("茶歇三栏：补一份干粮、磨一张（只列能磨的）、去一张，各发各的消息；「什么都不要」；磨过的卡是朱底的「精」", { timeout: 90_000 }, async () => {
+  it("茶歇四枚签：补干粮、讨悔棋直接发；磨、去点开才摆卡（只列能磨的），各发各的消息；「回茶桌」收起；磨过的卡是朱底的「精」", { timeout: 90_000 }, async () => {
     const tea = (more: Partial<Run>) => onMap({ cards: ["first", "double", "roomy", "blind"], rations: 2, phase: "tea", offer: { kind: "tea" }, ...more });
     let page = await open(tea({}));
     let v = await look(page);
     expect(v.title).toBe("茶歇");
     expect(v.cols).toEqual(["补一份干粮", "讨一次悔棋", "磨一张卡", "去一张卡"]);
     expect(v.food[0]).toBe("2/3");
-    expect(v.all).toContain("「盲点」磨不了。");
-    // 磨那一栏三张（先手、双子、宽裕——宽裕的「精」是路数那一步加的），去那一栏四张
-    expect(v.cards).toEqual(["先手初", "双子初", "宽裕初", "先手初", "双子初", "宽裕初", "盲点"]);
-    expect(v.ups).toHaveLength(3);
+    // 签上不摆卡；墨滴里的茶室在底下
+    expect(v.cards).toEqual([]);
+    expect(v.buttons).toEqual(["补一份干粮：现在 2 份，最多 3 份", "讨一次悔棋：这一趟多一次悔棋，哪一关用都行", "磨一张卡：能磨 3 张 · 初 → 精", "去一张卡：手上 4 张 · 腾位置、甩诅咒", "什么都不要"]);
+    const art = await page.evaluate(() => {
+      const a = document.querySelector("#primer-list .jr-tea-art") as any;
+      return { room: a?.dataset.room, mask: !!a?.querySelector("svg mask"), img: a?.querySelector("image")?.getAttribute("href") };
+    });
+    expect(art.mask).toBe(true);
+    expect(art.img).toBe(art.room);
+    expect(["img/tea-room-1.webp", "img/tea-room-2.webp"]).toContain(art.room);
     expect(v.wide).toBe(false);
     expect(v.side).toContain("干粮");
-    await clickText(page, "补一份");
-    await clickSel(page, ".jr-tea section:nth-child(2) button.jr-card");
-    await clickSel(page, ".jr-tea section:nth-child(3) button.jr-card:last-child");
-    await clickText(page, "讨一次");
+    await clickSel(page, "section[aria-label=补一份干粮] button");
+    await clickSel(page, "section[aria-label=讨一次悔棋] button");
+    // 磨：点开摆三张（先手、双子、宽裕），盲点磨不了
+    await clickSel(page, "section[aria-label=磨一张卡] button");
+    v = await look(page);
+    expect(v.cards).toEqual(["先手初", "双子初", "宽裕初"]);
+    expect(v.ups).toHaveLength(3);
+    expect(v.all).toContain("「盲点」磨不了。");
+    expect(v.buttons.at(-1)).toBe("回茶桌");
+    await clickSel(page, ".jr-tea-pick button.jr-card");
+    await clickText(page, "回茶桌");
+    // 去：四张都摆出来
+    await clickSel(page, "section[aria-label=去一张卡] button");
+    v = await look(page);
+    expect(v.cards).toEqual(["先手初", "双子初", "宽裕初", "盲点"]);
+    await clickSel(page, ".jr-tea-pick button.jr-card:last-child");
+    await clickText(page, "回茶桌");
     await clickText(page, "什么都不要");
-    expect((await sent(page)).map(({ type: _t, game: _g, ...m }) => m)).toEqual([{ ration: true }, { hone: "first" }, { drop: "blind" }, { undo: true }, { pass: true }]);
+    expect((await sent(page)).map(({ type: _t, game: _g, ...m }) => m)).toEqual([{ ration: true }, { undo: true }, { hone: "first" }, { drop: "blind" }, { pass: true }]);
     await page.close();
-    // 干粮满着、先手磨过了
+    // 干粮满着、讨过悔棋、先手磨过了：三枚签只给看，写为什么
     page = await open(tea({ cards: ["first", "hush"], fine: ["first"], rations: 3, undos: 1 }));
     v = await look(page);
-    expect(v.buttons).not.toContain("补一份");
-    expect(v.buttons).not.toContain("讨一次");
+    expect(v.buttons).toEqual(["去一张卡：手上 2 张 · 腾位置、甩诅咒", "什么都不要"]);
     expect(v.all).toContain("已经讨过一次，还没用。");
     expect(v.all).toContain("干粮是满的");
     expect(v.all).toContain("手上没有能磨的卡。");
-    expect(v.fineGrades).toEqual(["精"]);
+    await clickSel(page, "section[aria-label=去一张卡] button");
+    expect((await look(page)).fineGrades).toEqual(["精"]);
     await page.close();
-    // 窄窗口：三栏竖着排，不横着溢出
+    // 窄窗口：四枚签竖着排，不横着溢出
     page = await open(tea({}), NARROW);
     expect((await look(page)).wide).toBe(false);
     const lefts = await page.evaluate(() => [...document.querySelectorAll(".jr-tea section")].map((x: any) => Math.round(x.getBoundingClientRect().left)));
@@ -199,6 +194,13 @@ describe.skipIf(!pw)("游历的底子：出发先挑一张、茶歇三样、赌�
     expect(v.cards).toEqual([nameOf(curse)]);
     expect(v.all).toContain("四选一");
     expect(v.food).toContain("2/3");
+    // 诅咒卡摆中间、正常颜色（不像不能选），左右两枚签：过了 / 输了
+    const wager = await page.evaluate(() => {
+      const row = document.querySelector("#primer-list .jr-wager")!;
+      const kids = [...row.children].map((e: any) => (e.classList.contains("jr-card") ? "card" : e.querySelector(".jr-slip-head")?.textContent));
+      return { kids, opacity: window.getComputedStyle(row.querySelector(".jr-card")!).opacity, only: document.querySelector("#primer-list .jr-bet-only")?.textContent };
+    });
+    expect(wager).toEqual({ kids: ["过了", "card", "输了"], opacity: "1", only: "只管这一关，过了就放下" });
     expect(await page.evaluate(() => document.querySelector("#primer-list button.sel")?.textContent)).toBe("不赌，直接进");
     expect(await sent(page)).toEqual([]);
     await page.focus("#primer-list button.sel");

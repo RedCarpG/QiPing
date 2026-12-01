@@ -5,11 +5,13 @@
 // 不做闲置动画：题摆好就不动；演示一手 0.5 秒，减少动态效果时一次摆好、标手数。
 
 import { createXiangqiBoardView } from "./xiangqi-board-view.js";
+import { lessonSeals } from "./primer-seals.js";
 import { FINAL_EXAM, LESSONS, examOf, lessonPuzzles, lessonTitle, puzzleById } from "./primer-xq-bank.js";
 import { Puzzle, demoOf, fenOf, hintOf, options, sqName } from "./primer-xq.js";
 import { LessonRun } from "./primer.js";
 import { nextStepNode, stepKey } from "./next-step.js";
-import { Game, RED, colorOf, fromOf, moveOf, toOf } from "./xiangqi-rules.js";
+import { heardOver, helpSlip, rightSlip, slipNode } from "./slip.js";
+import { BLACK, Game, RED, colorOf, fromOf, moveOf, toOf } from "./xiangqi-rules.js";
 
 const DEMO_MS = 500;
 const STATE_TEXT = { done: "学过", skipped: "考过了，没学", learning: "正在学", todo: "还没学" };
@@ -64,6 +66,8 @@ export function createXqPrimer(ctx) {
 
   function sayIt(text, tone = "plain") {
     say = text ? { text, tone, at: Date.now() } : null;
+    // 清掉就连插件来的那一句一起清（换了一题，上一题她说的不再挂着）
+    if (!text) heard = null;
   }
 
   // ── 课表、开课、考 ─────────────────────────────
@@ -114,8 +118,34 @@ export function createXqPrimer(ctx) {
     ctx.render();
   }
 
+  // ── 走子的动效（同对弈那一盘：拿起、划弧、落下，吃子震碎，将军按将军的那颗子播） ──
+  // 棋盘那一层看 moves 加一、last、check 才播。她的应手在题里是和你那一步一起走掉的：先摆你那一步（stage），隔一会儿再摆她的。
+  /** 局面一共走了几手（只给棋盘看；换题、退回去跳一大截，棋盘就直接摆上不播）。 */
+  let seq = 0;
+  let lastMv = -1;
+  /** 你那一步走完、她还没应时棋盘上那一份：{ pos, last }。 */
+  let stage = null;
+  let stageT = 0;
+  const REPLY_MS = 700;
+  /** 这个局面里被将着的那个将 / 帅（没有回 null）。 */
+  const checkOf = (pos) => (pos.inCheck(BLACK) ? pos.kings[BLACK] : pos.inCheck(RED) ? pos.kings[RED] : null);
+  /** 她的应手不等了，直接摆上（测试、截图用）。 */
+  function settleStage() {
+    clearTimeout(stageT);
+    stage = null;
+    seq++;
+    lastMv = -1;
+  }
+  function jumpBoard() {
+    clearTimeout(stageT);
+    stage = null;
+    seq += 10;
+    lastMv = -1;
+  }
+
   function loadPuzzle() {
     const p = run?.puzzle;
+    jumpBoard();
     selected = null;
     marks = [];
     showRight = -1;
@@ -129,6 +159,8 @@ export function createXqPrimer(ctx) {
     run = null;
     puzzle = null;
     marks = [];
+    // 回课表：题里她说的那一句（提示、对错）不再挂着；课表上她要说的由插件再给
+    sayIt(null);
     sel = defaultRow();
     send({ type: "primer-list", game: "xiangqi" });
     ctx.render();
@@ -171,6 +203,8 @@ export function createXqPrimer(ctx) {
     }
     if (run.phase === "try") sayIt(run.tryRight ? "嗯，你已经会了一半。" : (note ?? "对了。"), "ok");
     else sayIt(note ?? "对。", "ok");
+    // 做对了：这一句是一张石绿「对」的小笺（web/slip.js）
+    if (say) say.slip = rightSlip(rec.errors, say.text);
     ctx.render();
   }
 
@@ -204,6 +238,8 @@ export function createXqPrimer(ctx) {
       sayIt(`${why ? `${why} ` : ""}我摆一遍。`, "hint");
       playDemo(demoOf(q), true);
     }
+    // 做错了（不是点的「提示」）：这一句换成小笺，小印是帮到第几步
+    if (why && say) say.slip = helpSlip(level, say.text);
     ctx.render();
   }
 
@@ -242,8 +278,9 @@ export function createXqPrimer(ctx) {
   }
 
   function finishLesson() {
-    send({ type: "primer-done", game: "xiangqi", lesson: run.lesson, summary: run.summary() });
+    // 先清，插件回的课末那一句才留得住
     sayIt(null);
+    send({ type: "primer-done", game: "xiangqi", lesson: run.lesson, summary: run.summary() });
     ctx.render();
   }
 
@@ -261,6 +298,7 @@ export function createXqPrimer(ctx) {
       return;
     }
     const results = run.records.map((r) => ({ id: r.id, ok: r.done && r.own, trace: r.trace }));
+    sayIt(null);
     send({ type: "primer-exam", game: "xiangqi", scope: examScope, results });
     const allOk = results.every((r) => r.ok);
     examNote =
@@ -276,7 +314,6 @@ export function createXqPrimer(ctx) {
     sel = examScope === "all" ? (allOk ? LESSONS.length - 1 : defaultRow()) : k >= 0 ? k : sel;
     run = null;
     puzzle = null;
-    sayIt(null);
     ctx.render();
   }
 
@@ -306,7 +343,9 @@ export function createXqPrimer(ctx) {
     } else if (d.points) {
       const cells = Int8Array.from(puzzle ? puzzle.cells : new Game({ fen: fenOf(q) }).pos.cells);
       frames.push({ cells, numbers: [] });
-      d.points.forEach((s, k) => frames.push({ cells, numbers: d.points.slice(0, k + 1).map((x, j) => ({ s: x, n: j + 1 })) }));
+      // 点出能走的点：从这颗子到每一点画一条路（马拐过马腿），手数标在点上
+      const paths = (k) => (d.from === undefined ? [] : d.points.slice(0, k + 1).map((to) => ({ from: d.from, to })));
+      d.points.forEach((s, k) => frames.push({ cells, numbers: d.points.slice(0, k + 1).map((x, j) => ({ s: x, n: j + 1 })), paths: paths(k) }));
     } else if (d.choose !== undefined) {
       showRight = d.choose;
       sayIt(hint ? "是这个。你来选。" : "是这个。", "hint");
@@ -350,6 +389,7 @@ export function createXqPrimer(ctx) {
     stopDemo();
     if (wasHint && puzzle) {
       puzzle.reset();
+      jumpBoard();
       sayIt("你来。", "hint");
     }
     ctx.render();
@@ -359,6 +399,7 @@ export function createXqPrimer(ctx) {
   function playExample() {
     const q = run.puzzles[0];
     puzzle = q.kind !== "game" ? new Puzzle(q) : null;
+    jumpBoard();
     playDemo(demoOf(q), false);
   }
 
@@ -377,6 +418,8 @@ export function createXqPrimer(ctx) {
       return true;
     }
     if (!inPuzzle() || !puzzle) return false;
+    // 她还没应完（棋盘上还是你那一步）：等她走完
+    if (stage) return true;
     const q = p();
     if (q.kind === "move") {
       const own = (x) => puzzle.cells[x] && colorOf(puzzle.cells[x]) === RED;
@@ -398,11 +441,32 @@ export function createXqPrimer(ctx) {
       }
       const from = selected;
       selected = null;
+      const before = puzzle.pos.copy();
       const r = puzzle.move(from, s);
       if (!r.ok) {
         puzzle.reset();
+        jumpBoard();
         wrong(r.why, s);
         return true;
+      }
+      const m = moveOf(from, s);
+      seq++;
+      lastMv = m;
+      if (r.reply !== undefined && r.reply !== null) {
+        // 先摆你这一步，她的应手隔一会儿再走（动效「关」直接一起摆上）
+        const mid = before.copy();
+        mid.make(m);
+        stage = { pos: mid, last: m };
+        clearTimeout(stageT);
+        stageT = setTimeout(
+          () => {
+            stage = null;
+            seq++;
+            lastMv = r.reply;
+            ctx.render();
+          },
+          ctx.reduced() ? 0 : REPLY_MS,
+        );
       }
       if (r.done) right({}, r.note);
       else if (r.reply !== undefined) sayIt("她应了一步。接着走。", "plain");
@@ -484,10 +548,6 @@ export function createXqPrimer(ctx) {
       hint();
       return true;
     }
-    if (k === "w" || k === "W") {
-      why();
-      return true;
-    }
     if (k === "n" || k === "N") {
       // 下一题（做完了才往下；没做完的跳过要点按钮）
       if (!inPuzzle() || p()?.kind === "game") act(2);
@@ -517,21 +577,6 @@ export function createXqPrimer(ctx) {
       return true;
     }
     return false;
-  }
-
-  /** 「为什么？」：这一课的规则讲一遍（写死的那句）。 */
-  function why() {
-    if (!run || mode === "list") return;
-    const l = LESSONS.find((x) => x.id === (p()?.lesson ?? run.lesson));
-    if (l) sayIt(l.rule, "plain");
-    ctx.render();
-  }
-
-  /** 「这条规则再说一遍」：她讲的那两句。 */
-  function again() {
-    const l = LESSONS.find((x) => x.id === (p()?.lesson ?? run?.lesson));
-    if (l) sayIt(l.talk.join(""), "plain");
-    ctx.render();
   }
 
   const optionsOf = () => {
@@ -631,7 +676,8 @@ export function createXqPrimer(ctx) {
       setBtn(a3, "回课表");
       return;
     }
-    setBtn(a1, "提示", { disabled: solved || !!demo });
+    // 「提示」挪进题签（题目下面）；盘边这一格空着
+    setBtn(a1, "", { on: false });
     setBtn(a2, solved ? (run.last ? "学完这一课" : "下一题") : "跳过", { primary: solved });
     setBtn(a3, "回课表");
   }
@@ -688,23 +734,26 @@ export function createXqPrimer(ctx) {
     if (list) return renderList(ctx.listBox);
     const q = p();
     const f = demo ? demo.frames[demo.k] : null;
-    const cells = f ? f.cells : puzzle ? puzzle.cells : new Game({ fen: q && q.kind !== "game" ? fenOf(q) : undefined }).pos.cells;
-    const moveKind = q?.kind === "move" && inPuzzle() && !demo;
+    const pos = stage ? stage.pos : puzzle ? puzzle.pos : null;
+    const cells = f ? f.cells : pos ? pos.cells : new Game({ fen: q && q.kind !== "game" ? fenOf(q) : undefined }).pos.cells;
+    const moveKind = q?.kind === "move" && inPuzzle() && !demo && !stage;
     view.draw({
       cells,
       flip: false,
       coords: ctx.prefs().xqCoords === "letters" ? "letters" : "files",
-      last: f ? f.last ?? -1 : -1,
-      moves: f ? frame : -1,
+      // 演示另记一套手数（和题上的错开），切换时棋盘直接摆上不播
+      last: f ? (f.last ?? -1) : stage ? stage.last : lastMv,
+      moves: f ? 1e6 + frame : seq,
       selected: moveKind ? selected : null,
       targets: moveKind && selected !== null ? puzzle.game.targets(selected) : [],
-      check: null,
+      check: !f && pos ? checkOf(pos) : null,
       cursor: inPuzzle() && !demo ? cursor : null,
       show: q?.show && !demo ? q.show.map((n) => n.charCodeAt(0) - 97 + Number(n.slice(1)) * 9) : [],
       marks: demo ? [] : marks,
       picked: puzzle && !demo ? [...puzzle.picked] : [],
       ghosts: f?.ghosts ?? [],
       numbers: f?.numbers ?? [],
+      paths: f?.paths ?? [],
     });
   }
 
@@ -733,6 +782,19 @@ export function createXqPrimer(ctx) {
     box.style.height = wrap ? `${Math.max(240, wrap.clientHeight - 8)}px` : ctx.canvas.style.height;
     box.append(el("h2", "pr-title", "启蒙 · 象棋"));
     if (examNote) box.append(el("p", "pr-note", examNote));
+    // 一排印：一课一枚，学到哪一眼看得出（web/primer-seals.js）
+    box.append(
+      lessonSeals(
+        LESSONS,
+        (k) => lessonState(LESSONS[k].id),
+        sel,
+        (k) => {
+          sel = k;
+          ctx.render();
+        },
+        lessonTitle,
+      ),
+    );
     const ol = el("ol", "pr-list");
     ol.setAttribute("aria-label", "课表");
     LESSONS.forEach((l, k) => {
@@ -746,7 +808,10 @@ export function createXqPrimer(ctx) {
       head.append(el("span", "pr-name", lessonTitle(k)));
       const learning = st === "learning" && data.current?.lesson === l.id;
       const stText = learning ? `正在学：第 ${(data.current.puzzle ?? 0) + 1} 题` : STATE_TEXT[st];
-      head.append(el("span", `pr-st ${st}`, stText + ((data.suggest ?? []).includes(l.id) && st !== "done" ? " · 建议学一下" : "")));
+      // 没学的不写「还没学」（印已经是淡的）；别的照写
+      const suggest = (data.suggest ?? []).includes(l.id) && st !== "done" ? "建议学一下" : "";
+      const stLine = learning ? stText : st === "todo" ? suggest : [stText, suggest].filter(Boolean).join(" · ");
+      head.append(el("span", `pr-st ${st}`, stLine));
       li.append(head);
       if (k === sel) {
         const acts = el("div", "pr-acts");
@@ -760,13 +825,12 @@ export function createXqPrimer(ctx) {
     box.append(ol);
     const foot = el("p", "pr-foot");
     foot.append(button("整套考一下", "chip", () => openExam("all"), "五道结业题，全对直接去第十课"));
-    foot.append(el("span", "muted", "五道结业题，全对直接到第十课。"));
     box.append(foot);
     // 选着的那一行滚进来
     requestAnimationFrame(() => ol.querySelector(".sel")?.scrollIntoView?.({ block: "nearest" }));
   }
 
-  /** 侧边栏「启蒙」页：这一题、她的话、选项 / 好了、这一课的小圆点、「这条规则再说一遍」「为什么？」。 */
+  /** 侧边栏「启蒙」页（摆在桌上就是题签）：这一题、提示、她的话、选项 / 好了、这一课的小圆点、这一课的规则。 */
   function renderPage(box) {
     box.textContent = "";
     if (mode === "list") {
@@ -809,6 +873,13 @@ export function createXqPrimer(ctx) {
         });
         box.append(g);
       }
+      // 「提示」在题目下面（以前在盘边那一排）：做着题、没在摆的时候才有；H 键照旧
+      if (mode === "lesson" && inPuzzle() && !demo) {
+        const row = el("div", "pr-acts pr-hint");
+        const level = run.record.level;
+        row.append(button(level >= 3 ? "再摆一遍" : "提示", "chip", () => (hint(), ctx.render()), "要一点提示（H）：先说方向，再标出来，最后摆一遍"));
+        box.append(row);
+      }
       const her = sayText();
       if (her) box.append(sayNode(her));
       // 下一步（好了 · 下一题 · 学完这一课）：在她的话正下方，眼睛做完题正看着这里
@@ -822,20 +893,17 @@ export function createXqPrimer(ctx) {
     dots.setAttribute("aria-label", ds.map((d, i) => `第 ${i + 1} 题${DOT_TEXT[d.state]}`).join("，"));
     for (const d of ds) dots.append(el("i", `pr-dot ${d.state}${d.current ? " cur" : ""}`));
     box.append(dots);
-    if (mode === "lesson") {
-      const acts = el("div", "pr-acts");
-      acts.append(button("这条规则再说一遍", "chip", again), button("为什么？", "chip", why, "这一课的规则（W）"));
-      box.append(acts);
+    // 这一课的规则直接写着（长了只露一行 +「展开」，web/fold.js）
+    // 她讲的时候上面就是她讲的两句，不再重复
+    if (mode === "lesson" && run.phase !== "talk") {
+      const l = LESSONS[k];
+      if (l?.rule) box.append(el("p", "pr-rule", `规则：${l.rule}`));
     }
   }
 
-  /** 键盘提示（main.js 画在棋盘下沿那一条）：只写现在真能用的；没有就回 null。 */
-  function keys() {
-    if (mode !== "lesson") return null;
-    return [multi() && !run.record.done && "空格 点格子", "回车 下一步", "H 提示", "W 为什么", "Esc 回课表"];
-  }
-
   function sayNode(s) {
+    // 做错了：她那一句是一张小笺（web/slip.js）
+    if (s.slip) return slipNode(s.slip);
     const n = el("p", `pr-say ${s.tone ?? ""}`, s.text);
     n.setAttribute("aria-live", "polite");
     return n;
@@ -843,7 +911,7 @@ export function createXqPrimer(ctx) {
 
   /** 她最新的一句：写死的那几句和插件来的台词、模型的话，哪个新用哪个。 */
   function sayText() {
-    if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };
+    if (heard && heardAt > (say?.at ?? 0)) return heardOver(say, heard);
     return say;
   }
 
@@ -860,7 +928,6 @@ export function createXqPrimer(ctx) {
     hear,
     sayText,
     renderPage,
-    keys,
     get started() {
       return true;
     },
@@ -940,7 +1007,12 @@ export function createXqPrimer(ctx) {
         const d = demoOf(q);
         if (q.kind === "move") {
           const mine = q.goal?.mate >= 2 ? d.demo.filter((_, k) => k % 2 === 0) : d.demo;
-          for (const m of mine) choose(fromOf(m)), choose(toOf(m));
+          for (const m of mine) {
+            // 她的应手还在等着摆：直接摆上（不等那一会儿）
+            if (stage) settleStage();
+            choose(fromOf(m)), choose(toOf(m));
+          }
+          if (stage) settleStage();
         } else if (d.choose !== undefined) pick(d.choose);
         else if (q.all || q.kind === "targets") {
           for (const s of d.points) puzzle.pick(s);

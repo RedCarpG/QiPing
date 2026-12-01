@@ -16,7 +16,7 @@
 // 「棋逢对手」5 局内跟到新的一级附近（±1 级）的比例；不换的跑 100 局，数判出飞跃或下滑几次（冷却关掉数原始的，
 // 和一天 3 局、冷却 14 天的两种）。用的是 src/level.ts 的 detectShift / markShift。
 //
-// 结果写进 README「跟着你」「跟着你：象棋」。CI 不跑。
+// 结果写进 docs/features.md「跟着你」「跟着你：象棋」。CI 不跑。
 
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";

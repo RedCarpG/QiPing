@@ -61,11 +61,11 @@ export function cleanVolume(v) {
 export const LOUD_FROM = 81;
 
 /**
- * 右上按钮的图标：静音（声音关着或音量 0）· 轻 · 响。
- * @param {boolean} sound @param {number} volume
+ * 右上按钮的图标：静音（声音关着、音量 0，或者音效、窗外、曲全关着，什么也听不见）· 轻 · 响。
+ * @param {boolean} sound @param {number} volume @param {boolean} [any] 音效、窗外、曲里有没有开着的（没传当作有）
  * @returns {"off" | "low" | "high"}
  */
-export function volumeIcon(sound, volume) {
-  if (!sound || !(volume > 0)) return "off";
+export function volumeIcon(sound, volume, any = true) {
+  if (!sound || !(volume > 0) || !any) return "off";
   return volume >= LOUD_FROM ? "high" : "low";
 }

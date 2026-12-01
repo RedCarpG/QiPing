@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parsePly, type Ply } from "../src/plies.js";
 import { pointFits, pointLabel, pointPlain, pointText, resultLine, reviewAskText, summaryText } from "../src/review.js";
 import { buildPly } from "../web/gomoku-analysis.js";
+import { tpShort } from "../web/side.js";
 import { GAME, analyses } from "./helpers.js";
 
 const RES = analyses(GAME);
@@ -46,5 +47,20 @@ describe("转折点", () => {
     expect(a.event).toContain("这一手是转折点：大错");
     expect(a.plain).toBe("第 9 手：F8，比最好的一手（J9）差 102 分 → 大错（没挡活三）。");
     expect(reviewAskText(undefined, null).plain).toBe("还没下子呢。");
+  });
+});
+
+// 转折点那一行短写（web/side.js 的 tpShort）
+describe("转折点那一行的短写法", () => {
+  it("手数、着法、为什么；「大错」看点的颜色不写；象棋亏多少缩短；认不出来的回 null", () => {
+    expect(tpShort("第 7 手 C3 · 没挡活三")).toEqual({ n: 7, what: "C3", why: "没挡活三" });
+    expect(tpShort("第 5 手 L4 · 大错")).toEqual({ n: 5, what: "L4", why: "" });
+    expect(tpShort("第 8 手她 J10 · 她快赢了")).toEqual({ n: 8, what: "她 J10", why: "她快赢了" });
+    expect(tpShort("第 3 步 炮八平五 · 大错（亏了差不多一个马（炮））")).toEqual({ n: 3, what: "炮八平五", why: "约亏一马" });
+    expect(tpShort("第 3 步 车九平八 · 大错（亏了差不多一个车）")?.why).toBe("约亏一车");
+    expect(tpShort("第 5 步 炮二平一 · 大错（亏了一车还多）")?.why).toBe("亏一车多");
+    expect(tpShort("第 12 手 D4 · 大错（被叫吃）")?.why).toBe("被叫吃");
+    expect(tpShort("第 5 手 L4 · 不算错")?.why).toBe("不算错");
+    expect(tpShort("开局")).toBeNull();
   });
 });

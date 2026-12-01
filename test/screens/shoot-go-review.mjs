@@ -2,13 +2,13 @@
 // 导出 SGF、「看那一手」进复盘停在那一手；9 路浅、深、窄窗口，13 路一张。
 // node test/screens/shoot-go-review.mjs [--only <名字>]（要 Playwright）。做法照 shoot-xq-review.mjs：假宿主、直接喂消息。
 // 每张截完把图上实际的字（上沿、转折点、她讲的、手数亮着的那一手、棋盘上的子）打出来，结束报告里照抄；页面检查不对就退出码 1。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { dirname, extname, join, normalize } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lowerPriority } from "./nice.mjs";
 import { openSavedPage } from "./menu-page.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -26,16 +26,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 // 9 路那一盘和 test/go-g4.test.ts 同一盘（test/go-g4-game.ts）：你执黑，第 39 手 J9 送吃 5 子，第 40 手她 G9 提掉，她胜 9¼ 子
 const g4 = readFileSync(join(here, "..", "go-g4-game.ts"), "utf8");
@@ -164,6 +155,8 @@ for (const [name, s] of Object.entries(SCENES)) {
       if (s.w < 600) await openSavedPage(page);
       if (s.line) await page.click("#rv-line");
       if (s.click) {
+        // 记谱默认收着一行，先展开
+        await page.click("#rv-moves-t");
         await page.click(`#rv-moves button[title^="第 ${s.click} 手"]`);
         const st = await page.evaluate(() => window.__boardGames().review);
         check(name, st.at === s.click, `点手数第 ${s.click} 手应该跳过去，实际停在 ${st.at}`);
@@ -205,7 +198,7 @@ for (const [name, s] of Object.entries(SCENES)) {
       总评: vis("#rv-sum").map((e) => e.textContent.trim()),
       转折点: vis("#rv-points li").map((e) => e.textContent.trim()),
       这一手: vis("#rv-talk > *").map((e) => e.textContent.trim()).filter(Boolean),
-      按钮: vis("#rv-show button, #rv-nav button").map((e) => `${e.textContent.trim()}${e.disabled ? "（灰）" : ""}`),
+      按钮: vis(".rv-acts button").map((e) => `${e.textContent.trim()}${e.disabled ? "（灰）" : ""}`),
       手数亮着: vis("#rv-moves button.on").map((e) => `${e.title} ${e.textContent}`),
       说明: vis("#rv-note").map((e) => e.textContent.trim()).filter(Boolean),
       导出: vis("#xq-export").map((e) => e.textContent.trim()),

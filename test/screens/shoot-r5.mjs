@@ -2,12 +2,12 @@
 // 新局笺（玩法里的「揭棋」、细则「士象自由」）、游历的奇遇格（地图、一关揭棋进行中）、三张揭棋的卡的三选一；浅色、深色、窄窗口。
 // node test/screens/shoot-r5.mjs [--only <名字>]（要 Playwright）。照 shoot-r3.mjs：本机小服务器 + 假宿主，
 // 游历那一半是真的（src/journey.ts 用 esbuild 编一份）。每张截完把上沿、侧边栏的字和公开的局面（暗子写 x）打出来，核对用。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, extname, join, normalize } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { serveWeb } from "./serve.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -35,16 +35,7 @@ const FAKE = `
     drag() {}, close() {}, onPause() {}, onResume() {},
   };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(0, "127.0.0.1", r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const LEFT = { type: "left", available: true, left: { round: 9, day: 71, dayMax: 100, low: false, ready: true, level: "normal" } };
 let said = 0;
@@ -88,7 +79,8 @@ const JSEED = (() => {
     d.stats = { ...d.stats, walked: 2, cleared: 1, seriousMax: 1 };
     (J.handle(d, { type: "journey-start", serious: 0, game: G }, { at: 0, stage: STAGE, seed: () => s }), J.handle(d, { type: "journey-pick", id: null, drop: null, game: G }, { at: 0, stage: STAGE, seed: () => s }));
     const r = d.active;
-    if (r.map.layers[1].some((n) => n.type === "odd") && r.map.layers[2].length === 3) return s;
+    // 奇遇跟着天气（下雨的一层才有），开头几层晴：找第三层有奇遇的
+    if (r.map.layers[2].some((n) => n.type === "odd")) return s;
   }
   return 7;
 })();
@@ -171,7 +163,7 @@ const SCENES = {
   sheet: async (c) => {
     await c.page.evaluate(() => window.__deliver({ type: "prefs", prefs: { game: "xiangqi", mode: "jieqi", sheetMore: true, jqFree: true, xqSide: "red", sides: { xiangqi: "first" }, xqHandicap: "none" }, talkLevel: "normal" }));
   },
-  // 游历：地图上第二层有奇遇格
+  // 游历：地图上第三层有奇遇格
   map: async (c) => {
     atStart(c, ["undo"]);
     await c.push();
@@ -187,9 +179,14 @@ const SCENES = {
   // 游历：奇遇一关进行中（带翻她、士象自由），走了几步
   odd: async (c) => {
     const run = atStart(c, ["xReveal", "xFree", "undo"]);
-    const odd = run.map.layers[1].find((n) => n.type === "odd");
+    const odd = run.map.layers[2].find((n) => n.type === "odd");
+    // 先摆到第二层能通到奇遇的那一格（过了这一格）
+    const via = run.map.layers[1].find((n) => n.next.includes(odd.id));
+    c.d.active = { ...run, at: via.id, path: ["0-0", via.id], passed: [...run.passed, { node: via.id, type: via.type, ms: 150_000, attempt: 1 }], playMs: 270_000 };
     await c.push();
     await call(c.page, "choose", odd.id);
+    // 能下赌注的先弹赌注页：不赌，直接进
+    await c.page.evaluate(() => [...document.querySelectorAll("#primer-list button")].find((b) => b.textContent === "不赌，直接进")?.click());
     await c.pump();
     await ready(c.page);
     await idle(c.page);

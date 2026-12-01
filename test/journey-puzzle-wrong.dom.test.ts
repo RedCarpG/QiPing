@@ -1,48 +1,23 @@
 // 游历里的残局做错了：
 // 先摆出过程再回题面——你那一颗落下、朱笔划掉，她应的那一颗落下（带朱圈），旁边一张小笺（为什么、还能错几次）；
-// 停着等你点一下（或回车、Esc）才回题面；错第二次这一关没过，小笺一直留着、没有「看正解」。web/journey-view.js 的 showOops / renderOops。
+// 停着等你点一下（或回车、Esc）才回题面；错第二次这一关没过，小笺一直留着、没有「看正解」。web/journey-view.js 的 showOops，
+// 小笺在题签里她那一句的位置（web/journey/view-shell.js 的 sayOops / slipBox）：回题面以后还留着，只是不再写「点一下棋盘回到题面」。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间用 Playwright 的假时钟。光影关着。
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as J from "../src/journey.js";
 import { cardsOf } from "../web/journey/cards.js";
 import { type LevelSpec, type Run } from "../web/journey/run.js";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const window: any;
 declare const document: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown, arg?: unknown, o?: unknown): Promise<unknown>;
-  focus(sel: string): Promise<void>;
-  click(sel: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const WIDE = { width: 1200, height: 780 };
 const NARROW = { width: 380, height: 620 };
 const STAGE = 2;
@@ -71,16 +46,7 @@ let base = "";
 
 describe.skipIf(!pw)("游历：残局做错了（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     browser = (await launchBrowser(pw!.chromium, { lit: false })).browser;
   }, 30_000);
   afterAll(async () => {
@@ -103,7 +69,6 @@ describe.skipIf(!pw)("游历：残局做错了（页面）", () => {
     return page;
   }
   const clickSel = (page: Page, sel: string) => page.evaluate((q) => (document.querySelector(q) as any).click(), sel);
-
 
   const GAME: LevelSpec = { type: "game", you: 1, limit: 20, setup: [], engine: { rung: "G2" } };
   /** 一趟走到第 2 层的一盘里，手上摆几张卡。 */
@@ -149,14 +114,14 @@ describe.skipIf(!pw)("游历：残局做错了（页面）", () => {
     return page;
   }
 
-  it("错一次：先你那一颗、再划掉和她的应手、再出小笺（不盖住她那一点）；停着不自己回去，按回车回题面", { timeout: 60_000 }, async () => {
+  it("错一次：先你那一颗、再划掉和她的应手，题签里一张小笺（不盖住她那一点）；停着不自己回去，按回车回题面、小笺留着", { timeout: 60_000 }, async () => {
     const page = await openPuzzle();
     const start = (await snap(page)).level.cells;
     await page.mouse.click(...(await pt(page, at("J9"))));
     await page.clock.runFor(100);
     let s = await snap(page);
     expect(s.oops).toMatchObject({ mine: "J9", her: "J7", step: 0, failed: false });
-    expect(await note(page)).toBeNull();
+    expect((await note(page))?.text).toContain("还能错 1 次");
     await page.clock.runFor(450);
     expect((await snap(page)).oops.step).toBe(1);
     await page.clock.runFor(450);
@@ -164,7 +129,7 @@ describe.skipIf(!pw)("游历：残局做错了（页面）", () => {
     const n = (await note(page))!;
     expect(n.text).toContain("她挡在 J7");
     expect(n.text).toContain("还能错 1 次");
-    expect(n.text).toContain("点一下回到题面");
+    expect(n.text).toContain("点一下棋盘回到题面");
     expect(n.spent).toBe(1);
     const [hx, hy] = await pt(page, at("J7"));
     expect(hx > n.left && hx < n.right && hy > n.top && hy < n.bottom).toBe(false);
@@ -176,7 +141,9 @@ describe.skipIf(!pw)("游历：残局做错了（页面）", () => {
     await page.clock.runFor(50);
     s = await snap(page);
     expect(s.oops).toBeNull();
-    expect(await note(page)).toBeNull();
+    const kept = (await note(page))!;
+    expect(kept.text).toContain("还能错 1 次");
+    expect(kept.text).not.toContain("回到题面");
     expect(s.level.cells).toEqual(start);
     expect(s.level.moves).toEqual([]);
     await page.close();

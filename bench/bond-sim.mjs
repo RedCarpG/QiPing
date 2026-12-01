@@ -1,7 +1,7 @@
 // 棋缘的模拟（docs/board-games/bond.md §3.2、plan-done.md §9 Q1）：几种人照各自的习惯下 90 天（再看到 365 天），每到一个阶段是第几天。
 // 用的就是 src/bond.ts 的 addGame / addReview（esbuild 现编一份），固定种子，每种人跑 200 次取中位数。
 //   node bench/bond-sim.mjs [天数=90] [次数=200] [种子=20261115]
-// 输入的「这个人怎么下」是估计（胜率、好棋、复盘），写在下面 PEOPLE 里；结果写进 README「棋缘」那一节。
+// 输入的「这个人怎么下」是估计（胜率、好棋、复盘），写在下面 PEOPLE 里；结果写进 docs/features.md「棋缘」那一节。
 
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";

@@ -5,10 +5,11 @@
 // 怎么画：
 //   - 光照层开着（gl）：web/feel-lighting.js 合成底色、高度、材质三张图时用 litPainter 画，和桌子、棋盘、子一起算光和影子。
 //   - 光照层没开（2d / 关）：main.js 在 #props（#wrap 底下一张画布）上叫 paintProps2d，自己画一道软影子。
-// 坐标：摆件的位置是 #wrap 里的 CSS 像素（propsFor 算），光照画布比 #wrap 四边多 EXT，画的时候各自挪。
+// 坐标：摆件的位置是 #wrap 里的 CSS 像素（propsFor 算），光照画布、#props 比 #wrap 四边多出一截（feel-lighting.js 的 edgesOf），画的时候各自挪。
 
 import { paintStoneAlbedo, reliefStone, reliefPiece } from "./feel-lighting.js";
 import { rand } from "./feel-material.js";
+import { woodBowlAlbedo, woodBowlRelief, woodBoxAlbedo, woodBoxRelief } from "./feel-wood.js";
 
 /** 枣木的颜色（罐身、盒子）：外沿深、中间亮一点。 */
 const WOOD = { hi: "#b07a4a", mid: "#8a5530", lo: "#4d2c14", grain: "rgba(40,20,6,0.2)", mouth: "#24160c" };
@@ -20,7 +21,7 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
 
 /**
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
- * slips：纸签那一块（避开它）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
+ * slips：纸签那一块（现在不看它：窄窗口的盒子、罐子都固定从窗口边露进来一截）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
  */
 export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], you = 1 }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
@@ -57,15 +58,16 @@ export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], y
     const hers = caps.filter((q) => q.by === "her").slice(0, 16);
     if (narrow) {
       if (below < 44) return [];
-      // 窄窗口：棋盘下面两角各一只横放的扁盒（中间是纸签），你的在右
+      // 窄窗口：棋盘下面两角各一只横放的扁盒（中间是纸签），你的在右；各从窗口边露进来 BOX_SHOW。
+      // 位置不看纸签（以前让着纸签，下棋时「悔棋 · 认负 · 求和」和复盘时「上一手 · 下一手 · 再来一局」宽窄不一样，一进复盘盒子就挪一下）；
+      // 纸签宽了压在盒子上面，和五子棋、围棋的罐子一样
       const h = Math.round(Math.min(64, below * 0.62));
       const w = Math.round(h * 1.7);
-      const sl = slips ? slips.x : W / 2;
-      const sr = slips ? slips.x + slips.w : W / 2;
       const y = by + s + below / 2 + 2;
+      const show = w * BOX_SHOW;
       return [
-        { type: "box", who: "her", x: Math.min(-w * 0.18 + w / 2, sl - w / 2 - 10), y, w, h, pieces: hers },
-        { type: "box", who: "you", x: Math.max(W + w * 0.18 - w / 2, sr + w / 2 + 10), y, w, h, pieces: mine },
+        { type: "box", who: "her", x: show - w / 2, y, w, h, pieces: hers },
+        { type: "box", who: "you", x: W - show + w / 2, y, w, h, pieces: mine },
       ];
     }
     const { w, h } = cornerSize(kind, s);
@@ -77,6 +79,8 @@ export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], y
   return [];
 }
 
+/** 窄窗口象棋的扁盒从窗口边露进来多少（× 盒宽）。 */
+const BOX_SHOW = 0.55;
 /** 左上那一簇（枰、三枚棋签、状态）占多高：她那只从这下面放。窗口右下角那只离底多远。 */
 const TOP_CLEAR = 56;
 const CORNER_PAD = 12;
@@ -145,6 +149,11 @@ function boxPieces(p) {
 /** 一只罐的底色（罐身木纹、罐口、罐里的子）。 */
 function bowlAlbedo(g, p, c) {
   const { x, y, r } = p;
+  // 木纹贴图读好了用枣木的纹（web/feel-wood.js），没读好照下面的渐变 + 几圈线
+  if (woodBowlAlbedo(g, x, y, r, p.color)) {
+    bowlInside(g, p, c);
+    return;
+  }
   const wood = g.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
   wood.addColorStop(0, WOOD.hi);
   wood.addColorStop(0.6, WOOD.mid);
@@ -161,6 +170,11 @@ function bowlAlbedo(g, p, c) {
     g.ellipse(x + (R() - 0.5) * 3, y + (R() - 0.5) * 3, r * (0.8 + k * 0.035), r * (0.78 + k * 0.035), R(), 0, Math.PI * 2);
     g.stroke();
   }
+  bowlInside(g, p, c);
+}
+/** 罐口和罐里的子。 */
+function bowlInside(g, p, c) {
+  const { x, y } = p;
   const { ri, sr, pts } = bowlStones(p);
   g.fillStyle = WOOD.mouth;
   g.beginPath();
@@ -177,13 +191,17 @@ function boxAlbedo(g, p) {
   const { x, y, w, h } = p;
   const x0 = x - w / 2;
   const y0 = y - h / 2;
+  const { pad, at } = boxPieces(p);
+  if (woodBoxAlbedo(g, x0, y0, w, h, pad * 0.6, Math.min(w, h) * 0.08)) {
+    for (const q of at) pieceAlbedo(g, q);
+    return;
+  }
   const wood = g.createLinearGradient(x0, y0, x0 + w, y0 + h);
   wood.addColorStop(0, WOOD.hi);
   wood.addColorStop(1, WOOD.mid);
   g.fillStyle = wood;
   roundRect(g, x0, y0, w, h, Math.min(w, h) * 0.08);
   g.fill();
-  const { pad, at } = boxPieces(p);
   g.fillStyle = "#6e4426";
   roundRect(g, x0 + pad * 0.6, y0 + pad * 0.6, w - pad * 1.2, h - pad * 1.2, Math.min(w, h) * 0.05);
   g.fill();
@@ -264,6 +282,7 @@ function bowlRelief(hg, mg, e, p) {
   mg.beginPath();
   mg.arc(x, y, r, 0, Math.PI * 2);
   mg.fill();
+  woodBowlRelief(hg, mg, e, x, y, r, p.color);
   const { ri, sr, pts } = bowlStones(p);
   for (const g of [hg, mg]) {
     g.save();
@@ -290,6 +309,7 @@ function boxRelief(hg, mg, e, p) {
   mg.fillStyle = e.mv(0.3, 0);
   roundRect(mg, x0, y0, p.w, p.h, 4);
   mg.fill();
+  woodBoxRelief(hg, mg, e, x0, y0, p.w, p.h, pad * 0.6, Math.min(p.w, p.h) * 0.08);
   for (const q of at) reliefPiece(hg, mg, e, 1.5, q.x, q.y, q.r, q.dark ? null : q.face, `700 ${Math.max(7, Math.round(q.r * 1.12))}px ${FONT}`);
 }
 

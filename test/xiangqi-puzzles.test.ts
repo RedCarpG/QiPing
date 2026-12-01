@@ -1,7 +1,7 @@
 // 象棋题库（R3，docs/board-games/journey-design.md §4.3）：CI 抽查——「一定查」的（每种每档的第一道、最后一道）+ 按 id 定的 10%。
 // 本地只查「一定查」的那几道，几秒就完；CI（GitHub Actions 自带 CI=true）或设了 QIPING_FULL=1 才加上按 id 定的 10%。
 // 本地要跑抽查：$env:QIPING_FULL=1; node node_modules/vitest/vitest.mjs run test/xiangqi-puzzles.test.ts
-// 全量在 bench/check-xq-puzzles.mjs（手动跑；README 里写着全量那一次的结果）。都按节点数和假的钟。
+// 全量在 bench/check-xq-puzzles.mjs（手动跑；docs/features.md 里写着全量那一次的结果）。都按节点数和假的钟。
 import { describe, expect, it } from "vitest";
 import { XQ_BANK } from "../src/journey.js";
 import { checkMate } from "../web/solvers/xiangqi.js";

@@ -79,7 +79,7 @@ for (const s of SHOTS)
         await page.keyboard.press("Escape");
       }
       await page.clock.runFor(800);
-      await page.evaluate(() => document.getAnimations().forEach((a) => a.finish?.()));
+      await page.evaluate(() => document.getAnimations().forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish?.()));
       const file = join(OUT, `sheet-menu-${TAG}-${s.name}-${size}-${theme}.png`);
       await page.screenshot({ path: file });
       made.push({ file, shot: s.name, size, theme });

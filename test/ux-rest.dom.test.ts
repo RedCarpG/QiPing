@@ -2,13 +2,12 @@
 // 刚解锁的花样自动展开细则一次、带小点；侧边栏长说明默认收起；窄窗口底下四个页名；上沿第一格带「你执什么」不截断；
 // 键盘提示在棋盘下沿、和「下一步」并存。复盘画法的纯逻辑在 ux-rest.test.ts。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟。
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 import { openPage } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
@@ -16,36 +15,8 @@ type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const window: any;
 declare const document: any;
-type Page = {
-  goto(u: string): Promise<unknown>;
-  evaluate<T, A = unknown>(fn: (a: A) => T, arg?: A): Promise<T>;
-  waitForFunction(fn: () => unknown, arg?: unknown, o?: unknown): Promise<unknown>;
-  click(sel: string): Promise<void>;
-  isVisible(sel: string): Promise<boolean>;
-  textContent(sel: string): Promise<string | null>;
-  getAttribute(sel: string, a: string): Promise<string | null>;
-  focus(sel: string): Promise<void>;
-  keyboard: { press(k: string): Promise<void> };
-  mouse: { move(x: number, y: number): Promise<void> };
-  clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void>; fastForward(ms: number): Promise<void> };
-  emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
-  close(): Promise<void>;
-};
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
-
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
 
 const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 // 执子定成你先（默认随机）：这里测的不是先后手，开局要和以前一样轮到你
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "adaptive", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", seenNew: [] as string[], sides: { gomoku: "first", go: "first", xiangqi: "first" } };
 const BANK = JSON.parse(readFileSync(join(web, "puzzles", "gomoku-win.json"), "utf8")) as Msg[];
@@ -62,16 +33,7 @@ let base = "";
 
 describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层开着、真的在算光），拿不到显卡退回 swiftshader（test/screens/launch.mjs）
     browser = (await launchBrowser(pw!.chromium)).browser;
   }, 30_000);
@@ -103,7 +65,7 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
       const e = document.querySelector(s);
       const bar = e.closest(".main").getBoundingClientRect();
       const r = e.getBoundingClientRect();
-      // 这一局的按钮是棋盘边的纸签（宽窗口竖着写），高过 40 不算挤；上沿那几格照旧一行
+      // 这一局的按钮在棋盘下沿的盘边里，不算上沿那几格；上沿那几格照旧一行
       return e.scrollWidth <= e.clientWidth + 1 && r.right <= bar.right + 1 && (r.height < 40 || !!e.closest("#slips"));
     }, sel);
   const rect = (page: Page, sel: string) =>
@@ -132,6 +94,14 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     // 不只靠小点：读屏、悬停都说「新」
     expect(await page.getAttribute("#v-series", "aria-label")).toBe("三局两胜，新");
     expect(await page.getAttribute("#v-blitz", "aria-label")).toBeNull();
+    // 花样各是什么写在悬停上（笺上不摆一段说明）；难度那一档的意思也在悬停上，对弈底下不再摆「照选的难度下……」
+    expect(await page.getAttribute("#v-series", "title")).toMatch(/^新 · 三局两胜\n三局两胜：.*只在对弈里用，下一局起生效。$/);
+    expect(await page.getAttribute("#v-blitz", "title")).toMatch(/^快棋：/);
+    expect(await page.$("#variants-note")).toBeNull();
+    expect(await page.getAttribute("#lv-adaptive", "title")).toMatch(/^棋逢对手：/);
+    expect(await page.textContent("#level-note")).toBe("");
+    expect(await page.textContent("#mode-note")).toBe("");
+    expect(await page.getAttribute("#sheet-line", "title")).toMatch(/^照选的难度下/);
     const saved = await lastPrefs(page);
     expect(saved?.seenNew).toEqual(["blitz", "series"]);
     expect(saved?.sheetMore).toBeFalsy();
@@ -240,7 +210,7 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await page.keyboard.press("Escape");
     expect(await page.isVisible("#menu")).toBe(true);
     // 菜单里拿掉了「收起小窗」（它其实是关窗，和右上 × 一样；最小化写进给主线的提案）
-    expect(await page.evaluate(() => [...document.querySelectorAll("#menu [data-go]")].filter((b: any) => !b.hidden).map((b: any) => b.dataset.go))).toEqual(["back", "pause", "new", "old", "bond", "ai", "settings"]); // 多了「暂停」（正下着时）、多了「对手」 // 「和她说话」并进了右边那张「这一局」；下着时没有「复盘本局」
+    expect(await page.evaluate(() => [...document.querySelectorAll("#menu [data-go]")].filter((b: any) => !b.hidden).map((b: any) => b.dataset.go))).toEqual(["back", "new", "old", "bond", "ai", "settings"]); // 多了「对手」；没有「暂停」（菜单开着棋就停着） // 「和她说话」并进了右边那张「这一局」；下着时没有「复盘本局」
     expect(await page.evaluate(() => document.activeElement?.dataset.go)).toBe("back");
     // 点「棋缘」：整屏那一页，菜单收起来，左上「‹ 菜单 棋缘」
     await page.click('#menu [data-go="bond"]');
@@ -269,7 +239,7 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await puzzle(page);
     // 菜单里那一项跟着叫「残局」
     await page.evaluate(() => document.getElementById("menubtn").click());
-    expect(await page.evaluate(() => [...document.querySelectorAll("#menu [data-go]")].filter((b: any) => !b.hidden).map((b: any) => b.querySelector("span").textContent))).toEqual(["续弈", "暂停", "新局", "残局", "棋录", "棋缘", "对手", "设置"]); // 多了「暂停」、多了「对手」 // 拿掉了「收起小窗」（是关窗，和 × 一样）、「和她说话」（并进了右边那张「本局」）；用词改了：接着下 → 续弈、复盘这一局 → 复盘本局；没下完时没有「复盘本局」
+    expect(await page.evaluate(() => [...document.querySelectorAll("#menu [data-go]")].filter((b: any) => !b.hidden).map((b: any) => b.querySelector("span").textContent))).toEqual(["续弈", "新局", "残局", "棋录", "棋缘", "对手", "设置"]); // 多了「对手」；没有「暂停」（菜单开着棋就停着） // 拿掉了「收起小窗」（是关窗，和 × 一样）、「和她说话」（并进了右边那张「本局」）；用词改了：接着下 → 续弈、复盘这一局 → 复盘本局；没下完时没有「复盘本局」
     await page.click('#menu [data-go="primer"]');
     expect(await page.evaluate(() => document.querySelector("#side > .page:not([hidden])")?.id.slice(2))).toBe("primer");
     await page.close();
@@ -322,63 +292,16 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await page.close();
   }, 30_000);
 
-  /** ：按键提示不占棋盘下面那一行了（棋盘变大）——鼠标在棋盘上停 1.2 秒浮出一行（#keytip），挪开就收。 */
-  const tipAfterHover = async (page: Page) => {
+  it("第 5 条：按键提示不再浮出——鼠标停在棋盘上什么都不出；全的在设置「按键」里", async () => {
+    const page = await open();
+    await playGomoku(page);
     const b = await rect(page, "#board");
     await page.mouse.move((b.left + b.right) / 2, (b.top + b.bottom) / 2);
     await page.mouse.move((b.left + b.right) / 2 + 3, (b.top + b.bottom) / 2 + 2);
-    // fastForward：只把到点的计时器跑一次（runFor 会把悬停的动画一帧帧算完，很慢）
-    await page.clock.fastForward(1300);
-    return (await page.isVisible("#keytip")) ? await page.textContent("#keytip") : "";
-  };
-
-  it("第 5 条：键盘提示——鼠标在棋盘上停一会儿浮出一行（棋盘里下沿），挪开就收；只写这一盘能用的；侧边栏、棋盘下面都不再有", async () => {
-    let page = await open();
-    // 没开局：不浮
-    expect(await tipAfterHover(page)).toBe("");
-    await page.mouse.move(2, 2);
-    await playGomoku(page);
+    await page.clock.fastForward(1500);
+    expect(await page.evaluate(() => !!document.getElementById("keytip"))).toBe(false);
     expect(await page.textContent("#keyrow")).not.toContain("方向键");
-    expect(await tipAfterHover(page)).toBe("方向键 + 回车 下子 · U / Ctrl+Z 悔棋");
-    const k = await rect(page, "#keytip");
-    const b = await rect(page, "#board");
-    expect(k.bottom).toBeLessThanOrEqual(b.bottom + 1);
-    expect(k.top).toBeGreaterThan((b.top + b.bottom) / 2);
-    // 挪出棋盘就收
-    await page.mouse.move(2, 2);
-    expect(await page.isVisible("#keytip")).toBe(false);
     expect(await page.evaluate(() => document.querySelectorAll("#side .note.keys").length)).toBe(0);
-    await page.close();
-    page = await open({ game: "xiangqi" });
-    await page.evaluate((m) => window.__boardGamesSetup(m, { game: "xiangqi" }), XQ);
-    expect(await tipAfterHover(page)).toBe("方向键 + 回车 走子 · U / Ctrl+Z 悔棋 · Esc 放下");
-    await page.close();
-  }, 30_000);
-
-  it("第 5 条：残局里和「下一步」并存——「下一步」那一行在棋盘上面，按键提示悬停时浮在棋盘里", async () => {
-    const page = await open();
-    await puzzle(page);
-    expect(await tipAfterHover(page)).toBe("方向键 + 回车 下子 · H 提示");
-    await page.mouse.move(2, 2);
-    await page.evaluate(() => window.__boardGamesPrimer.test().solveForTest());
-    expect(await page.isVisible("#boardnext")).toBe(true);
-    expect(await tipAfterHover(page)).toBe("回车 下一道");
-    const next = await rect(page, "#nextrow");
-    const board = await rect(page, "#board");
-    expect(next.bottom).toBeLessThanOrEqual(board.top + 1);
-    expect(await page.evaluate(() => document.querySelectorAll("#primer-page .note.keys").length)).toBe(0);
-    await page.close();
-  }, 30_000);
-
-  it("第 5 条：窄窗口里提示也浮在棋盘里，不出框", async () => {
-    const page = await open({ game: "go" }, { size: NARROW });
-    await page.evaluate((m) => window.__boardGamesSetup(m, { game: "go", size: 9 }), [20, 24, 56, 60]);
-    expect(await tipAfterHover(page)).toBe("方向键 + 回车 下子 · P 停一手 · U / Ctrl+Z 悔棋");
-    const k = await rect(page, "#keytip");
-    const b = await rect(page, "#board");
-    expect(k.bottom).toBeLessThanOrEqual(b.bottom + 1);
-    expect(k.left).toBeGreaterThanOrEqual(0);
-    expect(k.right).toBeLessThanOrEqual(NARROW.width);
     await page.close();
   }, 30_000);
 

@@ -1,9 +1,9 @@
-// 「窗外」环境声（docs/board-games/gufeng-refs.md §3）：屋外什么天、什么时辰，就有什么声音。整页一个，main.js 建。
+// 「环境」环境声（docs/board-games/gufeng-refs.md §3）：屋外什么天、什么时辰，就有什么声音。整页一个，main.js 建。
 // 声音本身怎么合成在 web/sound-synth.js（BEDS 一直响的底、VOICES 里稀疏的那几声）；AudioContext 和总出口借声音层的（web/sound.js 的 graph()）。
 // 规矩：
 //   - 和光同一个来源：o.sky() 回 { phase, weather, kind }（main.js 接 lighting.liveSky()），所以调试页指定的光和天气声音也跟着；
 //     不看光影那一项设置（光影关了外面照样下雨）。没有天气权限、没设城市时 weather 是晴：只按钟分昼夜，不下雨。
-//   - 声音总开关关着、设置「窗外」关着、没手势过、窗口藏起来、宿主暂停：什么都不响，定时器也都撤掉（声音层 onChange 时再看）。
+//   - 声音总开关关着、设置「环境」关着、没手势过、窗口藏起来、宿主暂停：什么都不响，定时器也都撤掉（声音层 onChange 时再看）。
 //   - 换了天、换了昼夜：旧的底 FADE 秒淡出、新的同时淡入（比光的 2 秒长一点）。
 //   - 往窗那一边偏：窗光从左上来（feel-lighting 的 dir），屋外的声音声像偏左；远的（更鼓、远雷）偏得少一点；炭火在屋里，略偏右。
 //   - 稀疏的声音（滴水、鸟、夜鸟、炭火噼啪、不跟闪电的雷、整点的更鼓）用定时器排（o.timer，测试给假的）。白天的鸟是一阵一阵的：
@@ -24,7 +24,7 @@ export const PAN = Object.freeze({ out: -0.4, far: -0.2, room: 0.15 });
 /** phase 过了这个数算夜里（虫、炭火、更鼓）；没过算白天（鸟）。 */
 export const NIGHT_FROM = 0.5;
 
-/** @typedef {{ phase: number, weather: string, kind?: string | null }} Sky */
+/** @typedef {{ phase: number, weather: string, kind?: string | null, wind?: number }} Sky */
 /** @typedef {{ lat: number, lon: number } | null} Place */
 
 /**
@@ -39,6 +39,9 @@ export function seasonOf(date, place = null) {
   const summer = m >= 4 && m <= 10;
   return summer === lat >= 0 ? "warm" : "cold";
 }
+
+/** 风多大（米/秒）起有风声、鸟不出来。 */
+export const GALE_SOUND = 8;
 
 /**
  * 现在该有哪些声音（纯函数）。回：
@@ -63,14 +66,17 @@ export function ambientOf({ sky, date, place = null }) {
     if (level === "storm") sparse.push("thunder");
   } else if (w === "cloudy") beds.push("wind");
   else if (w === "snow") beds.push("snow");
+  // 刮大风（sky.wind，米/秒；调试窗口、游历的「大风」）：叠在哪种天上都有风声，鸟不出来
+  const gale = (sky.wind ?? 0) >= GALE_SOUND;
+  if (gale && !beds.includes("wind")) beds.push("wind");
   if (night) {
     if (seasonOf(date, place) === "cold") {
       beds.push("fire");
       sparse.push("crackle");
     } else if (w === "clear" || w === "cloudy") beds.push("insects");
     // 夜里的鸟：不下雨不下雪的夜
-    if (w === "clear" || w === "cloudy") sparse.push("nightbird");
-  } else if (w === "clear") sparse.push("bird");
+    if ((w === "clear" || w === "cloudy") && !gale) sparse.push("nightbird");
+  } else if (w === "clear" && !gale) sparse.push("bird");
   return { beds, sparse, level, night };
 }
 
@@ -293,10 +299,15 @@ export function createAmbient(o) {
 
   return {
     sync,
-    /** 设置「窗外」开 / 关。 */
+    /** 设置「环境」开 / 关。 */
     setEnabled(v) {
       enabled = v !== false;
       sync();
+    },
+    /** 窗外的鸟落在树上（光照层的 onBird）：白天叫一两声麻雀。 */
+    chirp() {
+      if (want.night) return;
+      play("bird", { kind: "chirp" });
     },
     /** 光照层闪电亮起那一下叫：THUNDER_LAG 秒以后雷声到。 */
     thunder() {

@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, DEV]
+    branches: [main, STAGING]
   pull_request:
   workflow_dispatch:
     inputs:
       dom:
-        description: "Also run the page tests (*.dom.test.ts, Playwright). Slow."
+        description: "Also run the page tests (*.dom.test.ts, Playwright). Pushes to main and STAGING always run them."
         type: boolean
         default: false
 
@@ -50,21 +50,49 @@ jobs:
       - run: npm run pack
       # The standalone web build: bundles src/ for the browser with node:* swapped for standalone/shims/.
       - run: npm run standalone
-      # Page tests are skipped above (no Playwright). Manual runs can ask for them.
-      - name: Page tests (manual runs with "dom" ticked)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dom }}
+
+  # Page tests (*.dom.test.ts, Playwright): on every push to main or STAGING, and on manual runs with "dom" ticked.
+  # All but the ones in test/dom-local.mjs (lighting on: software rendering here is too slow), which run on a dev machine before a release.
+  # The whole suite, split into four shards that run side by side, one worker each (GitHub runners are slower than a dev
+  # machine; the lighting and particle tests time out with two). Does not hold up the Pages deploy.
+  dom:
+    if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dom) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      # Without a UTF-8 locale headless Chromium on Linux renames Chinese download file names to "download".
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Fetch GitHub dependencies over https
+        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+      - run: npm ci
+      # Playwright is installed outside the repo and found through NODE_PATH, the same way as on a dev machine.
+      # Pinned to the version the suite is known to pass with (Chromium 158); bump it on purpose, not by accident.
+      - name: Install Playwright and Chromium
         run: |
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
-          npm init -y > /dev/null && npm install playwright
+          npm init -y > /dev/null && npm install playwright@1.63.0
           npx playwright install --with-deps chromium
-          cd "$GITHUB_WORKSPACE"
-          NODE_PATH="$RUNNER_TEMP/pw/node_modules" npx vitest run --maxWorkers=1 test/*.dom.test.ts
+      - name: Page tests (shard ${{ matrix.shard }}/4)
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" node node_modules/vitest/vitest.mjs run --shard=${{ matrix.shard }}/4 --maxWorkers=1 $(node test/dom-local.mjs --others)
 
-  # GitHub Pages has one site per repo. After the checks pass on main or DEV, build both branches and deploy them together:
-  # main at https://redcarpg.github.io/QiPing/, DEV as a preview at .../QiPing/dev/ (separate offline cache and saves).
+  # GitHub Pages has one site per repo. After the checks pass on main or STAGING, build both branches and deploy them together:
+  # main at https://redcarpg.github.io/QiPing/, STAGING (the private repo's DEV) as a preview at .../QiPing/dev/ (separate offline cache and saves).
   pages:
     needs: check
-    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/DEV') }}
+    if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/STAGING') }}
     runs-on: ubuntu-latest
     concurrency:
       group: pages
@@ -82,14 +110,14 @@ jobs:
           ref: main
           path: main
           persist-credentials: false
-      - name: Is there a DEV branch?
+      - name: Is there a STAGING branch?
         id: dev
         run: |
-          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" DEV > /dev/null; then echo "has=true" >> "$GITHUB_OUTPUT"; else echo "has=false" >> "$GITHUB_OUTPUT"; fi
+          if git ls-remote --exit-code --heads "https://github.com/${{ github.repository }}.git" STAGING > /dev/null; then echo "has=true" >> "$GITHUB_OUTPUT"; else echo "has=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: ${{ steps.dev.outputs.has == 'true' }}
         with:
-          ref: DEV
+          ref: STAGING
           path: dev
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -98,7 +126,7 @@ jobs:
       - name: Build the release web version
         working-directory: main
         run: npm ci && npm run standalone && mkdir -p ../site && cp -r standalone-dist/. ../site/
-      - name: Build the DEV preview into dev/
+      - name: Build the STAGING preview into dev/
         if: ${{ steps.dev.outputs.has == 'true' }}
         working-directory: dev
         run: |

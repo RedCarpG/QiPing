@@ -15,6 +15,204 @@ import { placeNames } from "../poems.js";
 /** 「现在在这」的小人：斗笠、一点头、两笔腿、一根杖（currentColor）。 */
 const WALKER = '<svg viewBox="0 0 26 34" width="100%" height="100%"><path d="M2 11.5Q13 1.5 24 11.5Q13 9.6 2 11.5Z" fill="currentColor"/><circle cx="13" cy="14.2" r="2.7" fill="currentColor"/><path d="M13 16.6Q10.6 23.5 7.6 32.4M13 16.6Q15 23.6 18.4 32.2M13.2 19.4L19.6 22.4M20.6 15.6L18.8 33" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" fill="none"/></svg>';
 
+/** 茶歇进场动画多长（落墨、晕开、墨色淡去都放完）。 */
+const TEA_INTRO_MS = 4200;
+/** 一滴墨从上面落到纸上要多久。 */
+const FALL_MS = 420;
+
+/**
+ * 茶歇的底（teaArt）：三滴墨摆成三角形，一滴比一滴大，墨里各透出茶室的一处。两张图（整幅，水墨，已经降了饱和和对比、白处提到纸白）。
+ * 一滴：at 落在画面上哪（viewBox 600 × 700），r 多大，see 透出图上哪一处（图上的比例位置，0–1）；按从小到大排：
+ * 小的是挂轴，中的是茶几上的茶壶茶杯，大的是圆窗。图按 TEA_W 宽铺，每滴各自把 see 那一处对到 at。
+ * 宽窗口摆在右边整个放下；窄窗口只框住最大的那一滴，摆在标题右边。
+ */
+export const TEA_ROOMS = [
+  {
+    src: "img/tea-room-1.webp",
+    blots: [
+      { at: [140, 128], r: 92, see: [0.41, 0.36] },
+      { at: [184, 515], r: 155, see: [0.66, 0.76] },
+      { at: [364, 262], r: 206, see: [0.74, 0.31] },
+    ],
+  },
+  {
+    src: "img/tea-room-2.webp",
+    blots: [
+      { at: [140, 128], r: 92, see: [0.1, 0.42] },
+      { at: [184, 515], r: 155, see: [0.5, 0.84] },
+      { at: [364, 262], r: 206, see: [0.76, 0.4] },
+    ],
+  },
+];
+/** 图在 viewBox 里铺多宽（16:9）。 */
+const TEA_W = 1280;
+const TEA_H = Math.round((TEA_W * 782) / 1400);
+/** 三滴墨先后落下，隔多久。 */
+const TEA_GAP_MS = 520;
+
+/** 茶歇的随机数：这一趟的种子 + 走到的格子算出来，同一处每次都一样。 */
+function teaHash(seed, at) {
+  let h = (Number(seed) || 0) >>> 0;
+  for (const ch of String(at ?? "")) h = ((Math.imul(h ^ ch.charCodeAt(0), 2654435761) >>> 0) ^ (h >>> 13)) >>> 0;
+  return h;
+}
+function teaRng(h) {
+  let a = (h ^ 0x9e3779b9) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** 一滴墨的形状：一个大圆，四周叠几个小一点的圆（随机），再交给噪声扰乱。 */
+function blotCircles([cx, cy], r, rnd) {
+  const out = [[cx, cy, r]];
+  const n = 5 + Math.floor(rnd() * 3);
+  const turn = rnd() * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const ang = turn + (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.8;
+    const dist = r * (0.45 + rnd() * 0.3);
+    out.push([Math.round(cx + Math.cos(ang) * dist), Math.round(cy + Math.sin(ang) * dist), Math.round(r * (0.32 + rnd() * 0.24))]);
+  }
+  return out;
+}
+
+/**
+ * 三滴落在哪、多大：在定好的三角上随机挪一点、缩放一点，挪完不出画面；三滴边上可以洇在一起，但不能压进去太多。挪不开就用定好的。
+ */
+function placeBlots(base, rnd) {
+  const fits = (bs) =>
+    bs.every(({ at: [x, y], r }) => x - r * 1.04 >= 4 && x + r * 1.14 <= 600 && y - r * 1.04 >= 4 && y + r * 1.04 <= 696) &&
+    bs.every((a, i) => bs.every((b, j) => j <= i || Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) >= (a.r + b.r) * 0.82));
+  for (let tries = 0; tries < 10; tries++) {
+    const bs = base.map((b) => ({ ...b, at: [b.at[0] + (rnd() - 0.5) * 36, b.at[1] + (rnd() - 0.5) * 36], r: b.r * (0.92 + rnd() * 0.1) }));
+    if (fits(bs)) return bs;
+  }
+  return base.map((b) => ({ ...b }));
+}
+
+/**
+ * 泼墨：从一滴墨的边上往外漫出去两团淡墨，一串由大到小、边上洇开的圆连着这一滴，没有尖角；
+ * 往离开三滴中间的方向漫（左右随机偏一点），碰到画面边就少漫一截。
+ */
+function spillCircles([cx, cy], r, away, rnd) {
+  const out = [];
+  for (let i = 0; i < 2; i++) {
+    const ang = away + (i === 0 ? -1 : 1) * (0.25 + rnd() * 0.7);
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    let d = r * (0.78 + rnd() * 0.1);
+    let pr = r * (0.26 + rnd() * 0.12);
+    const steps = 2 + Math.floor(rnd() * 2);
+    for (let j = 0; j < steps; j++) {
+      const x = cx + ca * d;
+      const y = cy + sa * d;
+      if (x - pr < 6 || x + pr > 594 || y - pr < 6 || y + pr > 694) break;
+      out.push([Math.round(x), Math.round(y), Math.round(pr)]);
+      d += pr * (1.1 + rnd() * 0.4);
+      pr *= 0.55 + rnd() * 0.12;
+    }
+  }
+  return out;
+}
+
+/**
+ * 一张茶室的 SVG：每滴墨一个遮罩（每个圆从中心往外渐淡，整滴用低频噪声扰得不规则、糊一点），遮罩里是对好位置的图、一层细纸纹，
+ * 外圈一道更淡的墨晕。进场（只在头一次画这一处茶歇时放，CSS 的 .intro）：三滴从小到大先后落下（--d），落下就从中心晕开，
+ * 晕开时是浓墨，墨色淡下去画面才透出来。
+ */
+function teaArtSvg(room, narrow, hash) {
+  const rnd = teaRng(hash);
+  const all = placeBlots(room.blots, rnd).map((b, k) => ({ ...b, k, circles: blotCircles(b.at, b.r, rnd) }));
+  const blots = narrow ? all.slice(-1) : all;
+  // 噪声也每处不一样（墨边和遮罩要同一片噪声，才对得上）
+  const [nA, nB, nH, nS] = [1, 2, 3, 4].map(() => 1 + Math.floor(rnd() * 997));
+  // 三滴的中间：泼出去的淡墨都往离开这里的方向漫
+  const mid = [all.reduce((a, b) => a + b.at[0], 0) / all.length, all.reduce((a, b) => a + b.at[1], 0) / all.length];
+  let box = "0 0 600 700";
+  if (narrow) {
+    const { at, r } = blots[0];
+    const side = 2 * (r * 1.25 + 24);
+    box = `${Math.round(at[0] - side / 2)} ${Math.round(at[1] - side / 2)} ${Math.round(side)} ${Math.round(side)}`;
+  }
+  const defs =
+    '<radialGradient id="jr-fade"><stop offset="0" stop-color="#fff"/><stop offset="0.4" stop-color="#fff"/>' +
+    '<stop offset="0.62" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.78" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.92" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+    `<filter id="jr-bleed" x="-35%" y="-35%" width="170%" height="170%"><feTurbulence type="fractalNoise" baseFrequency="0.009" numOctaves="4" seed="${nA}" result="n"/>` +
+    '<feDisplacementMap in="SourceGraphic" in2="n" scale="96" xChannelSelector="R" yChannelSelector="G" result="d"/>' +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="${nB}" result="m"/>` +
+    '<feDisplacementMap in="d" in2="m" scale="20" xChannelSelector="G" yChannelSelector="R" result="e"/><feGaussianBlur in="e" stdDeviation="4"/></filter>' +
+    // 墨边：和遮罩同一片噪声扰出同样的形状，往里收一圈留下一道环，再用细噪声扰出毛边（墨往纸纤维里渗）
+    `<filter id="jr-rim" x="-35%" y="-35%" width="170%" height="170%"><feTurbulence type="fractalNoise" baseFrequency="0.009" numOctaves="4" seed="${nA}" result="n"/>` +
+    '<feDisplacementMap in="SourceGraphic" in2="n" scale="96" xChannelSelector="R" yChannelSelector="G" result="d"/>' +
+    `<feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="${nB}" result="m"/>` +
+    '<feDisplacementMap in="d" in2="m" scale="20" xChannelSelector="G" yChannelSelector="R" result="e"/>' +
+    '<feMorphology in="e" operator="erode" radius="9" result="in"/><feComposite in="e" in2="in" operator="out" result="ring"/>' +
+    '<feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="2" seed="17" result="f"/>' +
+    '<feDisplacementMap in="ring" in2="f" scale="12" xChannelSelector="R" yChannelSelector="G" result="g"/><feGaussianBlur in="g" stdDeviation="2.2"/></filter>' +
+    // 泼出去的淡墨：低频噪声扰得不规则，糊开，像淡墨在纸上漫
+    `<filter id="jr-spill" x="-40%" y="-40%" width="180%" height="180%"><feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="${nS}" result="s"/>` +
+    '<feDisplacementMap in="SourceGraphic" in2="s" scale="46" xChannelSelector="R" yChannelSelector="G" result="t"/><feGaussianBlur in="t" stdDeviation="5"/></filter>' +
+    // 淡墨团：中间实、往外淡，边上不起硬边
+    '<radialGradient id="jr-wet"><stop offset="0" stop-color="currentColor"/><stop offset="0.55" stop-color="currentColor" stop-opacity="0.75"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>' +
+    // 墨积在边上：中间浅、靠边深、到边上淡出
+    '<radialGradient id="jr-pool"><stop offset="0" stop-color="currentColor" stop-opacity="0"/><stop offset="0.45" stop-color="currentColor" stop-opacity="0"/>' +
+    '<stop offset="0.68" stop-color="currentColor" stop-opacity="0.3"/><stop offset="0.86" stop-color="currentColor" stop-opacity="0.42"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient>' +
+    `<filter id="jr-halo" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.014" numOctaves="3" seed="${nH}" result="n"/>` +
+    '<feDisplacementMap in="SourceGraphic" in2="n" scale="70" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="7"/></filter>' +
+    '<filter id="jr-grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.85 0.6" numOctaves="2" seed="2"/>' +
+    '<feColorMatrix values="0 0 0 0 0.24  0 0 0 0 0.19  0 0 0 0 0.13  0.5 0 0 0 -0.18"/></filter>' +
+    blots
+      .map(
+        (b) =>
+          `<mask id="jr-drop-${b.k}" maskUnits="userSpaceOnUse" x="-100" y="-100" width="800" height="900"><g filter="url(#jr-bleed)"><g class="jr-drop" style="--d:${b.k * TEA_GAP_MS + FALL_MS}ms">` +
+          b.circles.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#jr-fade)"/>`).join("") +
+          "</g></g></mask>",
+      )
+      .join("");
+  const halo = blots
+    .map((b) => `<g class="jr-drop" style="--d:${b.k * TEA_GAP_MS + FALL_MS}ms">${b.circles.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${Math.round(r * 1.06)}"/>`).join("")}</g>`)
+    .join("");
+  const drops = blots
+    .map((b) => {
+      const d = b.k * TEA_GAP_MS + FALL_MS;
+      // 图要盖满这一滴（连扰出去的边）：see 对不上时往里收，宁可偏一点也不露出图的边
+      const reach = b.r * 1.4;
+      const fit = (v, c, size) => Math.round(Math.min(c - reach, Math.max(c + reach - size, v)));
+      const x = fit(b.at[0] - b.see[0] * TEA_W, b.at[0], TEA_W);
+      const y = fit(b.at[1] - b.see[1] * TEA_H, b.at[1], TEA_H);
+      // 墨边：实心的圆（比遮罩的渐淡圆小一圈，落在看得见的边上）
+      const rimG =
+        `<g class="jr-tea-rim" filter="url(#jr-rim)"><g class="jr-drop" style="--d:${d}ms">${b.circles.map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${Math.round(r * 0.74)}"/>`).join("")}</g></g>`;
+      const rim =
+        `<g class="jr-tea-spill" filter="url(#jr-spill)"><g class="jr-drop" style="--d:${d}ms">${spillCircles(b.at, b.r, Math.atan2(b.at[1] - mid[1], b.at[0] - mid[0]), rnd)
+          .map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="url(#jr-wet)"/>`)
+          .join("")}</g></g>` + rimG;
+      return (
+        rim +
+        `<g mask="url(#jr-drop-${b.k})">` +
+        `<rect class="jr-tea-wash" x="-100" y="-100" width="800" height="900"/>` +
+        `<image href="${room.src}" x="${x}" y="${y}" width="${TEA_W}" height="${TEA_H}"/>` +
+        '<rect class="jr-tea-grain" x="-100" y="-100" width="800" height="900" filter="url(#jr-grain)"/>' +
+        `<circle cx="${b.at[0]}" cy="${b.at[1]}" r="${Math.round(b.r * 1.2)}" fill="url(#jr-pool)"/>` +
+        `<rect class="jr-tea-ink" style="--d:${d}ms" x="-100" y="-100" width="800" height="900"/></g>`
+      );
+    })
+    .join("");
+  const falls = blots.map((b) => `<ellipse class="jr-fall" style="--d:${b.k * TEA_GAP_MS}ms" cx="${b.at[0]}" cy="${b.at[1]}" rx="${Math.round(6 + b.r / 30)}" ry="${Math.round(8 + b.r / 22)}"/>`).join("");
+  return (
+    `<svg viewBox="${box}" preserveAspectRatio="${narrow ? "xMaxYMid meet" : "xMidYMid meet"}" width="100%" height="100%">` +
+    `<defs>${defs}</defs><g class="jr-tea-halo" filter="url(#jr-halo)">${halo}</g>${drops}${falls}</svg>`
+  );
+}
+
+/** 这一次茶歇用哪张：按这一趟的种子和走到的格子挑，同一处重画不换、换一处茶歇可能换。 */
+export function teaRoomFor(seed, at) {
+  return TEA_ROOMS[teaHash(seed, at) % TEA_ROOMS.length];
+}
+
 /** 干粮：几个小点（吃掉的空着）+「2 份」。旧一趟（v1）没有。 */
 export function foodEl(n) {
   const box = el("span", "jr-food");
@@ -23,6 +221,9 @@ export function foodEl(n) {
   for (let k = 0; k < RATIONS; k++) box.append(el("i", k < n ? "on" : ""));
   return box;
 }
+
+/** 侧边栏「这一趟」那一行：过了几关、几分钟；旧一趟再写还有几次再来（新的一趟干粮画在「带着的卡」上面，不重复写）。 */
+export const runLineText = (r, ms) => `过了 ${r.passed.filter((p) => PLAY_TYPES.has(p.type)).length} 关 · ${Math.round(ms / 60_000)} 分钟${isV2(r) ? "" : ` · ${livesText(r)}`}`;
 
 /** 这一趟还能输几次的那一句：新的一趟写干粮，旧一趟写「再来一次」。 */
 export const livesText = (r) => (isV2(r) ? `干粮 ${r.rations ?? 0} 份` : `还能再来 ${r.retries} 次`);
@@ -55,8 +256,14 @@ export function createJourneyUi(env) {
   let sel = 0;
   let dropFor = null; // 三选一、棋摊：满了要先扔一张（{ kind, id }）
   let betFor = null; // 赌注：点了一格、这一格有诅咒可背，先问一页（格子 id）
+  let pickRulesOpen = null; // 三选一底下折起来的规矩：点过开 / 关以后照点的来
   let serious = 0;
   let showLast = false;
+  let handOpen = false; // 一关里题签上收成一行的卡展开着没有（整页常重画，记在这里）
+  let teaShown = { key: "", at: 0 }; // 茶歇的进场动画哪一处、什么时候开始放的
+  let teaSub = null;
+  let failShown = ""; // 没过那一页：刚吃掉那份干粮的动画放过了没有（这一处、第几次）
+  let endShown = 0; // 收尾手卷：哪一趟的大印已经盖过了（走完那一刻的时间） // 茶歇里点开了哪一样要挑卡的（"hone" 磨 / "drop" 去）
   let quitArmed = 0;
   let error = null;
   let errorAt = 0;
@@ -140,7 +347,10 @@ export function createJourneyUi(env) {
     if (d?.seriousMax !== undefined) serious = Math.min(serious, d.seriousMax);
     if (r && r.phase !== "pick" && r.phase !== "stall") dropFor = null;
     if (!r || r.phase !== "map" || (betFor && !choices(r).includes(betFor))) betFor = null;
-    if (r?.phase !== "tea") showLast = false;
+    if (r?.phase !== "tea") {
+      showLast = false;
+      teaSub = null;
+    }
   }
 
   function fail(why) {
@@ -194,6 +404,7 @@ export function createJourneyUi(env) {
     const keepScroll = box.scrollTop;
     box.textContent = "";
     box.classList.add("jr");
+    box.classList.remove("jr-teahouse");
     //：和启蒙课表一样占棋盘那一整块、放不下就在里面滚。以前不给大小，内容比 #wrap 高时
     // 上下溢出：760 宽时关主卡压进上沿，窄窗口底下的图例、提示压着抽屉条
     const wrap = box.closest("#wrap");
@@ -239,47 +450,171 @@ export function createJourneyUi(env) {
     }
   }
 
+  /**
+   * 首页：一张小舆图代替说明段落——一排印是一趟的样子（开局 → 题、局 → 茶歇、棋摊 → 关主），底下三格行囊（规则卡、干粮、路数），
+   * 再往下险途、「出发」；上一趟和最近几趟收成小签；这一种棋的规矩折起来，点开才看。
+   */
   function renderHome(box) {
     const d = data();
     box.append(el("p", "pr-title", `游历 · ${env.title}`));
-    const last = d.last;
-    if (last) {
-      const b = el("div", "jr-boss");
-      b.append(el("span", "jr-k", "上一趟"), el("b", "", END_NAME[last.why]), el("span", "", `到第 ${last.layer + 1} 层 · 过了 ${last.levels} 关 · ${last.minutes} 分钟`));
-      if (last.unlocked?.length) b.append(el("span", "jr-rules", `卡池多了 ${last.unlocked.map((id) => `「${cardById(id)?.name}」`).join("")}`));
-      box.append(b);
+    // 刚走完一趟：顶上是这一趟的收尾手卷，入门的那排印和行囊不摆了（走过一趟就不用再看）
+    if (d.last) return renderHomeAfter(box, d);
+    // 一趟的路：六枚印一字排开，关主那枚大一号、朱底
+    const route = el("div", "jr-route");
+    route.setAttribute("role", "img");
+    route.setAttribute("aria-label", "一趟 6 层：开局、几关题和局、茶歇、棋摊，顶上是她当关主");
+    const STOPS = [
+      ["start", "开局"],
+      ["puzzle", "题"],
+      ["game", "局"],
+      ["tea", "茶歇"],
+      ["stall", "棋摊"],
+    ];
+    for (const [type, cap] of STOPS) {
+      const s = el("span", "jr-stop");
+      s.dataset.type = type;
+      s.append(el("span", "jr-seal", SEAL[type]), el("small", "", cap));
+      route.append(s);
     }
-    box.append(el("p", "pr-note", "一趟 6 层：开局、几关题和局、茶歇、棋摊，顶上是她当关主。出发先挑一张规则卡，过一关再三选一拿一张。带 3 份干粮：输一关吃一份、这一关重来，吃完这一趟到头。一趟 15–30 分钟，能停，下回接着走。"));
-    box.append(el("p", "pr-note jr-rule", env.homeRules));
-    // 路数（先做了五子棋）：卡分几路，同一路凑齐 3 张成路
+    const top = el("span", "jr-stop boss");
+    const bs = el("span", "jr-seal");
+    for (const ch of "关主") bs.append(el("span", "", ch));
+    top.append(bs, el("small", "", "她"));
+    route.append(top);
+    box.append(route);
+    box.append(el("p", "jr-route-cap", "6 层 · 一趟 15–30 分钟 · 能停，下回接着走"));
+    // 行囊：一格一样，图在上、两行字在下
+    const pack = el("div", "jr-pack");
+    const item = (icon, name, line) => {
+      const s = el("div", "jr-pack-item");
+      const i = el("span", "jr-pack-icon");
+      i.append(icon);
+      s.append(i, el("b", "", name), el("small", "", line));
+      pack.append(s);
+    };
+    const cardIcon = el("span", "jr-mini-cards");
+    cardIcon.setAttribute("aria-hidden", "true");
+    cardIcon.append(el("i"), el("i"), el("i"));
+    item(cardIcon, "规则卡", "出发挑一张，过一关再拿一张");
+    item(foodEl(RATIONS), `干粮 ${RATIONS} 份`, "输一关吃一份、重来；吃完到头");
     const ways = waysOf(env.game);
-    if (ways.length) box.append(el("p", "pr-note jr-rule", `卡分${["", "一", "两", "三"][ways.length] ?? ways.length}路：${ways.map((w) => w.name).join("、")}。同一路凑齐 ${WAY_NEED} 张成路，多一条那一路的规则。`));
-    // 险途：打通一趟才开第 1 档。没开之前不摆这一行（以前只有一个「没有」框着，看不懂是什么）
-    if ((d.seriousMax ?? 0) > 0) {
-      const row = el("div", "jr-serious");
-      row.setAttribute("role", "radiogroup");
-      row.setAttribute("aria-label", "险途几档");
-      row.append(el("span", "lbl", "险途"));
-      for (let n = 0; n <= d.seriousMax; n++) {
-        const b = btn(n === 0 ? "没有" : `${n} 档`, `chip${n === serious ? " on" : ""}`, () => {
-          serious = n;
-          ctx.render();
-        });
-        b.setAttribute("role", "radio");
-        b.setAttribute("aria-checked", String(n === serious));
-        row.append(b);
-      }
-      box.append(row);
+    if (ways.length) {
+      const seals = el("span", "jr-pack-ways");
+      seals.setAttribute("aria-hidden", "true");
+      for (const w of ways) seals.append(sealEl(w, true));
+      item(seals, "路数", `同一路凑齐 ${WAY_NEED} 张成路，多一条规则`);
+      seals.parentElement.title = ways.map((w) => w.name).join("、");
     }
-    if (serious > 0) box.append(el("p", "pr-note", `${serious} 档：${d.serious?.slice(1, serious + 1).join("")}`));
+    box.append(pack);
+    // 险途：打通一趟才开第 1 档，没开之前不摆
+    seriousRow(box, d);
     box.append(btn("出发", "chip ink jr-go", () => send({ type: "journey-start", serious })));
-    const h = d.history ?? [];
-    if (h.length) {
-      box.append(el("div", "lbl", "最近几趟"));
-      const ul = el("ul", "jr-hist");
-      for (const e of h) ul.append(el("li", "", `${END_NAME[e.why]} · 到第 ${e.layer + 1} 层 · 过了 ${e.levels} 关 · ${e.minutes} 分钟 · 关主「${env.boss(e.boss)?.name ?? ""}」`));
-      box.append(ul);
+    renderHomeTail(box, d);
+  }
+
+  /** 首页底下的险途一行（打通过才有）。 */
+  function seriousRow(box, d) {
+    if ((d.seriousMax ?? 0) <= 0) return;
+    const row = el("div", "jr-serious");
+    row.setAttribute("role", "radiogroup");
+    row.setAttribute("aria-label", "险途几档");
+    row.append(el("span", "lbl", "险途"));
+    for (let n = 0; n <= d.seriousMax; n++) {
+      const b = btn(n === 0 ? "没有" : `${n} 档`, `chip${n === serious ? " on" : ""}`, () => {
+        serious = n;
+        ctx.render();
+      });
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", String(n === serious));
+      row.append(b);
     }
+    box.append(row);
+    if (serious > 0) box.append(el("p", "pr-note jr-serious-note", `${serious} 档：${d.serious?.slice(1, serious + 1).join("")}`));
+  }
+
+  /**
+   * 刚走完一趟的首页：一幅收尾手卷——一方大印（打通「通」朱底、到此为止「止」、放弃「歇」，头一次看时盖下去），
+   * 一排印是这一趟走过的格（停在哪一格；没走到的几层是淡印），底下几枚小签：过了几关、用了多久、带过的卡、卡池多了哪几张（朱）。
+   * 再往下险途、「再走一趟」，和平时一样的最近几趟、规矩。
+   */
+  function renderHomeAfter(box, d) {
+    const last = d.last;
+    const scroll = el("div", `jr-scroll ${last.why}`);
+    scroll.setAttribute("role", "group");
+    scroll.setAttribute("aria-label", `刚走完的这一趟：${END_NAME[last.why]}，到第 ${last.layer + 1} 层，过了 ${last.levels} 关，用了 ${last.minutes} 分钟`);
+    const big = el("span", "jr-endseal", { clear: "通", fail: "止", quit: "歇" }[last.why] ?? "止");
+    big.setAttribute("aria-hidden", "true");
+    if (endShown !== last.at) {
+      big.classList.add("press");
+      endShown = last.at;
+    }
+    const head = el("div", "jr-scroll-head");
+    head.append(big, el("b", "", END_NAME[last.why]));
+    scroll.append(head);
+    // 走过的格：path 是种类（start、puzzle……），最后一格是停下的那格；后面没走到的层画淡印，顶上关主
+    const route = el("div", "jr-route jr-walked");
+    route.setAttribute("aria-hidden", "true");
+    const path = last.path ?? [];
+    const LAYERS = 6;
+    for (let l = 0; l < LAYERS; l++) {
+      const type = path[l];
+      const isTop = l === LAYERS - 1;
+      const s = el("span", `jr-stop${isTop ? " boss" : ""}`);
+      if (!type) s.classList.add("ghost");
+      else if (l === path.length - 1 && last.why !== "clear") s.classList.add("stop");
+      if (type) s.dataset.type = type;
+      const seal = el("span", "jr-seal");
+      if (isTop) for (const ch of "关主") seal.append(el("span", "", ch));
+      else seal.textContent = SEAL[type] ?? "·";
+      s.append(seal, el("small", "", isTop ? "关主" : type ? TYPE_NAME[type] ?? "" : ""));
+      route.append(s);
+    }
+    scroll.append(route);
+    const facts = el("div", "jr-scroll-facts");
+    facts.append(el("span", "jr-tag", `过了 ${last.levels} 关`), el("span", "jr-tag", `${last.minutes} 分钟`));
+    if (last.serious > 0) facts.append(el("span", "jr-tag", `险途 ${last.serious} 档`));
+    scroll.append(facts);
+    if (last.cards?.length) {
+      const cards = el("div", "jr-scroll-cards");
+      cards.append(el("small", "", "带着"));
+      for (const id of last.cards) cards.append(el("span", "jr-tag", cardById(id)?.name ?? ""));
+      scroll.append(cards);
+    }
+    if (last.unlocked?.length) {
+      const got = el("div", "jr-scroll-cards got");
+      got.append(el("small", "", "卡池多了"));
+      for (const id of last.unlocked) got.append(el("span", "jr-tag hot", cardById(id)?.name ?? ""));
+      scroll.append(got);
+    }
+    box.append(scroll);
+    seriousRow(box, d);
+    box.append(btn("再走一趟", "chip ink jr-go", () => send({ type: "journey-start", serious })));
+    renderHomeTail(box, d, true);
+  }
+
+  /** 首页最底下：最近几趟一排小签、折起来的规矩、卡池几张。after：刚走完一趟（手卷里已经写了这一趟，最近几趟从第二趟起）。 */
+  function renderHomeTail(box, d, after = false) {
+    const h = (d.history ?? []).slice(after ? 1 : 0);
+    if (h.length) {
+      const log = el("div", "jr-log");
+      const ul = el("ul", "jr-hist");
+      ul.setAttribute("aria-label", after ? "之前几趟" : "最近几趟");
+      for (const e of h) {
+        const li = el("li", e.why === "clear" ? "clear" : "");
+        li.title = `${END_NAME[e.why]} · 到第 ${e.layer + 1} 层 · 过了 ${e.levels} 关 · ${e.minutes} 分钟 · 关主「${env.boss(e.boss)?.name ?? ""}」`;
+        li.append(el("b", "", `${e.layer + 1}`), el("small", "", `${e.minutes} 分`));
+        li.setAttribute("aria-label", li.title);
+        ul.append(li);
+      }
+      const row = el("div", "jr-hist-row");
+      row.append(el("span", "lbl", after ? "之前几趟" : "最近几趟"), ul);
+      log.append(row);
+      box.append(log);
+    }
+    // 规矩：折起来
+    const fold = el("details", "jr-fold");
+    fold.append(el("summary", "", `${env.title}在游历里的规矩`), el("p", "pr-note jr-rule", env.homeRules));
+    box.append(fold);
     box.append(el("p", "note jr-stats", `卡池 ${d.pool?.length ?? 0} 张 · 走完 ${d.stats?.walked ?? 0} 趟 · 打通 ${d.stats?.cleared ?? 0} 趟`));
   }
 
@@ -495,61 +830,81 @@ export function createJourneyUi(env) {
     return p;
   }
 
+  /**
+   * 三选一（出发先挑一张 / 过关拿一张）：卡在棋盘那一块里居中摆大；底下「都不要」和一行按键。
+   * 这几张已经定了、「初」能磨、路数怎么成路这些规矩折起来（头一趟的头一次打开着），不每次都摆。
+   */
   function renderPick(box, r) {
     const node = r.passed.at(-1);
     const n = r.offer.cards.length;
     const these = `这${["", "一", "两", "三", "四"][n] ?? n}张`;
     // 出发那一次（底子）：还没上地图，先挑一张带上
-    if (r.offer.start) {
-      box.append(el("p", "pr-title", "出发 · 先挑一张带上"));
-      box.append(el("p", "pr-note", "这一趟从这张卡起头。往后每过一关再拿一张，最多带 5 张。"));
-    } else box.append(el("p", "pr-title", node ? `过了${TYPE_NAME[node.type]} · 拿一张` : "拿一张"));
+    if (r.offer.start) box.append(el("p", "pr-title", "出发 · 先挑一张带上"));
+    else box.append(el("p", "pr-title", node ? `过了${TYPE_NAME[node.type]} · 拿一张` : "拿一张"));
     if (dropFor) return renderDrop(box, r, (drop) => pickCard(dropFor.id, drop));
-    if (r.offer.wager) box.append(el("p", "pr-note", "赌注赢了：多一张可挑，里面有一张少见的。"));
+    const stage = el("div", "jr-stage jr-pick");
+    if (r.offer.wager) stage.append(el("p", "jr-pick-won", "赌注赢了：多一张可挑，里面有一张少见的。"));
     const row = el("div", "jr-cards");
+    row.dataset.n = String(n);
     for (const id of r.offer.cards) row.append(cardBox(id, { on: () => pickCard(id), up: isV2(r) }));
-    box.append(row);
+    stage.append(row);
     // 哪一张拿了会成路：底下一行朱字
     for (const id of r.offer.cards) {
       const line = comboLine(r, id);
-      if (line) box.append(line);
+      if (line) stage.append(line);
     }
-    box.append(btn("都不要", "chip", () => pickCard(null)));
-    box.append(
-      el(
-        "p",
-        "note",
-        r.offer.start
-          ? `${these}这一趟已经定了。名字旁边写「初」的卡，茶歇时能磨成「精」。${waysOf(env.game).length ? `右上的印是路数，同一路凑齐 ${WAY_NEED} 张成路。` : ""}←→ 挑 · 回车 拿 · Esc 都不要`
-          : `${these}这一趟已经定了，重来也是${these}；最多带 5 张，现在 ${r.cards.length} 张。${waysOf(env.game).length && isV2(r) ? `同一路凑齐 ${WAY_NEED} 张成路。` : ""}←→ 挑 · 回车 拿 · Esc 都不要`,
-      ),
-    );
+    const foot = el("div", "jr-pick-foot");
+    foot.append(btn("都不要", "chip", () => pickCard(null)), el("span", "jr-keys", `带着 ${r.cards.length} / 5 张 · ←→ 挑 · 回车 拿 · Esc 都不要`));
+    stage.append(foot);
+    const ways = waysOf(env.game).length > 0 && isV2(r);
+    const rules = r.offer.start
+      ? `这一趟从这张卡起头，往后每过一关再拿一张，最多带 5 张。${these}这一趟已经定了。名字旁边写「初」的卡，茶歇时能磨成「精」。${ways ? `右上的印是路数，同一路凑齐 ${WAY_NEED} 张成路。` : ""}`
+      : `${these}这一趟已经定了，重来也是${these}；最多带 5 张。${ways ? `同一路凑齐 ${WAY_NEED} 张成路。` : ""}`;
+    const fold = el("details", "jr-fold");
+    // 头一趟的头一次拿卡打开着；点过以后照点的来
+    fold.open = pickRulesOpen ?? ((data()?.stats?.walked ?? 0) === 0 && (r.offer.start || r.passed.length <= 1));
+    fold.addEventListener("toggle", () => {
+      pickRulesOpen = fold.open;
+    });
+    fold.append(el("summary", "", "挑卡的规矩"), el("p", "pr-note jr-rule", rules));
+    stage.append(fold);
+    box.append(stage);
   }
 
   /**
    * 赌注（底子）：点了一格、这一格有诅咒可背，进关前问一页。默认停在「不赌，直接进」；Esc 回地图。
-   * 背着它过了这一关三选一变四选一、必有少见的；输了照常吃一份干粮；只管这一关。
+   * 中间那张诅咒，左右两枚签：过了三选一变四选一、必有少见的；输了照常吃一份干粮；底下一行小字：只管这一关。
    */
   function renderBet(box, r, id) {
     const node = nodeById(r.map, id);
     const curse = wagerFor(r, id);
     box.append(el("p", "pr-title", `${env.levelName(node)} · 下不下赌注`));
-    box.append(el("p", "pr-note", "进这一关之前，可以和她赌一把：多背这一张诅咒。"));
+    const stage = el("div", "jr-stage jr-bet-stage");
+    stage.append(el("p", "jr-bet-ask", "多背这一张诅咒，和她赌一把？"));
     const row = el("div", "jr-wager");
-    row.append(cardBox(curse));
-    const ul = el("ul");
-    ul.append(el("li", "", "只管这一关，过了就放下。"));
-    const win = el("li", "", "过了：三选一变");
-    win.append(el("b", "", "四选一"), "，里面", el("b", "", "必有一张少见的"), "。");
-    const lose = el("li", "", "输了：照常吃一份干粮（现在 ");
-    lose.append(foodEl(r.rations ?? 0), ` ${r.rations ?? 0} 份）。`);
-    ul.append(win, lose);
-    row.append(ul);
-    box.append(row);
-    const acts = el("div", "jr-row");
+    const slip = (cls, head, icon, big, small) => {
+      const s = el("div", `jr-slip ${cls}`);
+      const i = el("span", "jr-slip-icon");
+      i.append(icon);
+      s.append(el("span", "jr-slip-head", head), i, el("b", "", big), el("small", "", small));
+      return s;
+    };
+    const four = el("span", "jr-mini-cards four");
+    four.setAttribute("aria-hidden", "true");
+    four.append(el("i"), el("i"), el("i"), el("i"));
+    const rations = r.rations ?? 0;
+    row.append(
+      slip("win", "过了", four, "四选一", "必有一张少见的"),
+      cardBox(curse),
+      slip("lose", "输了", foodEl(rations), "照常吃一份干粮", `现在 ${rations} 份`),
+    );
+    stage.append(row);
+    stage.append(el("p", "jr-bet-only", "只管这一关，过了就放下"));
+    const acts = el("div", "jr-row jr-bet-acts");
     acts.append(btn("不赌，直接进", "chip ink", () => chooseNode(id, false)), btn("下赌注", "chip jr-bet", () => chooseNode(id, true)), btn("回地图", "chip", leaveBet));
-    box.append(acts);
-    box.append(el("p", "note", "哪一张诅咒这一趟已经定了。←→ 挑 · 回车 定 · Esc 回地图"));
+    stage.append(acts);
+    stage.append(el("p", "jr-keys", "哪一张诅咒这一趟已经定了 · ←→ 挑 · 回车 定 · Esc 回地图"));
+    box.append(stage);
   }
 
   function renderDrop(box, r, done) {
@@ -565,44 +920,69 @@ export function createJourneyUi(env) {
     );
   }
 
-  /** 茶歇（底子）：三样里挑一样，一样一栏——补一份干粮、磨一张卡（初 → 精）、去一张卡；也可以什么都不要。 */
+  /**
+   * 茶歇（底子）：纸上几滴墨，墨里是茶室（teaArt）；前面一张小茶桌摆四样，一样一枚签——补干粮、讨悔棋、磨一张卡、去一张卡。
+   * 磨、去要挑卡：点了签才把卡摆出来（teaSub），「回茶桌」收起。也可以什么都不要。
+   */
   function renderTea2(box, r) {
-    box.append(el("p", "pr-title", "茶歇"));
-    box.append(el("p", "pr-note", "不下棋。挑一样："));
+    box.classList.add("jr-teahouse");
+    box.append(teaArt(teaRoomFor(r.seed, r.at)));
+    const head = el("div", "jr-tea-head");
+    head.append(el("p", "pr-title", "茶歇"), el("p", "jr-tea-sub", "不下棋，坐下歇歇脚。挑一样带走。"));
+    box.append(head);
+    const n = r.rations ?? 0;
+    const can = honable(r);
+    if (teaSub === "hone" && can.length) return renderTeaCards(box, r, "hone", can);
+    if (teaSub === "drop" && r.cards.length) return renderTeaCards(box, r, "drop", r.cards);
+    teaSub = null;
     const grid = el("div", "jr-tea");
-    const col = (title, note) => {
+    /** 一枚签：左边一个大字，右边名字和一行小字；off 时只给看（写为什么不行）。 */
+    const slip = (glyph, title, line, on, off) => {
       const s = el("section");
       s.setAttribute("aria-label", title);
-      const p = el("p", "", note);
-      s.append(el("h4", "", title), p);
+      const g = el("span", "jr-tea-glyph", glyph);
+      g.setAttribute("aria-hidden", "true");
+      const body = el("div", "jr-tea-body");
+      body.append(el("h4", "", title), line);
+      if (off) {
+        s.classList.add("off");
+        body.append(el("p", "jr-tea-off", off));
+        s.append(g, body);
+      } else {
+        const b = btn("", "jr-tea-slip", on);
+        b.setAttribute("aria-label", `${title}：${line.textContent.trim()}`);
+        b.append(g, body);
+        s.append(b);
+      }
       grid.append(s);
-      return { s, p };
     };
-    const n = r.rations ?? 0;
-    const food = col("补一份干粮", "现在 ");
-    food.p.append(foodEl(n), ` ${n} 份，最多 ${RATIONS} 份。`);
-    if (n < RATIONS) food.s.append(btn("补一份", "chip ink", () => send({ type: "journey-tea", ration: true })));
-    else food.s.append(el("p", "", "干粮是满的，不用补。"));
-    // 讨一次悔棋：和补干粮叠在第一栏。这一趟多一次悔棋，哪一关用都行，用掉就没了；最多攒 1 次
-    const stack = el("div", "jr-tea-stack");
-    grid.append(stack);
-    stack.append(food.s);
-    const undo = col("讨一次悔棋", "这一趟多一次悔棋，哪一关用都行，用掉就没了。最多攒 1 次。");
-    stack.append(undo.s);
-    if ((r.undos ?? 0) > 0) undo.s.append(el("p", "", "已经讨过一次，还没用。"));
-    else undo.s.append(btn("讨一次", "chip", () => send({ type: "journey-tea", undo: true })));
-    const hone = col("磨一张卡", "初 → 精，这一趟里一直算。有的卡还能再磨一次到「化」。");
-    const can = honable(r);
-    for (const id of can) hone.s.append(cardBox(id, { on: () => send({ type: "journey-tea", hone: id }), up: true, grade: gradeIn(r, id) }));
+    const food = el("p", "");
+    food.append(foodEl(n), ` 现在 ${n} 份，最多 ${RATIONS} 份`);
+    slip("粮", "补一份干粮", food, () => send({ type: "journey-tea", ration: true }), n >= RATIONS ? "干粮是满的，不用补。" : null);
+    slip("悔", "讨一次悔棋", el("p", "", "这一趟多一次悔棋，哪一关用都行"), () => send({ type: "journey-tea", undo: true }), (r.undos ?? 0) > 0 ? "已经讨过一次，还没用。" : null);
     const cant = r.cards.filter((id) => !can.includes(id) && !isFine(r, id));
-    if (!can.length) hone.s.append(el("p", "", r.cards.some((id) => isFine(r, id)) && !cant.length ? "手上的都磨过了。" : "手上没有能磨的卡。"));
-    else if (cant.length) hone.s.append(el("p", "", `${cant.map((id) => `「${cardById(id)?.name}」`).join("")}磨不了。`));
-    const drop = col("去一张卡", "腾个位置，或者甩掉诅咒。");
-    if (r.cards.length) {
-      const row = el("div", "jr-cards small");
-      for (const id of r.cards) row.append(cardBox(id, { on: () => send({ type: "journey-tea", drop: id }), grade: gradeIn(r, id) }));
-      drop.s.append(row);
-    } else drop.s.append(el("p", "", "手上没有卡。"));
+    slip(
+      "磨",
+      "磨一张卡",
+      el("p", "", can.length ? `能磨 ${can.length} 张 · 初 → 精` : "初 → 精，这一趟里一直算"),
+      () => {
+        teaSub = "hone";
+        sel = 0;
+        ctx.render();
+      },
+      can.length ? null : r.cards.some((id) => isFine(r, id)) && !cant.length ? "手上的都磨过了。" : "手上没有能磨的卡。",
+    );
+    slip(
+      "去",
+      "去一张卡",
+      el("p", "", r.cards.length ? `手上 ${r.cards.length} 张 · 腾位置、甩诅咒` : "腾个位置，或者甩掉诅咒"),
+      () => {
+        teaSub = "drop";
+        sel = 0;
+        ctx.render();
+      },
+      r.cards.length ? null : "手上没有卡。",
+    );
     box.append(grid);
     const acts = el("div", "jr-row");
     if (r.lastBoard)
@@ -614,7 +994,57 @@ export function createJourneyUi(env) {
       );
     acts.append(btn("什么都不要", "chip", () => send({ type: "journey-tea", pass: true })));
     box.append(acts);
-    box.append(el("p", "note", "←→ 挑 · 回车 定。磨过的卡名字旁边那枚签从「初」变成朱底的「精」。"));
+    box.append(el("p", "note jr-tea-keys", "←→ 挑 · 回车 定"));
+  }
+
+  /** 茶歇里点开「磨一张卡」「去一张卡」：把能挑的卡摆出来，挑一张；「回茶桌」收起。 */
+  function renderTeaCards(box, r, kind, ids) {
+    const hone = kind === "hone";
+    const panel = el("section", "jr-tea-pick");
+    panel.setAttribute("aria-label", hone ? "磨一张卡" : "去一张卡");
+    panel.append(el("h4", "", hone ? "磨一张卡" : "去一张卡"), el("p", "", hone ? "初 → 精，这一趟里一直算。有的卡还能再磨一次到「化」。" : "腾个位置，或者甩掉诅咒。"));
+    const row = el("div", `jr-cards${hone ? "" : " small"}`);
+    for (const id of ids)
+      row.append(cardBox(id, hone ? { on: () => send({ type: "journey-tea", hone: id }), up: true, grade: gradeIn(r, id) } : { on: () => send({ type: "journey-tea", drop: id }), grade: gradeIn(r, id) }));
+    panel.append(row);
+    if (hone) {
+      const cant = r.cards.filter((id) => !ids.includes(id) && !isFine(r, id));
+      if (cant.length) panel.append(el("p", "", `${cant.map((id) => `「${cardById(id)?.name}」`).join("")}磨不了。`));
+    }
+    box.append(panel);
+    const acts = el("div", "jr-row");
+    acts.append(
+      btn("回茶桌", "chip", () => {
+        teaSub = null;
+        sel = 0;
+        ctx.render();
+      }),
+    );
+    box.append(acts);
+    box.append(el("p", "note jr-tea-keys", hone ? "←→ 挑 · 回车 定。磨过的卡名字旁边那枚签从「初」变成朱底的「精」。" : "←→ 挑 · 回车 定"));
+  }
+
+  /**
+   * 茶歇的底：纸上溅开几滴墨，墨里透出茶室（TEA_ROOMS 里挑一张）。墨的边是噪声扰过的圆再糊一点，像墨在纸上洇开；
+   * 外圈一道更淡的墨晕。图用正片叠底贴在纸上，纸纹照样透出来；图没加载出来时墨里是一层淡墨。
+   */
+  function teaArt(room) {
+    const art = el("div", "jr-tea-art");
+    art.setAttribute("aria-hidden", "true");
+    art.dataset.room = room.src;
+    const r0 = run();
+    art.innerHTML = teaArtSvg(room, env.narrow(), teaHash(r0?.seed, `${r0?.at ?? ""}~ink`));
+    // 进场动画只放一次：这一页（这一处茶歇）头一次画时起算；放的中途重画（挑签、插件推来新的一份）接着放，不从头来
+    const r = run();
+    const key = `${r?.seed}|${r?.at}`;
+    const now = performance.now();
+    if (teaShown.key !== key) teaShown = { key, at: now };
+    const passed = now - teaShown.at;
+    if (passed < TEA_INTRO_MS) {
+      art.classList.add("intro");
+      art.style.setProperty("--el", `${Math.round(passed)}ms`);
+    }
+    return art;
   }
 
   function renderTea(box, r) {
@@ -658,18 +1088,32 @@ export function createJourneyUi(env) {
   function renderFailed(box, r) {
     box.append(el("p", "pr-title", "这一关没过"));
     if (isV2(r)) {
-      // 干粮在输的那一下已经吃了（底子）
+      // 干粮在输的那一下已经吃了：大大地画出来，刚吃掉的那一份淡下去（只在头一次画这一页时）
       const n = r.rations ?? 0;
-      const p = el("p", "pr-note", `${r.level ? env.levelName(nodeById(r.map, r.level.node)) : ""}没过，吃了一份干粮，还剩 `);
-      p.append(foodEl(n), ` ${n} 份。这一关从头来，${r.level?.spec.type === "puzzle" ? "题不换" : "她还是那样下"}${r.level?.wager ? `，赌注「${cardById(r.level.wager)?.name}」还背着` : ""}。${n === 1 ? "再输一关，这一趟就到头了。" : ""}`);
-      box.append(p);
-      box.append(
-        btn("重来这一关", "chip ink", () => {
+      const lose = el("div", "jr-lose");
+      const food = foodEl(n);
+      food.classList.add("big");
+      const eaten = food.children[n];
+      const key = `${r.seed}|${r.at}|${r.level?.attempt ?? 0}`;
+      if (eaten && failShown !== key) eaten.classList.add("eaten");
+      failShown = key;
+      lose.append(food, el("p", "jr-lose-line", `吃了一份干粮 · 还剩 ${n} 份`));
+      box.append(lose);
+      const chips = el("div", "jr-lose-chips");
+      if (r.level) chips.append(el("span", "jr-tag", env.levelName(nodeById(r.map, r.level.node))));
+      chips.append(el("span", "jr-tag", r.level?.spec.type === "puzzle" ? "从头来 · 题不换" : "从头来 · 她还是那样下"));
+      if (r.level?.wager) chips.append(el("span", "jr-tag hot", `赌注「${cardById(r.level.wager)?.name}」还背着`));
+      box.append(chips);
+      if (n === 1) box.append(el("p", "jr-lose-warn", "再输一关，这一趟就到头了。"));
+      const acts = el("div", "jr-row jr-lose-acts");
+      acts.append(
+        btn("重来这一关", `chip ink${n === 1 ? " last" : ""}`, () => {
           env.dropLevel();
           send({ type: "journey-retry" });
         }),
+        btn("到此为止", "chip", () => send({ type: "journey-quit" })),
       );
-      box.append(btn("到此为止", "chip", () => send({ type: "journey-quit" })));
+      box.append(acts);
       return;
     }
     box.append(el("p", "pr-note", `${r.level ? env.levelName(nodeById(r.map, r.level.node)) : ""}没过。还有 ${r.retries} 次「再来一次」：这一关从头来，${r.level?.spec.type === "puzzle" ? "题不换" : "她还是那样下"}。`));
@@ -707,15 +1151,41 @@ export function createJourneyUi(env) {
   }
 
   /** 这一关（或者这一趟）起作用的卡；新的一趟上面先写一行干粮。 */
-  function renderHand(box, r) {
+  /**
+   * 带着的卡。folded（一关里）：干粮已经写在笺头下面那一行，这里不写；卡收成一行「这一关的卡　落石 初、投石 初……」，
+   * 点「展开」才是按路数排的整张单子（展开没有记在 handOpen，整页重画以后照样开着）；一张卡都没有就不写这一块。
+   */
+  function renderHand(box, r, { folded = false } = {}) {
     const cards = activeCards(r);
-    if (isV2(r) && r.phase !== "end") {
+    if (isV2(r) && r.phase !== "end" && !folded) {
       const p = el("p", "jr-foodline", "干粮 ");
       p.append(foodEl(r.rations ?? 0), ` ${r.rations ?? 0} 份`);
       p.title = "输一关吃一份、这一关从头再来；吃完了这一趟到头。茶歇能补一份。";
       box.append(p);
     }
-    box.append(el("div", "lbl", r.phase === "level" ? "这一关的卡" : "带着的卡"));
+    if (folded) {
+      if (!cards.length) return;
+      const line = el("div", `jr-cardsline${handOpen ? " open" : ""}`);
+      const names = cards.map((id) => {
+        const c = cardById(id);
+        if (!c) return "";
+        const gr = r.cards.includes(id) && c.fine ? gradeIn(r, id) : 0;
+        return `${c.name}${c.fine && r.cards.includes(id) && isV2(r) ? ` ${GRADES[gr]}` : ""}`;
+      });
+      const sum = el("span", "jr-cardsline-text");
+      sum.append(el("span", "lbl", "这一关的卡"), names.filter(Boolean).join("、"));
+      const tog = el("button", "jr-cardsline-btn", handOpen ? "收起" : "展开");
+      tog.type = "button";
+      tog.setAttribute("aria-expanded", String(handOpen));
+      tog.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handOpen = !handOpen;
+        ctx.render();
+      });
+      line.append(sum, tog);
+      box.append(line);
+      if (!handOpen) return;
+    } else box.append(el("div", "lbl", r.phase === "level" ? "这一关的卡" : "带着的卡"));
     if (!cards.length) box.append(el("p", "note", "没有。"));
     else {
       // 路数（新的一趟、这种棋分了路数）：手上的卡按路数排，每一路写凑到几张、成了路写那条规则；不归路数的、关主带的、赌注排在最后
@@ -732,21 +1202,39 @@ export function createJourneyUi(env) {
           box.append(h);
           if (made) box.append(el("p", "jr-made", `${g.way.made.name}：${g.way.made.text}`));
         } else if (ways.length) box.append(el("div", "jr-wayhead", "不归路数的"));
-        const ul = el("ul", "jr-hand");
+        // 一张卡一枚小签（名字 + 初 / 精），点一下底下露出这一张的说明，再点收起；诅咒是朱色虚框
+        const ul = el("ul", "jr-hand-chips");
+        const more = el("p", "jr-hand-more");
+        more.hidden = true;
         for (const id of g.ids) {
           const c = cardById(id);
           if (!c) continue;
           const li = el("li", c.kind === "curse" ? "curse" : "");
-          // 长说明接在后面（这一条默认收成一行 +「展开」，fold.js），展开才看得到。能磨的卡名字后面写「初 / 精」，精的那一句写在前面
-          const g = r.cards.includes(id) && c.fine ? gradeIn(r, id) : 0;
-          const grade = c.fine && r.cards.includes(id) && isV2(r) ? ` ${GRADES[g]}` : "";
-          li.append(el("b", "", `${c.name}${grade}`), el("span", "", ` ${c.kind === "curse" ? "诅咒 · " : ""}${g ? `${gradeText(id, g)} ` : ""}${c.text}${c.how ? ` ${c.how}` : ""}`));
-          if (!r.cards.includes(id)) li.append(el("small", "", id === r.level?.wager ? "（这一关的赌注）" : id === "undo" && (r.undos ?? 0) > 0 ? "（茶歇讨的，用一次就没了）" : "（关主带的）"));
+          const gr = r.cards.includes(id) && c.fine ? gradeIn(r, id) : 0;
+          const grade = c.fine && r.cards.includes(id) && isV2(r) ? ` ${GRADES[gr]}` : "";
+          const say = `${c.kind === "curse" ? "诅咒 · " : ""}${gr ? `${gradeText(id, gr)} ` : ""}${c.text}${c.how ? ` ${c.how}` : ""}`;
+          const tag = el("button", "jr-hand-tag");
+          tag.type = "button";
+          tag.append(el("b", "", `${c.name}${grade}`));
+          let note = "";
+          if (!r.cards.includes(id)) note = id === r.level?.wager ? "这一关的赌注" : id === "undo" && (r.undos ?? 0) > 0 ? "茶歇讨的，用一次就没了" : "关主带的";
           // 蓄势：攒着几颗
-          else if (id === "charge" && isV2(r)) li.append(el("small", "", `（攒着 ${r.level?.charge ?? r.charge ?? 0} 颗，最多 ${CHARGE_MAX} 颗）`));
+          else if (id === "charge" && isV2(r)) note = `攒着 ${r.level?.charge ?? r.charge ?? 0} 颗，最多 ${CHARGE_MAX} 颗`;
+          if (note) tag.append(el("small", "", `（${note}）`));
+          tag.title = say;
+          tag.setAttribute("aria-label", `${c.name}${grade}${note ? `，${note}` : ""}：${say}`);
+          tag.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const same = !more.hidden && more.dataset.id === id;
+            for (const x of ul.querySelectorAll(".jr-hand-tag")) x.classList.toggle("on", !same && x === tag);
+            more.hidden = same;
+            more.dataset.id = id;
+            more.textContent = `${c.name}：${say}`;
+          });
+          li.append(tag);
           ul.append(li);
         }
-        box.append(ul);
+        box.append(ul, more);
       }
     }
   }

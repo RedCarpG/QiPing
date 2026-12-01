@@ -493,8 +493,12 @@ export function valueOf(p, g = gameOf(p)) {
   throw new Error(`${p.id}：不认得的 rule ${p.rule}`);
 }
 
-/** 「黑胜 ¾ 子（1.5 目）」：result 题的选项字。 */
-export const resultText = (margin) => (margin === 0 ? "和棋" : `${margin > 0 ? "黑" : "白"}胜 ${marginText(margin)}`);
+/** 「黑胜 1.5 目（¾ 子）」：result 题的选项字。启蒙先教目（一个点一目），子放在括号里（两目算一子，对局结果写的是子）。 */
+export const resultText = (margin) => {
+  if (margin === 0) return "和棋";
+  const zi = marginText(margin).split(" 子")[0];
+  return `${margin > 0 ? "黑" : "白"}胜 ${num(Math.abs(margin))} 目（${zi} 子）`;
+};
 
 // ── 提示 ─────────────────────────────
 
@@ -502,7 +506,16 @@ export const resultText = (margin) => (margin === 0 ? "和棋" : `${margin > 0 ?
 export function hintOf(p, level) {
   const h = p.hints ?? [];
   if (level <= 1) return { text: h[0] ?? "再想想。" };
-  if (level === 2) return { mark: cells(h[1]?.mark ?? []), area: cells(h[1]?.area ?? []) };
+  if (level === 2) {
+    // 数气的题：框出这一块，再圈出它上下左右挨着的每一点（空的、被占的、都圈），你自己挑哪些空着——只圈一口气看不出要找什么
+    if (p.kind === "points" && p.rule === "libs" && p.of) {
+      const stones = groupOf(gameOf(p), cell(p.of)).stones;
+      const near = new Set();
+      for (const s of stones) for (const q of around(s)) if (!stones.includes(q)) near.add(q);
+      return { mark: sorted([...near]), area: stones, text: "看这一块上下左右挨着的这几点：空着的才是气，被对方占了的不算。" };
+    }
+    return { mark: cells(h[1]?.mark ?? []), area: cells(h[1]?.area ?? []) };
+  }
   return demoOf(p);
 }
 
@@ -510,12 +523,14 @@ export function hintOf(p, level) {
 export function demoOf(p) {
   const d = p.hints?.[2]?.demo;
   if (d) return { demo: cells(d) };
+  // 数子的题（谁赢、一方多少、赢多少）：她一行行数给你看（countFrames），数完指着那个答案
+  if (p.kind === "choice" && (p.rule === "winner" || p.rule === "area" || p.rule === "result")) return { choose: answerOf(p), count: true };
   if (p.kind === "choice") return { choose: answerOf(p) };
   if (p.kind === "points") return { points: answerOf(p) };
   return {};
 }
 
-/** 照演示摆出每一帧的局面（页面画、检查用）：回 [{ cells, numbers: [{ s, n }] }]。 */
+/** 照演示摆出每一帧的局面（页面画、检查用）：回 [{ cells, numbers: [{ s, n }], links?: [{ from, to }] }]（links：数气的题每口气连到哪颗子）。 */
 export function demoFrames(p) {
   const d = demoOf(p);
   const g = gameOf(p);
@@ -530,9 +545,106 @@ export function demoFrames(p) {
       frames.push({ cells: Int8Array.from(g.cells), numbers: nums.map((x) => ({ ...x })) });
     });
   } else if (d.points) {
-    d.points.forEach((s, k) => frames.push({ cells: frames[0].cells, numbers: d.points.slice(0, k + 1).map((x, j) => ({ s: x, n: j + 1 })) }));
+    // 数气的题：每一口气连一笔到挨着它的那颗子（看得出是谁的气）
+    const stones = p.rule === "libs" && p.of ? groupOf(g, cell(p.of)).stones : [];
+    const linkOf = (s) => {
+      const from = around(s).find((q) => stones.includes(q));
+      return from === undefined ? null : { from, to: s };
+    };
+    d.points.forEach((s, k) => {
+      const shown = d.points.slice(0, k + 1);
+      frames.push({
+        cells: frames[0].cells,
+        numbers: shown.map((x, j) => ({ s: x, n: j + 1 })),
+        links: shown.map(linkOf).filter((x) => x !== null),
+      });
+    });
   }
   return frames;
+}
+
+/** 小数照写，整数不带「.0」。 */
+const num = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
+
+/**
+ * 数子的演示（第七课 · 数，docs/primer.md §9.5）：先拿掉死子；黑一行一行数（子和它围住的空点，标 1、2、3……，空点铺上黑的小方块），
+ * 再数白；白加贴目；最后比一比、说赢几目、几子。回 [{ cells, owner, numbers, say, hold }]：
+ * owner 已经数到的地（1 黑、2 白，棋盘画小方块）；numbers 标的数；say 这一帧她说的（没有就不换）；hold 这一帧停多久（毫秒）。
+ * 单官（两边都不是的空点）不数。
+ */
+export function countFrames(p) {
+  const g = gameOf(p);
+  const dead = cells(p.dead);
+  const s = g.score(dead);
+  const own = s.owner;
+  const base = Int8Array.from(g.cells);
+  for (const c of dead) base[c] = EMPTY;
+  const frames = [{ cells: Int8Array.from(g.cells), owner: null, numbers: [], say: "我数一遍：先黑，后白。", hold: 1400 }];
+  if (dead.length) frames.push({ cells: base, owner: null, numbers: [], say: `先拿掉死子 ${dead.map(cellName).join("、")}：那一点算对方的。`, hold: 1800 });
+  // 地的小方块：一方数完才铺上（数着的时候数字写在点上，方块会盖住数字）
+  const shown = new Int8Array(N * N);
+  const counted = { [BLACK]: 0, [WHITE]: 0 };
+  for (const color of [BLACK, WHITE]) {
+    let k = 0;
+    const nums = [];
+    const before = Int8Array.from(shown);
+    for (let y = 0; y < N; y++) {
+      let any = false;
+      for (let x = 0; x < N; x++) {
+        const i = y * N + x;
+        if (own[i] !== color) continue;
+        any = true;
+        nums.push({ s: i, n: ++k });
+        if (!base[i]) shown[i] = color;
+      }
+      if (any) frames.push({ cells: base, owner: before.some(Boolean) ? before : null, numbers: nums.map((x) => ({ ...x })), say: null, hold: 450 });
+    }
+    counted[color] = k;
+    const last = frames[frames.length - 1];
+    last.say = color === BLACK ? `黑：子加它围住的空点，一共 ${k}。一个点算一目。` : `白：一共 ${k}。`;
+    last.hold = 2000;
+  }
+  const komi = s.komi + s.bonus;
+  const nb = counted[BLACK];
+  const nw = counted[WHITE] + komi;
+  const tail = frames[frames.length - 1];
+  frames.push({ ...tail, say: `黑先下，占了便宜，所以白再加 ${num(komi)} 目（叫贴目）：${counted[WHITE]} + ${num(komi)} = ${num(nw)}。`, hold: 2400 });
+  const m = nb - nw;
+  const who = m > 0 ? "黑" : "白";
+  const zi = marginText(m).split(" 子")[0];
+  frames.push({
+    ...tail,
+    // 最后：两边的地都铺上，数字收起来
+    owner: Int8Array.from(shown),
+    numbers: [],
+    say: m === 0 ? `黑 ${num(nb)}，白 ${num(nw)}：一样多，和棋。` : `黑 ${num(nb)}，白 ${num(nw)}：${who}多 ${num(Math.abs(m))}，${who}胜 ${num(Math.abs(m))} 目。按子说，两目算一子：${who}胜 ${zi} 子。`,
+    hold: 0,
+  });
+  return frames;
+}
+
+/** 数子的题（谁赢、一方多少、赢多少）：题上一直标着数（同 countFrames 数完的样子），你看着数比一比、算贴目。 */
+export const isCountChoice = (p) => p.kind === "choice" && (p.rule === "winner" || p.rule === "area" || p.rule === "result");
+
+/**
+ * 数子的题棋盘上标的数：死子算对方的（标对方的数），黑的子和地标 1、2、3……（一行一行往下），白的也从 1 标起；单官不标。
+ * 回 { cells, numbers, tint }：cells 拿掉死子以后的局面；tint 每个点归谁（1 黑、-1 白，棋盘画淡淡一层底色）。
+ */
+export function countLabels(p) {
+  const g = gameOf(p);
+  const dead = cells(p.dead);
+  const own = g.score(dead).owner;
+  const base = Int8Array.from(g.cells);
+  for (const c of dead) base[c] = EMPTY;
+  const numbers = [];
+  for (const color of [BLACK, WHITE]) {
+    let k = 0;
+    for (let i = 0; i < N * N; i++) if (own[i] === color) numbers.push({ s: i, n: ++k });
+  }
+  // 地上淡淡一层底色（黑方墨色、白方米白，同复盘的形势图）：看得出哪片空点是谁的，不盖住数
+  const tint = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) tint[i] = own[i] === BLACK ? 1 : own[i] === WHITE ? -1 : 0;
+  return { cells: base, numbers, tint };
 }
 
 /** 做过的那几下（插件核对用）：{ moves } / { picks } / { choose }。 */

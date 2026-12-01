@@ -22,6 +22,12 @@ export const MOTIFS = Object.freeze({
   xiangqi: { name: "冷雨的战场", ladder: ["clear", "cloudy", "drizzle", "rain", "storm"], mid: 3, boss: 3 },
 });
 
+/**
+ * 大风：叠在那一层的天气上（晴、阴、雨、雪都行），只管氛围——树影摇得大、有风声、她说话时知道。
+ * 和天气分开抽（另一个种子），加了大风不挪动原来每层的天气；开头那几层晴天不刮（clearLayers）。
+ */
+export const GALE_CHANCE = Object.freeze({ gomoku: 0.3, go: 0.25, xiangqi: 0.35 });
+
 /** 险途几档时开头几层一定是晴天：没有险途 2 层、1–2 档 1 层、3 档起不保。 */
 export const clearLayers = (serious = 0) => (serious <= 0 ? 2 : serious <= 2 ? 1 : 0);
 
@@ -39,6 +45,8 @@ export function journeySkies(seed, game, layers = LAYER_PHASE.length, serious = 
   const top = m.ladder.length - 1;
   const sv = Math.max(0, Math.min(5, Math.floor(Number(serious) || 0)));
   const r = rng(salt(seed >>> 0, `weather:${game}`));
+  const rw = rng(salt(seed >>> 0, `gale:${game}`));
+  const galeP = GALE_CHANCE[game] ?? GALE_CHANCE.gomoku;
   const calm = Math.min(clearLayers(sv), layers - 1);
   const out = [];
   let prev = 0;
@@ -59,7 +67,10 @@ export function journeySkies(seed, game, layers = LAYER_PHASE.length, serious = 
       k = Math.max(prev - 1, Math.min(Math.min(top, m.mid + (sv >= 4 ? 1 : 0)), Math.max(0, k)));
     }
     prev = k;
-    out.push({ phase: last ? 1 : LAYER_PHASE[Math.min(l, LAYER_PHASE.length - 2)], kind: m.ladder[k] });
+    const sky = { phase: last ? 1 : LAYER_PHASE[Math.min(l, LAYER_PHASE.length - 2)], kind: m.ladder[k] };
+    // 每层都抽一次（同上，改一层不挪别的层）；刮大风的层带 wind: true，不刮的不带这一项
+    if (rw() < galeP && l >= calm) sky.wind = true;
+    out.push(sky);
   }
   return out;
 }
@@ -78,9 +89,13 @@ export function skyOfRun(run) {
   return list[Math.min(layerOfRun(run), list.length - 1)];
 }
 
-/** 舆图上画哪个记号：sun 日 · cloud 云 · fog 雾 · rain 雨 · storm 雷雨 · snow 雪 · moon 月（夜里晴、阴）· moonfog 月下起雾。 */
+/**
+ * 舆图上画哪个记号：sun 日 · cloud 云 · fog 雾 · rain 雨 · storm 雷雨 · snow 雪 · moon 月（夜里晴、阴）· moonfog 月下起雾；
+ * 晴、阴刮大风时 wind 风（下雨下雪、起雾时照那种天画，大风写在小字里）。
+ */
 export function markOf(sky) {
   const night = sky.phase >= 1;
+  if (sky.wind && (sky.kind === "clear" || sky.kind === "cloudy" || !sky.kind)) return "wind";
   switch (sky.kind) {
     case "drizzle":
     case "rain":
@@ -101,8 +116,8 @@ export function markOf(sky) {
 const KIND_NAME = { clear: "晴", cloudy: "阴", fog: "雾", drizzle: "小雨", rain: "雨", storm: "雷雨", snow: "雪" };
 const timeName = (phase) => (phase <= 0 ? "白天" : phase >= 1 ? "夜里" : "黄昏");
 
-/** 记号旁边的小字、读屏念的：「白天 · 晴」「夜里 · 雷雨」。 */
-export const skyLabel = (sky) => `${timeName(sky.phase)} · ${KIND_NAME[sky.kind] ?? "晴"}`;
+/** 记号旁边的小字、读屏念的：「白天 · 晴」「夜里 · 雷雨」「黄昏 · 雨 · 大风」。 */
+export const skyLabel = (sky) => `${timeName(sky.phase)} · ${KIND_NAME[sky.kind] ?? "晴"}${sky.wind ? " · 大风" : ""}`;
 
 const KIND_SAY = { clear: "天晴着", cloudy: "天阴着", fog: "起了雾", drizzle: "下着小雨", rain: "下着雨", storm: "下着雷雨", snow: "下着雪" };
 const TIME_SAY = [
@@ -116,7 +131,7 @@ const TIME_SAY = [
 /** 给模型的事实里那一句：「这一程下着雨，天快黑了」。是游历里的天，不是窗外实际的。 */
 export function skyFact(sky) {
   const t = TIME_SAY.findLast(([p]) => sky.phase >= p)?.[1] ?? TIME_SAY[0][1];
-  return `这一程${KIND_SAY[sky.kind] ?? KIND_SAY.clear}，${t}`;
+  return `这一程${KIND_SAY[sky.kind] ?? KIND_SAY.clear}${sky.wind ? "，刮着大风" : ""}，${t}`;
 }
 
 const CLOUD_UP = "M6.5 13h11a3.4 3.4 0 0 0 .3-6.8 5 5 0 0 0-9.5-1.3A3.8 3.8 0 0 0 6.5 13Z";
@@ -128,6 +143,7 @@ const MARK_PATH = {
   rain: `<path d="${CLOUD_UP}"/><path d="M8.4 16l-1.3 3.4M12.4 16l-1.3 3.4M16.4 16l-1.3 3.4"/>`,
   storm: `<path d="${CLOUD_UP}"/><path d="M13.2 14.6l-2.7 3.8h3.2l-2.4 4"/>`,
   snow: `<path d="${CLOUD_UP}"/><path d="M8 16.4v3.2M6.4 18h3.2M16 16.4v3.2M14.4 18h3.2M12 18.8v3.2M10.4 20.4h3.2"/>`,
+  wind: '<path d="M3 8.5h10.5a2.6 2.6 0 1 0-2.6-2.6M3 12.5h15.5a2.8 2.8 0 1 1-2.8 2.8M3 16.5h8"/>',
   moon: '<path d="M14.8 3.6a8.4 8.4 0 1 0 5.6 13.6 6.6 6.6 0 0 1-5.6-13.6Z"/>',
   moonfog: '<path d="M14.6 2.6a6.6 6.6 0 1 0 4.4 10.7 5.2 5.2 0 0 1-4.4-10.7Z"/><path d="M3 16.5q3-2 6 0t6 0 6 0M5 20.8q3-2 6 0t6 0"/>',
 };

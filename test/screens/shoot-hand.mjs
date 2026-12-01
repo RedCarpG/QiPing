@@ -3,14 +3,14 @@
 //   三格：能下的点（吸附、呼吸）· 停在有子的点上（光标偏开 0.3 格）· 出了棋盘在桌面上；拼成 hand-<game>.png（deviceScaleFactor 2）。
 //   定下来的是抬高、不淡的样子。
 // 时间用 Playwright 的假时钟，录两次一样。要 Playwright（NODE_PATH）、Python + Pillow。截图不进 git，放仓库外。
-import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, extname, join, normalize, resolve } from "node:path";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { lowerPriority } from "./nice.mjs";
+import { serveWeb } from "./serve.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const here = dirname(fileURLToPath(import.meta.url));
@@ -35,16 +35,7 @@ const FAKE = `
   window.__sent = [];
   window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };
 `;
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json", ".svg": "image/svg+xml" };
-const server = createServer((req, res) => {
-  const url = new URL(req.url, "http://x");
-  if (url.pathname === "/_/window.js") return res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-  const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-  if (!file.startsWith(web) || !existsSync(file)) return res.writeHead(404).end();
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
-});
-await new Promise((r) => server.listen(18743, "127.0.0.1", r));
-const base = `http://127.0.0.1:18743/?theme=${THEME}`;
+const { server, base } = await serveWeb(FAKE, { web });
 
 const C15 = "ABCDEFGHIJKLMNO";
 const at15 = (n) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);

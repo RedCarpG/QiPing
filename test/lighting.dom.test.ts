@@ -7,36 +7,17 @@
 //     都走 2d：#stage 不挂 lit，棋盘照老样子全画在 #board 上。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（install 后 pauseAt）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser, launchSoft } from "./screens/launch.mjs";
-import { pauseClock, readWeb, listenSafe } from "./dom-setup.js";
+import { pauseClock, serveWeb, type Browser, type Page, pw } from "./dom-setup.js";
 
 declare const window: any;
 declare const document: any;
 declare const HTMLCanvasElement: any;
 declare const getComputedStyle: any;
 declare const Image: any;
-type Page = any;
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(o?: unknown): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {},
-    onPause(fn) { window.__pause = fn; }, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 const mv = (t: string) => (t.charCodeAt(0) - 97 + Number(t[1]) * 9) | ((t.charCodeAt(2) - 97 + Number(t[3]) * 9) << 7);
 
@@ -59,16 +40,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.mouse.move(b ? b.x + b.width / 2 : 2, b ? b.y + b.height / 2 : 2);
   };
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层本来就走 gl、产品精度）；拿不到显卡退回 swiftshader + ?litsoft&litq=low（test/screens/launch.mjs）
     const b = await launchBrowser(pw!.chromium, { lit: true });
     browser = b.browser;
@@ -102,6 +74,13 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.waitForFunction(() => !!window.__deliver);
     await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...prefs });
     await page.evaluate(() => document.fonts.ready);
+    // 木纹贴图（web/feel-wood.js）是后台读的，读好了会重画一次：等它读好（或读不到）再开始比
+    for (let i = 0; i < 200; i++) {
+      // 写成字符串：vitest 会改写测试文件里的 import()
+      const st = await page.evaluate('import("./feel-wood.js").then((m) => m.woodStats().state)');
+      if (st !== "loading" && st !== "idle") break;
+      await new Promise((r) => setTimeout(r, 25));
+    }
     await page.clock.runFor(50);
     await page.evaluate(() => {
       window.__rafN = 0;
@@ -112,6 +91,9 @@ describe.skipIf(!pw)("光照层（页面）", () => {
   }
   /** 摆好的局面落定：不让假时钟一帧帧推动画（软件渲染下每帧都要合成整页），直接 finish() 跳到最后。 */
   async function settle(page: Page) {
+    // 盘边那一行按钮换一套的淡入淡出（element.animate）走真时间、不归假时钟：播完会把字重刻进光照层、再合成一次，
+    // 落在后面数次数的中间就多一次。先把有限长的都播完（无限循环的 finish() 会抛错，跳过）
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
     await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
     await page.clock.runFor(100);
     await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
@@ -172,11 +154,13 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     );
 
   it.each(["gomoku", "go", "xiangqi"])("%s：走光照层；同一局面算两次，整张图逐像素一样；静着 0 次 rAF、不再算", { timeout: 120_000 }, async (game) => {
-    const page = await open({ prefs: { game } });
+    // 动效「少」：窗外的树影不摇（动效「正常」时每秒摇 12 回，隔几秒的两张图本来就不一样），这里比的是同一个光算两次
+    const page = await open({ prefs: { game, motion: "less" } });
     await setup(page, game);
     await settle(page);
     expect(await mode(page)).toEqual({ mode: "gl", lit: true });
     expect(await page.evaluate(() => window.__boardGamesLighting.quality())).toBe(gpu ? "fine" : "low");
+    expect((await page.evaluate(() => window.__boardGamesLighting.sway())).timer).toBe(false);
     const a = await snap(page);
     const s0 = await stats(page);
     expect(s0.composes).toBeGreaterThan(0);

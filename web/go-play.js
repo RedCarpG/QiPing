@@ -94,7 +94,7 @@ export function createGo(ctx) {
   /** play 对弈 · guide 指点（G2）；primer：启蒙第八课那一盘。 */
   let mode = "play";
   let primer = false;
-  /** 复盘里「从这里换一手」的那一盘（G4）：指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」。 */
+  /** 复盘里「从这里接着下」的那一盘（G4）：指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」。 */
   let branch = false;
   /** 每个局面的分析（raws[k] 是下了 k 手以后的局面）：轮到你时算（她在想时不算，不抢她的时间）。 */
   let raws = [];
@@ -141,6 +141,9 @@ export function createGo(ctx) {
 
   /** opts.herColor：分先时指定她执哪一方（只给摆局面的 setup 用，真下棋时照轮流）；opts.primer：启蒙第八课那一盘（9 路指点、她让 4 子）。 */
   function start(by = "page", opts = {}) {
+    // 开新局照全局重设：封盘（sealGame）、暂停时全部停下以后只接着下棋盘上那一个，这里会留着 paused，
+    // 不重设的话新开的这一局就一直停着（她不下、表不走），得去菜单停一下再接着下才好
+    paused = !!ctx.paused?.();
     stopThinking();
     stopCounting();
     resetAnalysis();
@@ -763,7 +766,7 @@ export function createGo(ctx) {
 
   function statusText() {
     if (!started) return { text: `围棋 ${ctx.prefs().goSize ?? 9} 路 · 点「开始」`, win: false };
-    if (paused) return { text: "暂停了", win: false };
+    if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (phase === "over") return { text: resultText(), win: result?.result === "you" };
     if (phase === "counting") return { text: "双方都停了一手 · 她在数子……", win: false };
     if (phase === "score") return { text: "点目 · 点棋子改死活", win: false };
@@ -1422,6 +1425,8 @@ export function createGo(ctx) {
     /** 下完收子：现在盘上的子、让它们飞回各自的罐里。 */
     boardCells: () => view.cells(),
     sweep: (cells) => view.sweep(cells),
+    /** 再来一局：新局盘上本来就有的子（让子）从罐里一颗颗摆上来（等收子播完）。 */
+    lay: (cells) => view.lay(cells),
     /** 换到别的棋：棋盘上的动画停下（画布共用）。 */
     halt: () => view.stop(),
     refreshColors: () => view.refreshColors(),

@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="css/table.css" />
     <link rel="stylesheet" href="css/menu.css" />
     <link rel="stylesheet" href="css/paper.css" />
-    <link rel="stylesheet" href="css/bookmark.css" />
+    <link rel="stylesheet" href="css/slips.css" />
     <!-- 风格：色板、氛围、棋盘和子（换风格只换这个文件） -->
     <link rel="stylesheet" href="theme.css" />
     <!-- 围棋的主题（<html data-game="go"> 时盖掉上面那份的棋盘、子的颜色） -->
@@ -26,35 +26,33 @@
   </head>
   <body>
     <!-- 菜单每一行的图标：自己画的墨线小器物（不引图标库），和主题同源——
-         笔画用 currentColor（跟着菜单的字色，选中那一行朱墨底上变浅），朱色那一点用 --vermilion。每个 24 × 24。 -->
+         笔画用 currentColor（跟着菜单的字色，选中那一行朱墨底上变浅）；只有续弈的三角、新局的「加」用 --vermilion。每个 24 × 24。 -->
     <svg class="mi-defs" aria-hidden="true" width="0" height="0" style="position: absolute">
-      <!-- 续弈：棋盘一角，落着一颗子 -->
-      <symbol id="mi-back" viewBox="0 0 24 24"><path d="M2.5 8h19M2.5 16.5h19M7.5 3v18.5M16 3v18.5" opacity=".5" /><circle cx="16" cy="8" r="3.7" fill="currentColor" stroke="none" /></symbol>
-      <!-- 新局：一只棋罐（盖子掀开一点） -->
-      <symbol id="mi-new" viewBox="0 0 24 24"><path d="M5.2 11.4c.3 5.6 2.9 9.1 6.8 9.1s6.5-3.5 6.8-9.1" /><path d="M4.6 11.3c1.6 1 4.4 1.6 7.4 1.6s5.8-.6 7.4-1.6" /><path d="M6.4 8.8c1-2.9 3.2-4.2 5.8-4.2s4.6 1.2 5.5 3.6" /><path d="M5.6 8.9c2.1.6 7.6.6 12.7-.6" /><circle cx="12.2" cy="3.4" r="1.2" fill="currentColor" stroke="none" /></symbol>
-      <!-- 复盘：一轴展开的手卷（竖写两行） -->
-      <symbol id="mi-review" viewBox="0 0 24 24"><path d="M3 5.2h18M3 18.8h18" stroke-width="2.3" /><path d="M5.6 5.2v13.6M18.4 5.2v13.6" /><path d="M14.2 8.4v6.8M10 8.4v4.4" /><circle cx="9.9" cy="15.4" r="1" fill="var(--vermilion)" stroke="none" /></symbol>
-      <!-- 启蒙：一支毛笔 -->
-      <symbol id="mi-primer" viewBox="0 0 24 24"><path d="M20.5 3.5 11.2 12.8" /><path d="m10.2 11.4 2.4 2.4" stroke-width="2.2" /><path d="M10.6 13.3c-2.2-.2-4.1 1.3-4.8 3.8-.5 1.8-1.5 2.7-2.4 3.2 2.9.4 6.6-.5 7.9-3.4.6-1.3.4-2.6-.7-3.6z" fill="currentColor" stroke="none" /></symbol>
+      <!-- 续弈：播放三角（朱） -->
+      <symbol id="mi-back" viewBox="0 0 24 24"><path d="M7.6 4.9v14.2c0 .7.8 1.1 1.4.7l10.4-7.1a.85.85 0 0 0 0-1.4L9 4.2c-.6-.4-1.4 0-1.4.7z" fill="var(--vermilion)" stroke="var(--vermilion)" /></symbol>
+      <!-- 新局：方框里一个朱色的「加」 -->
+      <symbol id="mi-new" viewBox="0 0 24 24"><rect x="3.6" y="3.6" width="16.8" height="16.8" rx="1.6" /><path d="M12 8v8M8 12h8" stroke="var(--vermilion)" stroke-width="2" /></symbol>
+      <!-- 复盘：往回绕的箭头，中间一颗子 -->
+      <symbol id="mi-review" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.35-5.65" /><path d="M6.35 2.9v3.45H9.8" /><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" /></symbol>
+      <!-- 启蒙（残局、游历同这一格）：一本摊开的书 -->
+      <symbol id="mi-primer" viewBox="0 0 24 24"><path d="M12 6.6C9.8 5 6.8 4.6 3 5v13.6c3.8-.4 6.8 0 9 1.6 2.2-1.6 5.2-2 9-1.6V5c-3.8-.4-6.8 0-9 1.6zM12 6.6v13.6" /></symbol>
       <!-- 棋录：一册线装书 -->
-      <symbol id="mi-old" viewBox="0 0 24 24"><rect x="5" y="3" width="14.5" height="18" rx=".8" /><path d="M8.6 3v18" /><path d="M5 7.2h3.6M5 12h3.6M5 16.8h3.6" /><rect x="12.4" y="5.8" width="3.6" height="8.4" fill="currentColor" stroke="none" opacity=".35" /></symbol>
-      <!-- 棋缘：一黑一白两颗子，底下一根红线 -->
-      <symbol id="mi-bond" viewBox="0 0 24 24"><circle cx="8.2" cy="11.6" r="4.4" fill="currentColor" stroke="none" /><circle cx="16.2" cy="10" r="4.4" /><path d="M3.2 19.4c3.4 1.8 9.6 2.2 17.4-1.6" stroke="var(--vermilion)" /></symbol>
-      <!-- 对手：一枚象棋子（外圈、内圈，一点朱） -->
-      <symbol id="mi-ai" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" /><circle cx="12" cy="12" r="5.6" opacity=".5" /><circle cx="12" cy="12" r="1.7" fill="var(--vermilion)" stroke="none" /></symbol>
-      <!-- 设置：一方砚台 -->
-      <symbol id="mi-settings" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3.2" /><path d="M7.2 8.2c3-1.4 6.6-1.4 9.6 0" /><ellipse cx="12" cy="14.6" rx="4.6" ry="3" fill="currentColor" stroke="none" opacity=".8" /></symbol>
-      <!-- 调试：一方印章，印面朱色 -->
-      <symbol id="mi-debug" viewBox="0 0 24 24"><circle cx="12" cy="4.6" r="2.2" /><path d="M9.4 6.8 8.4 14M14.6 6.8l1 7.2" /><rect x="5.2" y="14.2" width="13.6" height="5.8" rx="1" fill="var(--vermilion)" stroke="none" /></symbol>
-      <!-- 暂停（给 Esc 菜单「暂停 / 接着下」那一行）：一炷香，香头一点朱、一缕烟 -->
-      <symbol id="mi-pause" viewBox="0 0 24 24"><path d="M12 21V11.4" /><path d="M7.6 21h8.8" stroke-width="2.2" /><path d="M12.2 8.6c-2-1.4-.6-3.2.9-4s.8-2.4-.5-3.1" opacity=".55" /><circle cx="12" cy="10.4" r="1.3" fill="var(--vermilion)" stroke="none" /></symbol>
+      <symbol id="mi-old" viewBox="0 0 24 24"><rect x="5" y="3" width="14.5" height="18" rx=".8" /><path d="M8.6 3v18" /><path d="M5 7.2h3.6M5 12h3.6M5 16.8h3.6" /></symbol>
+      <!-- 棋缘：一颗心 -->
+      <symbol id="mi-bond" viewBox="0 0 24 24"><path d="M12 19.6S4.2 15 4.2 9.3A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7.8 1.7c0 5.7-7.8 10.3-7.8 10.3z" /></symbol>
+      <!-- 对手：一个挽髻的人像 -->
+      <symbol id="mi-ai" viewBox="0 0 24 24"><circle cx="12" cy="10.2" r="3.5" /><circle cx="12" cy="4.9" r="1.6" fill="currentColor" stroke="none" /><path d="M4.6 21c.6-4.1 3.5-6.6 7.4-6.6s6.8 2.5 7.4 6.6" /></symbol>
+      <!-- 设置：一只齿轮（八个齿） -->
+      <symbol id="mi-settings" viewBox="0 0 24 24"><path d="M10.6 2.8h2.8l.5 2.6 1.7.7 2.2-1.5 2 2-1.5 2.2.7 1.7 2.6.5v2.8l-2.6.5-.7 1.7 1.5 2.2-2 2-2.2-1.5-1.7.7-.5 2.6h-2.8l-.5-2.6-1.7-.7-2.2 1.5-2-2 1.5-2.2-.7-1.7-2.6-.5v-2.8l2.6-.5.7-1.7-1.5-2.2 2-2 2.2 1.5 1.7-.7z" /><circle cx="12" cy="12" r="3.3" /></symbol>
+      <!-- 调试：一把扳手 -->
+      <symbol id="mi-debug" viewBox="0 0 24 24"><path d="M14.6 3.4a5 5 0 0 0-4.9 6.6l-6 6a2.1 2.1 0 0 0 3 3l6-6a5 5 0 0 0 6.6-4.9l-3 3-2.8-.6-.6-2.8z" /></symbol>
       <!-- 右上的窗口按钮（关掉一直有；收起、放大要主线 1.41 有 cirra.minimize / maximize 才出）：三个同一套——同一个方框（6–18）里、同样粗的墨线。
            收起是一笔横；放大是一只方框；放大着时是两只错开的方框（还原）；关掉是两笔交叉 -->
       <symbol id="wi-min" viewBox="0 0 24 24"><path d="M6 12.2c4-.3 8-.3 12 0" /></symbol>
       <symbol id="wi-max" viewBox="0 0 24 24"><path d="M6.1 6.2c3.9-.3 7.9-.3 11.8 0 .2 3.9.2 7.8 0 11.6-3.9.3-7.9.3-11.8 0-.2-3.8-.2-7.7 0-11.6z" /></symbol>
       <symbol id="wi-restore" viewBox="0 0 24 24"><path d="M9.2 6.1c3-.2 5.9-.2 8.8 0 .2 2.9.2 5.9 0 8.8" /><path d="M6.1 9.2c3-.2 6-.2 8.8 0 .2 2.9.2 5.9 0 8.7-2.9.2-5.9.2-8.8 0-.2-2.8-.2-5.8 0-8.7z" /></symbol>
-      <!-- 音量按钮（关掉、收起左边）：同一个方框里一只喇叭；静音是喇叭旁一个叉，轻一道声纹，响两道 -->
-      <symbol id="wi-vol-off" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.6 10.1c1.2 1.2 2.3 2.5 3.4 3.8M18 10.1c-1.2 1.2-2.3 2.5-3.4 3.8" /></symbol>
+      <!-- 音量按钮（关掉、收起左边）：同一个方框里一只喇叭；静音是喇叭右边一个和声纹一样高的大叉（和关掉的叉一样粗），轻一道声纹，响两道 -->
+      <symbol id="wi-vol-off" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.6 9c1.9 1.9 3.8 3.9 5.6 6M20.2 9c-1.9 1.9-3.8 3.9-5.6 6" stroke-width="1.9" /></symbol>
       <symbol id="wi-vol-low" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /></symbol>
       <symbol id="wi-vol-high" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /><path d="M16.6 7.8c2 2.6 2 5.8 0 8.4" /></symbol>
       <symbol id="wi-close" viewBox="0 0 24 24"><path d="M6.4 6.3c4 3.7 7.7 7.5 11.2 11.4" /><path d="M17.7 6.3c-4.1 3.7-7.8 7.5-11.3 11.4" /></symbol>
@@ -68,7 +66,7 @@
         <div class="mist"></div>
         <div class="paper"></div>
         <div class="wash"></div>
-        <div class="veil"></div>
+        <div class="tint"></div>
         <!-- 水墨：远山、晕染、留白（web/ink.js 画一次） -->
         <div class="ink"></div>
       </div>
@@ -95,7 +93,7 @@
                这一局的按钮（悔棋 · 认输 · 新局、复盘的上一手 · 下一手、启蒙残局游历的那几个）写成纸签放在棋盘边的桌面上（#slips），
                她的提议（换一档、换成对弈、让子）在侧边栏她的话底下（#soffer）、窄窗口在第二行（#noffer） -->
           <span class="acts">
-            <!-- 音量：点开一块小板（音量滑块、静音、窗外、曲）；点板外面、Esc 收起。宽窄窗口、网页版都在 -->
+            <!-- 音量：点开一块小板（音量滑块、静音、音效、环境、曲）；点板外面、Esc 收起。宽窄窗口、网页版都在 -->
             <button id="vol-btn" class="icon vbtn" type="button" aria-label="音量" aria-haspopup="dialog" aria-expanded="false" aria-controls="vol-panel" title="音量"><svg class="wi" aria-hidden="true"><use href="#wi-vol-off" /></svg></button
             ><button id="nmin" class="icon wbtn" type="button" title="收起（窗口收到任务栏，这一局停着等你回来）" aria-label="收起窗口" hidden><svg class="wi" aria-hidden="true"><use href="#wi-min" /></svg></button
             ><button id="nmax" class="icon wbtn" type="button" title="放大（铺满屏幕；双击上沿也行）" aria-label="放大窗口" hidden><svg class="wi" aria-hidden="true"><use href="#wi-max" /></svg></button
@@ -113,7 +111,13 @@
                 </div>
               </div>
               <div class="vol-row">
-                <span class="lbl" id="lbl-vambient">窗外</span>
+                <span class="lbl" id="lbl-vsfx">音效</span>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-vsfx">
+                  <button data-sfx="on" role="radio">开</button><button data-sfx="off" role="radio">关</button>
+                </div>
+              </div>
+              <div class="vol-row">
+                <span class="lbl" id="lbl-vambient">环境</span>
                 <div class="seg" role="radiogroup" aria-labelledby="lbl-vambient">
                   <button data-ambient="on" role="radio">开</button><button data-ambient="off" role="radio">关</button>
                 </div>
@@ -132,14 +136,12 @@
         <!-- 封盘（docs/board-games-ui.md U2）：切走时那一局原样留着，上沿下面一行说一声，3 秒后淡掉 -->
         <!-- 不能反悔的事先问一句：认输、正下着点新局（认输 · 求和 · 接着下，求和是 #confirm-alt）、游历放弃这一关；焦点在「不做」那个，Esc 收起 -->
         <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-say" hidden>
-          <p id="confirm-say"></p>
+          <div class="confirm-head"><span class="jr-oops-seal" aria-hidden="true">慎</span><p id="confirm-say"></p></div>
           <div class="confirm-row"><button id="confirm-yes" class="chip warn" type="button"></button><button id="confirm-alt" class="chip" type="button" hidden></button><button id="confirm-no" class="chip primary" type="button"></button></div>
         </div>
         <p id="ktip" class="ktip" role="status" hidden><span id="ktip-say"></span><button id="ktip-back" class="link" type="button">回去</button></p>
         <!-- 启蒙、窄窗口：题面放在棋盘上面一行（抽屉里是她的话和按钮） -->
         <p id="pq" class="pq" hidden></p>
-        <!-- 启蒙、残局的「下一步」那一行：宽窗口放在棋盘上面这一条，不压棋盘；窄窗口照旧在棋盘上 -->
-        <div id="nextrow" class="nextrow" hidden></div>
         <div id="wrap">
           <!-- 桌上的摆件（web/feel-props.js）：光照层没开时画在这里（开着时画进光照层）；点得穿、读屏不念 -->
           <canvas id="props" class="props" aria-hidden="true"></canvas>
@@ -158,10 +160,6 @@
               <div class="slip-row"><button id="slip-go" class="chip">就下这里</button><button id="slip-back" class="chip ink">收回</button></div>
               <div class="slip-why"><button id="slip-why" class="why">为什么？</button></div>
             </div>
-            <!-- 启蒙、残局的「下一步」（web/next-step.js）：做对了、学完一课时棋盘边上一行「做对了 · 回车 下一题」，点了也行；窄窗口里侧边栏收着，它就是入口 -->
-            <button id="boardnext" class="boardnext" type="button" hidden></button>
-            <!-- 再想一手：还在想时棋盘上沿一行「换一手 · 点棋盘落子」（只是说明，点不了） -->
-            <p id="rvhint" class="boardnext rvhint" data-at="top" aria-hidden="true" hidden></p>
             <div id="seal" hidden aria-hidden="true"><span></span><span></span></div>
             <!-- 关主那一关：关主名字的朱印，登场时按在大字「关主」左下，化开以后落到盘左上角；读屏不念（上沿写了） -->
             <div id="bossseal" class="bossseal" hidden aria-hidden="true"></div>
@@ -279,7 +277,7 @@
                   <div class="note" id="jq-note"></div>
                 </div>
               </div>
-              <!-- 棋缘解锁的花样（docs/board-games/bond.md §3.5）：她提过的才出现；点亮的就是这盘带的 -->
+              <!-- 棋缘解锁的花样（docs/board-games/bond.md §3.5）：她提过的才出现；开着的盖朱印；各是什么、什么时候生效写在悬停上 -->
               <div id="variants" hidden>
                 <div class="lbl" id="lbl-variants">花样</div>
                 <div class="chips" role="group" aria-labelledby="lbl-variants">
@@ -288,7 +286,6 @@
                   ><button id="v-renju" class="chip tog" type="button" aria-pressed="false" hidden>连珠禁手</button
                   ><button id="v-mirror" class="chip tog" type="button" aria-pressed="false" hidden>镜子局</button>
                 </div>
-                <div class="note" id="variants-note"></div>
               </div>
             </div>
             <!-- 细则：路数、让子、执红执黑、花样、长说明先收着（docs/board-games-ui.md U2），点笺头的「细则」展开；收没收记在偏好里 -->
@@ -297,8 +294,8 @@
               <!--右边那两个链接拿掉了；棋录在 Esc 菜单，棋谱本在菜单「棋缘」那一页 -->
             </div>
           </div>
-          <!-- 这一局的纸签：立在棋盘边的桌面上——宽窗口在右边竖着一列，窄窗口（和棋盘右边放不下时）在下面横着一排；
-               位置由 main.js 的 placeSlips 按棋盘算。按钮还是原来那几个（act1–3、换玩法），字照场景换 -->
+          <!-- 这一局的按钮：一行字，写在棋盘外框线和画布下沿之间的盘边里（宽窗口、窄窗口一样；课表、舆图开着时在那一块底下）；
+               位置由 main.js 的 placeSlips 按棋盘算，样子在 css/slips.css。按钮还是原来那几个（act1–3、停一手、换玩法），字照场景换 -->
           <div id="slips" class="slips" role="group" aria-label="本局">
             <button id="swap" class="swap" type="button" aria-haspopup="dialog" aria-controls="sheet" aria-expanded="false" title="打开新局笺，挑别的玩法（这里的进度留着）" hidden>换玩法</button>
             <button id="act1">悔棋</button>
@@ -317,6 +314,9 @@
             <p id="herline-say" class="herline-say" role="status" aria-live="polite"></p>
             <div id="herline-offer" class="herline-offer" role="group" aria-label="她提议"></div>
           </div>
+          <!-- 启蒙、残局做题时的题签（docs/primer.md §9.2）：这一题、她讲的、选项、下一步、这一课的小圆点摆在桌上（宽窗口棋盘右边，窄窗口棋盘下面），
+               #p-primer 挪进来；Esc 菜单「启蒙 / 残局」那一页、课表时挪回侧边栏。placeSlips 摆 -->
+          <section id="prdesk" class="prdesk" aria-label="这一题" hidden></section>
           <!-- 这一局（对话记录；挪到右边，
                又把菜单「和她说话」那一页并进来）：平常只露窗口右沿一条竖写的「这一局」（书签那样一条淡墨）；
                点了一张笺从右边滑出来，里面就是「这一局」那一页（#p-game 挪进 #chat-body），书签跟着挪到笺的左沿，再点或 Esc 收回。
@@ -330,8 +330,6 @@
               <div id="chat-body" class="chat-body"></div>
             </div>
           </section>
-          <!-- 按键提示：鼠标在棋盘上停一会儿浮出一行（keyHint 拼，只写这一盘真能用的）；全的写在设置「按键」里 -->
-          <p id="keytip" class="keytip" aria-hidden="true" hidden></p>
           <!-- 棋盘下沿外面那一行（placeSlips 摆）。以前下完了在这里浮出「下完了 · 回车 再来一局」；拿掉，只留纸签「再来一局」，回车照旧 -->
           <div id="keyrow" class="keyrow"></div>
         </div>
@@ -382,7 +380,7 @@
           <div id="album-offer" class="wager album-offer" hidden role="group" aria-label="收进棋谱本" aria-live="polite"></div>
           <div id="olds" class="olds" hidden>
             <ul id="recs" class="recs" aria-label="往局"></ul>
-            <p id="recs-more" class="recs-more" hidden><button id="more">再看 30 局</button></p>
+            <p id="recs-more" class="recs-more" hidden><button id="more" class="chip" type="button">再看 30 局</button></p>
             <!-- 棋缘藏着（没有模型，docs/standalone.md §15）：棋谱本挂在这里（main.js 的 renderOldAlbum）；不藏时空着 -->
             <div id="olds-album" class="olds-album" hidden></div>
             <!--：点开一局直接进右边那张笺的复盘页，这里不再列那一局的对话收进棋谱本、导出挪到复盘页 -->
@@ -409,19 +407,23 @@
           <p id="rv-sum" class="sum" aria-live="polite"></p>
           <div id="rv-chart" class="chart"></div>
           <ul id="rv-points" class="tps" aria-label="转折点"></ul>
-          <div id="rv-talk" class="feed rv" aria-live="polite" aria-label="这一手"></div>
+          <!-- 这一手：她讲的、你问的和这一手能做的事收在一张小笺里；
+               停在转折点上时挂在那一行底下（main.js 的 dockCard），不是转折点时在列表下面 -->
+          <div id="rv-card" class="rv-card">
+            <div id="rv-talk" class="feed rv" aria-live="polite" aria-label="这一手"></div>
+            <div class="rv-acts" role="group" aria-label="这一手">
+              <span id="rv-show" class="rv-show" hidden
+                ><button id="rv-line" class="chip" type="button" aria-pressed="false">摆出该走的</button
+                ><button id="rv-mate" class="chip" type="button" aria-pressed="false">摆一遍杀法</button
+                ><button id="rv-reveal" class="chip" type="button" aria-pressed="false" hidden>全部翻开</button
+                ><button id="rv-own" class="chip" type="button" aria-pressed="false" hidden>形势图</button></span
+              ><button id="rv-try" class="chip" type="button" hidden>从这里接着下</button>
+            </div>
+          </div>
           <p class="note" id="rv-note"></p>
           <p class="rv-go"><button id="rv-start" class="chip primary" hidden>一步步看这一局</button></p>
-          <div id="rv-nav" class="rv-nav" role="group" aria-label="转折点" hidden>
-            <button id="rv-prev" class="chip" title="上一个转折点">‹ 上一个转折</button><button id="rv-try" class="chip">从这里换一手</button
-            ><button id="rv-next" class="chip" title="下一个转折点">下一个转折 ›</button>
-          </div>
-          <p id="rv-show" class="rv-show" hidden>
-            <button id="rv-line" class="chip" type="button" aria-pressed="false">摆出该走的</button
-            ><button id="rv-mate" class="chip" type="button" aria-pressed="false">摆一遍杀法</button
-            ><button id="rv-reveal" class="chip" type="button" aria-pressed="false" hidden>全部翻开</button
-            ><button id="rv-own" class="chip" type="button" aria-pressed="false" hidden>形势图</button>
-          </p>
+          <!-- 记谱（象棋、围棋）：默认收着一行，点了展开 -->
+          <button id="rv-moves-t" class="rv-moves-t" type="button" aria-expanded="false" aria-controls="rv-moves" hidden>记谱 ›</button>
           <ol id="rv-moves" class="xq-moves rv-moves" aria-label="记谱：点一步，棋盘跳到那一步" hidden></ol>
           <!-- 看以前的局（从棋录挪来）：收进棋谱本、象棋导出棋谱 -->
           <p id="album-keep" class="note links album-keep" hidden aria-live="polite"></p>
@@ -445,7 +447,7 @@
 
         <!-- 设置只留「一直这样」的（docs/board-games-ui.md §4）：棋盘 · 她 · 记录。开局前要定的（玩法、难度、路数、让子、执红执黑、花样）在新局笺里 -->
         <section id="p-settings" class="page set" hidden>
-          <!-- 设置的分组：画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记 · 调试；固定的长说明默认收成一行（web/fold.js） -->
+          <!-- 设置的分组：画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记 · 调试；每项一行，说明不常驻：项名旁一个小「?」点开、悬停看（web/fold.js 的 hintNotes） -->
           <h3 class="set-h">画面</h3>
           <div>
             <div class="lbl" id="lbl-textsize">字号</div>
@@ -484,9 +486,17 @@
                 <output class="vol-num" for="volume-range">73</output>
               </div>
             </div>
-            <!-- 窗外（环境声，web/ambient.js）：声音开着才出现，默认开 -->
+            <!-- 音效（落子、吃子这些声，web/sound.js 的 cue）：声音开着才出现，默认开 -->
+            <div id="sfx-row" hidden>
+              <div class="lbl" id="lbl-sfx">音效</div>
+              <div class="seg" role="radiogroup" aria-labelledby="lbl-sfx">
+                <button data-sfx="on" role="radio">开</button><button data-sfx="off" role="radio">关</button>
+              </div>
+              <div class="note fold-note">落子、吃子、将军、终局那一声。关了只听环境和曲。</div>
+            </div>
+            <!-- 环境（环境声，web/ambient.js）：声音开着才出现，默认开 -->
             <div id="ambient-row" hidden>
-              <div class="lbl" id="lbl-ambient">窗外</div>
+              <div class="lbl" id="lbl-ambient">环境</div>
               <div class="seg" role="radiogroup" aria-labelledby="lbl-ambient">
                 <button data-ambient="on" role="radio">开</button><button data-ambient="off" role="radio">关</button>
               </div>
@@ -539,29 +549,40 @@
             <div class="note fold-note" id="invite-note"></div>
           </div>
           <h3 class="set-h">按键</h3>
-          <!--：棋盘下面那一行按键提示不要了（棋盘变大），全的写在这里；鼠标在棋盘上停一会儿也浮出一行（只写这一盘能用的） -->
-          <dl class="keys-all" aria-label="按键">
-            <dt>方向键 + 回车</dt><dd>挪到哪一点、下子（象棋：先挑子再挑落点）</dd>
-            <dt>Esc</dt><dd>放下拿起的子；收起新局笺、确认</dd>
-            <dt>U / Ctrl+Z</dt><dd>悔棋（这一档能悔的时候）</dd>
-            <dt>P</dt><dd>围棋：停一手</dd>
-            <dt>S</dt><dd>暂停、接着下</dd>
-            <dt>H</dt><dd>要提示（指点、启蒙、残局）</dd>
-            <dt>T</dt><dd>象棋指点：标出你被捉的子、她叫杀的线</dd>
-            <dt>← →</dt><dd>复盘：一步步走</dd>
-            <dt>Alt+1 / 2 / 3</dt><dd>换五子棋、围棋、象棋</dd>
-            <dt>回车</dt><dd>下完了：再来一局</dd>
-          </dl>
+          <!-- 棋盘上不摆按键提示，全的写在这里；默认折成一行 -->
+          <details class="set-fold" id="keys-fold">
+            <summary>快捷键</summary>
+            <dl class="keys-all" aria-label="按键">
+              <dt>方向键 + 回车</dt><dd>挪到哪一点、下子（象棋：先挑子再挑落点）</dd>
+              <dt>Esc</dt><dd>放下拿起的子；收起新局笺、确认；启蒙：回课表</dd>
+              <dt>空格</dt><dd>启蒙要点几个点的题：点一个点，再按一次取消</dd>
+              <dt>U / Ctrl+Z</dt><dd>悔棋（这一档能悔的时候）</dd>
+              <dt>P</dt><dd>围棋：停一手</dd>
+              <dt>S</dt><dd>暂停、接着下</dd>
+              <dt>H</dt><dd>要提示（指点、启蒙、残局）</dd>
+              <dt>W</dt><dd>象棋游历：用「预知」卡</dd>
+              <dt>N</dt><dd>启蒙：下一题</dd>
+              <dt>T</dt><dd>象棋指点：标出你被捉的子、她叫杀的线</dd>
+              <dt>← →</dt><dd>复盘：一步步走</dd>
+              <dt>Alt+1 / 2 / 3</dt><dd>换五子棋、围棋、象棋</dd>
+              <dt>回车</dt><dd>下完了：再来一局；启蒙、残局：下一步（好了、下一题、下一课）</dd>
+              <dt>游历的卡</dt><dd>有那张卡时：五子棋 D 双子、F 预判、T 投石；围棋 V 透视、T 连下；象棋 W 预知</dd>
+            </dl>
+          </details>
           <h3 class="set-h">旧记</h3>
-          <!-- 会删东西的，一行一个（以前挤成一段灰字，分不清哪几个字是一个按钮）；点一下变「确定……？」再点才清 -->
-          <ul class="clears">
-            <li><span>棋风笔记</span><button id="clear-notes" class="chip warn">清掉棋风笔记</button></li>
-            <li><span>对局记录（棋谱本里的不动）</span><button id="clear-records" class="chip warn">清掉对局记录</button></li>
-            <li><span>棋谱本</span><button id="clear-album" class="chip warn">清掉棋谱本</button></li>
-            <li id="clear-bond-row"><span>棋缘（默契、旧事、新得）</span><button id="clear-bond" class="chip warn">清掉棋缘</button></li>
-            <li><span>她估的你的水平</span><button id="level-reset" class="chip warn">让她重新看你的水平</button></li>
-            <li><span>启蒙的进度</span><button id="clear-primer" class="chip warn">清掉启蒙的进度</button></li>
-          </ul>
+          <!-- 会删东西的折在「清理」里，一行一个：左边清掉什么，右边一个小按钮；点一下变朱色的「确定……？」，再点才清 -->
+          <details class="set-fold" id="clears-fold">
+            <summary>清理</summary>
+            <ul class="clears">
+              <li><span>棋风笔记</span><button id="clear-notes" class="chip" data-short="清掉">清掉棋风笔记</button></li>
+              <li><span>对局记录<small>棋谱本里的不动</small></span><button id="clear-records" class="chip" data-short="清掉">清掉对局记录</button></li>
+              <li><span>棋谱本</span><button id="clear-album" class="chip" data-short="清掉">清掉棋谱本</button></li>
+              <li id="clear-bond-row"><span>棋缘<small>默契、旧事、新得</small></span><button id="clear-bond" class="chip" data-short="清掉">清掉棋缘</button></li>
+              <li><span>她估的你的水平</span><button id="level-reset" class="chip" data-short="重新看">让她重新看你的水平</button></li>
+              <li><span>启蒙的进度</span><button id="clear-primer" class="chip" data-short="清掉">清掉启蒙的进度</button></li>
+            </ul>
+            <div class="note" id="bond-note" hidden></div>
+          </details>
           <!-- 存档导出、导入（docs/standalone.md §16）：Cirra 里和单独运行时都有；导入点两次、选文件，下次起来时换上（先备份） -->
           <div class="saves">
             <div class="lbl" id="lbl-saves">存档</div>
@@ -570,14 +591,13 @@
             <div class="note fold-note">导出：对局记录、棋谱本、棋缘、设置都打进一个文件，能搬到另一台电脑、或者 Cirra 和网页版之间搬。导入：换掉现在的存档，不合并；换之前先备份一份。</div>
             <div class="note" id="saves-note" aria-live="polite"></div>
           </div>
-          <div class="note" id="bond-note" hidden></div>
           <div class="note" id="stats"></div>
           <!-- 调试（docs/board-games/debug-mode.md「调试模式」）：默认关。
                这里只有一个开关，管菜单里有没有「调试」那一页；「把棋缘当作」和说明挪进调试页 -->
           <div id="debug-set" class="set-debug">
             <h3 class="set-h">调试</h3>
             <label class="tog"><span>调试</span><input type="checkbox" id="debug-on" /><span class="sw" aria-hidden="true"></span></label>
-            <div class="note" id="debug-set-note">打开后菜单里多一页「调试」；调试时棋缘没到的也能用，下的棋不算进棋缘。</div>
+            <div class="note fold-note" id="debug-set-note">打开后菜单里多一页「调试」；调试时棋缘没到的也能用，下的棋不算进棋缘。</div>
           </div>
         </section>
         <!-- 对手（docs/standalone.md §10、§14，）：和她下棋、分析、说话有关的设置都在这一页，分三段 下棋 · 分析 · 说话。
@@ -701,7 +721,6 @@
         <div class="menu-rule" aria-hidden="true"></div>
         <ul class="menu-items">
           <li><button type="button" data-go="back"><svg class="mi" aria-hidden="true"><use href="#mi-back" /></svg><span id="menu-back-name">续弈</span><small>Esc</small></button></li>
-          <li><button type="button" data-go="pause" hidden><svg class="mi" aria-hidden="true"><use href="#mi-pause" /></svg><span id="menu-pause-name">暂停</span><small>S</small></button></li>
           <li><button type="button" data-go="new"><svg class="mi" aria-hidden="true"><use href="#mi-new" /></svg><span>新局</span><small id="menu-new-sub"></small></button></li>
           <li><button type="button" data-go="review"><svg class="mi" aria-hidden="true"><use href="#mi-review" /></svg><span>复盘本局</span><small></small></button></li>
           <li><button type="button" data-go="primer" hidden><svg class="mi" aria-hidden="true"><use href="#mi-primer" /></svg><span id="menu-primer-name">启蒙</span><small></small></button></li>
@@ -719,5 +738,8 @@
     <script type="module" src="main.js"></script>
     <!-- 飞行层（web/feel.js 的 c.fly）：围棋被提的子飘进侧边栏时飞出棋盘，盖住整个窗口；点得穿、读屏不念，没在飘时是空的 -->
     <canvas id="fly" aria-hidden="true"></canvas>
+    <!-- 加载页：小窗一打开就盖着（只靠 CSS，不等脚本），
+         main.js 收到插件的第一份偏好、摆好棋盘后淡掉（bootDone）；点得穿（不挡页面测试），脚本出错时 CSS 自己 12 秒后淡掉 -->
+    <div id="boot" class="boot" role="status" aria-label="摆棋盘"><span class="boot-seal" aria-hidden="true">枰</span><span class="boot-say" aria-hidden="true">摆棋盘<i></i><i></i><i></i></span></div>
   </body>
 </html>

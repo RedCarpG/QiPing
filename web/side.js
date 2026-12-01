@@ -77,7 +77,11 @@ export function renderFeed(box, entries, { stickBottom = true, onSee = null } = 
       d.append(el("span", "stamp", e.stamp), document.createTextNode(e.text));
       return box.append(d);
     }
-    if (e.kind === "note") return box.append(el("div", "e note", e.text));
+    if (e.kind === "note") {
+      const d = el("div", "e note", e.text);
+      if (e.title) d.title = e.title;
+      return box.append(d);
+    }
     // 你那一边的一句、点了就做（争一手的「那我下给你看」）
     if (e.kind === "act") {
       const d = el("div", "e you act");
@@ -152,39 +156,80 @@ export function resultText(row, liveId, sealedIds) {
   return row.result === "you" ? { text: "赢", cls: "win" } : { text: "输", cls: "lose" };
 }
 
-/** 以前的对局：一行一条。 */
-export function renderRecords(ul, rows, { selected, liveId, sealedIds, now, onPick }) {
+/** 这一局是哪一天（棋录按天分组的小节头）：今天、昨天，再早写月-日。 */
+export function dayText(ts, now = Date.now()) {
+  const d = new Date(ts);
+  const midnight = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((midnight(new Date(now)) - midnight(d)) / 86400000);
+  if (diff === 0) return "今天";
+  if (diff === 1) return "昨天";
+  return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** 棋种那枚小字印：五 / 围 / 象（揭棋写「揭」）。 */
+export const kindSeal = (r) => (r.game === "go" ? "围" : r.game === "xiangqi" ? (r.jieqi ? "揭" : "象") : "五");
+
+/**
+ * 以前的对局：按天分组（同一天的头一条上面一行日期），一局一行：左边棋种小字印，中间几点、玩法、执什么几手，
+ * 右边输赢一枚小印（赢朱底、输墨框、和淡；没下完的只写字）。onNew：空着时「开一局」打开新局笺。
+ */
+export function renderRecords(ul, rows, { selected, liveId, sealedIds, now, onPick, onNew }) {
   ul.textContent = "";
   if (!rows.length) {
-    ul.append(el("li", "empty", "还没有记录。下完一局就有了。"));
+    const li = el("li", "empty");
+    const slot = el("span", "seal-slot");
+    slot.setAttribute("aria-hidden", "true");
+    const say = el("div", "rec-empty");
+    say.append(el("p", "", "还没有记录。下完一局就有了。"));
+    if (onNew) {
+      const b = el("button", "chip rec-new", "开一局");
+      b.type = "button";
+      b.addEventListener("click", onNew);
+      say.append(b);
+    }
+    li.append(slot, say);
+    ul.append(li);
     return;
   }
+  const XQ_HC = { first: "让先", knight: "让单马", knights: "让双马", rook: "让单车", rookKnight: "让车马" };
+  let day = null;
   for (const r of rows) {
     const li = el("li");
+    const d = dayText(r.startedAt, now);
+    if (d !== day) {
+      day = d;
+      li.classList.add("first");
+      li.append(el("div", "rec-day", d));
+    }
     const b = el("button", r.id === selected ? "on" : "");
     b.type = "button";
     const res = resultText(r, liveId, sealedIds);
-    const XQ_HC = { first: "让先", knight: "让单马", knights: "让双马", rook: "让单车", rookKnight: "让车马" };
+    const kindName = r.game === "go" ? "围棋" : r.game === "xiangqi" ? (r.jieqi ? "揭棋" : "象棋") : "五子棋";
     const what =
       r.game === "go"
-        ? `围棋 ${r.size} 路${r.handicap ? ` 让 ${r.handicap} 子` : ""} · `
-        : r.game === "xiangqi"
-          ? `${r.jieqi ? "揭棋" : "象棋"}${r.xqHandicap && XQ_HC[r.xqHandicap] ? ` ${XQ_HC[r.xqHandicap]}` : ""} · `
-          : // 五子棋也写棋种，和象棋、围棋放在一起分得出
-            "五子棋 · ";
-    const head = `${whenText(r.startedAt, now)} · ${what}${modeText(r.mode, r.level)}`;
-    b.title = head;
-    b.append(el("span", "t", head), el("span", `r ${res.cls}`, res.text));
+        ? `${r.size} 路${r.handicap ? ` 让 ${r.handicap} 子` : ""} · `
+        : r.game === "xiangqi" && r.xqHandicap && XQ_HC[r.xqHandicap]
+          ? `${XQ_HC[r.xqHandicap]} · `
+          : "";
+    const hm = whenText(r.startedAt, now).split(" ").at(-1);
+    const head = `${hm} · ${what}${modeText(r.mode, r.level)}`;
     const meta = [
-      `你执${r.you === "black" ? "黑" : r.you === "red" ? "红" : "白"}`,
+      `执${r.you === "black" ? "黑" : r.you === "red" ? "红" : "白"}`,
       `${r.turns} ${r.game === "xiangqi" ? "步" : "手"}`,
-      r.herSaid ? `她说 ${r.herSaid} 句` : "",
-      r.youAsked ? `你问 ${r.youAsked} 句` : "",
       r.reviewed ? "复盘过" : "",
       // 调试模式里下的（docs/board-games/debug-mode.md「调试模式」）：照记，不算棋缘
       r.debug ? "调试" : "",
     ].filter(Boolean);
-    b.append(el("span", "m", meta.join(" · ")));
+    const full = `${whenText(r.startedAt, now)} · ${kindName} · ${what}${modeText(r.mode, r.level)}`;
+    b.title = full;
+    b.setAttribute("aria-label", `${full} · ${res.text} · ${meta.join(" · ")}`);
+    const k = el("span", `k memo-seal k-game`, kindSeal(r));
+    k.setAttribute("aria-hidden", "true");
+    const mid = el("span", "tm");
+    mid.append(el("span", "t", head), el("span", "m", meta.join(" · ")));
+    // 下完了的盖一枚印（和是淡的）；下着、封盘、没下完只写字
+    const cls = res.cls === "win" || res.cls === "lose" ? `${res.cls} seal` : r.result === "draw" ? "draw seal" : res.cls;
+    b.append(k, mid, el("span", `r ${cls}`, res.text));
     b.addEventListener("click", () => onPick(r.id));
     li.append(b);
     ul.append(li);
@@ -229,8 +274,9 @@ const svg = (tag, attrs) => {
 export function renderChart(box, moves, points, { width = 0, height = 0, at = null, onPick = null } = {}) {
   box.textContent = "";
   if (!width) width = Math.round(box.clientWidth) || 242;
-  // 窄窗口的抽屉里矮一点（抽屉本来就小，第 18 条）
-  const cap = box.closest?.('.card[data-layout="narrow"]') ? 96 : 150;
+  // 窄窗口的抽屉里矮一点（抽屉本来就小）
+  // 复盘那张纸上（有 at）矮一点（给转折点、她讲的那张小笺让地方）
+  const cap = box.closest?.('.card[data-layout="narrow"]') ? 96 : at !== null ? 104 : 150;
   if (!height) height = Math.max(84, Math.min(cap, Math.round(width * 0.4)));
   const scores = moves.map((m) => m.score ?? null);
   if (!scores.some((s) => s !== null)) return;
@@ -309,6 +355,41 @@ export function pointLabel(kind, ply) {
   }
   if (kind === "good") return `${head} · ${LABEL_TEXT[ply.label]}`;
   return `${head} · ${ply.score > 0 ? "她快输了" : "她快赢了"}`;
+}
+
+/**
+ * 转折点那一行的短写法：「第 7 手 C3 · 没挡活三」→ 手数、着法、为什么三段。
+ * 点的颜色已经说了是大错，「大错」两个字不再写；象棋「大错（亏了差不多一个车）」→「约亏一车」。整句照旧放 title、读屏。
+ * 认不出来的（格式变了）原样一段。回 { n, what, why } 或 null。
+ */
+export function tpShort(text) {
+  const m = /^第\s*(\d+)\s*(?:手|步)(她)?\s+(\S+)(?:\s*·\s*(.*))?$/.exec(String(text).trim());
+  if (!m) return null;
+  let why = (m[4] ?? "").trim();
+  why = why === "大错" ? "" : why.replace(/^大错（(.*)）$/, "$1").replace(/^大错\s*·\s*/, "");
+  why = why
+    .replace(/^亏了差不多一个(.)(（.）)?$/, "约亏一$1")
+    .replace(/^亏了一车还多$/, "亏一车多")
+    .replace(/^亏了一点$/, "亏一点");
+  return { n: Number(m[1]), what: `${m[2] ? "她 " : ""}${m[3]}`, why };
+}
+
+/** 把转折点那一行写进 node（.t）：手数一格、着法、为什么（淡）；认不出来的原样写。 */
+export function tpLine(node, text) {
+  node.textContent = "";
+  // 整句（悬停、读屏用）：那一行的按钮 title 取它
+  node.dataset.full = String(text);
+  const s = tpShort(text);
+  if (!s) return richText(node, text);
+  const n = el("span", "tn num", String(s.n));
+  const w = el("span", "tw");
+  richText(w, s.what);
+  node.append(n, w);
+  if (s.why) {
+    const y = el("span", "ty");
+    richText(y, s.why);
+    node.append(y);
+  }
 }
 
 /** 不是转折点的那一手：「第 7 手 J6 · 做活三 · 差 2 分」「第 8 手她 K5 · 挡眠三」。 */

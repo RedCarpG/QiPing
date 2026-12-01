@@ -2,7 +2,7 @@
 //   manifest.webmanifest  名字「棋枰」、图标（standalone/icons/ 的 192、512 位图 + web/icon.svg）、整窗打开（standalone）
 //   sw.js                 离线缓存：装的时候把打出来的文件（不含 .map、README）整个缓存一份；
 //                         平时先上网拿（拿到了顺手更新缓存），拿不到才用缓存——所以有网时总是最新的，没网时用上次装好的那一套
-//   index.html            <head> 里加 manifest、theme-color 两行（web/index.html 本身不改）
+//   index.html            <head> 里加 viewport（手机上按屏幕宽排版，不当桌面页缩小）、manifest、theme-color（web/index.html 本身不改）
 // 注册 sw.js、拦第二个标签页在 standalone/window.ts。sw.js 的缓存名带这一套文件的指纹，文件一变就装新的、删旧的。
 
 import { createHash } from "node:crypto";
@@ -113,7 +113,7 @@ export function addPwa(out, version, o = {}) {
   const indexFile = join(out, "index.html");
   const html = readFileSync(indexFile, "utf8");
   if (!html.includes("</head>")) throw new Error("index.html 里找不到 </head>，加不了 manifest");
-  const head = `    <!-- 单独运行版（standalone/pwa.mjs 加的）：能安装、离线能开 -->\n    <link rel="manifest" href="manifest.webmanifest" />\n    <meta name="theme-color" content="${PAPER}" />\n    <link rel="icon" href="icon.svg" type="image/svg+xml" />\n  </head>`;
+  const head = `    <!-- 单独运行版（standalone/pwa.mjs 加的）：能安装、离线能开 -->\n    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />\n    <link rel="manifest" href="manifest.webmanifest" />\n    <meta name="theme-color" content="${PAPER}" />\n    <link rel="icon" href="icon.svg" type="image/svg+xml" />\n  </head>`;
   // web/index.html 引的是 Cirra 给的 /_/window.js（站点根）；单独运行版改成相对的，放在子路径下（GitHub Pages 的 /QiPing/）也能开
   if (!html.includes('src="/_/window.js"')) throw new Error("index.html 里找不到 /_/window.js");
   let page = html.replace('src="/_/window.js"', 'src="_/window.js"').replace("</head>", head);

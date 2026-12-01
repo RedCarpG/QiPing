@@ -113,6 +113,11 @@ describe("每道题：正解判对、常见错解判错", () => {
 });
 
 describe("具体的判法", () => {
+  it("点出能走的点的题，演示带上起点（画从那颗子过去的路）", () => {
+    expect(demoOf(byId("xq-xs-1"))).toMatchObject({ from: sq("e2") });
+    expect(demoOf(byId("xq-ma-1")).from).toBe(sq("e4"));
+    expect(demoOf(byId("xq-xs-3")).from).toBeUndefined();
+  });
   it("车：吃到马对，吃卒不对（马值钱）；车吃有人保护的炮不对，说会被吃回去", () => {
     expect(play(byId("xq-che-5"), "c4c7").r.ok).toBe(true);
     expect(play(byId("xq-che-5"), "c4f4").r).toMatchObject({ ok: false, why: "马比卒值钱得多，先吃马。" });

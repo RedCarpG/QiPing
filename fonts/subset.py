@@ -57,8 +57,8 @@ seal = set("你她胜负和棋弈")
 # 一盘下完的题跋笺、落款（0.49.0，web/end-card.js）：书法字
 seal |= han_in([WEB / "end-card.js"])
 speech = lines | seal | set(PUNCT) | COMMON
-# 终局大字（0.39.0，web/feel-end.js 的 BIG_TEXT）、将军的大「将」（0.49.0）、游历关主登场的竖写「关主」（0.54.0）：智莽行只切这几个字
-BIG = set("胜负和认输将关主")
+# 终局大字（0.39.0，web/feel-end.js 的 BIG_TEXT）、将军的大「将」（0.49.0）、游历关主登场的竖写「关主」（0.54.0）、游历一关过了的「过」（0.83.0）：智莽行只切这几个字
+BIG = set("胜负和认输将关主过")
 ui = page | lines | set(PUNCT)
 
 FONTS = [

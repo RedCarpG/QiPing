@@ -2,7 +2,7 @@
 //   node test/screens/render-sounds.mjs --out <仓库外的目录> [--volume s|m|l] [--only 名字前缀[,前缀…]]
 // 渲染的是 web/sound-synth.js（和真的播放同一份合成，同一条总出口：音量 → 限幅），在 Playwright 的 Chromium 里跑（Node 没有 Web Audio）。
 // 写出 <名字>-1.wav … -3.wav（48 kHz、16 位、单声道）和 levels.json（每个文件的时长、峰值 dBFS、均方根 dBFS）。样音不进 git。
-// 「窗外」（环境声，docs/board-games/gufeng-refs.md §3）的样音名字都以 amb- 开头（--only amb）：一直响的底每种一段（20–36 秒，
+// 「环境」（环境声，docs/board-games/gufeng-refs.md §3）的样音名字都以 amb- 开头（--only amb）：一直响的底每种一段（20–36 秒，
 // 够听出有没有「一圈一圈」），稀疏的那几声单独各 3 个变体，再加几段合在一起的（底 + 按 AMBIENT_GAPS 排的点；鸟、炭火为了听得到排密了）。
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
@@ -218,7 +218,7 @@ const result = await page.evaluate(
       for (let v = 1; v <= variants; v++) {
         const ctx = new OfflineAudioContext(1, Math.ceil(SR * secs), SR);
         const m = S.master(ctx, S.VOLUMES[VOL]);
-        // 「窗外」屋外的声音隔着窗和墙（和 web/ambient.js 一样走 wallOf）；炭火、噼啪在屋里；冷季的夜、和落子比的那两段自己分
+        // 「环境」屋外的声音隔着窗和墙（和 web/ambient.js 一样走 wallOf）；炭火、噼啪在屋里；冷季的夜、和落子比的那两段自己分
         const inside = /^amb-(fire|crackle|scene-night-cold|rain-with-stones)/.test(name) || !name.startsWith("amb-");
         fn(ctx, inside ? m.input : S.wallOf(ctx, m.input), 0.05, S.seeded(v * 7919 + name.length));
         const buf = await ctx.startRendering();
@@ -286,5 +286,5 @@ const rows = [...groups].map(([g, ns]) => `<tr><th>${g}</th>${ns.map((n) => `<td
 writeFileSync(
   join(OUT, "index.html"),
   `<!doctype html><meta charset="utf-8"><title>棋枰声音样音</title><style>body{font:14px system-ui;margin:16px}th{text-align:left;padding-right:12px;font-weight:500}audio{height:32px;width:220px}</style>
-<h1>棋枰声音样音（音量 ${VOL}；amb- 开头的是「窗外」环境声）</h1><table>${rows}</table>`,
+<h1>棋枰声音样音（音量 ${VOL}；amb- 开头的是「环境」环境声）</h1><table>${rows}</table>`,
 );

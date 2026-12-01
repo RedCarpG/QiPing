@@ -2,7 +2,7 @@
 // 没 WebGL、软件渲染（failIfMajorPerformanceCaveat 建不出来）时走「2d」，board-view 照老样子画；不排 rAF，钟只用一个 setTimeout。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterEach, describe, expect, it } from "vitest";
-import { DAY, QUALITY, createLighting, encoder, haloOf, inkOn, isSoftware, lightOf, litFor, shadowFn, solid, timeOf, untilChange, untilSwitch, useLighting } from "../web/feel-lighting.js";
+import { DAY, QUALITY, createLighting, encoder, haloOf, inkOn, isSoftware, lightOf, litFor, shadowFn, solid, timeOf, trunkRoot, untilChange, untilSwitch, useLighting, windowRightAt } from "../web/feel-lighting.js";
 import { setSceneLight, shadowDirAt, shadowOf } from "../web/feel-light.js";
 
 const at = (h: number, m = 0) => new Date(2026, 10, 22, h, m, 0);
@@ -128,6 +128,36 @@ describe("光照层：退路（board-view 照老样子画）", () => {
     useLighting(L);
     return { L, lit, stage, board, timers };
   }
+  it("大风叠在天气上：调试指定、游历带 wind 时光里有风速（米/秒），不带时没有这一项", () => {
+    const { L } = make(() => null);
+    L.force({ phase: 0, weather: "rain", wind: true });
+    expect(L.sky()).toEqual({ phase: 0, weather: "rain", wind: 12 });
+    expect(L.sway().amp).toBeGreaterThan(7.5);
+    L.force({ phase: 0, weather: "rain" });
+    expect(L.sky()).toEqual({ phase: 0, weather: "rain" });
+    L.force(null);
+    L.journey({ phase: 0.5, kind: "snow", wind: true });
+    expect(L.sky()).toMatchObject({ weather: "snow", wind: 12 });
+    L.journey({ phase: 0.5, kind: "snow" });
+    expect(L.sky()?.wind).toBeUndefined();
+    L.destroy();
+  });
+  it("没有 WebGL：窗外的鸟不来，叫它来也不来", () => {
+    const { L } = make(() => null);
+    L.force({ phase: 0, weather: "clear" });
+    expect(L.birdNow()).toBe(false);
+    expect(L.birds()).toMatchObject({ visit: false, timer: false, visits: 0 });
+    L.destroy();
+  });
+  it("没有 WebGL：树影不摇，也不排摇的计时器", () => {
+    const { L, timers } = make(() => null);
+    L.refresh();
+    L.pause(false);
+    expect(L.sway()).toMatchObject({ timer: false, shown: false, ticks: 0 });
+    expect(L.benchSway()).toBeNull();
+    expect(timers.filter((t) => t.ms === Math.round(1000 / 12))).toEqual([]);
+    L.destroy();
+  });
   it("没有 WebGL：走 2d，litFor 回 null，#stage 不挂 lit", () => {
     const { L, stage, board } = make(() => null);
     expect(L.mode()).toBe("2d");
@@ -235,7 +265,7 @@ describe("光照层：退路（board-view 照老样子画）", () => {
     expect(L.time()).toBe("day");
     L.destroy();
   });
-  it("给「窗外」环境声的来源：liveSky 不看光影那一项设置、带天气种类，调试页指定了就照指定的；光可能变了时 onSky 叫一遍", () => {
+  it("给「环境」环境声的来源：liveSky 不看光影那一项设置、带天气种类，调试页指定了就照指定的；光可能变了时 onSky 叫一遍", () => {
     const { L } = make(() => null, { now: () => at(12) });
     let n = 0;
     const off = L.onSky(() => n++);
@@ -275,7 +305,7 @@ describe("光照层：退路（board-view 照老样子画）", () => {
     expect(L.sky()).toEqual({ phase: 0, weather: "snow" });
     L.force(null);
     expect(L.sky()).toEqual({ phase: 0.75, weather: "rain" });
-    // 「窗外」环境声也跟这一层的天（带原来的种类，分得出小雨）
+    // 「环境」环境声也跟这一层的天（带原来的种类，分得出小雨）
     expect(L.liveSky()).toEqual({ phase: 0.75, weather: "rain", kind: "drizzle" });
     // 只跟主题：照旧晴天白天；关：没有光（窗外照旧）
     L.setSetting("theme");
@@ -345,5 +375,25 @@ describe("光照层：坐标字的晕", () => {
   it("坐标字在光照层上不透明", () => {
     expect(solid("rgb(35 28 22 / 0.62)")).toBe("rgb(35 28 22)");
     expect(solid("#2a221a")).toBe("rgb(42 34 26)");
+  });
+});
+
+describe("光照层：窗外的树枝从画面外伸进来", () => {
+  it("窗框是斜的：越往下右沿越靠右", () => {
+    expect(windowRightAt(240)).toBeGreaterThan(windowRightAt(10));
+    expect(windowRightAt(240)).toBeCloseTo(450 + 0.38 * (240 - 28.8), 6);
+  });
+  it("主干的根退到窗框右沿和画布右边以外，并且在枝的延长线上", () => {
+    const a = 2.95;
+    for (const right of [480, 700, 1400]) {
+      const [sx, sy] = trunkRoot(500, 240, a, right);
+      expect(sx).toBeGreaterThanOrEqual(Math.max(right, windowRightAt(sy)) + 40 - 1e-6);
+      // 同一条线上：(sx - 500, sy - 240) 和 (-cos a, -sin a) 同向
+      const t = (sx - 500) / -Math.cos(a);
+      expect(sy).toBeCloseTo(240 - Math.sin(a) * t, 6);
+    }
+  });
+  it("画布越宽，根退得越远", () => {
+    expect(trunkRoot(500, 240, 2.95, 1400)[0]).toBeGreaterThan(trunkRoot(500, 240, 2.95, 480)[0]);
   });
 });

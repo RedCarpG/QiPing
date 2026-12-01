@@ -44,7 +44,8 @@
   --muted: rgb(35 28 22 / 0.8);
 }
 :root:not([data-theme="dark"]) .card[data-page]:not([data-page="new"]) > .side .recs .r.win {
-  color: #8a2612;
+  border-color: #a32e17;
+  background: #a32e17;
 }
 .card[data-page="review"] .veil::before,
 .card[data-page="talk"] .veil::before,

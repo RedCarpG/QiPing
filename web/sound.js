@@ -8,11 +8,13 @@
 //   - stop()：窗口藏起来（visibilitychange）、宿主 onPause（全屏、打游戏）、页面关掉（pagehide）、关了声音：正在响的也停掉。
 //     pause(true) 以后一直不出声，直到 pause(false)。
 //   - 每一声自己一条 bus（GainNode）接到总出口（音量 → 限幅，sound-synth.js 的 master）；停掉 = 这条 bus 10 毫秒淡到 0 再断开。
+//   - 音效（偏好 sfx，默认开）：只管 cue() 出的那些声（落子、吃子、将军、终局、短句）；关了 cue 不出声，
+//     「环境」和曲照常（graph() 不看它）。
 //   - 音量 0–100（web/volume.js 的 gainOf 按分贝换成增益）；拖滑块时增益 30 毫秒跟过去，不会一格一格地咔哒。
-//     音量 0 当作关着：和声音关了一样不出声、「窗外」和曲停掉（AudioContext 建了的留着）。
-//   - 「窗外」环境声（web/ambient.js）借这里的 AudioContext 和总出口：graph() 在能出声时回 { ctx, input }，不能出声回 null；
+//     音量 0 当作关着：和声音关了一样不出声、「环境」和曲停掉（AudioContext 建了的留着）。
+//   - 「环境」环境声（web/ambient.js）借这里的 AudioContext 和总出口：graph() 在能出声时回 { ctx, input }，不能出声回 null；
 //     onChange(f)：开关、音量、暂停、藏起来 / 回来、第一次手势以后叫 f（环境声自己看要不要起、要不要停）。
-//   - 「底」（graph().bed）：「窗外」和背景音乐「曲」（web/music.js）接在这里，不直接接总出口。duck(true)（打开菜单时）把底
+//   - 「底」（graph().bed）：「环境」和背景音乐「曲」（web/music.js）接在这里，不直接接总出口。duck(true)（打开菜单时）把底
 //     DUCK.time 秒内压低 DUCK.db、接一个低通（DUCK.hz），听起来像隔了一层；duck(false) DUCK.back 秒回来。落子这些声不经过它。
 //   - 短句（cue 时带 sting: true，终局大字、升品那一声）：排上以后告诉 onSting 的那几个它什么时候响、什么时候响完
 //     （毫秒，从现在算），曲（web/music.js 的 hold）照这个让一让。
@@ -23,7 +25,7 @@ import { VOLUME_DEFAULT, cleanVolume, gainOf } from "./volume.js";
 /** @typedef {ReturnType<typeof createSound>} Sound */
 
 /** 打开菜单时「底」压多少、低通到多少、多快压下去、多快回来。 */
-export const DUCK = Object.freeze({ db: -8, hz: 1200, open: 20000, time: 0.4, back: 0.6 });
+export const DUCK = Object.freeze({ db: -12, hz: 500, open: 20000, time: 0.4, back: 0.6 });
 
 /** @type {Sound | null} */
 let current = null;
@@ -59,6 +61,8 @@ export function createSound(o = {}) {
   /** 偏好里声音开着吗；on 是真能出声（开着而且音量不是 0）。 */
   let want = false;
   let on = false;
+  /** 音效开着吗（只管 cue；「环境」、曲不看它）。 */
+  let fx = true;
   let volume = VOLUME_DEFAULT;
   /** @type {any} */
   let ctx = null;
@@ -186,7 +190,7 @@ export function createSound(o = {}) {
   /** @param {string} kind @param {{ at?: number } & Record<string, unknown>} [o] */
   function cue(kind, o = {}) {
     const v = /** @type {any} */ (VOICES)[kind];
-    if (!v || quiet()) return false;
+    if (!v || !fx || quiet()) return false;
     if (!ensure()) return false;
     wake();
     prune();
@@ -247,9 +251,13 @@ export function createSound(o = {}) {
     live = [];
   }
 
-  /** 偏好（sound 开关、volume 0–100；旧的 "s" / "m" / "l" 也认）。能出声时（又有过手势）当场建 AudioContext；关了、音量 0 全停。 */
-  function setPrefs({ sound = want, volume: vol = volume } = {}) {
+  /** 偏好（sound 开关、volume 0–100，旧的 "s" / "m" / "l" 也认；sfx 音效开关，没传照旧）。能出声时（又有过手势）当场建 AudioContext；
+   *  关了、音量 0 全停；只关音效时停掉正在响的那几声，「环境」、曲照常。 */
+  function setPrefs({ sound = want, volume: vol = volume, sfx = fx } = {}) {
     want = sound === true;
+    const fxWas = fx;
+    fx = sfx !== false;
+    if (fxWas && !fx) stop();
     const v = cleanVolume(vol);
     if (v !== null) volume = v;
     on = want && volume > 0;
@@ -313,7 +321,7 @@ export function createSound(o = {}) {
       wake();
       return { ctx, input: out.input, bed: bed?.gain ?? out.input };
     },
-    /** 打开菜单（true）/ 回到棋盘（false）：「窗外」和背景音乐一起压低、压沉 / 回来。一样的就不动。 */
+    /** 打开菜单（true）/ 回到棋盘（false）：「环境」和背景音乐一起压低、压沉 / 回来。一样的就不动。 */
     duck(on) {
       const v = !!on;
       if (v === ducked) return;
@@ -331,7 +339,7 @@ export function createSound(o = {}) {
       return () => stingers.delete(f);
     },
     /** 测试看：能不能出声、音量（0–100）、建没建 AudioContext、正在排着几声、一共排过几声。 */
-    state: () => ({ on, volume, ctx: !!ctx, live: live.length, cued, dropped, log: log.slice(), paused, gestured, ducked }),
+    state: () => ({ on, fx, volume, ctx: !!ctx, live: live.length, cued, dropped, log: log.slice(), paused, gestured, ducked }),
     dispose() {
       stop();
       doc?.removeEventListener?.("pointerdown", gesture, true);

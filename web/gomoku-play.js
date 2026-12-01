@@ -106,7 +106,7 @@ export function createGomoku(ctx) {
   let lastDrop = null;
   /** 指点局里你刚下的这一手是好棋（落定时圆相圈住、字漂起来）：那一格，不是就 -1。 */
   let lastGood = -1;
-  /** 复盘里「从这里换一手」的那一盘：从第几手接着下（指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」）。不是就 null。 */
+  /** 复盘里「从这里接着下」的那一盘：从第几手接着下（指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」）。不是就 null。 */
   let branchFrom = null;
   /**
    * 争一手第二步「亲手下」（docs/board-games/gufeng-refs.md §4）：换一手的一种，从你不服的那一手以后接着下，她用全力罚，
@@ -194,7 +194,7 @@ export function createGomoku(ctx) {
   }
 
   /**
-   * 开一局（对弈、指点）。opts.branch：复盘里「从这里换一手」——{ moves（原来那一局的着法）, from, you, an, plies, notes, inherit }，
+   * 开一局（对弈、指点）。opts.branch：复盘里「从这里接着下」——{ moves（原来那一局的着法）, from, you, an, plies, notes, inherit }，
    * 摆好前 from 手接着下（指点，认真，不限悔棋）。
    */
   function start(by = "page", opts = {}) {
@@ -638,7 +638,7 @@ export function createGomoku(ctx) {
       const sd = sideOf(p, "gomoku");
       return { text: `${sd === "random" ? "先后随机" : sd === "first" ? "你执黑先下" : "你执白"} · ${LEVEL_NAME[p.level]}${p.mode === "guide" ? " · 指点" : ""}`, win: false };
     }
-    if (paused()) return { text: "暂停了", win: false };
+    if (paused() && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (hand?.done) return ctx.handStatus?.() ?? { text: "下完了", win: false };
     if (game.over) {
       if (resigned) return { text: "你认输了，她赢了", win: false };
@@ -1035,6 +1035,8 @@ export function createGomoku(ctx) {
     /** 下完收子：现在盘上的子、让它们飞回各自的罐里。 */
     boardCells: () => view.cells(),
     sweep: (cells) => view.sweep(cells),
+    /** 再来一局：新局盘上本来就有的子（让子）从罐里一颗颗摆上来（等收子播完）。 */
+    lay: (cells) => view.lay(cells),
     refreshColors: () => view.refreshColors(),
     lifted: () => view.lifted(),
     pointOf: (c) => {

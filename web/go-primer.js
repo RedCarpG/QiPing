@@ -5,10 +5,12 @@
 // 不做闲置动画：题摆好就不动；演示一手 0.5 秒，减少动态效果时一次摆好、标手数。
 
 import { createGoBoardView } from "./go-board-view.js";
+import { lessonSeals } from "./primer-seals.js";
 import { FINAL_EXAM, LESSONS, examOf, lessonPuzzles, lessonTitle, puzzleById } from "./primer-go-bank.js";
-import { N, Puzzle, cell as cellOf, cellName, demoFrames, demoOf, focusOf, gameOf, hintOf, youOf } from "./primer-go.js";
+import { N, Puzzle, cell as cellOf, cellName, countFrames, countLabels, demoFrames, demoOf, focusOf, gameOf, hintOf, isCountChoice, youOf } from "./primer-go.js";
 import { LessonRun } from "./primer.js";
 import { nextStepNode, stepKey } from "./next-step.js";
+import { heardOver, helpSlip, rightSlip, slipNode } from "./slip.js";
 
 const DEMO_MS = 500;
 const STATE_TEXT = { done: "学过", skipped: "考过了，没学", learning: "正在学", todo: "还没学" };
@@ -64,6 +66,8 @@ export function createGoPrimer(ctx) {
 
   function sayIt(text, tone = "plain") {
     say = text ? { text, tone, at: Date.now() } : null;
+    // 清掉就连插件来的那一句一起清（换了一题，上一题她说的不再挂着）
+    if (!text) heard = null;
   }
 
   // ── 课表、开课、考 ─────────────────────────────
@@ -115,8 +119,20 @@ export function createGoPrimer(ctx) {
     ctx.render();
   }
 
+  // ── 落子的动效（同对弈那一盘：子夹下来、提子飘进棋罐旁边的数） ──
+  // 棋盘那一层看手数多了一手、last、captured 才播。她的应手在题里是和你那一手一起下掉的：先摆你那一手（stage），隔一会儿再摆她的。
+  /** 你那一手下完、她还没应时棋盘上那一份：{ cells, moves, last, captured }。 */
+  let stage = null;
+  let stageT = 0;
+  const REPLY_MS = 700;
+  function clearStage() {
+    clearTimeout(stageT);
+    stage = null;
+  }
+
   function loadPuzzle() {
     const p = run?.puzzle;
+    clearStage();
     view.clearFlash();
     marks = [];
     areaMarks = [];
@@ -132,6 +148,8 @@ export function createGoPrimer(ctx) {
     puzzle = null;
     marks = [];
     areaMarks = [];
+    // 回课表：题里她说的那一句（提示、对错）不再挂着；课表上她要说的由插件再给
+    sayIt(null);
     sel = defaultRow();
     send({ type: "primer-list", game: GAME });
     ctx.render();
@@ -175,6 +193,8 @@ export function createGoPrimer(ctx) {
     }
     if (run.phase === "try") sayIt(run.tryRight ? "嗯，你已经会了一半。" : (note ?? "对了。"), "ok");
     else sayIt(note ?? "对。", "ok");
+    // 做对了：这一句是一张石绿「对」的小笺（web/slip.js）
+    if (say) say.slip = rightSlip(rec.errors, say.text);
     ctx.render();
   }
 
@@ -209,19 +229,23 @@ export function createGoPrimer(ctx) {
     const q = p();
     const h1 = hintOf(q, 1).text;
     if (level <= 1) {
-      sayIt(why ? `${why}${h1 ? `${/[。？！]$/.test(why) ? "" : "。"}${h1}` : ""}` : h1, "hint");
+      // 数子的题：第一级提示起棋盘上标出数
+      const h = isCountChoice(q) ? `${h1}我把数标在棋盘上了。` : h1;
+      sayIt(why ? `${why}${h ? `${/[。？！]$/.test(why) ? "" : "。"}${h}` : ""}` : h, "hint");
     } else if (level === 2) {
       const h2 = hintOf(q, 2);
       marks = h2.mark ?? [];
       areaMarks = h2.area ?? [];
       if (q.kind === "choice") sayIt(`${why ? `${why} ` : ""}${h1}`, "hint");
-      else sayIt(`${why ? `${why} ` : ""}看这里。`, "hint");
+      else sayIt(`${why ? `${why} ` : ""}${h2.text ?? "看这里。"}`, "hint");
     } else {
       marks = [];
       areaMarks = [];
       sayIt(`${why ? `${why} ` : ""}我摆一遍。`, "hint");
       playDemo(demoOf(q), true);
     }
+    // 做错了（不是点的「提示」）：这一句换成小笺，小印是帮到第几步
+    if (why && say) say.slip = helpSlip(level, say.text);
     ctx.render();
   }
 
@@ -272,8 +296,9 @@ export function createGoPrimer(ctx) {
   }
 
   function finishLesson() {
-    send({ type: "primer-done", game: GAME, lesson: run.lesson, summary: run.summary() });
+    // 先清，插件回的课末那一句才留得住
     sayIt(null);
+    send({ type: "primer-done", game: GAME, lesson: run.lesson, summary: run.summary() });
     ctx.render();
   }
 
@@ -291,6 +316,7 @@ export function createGoPrimer(ctx) {
       return;
     }
     const results = run.records.map((r) => ({ id: r.id, ok: r.done && r.own, trace: r.trace }));
+    sayIt(null);
     send({ type: "primer-exam", game: GAME, scope: examScope, results });
     const allOk = results.every((r) => r.ok);
     examNote =
@@ -306,7 +332,6 @@ export function createGoPrimer(ctx) {
     sel = examScope === "all" ? (allOk ? LESSONS.length - 1 : defaultRow()) : k >= 0 ? k : sel;
     run = null;
     puzzle = null;
-    sayIt(null);
     ctx.render();
   }
 
@@ -319,6 +344,7 @@ export function createGoPrimer(ctx) {
   function playDemo(d, hint) {
     stopDemo();
     const q = p();
+    if (d.count) return playCount(q, d, hint);
     if (d.choose !== undefined) {
       showRight = d.choose;
       sayIt(hint ? "是这个。你来选。" : "是这个。", "hint");
@@ -330,6 +356,7 @@ export function createGoPrimer(ctx) {
     const frames = base.map((f) => ({
       cells: f.cells,
       labels: f.numbers,
+      links: f.links ?? [],
       ghosts: d.demo ? [...f.cells.keys()].filter((i) => f.cells[i] && f.cells[i] !== start[i]) : [],
     }));
     if (frames.length < 2) return;
@@ -358,6 +385,41 @@ export function createGoPrimer(ctx) {
     demo.timer = setTimeout(tick, DEMO_MS);
   }
 
+  /**
+   * 数子的演示（第七课 · 数）：一帧一帧数（countFrames），每帧停的时间不一样，她边数边说；数完指着答案（提示里）。
+   * 动效「关」直接到最后一帧。
+   */
+  function playCount(q, d, hint) {
+    const frames = countFrames(q).map((f) => ({ cells: f.cells, owner: f.owner, labels: f.numbers, links: [], ghosts: [], say: f.say, hold: f.hold }));
+    const finish = () => {
+      if (!demo) return;
+      demo.done = true;
+      demo.timer = 0;
+      if (d.choose !== undefined) showRight = d.choose;
+      const last = demo.frames[demo.frames.length - 1].say;
+      sayIt(hint && d.choose !== undefined ? `${last}你来选。` : last, "hint");
+      ctx.render();
+    };
+    demo = { frames, k: 0, hint, timer: 0, done: false };
+    if (ctx.reduced()) {
+      demo.k = frames.length - 1;
+      return finish();
+    }
+    if (frames[0].say) sayIt(frames[0].say, "hint");
+    ctx.render();
+    const tick = () => {
+      if (!demo) return;
+      if (demo.k >= demo.frames.length - 1) return finish();
+      demo.k++;
+      const f = demo.frames[demo.k];
+      if (f.say) sayIt(f.say, "hint");
+      ctx.render();
+      if (demo.k >= demo.frames.length - 1) return finish();
+      demo.timer = setTimeout(tick, f.hold || DEMO_MS);
+    };
+    demo.timer = setTimeout(tick, frames[0].hold || DEMO_MS);
+  }
+
   function stopDemo() {
     if (demo?.timer) clearTimeout(demo.timer);
     demo = null;
@@ -369,6 +431,7 @@ export function createGoPrimer(ctx) {
     stopDemo();
     if (wasHint && puzzle) {
       puzzle.reset();
+      clearStage();
       sayIt("你来。", "hint");
     }
     ctx.render();
@@ -378,6 +441,7 @@ export function createGoPrimer(ctx) {
   function playExample() {
     const q = run.puzzles[0];
     puzzle = q.kind !== "game" ? new Puzzle(q) : null;
+    clearStage();
     playDemo(demoOf(q), false);
   }
 
@@ -399,6 +463,8 @@ export function createGoPrimer(ctx) {
     const q = p();
     view.clearFlash();
     if (q.kind === "move") {
+      // 她还没应完（棋盘上还是你那一手）：等她下完
+      if (stage) return true;
       const r = puzzle.move(s);
       if (!r.ok) {
         if (r.outside) {
@@ -408,6 +474,24 @@ export function createGoPrimer(ctx) {
         puzzle.reset();
         wrong(r.why, s);
         return true;
+      }
+      const ms = puzzle.game.moves;
+      if (r.reply !== undefined && r.reply >= 0 && ms.length >= 2) {
+        // 先摆你这一手（她那一手拿掉、她提的子放回去），隔一会儿再摆她的（动效「关」直接一起摆上）
+        const mine = ms[ms.length - 2];
+        const hers = ms[ms.length - 1];
+        const cells = Int8Array.from(puzzle.cells);
+        cells[hers.cell] = 0;
+        for (const c of hers.captured ?? []) cells[c] = mine.color;
+        stage = { cells, moves: ms.length - 1, last: mine.cell, captured: mine.captured ?? [] };
+        clearTimeout(stageT);
+        stageT = setTimeout(
+          () => {
+            stage = null;
+            ctx.render();
+          },
+          ctx.reduced() ? 0 : REPLY_MS,
+        );
       }
       if (r.done) right({});
       else if (r.reply !== undefined && r.reply >= 0) sayIt(`她应了 ${cellName(r.reply)}。接着下。`, "plain");
@@ -492,10 +576,6 @@ export function createGoPrimer(ctx) {
       hint();
       return true;
     }
-    if (k === "w" || k === "W") {
-      why();
-      return true;
-    }
     if (k === "n" || k === "N") {
       // 下一题（做完了才往下；没做完的跳过要点按钮）
       if (!inPuzzle() || p()?.kind === "game") act(2);
@@ -524,21 +604,6 @@ export function createGoPrimer(ctx) {
       return true;
     }
     return false;
-  }
-
-  /** 「为什么？」：这一课的规则讲一遍（写死的那句）。 */
-  function why() {
-    if (!run || mode === "list") return;
-    const l = LESSONS.find((x) => x.id === (p()?.lesson ?? run.lesson));
-    if (l) sayIt(l.rule, "plain");
-    ctx.render();
-  }
-
-  /** 「这条规则再说一遍」：她讲的那两句。 */
-  function again() {
-    const l = LESSONS.find((x) => x.id === (p()?.lesson ?? run?.lesson));
-    if (l) sayIt(l.talk.join(""), "plain");
-    ctx.render();
   }
 
   const optionsOf = () => {
@@ -644,7 +709,8 @@ export function createGoPrimer(ctx) {
       setBtn(a3, "回课表");
       return;
     }
-    setBtn(a1, "提示", { disabled: solved || !!demo });
+    // 「提示」挪进题签（题目下面）；盘边这一格空着
+    setBtn(a1, "", { on: false });
     setBtn(a2, solved ? (run.last ? "学完这一课" : "下一题") : "跳过", { primary: solved });
     setBtn(a3, "回课表");
   }
@@ -701,15 +767,23 @@ export function createGoPrimer(ctx) {
     if (list) return renderList(ctx.listBox);
     const q = p();
     const f = demo ? demo.frames[demo.k] : null;
-    const cells = f ? f.cells : puzzle ? puzzle.cells : q && q.kind !== "game" ? gameOf(q).cells : new Int8Array(N * N);
-    const live = inPuzzle() && !demo;
-    const last = puzzle && !demo ? (puzzle.game.moves.at(-1)?.cell ?? -1) : -1;
+    const st = demo ? null : stage;
+    // 数子的题：死子一直标着（淡、打 ×）；要了提示（或答错一回）以后棋盘上才标出数，先让你自己数
+    const countQ = !f && q && isCountChoice(q);
+    const deadCells = countQ ? (q.dead ?? []).map(cellOf) : [];
+    const counted = countQ && run && run.record.level >= 1 ? countLabels(q) : null;
+    const cells = f ? f.cells : st ? st.cells : puzzle ? puzzle.cells : q && q.kind !== "game" ? gameOf(q).cells : new Int8Array(N * N);
+    const live = inPuzzle() && !demo && !st;
+    const lastMv = puzzle && !demo ? puzzle.game.moves.at(-1) : null;
+    const last = st ? st.last : (lastMv?.cell ?? -1);
     const ghostOk = live && q?.kind === "move" && hover && puzzle.game.whyIllegal(hover[1] * N + hover[0]) === null;
     view.draw({
       size: N,
       cells,
-      moves: demo ? -1 : (puzzle?.game.moves.length ?? 0),
+      moves: demo ? -1 : st ? st.moves : (puzzle?.game.moves.length ?? 0),
       last,
+      // 这一手提掉的子：落子停住那一刻一颗颗拿起来飘进棋罐旁边的数（web/feel-capture.js）
+      captured: st ? st.captured : (lastMv?.captured ?? []),
       hover: ghostOk ? hover : null,
       ghost: q && q.kind !== "game" ? youOf(q) : 1,
       cursor: live ? cursor : null,
@@ -718,7 +792,12 @@ export function createGoPrimer(ctx) {
       marks: demo ? [] : marks,
       area: demo ? [] : areaMarks,
       picked: puzzle && !demo ? [...puzzle.picked] : [],
-      labels: f?.labels ?? [],
+      labels: f?.labels ?? counted?.numbers ?? [],
+      own: counted?.tint ?? null,
+      dead: deadCells,
+      links: f?.links ?? [],
+      // 数子的演示：已经数到的地（小方块）
+      owner: f?.owner ?? null,
       ghosts: f?.ghosts ?? [],
     });
   }
@@ -748,6 +827,19 @@ export function createGoPrimer(ctx) {
     box.style.height = wrap ? `${Math.max(240, wrap.clientHeight - 8)}px` : ctx.canvas.style.height;
     box.append(el("h2", "pr-title", "启蒙 · 围棋"));
     if (examNote) box.append(el("p", "pr-note", examNote));
+    // 一排印：一课一枚，学到哪一眼看得出（web/primer-seals.js）
+    box.append(
+      lessonSeals(
+        LESSONS,
+        (k) => lessonState(LESSONS[k].id),
+        sel,
+        (k) => {
+          sel = k;
+          ctx.render();
+        },
+        lessonTitle,
+      ),
+    );
     const ol = el("ol", "pr-list");
     ol.setAttribute("aria-label", "课表");
     LESSONS.forEach((l, k) => {
@@ -761,7 +853,10 @@ export function createGoPrimer(ctx) {
       head.append(el("span", "pr-name", lessonTitle(k)));
       const learning = st === "learning" && data.current?.lesson === l.id;
       const stText = learning ? `正在学：第 ${(data.current.puzzle ?? 0) + 1} 题` : STATE_TEXT[st];
-      head.append(el("span", `pr-st ${st}`, stText + ((data.suggest ?? []).includes(l.id) && st !== "done" ? " · 建议学一下" : "")));
+      // 没学的不写「还没学」（印已经是淡的）；别的照写
+      const suggest = (data.suggest ?? []).includes(l.id) && st !== "done" ? "建议学一下" : "";
+      const stLine = learning ? stText : st === "todo" ? suggest : [stText, suggest].filter(Boolean).join(" · ");
+      head.append(el("span", `pr-st ${st}`, stLine));
       li.append(head);
       if (k === sel) {
         const acts = el("div", "pr-acts");
@@ -775,13 +870,12 @@ export function createGoPrimer(ctx) {
     box.append(ol);
     const foot = el("p", "pr-foot");
     foot.append(button("整套考一下", "chip", () => openExam("all"), "五道结业题，全对直接去第八课"));
-    foot.append(el("span", "muted", "五道结业题，全对直接到第八课。"));
     box.append(foot);
     // 选着的那一行滚进来
     requestAnimationFrame(() => ol.querySelector(".sel")?.scrollIntoView?.({ block: "nearest" }));
   }
 
-  /** 侧边栏「启蒙」页：这一题、她的话、选项 / 好了、这一课的小圆点、「这条规则再说一遍」「为什么？」。 */
+  /** 侧边栏「启蒙」页（摆在桌上就是题签）：这一题、提示、她的话、选项 / 好了、这一课的小圆点、这一课的规则。 */
   function renderPage(box) {
     box.textContent = "";
     if (mode === "list") {
@@ -807,6 +901,9 @@ export function createGoPrimer(ctx) {
       const talk = el("div", "pr-talk");
       for (const t of run.tryRight ? [l.talk[0]] : l.talk) talk.append(el("p", "", t));
       box.append(talk);
+      // 她边摆边说的（数子的演示一句句说）
+      const her = demo ? sayText() : null;
+      if (her) box.append(sayNode(her));
       const st = nextStep();
       if (st) box.append(nextStepNode(st, ctx));
       box.append(el("p", "note", "棋盘上摆的是试试看那一题。"));
@@ -830,6 +927,13 @@ export function createGoPrimer(ctx) {
         });
         box.append(g);
       }
+      // 「提示」在题目下面（以前在盘边那一排）：做着题、没在摆的时候才有；H 键照旧
+      if (mode === "lesson" && inPuzzle() && !demo) {
+        const row = el("div", "pr-acts pr-hint");
+        const level = run.record.level;
+        row.append(button(level >= 3 ? "再摆一遍" : "提示", "chip", () => (hint(), ctx.render()), "要一点提示（H）：先说方向，再标出来，最后摆一遍"));
+        box.append(row);
+      }
       const her = sayText();
       if (her) box.append(sayNode(her));
       // 下一步（好了 · 下一题 · 学完这一课）：在她的话正下方，眼睛做完题正看着这里
@@ -843,20 +947,17 @@ export function createGoPrimer(ctx) {
     dots.setAttribute("aria-label", ds.map((d, i) => `第 ${i + 1} 题${DOT_TEXT[d.state]}`).join("，"));
     for (const d of ds) dots.append(el("i", `pr-dot ${d.state}${d.current ? " cur" : ""}`));
     box.append(dots);
-    if (mode === "lesson") {
-      const acts = el("div", "pr-acts");
-      acts.append(button("这条规则再说一遍", "chip", again), button("为什么？", "chip", why, "这一课的规则（W）"));
-      box.append(acts);
+    // 这一课的规则直接写着（长了只露一行 +「展开」，web/fold.js）
+    // 她讲的时候上面就是她讲的两句，不再重复
+    if (mode === "lesson" && run.phase !== "talk") {
+      const l = LESSONS[k];
+      if (l?.rule) box.append(el("p", "pr-rule", `规则：${l.rule}`));
     }
   }
 
-  /** 键盘提示（main.js 画在棋盘下沿那一条）：只写现在真能用的；没有就回 null。 */
-  function keys() {
-    if (mode !== "lesson") return null;
-    return [multi() && !run.record.done && "空格 点点", "回车 下一步", "H 提示", "W 为什么", "Esc 回课表"];
-  }
-
   function sayNode(s) {
+    // 做错了：她那一句是一张小笺（web/slip.js）
+    if (s.slip) return slipNode(s.slip);
     const n = el("p", `pr-say ${s.tone ?? ""}`, s.text);
     n.setAttribute("aria-live", "polite");
     return n;
@@ -864,7 +965,7 @@ export function createGoPrimer(ctx) {
 
   /** 她最新的一句：写死的那几句和插件来的台词、模型的话，哪个新用哪个。 */
   function sayText() {
-    if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };
+    if (heard && heardAt > (say?.at ?? 0)) return heardOver(say, heard);
     return say;
   }
 
@@ -886,7 +987,6 @@ export function createGoPrimer(ctx) {
     hear,
     sayText,
     renderPage,
-    keys,
     get started() {
       return true;
     },
@@ -962,6 +1062,8 @@ export function createGoPrimer(ctx) {
         if (q.kind === "move") {
           // 演示里你的那几手（她的应自动下）
           for (const c of d.demo) {
+            // 她的应手还在等着摆：直接摆上
+            clearStage();
             if (puzzle.done) break;
             if (puzzle.replies.includes(c) && puzzle.game.cells[c]) continue;
             if (puzzle.game.whyIllegal(c) !== null) continue;

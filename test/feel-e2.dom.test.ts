@@ -2,36 +2,17 @@
 // 落子播着时点下一手照样下得进去；「少」悬停不漂、「关」直接到；复盘、看以前的局不播落下；她的两档节奏（干脆 / 犹豫）。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（install 后 pauseAt）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { createServer, type Server } from "node:http";
-import { createRequire } from "node:module";
-import { existsSync } from "node:fs";
-import { extname, join, normalize } from "node:path";
+import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
 import { REACH } from "../web/feel-hand.js";
-import { pauseClock, readWeb, NO_LIGHT, listenSafe } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page } from "./dom-setup.js";
 
 // 只在 page.evaluate 里（浏览器那边）用到；tsconfig 不带 DOM 库
 declare const window: any;
 declare const document: any;
 declare const PointerEvent: any;
-type Page = any;
-type Browser = { newPage(o: unknown): Promise<Page>; close(): Promise<void> };
 
-let pw: { chromium: { launch(): Promise<Browser> } } | null = null;
-try {
-  pw = createRequire(import.meta.url)("playwright");
-} catch {
-  pw = null;
-}
-
-const web = join(__dirname, "..", "web");
-const FAKE = `
-  window.__sent = [];
-  window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {},
-    onPause(fn) { window.__pause = fn; }, onResume() {} };
-`;
-const TYPES: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".json": "application/json" };
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 const C15 = "ABCDEFGHIJKLMNO";
 const at15 = (n: string) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
@@ -57,16 +38,7 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
     await page.clock.runFor(200);
   };
   beforeAll(async () => {
-    server = createServer((req, res) => {
-      const url = new URL(req.url ?? "/", "http://x");
-      if (url.pathname === "/_/window.js") return void res.writeHead(200, { "content-type": "text/javascript" }).end(FAKE);
-      const file = normalize(join(web, url.pathname === "/" ? "index.html" : url.pathname));
-      if (!file.startsWith(web) || !existsSync(file)) return void res.writeHead(404).end();
-      res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" }).end(readWeb(file));
-    });
-    await listenSafe(server);
-    const addr = server.address();
-    base = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}/`;
+    ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层开着、真的在算光），拿不到显卡退回 swiftshader（test/screens/launch.mjs）
     browser = (await launchBrowser(pw!.chromium)).browser;
   }, 30_000);
@@ -194,7 +166,7 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
   });
 
   // 一局下完后从其中一步选「换一手」：那一盘传 drop: false，照播
-  it("复盘里「从这里换一手」的那一盘：开出来不重放前面那几手，之后新下的一手照样落下", { timeout: 40_000 }, async () => {
+  it("复盘里「从这里接着下」的那一盘：开出来不重放前面那几手，之后新下的一手照样落下", { timeout: 40_000 }, async () => {
     const page = await open();
     await gomoku(page);
     await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
@@ -333,7 +305,7 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
     await page.close();
   });
 
-  it("下完收子：下完了点「再来一局」，盘上的子一颗颗飞回罐里（飞行层上有子），不到一秒收完；「关」不播", { timeout: 40_000 }, async () => {
+  it("下完收子：下完了点「再来一局」，盘上的子一颗颗飞回罐里（飞行层上有子），不到一秒收完，不播开局的「请」；「关」不播", { timeout: 40_000 }, async () => {
     for (const motion of ["normal", "off"]) {
       const page = await open({ motion });
       await gomoku(page);
@@ -344,6 +316,8 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
       expect(await page.textContent("#act3")).toBe("再来一局");
       await page.evaluate(() => document.getElementById("act3").click());
       await page.clock.runFor(120);
+      // 收子就是开场：不再盖一层墨雾浮「请」
+      expect(await page.evaluate(() => !document.getElementById("open-rite").hidden), motion).toBe(false);
       if (motion === "normal") expect(await flyInk(page), motion).toBeGreaterThan(0);
       else expect(await flyInk(page), motion).toBe(0);
       expect(await page.evaluate(() => window.__boardGames().moves), motion).toBeLessThanOrEqual(1);
@@ -351,6 +325,42 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
       await page.evaluate(() => window.__boardGamesHush());
       // 收完了：飞行层空了（她先手的那一颗也落定了）
       await page.clock.runFor(1500);
+      expect(await flyInk(page), motion).toBe(0);
+      await page.close();
+    }
+  });
+
+  it("象棋再来一局：不收子、不播「请」，盘上的子滑回开局的位置、吃掉的从棋盒里出来（归位，一下 lead），一秒多归完；「关」不播", { timeout: 40_000 }, async () => {
+    // 炮二平五、马8进7、炮五进四（打掉中卒，黑卒进了你的盒）
+    const moves = ["h2e2", "h9g7", "e2e6"].map((t) => (t.charCodeAt(0) - 97 + Number(t[1]) * 9) | ((t.charCodeAt(2) - 97 + Number(t[3]) * 9) << 7));
+    for (const motion of ["normal", "off"]) {
+      const page = await open({ game: "xiangqi", motion });
+      await page.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), moves);
+      await page.clock.runFor(1200);
+      await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
+      await page.clock.runFor(6000);
+      await page.evaluate(() => window.__boardGamesFeel.finish());
+      await page.clock.runFor(50);
+      expect(await page.textContent("#act3")).toBe("再来一局");
+      await page.evaluate(() => {
+        const f = window.__boardGamesFeel;
+        const plays: { dur: number; lead: boolean }[] = (window.__plays = []);
+        const play = f.play.bind(f);
+        f.play = (e: any) => (plays.push({ dur: e.dur, lead: !!e.lead }), play(e));
+      });
+      await page.evaluate(() => document.getElementById("act3").click());
+      await page.clock.runFor(120);
+      expect(await page.evaluate(() => !document.getElementById("open-rite").hidden), motion).toBe(false);
+      const plays: { dur: number; lead: boolean }[] = await page.evaluate(() => window.__plays);
+      if (motion === "normal") {
+        expect(plays.some((p) => p.lead), motion).toBe(true);
+        expect(await flyInk(page), motion).toBeGreaterThan(0);
+        // 归位播着时不算开局分析（一片片在主线程上跑，会抢动画的帧），播完才算
+        expect(await page.evaluate(() => window.__boardGames().xiangqi?.analyzed), motion).toBe(false);
+      } else expect(plays.length, motion).toBe(0);
+      await page.clock.runFor(1500);
+      expect(await page.evaluate(() => window.__boardGames().xiangqi?.analyzed), `${motion}：播完算好了`).toBe(true);
+      await page.evaluate(() => window.__boardGamesHush());
       expect(await flyInk(page), motion).toBe(0);
       await page.close();
     }

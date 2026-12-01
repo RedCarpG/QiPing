@@ -84,7 +84,9 @@ body {
   height: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  overflow: hidden;
+  /* clip 不是 hidden：hidden 的盒子照样能被 focus()、scrollIntoView 卷动——伸出去的光照画布、摆件让它多出几像素宽，
+     一聚焦（没写 preventScroll 的）整张桌子就往左挪几像素，正中的小笺跟着偏 */
+  overflow: clip;
   background: var(--bg-grad);
   /* 小窗是透明无边框的，卡片自己收一个很小的圆角，外沿一道很淡的线 */
   border-radius: var(--card-radius, 0.6rem);
@@ -96,9 +98,10 @@ body {
   inset: 0;
   pointer-events: none;
 }
+/* 底色也铺一层在这里：.atmo 自成一层（z-index），里面的混合（宣纸的 soft-light、multiply）只和这一层里的东西混，没有底色就混不上 */
 .atmo {
   z-index: -1;
-  background: var(--glows);
+  background: var(--glows), var(--bg-grad);
 }
 /* 星点：main.js 生成一次 SVG；用不用、多亮看主题 */
 .stars {
@@ -113,17 +116,21 @@ body {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='640'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.008 0.013' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0.62 0 0 0 0 0.55 0 0 0 0 0.48 0 0 0 2.2 -0.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E")
     center / cover;
 }
-/* 宣纸纤维：横向长纤维 */
+/* 宣纸：主题给了 --paper-tex（一张贴图）就用它；没给的（options 里另两份）用老的横向长纤维。浓淡、叠法看 --paper-opacity、--paper-blend */
 .paper {
   opacity: var(--paper-opacity, 0);
   mix-blend-mode: var(--paper-blend, normal);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  background: var(
+    --paper-tex,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E")
+  );
 }
 /* 主题自己的一层（水墨的晕、竹席的纹……） */
 .wash {
   background: var(--wash, none);
 }
-.veil {
+/* 主题给的一层淡色（--veil）；不叫 .veil，免得套上菜单蒙层（menu.css 的 #veil）的糊和纸色 */
+.tint {
   background: var(--veil, transparent);
 }
 
@@ -138,4 +145,84 @@ body {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* ── 加载页（#boot）：小窗一打开就盖着，和卡片同一张纸、同一个圆角；中间一枚「枰」印、底下「摆棋盘」三个点一呼一吸。
+   main.js 的 bootDone 加 .gone 淡掉、再 hidden；点得穿（不挡页面测试点按钮）。脚本出错收不到偏好时，boot-fail 12 秒后自己淡掉。
+   动效「关」：pages.css 停掉所有动画，三个点就静着，bootDone 直接藏 ── */
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.4rem;
+  background: var(--bg-grad);
+  border-radius: var(--card-radius, 0.6rem);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  pointer-events: none;
+  animation: boot-fail 0.4s ease 12s forwards;
+  transition: opacity 0.32s ease;
+}
+.boot.gone {
+  opacity: 0;
+}
+.boot-seal {
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  border-radius: 4px;
+  background: var(--vermilion);
+  color: #fbeee4;
+  font: 400 2.3rem/1 var(--font-scene);
+  rotate: -4deg;
+  animation: boot-seal 0.5s ease-out both;
+}
+.boot-say {
+  font: 400 1.2rem/1 var(--font-scene);
+  letter-spacing: 0.3em;
+  color: var(--muted);
+}
+.boot-say i {
+  display: inline-block;
+  width: 0.28rem;
+  height: 0.28rem;
+  margin-left: 0.22rem;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  animation: boot-dot 1.2s ease-in-out infinite;
+}
+.boot-say i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.boot-say i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes boot-seal {
+  from {
+    opacity: 0;
+    scale: 1.15;
+  }
+}
+@keyframes boot-dot {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes boot-fail {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+/* 动效「关」也要留着这道保险（只是不淡，到点直接藏） */
+:root[data-motion="off"] .boot {
+  animation: boot-fail 0s 12s forwards !important;
 }
