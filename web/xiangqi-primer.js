@@ -10,6 +10,7 @@ import { FINAL_EXAM, LESSONS, examOf, lessonPuzzles, lessonTitle, puzzleById } f
 import { Puzzle, demoOf, fenOf, hintOf, options, sqName } from "./primer-xq.js";
 import { LessonRun } from "./primer.js";
 import { nextStepNode, stepKey } from "./next-step.js";
+import { helpSlip, slipNode } from "./slip.js";
 import { BLACK, Game, RED, colorOf, fromOf, moveOf, toOf } from "./xiangqi-rules.js";
 
 const DEMO_MS = 500;
@@ -235,6 +236,8 @@ export function createXqPrimer(ctx) {
       sayIt(`${why ? `${why} ` : ""}我摆一遍。`, "hint");
       playDemo(demoOf(q), true);
     }
+    // 做错了（不是点的「提示」）：这一句换成小笺，小印是帮到第几步
+    if (why && say) say.slip = helpSlip(level, say.text);
     ctx.render();
   }
 
@@ -897,6 +900,8 @@ export function createXqPrimer(ctx) {
   }
 
   function sayNode(s) {
+    // 做错了：她那一句是一张小笺（web/slip.js）
+    if (s.slip) return slipNode(s.slip);
     const n = el("p", `pr-say ${s.tone ?? ""}`, s.text);
     n.setAttribute("aria-live", "polite");
     return n;

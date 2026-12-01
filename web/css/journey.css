@@ -1697,6 +1697,12 @@ button.jr-card:not([disabled]):hover,
     var(--vermilion);
   opacity: 0.3;
 }
+/* 残局、启蒙：还没帮到的那几级是空框（web/slip.js 的 helpSlip） */
+.jr-oops-lives i.off {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--vermilion);
+  opacity: 0.5;
+}
 .jr-oops-left {
   font-size: 1.15rem;
   color: var(--muted);

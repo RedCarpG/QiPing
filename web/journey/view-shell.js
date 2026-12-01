@@ -6,6 +6,7 @@
 
 import { brushable } from "../side.js";
 import { createJourneyUi, el, END_NAME, livesText, runLineText } from "./ui.js";
+import { slipNode } from "../slip.js";
 import { TYPE_NAME, nodeById } from "./map.js";
 import { activeCards, isV2, puzzleRules, runMs } from "./run.js";
 import { sliceBudget } from "../think.js";
@@ -515,24 +516,18 @@ export function createJourneyShell(ctx, o) {
     box.append(p);
   }
 
-  /** 做错了的那张小笺（在题签里，她那一句的位置）：摆着错的那一手时写「点一下回到题面」，回去了小笺留着、这一行不写。 */
+  /** 做错了的那张小笺（在题签里，她那一句的位置；web/slip.js）：摆着错的那一手时写「点一下棋盘回到题面」，回去了小笺留着、这一行不写。 */
   function slipBox(her) {
     const s = her.slip;
-    const box = el("div", `jr-oops${s.failed ? " failed" : ""}`);
-    box.setAttribute("role", "status");
-    const head = el("div", "jr-oops-head");
-    head.append(el("span", "jr-oops-seal", s.failed ? "败" : "错"));
-    const lives = el("span", "jr-oops-lives");
-    lives.setAttribute("aria-hidden", "true");
-    for (let k = 0; k < s.total; k++) lives.append(el("i", k < s.used ? "spent" : ""));
-    head.append(lives, el("span", "jr-oops-left", s.failed ? "这一关没过" : s.forgiven ? "悔一手：这次不算" : `还能错 ${s.total - s.used} 次`));
-    // 为什么那一句用 pr-say：题签逐字写出来（main.js 的 writeDeskSay）、读屏念整句
-    const why = el("p", "pr-say jr-oops-why", s.why);
-    why.setAttribute("aria-label", her.text);
-    why.setAttribute("aria-live", "polite");
-    box.append(head, why);
-    if (!s.failed && o.oopsOpen?.()) box.append(el("p", "jr-oops-tip", "点一下棋盘回到题面"));
-    return box;
+    return slipNode({
+      seal: s.failed ? "败" : "错",
+      cls: s.failed ? "failed" : "",
+      marks: Array.from({ length: s.total }, (_, k) => (k < s.used ? "spent" : "")),
+      left: s.failed ? "这一关没过" : s.forgiven ? "悔一手：这次不算" : `还能错 ${s.total - s.used} 次`,
+      text: s.why,
+      label: her.text,
+      tip: !s.failed && o.oopsOpen?.() ? "点一下棋盘回到题面" : "",
+    });
   }
 
   function sayText() {

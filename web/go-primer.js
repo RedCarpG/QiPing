@@ -10,6 +10,7 @@ import { FINAL_EXAM, LESSONS, examOf, lessonPuzzles, lessonTitle, puzzleById } f
 import { N, Puzzle, cell as cellOf, cellName, countFrames, countLabels, demoFrames, demoOf, focusOf, gameOf, hintOf, isCountChoice, youOf } from "./primer-go.js";
 import { LessonRun } from "./primer.js";
 import { nextStepNode, stepKey } from "./next-step.js";
+import { helpSlip, slipNode } from "./slip.js";
 
 const DEMO_MS = 500;
 const STATE_TEXT = { done: "学过", skipped: "考过了，没学", learning: "正在学", todo: "还没学" };
@@ -241,6 +242,8 @@ export function createGoPrimer(ctx) {
       sayIt(`${why ? `${why} ` : ""}我摆一遍。`, "hint");
       playDemo(demoOf(q), true);
     }
+    // 做错了（不是点的「提示」）：这一句换成小笺，小印是帮到第几步
+    if (why && say) say.slip = helpSlip(level, say.text);
     ctx.render();
   }
 
@@ -951,6 +954,8 @@ export function createGoPrimer(ctx) {
   }
 
   function sayNode(s) {
+    // 做错了：她那一句是一张小笺（web/slip.js）
+    if (s.slip) return slipNode(s.slip);
     const n = el("p", `pr-say ${s.tone ?? ""}`, s.text);
     n.setAttribute("aria-live", "polite");
     return n;

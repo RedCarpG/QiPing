@@ -10,6 +10,7 @@ import { SIZE, fiveThrough } from "./gomoku-rules.js";
 import { nextStepNode, stepKey } from "./next-step.js";
 import { sliceBudget } from "./think.js";
 import { herLands } from "./her-lands.js";
+import { helpSlip, slipNode } from "./slip.js";
 
 /** 页面里再证一道题的节点上限（bench/gen-puzzles.mjs 生成时就挑这个以内的）。 */
 export const PAGE_NODES = 6000;
@@ -302,6 +303,8 @@ export function createGomokuPuzzle(ctx) {
       sayIt(`${why ?? ""}我摆一遍。`, "hint");
       playDemo();
     }
+    // 做错了（不是点的「提示」）：这一句换成小笺，小印是帮到第几步
+    if (why && say) say.slip = helpSlip(level, say.text);
     ctx.render();
   }
 
@@ -608,7 +611,9 @@ export function createGomokuPuzzle(ctx) {
         box.append(row);
       }
       const her = sayText();
-      if (her) {
+      // 做错了：她那一句是一张小笺（web/slip.js）
+      if (her?.slip) box.append(slipNode(her.slip));
+      else if (her) {
         const n = el("p", `pr-say ${her.tone ?? ""}`, her.text);
         n.setAttribute("aria-live", "polite");
         box.append(n);
