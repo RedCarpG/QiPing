@@ -7,7 +7,7 @@
 import { createGoBoardView } from "./go-board-view.js";
 import { lessonSeals } from "./primer-seals.js";
 import { FINAL_EXAM, LESSONS, examOf, lessonPuzzles, lessonTitle, puzzleById } from "./primer-go-bank.js";
-import { N, Puzzle, cell as cellOf, cellName, countFrames, demoFrames, demoOf, focusOf, gameOf, hintOf, youOf } from "./primer-go.js";
+import { N, Puzzle, cell as cellOf, cellName, countFrames, countLabels, demoFrames, demoOf, focusOf, gameOf, hintOf, isCountChoice, youOf } from "./primer-go.js";
 import { LessonRun } from "./primer.js";
 import { nextStepNode, stepKey } from "./next-step.js";
 
@@ -779,7 +779,9 @@ export function createGoPrimer(ctx) {
     const q = p();
     const f = demo ? demo.frames[demo.k] : null;
     const st = demo ? null : stage;
-    const cells = f ? f.cells : st ? st.cells : puzzle ? puzzle.cells : q && q.kind !== "game" ? gameOf(q).cells : new Int8Array(N * N);
+    // 数子的题：棋盘上一直标着数（死子拿掉），你看着比、算贴目，不用一个个点着数
+    const counted = !f && q && isCountChoice(q) ? countLabels(q) : null;
+    const cells = f ? f.cells : counted ? counted.cells : st ? st.cells : puzzle ? puzzle.cells : q && q.kind !== "game" ? gameOf(q).cells : new Int8Array(N * N);
     const live = inPuzzle() && !demo && !st;
     const lastMv = puzzle && !demo ? puzzle.game.moves.at(-1) : null;
     const last = st ? st.last : (lastMv?.cell ?? -1);
@@ -799,7 +801,8 @@ export function createGoPrimer(ctx) {
       marks: demo ? [] : marks,
       area: demo ? [] : areaMarks,
       picked: puzzle && !demo ? [...puzzle.picked] : [],
-      labels: f?.labels ?? [],
+      labels: f?.labels ?? counted?.numbers ?? [],
+      own: counted?.tint ?? null,
       links: f?.links ?? [],
       // 数子的演示：已经数到的地（小方块）
       owner: f?.owner ?? null,

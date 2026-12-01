@@ -2,7 +2,7 @@
 // 死活题照 go-life 的结论；构建时的检查（checkBank）全过。
 import { describe, expect, it } from "vitest";
 import { FINAL_EXAM, LESSONS, PUZZLES, examOf, lessonPuzzles, puzzleById } from "../web/primer-go-bank.js";
-import { Puzzle, answerOf, cell, cellName, checkBank, countFrames, demoFrames, demoOf, gameOf, lifeAfter, replay, solutions } from "../web/primer-go.js";
+import { Puzzle, answerOf, cell, cellName, checkBank, countFrames, countLabels, demoFrames, demoOf, gameOf, isCountChoice, lifeAfter, replay, solutions } from "../web/primer-go.js";
 import { solveLife } from "../web/go-life.js";
 import { goRightTrace } from "./primer-go-helpers.js";
 
@@ -67,6 +67,17 @@ describe("数子的演示（第七课 · 数）", () => {
       expect(last.say).toContain("两目算一子");
       if (p.dead?.length) expect(fs[1].say).toContain("先拿掉死子");
     }
+  });
+  it("数子的题棋盘上一直标着数：死子拿掉，黑、白各从 1 数起，最大的数就是那一方的子加地", () => {
+    const p = byId("go-shu-4");
+    expect(isCountChoice(p)).toBe(true);
+    expect(isCountChoice(byId("go-shu-3"))).toBe(false);
+    const { cells, numbers, tint } = countLabels(p);
+    const s = gameOf(p).score((p.dead ?? []).map(cell));
+    for (const d of p.dead ?? []) expect(cells[cell(d)]).toBe(0);
+    const black = numbers.filter((x) => tint[x.s] === 1 || cells[x.s] === 1);
+    expect(Math.max(...numbers.filter((x) => s.owner[x.s] === 1).map((x) => x.n))).toBe(s.black);
+    expect(black.length).toBeGreaterThan(0);
   });
   it("数子的题，提示第三级是数一遍再指着答案", () => {
     expect(demoOf(byId("go-shu-4"))).toMatchObject({ count: true });

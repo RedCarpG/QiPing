@@ -4414,9 +4414,14 @@ function renderSide() {
  * 课表、游历舆图和选卡（棋盘藏着）、菜单里点进去的页、新局笺、复盘、看以前的局时不出，#p-primer 回侧边栏（菜单「启蒙 / 残局」那一页照旧是它）。
  */
 let deskOn = false;
-function wantDesk() {
+/** 这一块有题签（启蒙、残局、游历一关，棋盘露着）——不管菜单开没开。 */
+function deskKind() {
   const which = sideNow();
-  return (which === "primer" || which === "puzzle" || which === "journey") && !pageNow() && !$("board").hidden && !!pp().renderPage;
+  return (which === "primer" || which === "puzzle" || which === "journey") && !$("board").hidden && !!pp().renderPage;
+}
+/** 题签现在摆不摆：有题签、菜单里没开着哪一页。 */
+function wantDesk() {
+  return deskKind() && !pageNow();
 }
 function renderDesk() {
   const on = wantDesk();
@@ -4483,7 +4488,8 @@ function writeDeskSay() {
 function renderBoardNext() {
   const b = $("boardnext");
   // 题签开着：「下一步」那个朱签就在题签里（她的话下面），棋盘边上不再挂一条（回车照旧）
-  const desk = wantDesk();
+  // 有题签的地方（菜单开着、题签暂时收起也算）不挂那一条、也不给它留地方：不然开菜单时棋盘往下让，顶上空一条
+  const desk = deskKind();
   const st = primerOn() && !viewing && !review && !sheetShown() && !desk ? pp().nextStep?.() : null;
   // 宽窗口：那一行挪到棋盘上面那一条（位置一直留着，免得出来、收起时棋盘跳）；窄窗口照旧在棋盘上
   const row = $("nextrow");

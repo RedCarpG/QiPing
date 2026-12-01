@@ -38,6 +38,8 @@ export function valueOf(p: GoPuzzle, g?: Game): unknown;
 export function resultText(margin: number): string;
 export function hintOf(p: GoPuzzle, level: number): { text?: string; mark?: number[]; area?: number[]; demo?: number[]; points?: number[]; choose?: number };
 export function demoOf(p: GoPuzzle): { demo?: number[]; points?: number[]; choose?: number; count?: boolean };
+export function isCountChoice(p: GoPuzzle): boolean;
+export function countLabels(p: GoPuzzle): { cells: Int8Array; numbers: { s: number; n: number }[]; tint: Float32Array };
 export function countFrames(p: GoPuzzle): { cells: Int8Array; owner: Int8Array | null; numbers: { s: number; n: number }[]; say: string | null; hold: number }[];
 export function demoFrames(p: GoPuzzle): { cells: Int8Array; numbers: { s: number; n: number }[]; links?: { from: number; to: number }[] }[];
 export function replay(p: GoPuzzle, trace: { moves?: number[]; picks?: number[]; choose?: number }): boolean;

@@ -614,6 +614,30 @@ export function countFrames(p) {
   return frames;
 }
 
+/** 数子的题（谁赢、一方多少、赢多少）：题上一直标着数（同 countFrames 数完的样子），你看着数比一比、算贴目。 */
+export const isCountChoice = (p) => p.kind === "choice" && (p.rule === "winner" || p.rule === "area" || p.rule === "result");
+
+/**
+ * 数子的题棋盘上标的数：死子拿掉，黑的子和地标 1、2、3……（一行一行往下），白的也从 1 标起；单官不标。
+ * 回 { cells, numbers, tint }：cells 拿掉死子以后的局面；tint 每个点归谁（1 黑、-1 白，棋盘画淡淡一层底色）。
+ */
+export function countLabels(p) {
+  const g = gameOf(p);
+  const dead = cells(p.dead);
+  const own = g.score(dead).owner;
+  const base = Int8Array.from(g.cells);
+  for (const c of dead) base[c] = EMPTY;
+  const numbers = [];
+  for (const color of [BLACK, WHITE]) {
+    let k = 0;
+    for (let i = 0; i < N * N; i++) if (own[i] === color) numbers.push({ s: i, n: ++k });
+  }
+  // 地上淡淡一层底色（黑方墨色、白方米白，同复盘的形势图）：看得出哪片空点是谁的，不盖住数
+  const tint = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) tint[i] = own[i] === BLACK ? 1 : own[i] === WHITE ? -1 : 0;
+  return { cells: base, numbers, tint };
+}
+
 /** 做过的那几下（插件核对用）：{ moves } / { picks } / { choose }。 */
 export function replay(p, trace) {
   const z = new Puzzle(p);
