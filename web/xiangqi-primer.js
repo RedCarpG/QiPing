@@ -10,7 +10,7 @@ import { FINAL_EXAM, LESSONS, examOf, lessonPuzzles, lessonTitle, puzzleById } f
 import { Puzzle, demoOf, fenOf, hintOf, options, sqName } from "./primer-xq.js";
 import { LessonRun } from "./primer.js";
 import { nextStepNode, stepKey } from "./next-step.js";
-import { Game, RED, colorOf, fromOf, moveOf, toOf } from "./xiangqi-rules.js";
+import { BLACK, Game, RED, colorOf, fromOf, moveOf, toOf } from "./xiangqi-rules.js";
 
 const DEMO_MS = 500;
 const STATE_TEXT = { done: "学过", skipped: "考过了，没学", learning: "正在学", todo: "还没学" };
@@ -117,8 +117,34 @@ export function createXqPrimer(ctx) {
     ctx.render();
   }
 
+  // ── 走子的动效（同对弈那一盘：拿起、划弧、落下，吃子震碎，将军按将军的那颗子播） ──
+  // 棋盘那一层看 moves 加一、last、check 才播。她的应手在题里是和你那一步一起走掉的：先摆你那一步（stage），隔一会儿再摆她的。
+  /** 局面一共走了几手（只给棋盘看；换题、退回去跳一大截，棋盘就直接摆上不播）。 */
+  let seq = 0;
+  let lastMv = -1;
+  /** 你那一步走完、她还没应时棋盘上那一份：{ pos, last }。 */
+  let stage = null;
+  let stageT = 0;
+  const REPLY_MS = 700;
+  /** 这个局面里被将着的那个将 / 帅（没有回 null）。 */
+  const checkOf = (pos) => (pos.inCheck(BLACK) ? pos.kings[BLACK] : pos.inCheck(RED) ? pos.kings[RED] : null);
+  /** 她的应手不等了，直接摆上（测试、截图用）。 */
+  function settleStage() {
+    clearTimeout(stageT);
+    stage = null;
+    seq++;
+    lastMv = -1;
+  }
+  function jumpBoard() {
+    clearTimeout(stageT);
+    stage = null;
+    seq += 10;
+    lastMv = -1;
+  }
+
   function loadPuzzle() {
     const p = run?.puzzle;
+    jumpBoard();
     selected = null;
     marks = [];
     showRight = -1;
@@ -358,6 +384,7 @@ export function createXqPrimer(ctx) {
     stopDemo();
     if (wasHint && puzzle) {
       puzzle.reset();
+      jumpBoard();
       sayIt("你来。", "hint");
     }
     ctx.render();
@@ -367,6 +394,7 @@ export function createXqPrimer(ctx) {
   function playExample() {
     const q = run.puzzles[0];
     puzzle = q.kind !== "game" ? new Puzzle(q) : null;
+    jumpBoard();
     playDemo(demoOf(q), false);
   }
 
@@ -385,6 +413,8 @@ export function createXqPrimer(ctx) {
       return true;
     }
     if (!inPuzzle() || !puzzle) return false;
+    // 她还没应完（棋盘上还是你那一步）：等她走完
+    if (stage) return true;
     const q = p();
     if (q.kind === "move") {
       const own = (x) => puzzle.cells[x] && colorOf(puzzle.cells[x]) === RED;
@@ -406,11 +436,32 @@ export function createXqPrimer(ctx) {
       }
       const from = selected;
       selected = null;
+      const before = puzzle.pos.copy();
       const r = puzzle.move(from, s);
       if (!r.ok) {
         puzzle.reset();
+        jumpBoard();
         wrong(r.why, s);
         return true;
+      }
+      const m = moveOf(from, s);
+      seq++;
+      lastMv = m;
+      if (r.reply !== undefined && r.reply !== null) {
+        // 先摆你这一步，她的应手隔一会儿再走（动效「关」直接一起摆上）
+        const mid = before.copy();
+        mid.make(m);
+        stage = { pos: mid, last: m };
+        clearTimeout(stageT);
+        stageT = setTimeout(
+          () => {
+            stage = null;
+            seq++;
+            lastMv = r.reply;
+            ctx.render();
+          },
+          ctx.reduced() ? 0 : REPLY_MS,
+        );
       }
       if (r.done) right({}, r.note);
       else if (r.reply !== undefined) sayIt("她应了一步。接着走。", "plain");
@@ -696,17 +747,19 @@ export function createXqPrimer(ctx) {
     if (list) return renderList(ctx.listBox);
     const q = p();
     const f = demo ? demo.frames[demo.k] : null;
-    const cells = f ? f.cells : puzzle ? puzzle.cells : new Game({ fen: q && q.kind !== "game" ? fenOf(q) : undefined }).pos.cells;
-    const moveKind = q?.kind === "move" && inPuzzle() && !demo;
+    const pos = stage ? stage.pos : puzzle ? puzzle.pos : null;
+    const cells = f ? f.cells : pos ? pos.cells : new Game({ fen: q && q.kind !== "game" ? fenOf(q) : undefined }).pos.cells;
+    const moveKind = q?.kind === "move" && inPuzzle() && !demo && !stage;
     view.draw({
       cells,
       flip: false,
       coords: ctx.prefs().xqCoords === "letters" ? "letters" : "files",
-      last: f ? f.last ?? -1 : -1,
-      moves: f ? frame : -1,
+      // 演示另记一套手数（和题上的错开），切换时棋盘直接摆上不播
+      last: f ? (f.last ?? -1) : stage ? stage.last : lastMv,
+      moves: f ? 1e6 + frame : seq,
       selected: moveKind ? selected : null,
       targets: moveKind && selected !== null ? puzzle.game.targets(selected) : [],
-      check: null,
+      check: !f && pos ? checkOf(pos) : null,
       cursor: inPuzzle() && !demo ? cursor : null,
       show: q?.show && !demo ? q.show.map((n) => n.charCodeAt(0) - 97 + Number(n.slice(1)) * 9) : [],
       marks: demo ? [] : marks,
@@ -964,7 +1017,12 @@ export function createXqPrimer(ctx) {
         const d = demoOf(q);
         if (q.kind === "move") {
           const mine = q.goal?.mate >= 2 ? d.demo.filter((_, k) => k % 2 === 0) : d.demo;
-          for (const m of mine) choose(fromOf(m)), choose(toOf(m));
+          for (const m of mine) {
+            // 她的应手还在等着摆：直接摆上（不等那一会儿）
+            if (stage) settleStage();
+            choose(fromOf(m)), choose(toOf(m));
+          }
+          if (stage) settleStage();
         } else if (d.choose !== undefined) pick(d.choose);
         else if (q.all || q.kind === "targets") {
           for (const s of d.points) puzzle.pick(s);

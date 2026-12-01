@@ -118,8 +118,20 @@ export function createGoPrimer(ctx) {
     ctx.render();
   }
 
+  // ── 落子的动效（同对弈那一盘：子夹下来、提子飘进棋罐旁边的数） ──
+  // 棋盘那一层看手数多了一手、last、captured 才播。她的应手在题里是和你那一手一起下掉的：先摆你那一手（stage），隔一会儿再摆她的。
+  /** 你那一手下完、她还没应时棋盘上那一份：{ cells, moves, last, captured }。 */
+  let stage = null;
+  let stageT = 0;
+  const REPLY_MS = 700;
+  function clearStage() {
+    clearTimeout(stageT);
+    stage = null;
+  }
+
   function loadPuzzle() {
     const p = run?.puzzle;
+    clearStage();
     view.clearFlash();
     marks = [];
     areaMarks = [];
@@ -376,6 +388,7 @@ export function createGoPrimer(ctx) {
     stopDemo();
     if (wasHint && puzzle) {
       puzzle.reset();
+      clearStage();
       sayIt("你来。", "hint");
     }
     ctx.render();
@@ -385,6 +398,7 @@ export function createGoPrimer(ctx) {
   function playExample() {
     const q = run.puzzles[0];
     puzzle = q.kind !== "game" ? new Puzzle(q) : null;
+    clearStage();
     playDemo(demoOf(q), false);
   }
 
@@ -406,6 +420,8 @@ export function createGoPrimer(ctx) {
     const q = p();
     view.clearFlash();
     if (q.kind === "move") {
+      // 她还没应完（棋盘上还是你那一手）：等她下完
+      if (stage) return true;
       const r = puzzle.move(s);
       if (!r.ok) {
         if (r.outside) {
@@ -415,6 +431,24 @@ export function createGoPrimer(ctx) {
         puzzle.reset();
         wrong(r.why, s);
         return true;
+      }
+      const ms = puzzle.game.moves;
+      if (r.reply !== undefined && r.reply >= 0 && ms.length >= 2) {
+        // 先摆你这一手（她那一手拿掉、她提的子放回去），隔一会儿再摆她的（动效「关」直接一起摆上）
+        const mine = ms[ms.length - 2];
+        const hers = ms[ms.length - 1];
+        const cells = Int8Array.from(puzzle.cells);
+        cells[hers.cell] = 0;
+        for (const c of hers.captured ?? []) cells[c] = mine.color;
+        stage = { cells, moves: ms.length - 1, last: mine.cell, captured: mine.captured ?? [] };
+        clearTimeout(stageT);
+        stageT = setTimeout(
+          () => {
+            stage = null;
+            ctx.render();
+          },
+          ctx.reduced() ? 0 : REPLY_MS,
+        );
       }
       if (r.done) right({});
       else if (r.reply !== undefined && r.reply >= 0) sayIt(`她应了 ${cellName(r.reply)}。接着下。`, "plain");
@@ -708,15 +742,19 @@ export function createGoPrimer(ctx) {
     if (list) return renderList(ctx.listBox);
     const q = p();
     const f = demo ? demo.frames[demo.k] : null;
-    const cells = f ? f.cells : puzzle ? puzzle.cells : q && q.kind !== "game" ? gameOf(q).cells : new Int8Array(N * N);
-    const live = inPuzzle() && !demo;
-    const last = puzzle && !demo ? (puzzle.game.moves.at(-1)?.cell ?? -1) : -1;
+    const st = demo ? null : stage;
+    const cells = f ? f.cells : st ? st.cells : puzzle ? puzzle.cells : q && q.kind !== "game" ? gameOf(q).cells : new Int8Array(N * N);
+    const live = inPuzzle() && !demo && !st;
+    const lastMv = puzzle && !demo ? puzzle.game.moves.at(-1) : null;
+    const last = st ? st.last : (lastMv?.cell ?? -1);
     const ghostOk = live && q?.kind === "move" && hover && puzzle.game.whyIllegal(hover[1] * N + hover[0]) === null;
     view.draw({
       size: N,
       cells,
-      moves: demo ? -1 : (puzzle?.game.moves.length ?? 0),
+      moves: demo ? -1 : st ? st.moves : (puzzle?.game.moves.length ?? 0),
       last,
+      // 这一手提掉的子：落子停住那一刻一颗颗拿起来飘进棋罐旁边的数（web/feel-capture.js）
+      captured: st ? st.captured : (lastMv?.captured ?? []),
       hover: ghostOk ? hover : null,
       ghost: q && q.kind !== "game" ? youOf(q) : 1,
       cursor: live ? cursor : null,
@@ -985,6 +1023,8 @@ export function createGoPrimer(ctx) {
         if (q.kind === "move") {
           // 演示里你的那几手（她的应自动下）
           for (const c of d.demo) {
+            // 她的应手还在等着摆：直接摆上
+            clearStage();
             if (puzzle.done) break;
             if (puzzle.replies.includes(c) && puzzle.game.cells[c]) continue;
             if (puzzle.game.whyIllegal(c) !== null) continue;
