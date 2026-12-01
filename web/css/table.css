@@ -781,24 +781,14 @@
 }
 
 /* ══ 题签：启蒙、残局做题时，这一题（#p-primer 那一页）摆在桌上（main.js renderDesk、placeSlips；docs/primer.md §9.2） ══
-   宽窗口在棋盘右边，窄窗口在棋盘下面；一张半透明的宣纸（同「本局」那张笺的底色），字多了里面自己滚。 */
+   宽窗口在棋盘右边，窄窗口在棋盘下面；纸的样子在 paper.css「启蒙、残局的题签和课表也是一张笺」，字多了里面自己滚。 */
 .prdesk {
   position: absolute;
   z-index: 5;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  padding: 1.2rem 1.4rem 0.8rem;
-  border-radius: 2px;
-  background: rgb(243 232 210 / 0.82);
-  backdrop-filter: blur(6px);
-  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--table-text) 55%, transparent);
-  color: var(--text);
-  text-shadow: none;
-  overflow: hidden;
-}
-:root[data-theme="dark"] .prdesk {
-  background: rgb(20 13 8 / 0.82);
+  overflow: visible;
 }
 .prdesk[hidden] {
   display: none;

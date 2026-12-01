@@ -130,6 +130,9 @@ export function createXqPrimer(ctx) {
     run = null;
     puzzle = null;
     marks = [];
+    // 回课表：题里她说的那一句（提示、对错）不再挂着；课表上她要说的由插件再给
+    sayIt(null);
+    heard = null;
     sel = defaultRow();
     send({ type: "primer-list", game: "xiangqi" });
     ctx.render();
