@@ -84,7 +84,9 @@ body {
   height: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  overflow: hidden;
+  /* clip 不是 hidden：hidden 的盒子照样能被 focus()、scrollIntoView 卷动——伸出去的光照画布、摆件让它多出几像素宽，
+     一聚焦（没写 preventScroll 的）整张桌子就往左挪几像素，正中的小笺跟着偏 */
+  overflow: clip;
   background: var(--bg-grad);
   /* 小窗是透明无边框的，卡片自己收一个很小的圆角，外沿一道很淡的线 */
   border-radius: var(--card-radius, 0.6rem);

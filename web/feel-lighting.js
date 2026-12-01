@@ -1958,13 +1958,23 @@ export function createLighting(o) {
       const pb = one(L.b);
       for (let i = 0; i < px.length; i++) px[i] = Math.round(px[i] + (pb[i] - px[i]) * L.mix);
     }
-    // 读回来的行是从下往上的：翻过来放进一张 2D 画布，再只留子本身（底色那张图的不透明处）
-    const out = make(pw, pw);
-    const og = out.getContext("2d");
-    const img = og.createImageData(pw, pw);
+    // 读回来的行是从下往上的：翻过来放进一张 2D 画布，再只留子本身。
+    // 先按子的圆裁（clip 再 drawImage），再按底色那张图的不透明处裁（destination-in）：两道都裁，任何一道在哪台机器上不灵，
+    // 也不会把整块方的（底下的平地、子往右下投的影）带出来——不然动的那颗子四周一个方框，右、下两边发暗
+    const raw = make(pw, pw);
+    const rg = raw.getContext("2d");
+    const img = rg.createImageData(pw, pw);
     const row = pw * 4;
     for (let y = 0; y < pw; y++) img.data.set(px.subarray((pw - 1 - y) * row, (pw - y) * row), y * row);
-    og.putImageData(img, 0, 0);
+    rg.putImageData(img, 0, 0);
+    const out = make(pw, pw);
+    const og = out.getContext("2d");
+    og.save();
+    og.beginPath();
+    og.arc(pw / 2, pw / 2, (spec.r + 0.75) * sc, 0, Math.PI * 2);
+    og.clip();
+    og.drawImage(raw, 0, 0);
+    og.restore();
     og.globalCompositeOperation = "destination-in";
     og.drawImage(ac, 0, 0);
     stats.sprites++;
