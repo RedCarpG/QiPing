@@ -6231,13 +6231,60 @@ function placeSlips() {
   const changed = lighting.setProps(list, key, litPainter());
   paintProps(list, key, W, H);
   // 光照层的摆件变了：盘面要重新合成一次（begin 会重画）；同一轮里只补一次
-  if (changed && lighting.on() && !propsDirty) {
+  // 光照层开着：这一行字刻进盘边（光照层的底色和高度，跟着光走），按钮上的字藏起来；关着时 css/slips.css 用影子近似
+  // 按钮换一套的动画（web/slips-anim.js）还在播：先照常显示字，播完再刻（刻的位置按字落定的地方量）
+  const moving = [...slips.getAnimations({ subtree: true }), ...[...wrap.querySelectorAll(".slips-ghost")].flatMap((g) => g.getAnimations())].filter((a) => a.playState === "running");
+  if (moving.length && !carveWait) {
+    carveWait = true;
+    Promise.allSettled(moving.map((a) => a.finished)).then(() => {
+      carveWait = false;
+      placeSlips();
+    });
+  }
+  const carved = lighting.on() && !moving.length && !listShown() && !$("board").hidden && !slips.hidden;
+  slips.classList.toggle("carved", carved);
+  const cv = carved ? carveOf(slips, b, wr) : [];
+  const carveChanged = lighting.setCarve(cv, JSON.stringify(cv));
+  if ((changed || carveChanged) && lighting.on() && !propsDirty) {
     propsDirty = true;
     queueMicrotask(() => {
       propsDirty = false;
       renderBoard();
     });
   }
+}
+/** 等按钮换一套的动画播完再刻（只排一次）。 */
+let carveWait = false;
+/**
+ * 这一行按钮刻进盘边的字（光照层 setCarve）：每个字一项，位置是字的中心（棋盘画布的 CSS 像素，按 DOM 里字真的摆在哪量），
+ * tone：主按钮填朱 red、点不了的浅刻 off、别的 ink；深色后面加 -d（填淡粉）。悔棋的次数照它自己的字体、字号。
+ */
+function carveOf(slips, b, wr) {
+  const out = [];
+  const dk = darkTheme() ? "-d" : "";
+  const range = document.createRange();
+  for (const btn of slips.children) {
+    if (!(btn instanceof HTMLElement) || btn.hidden || !btn.getClientRects().length) continue;
+    const tone = (btn.disabled ? "off" : btn.matches(".primary, .red") ? "red" : "ink") + dk;
+    const walk = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement;
+      if (!el || el.closest("i")) continue;
+      const cs = getComputedStyle(el);
+      const size = Math.round(parseFloat(cs.fontSize) * 10) / 10;
+      const text = n.textContent ?? "";
+      for (let k = 0; k < text.length; k++) {
+        const ch = text[k];
+        if (!ch.trim()) continue;
+        range.setStart(n, k);
+        range.setEnd(n, k + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.width) continue;
+        out.push({ ch, x: Math.round((r.left + r.width / 2 - wr.left - b.x) * 10) / 10, y: Math.round((r.top + r.height / 2 - wr.top - b.y) * 10) / 10, size, font: cs.fontFamily, tone });
+      }
+    }
+  }
+  return out;
 }
 /** 象棋：刚吃的那一颗在桌上从淡到实落进棋盒的那一小段（毫秒；SLOT_IN 120 + 420 再留一点）。 */
 const CAP_HOLD = 700;

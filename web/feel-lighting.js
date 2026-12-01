@@ -773,6 +773,18 @@ export function label(g, text, x, y, halo) {
 
 // —— 高度、材质的编码 ——
 
+/** 刻字有多深（像素，比盘面低）；槽里的底色（墨、填朱、点不了的浅刻）。 */
+const CARVE_DEPTH = 1.6;
+// 深色（夜里的木头本来就暗，墨色刻进去看不出）：槽里填淡粉，同刻字填白
+const CARVE_TONE = {
+  ink: "rgba(52, 34, 18, 0.62)",
+  red: "rgba(168, 48, 28, 0.86)",
+  off: "rgba(70, 52, 34, 0.2)",
+  "ink-d": "rgba(226, 210, 184, 0.62)",
+  "red-d": "rgba(214, 84, 56, 0.85)",
+  "off-d": "rgba(200, 186, 164, 0.16)",
+};
+
 /** 高度、材质的颜色（board-view 画高度图、材质图用）。hmax：255 对应多少像素。 */
 export function encoder(hmax) {
   return {
@@ -1409,6 +1421,9 @@ export function createLighting(o) {
   let surf = null;
   /** 桌上的摆件（web/feel-props.js）：棋罐、棋盒；位置是 #wrap 里的 CSS 像素，paint 是 feel-props 的 paintPropsLit。 */
   let props = [];
+  /** 刻在盘边上的字（main.js 的 placeSlips 给：这一局的按钮）：{ ch, x, y, size, font, tone }，x、y 是字的中心，棋盘画布的 CSS 像素。 */
+  let carve = [];
+  let carveK = "";
   /** 光照画布四边比 #wrap 多出多少（resize 量的，edgesOf）。 */
   let ext = { l: EXT, t: EXT, r: EXT, b: EXT };
   let propsK = "";
@@ -2302,6 +2317,23 @@ export function createLighting(o) {
     render();
   }
 
+  /** 在 g 上把刻的字一个个写上（棋盘画布的坐标挪到 bx、by；只在棋盘那一块里）。 */
+  function carveOn(g, style) {
+    g.save();
+    g.translate(bx, by);
+    g.beginPath();
+    g.rect(0, 0, bw, bh);
+    g.clip();
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    for (const c of carve) {
+      g.font = `${c.size}px ${c.font}`;
+      g.fillStyle = style(c);
+      g.fillText(c.ch, c.x, c.y);
+    }
+    g.restore();
+  }
+
   function compose() {
     stats.composes++;
     const t0 = clock();
@@ -2327,6 +2359,8 @@ export function createLighting(o) {
     }
     a.drawImage(slabOf(), bx, by, bw, bh);
     if (BA) a.drawImage(BA, bx, by, bw, bh);
+    // 刻字：槽里暗一点（填朱的是朱色、点不了的浅）
+    if (carve.length) carveOn(a, (c) => CARVE_TONE[c.tone] ?? CARVE_TONE.ink);
     // 高度：桌面 0，盘是一块（边上一点倒角），再加 board-view 的
     const hg = HGT.getContext("2d");
     hg.setTransform(hd, 0, 0, hd, 0, 0);
@@ -2396,6 +2430,11 @@ export function createLighting(o) {
       relief(hg, mg, e, top);
       hg.restore();
       mg.restore();
+    }
+    // 刻字：比盘面低一点（点不了的刻得浅），槽里不反光
+    if (carve.length) {
+      carveOn(hg, (c) => e.hv(top - (c.tone.startsWith("off") ? CARVE_DEPTH * 0.45 : CARVE_DEPTH)));
+      carveOn(mg, () => e.mv(0.03));
     }
     // 阴影光线过了场景里最高的那一处就停（8 位高度图量程是 hmax，实际东西没那么高）
     ceil = Math.min(hmax(), Math.max(e.peak, top) + 0.5);
@@ -2631,6 +2670,16 @@ export function createLighting(o) {
      * 桌上的摆件：list 是 web/feel-props.js propsFor 给的（#wrap 里的 CSS 像素），paint 是 { albedo(a, list), relief(hg, mg, e, list) }。
      * key 变了就作废这一遍的合成（下一次 board-view 的 begin 会重画、合成、算光）；回 true 表示变了（main.js 接着重画一次）。
      */
+    /**
+     * 刻在盘边上的字（这一局的按钮）：list 见 carve；key 变了就作废这一遍的合成，回 true 表示变了（main.js 接着重画一次）。
+     */
+    setCarve(list, key) {
+      if (key === carveK) return false;
+      carve = list;
+      carveK = key;
+      sceneKey = "";
+      return true;
+    },
     setProps(list, key, paint) {
       propsPaint = paint ?? propsPaint;
       if (key === propsK) return false;
