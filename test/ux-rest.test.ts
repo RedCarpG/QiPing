@@ -155,11 +155,17 @@ describe("复盘「该走的」三种棋一个画法（第 6 条）", () => {
 
 describe("键盘提示都交给 main.js（第 5 条；不占棋盘下面那一行，鼠标停在棋盘上浮出）", () => {
   it("启蒙、残局、游历各自给 keys()，自己那一页不再画；main.js 拼成悬停那一行", () => {
-    for (const f of ["gomoku-puzzle.js", "go-primer.js", "xiangqi-primer.js", "journey-view.js", "go-journey-view.js", "xiangqi-journey-view.js"]) {
+    // 三个游历页的 keys() 在共用壳 journey/view-shell.js 里，各棋只给自己那几张卡的键
+    for (const f of ["gomoku-puzzle.js", "go-primer.js", "xiangqi-primer.js", "journey/view-shell.js"]) {
       const src = web(f);
       expect(src, f).toMatch(/\n {2}function keys\(\) \{/);
-      expect(src, f).toMatch(/\n {4}keys,\n/);
+      expect(src, f).toMatch(/\n {6}keys,\n|\n {4}keys,\n/);
       expect(src, f).not.toContain("keyHint(");
+    }
+    for (const f of ["journey-view.js", "go-journey-view.js", "xiangqi-journey-view.js"]) {
+      expect(web(f), f).toContain("createJourneyShell(");
+      expect(web(f), f).toMatch(/\n {4}keys: \(r, has\) =>/);
+      expect(web(f), f).not.toContain("keyHint(");
     }
     // 棋盘下面那一行不写提示了（棋盘变大），keyItems 拼成 #keytip 那一行，鼠标停一会儿浮出；
     // 「下完了」照旧住在 #keyrow 里（贴在棋盘下沿外面）
