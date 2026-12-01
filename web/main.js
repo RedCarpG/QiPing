@@ -3897,9 +3897,11 @@ function renderKeys() {
  */
 function renderGoHint() {
   const text = primerOn() && !viewing && !review ? (pp().goHint?.() ?? "") : "";
-  const on = !!text && !$("board").hidden && !endFx?.live() && !$("seal").classList.contains("waiting");
+  const live = !!text && !$("board").hidden && !endFx?.live() && !$("seal").classList.contains("waiting");
+  // 盘边那个按钮（下一关、看这一趟）照旧亮着招手；题签开着时棋盘下面不再另挂一条字
+  const on = live && !wantDesk();
   const hint = $("gohint");
-  $("act3").classList.toggle("beckon", on);
+  $("act3").classList.toggle("beckon", live);
   if (!on) {
     hint.hidden = true;
     return;
@@ -4396,15 +4398,15 @@ function renderSide() {
 }
 
 /**
- * 启蒙、残局做题时的题签（#prdesk，docs/primer.md §9.2）：这一题的题面、她讲的、选项、下一步、小圆点（#p-primer 那一页）
+ * 启蒙、残局做题、游历一关里的题签（#prdesk，docs/primer.md §9.2）：这一题的题面、她讲的、选项、下一步、小圆点（#p-primer 那一页；游历是这一关的规矩、干粮、卡）
  * 摆在桌上——宽窗口棋盘右边（替掉她那一句竖写），窄窗口棋盘下面（替掉题面那一行和她那一句）。
- * 课表、游历、菜单里点进去的页、新局笺、复盘、看以前的局时不出，#p-primer 回侧边栏（菜单「启蒙 / 残局」那一页照旧是它）。
+ * 课表、游历舆图和选卡（棋盘藏着）、菜单里点进去的页、新局笺、复盘、看以前的局时不出，#p-primer 回侧边栏（菜单「启蒙 / 残局」那一页照旧是它）。
  */
 let deskOn = false;
-const wantDesk = () => {
+function wantDesk() {
   const which = sideNow();
-  return (which === "primer" || which === "puzzle") && !pageNow() && !$("board").hidden && !!pp().renderPage;
-};
+  return (which === "primer" || which === "puzzle" || which === "journey") && !pageNow() && !$("board").hidden && !!pp().renderPage;
+}
 function renderDesk() {
   const on = wantDesk();
   // 菜单里点过别的页（设置、棋录……）再回到棋桌：那一页（prefs.tab）还停在别处，题签那一页没画。回到「启蒙」那一页再画一次
