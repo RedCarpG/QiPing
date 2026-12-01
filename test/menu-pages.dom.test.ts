@@ -262,8 +262,13 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     // 读屏那一份是整句
     expect(h.all.includes(LONG)).toBe(true);
     // 截断以后再排一次：棋盘边那排按钮换一套的动画（element.animate，走真时间、不归假时钟管）播完会再摆一次。
-    // 这里直接让它播完，再看一次：照样按整句截断，不拿截过的那半句当整句
-    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+    // 这里直接让它播完，再看一次：照样按整句截断，不拿截过的那半句当整句。
+    // 无限循环的动画（呼吸、窗外这些）finish() 会抛 InvalidStateError，跳过它们
+    await page.evaluate(() =>
+      document.getAnimations().forEach((a: any) => {
+        if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+      }),
+    );
     await page.clock.runFor(500);
     h = await look();
     expect(h).toMatchObject({ cut: true });
