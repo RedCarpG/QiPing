@@ -6237,24 +6237,9 @@ function placeSlips() {
   const key = `${propsKey(list)}|${darkTheme() ? "d" : "l"}`;
   const changed = lighting.setProps(list, key, litPainter());
   paintProps(list, key, W, H);
-  // 光照层的摆件变了：盘面要重新合成一次（begin 会重画）；同一轮里只补一次
-  // 光照层开着：这一行字刻进盘边（光照层的底色和高度，跟着光走），按钮上的字藏起来；关着时 css/slips.css 用影子近似
-  // 按钮换一套的动画（web/slips-anim.js）还在播：先照常显示字，播完再刻（刻的位置按字落定的地方量）。
-  // 只认那几下（element.animate），不认 CSS 过渡（指上去的缩放、朱墨淡入）：过渡一直有，等它们会在点别处时多摆一次
-  const moving = [...slips.getAnimations({ subtree: true }), ...[...wrap.querySelectorAll(".slips-ghost")].flatMap((g) => g.getAnimations())].filter(
-    (a) => a.playState === "running" && !(typeof CSSTransition !== "undefined" && a instanceof CSSTransition),
-  );
-  if (moving.length && !carveWait) {
-    carveWait = true;
-    Promise.allSettled(moving.map((a) => a.finished)).then(() => {
-      carveWait = false;
-      placeSlips();
-    });
-  }
-  const carved = lighting.on() && !moving.length && !listShown() && !$("board").hidden && !slips.hidden;
-  slips.classList.toggle("carved", carved);
-  const cv = carved ? carveOf(slips, b, wr) : [];
-  const carveChanged = lighting.setCarve(cv, JSON.stringify(cv));
+  // 这一行字刻进盘边（光照层开着时）
+  const carveChanged = carveSlips(b, wr);
+  // 光照层的摆件、刻字变了：盘面要重新合成一次（begin 会重画）；同一轮里只补一次
   if ((changed || carveChanged) && lighting.on() && !propsDirty) {
     propsDirty = true;
     queueMicrotask(() => {
@@ -6262,6 +6247,38 @@ function placeSlips() {
       renderBoard();
     });
   }
+}
+/**
+ * 光照层开着：这一行字刻进盘边（光照层的底色和高度，跟着光走），按钮上的字藏起来；关着时 css/slips.css 用影子近似。回刻的字变没变。
+ * 按钮换一套的动画（web/slips-anim.js）还在播：先照常显示字，播完再只刻一次（刻的位置按字落定的地方量）——
+ * 不重摆整个桌面（她那一句竖写的排法再算一遍会变）。只认那几下（element.animate），不认 CSS 过渡（指上去的缩放、朱墨淡入）。
+ */
+function carveSlips(b, wr) {
+  const slips = $("slips");
+  const wrap = $("wrap");
+  const moving = [...slips.getAnimations({ subtree: true }), ...[...wrap.querySelectorAll(".slips-ghost")].flatMap((g) => g.getAnimations())].filter(
+    (a) => a.playState === "running" && !(typeof CSSTransition !== "undefined" && a instanceof CSSTransition),
+  );
+  if (moving.length && !carveWait) {
+    carveWait = true;
+    Promise.allSettled(moving.map((a) => a.finished)).then(() => {
+      carveWait = false;
+      const w = wrap.getBoundingClientRect();
+      const r = $("stage").getBoundingClientRect();
+      if (!(r.width > 0)) return;
+      if (carveSlips({ x: r.left - w.left, y: r.top - w.top, s: r.width }, w) && lighting.on() && !propsDirty) {
+        propsDirty = true;
+        queueMicrotask(() => {
+          propsDirty = false;
+          renderBoard();
+        });
+      }
+    });
+  }
+  const carved = lighting.on() && !moving.length && !listShown() && !$("board").hidden && !slips.hidden;
+  slips.classList.toggle("carved", carved);
+  const cv = carved ? carveOf(slips, b, wr) : [];
+  return lighting.setCarve(cv, JSON.stringify(cv));
 }
 /** 等按钮换一套的动画播完再刻（只排一次）。 */
 let carveWait = false;
