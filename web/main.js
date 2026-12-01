@@ -6235,8 +6235,11 @@ function placeSlips() {
   paintProps(list, key, W, H);
   // 光照层的摆件变了：盘面要重新合成一次（begin 会重画）；同一轮里只补一次
   // 光照层开着：这一行字刻进盘边（光照层的底色和高度，跟着光走），按钮上的字藏起来；关着时 css/slips.css 用影子近似
-  // 按钮换一套的动画（web/slips-anim.js）还在播：先照常显示字，播完再刻（刻的位置按字落定的地方量）
-  const moving = [...slips.getAnimations({ subtree: true }), ...[...wrap.querySelectorAll(".slips-ghost")].flatMap((g) => g.getAnimations())].filter((a) => a.playState === "running");
+  // 按钮换一套的动画（web/slips-anim.js）还在播：先照常显示字，播完再刻（刻的位置按字落定的地方量）。
+  // 只认那几下（element.animate），不认 CSS 过渡（指上去的缩放、朱墨淡入）：过渡一直有，等它们会在点别处时多摆一次
+  const moving = [...slips.getAnimations({ subtree: true }), ...[...wrap.querySelectorAll(".slips-ghost")].flatMap((g) => g.getAnimations())].filter(
+    (a) => a.playState === "running" && !(typeof CSSTransition !== "undefined" && a instanceof CSSTransition),
+  );
   if (moving.length && !carveWait) {
     carveWait = true;
     Promise.allSettled(moving.map((a) => a.finished)).then(() => {
