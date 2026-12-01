@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="css/table.css" />
     <link rel="stylesheet" href="css/menu.css" />
     <link rel="stylesheet" href="css/paper.css" />
-    <link rel="stylesheet" href="css/bookmark.css" />
+    <link rel="stylesheet" href="css/slips.css" />
     <!-- 风格：色板、氛围、棋盘和子（换风格只换这个文件） -->
     <link rel="stylesheet" href="theme.css" />
     <!-- 围棋的主题（<html data-game="go"> 时盖掉上面那份的棋盘、子的颜色） -->
@@ -296,8 +296,8 @@
               <!--右边那两个链接拿掉了；棋录在 Esc 菜单，棋谱本在菜单「棋缘」那一页 -->
             </div>
           </div>
-          <!-- 这一局的纸签：立在棋盘边的桌面上——宽窗口在右边竖着一列，窄窗口（和棋盘右边放不下时）在下面横着一排；
-               位置由 main.js 的 placeSlips 按棋盘算。按钮还是原来那几个（act1–3、换玩法），字照场景换 -->
+          <!-- 这一局的按钮：一行字，写在棋盘外框线和画布下沿之间的盘边里（宽窗口、窄窗口一样；课表、舆图开着时在那一块底下）；
+               位置由 main.js 的 placeSlips 按棋盘算，样子在 css/slips.css。按钮还是原来那几个（act1–3、停一手、换玩法），字照场景换 -->
           <div id="slips" class="slips" role="group" aria-label="本局">
             <button id="swap" class="swap" type="button" aria-haspopup="dialog" aria-controls="sheet" aria-expanded="false" title="打开新局笺，挑别的玩法（这里的进度留着）" hidden>换玩法</button>
             <button id="act1">悔棋</button>

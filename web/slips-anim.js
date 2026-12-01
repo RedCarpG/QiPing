@@ -1,10 +1,10 @@
-// 棋盘边那列书签换了一套时的动画（下一版）：
-// 下完一局「悔棋 · 认输 · 新局」→「复盘 · 再来一局」、点复盘 →「上一手 · 下一手 · 再来一局」这种时候，
-// 换下来的那几条从原处抽回棋盘底下（淡掉），新来的一条一条从棋盘那边抽出来（错开一点），两套里都有的那条（「再来一局」）从原位置滑到新位置。
+// 棋盘下沿那一行按钮换了一套时的动画：
+// 下完一局「悔棋 · 认负 · 求和」→「复盘 · 再来一局」、点复盘 →「‹ 上一手 · 下一手 › · 再来一局」这种时候，
+// 换下来的字淡掉，新来的字一个个错开淡出来（墨从淡到浓），两套里都有的那个（「再来一局」）从原位置滑到新位置。
 // main.js 的 placeSlips 每次摆完叫一次 after()：按看得见的按钮的字比较，没变就什么都不做（每次 render 都会叫，要便宜）。
-// 动效「关」直接换；「少」只淡入淡出、不挪。影子（换下来那几条）是上一次摆好时抄的一份，去掉 id、点不着、读屏不念。
+// 动效「关」直接换；「少」只淡入淡出、不挪、不错开。影子（换下来那几个）是上一次摆好时抄的一份，去掉 id、点不着、读屏不念。
 
-/** 抽出来多久、错开多久、抽回去多久（毫秒）。 */
+/** 淡出来多久、错开多久、淡掉多久（毫秒）。 */
 export const SLIP_IN_MS = 300;
 export const SLIP_STAGGER_MS = 55;
 export const SLIP_OUT_MS = 200;
@@ -65,7 +65,7 @@ export function slipsAnim({ motion }) {
     /** placeSlips 摆完叫：slips 是 #slips，wrap 是它的容器。 */
     after(/** @type {HTMLElement} */ slips, /** @type {HTMLElement} */ wrap) {
       const vis = visible(slips);
-      const dir = slips.dataset.dir ?? "v";
+      const dir = slips.dataset.dir ?? "h";
       const texts = vis.map(textOf);
       const key = slipsKey(dir, texts);
       const left = slips.offsetLeft;
@@ -82,9 +82,8 @@ export function slipsAnim({ motion }) {
       if (!prev || prev.dir !== dir || m === "off" || !texts.length) return;
       const diff = slipsDiff(prev.texts, texts);
       if (!diff.add.length && !diff.drop.length) return;
-      const v = dir === "v";
       const less = m === "less";
-      // 换下来的：抄的那一份摆在原处，两边都有的那几条在影子里藏起来（真的那条会滑过去），剩下的抽回去
+      // 换下来的：抄的那一份摆在原处，两边都有的那几个在影子里藏起来（真的那个会滑过去），剩下的淡掉
       if (diff.drop.length) {
         const g = /** @type {HTMLElement} */ (prev.ghost.cloneNode(true));
         g.style.left = `${prev.left}px`;
@@ -100,8 +99,7 @@ export function slipsAnim({ motion }) {
         }
         wrap.append(g);
         ghosts.add(g);
-        const to = less ? "none" : v ? "translate(14px, 0)" : "translate(0, -10px)";
-        const a = g.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: to }], { duration: less ? LESS_MS : SLIP_OUT_MS, easing: "ease-in", fill: "forwards" });
+        const a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: less ? LESS_MS : SLIP_OUT_MS, easing: "ease-in", fill: "forwards" });
         const done = () => {
           g.remove();
           ghosts.delete(g);
@@ -128,9 +126,8 @@ export function slipsAnim({ motion }) {
           b.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: SLIP_IN_MS, easing: EASE });
           return;
         }
-        // 新来的：从棋盘那边（竖着在右、横着在上）一条条抽出来
-        const from = less ? "none" : v ? "translate(18px, 0) scaleY(0.96)" : "translate(0, -12px)";
-        b.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: "none" }], {
+        // 新来的：墨从淡到浓，一个个错开
+        b.animate([{ opacity: 0 }, { opacity: 1 }], {
           duration: less ? LESS_MS : SLIP_IN_MS,
           delay: less ? 0 : (diff.drop.length ? SLIP_OUT_MS * 0.5 : 0) + n * SLIP_STAGGER_MS,
           easing: EASE,

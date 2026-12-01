@@ -24,6 +24,7 @@ import { blockFocus, drawGood, goodMark, keyDrop } from "./feel-key.js";
 import { blockSound, dropSound, keySound } from "./feel-sound.js";
 import { BLEED_KINDS, BLEED_R, matOf, quant, paintBleed, paintStone, paintSurface, sprite, stamp } from "./feel-material.js";
 import { haloOf, label, litFor, solid, paintStoneAlbedo, reliefStone } from "./feel-lighting.js";
+import { noteSlipLine, slipEdge } from "./board-edge.js";
 
 let viewSeq = 0;
 
@@ -77,9 +78,14 @@ export function createBoardView(canvas, spec) {
       fs = coordPx((px - margin * 2) / span);
       margin = Math.max(margin, coordMargin(px, span, coordBand(fs, 2), STONE_R));
     }
+    // 下沿那一条盘边（外框线到画布下沿）留够写按钮的高（web/board-edge.js）；外框线离网格 frameOut 格
+    const edge = slipEdge();
+    if (edge) margin = Math.max(margin, edge + frameOut((px - margin * 2) / span));
     const step = (px - margin * 2) / span;
     return { margin, step, fs };
   };
+  /** 外面那道淡框离网格多远。 */
+  const frameOut = (/** @type {number} */ step) => Math.max(5, step * 0.38);
 
   function readColors() {
     const s = getComputedStyle(canvas);
@@ -286,7 +292,7 @@ export function createBoardView(canvas, spec) {
     g.lineWidth = Math.max(0.9, step * 0.06);
     g.strokeRect(margin, margin, end - margin, end - margin);
     g.restore();
-    const o = Math.max(5, step * 0.38);
+    const o = frameOut(step);
     g.strokeStyle = colors.grid;
     g.lineWidth = 0.6;
     g.strokeRect(margin - o, margin - o, end - margin + o * 2, end - margin + o * 2);
@@ -335,6 +341,8 @@ export function createBoardView(canvas, spec) {
    *   游历：cells 里 3 是石头；hidden 是淡掉不画的子（Set）；small 是 13 路（外圈盖一层）
    */
   function draw(next) {
+    const geo = geometry();
+    noteSlipLine(px, px - geo.margin + frameOut(geo.step) + 1);
     // 局面变了、碰到效果层拿着的子（她提了正在被震的子、悔棋……）：先把那几下跳到最后，不然效果层在原处再画一颗
     settleTouched({ lifted, drops, before: seen, after: next.cells });
     seen = Array.from(next.cells);
@@ -429,7 +437,7 @@ export function createBoardView(canvas, spec) {
   function sceneKey() {
     const lift = [...lifted.keys()].sort((a, b) => a - b).join(",");
     const hid = state.hidden ? [...state.hidden].sort((a, b) => a - b).join(",") : "";
-    return ["gomoku", px, dpr(), spec.size, themeKey(), colors.grid, colors.frame, colors.star, Array.prototype.join.call(state.cells, ""), lift, hid, state.small ? 1 : 0].join("|");
+    return ["gomoku", px, slipEdge(), dpr(), spec.size, themeKey(), colors.grid, colors.frame, colors.star, Array.prototype.join.call(state.cells, ""), lift, hid, state.small ? 1 : 0].join("|");
   }
 
   /** 盘面那一块（光照层的树影在这里淡一半）：格线外再半格，边上的子也在里面。 */

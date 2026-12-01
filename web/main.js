@@ -12,6 +12,7 @@
 import { createBoardView } from "./board-view.js";
 import { motion, onMotion, setMotionPref, still } from "./motion.js";
 import { slipsAnim } from "./slips-anim.js";
+import { setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
 import { bindFinish, createFeel } from "./feel.js";
 import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./feel-lighting.js";
 import { loadWoods } from "./feel-wood.js";
@@ -3963,14 +3964,12 @@ function renderIntro() {
 }
 
 /**
- * 这一局的纸签：字照场景（renderActs_ 定），再按纸签的样子收一下——新局、开始、再来一盘是朱签；
- * 竖签时「‹ 上一手」「下一手 ›」不写箭头（竖着写箭头是横的），读屏、悬停写全。
+ * 这一局的按钮：字照场景（renderActs_ 定），再收一下——新局、开始、再来一局是主按钮（朱墨）；悔棋的次数写小。
  */
 function renderActs() {
   renderActs_();
   // 第三个是「求和」（三种棋下着时）：点了先问一句，不走新局那条路
   $("act3").dataset.act = $("act3").textContent === "求和" ? "draw" : "";
-  const v = $("slips").dataset.dir === "v";
   for (const b of [$("act1"), $("act2"), $("act3")]) {
     const t = b.textContent;
     b.classList.toggle("red", /^(新局|开始|再来一局)$/.test(t));
@@ -3982,12 +3981,6 @@ function renderActs() {
     }
     // 「再来一局」只剩纸签这一个（棋盘下面那一条拿掉了），悬停写回车也行
     if (t === "再来一局" && b.id === "act3") b.title = "再来一局（回车）";
-    const bare = t.replace(/^‹\s*|\s*[›→]$/g, "");
-    if (v && bare !== t) {
-      b.textContent = bare;
-      b.setAttribute("aria-label", t);
-      b.title = t;
-    }
   }
 }
 function renderActs_() {
@@ -5886,9 +5879,11 @@ function statsText() {
     : `${LEVEL_NAME[prefs.level]}：还没下过`;
 }
 
-/** 纸签：竖着一列占多宽（签 34 + 两边空）、横着一排占多高。 */
-const SLIP_COL = 48;
+/** 这一局的按钮那一行：盘边至少多高（根字号的倍数：字 1.5rem 加上下留白；web/board-edge.js）、写在课表和舆图底下时占多高。
+ * 和棋盘菜单页并排时（和她说话那一页）棋盘右边再让出的宽 PANEL_GAP。 */
+const SLIP_EDGE_EM = 2.3;
 const SLIP_ROW = 50;
+const PANEL_GAP = 48;
 /** 左上那一簇占多宽、多高（宽、中窗口）；窄窗口上面让多少（那一簇 + 第二行）；棋盘下面她那一句多高。 */
 const CLUSTER_W = 190;
 const CLUSTER_H = 46;
@@ -5938,10 +5933,11 @@ function layout() {
   // 以前它按内容撑高、在 #wrap 里竖着居中，顶到上沿那一行底下
   wrap.style.setProperty("--list-top", `${narrow ? CLUSTER_N : CLUSTER_H}px`);
   // 窄窗口底下让出她那一句和纸签那一行（宽、中窗口它们在旁边）
-  wrap.style.setProperty("--list-h", `${Math.max(120, H0 - (narrow ? CLUSTER_N + NARROW_LIST_FOOT : CLUSTER_H) - 8)}px`);
+  wrap.style.setProperty("--list-h", `${Math.max(120, H0 - (narrow ? CLUSTER_N + NARROW_LIST_FOOT : CLUSTER_H + SLIP_ROW) - 8)}px`);
   const H = H0 - rt - rb;
   const nat = Math.min(W, H) * inset;
-  let dir = narrow ? "h" : "v";
+  // 按钮一律横着一行，写在棋盘下沿的盘边里（以前宽窗口竖着一列立在棋盘左边）
+  const dir = "h";
   // 和她说话、复盘那一页（宽、中窗口）：棋盘往左让出右边那一条（要看着棋盘）
   const menuPanel = !narrow && typeof menuPage !== "undefined" && PANEL_PAGES.includes(menuPage) ? Math.round(Math.min(420, W * 0.4)) : 0;
   // 复盘在右边「本局」那张笺里：棋盘往左让出整张笺（宽同 placeSlips 里笺的宽），书签照旧挂在笺左边
@@ -5961,25 +5957,20 @@ function layout() {
   let ry = 0;
   let side;
   if (!narrow && !panel) {
-    // 
-    // 纸签竖着立在棋盘左边（底和棋盘底齐）；棋盘不居中，左边那条桌面约占空出来的三分之一（至少放得下纸签），右边留给她那一句、你的棋盒、「本局」。
-    // 窗口偏高、左右放不下一列纸签时，纸签横着放在棋盘下面靠左
-    if (H >= W && W - tab - nat < 2 * SLIP_COL) dir = "h";
-    if (dir === "h" && (H - nat) / 2 < SLIP_ROW) ry = SLIP_ROW;
-    const colL = dir === "v" ? SLIP_COL : 0;
-    side = Math.floor(Math.min(W - tab - colL - 8, H - ry) * inset);
+    // 棋盘不居中：左边那条桌面约占空出来的三分之一（她的棋罐），右边留给她那一句、你的棋罐、「本局」
+    side = Math.floor(Math.min(W - tab - 8, H - ry) * inset);
     const free = Math.max(0, W - tab - side);
-    const L = Math.min(free / 2, Math.max(colL + 8, Math.round(free * 0.34)));
+    const L = Math.min(free / 2, Math.max(8, Math.round(free * 0.34)));
     rx = tab + Math.max(0, free - 2 * L);
     stage.style.marginRight = rx ? `${Math.round(rx)}px` : "";
   } else {
-    if (dir === "h" && (narrow ? H - nat : (H - nat) / 2) < SLIP_ROW) ry = SLIP_ROW;
-    stage.style.marginRight = rx ? `${rx + (panel ? SLIP_COL : 0)}px` : "";
-    side = Math.floor(Math.min(W - rx - (panel ? SLIP_COL : 0), H - ry) * inset);
+    stage.style.marginRight = rx ? `${rx + (panel ? PANEL_GAP : 0)}px` : "";
+    side = Math.floor(Math.min(W - rx - (panel ? PANEL_GAP : 0), H - ry) * inset);
     // 窄窗口复盘：笺在下面，棋盘缩到上面那一截（不被笺盖住）
     if (narrow && lowPaper) side = Math.min(side, Math.floor(H0 * RV_NARROW_TOP - rt - 8));
   }
   $("slips").dataset.dir = dir;
+  setSlipEdge(rootEm() * SLIP_EDGE_EM);
   stage.style.marginTop = rt ? `${rt}px` : "";
   stage.style.marginBottom = (ry && !narrow) || rb ? `${(narrow ? 0 : ry) + rb}px` : "";
   view.resize(side);
@@ -6033,23 +6024,41 @@ function placeSlips() {
   // 那时手上拿着的子退回 2D 画（多画一张材质小图、那一帧样子不对）
   const b = st.getAnimations().some((a) => a.id === "rv-flip") && st.offsetParent === wrap ? { x: st.offsetLeft, y: st.offsetTop, s: st.offsetWidth } : { x: sr.left - wr.left, y: sr.top - wr.top, s: sr.width };
   const slips = $("slips");
-  // 纸签只剩字，字之间一个小点——第一个看得见的前面不点（换玩法的显隐在 renderKinds 里定，所以在这里量）
+  // 第一个看得见的按钮（换玩法的显隐在 renderKinds 里定，所以在这里量）
   const vis = [...slips.children].filter((b) => !b.hidden && b.getClientRects().length && b.textContent.trim());
   for (const b of slips.children) b.classList.toggle("first", b === vis[0]);
-  const sw = slips.offsetWidth;
-  const sh = slips.offsetHeight;
   const narrow = card.dataset.layout === "narrow";
-  let sx;
-  let sy;
-  if (slips.dataset.dir === "v") {
-    // 竖着立在棋盘左边，底和棋盘底齐，挨着棋盘
-    sx = b.x - sw - Math.min(28, Math.max(4, (b.x - sw) / 2));
-    sy = b.y + b.s - sh;
-  } else {
-    // 横着一排：宽窗口偏高时在棋盘下面靠左（同上）；窄窗口照旧在棋盘下面正中（两角是棋罐、棋盒）
-    sx = narrow ? b.x + b.s / 2 - sw / 2 : b.x;
-    sy = b.y + b.s + Math.max(6, (H - b.y - b.s - sh) / 2);
+  // 这一行按钮写在棋盘外框线和画布下沿之间那一条盘边里（web/board-edge.js：layout 让棋盘留够这一条，棋盘画的时候报它从哪儿起）
+  const lineY = slipLine(b.s) ?? b.s - slipEdge();
+  const band = Math.max(0, b.s - lineY);
+  st.style.setProperty("--slip-edge", `${Math.round(band)}px`);
+  // 左右在外框里；下完了竖在棋盘右沿上的印、落款（窄窗口）挡着时，在它左边
+  const L = b.x + band;
+  let R = b.x + b.s - band;
+  slips.classList.remove("tight");
+  let sh = slips.offsetHeight;
+  const rowY = b.y + lineY + Math.max(0, (band - sh) / 2);
+  // 宽窗口「本局」那张纸拉开时盖住棋盘右沿：这一行停在纸的左边
+  const chEl = $("chat");
+  if (!narrow && chatOpen && !chEl.hidden) {
+    const cr = chEl.getBoundingClientRect();
+    if (cr.width) R = Math.min(R, cr.left - wr.left - chatTab() - 6);
   }
+  for (const id of ["seal", "colophon"]) {
+    const e = $(id);
+    if (e.hidden) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width && r.left - wr.left < R && r.bottom - wr.top > rowY && r.top - wr.top < rowY + sh) R = Math.min(R, r.left - wr.left - 6);
+  }
+  // 放不下就收紧一档（字小一点、挨近一点）
+  let sw = slips.offsetWidth;
+  if (sw > R - L) {
+    slips.classList.add("tight");
+    sw = slips.offsetWidth;
+    sh = slips.offsetHeight;
+  }
+  let sx = Math.max(L, (L + R) / 2 - sw / 2);
+  let sy = b.y + lineY + Math.max(0, (band - sh) / 2);
   // 她最新那一句：棋盘下面（宽、中窗口让出来的那一行；窄窗口在纸签上面）。窄窗口：新的一句浮在那一抹墨上，ONE_FADE 毫秒后淡掉
   const one = $("oneline");
   if (narrow) {
@@ -6063,17 +6072,25 @@ function placeSlips() {
   }
   // 高只量一次、在改 top 之前（改了 top 再读 offsetHeight 要多排一次版）
   const oneH = one.offsetHeight;
-  one.style.top = `${Math.round(narrow ? b.y + b.s + 6 : Math.min(H - oneH - 2, b.y + b.s + 4))}px`;
-  if (narrow) sy = Math.max(sy, b.y + b.s + 6 + oneH + 8);
-  // 窄窗口复盘时纸签那一行紧贴棋盘下面（笺开着时她那一句不出；「下完了」那一条拿掉了），下面整块留给笺（以前纸签在棋盘和窗口底中间，笺只剩一百来像素）
-  if (narrow && chatOpen && !$("chat").hidden) sy = b.y + b.s + 8;
-  // 窄窗口的课表、游历舆图、选卡（#primer-list，不是方的）：她那一句、纸签按这一块真的底边摆（以前拿它的宽当棋盘边长，
-  // 「棋盘下面」算到了舆图中间，那一句和「换玩法」压在格子上）。layout 给 --list-h 时在底下让出了这两行（NARROW_LIST_FOOT）
-  if (narrow && listShown()) {
+  // 它不在 #wrap 里：按它自己的容器换算（窄窗口上沿那一段字折成几行时 #wrap 往下挪，以前那一句跟着压到棋盘里）
+  const oneP = one.offsetParent?.getBoundingClientRect();
+  const oneDy = oneP ? wr.top - oneP.top : 0;
+  one.style.top = `${Math.round(oneDy + (narrow ? b.y + b.s + 6 : Math.min(H - oneH - 2, b.y + b.s + 4)))}px`;
+  // 课表、游历舆图、选卡（#primer-list，不是方的）：没有盘边，按钮在这一块底下正中。
+  // 窄窗口她那一句也按这一块真的底边摆（以前拿它的宽当棋盘边长，「棋盘下面」算到了舆图中间）；
+  // layout 给 --list-h 时在底下让出了这几行（窄窗口 NARROW_LIST_FOOT、宽窗口 SLIP_ROW）
+  if (listShown()) {
+    slips.classList.remove("tight");
+    sw = slips.offsetWidth;
+    sh = slips.offsetHeight;
     const bottom = b.y + sr.height;
-    one.style.top = `${Math.round(bottom + 6)}px`;
-    sx = W / 2 - sw / 2;
-    sy = Math.min(H - sh - 4, bottom + 6 + (one.textContent ? oneH + 8 : 0));
+    sx = b.x + sr.width / 2 - sw / 2;
+    sy = Math.min(H - sh - 4, bottom + 6);
+    if (narrow) {
+      one.style.top = `${Math.round(oneDy + bottom + 6)}px`;
+      sx = W / 2 - sw / 2;
+      sy = Math.min(H - sh - 4, bottom + 6 + (one.textContent ? oneH + 8 : 0));
+    }
   }
   // 她那一句（宽、中窗口）：纸签外面那一条的正中，从棋盘上沿往下
   const hl = $("herline");

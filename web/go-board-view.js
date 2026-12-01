@@ -20,6 +20,7 @@ import { dropImpact, dropStone, hoverHold, rehearseSoon, settleTouched, sweepSto
 import { goCapture } from "./feel-capture.js";
 import { blockSound, dropSound, goCaptureSound } from "./feel-sound.js";
 import { BLEED_KINDS, BLEED_R, matOf, quant, paintBleed, paintStone, paintSurface, sprite, stamp } from "./feel-material.js";
+import { noteSlipLine, slipEdge } from "./board-edge.js";
 
 let viewSeq = 0;
 
@@ -95,6 +96,12 @@ export function createGoBoardView(canvas) {
     if (step >= 12) {
       fs = coordPx(step, 0.34, 16);
       margin = Math.max(margin, coordMargin(px, n - 1, coordBand(fs, 2), STONE_R));
+      step = (px - margin * 2) / (n - 1);
+    }
+    // 下沿那一条盘边（外框线到画布下沿）留够写按钮的高（web/board-edge.js）；那里不再写下沿的坐标
+    const edge = slipEdge();
+    if (edge && margin < edge) {
+      margin = edge;
       step = (px - margin * 2) / (n - 1);
     }
     return { step, margin, fs };
@@ -388,7 +395,7 @@ export function createGoBoardView(canvas) {
       for (const i of coordIndices(n, coordStride(step, fs * 0.62 + 2))) {
         const p = margin + i * step;
         label(g, COLS[i], p, o, halo);
-        label(g, COLS[i], p, px - o, halo);
+        if (!slipEdge()) label(g, COLS[i], p, px - o, halo);
       }
       for (const i of coordIndices(n, coordStride(step, fs + 2))) {
         const p = margin + i * step;
@@ -414,6 +421,7 @@ export function createGoBoardView(canvas) {
     settleTouched({ lifted, drops, before: seen, after: next.cells });
     seen = Array.from(next.cells);
     setSize(next.size);
+    noteSlipLine(px, px - geometry().margin + 2);
     const now = performance.now();
     const calm = still();
     const fresh = next.moves > lastMoves && lastMoves >= 0;

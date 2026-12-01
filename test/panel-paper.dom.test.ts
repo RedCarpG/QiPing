@@ -128,7 +128,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     await page.click("#rv-try");
     await page.clock.runFor(300);
     expect(await st(page)).toMatchObject({ branch: true, moves: 4 });
-    expect(await page.textContent("#act3")).toBe("回到复盘");
+    expect(await page.textContent("#act3")).toBe("‹ 回到复盘");
     await page.click("#act3");
     await page.clock.runFor(300);
     // 以前：rv false（笺头「本局 复盘 ›」，笺里是对话）、棋盘却是复盘的局面

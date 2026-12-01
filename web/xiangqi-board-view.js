@@ -17,6 +17,7 @@ import { SHOULD_ALPHA, drawShould } from "./should-mark.js";
 import { coordBand, coordIndices, coordPx, coordStride } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { haloOf, label, litFor, solid, reliefPiece } from "./feel-lighting.js";
+import { noteSlipLine, slipEdge } from "./board-edge.js";
 import { motion, still } from "./motion.js";
 import { HEIGHT } from "./feel-light.js";
 import { carryPiece, feelNow, rehearseSoon, selectHold, settleTouched } from "./feel-hand.js";
@@ -158,9 +159,22 @@ export function createXiangqiBoardView(canvas) {
     const fs = coordPx(step, 0.33, 99);
     const band = coordBand(fs, 1.6);
     step = Math.min(step, (px - 2 * (band + 1)) / (9 + 2 * PIECE_R));
+    // 下沿纵线号底下留够写按钮的高（web/board-edge.js）：放不下就把格距再缩一点
+    const edge = slipEdge();
+    for (let k = 0; edge && k < 12 && px - labelBottom(step, fs) < edge; k++) step *= 0.97;
     const w = step * 8;
     const h = step * 9;
     return { step, x0: (px - w) / 2, y0: (px - h) / 2, fs };
+  }
+  /** 纵线号离上下那条线多远（写在坐标带正中：原来离线 0.78 格，带子窄了就往外挪，不压边上的子）。 */
+  function labelOff(/** @type {number} */ step, /** @type {number} */ y0) {
+    return Math.min(step * 0.78, (y0 + step * PIECE_R + 1) / 2);
+  }
+  /** 下沿那一排纵线号的下边（画布坐标）。 */
+  function labelBottom(/** @type {number} */ step, /** @type {number} */ fs) {
+    const h = step * 9;
+    const y0 = (px - h) / 2;
+    return y0 + h + labelOff(step, y0) + fs * 0.6;
   }
 
   /** 盘面那一块（光照层的树影在这里淡一半）：九路十线外再半格。 */
@@ -288,8 +302,7 @@ export function createXiangqiBoardView(canvas) {
     const bottom = state?.flip ? BLACK_FILES.split("").reverse().join("") : RED_FILES;
     const top = state?.flip ? RED_FILES.split("").reverse().join("") : BLACK_FILES;
     const letters = state?.coords === "letters";
-    // 写在上下坐标带正中：原来离线 0.78 格，带子窄了就往外挪（不压边上的子）
-    const off = Math.min(step * 0.78, (y0 + step * PIECE_R + 1) / 2);
+    const off = labelOff(step, y0);
     for (const f of coordIndices(9, coordStride(step, fs * 1.05 + 2))) {
       const x = x0 + f * step;
       const file = state?.flip ? 8 - f : f;
@@ -510,6 +523,8 @@ export function createXiangqiBoardView(canvas) {
    * （淡底 + 一圈）；ghosts 演示摆出来的子（半透明，标手数）；numbers 演示点格子的题一个个标出来的点（手数）。
    */
   function draw(next) {
+    const geo = geometry();
+    noteSlipLine(px, labelBottom(geo.step, geo.fs) + 1);
     const prev = state;
     // 局面变了、碰到效果层拿着的子（她把被将的将走开了……）：先把那几下跳到最后，不然效果层在原处再画一颗（「两个将」）。
     // 选着的子是挂着的，走它不算

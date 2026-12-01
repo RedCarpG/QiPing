@@ -65,7 +65,7 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
       const e = document.querySelector(s);
       const bar = e.closest(".main").getBoundingClientRect();
       const r = e.getBoundingClientRect();
-      // 这一局的按钮是棋盘边的纸签（宽窗口竖着写），高过 40 不算挤；上沿那几格照旧一行
+      // 这一局的按钮在棋盘下沿的盘边里，不算上沿那几格；上沿那几格照旧一行
       return e.scrollWidth <= e.clientWidth + 1 && r.right <= bar.right + 1 && (r.height < 40 || !!e.closest("#slips"));
     }, sel);
   const rect = (page: Page, sel: string) =>
