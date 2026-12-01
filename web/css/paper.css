@@ -600,8 +600,8 @@
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transparent;
 }
-/* 课表那一块底下不再垫盘 */
-#stage:has(> #primer-list:not([hidden]):not(.jr))::before {
+/* 课表、游历那一块底下不再垫盘（一块糊了边的白纸色方块）：字直接写在窗底的宣纸上 */
+#stage:has(> #primer-list:not([hidden]))::before {
   display: none;
 }
 /* 朱签、铺着朱墨的字不要晕（白字晕开发糊） */

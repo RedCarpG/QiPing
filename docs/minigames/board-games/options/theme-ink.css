@@ -31,8 +31,12 @@
   --mist-opacity: 0.12;
   --mist-filter: invert(0.75) grayscale(1);
   --mist-blend: multiply;
-  --paper-opacity: 0.2;
-  --paper-blend: multiply;
+  /* 宣纸（.paper 那一层）：真纸的扫描揉成的一张灰度图（web/img/paper/，bench/paper-prepare.py），中灰是不变，
+     soft-light 叠在底色上：细颗粒、短纤维、纸浆厚薄的一团团 */
+  /* 路径相对用它的 web/css/base.css（变量里的 url 按用的那一份样式表算） */
+  --paper-tex: url("../img/paper/xuan.webp") 0 0 / 512px;
+  --paper-opacity: 0.9;
+  --paper-blend: soft-light;
   /* 左下、右上两团晕开的墨（远山在 .ink 那一层，web/ink.js 画） */
   --wash:
     radial-gradient(ellipse 50% 30% at 0% 100%, rgb(40 32 24 / 0.16), transparent 70%),
@@ -115,8 +119,9 @@
   --mist-opacity: 0.1;
   --mist-filter: none;
   --mist-blend: screen;
-  --paper-opacity: 0.06;
-  --paper-blend: screen;
+  /* 夜里的宣纸：另一张（xuan-night.webp）：暗底上发黑的杂点、云絮像污渍，这张只留细颗粒和往亮里去的一点纤维 */
+  --paper-tex: url("../img/paper/xuan-night.webp") 0 0 / 512px;
+  --paper-opacity: 0.6;
   --wash:
     radial-gradient(ellipse 45% 26% at 0% 100%, rgb(216 207 189 / 0.05), transparent 70%);
   /* 夜墨：山是灯下的骨白，淡淡的；右上一轮很淡的月 */

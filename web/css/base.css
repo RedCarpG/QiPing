@@ -98,9 +98,10 @@ body {
   inset: 0;
   pointer-events: none;
 }
+/* 底色也铺一层在这里：.atmo 自成一层（z-index），里面的混合（宣纸的 soft-light、multiply）只和这一层里的东西混，没有底色就混不上 */
 .atmo {
   z-index: -1;
-  background: var(--glows);
+  background: var(--glows), var(--bg-grad);
 }
 /* 星点：main.js 生成一次 SVG；用不用、多亮看主题 */
 .stars {
@@ -115,17 +116,21 @@ body {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='640'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.008 0.013' numOctaves='4' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0.62 0 0 0 0 0.55 0 0 0 0 0.48 0 0 0 2.2 -0.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E")
     center / cover;
 }
-/* 宣纸纤维：横向长纤维 */
+/* 宣纸：主题给了 --paper-tex（一张贴图）就用它；没给的（options 里另两份）用老的横向长纤维。浓淡、叠法看 --paper-opacity、--paper-blend */
 .paper {
   opacity: var(--paper-opacity, 0);
   mix-blend-mode: var(--paper-blend, normal);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  background: var(
+    --paper-tex,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E")
+  );
 }
 /* 主题自己的一层（水墨的晕、竹席的纹……） */
 .wash {
   background: var(--wash, none);
 }
-.veil {
+/* 主题给的一层淡色（--veil）；不叫 .veil，免得套上菜单蒙层（menu.css 的 #veil）的糊和纸色 */
+.tint {
   background: var(--veil, transparent);
 }
 
