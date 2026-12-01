@@ -1684,7 +1684,7 @@ function watch(ctx, out, t, o) {
   return t + 2.4;
 }
 
-/** 所有的声音（后五个是「窗外」稀疏的那几声）。 */
+/** 所有的声音（后五个是「环境」稀疏的那几声）。 */
 export const VOICES = Object.freeze({
   ...{ stone, goStone, piece, key, tap, crack, shard, clink, check, drum, qing, draw, resign, pin, block, guard, stuck, concede },
   ...{ drip, thunder, bird, crackle, watch },
@@ -1722,7 +1722,7 @@ export function clinkPlan(n, landAt) {
 }
 
 /**
- * 隔着窗、隔着墙（「窗外」屋外的声音都过这一道；室内的声音比如火堆不过
+ * 隔着窗、隔着墙（「环境」屋外的声音都过这一道；室内的声音比如火堆不过
  * 隔着墙：墙和窗纸把高处吃掉大半（低通 2.4 kHz + 1 kHz 以上再压 5 dB），最低处也薄一点。虫、鸟的声音都在高处，隔了墙轻得多，它们的响度另外补过（BED_TRIM.insects、TRIM.bird）。
  * 回接进去的入口；炭火、噼啪是屋里的，不过这一道。
  * @param {BaseAudioContext} ctx

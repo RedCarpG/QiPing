@@ -209,7 +209,7 @@ describe("声音层（web/sound.js）", () => {
     for (const on of DRIP_ON) expect(VOICES.drip(c, c.createGain(), 1, { on, rng: () => 0.5 }), on).toBeGreaterThan(1);
   });
 
-  it("给「窗外」借用的出口：能出声时 graph() 回 ctx 和总出口，关着、藏着、暂停着回 null；这些变了时 onChange 叫一遍", () => {
+  it("给「环境」借用的出口：能出声时 graph() 回 ctx 和总出口，关着、藏着、暂停着回 null；这些变了时 onChange 叫一遍", () => {
     const { s, doc } = setup();
     let n = 0;
     s.onChange(() => n++);
@@ -345,6 +345,33 @@ describe("声音层（web/sound.js）", () => {
     expect(n).toBe(1);
   });
 
+  it("音效关着：cue 不出声、正在响的停掉，「环境」借的出口照常；再打开照响", () => {
+    const { s, doc } = setup();
+    s.setPrefs({ sound: true });
+    doc.fire("pointerdown");
+    expect(s.cue("stone", { at: 300 })).toBe(true);
+    expect(s.state().live).toBe(1);
+    s.setPrefs({ sfx: false });
+    expect(s.state()).toMatchObject({ on: true, fx: false, live: 0 });
+    expect(s.cue("stone")).toBe(false);
+    expect(s.graph()).not.toBeNull();
+    // 只改音量、声音开关时不动音效那一项
+    s.setPrefs({ volume: 50 });
+    expect(s.state().fx).toBe(false);
+    s.setPrefs({ sfx: true });
+    expect(s.cue("stone")).toBe(true);
+  });
+
+  it("插件存偏好：sfx 只认 true / false，没有就不写", async () => {
+    const { loadPrefs } = await import("../src/prefs.js");
+    const dir = tmpDir("bg-sfx-");
+    const file = join(dir, "prefs.json");
+    writeFileSync(file, JSON.stringify({ sfx: false }));
+    expect(loadPrefs(file).sfx).toBe(false);
+    writeFileSync(file, JSON.stringify({ sfx: "no" }));
+    expect(loadPrefs(file)).not.toHaveProperty("sfx");
+  });
+
   it("插件存偏好：sound 只认 true / false，volume 是 0–100 的整数（超出的夹住），以前存的小 · 中 · 大换成对应的数；没有就不写", async () => {
     const { loadPrefs } = await import("../src/prefs.js");
     const dir = tmpDir("bg-sound-");
@@ -402,6 +429,9 @@ describe("音量的数和增益（web/volume.js）", () => {
     expect(volumeIcon(true, LOUD_FROM - 1)).toBe("low");
     expect(volumeIcon(true, LOUD_FROM)).toBe("high");
     expect(volumeIcon(true, LEGACY_VOLUME.m)).toBe("high");
+    // 音效、环境、曲全关着：什么也听不见，也是静音
+    expect(volumeIcon(true, 80, false)).toBe("off");
+    expect(volumeIcon(true, 80, true)).toBe("low");
   });
 });
 

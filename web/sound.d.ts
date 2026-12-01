@@ -2,6 +2,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export interface SoundState {
   on: boolean;
+  /** 音效（cue 那些声）开着吗。 */
+  fx: boolean;
   /** 0–100。 */
   volume: number;
   ctx: boolean;
@@ -19,8 +21,8 @@ export interface Sound {
   skip(): void;
   stop(): void;
   pause(p: boolean): void;
-  setPrefs(o?: { sound?: boolean; volume?: unknown }): void;
-  /** 能出声时回 AudioContext、总出口的入口、「底」（会被 duck 压低的那一条），不能回 null（「窗外」、曲借用）。 */
+  setPrefs(o?: { sound?: boolean; volume?: unknown; sfx?: boolean }): void;
+  /** 能出声时回 AudioContext、总出口的入口、「底」（会被 duck 压低的那一条），不能回 null（「环境」、曲借用）。 */
   graph(): { ctx: any; input: any; bed: any } | null;
   /** 打开菜单（true）/ 回到棋盘（false）：「底」压低、低通 / 复原。 */
   duck(on: boolean): void;

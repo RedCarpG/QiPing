@@ -1,4 +1,4 @@
-// 「窗外」环境声（web/ambient.js，docs/board-games/gufeng-refs.md §3）：什么天、什么时辰该有哪些声音（纯函数）；
+// 「环境」环境声（web/ambient.js，docs/board-games/gufeng-refs.md §3）：什么天、什么时辰该有哪些声音（纯函数）；
 // 换天时旧的底 4 秒淡出、新的淡入；声音层不能出声时（关、藏、暂停）全收掉、定时器都撤；稀疏的几声用定时器排；
 // 雷跟着闪电晚一点到，光照层不闪时自己排；夜里整点一声更鼓；声像往窗那一边偏。假的 AudioContext、假的定时器，不用真时钟。
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -188,7 +188,7 @@ describe("窗外：接线", () => {
     expect(a.state()).toMatchObject({ beds: ["rain:storm"], sparse: ["drip", "thunder"], started: 2 });
   });
 
-  it("设置「窗外」关：什么都不起；开了才起", () => {
+  it("设置「环境」关：什么都不起；开了才起", () => {
     const { a } = setup({ sky: { phase: 0, weather: "rain" } });
     a.setEnabled(false);
     expect(a.state()).toMatchObject({ enabled: false, beds: [], sparse: [] });

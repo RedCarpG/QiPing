@@ -8,4 +8,4 @@ export const LEGACY_VOLUME: Readonly<{ s: number; m: number; l: number }>;
 export const VOLUME_DEFAULT: number;
 export function cleanVolume(v: unknown): number | null;
 export const LOUD_FROM: number;
-export function volumeIcon(sound: boolean, volume: number): "off" | "low" | "high";
+export function volumeIcon(sound: boolean, volume: number, any?: boolean): "off" | "low" | "high";

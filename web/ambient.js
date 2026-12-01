@@ -1,9 +1,9 @@
-// 「窗外」环境声（docs/board-games/gufeng-refs.md §3）：屋外什么天、什么时辰，就有什么声音。整页一个，main.js 建。
+// 「环境」环境声（docs/board-games/gufeng-refs.md §3）：屋外什么天、什么时辰，就有什么声音。整页一个，main.js 建。
 // 声音本身怎么合成在 web/sound-synth.js（BEDS 一直响的底、VOICES 里稀疏的那几声）；AudioContext 和总出口借声音层的（web/sound.js 的 graph()）。
 // 规矩：
 //   - 和光同一个来源：o.sky() 回 { phase, weather, kind }（main.js 接 lighting.liveSky()），所以调试页指定的光和天气声音也跟着；
 //     不看光影那一项设置（光影关了外面照样下雨）。没有天气权限、没设城市时 weather 是晴：只按钟分昼夜，不下雨。
-//   - 声音总开关关着、设置「窗外」关着、没手势过、窗口藏起来、宿主暂停：什么都不响，定时器也都撤掉（声音层 onChange 时再看）。
+//   - 声音总开关关着、设置「环境」关着、没手势过、窗口藏起来、宿主暂停：什么都不响，定时器也都撤掉（声音层 onChange 时再看）。
 //   - 换了天、换了昼夜：旧的底 FADE 秒淡出、新的同时淡入（比光的 2 秒长一点）。
 //   - 往窗那一边偏：窗光从左上来（feel-lighting 的 dir），屋外的声音声像偏左；远的（更鼓、远雷）偏得少一点；炭火在屋里，略偏右。
 //   - 稀疏的声音（滴水、鸟、夜鸟、炭火噼啪、不跟闪电的雷、整点的更鼓）用定时器排（o.timer，测试给假的）。白天的鸟是一阵一阵的：
@@ -299,7 +299,7 @@ export function createAmbient(o) {
 
   return {
     sync,
-    /** 设置「窗外」开 / 关。 */
+    /** 设置「环境」开 / 关。 */
     setEnabled(v) {
       enabled = v !== false;
       sync();

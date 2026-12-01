@@ -265,7 +265,7 @@ describe("光照层：退路（board-view 照老样子画）", () => {
     expect(L.time()).toBe("day");
     L.destroy();
   });
-  it("给「窗外」环境声的来源：liveSky 不看光影那一项设置、带天气种类，调试页指定了就照指定的；光可能变了时 onSky 叫一遍", () => {
+  it("给「环境」环境声的来源：liveSky 不看光影那一项设置、带天气种类，调试页指定了就照指定的；光可能变了时 onSky 叫一遍", () => {
     const { L } = make(() => null, { now: () => at(12) });
     let n = 0;
     const off = L.onSky(() => n++);
@@ -305,7 +305,7 @@ describe("光照层：退路（board-view 照老样子画）", () => {
     expect(L.sky()).toEqual({ phase: 0, weather: "snow" });
     L.force(null);
     expect(L.sky()).toEqual({ phase: 0.75, weather: "rain" });
-    // 「窗外」环境声也跟这一层的天（带原来的种类，分得出小雨）
+    // 「环境」环境声也跟这一层的天（带原来的种类，分得出小雨）
     expect(L.liveSky()).toEqual({ phase: 0.75, weather: "rain", kind: "drizzle" });
     // 只跟主题：照旧晴天白天；关：没有光（窗外照旧）
     L.setSetting("theme");

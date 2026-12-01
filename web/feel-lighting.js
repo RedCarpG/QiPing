@@ -1355,7 +1355,7 @@ export function createLighting(o) {
   // 只在光影「跟着时间和天气」时管用（「只跟主题」照旧晴天白天）。先后：调试指定的 > 游历这一层的 > 实际的
   /** @type {{ phase: number, weather: string } | null} */
   let journeySky = null;
-  /** 游历这一层原来的天气种类（分小雨和雨、雾和阴；给「窗外」环境声）。 */
+  /** 游历这一层原来的天气种类（分小雨和雨、雾和阴；给「环境」环境声）。 */
   let journeyKind = null;
   /** 天上带的风（windOf 认得的才放进去；没有就不带 wind 这一项，和以前一样）。 */
   const withWind = (s, w) => {
@@ -1368,7 +1368,7 @@ export function createLighting(o) {
     if (journeySky && setting === "live") return { ...journeySky };
     return skyOf({ date: now(), place, kind, setting });
   };
-  // 「窗外」环境声（web/ambient.js）和光同一个来源：光可能变了（钟、天气、城市、调试页指定、设置、暂停）叫一遍；闪电亮起那一下叫一遍
+  // 「环境」环境声（web/ambient.js）和光同一个来源：光可能变了（钟、天气、城市、调试页指定、设置、暂停）叫一遍；闪电亮起那一下叫一遍
   /** @type {Set<() => void>} */
   const skyWatchers = new Set();
   /** @type {Set<() => void>} */
@@ -1507,7 +1507,7 @@ export function createLighting(o) {
   /** 光换了：交叉淡变（旧的画面叠在上面 FADE_MS 里淡掉；动效「关」时直接换）。 */
   function relight(next) {
     const same = !!sky && !!next && sky.phase === next.phase && sky.weather === next.weather;
-    // 只是风变了：光不变（不重算、不淡变），树影摇的幅度、「窗外」的风声跟着新的风
+    // 只是风变了：光不变（不重算、不淡变），树影摇的幅度、「环境」的风声跟着新的风
     if (same && sky.wind !== next.wind) {
       sky = next;
       startSway();
@@ -2696,7 +2696,7 @@ export function createLighting(o) {
     /** 现在的光：{ phase（0 白天 … 1 夜里）, weather（clear / cloudy / rain / storm / snow）}；光影「关」时 null。 */
     sky: () => (sky ? { ...sky } : null),
     /**
-     * 屋外现在什么样（「窗外」环境声问的）：不看光影那一项设置——光影「只跟主题」「关」时外面照样下雨。
+     * 屋外现在什么样（「环境」环境声问的）：不看光影那一项设置——光影「只跟主题」「关」时外面照样下雨。
      * 回 { phase, weather, kind（Cirra 给的天气种类，分小雨和雨用；调试页指定时是 null） }；调试页指定着光就照指定的；
      * 在游历里照这一层的天（光影关着、「只跟主题」时也是：窗外照旧）。
      */
@@ -2798,7 +2798,7 @@ export function createLighting(o) {
       const gb = sky && mode === "gl" ? goboOf(cfg().a) : null;
       return { n: rainSlots.length, live: !!rainLast, spots: (gb && goboMeta.get(gb)?.spots.length) ?? 0, at: rainLast ? rainNow.map((d) => ({ ...d })) : [], ...rainStat };
     },
-    /** 窗外的鸟落下时叫（「窗外」叫一声）。返回取消的函数。 */
+    /** 窗外的鸟落下时叫（「环境」叫一声）。返回取消的函数。 */
     onBird(f) {
       birdWatchers.add(f);
       return () => birdWatchers.delete(f);

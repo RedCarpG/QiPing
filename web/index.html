@@ -30,8 +30,8 @@
     <svg class="mi-defs" aria-hidden="true" width="0" height="0" style="position: absolute">
       <!-- 续弈：棋盘一角，落着一颗子 -->
       <symbol id="mi-back" viewBox="0 0 24 24"><path d="M2.5 8h19M2.5 16.5h19M7.5 3v18.5M16 3v18.5" opacity=".5" /><circle cx="16" cy="8" r="3.7" fill="currentColor" stroke="none" /></symbol>
-      <!-- 新局：一只棋罐（盖子掀开一点） -->
-      <symbol id="mi-new" viewBox="0 0 24 24"><path d="M5.2 11.4c.3 5.6 2.9 9.1 6.8 9.1s6.5-3.5 6.8-9.1" /><path d="M4.6 11.3c1.6 1 4.4 1.6 7.4 1.6s5.8-.6 7.4-1.6" /><path d="M6.4 8.8c1-2.9 3.2-4.2 5.8-4.2s4.6 1.2 5.5 3.6" /><path d="M5.6 8.9c2.1.6 7.6.6 12.7-.6" /><circle cx="12.2" cy="3.4" r="1.2" fill="currentColor" stroke="none" /></symbol>
+      <!-- 新局：一方空棋盘（淡墨两路），右下角一个朱色的「加」 -->
+      <symbol id="mi-new" viewBox="0 0 24 24"><path d="M15.4 3.2H4.4a1.2 1.2 0 0 0-1.2 1.2v11a1.2 1.2 0 0 0 1.2 1.2h7.2M16.6 4.4v6" /><path d="M7.6 3.2v13.4M12.2 3.2v8.6M3.2 7.6h13.4M3.2 12.2h8.6" opacity=".4" /><path d="M18.6 14v7.6M14.8 17.8h7.6" stroke="var(--vermilion)" stroke-width="2.2" /></symbol>
       <!-- 复盘：一轴展开的手卷（竖写两行） -->
       <symbol id="mi-review" viewBox="0 0 24 24"><path d="M3 5.2h18M3 18.8h18" stroke-width="2.3" /><path d="M5.6 5.2v13.6M18.4 5.2v13.6" /><path d="M14.2 8.4v6.8M10 8.4v4.4" /><circle cx="9.9" cy="15.4" r="1" fill="var(--vermilion)" stroke="none" /></symbol>
       <!-- 启蒙：一支毛笔 -->
@@ -42,10 +42,10 @@
       <symbol id="mi-bond" viewBox="0 0 24 24"><circle cx="8.2" cy="11.6" r="4.4" fill="currentColor" stroke="none" /><circle cx="16.2" cy="10" r="4.4" /><path d="M3.2 19.4c3.4 1.8 9.6 2.2 17.4-1.6" stroke="var(--vermilion)" /></symbol>
       <!-- 对手：一枚象棋子（外圈、内圈，一点朱） -->
       <symbol id="mi-ai" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" /><circle cx="12" cy="12" r="5.6" opacity=".5" /><circle cx="12" cy="12" r="1.7" fill="var(--vermilion)" stroke="none" /></symbol>
-      <!-- 设置：一方砚台 -->
-      <symbol id="mi-settings" viewBox="0 0 24 24"><rect x="4" y="3.5" width="16" height="17" rx="3.2" /><path d="M7.2 8.2c3-1.4 6.6-1.4 9.6 0" /><ellipse cx="12" cy="14.6" rx="4.6" ry="3" fill="currentColor" stroke="none" opacity=".8" /></symbol>
-      <!-- 调试：一方印章，印面朱色 -->
-      <symbol id="mi-debug" viewBox="0 0 24 24"><circle cx="12" cy="4.6" r="2.2" /><path d="M9.4 6.8 8.4 14M14.6 6.8l1 7.2" /><rect x="5.2" y="14.2" width="13.6" height="5.8" rx="1" fill="var(--vermilion)" stroke="none" /></symbol>
+      <!-- 设置：一只齿轮（八个齿），中间一点朱 -->
+      <symbol id="mi-settings" viewBox="0 0 24 24"><path d="M10.6 2.8h2.8l.5 2.6 1.7.7 2.2-1.5 2 2-1.5 2.2.7 1.7 2.6.5v2.8l-2.6.5-.7 1.7 1.5 2.2-2 2-2.2-1.5-1.7.7-.5 2.6h-2.8l-.5-2.6-1.7-.7-2.2 1.5-2-2 1.5-2.2-.7-1.7-2.6-.5v-2.8l2.6-.5.7-1.7-1.5-2.2 2-2 2.2 1.5 1.7-.7z" /><circle cx="12" cy="12" r="3.3" /><circle cx="12" cy="12" r="1.2" fill="var(--vermilion)" stroke="none" /></symbol>
+      <!-- 调试：一把扳手，柄尾一点朱 -->
+      <symbol id="mi-debug" viewBox="0 0 24 24"><path d="M14.6 3.4a5 5 0 0 0-4.9 6.6l-6 6a2.1 2.1 0 0 0 3 3l6-6a5 5 0 0 0 6.6-4.9l-3 3-2.8-.6-.6-2.8z" /><circle cx="5.2" cy="18.8" r="1" fill="var(--vermilion)" stroke="none" /></symbol>
       <!-- 暂停（给 Esc 菜单「暂停 / 接着下」那一行）：一炷香，香头一点朱、一缕烟 -->
       <symbol id="mi-pause" viewBox="0 0 24 24"><path d="M12 21V11.4" /><path d="M7.6 21h8.8" stroke-width="2.2" /><path d="M12.2 8.6c-2-1.4-.6-3.2.9-4s.8-2.4-.5-3.1" opacity=".55" /><circle cx="12" cy="10.4" r="1.3" fill="var(--vermilion)" stroke="none" /></symbol>
       <!-- 右上的窗口按钮（关掉一直有；收起、放大要主线 1.41 有 cirra.minimize / maximize 才出）：三个同一套——同一个方框（6–18）里、同样粗的墨线。
@@ -53,8 +53,8 @@
       <symbol id="wi-min" viewBox="0 0 24 24"><path d="M6 12.2c4-.3 8-.3 12 0" /></symbol>
       <symbol id="wi-max" viewBox="0 0 24 24"><path d="M6.1 6.2c3.9-.3 7.9-.3 11.8 0 .2 3.9.2 7.8 0 11.6-3.9.3-7.9.3-11.8 0-.2-3.8-.2-7.7 0-11.6z" /></symbol>
       <symbol id="wi-restore" viewBox="0 0 24 24"><path d="M9.2 6.1c3-.2 5.9-.2 8.8 0 .2 2.9.2 5.9 0 8.8" /><path d="M6.1 9.2c3-.2 6-.2 8.8 0 .2 2.9.2 5.9 0 8.7-2.9.2-5.9.2-8.8 0-.2-2.8-.2-5.8 0-8.7z" /></symbol>
-      <!-- 音量按钮（关掉、收起左边）：同一个方框里一只喇叭；静音是喇叭旁一个叉，轻一道声纹，响两道 -->
-      <symbol id="wi-vol-off" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.6 10.1c1.2 1.2 2.3 2.5 3.4 3.8M18 10.1c-1.2 1.2-2.3 2.5-3.4 3.8" /></symbol>
+      <!-- 音量按钮（关掉、收起左边）：同一个方框里一只喇叭；静音是喇叭右边一个和声纹一样高的大叉（和关掉的叉一样粗），轻一道声纹，响两道 -->
+      <symbol id="wi-vol-off" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.6 9c1.9 1.9 3.8 3.9 5.6 6M20.2 9c-1.9 1.9-3.8 3.9-5.6 6" stroke-width="1.9" /></symbol>
       <symbol id="wi-vol-low" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /></symbol>
       <symbol id="wi-vol-high" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /><path d="M16.6 7.8c2 2.6 2 5.8 0 8.4" /></symbol>
       <symbol id="wi-close" viewBox="0 0 24 24"><path d="M6.4 6.3c4 3.7 7.7 7.5 11.2 11.4" /><path d="M17.7 6.3c-4.1 3.7-7.8 7.5-11.3 11.4" /></symbol>
@@ -95,7 +95,7 @@
                这一局的按钮（悔棋 · 认输 · 新局、复盘的上一手 · 下一手、启蒙残局游历的那几个）写成纸签放在棋盘边的桌面上（#slips），
                她的提议（换一档、换成对弈、让子）在侧边栏她的话底下（#soffer）、窄窗口在第二行（#noffer） -->
           <span class="acts">
-            <!-- 音量：点开一块小板（音量滑块、静音、窗外、曲）；点板外面、Esc 收起。宽窄窗口、网页版都在 -->
+            <!-- 音量：点开一块小板（音量滑块、静音、音效、环境、曲）；点板外面、Esc 收起。宽窄窗口、网页版都在 -->
             <button id="vol-btn" class="icon vbtn" type="button" aria-label="音量" aria-haspopup="dialog" aria-expanded="false" aria-controls="vol-panel" title="音量"><svg class="wi" aria-hidden="true"><use href="#wi-vol-off" /></svg></button
             ><button id="nmin" class="icon wbtn" type="button" title="收起（窗口收到任务栏，这一局停着等你回来）" aria-label="收起窗口" hidden><svg class="wi" aria-hidden="true"><use href="#wi-min" /></svg></button
             ><button id="nmax" class="icon wbtn" type="button" title="放大（铺满屏幕；双击上沿也行）" aria-label="放大窗口" hidden><svg class="wi" aria-hidden="true"><use href="#wi-max" /></svg></button
@@ -113,7 +113,13 @@
                 </div>
               </div>
               <div class="vol-row">
-                <span class="lbl" id="lbl-vambient">窗外</span>
+                <span class="lbl" id="lbl-vsfx">音效</span>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-vsfx">
+                  <button data-sfx="on" role="radio">开</button><button data-sfx="off" role="radio">关</button>
+                </div>
+              </div>
+              <div class="vol-row">
+                <span class="lbl" id="lbl-vambient">环境</span>
                 <div class="seg" role="radiogroup" aria-labelledby="lbl-vambient">
                   <button data-ambient="on" role="radio">开</button><button data-ambient="off" role="radio">关</button>
                 </div>
@@ -492,9 +498,17 @@
                 <output class="vol-num" for="volume-range">73</output>
               </div>
             </div>
-            <!-- 窗外（环境声，web/ambient.js）：声音开着才出现，默认开 -->
+            <!-- 音效（落子、吃子这些声，web/sound.js 的 cue）：声音开着才出现，默认开 -->
+            <div id="sfx-row" hidden>
+              <div class="lbl" id="lbl-sfx">音效</div>
+              <div class="seg" role="radiogroup" aria-labelledby="lbl-sfx">
+                <button data-sfx="on" role="radio">开</button><button data-sfx="off" role="radio">关</button>
+              </div>
+              <div class="note fold-note">落子、吃子、将军、终局那一声。关了只听环境和曲。</div>
+            </div>
+            <!-- 环境（环境声，web/ambient.js）：声音开着才出现，默认开 -->
             <div id="ambient-row" hidden>
-              <div class="lbl" id="lbl-ambient">窗外</div>
+              <div class="lbl" id="lbl-ambient">环境</div>
               <div class="seg" role="radiogroup" aria-labelledby="lbl-ambient">
                 <button data-ambient="on" role="radio">开</button><button data-ambient="off" role="radio">关</button>
               </div>

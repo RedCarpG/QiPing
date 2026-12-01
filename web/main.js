@@ -128,7 +128,7 @@ const lighting = createLighting({
 });
 window.__boardGamesLighting = lighting;
 useLighting(lighting);
-// 「窗外」环境声（web/ambient.js）：和光同一个来源（调试页指定的光和天气也跟着）；闪电亮起后雷声晚一点到
+// 「环境」环境声（web/ambient.js）：和光同一个来源（调试页指定的光和天气也跟着）；闪电亮起后雷声晚一点到
 const ambient = createAmbient({
   sound,
   sky: () => lighting.liveSky(),
@@ -3655,7 +3655,7 @@ function renderBoss(s) {
 function render() {
   syncClock();
   syncJourneySky();
-  // 菜单开着（含菜单里点进去的页）：「窗外」和曲压低、压沉；换了棋种，曲跟着换组
+  // 菜单开着（含菜单里点进去的页）：「环境」和曲压低、压沉；换了棋种，曲跟着换组
   sound.duck(menuOpen || !!pageNow());
   music.sync();
   const s = statusText();
@@ -5481,8 +5481,9 @@ function renderSettings() {
   for (const b of document.querySelectorAll("[data-fx]")) setRadio(b, b.dataset.fx === motion());
   for (const b of document.querySelectorAll("[data-sound]")) setRadio(b, b.dataset.sound === (prefs.sound === true ? "on" : "off"));
   $("volume-row").hidden = prefs.sound !== true;
+  $("sfx-row").hidden = prefs.sound !== true;
   renderVolume();
-  // 「窗外」：声音关着时这一行不出现；没挑过就是开
+  // 「环境」：声音关着时这一行不出现；没挑过就是开
   $("ambient-row").hidden = prefs.sound !== true;
   for (const b of document.querySelectorAll("[data-ambient]")) setRadio(b, b.dataset.ambient === (prefs.ambient !== false ? "on" : "off"));
   // 「曲」：声音关着时这一行不出现；没挑过就是关
@@ -6945,8 +6946,12 @@ onMotion(() => {
 const volumeOf = () => cleanVolume(prefs.volume) ?? VOLUME_DEFAULT;
 /** 现在听不听得见：声音开着而且音量不是 0。 */
 const audible = () => prefs.sound === true && volumeOf() > 0;
+/** 音效（落子、吃子这些声）开着吗；没挑过就是开。「环境」、曲不归它管。 */
+function sfxOn() {
+  return prefs.sfx !== false;
+}
 const applySound = () => {
-  sound.setPrefs({ sound: prefs.sound === true, volume: volumeOf() });
+  sound.setPrefs({ sound: prefs.sound === true, volume: volumeOf(), sfx: sfxOn() });
   ambient.setEnabled(prefs.ambient !== false);
   music.setEnabled(prefs.music === true);
 };
@@ -6962,6 +6967,15 @@ function soundOn(on) {
 }
 for (const b of document.querySelectorAll("[data-sound]")) b.addEventListener("click", () => soundOn(b.dataset.sound === "on"));
 for (const b of document.querySelectorAll("[data-mute]")) b.addEventListener("click", () => soundOn(b.dataset.mute !== "on"));
+// 音效（设置「声响 ▸ 音效」、音量板「音效」）：开（默认）· 关；挑了就存，打开时出一声样音
+for (const b of document.querySelectorAll("[data-sfx]"))
+  b.addEventListener("click", () => {
+    prefs.sfx = b.dataset.sfx === "on";
+    savePrefs();
+    applySound();
+    if (prefs.sfx && audible()) soundSample();
+    render();
+  });
 // 音量滑块（设置里那一条、音量板里那一条）：拖的时候当场改响度（不存、不整页重画），松开（change）才存、出一声样音。
 // 声音关着时在音量板里拖到 0 以上，就是取消静音
 for (const r of document.querySelectorAll("input[data-vol]")) {
@@ -6981,13 +6995,15 @@ for (const r of document.querySelectorAll("input[data-vol]")) {
 // 右上的音量按钮和音量板：点按钮开 / 收；开着时点板外面、Esc（先于菜单）、焦点离开板收起。Esc、再点按钮收起时焦点回到按钮
 const volBtn = $("vol-btn");
 const volPanel = $("vol-panel");
-/** 音量按钮的图标、读屏的字，两条滑块和数，音量板里静音那一排；静音时「窗外」「曲」灰着（设置里是不出现）。
+/** 音量按钮的图标、读屏的字，两条滑块和数，音量板里静音、音效那两排；静音时「音效」「环境」「曲」灰着（设置里是不出现）。
+ *  图标在音效、窗外、曲全关着（什么也听不见）时也是静音，但「静音」那一排照声音开关和音量摆。
  *  （render() 在这一段跑到之前就会叫它，所以不用上面那两个 const。） */
 function renderVolume() {
   const volBtn = $("vol-btn");
   const volPanel = $("vol-panel");
   const v = volumeOf();
-  const icon = volumeIcon(prefs.sound === true, v);
+  const muted = volumeIcon(prefs.sound === true, v) === "off";
+  const icon = volumeIcon(prefs.sound === true, v, sfxOn() || prefs.ambient !== false || prefs.music === true);
   volBtn.querySelector("use").setAttribute("href", `#wi-vol-${icon}`);
   volBtn.dataset.icon = icon;
   const what = icon === "off" ? "静音" : `${v}`;
@@ -6999,8 +7015,9 @@ function renderVolume() {
     const out = r.parentElement.querySelector(".vol-num");
     if (out) out.textContent = String(v);
   }
-  for (const b of document.querySelectorAll("[data-mute]")) setRadio(b, b.dataset.mute === (icon === "off" ? "on" : "off"));
-  for (const b of volPanel.querySelectorAll("[data-ambient], [data-music]")) b.disabled = icon === "off";
+  for (const b of document.querySelectorAll("[data-mute]")) setRadio(b, b.dataset.mute === (muted ? "on" : "off"));
+  for (const b of document.querySelectorAll("[data-sfx]")) setRadio(b, b.dataset.sfx === (sfxOn() ? "on" : "off"));
+  for (const b of volPanel.querySelectorAll("[data-sfx], [data-ambient], [data-music]")) b.disabled = muted;
 }
 const volOpen = () => !volPanel.hidden;
 function toggleVolPanel(open, focusBack = false) {

@@ -165,7 +165,7 @@ export function mountDebugPanel(root, ctx) {
   const phaseSeg = seg("dbg-lbl-phase", "时间", PHASES, "phase");
   const weatherSeg = seg("dbg-lbl-weather", "天气", WEATHERS, "weather");
   const lightActs = row(light, "");
-  // 大风：叠在哪种天气上都行（树影摇得大，「窗外」有风声）；再点一下收起
+  // 大风：叠在哪种天气上都行（树影摇得大，「环境」有风声）；再点一下收起
   const galeChip = chip("大风", { act: "wind" });
   lightActs.append(galeChip, chip("来只鸟", { act: "bird" }), chip("马上闪一次", { act: "flash" }), chip("照实际", { act: "real" }));
   const lightNote = el("div", "note");

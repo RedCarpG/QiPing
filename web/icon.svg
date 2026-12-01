@@ -1,23 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- 棋枰的图标（接口 1.36 的 icon）：一方宣纸、墨线两路、一黑一白两颗子、角上一点朱。照 web/theme.css 的「宣纸水墨」配色，手写。
-       菜单里画 16px：线、边都是 4 的倍数宽、落在 4 的格上（16px 时正好一个像素），子画大。 -->
+  <!-- 棋枰的图标（接口 1.36 的 icon）：一方朱印，白文「枰」，和棋桌左上角那枚菜单印一个样子。
+       字是 web/fonts/xiaowei.woff2（站酷小薇，OFL）里「枰」的轮廓，转成路径写死，不靠装没装字体；描一圈同色细边，16px 时笔画不断。
+       印面朱色照 web/theme.css 的 --vermilion 往深浅各拉一点，四边略带手刻的弧。 -->
   <defs>
-    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#f6f0e3"/>
-      <stop offset="1" stop-color="#e9e0cc"/>
+    <linearGradient id="seal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9432a"/>
+      <stop offset="1" stop-color="#a52f1a"/>
     </linearGradient>
-    <radialGradient id="black" cx="0.36" cy="0.32" r="0.75">
-      <stop offset="0" stop-color="#66605a"/>
-      <stop offset="0.45" stop-color="#14110e"/>
-    </radialGradient>
-    <radialGradient id="white" cx="0.36" cy="0.32" r="0.8">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#e6e1d6"/>
-    </radialGradient>
   </defs>
-  <rect x="2" y="2" width="60" height="60" rx="8" fill="url(#paper)" stroke="#2b241e" stroke-width="4"/>
-  <path d="M22 8V56M42 8V56M8 22H56M8 42H56" stroke="#231c16" stroke-opacity="0.55" stroke-width="4"/>
-  <circle cx="23" cy="23.5" r="13" fill="url(#white)" stroke="#3e3024" stroke-width="3"/>
-  <circle cx="42" cy="42" r="15" fill="url(#black)"/>
-  <rect x="8" y="48" width="8" height="8" fill="#b8371f"/>
+  <path d="M9.5 3.2C24 2.6 40 2.5 54.6 3.4c3.6.3 6 2.6 6.2 6.3.7 14.8.6 29.7-.1 44.5-.2 3.7-2.6 6-6.3 6.3-14.7.8-29.4.8-44.1.1-3.7-.2-6.2-2.6-6.5-6.3C3 39.5 3 24.6 3.3 9.8c.2-3.8 2.5-6.3 6.2-6.6z" fill="url(#seal)"/>
+  <path transform="translate(32 32.6) scale(0.04520 -0.04520) translate(-510 -358.5)" fill="#fbeee4" stroke="#fbeee4" stroke-width="16" stroke-linejoin="round" d="M348 800V740V678H390H432V660V640H390L350 638V534V430H390H432V412V394L390 392H350L348 186Q348 -20 344.0 -30.0Q340 -40 336 -48Q332 -56 323.0 -65.0Q314 -74 304.0 -79.0Q294 -84 280 -84H264V278V638L192 640H120V660V678H192H264V738Q264 798 268 800Q270 802 310 800ZM900 742V722V704H822H742V538V372H818H896V354V334H818H742L740 168Q740 2 736 -12Q730 -26 724 -38Q716 -50 706 -56Q696 -62 686 -66Q676 -70 666 -70L656 -68L654 132V334H576L498 336V354L496 372L576 374H654V538V704H574H494V724L492 742H696ZM590 592V546Q590 500 586.0 487.0Q582 474 576 464Q570 452 562 446Q552 438 544 434Q534 430 520 430H506V510Q506 588 508.0 590.0Q510 592 550 592ZM896 592V548Q896 504 892 490Q890 478 884 468Q880 460 873.0 452.0Q866 444 856.0 438.0Q846 432 828 430H812V510V592H854ZM206 464 204 336Q204 208 200 196Q196 184 188 172Q182 160 168.0 151.0Q154 142 138 140H120V302V464H164Z"/>
 </svg>

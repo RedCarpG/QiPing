@@ -90,7 +90,7 @@ export type Lighting = {
   mode(): "gl" | "2d" | "off";
   time(): "day" | "dusk" | "night";
   sky(): Sky | null;
-  /** 屋外现在什么样（「窗外」环境声问的）：不看光影那一项设置；kind 是 Cirra 给的天气种类（调试页指定时 null）。 */
+  /** 屋外现在什么样（「环境」环境声问的）：不看光影那一项设置；kind 是 Cirra 给的天气种类（调试页指定时 null）。 */
   liveSky(): Sky & { kind: string | null };
   place(): { lat: number; lon: number } | null;
   onSky(f: () => void): () => void;

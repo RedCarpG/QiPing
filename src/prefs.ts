@@ -46,7 +46,9 @@ export interface Prefs {
   sound?: boolean;
   /** 音量 0–100（web/volume.js）；以前存的小 · 中 · 大读进来换成对应的数；没有就是 VOLUME_DEFAULT（以前的「小」）。 */
   volume?: number;
-  /** 窗外（环境声，web/ambient.js）：开 · 关（false）；没有就是开。声音关着时不响。 */
+  /** 音效（落子、吃子这些声，web/sound.js 的 cue）：开 · 关（false）；没有就是开。声音关着时不响；关了不影响环境、曲。 */
+  sfx?: boolean;
+  /** 环境（环境声，web/ambient.js）：开 · 关（false）；没有就是开。声音关着时不响。 */
   ambient?: boolean;
   /** 曲（背景音乐，web/music.js）：开（true）· 关；没有就是关。声音关着时不响。 */
   music?: boolean;
@@ -146,6 +148,7 @@ export function cleanPrefs(raw: Record<string, unknown>): Partial<Prefs> {
   if (typeof raw.sound === "boolean") out.sound = raw.sound;
   const volume = cleanVolume(raw.volume);
   if (volume !== null) out.volume = volume;
+  if (typeof raw.sfx === "boolean") out.sfx = raw.sfx;
   if (typeof raw.ambient === "boolean") out.ambient = raw.ambient;
   if (typeof raw.music === "boolean") out.music = raw.music;
   if (raw.lighting === "live" || raw.lighting === "theme" || raw.lighting === "off") out.lighting = raw.lighting;

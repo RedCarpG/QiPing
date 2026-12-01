@@ -2,11 +2,11 @@
 // 曲子是 web/music/ 里的 Opus（bench/bgm-prepare.sh 处理过：去掉头尾静音、淡入淡出、统一响度）。
 // 规矩：
 //   - 默认关（偏好 music 不是 true 就关）。声音总开关关着、没手势过、窗口藏起来、宿主暂停：不响，定时器都撤（声音层 onChange 时再看）。
-//   - 放哪一组：和「窗外」、光同一个来源（o.sky() 的 phase，过了 NIGHT_FROM 算夜里）；象棋用象棋的两组，五子棋、围棋共用。
+//   - 放哪一组：和「环境」、光同一个来源（o.sky() 的 phase，过了 NIGHT_FROM 算夜里）；象棋用象棋的两组，五子棋、围棋共用。
 //   - 一组里洗牌，同一首不连着放两次；一首放完空 GAP 秒再起下一首（不交叉淡变）；从一首的开头 FADE_IN 秒淡入。
 //   - 换组（天黑了、换了棋种）：正在放的这一首离结尾不到 SWITCH_LEFT 秒就放完再换，还长就 FADE 秒淡出、空一下再换。
-//   - 每一首接在曲自己的一条 bus 上，bus 接声音层的「底」（graph().bed）：打开菜单时和「窗外」一起压低、压沉（sound.duck）；
-//     终局大字、升品那一声响的时候只压曲这条 bus（hold，声音层 onSting 报来的时段），「窗外」不动。
+//   - 每一首接在曲自己的一条 bus 上，bus 接声音层的「底」（graph().bed）：打开菜单时和「环境」一起压低、压沉（sound.duck）；
+//     终局大字、升品那一声响的时候只压曲这条 bus（hold，声音层 onSting 报来的时段），「环境」不动。
 //   - 调试页「播一遍 ▸ 曲」可以临时指定一组（force），马上换；不改设置，force(null) 回到跟着时辰。
 //   - <audio> 接进 AudioContext（createMediaElementSource），不整首解码；只在要放的时候才设 src 去拿那一首。
 
@@ -19,7 +19,7 @@ export const TRACKS = Object.freeze({
   "xq-day": ["xq-day-1", "xq-day-2"],
   "xq-night": ["xq-night-1", "xq-night-2"],
 });
-/** 曲子整体多响（文件统一在 −23 LUFS，再压到比「窗外」的底略低）。 */
+/** 曲子整体多响（文件统一在 −23 LUFS，再压到比「环境」的底略低）。 */
 export const LEVEL = 0.5;
 /** 一首开头淡入多久（秒）。 */
 export const FADE_IN = 3;

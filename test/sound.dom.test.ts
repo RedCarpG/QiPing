@@ -200,6 +200,37 @@ describe.skipIf(!pw)("声音（页面）", () => {
     await page.close();
   });
 
+  it("音效：音量板、设置里同一个开关；关了下棋不出声、存进偏好，环境照开；音效、环境、曲全关时图标是静音，静音那一排不变", { timeout: 30_000 }, async () => {
+    const page = await open({ sound: true, volume: 60, music: false });
+    const icon = () => page.evaluate(() => document.getElementById("vol-btn").dataset.icon);
+    const last = () => page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs);
+    await gomoku(page);
+    await page.click("#vol-btn");
+    await page.click('#vol-panel [data-sfx="off"]');
+    expect((await last()).sfx).toBe(false);
+    expect(await st(page)).toMatchObject({ on: true, fx: false });
+    expect(await icon()).toBe("low");
+    // 下一手：不排声
+    const cued = (await st(page)).cued;
+    await page.mouse.click(...(await pt(page, at15("H7"))));
+    await page.clock.runFor(1000);
+    expect((await st(page)).cued).toBe(cued);
+    // 环境也关：什么也听不见，图标静音；「静音」那一排还是「关」
+    await page.click('#vol-btn');
+    await page.click('#vol-panel [data-ambient="off"]');
+    expect(await icon()).toBe("off");
+    expect(await page.evaluate(() => document.querySelector('#vol-panel [data-mute="off"]').getAttribute("aria-checked"))).toBe("true");
+    // 设置里那一排跟着
+    await openPage(page, "settings");
+    await page.clock.runFor(50);
+    expect(await page.evaluate(() => document.getElementById("sfx-row").hidden)).toBe(false);
+    expect(await page.evaluate(() => document.querySelector('#sfx-row [data-sfx="off"]').getAttribute("aria-checked"))).toBe("true");
+    await page.click('#sfx-row [data-sfx="on"]');
+    expect(await st(page)).toMatchObject({ fx: true });
+    expect(await icon()).toBe("low");
+    await page.close();
+  });
+
   it("旧存档的音量（小 · 中 · 大）直接到页面也认成对应的数；窄窗口音量按钮照样在、板不出窗口", { timeout: 30_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 380, height: 700 } });
     await page.addInitScript(COUNT);
@@ -222,7 +253,7 @@ describe.skipIf(!pw)("声音（页面）", () => {
     await page.close();
   });
 
-  it("窗外（环境声）：声音关着时那一行不出现；开了默认开，跟着调试页指定的天起对应的底；点「关」存进偏好、收掉；声音层暂停时也收掉", { timeout: 30_000 }, async () => {
+  it("环境（环境声）：声音关着时那一行不出现；开了默认开，跟着调试页指定的天起对应的底；点「关」存进偏好、收掉；声音层暂停时也收掉", { timeout: 30_000 }, async () => {
     const page = await open({ tab: "settings" });
     const amb = () => page.evaluate(() => window.__boardGamesAmbient.state());
     const row = () => page.evaluate(() => document.getElementById("ambient-row").hidden);
