@@ -533,14 +533,30 @@
   max-width: min(32rem, calc(100% - 2.4rem));
   box-sizing: border-box;
   padding: 0.9rem 1.2rem 1rem;
-  background: var(--sheet-bg, var(--panel));
-  border: 1px solid var(--edge);
-  border-radius: 0.4rem;
-  box-shadow: 0 0.8rem 2.6rem rgb(60 45 30 / 0.28);
+  /* 样子同题签里的小笺（web/slip.js、journey.css 的 .jr-oops）：主题的纸色，一枚朱印「慎」 */
+  --slip-bg: rgb(244 235 216);
+  background: var(--slip-bg);
+  border: none;
+  border-radius: 0.6rem;
+  box-shadow: 0 0.8rem 2.6rem rgb(60 45 30 / 0.28), 0 0 0 1px var(--edge);
   animation: ink-in 0.2s var(--ease-out) both;
 }
+:root[data-theme="dark"] .confirm {
+  --slip-bg: rgb(38 29 21);
+  box-shadow: 0 0.8rem 2.6rem rgb(0 0 0 / 0.5), 0 0 0 1px var(--edge);
+}
+.confirm-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  margin: 0 0 0.8rem;
+}
+.confirm-head .jr-oops-seal {
+  flex: none;
+  margin-top: 0.1rem;
+}
 .confirm p {
-  margin: 0 0 0.7rem;
+  margin: 0;
   font: 1.35rem/1.5 var(--font-song);
   color: var(--text);
 }

@@ -136,7 +136,7 @@
         <!-- 封盘（docs/board-games-ui.md U2）：切走时那一局原样留着，上沿下面一行说一声，3 秒后淡掉 -->
         <!-- 不能反悔的事先问一句：认输、正下着点新局（认输 · 求和 · 接着下，求和是 #confirm-alt）、游历放弃这一关；焦点在「不做」那个，Esc 收起 -->
         <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-say" hidden>
-          <p id="confirm-say"></p>
+          <div class="confirm-head"><span class="jr-oops-seal" aria-hidden="true">慎</span><p id="confirm-say"></p></div>
           <div class="confirm-row"><button id="confirm-yes" class="chip warn" type="button"></button><button id="confirm-alt" class="chip" type="button" hidden></button><button id="confirm-no" class="chip primary" type="button"></button></div>
         </div>
         <p id="ktip" class="ktip" role="status" hidden><span id="ktip-say"></span><button id="ktip-back" class="link" type="button">回去</button></p>
