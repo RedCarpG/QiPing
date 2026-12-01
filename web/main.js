@@ -13,7 +13,7 @@ import { createBoardView } from "./board-view.js";
 import { motion, onMotion, setMotionPref, still } from "./motion.js";
 import { slipsAnim } from "./slips-anim.js";
 import { bindFinish, createFeel } from "./feel.js";
-import { createLighting, isLighting, isSoftware, useLighting } from "./feel-lighting.js";
+import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./feel-lighting.js";
 import { createOpening } from "./feel-open.js";
 import { boxSlots, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
 import { handsNow, useBowls, useFeel, warmLayers } from "./feel-hand.js";
@@ -6163,17 +6163,24 @@ function paintProps(list, key, W, H) {
     return;
   }
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const k2 = `${key}|${W}x${H}|${dpr}`;
+  // 和光照层一样伸到整张桌面的左、右、下沿：窗口边上的罐子被窗口边切，不在 #wrap 的边上切出一道硬边
+  const e = edgesOf($("wrap"));
+  const k2 = `${key}|${W}x${H}|${dpr}|${e.l},${e.t},${e.r},${e.b}`;
   if (k2 === props2dKey) return;
   props2dKey = k2;
-  cv.width = Math.round(W * dpr);
-  cv.height = Math.round(H * dpr);
-  cv.style.width = `${W}px`;
-  cv.style.height = `${H}px`;
+  const cw = W + e.l + e.r;
+  const ch = H + e.t + e.b;
+  cv.width = Math.round(cw * dpr);
+  cv.height = Math.round(ch * dpr);
+  cv.style.left = `${-e.l}px`;
+  cv.style.top = `${-e.t}px`;
+  cv.style.width = `${cw}px`;
+  cv.style.height = `${ch}px`;
   const g = cv.getContext("2d");
   if (!g) return;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, W, H);
+  g.clearRect(0, 0, cw, ch);
+  g.translate(e.l, e.t);
   paintProps2d(g, list, { dark: darkTheme() });
 }
 

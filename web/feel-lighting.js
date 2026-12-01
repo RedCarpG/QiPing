@@ -16,7 +16,7 @@
 //     就是「2d」：board-view 照现在的画法全画在 #board 上（桌子、光都没有），只有影子的方向跟着场景的光（web/feel-light.js setSceneLight）。
 //   - 效果层（抬起、悬着、碎块）不进高度图，照 2D 画；它们的影子方向也跟场景的光。
 //   - 动效「关」、prefers-reduced-motion 和这一层无关（这一层本来就不动）。
-// 坐标：光照画布 #lit 盖住整个 #wrap（棋盘那一栏，四边多 EXT 像素，棋盘一颤时边上不露底）；棋盘在里面的位置是 board（CSS 像素）。
+// 坐标：光照画布 #lit 盖住整个 #wrap（棋盘那一栏，四边至少多 EXT 像素，棋盘一颤时边上不露底；左、右、下伸到整张桌面的边，见 edgesOf）；棋盘在里面的位置是 board（CSS 像素）。
 //   样片的场景是 480 × 520、五子棋盘在 (40, 70) 边长 400：这里所有的光（灯的位置、窗影）都按「盘的左上角 + 边长 / 400」换算过来，
 //   所以不管窗口多大，光落在盘上的样子和静帧一样。
 
@@ -29,6 +29,19 @@ import { onMotion } from "./motion.js";
 const REF = Object.freeze({ x: 40, y: 70, s: 400, W: 480, H: 520 });
 /** 光照画布比 #wrap 四边各多几像素。 */
 export const EXT = 4;
+
+/**
+ * 光照画布四边比 #wrap 多出多少（CSS 像素）：至少 EXT；左、右、下一直伸到整张桌面（.card）的边，
+ * 窗口边上的棋罐、棋盒照旧被窗口边切掉，不在 #wrap 的边（.main 的内边距）上提前切出一道硬边。
+ */
+export function edgesOf(wrap) {
+  const card = wrap?.closest?.(".card");
+  if (!card || !wrap.getBoundingClientRect) return { l: EXT, t: EXT, r: EXT, b: EXT };
+  const w = wrap.getBoundingClientRect();
+  const c = card.getBoundingClientRect();
+  const out = (v) => Math.max(EXT, Math.ceil(v));
+  return { l: out(w.left - c.left), t: EXT, r: out(c.right - w.right), b: out(c.bottom - w.bottom) };
+}
 /** 最多按几倍像素算（2 倍以上看不出区别，白费）。 */
 const DPR_MAX = 2;
 /** 窗影按几分之一的像素画（本来就糊）。 */
@@ -1182,6 +1195,8 @@ export function createLighting(o) {
   let surf = null;
   /** 桌上的摆件（web/feel-props.js）：棋罐、棋盒；位置是 #wrap 里的 CSS 像素，paint 是 feel-props 的 paintPropsLit。 */
   let props = [];
+  /** 光照画布四边比 #wrap 多出多少（resize 量的，edgesOf）。 */
+  let ext = { l: EXT, t: EXT, r: EXT, b: EXT };
   let propsK = "";
   let propsPaint = null;
   let ceil = 40;
@@ -1594,11 +1609,12 @@ export function createLighting(o) {
     const wh = wrap?.clientHeight || board.clientHeight || 0;
     const sx = stage?.offsetLeft ?? 0;
     const sy = stage?.offsetTop ?? 0;
-    W = Math.max(1, Math.round(ww + EXT * 2));
-    H = Math.max(1, Math.round(wh + EXT * 2));
-    // 光照画布放在 #stage 里，左上角对齐 #wrap 左上角往外 EXT
-    const lx = -sx - EXT;
-    const ly = -sy - EXT;
+    ext = edgesOf(wrap);
+    W = Math.max(1, Math.round(ww + ext.l + ext.r));
+    H = Math.max(1, Math.round(wh + ext.t + ext.b));
+    // 光照画布放在 #stage 里，左上角对齐 #wrap 左上角往外（左 ext.l、上 ext.t）
+    const lx = -sx - ext.l;
+    const ly = -sy - ext.t;
     bx = (board.offsetLeft ?? 0) - lx;
     by = (board.offsetTop ?? 0) - ly;
     bw = board.clientWidth || Number.parseFloat(board.style.width) || 0;
@@ -1760,7 +1776,7 @@ export function createLighting(o) {
     // 桌上的摆件（棋罐、棋盒）先画底色，再画盘（盘压在上面）；高度、材质等桌面铺好了再画
     if (props.length && propsPaint) {
       a.save();
-      a.translate(EXT, EXT);
+      a.translate(ext.l, ext.t);
       propsPaint.albedo(a, props);
       a.restore();
     }
@@ -1785,7 +1801,7 @@ export function createLighting(o) {
     if (props.length && propsPaint) {
       for (const g of [hg, mg]) {
         g.save();
-        g.translate(EXT, EXT);
+        g.translate(ext.l, ext.t);
       }
       propsPaint.relief(hg, mg, e, props);
       hg.restore();

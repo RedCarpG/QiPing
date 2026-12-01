@@ -5,7 +5,7 @@
 // 怎么画：
 //   - 光照层开着（gl）：web/feel-lighting.js 合成底色、高度、材质三张图时用 litPainter 画，和桌子、棋盘、子一起算光和影子。
 //   - 光照层没开（2d / 关）：main.js 在 #props（#wrap 底下一张画布）上叫 paintProps2d，自己画一道软影子。
-// 坐标：摆件的位置是 #wrap 里的 CSS 像素（propsFor 算），光照画布比 #wrap 四边多 EXT，画的时候各自挪。
+// 坐标：摆件的位置是 #wrap 里的 CSS 像素（propsFor 算），光照画布、#props 比 #wrap 四边多出一截（feel-lighting.js 的 edgesOf），画的时候各自挪。
 
 import { paintStoneAlbedo, reliefStone, reliefPiece } from "./feel-lighting.js";
 import { rand } from "./feel-material.js";

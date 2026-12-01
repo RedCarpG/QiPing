@@ -1,6 +1,8 @@
 // feel-lighting.js 的类型（测试从 TypeScript 引它时用这份）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const EXT: number;
+/** 光照画布、#props 四边比 #wrap 多出多少（CSS 像素）：至少 EXT，左、右、下伸到整张桌面（.card）的边。 */
+export function edgesOf(wrap: any): { l: number; t: number; r: number; b: number };
 export const DAY: Readonly<{ from: number; to: number }>;
 export function timeOf(d: Date): "day" | "night";
 export function untilSwitch(d: Date): number;
