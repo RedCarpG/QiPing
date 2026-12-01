@@ -330,6 +330,39 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
     }
   });
 
+  it("象棋再来一局：不收子、不播「请」，盘上的子滑回开局的位置、吃掉的从棋盒里出来（归位，一下 lead），一秒多归完；「关」不播", { timeout: 40_000 }, async () => {
+    // 炮二平五、马8进7、炮五进四（打掉中卒，黑卒进了你的盒）
+    const moves = ["h2e2", "h9g7", "e2e6"].map((t) => (t.charCodeAt(0) - 97 + Number(t[1]) * 9) | ((t.charCodeAt(2) - 97 + Number(t[3]) * 9) << 7));
+    for (const motion of ["normal", "off"]) {
+      const page = await open({ game: "xiangqi", motion });
+      await page.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), moves);
+      await page.clock.runFor(1200);
+      await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
+      await page.clock.runFor(6000);
+      await page.evaluate(() => window.__boardGamesFeel.finish());
+      await page.clock.runFor(50);
+      expect(await page.textContent("#act3")).toBe("再来一局");
+      await page.evaluate(() => {
+        const f = window.__boardGamesFeel;
+        const plays: { dur: number; lead: boolean }[] = (window.__plays = []);
+        const play = f.play.bind(f);
+        f.play = (e: any) => (plays.push({ dur: e.dur, lead: !!e.lead }), play(e));
+      });
+      await page.evaluate(() => document.getElementById("act3").click());
+      await page.clock.runFor(120);
+      expect(await page.evaluate(() => !document.getElementById("open-rite").hidden), motion).toBe(false);
+      const plays: { dur: number; lead: boolean }[] = await page.evaluate(() => window.__plays);
+      if (motion === "normal") {
+        expect(plays.some((p) => p.lead), motion).toBe(true);
+        expect(await flyInk(page), motion).toBeGreaterThan(0);
+      } else expect(plays.length, motion).toBe(0);
+      await page.clock.runFor(1500);
+      await page.evaluate(() => window.__boardGamesHush());
+      expect(await flyInk(page), motion).toBe(0);
+      await page.close();
+    }
+  });
+
   it("她那一句逐字写出：换了一句新的从上往下洇出来（一道遮罩的动画）；同一句不重播；「少」只淡入；「关」不播", { timeout: 30_000 }, async () => {
     const anims = (page: Page) => page.evaluate(() => {
       const el = document.getElementById("herline-say") as any;

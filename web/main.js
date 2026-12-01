@@ -19,7 +19,7 @@ import { loadWoods } from "./feel-wood.js";
 import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
 import { boxSlots, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
-import { handsNow, useBowls, useFeel, warmLayers } from "./feel-hand.js";
+import { handsNow, useBowls, useBoxes, useFeel, warmLayers } from "./feel-hand.js";
 import { createSound, cue, useSound } from "./sound.js";
 import { VOLUME_DEFAULT, cleanVolume, volumeIcon } from "./volume.js";
 import { createAmbient } from "./ambient.js";
@@ -658,17 +658,19 @@ function startGame_(by = "page") {
     return sheetFocus();
   }
   sheetPinned = false;
-  // 下完收子：这种棋上一盘下完了，开新局前盘上的子先飞回各自的罐里（象棋另做）
+  // 下完收子：这种棋上一盘下完了，开新局前盘上的子先飞回各自的罐里；象棋不收，盘上的子直接滑回开局的位置、吃掉的从棋盒里出来（归位）
   // 先抄下盘上的子，新局摆好（这一轮同步代码跑完、棋罐换好颜色）以后再飞：每颗飞进那一色现在的罐里
   // 下完了会自动去复盘，在复盘这一局时点「再来一局」也收子（看以前的局时不收）
   if (by === "page" && !viewing && !branch && !primerOn() && kind === prefs.game) {
-    const a = kind === "xiangqi" ? null : playOf(kind);
-    const sw = a?.started && a.over ? { cells: a.boardCells, sweep: a.sweep } : null;
-    const old = sw?.cells?.() ?? [];
-    if (old.some((v) => v)) {
+    const a = playOf(kind);
+    const old = a?.started && a.over ? (a.boardCells?.() ?? []) : [];
+    if (kind === "xiangqi" && old.some((v) => v)) {
+      relayed = true;
+      queueMicrotask(() => a.home?.(old));
+    } else if (old.some((v) => v)) {
       relayed = true;
       queueMicrotask(() => {
-        sw.sweep(old);
+        a.sweep(old);
         // 新局盘上本来就有的子（围棋让子）：收完再一颗颗摆上来
         const now = a.boardCells?.() ?? [];
         if (now.some((v) => v === 1 || v === 2)) a.lay?.(now);
@@ -6303,6 +6305,9 @@ function placeSlips() {
   const bw = list.filter((p) => p.type === "bowl");
   const at = (p) => (p ? { x: wr.left + p.x, y: wr.top + p.y, r: p.r, color: p.color } : null);
   useBowls(bw.length ? { you: at(bw.find((p) => p.color === you)), her: at(bw.find((p) => p.color !== you)) } : null);
+  // 象棋的两只棋盒：再来一局归位时，吃掉的子从这里出来
+  const bx = list.filter((p) => p.type === "box");
+  useBoxes(bx.length ? { you: at(bx.find((p) => p.who === "you")), her: at(bx.find((p) => p.who === "her")) } : null);
   const key = `${propsKey(list)}|${darkTheme() ? "d" : "l"}`;
   const changed = lighting.setProps(list, key, litPainter());
   paintProps(list, key, W, H);

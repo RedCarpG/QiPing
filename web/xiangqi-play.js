@@ -1591,6 +1591,9 @@ export function createXiangqi(ctx) {
     /** 换到别的棋：棋盘上的动画停下（画布共用）。 */
     halt: () => view.stop(),
     refreshColors: () => view.refreshColors(),
+    /** 再来一局：现在盘上的局面；新局摆好以后从它归位（盘上的滑回去、吃掉的从棋盒里出来）。 */
+    boardCells: () => view.cells(),
+    home: (before) => view.home(before, youColor()),
     drawRecord,
     drawReview,
     reviewSource,

@@ -10,7 +10,7 @@
 // drop：{ by: "you" | "her", doubt }（她犹豫：先拿起来悬一下再走）；false 不播（现在没人传；换一手的那一盘照播）。不传就按 flip 猜谁走的。
 // 子的影子、抬高照 web/feel-light.js 那一套光：piece() 的 h 是离盘面多高（× 半径；选中、拖着、走着都是抬起的）。
 
-import { BLACK, HIDDEN, RED, colorOf, faceOf, typeOf } from "./xiangqi-rules.js";
+import { BLACK, HIDDEN, KING, RED, colorOf, faceOf, typeOf } from "./xiangqi-rules.js";
 
 const FLASH_MS = 500;
 import { SHOULD_ALPHA, drawShould } from "./should-mark.js";
@@ -20,7 +20,7 @@ import { haloOf, label, litFor, solid, reliefPiece } from "./feel-lighting.js";
 import { noteSlipLine, slipEdge } from "./board-edge.js";
 import { motion, still } from "./motion.js";
 import { HEIGHT } from "./feel-light.js";
-import { carryPiece, feelNow, rehearseSoon, selectHold, settleTouched } from "./feel-hand.js";
+import { carryPiece, feelNow, homePieces, rehearseSoon, selectHold, settleTouched } from "./feel-hand.js";
 import { blockFocus, drawBloom, drawGood, goodMark, checkMove } from "./feel-key.js";
 import { BLOOM, checkKind } from "./feel-moments.js";
 import { xqCapture, xqCaptureAlone } from "./feel-capture.js";
@@ -1090,6 +1090,10 @@ export function createXiangqiBoardView(canvas) {
     grainAt: (s) => grains[s] ?? null,
     /** 效果层正拿着的格子（测试看）。 */
     lifted: () => [...lifted.keys()],
+    /** 现在画的局面（再来一局归位时抄下上一盘的）。 */
+    cells: () => Array.from(state?.cells ?? []),
+    /** 再来一局：从上一盘的局面 before 归位到现在画的新局（youColor 0 红 1 黑）。 */
+    home: (before, youColor) => homePieces(A, { before, after: state?.cells ?? [], colorOf, isKing: (p) => typeOf(p) === KING, youColor }),
     /** 在别的画布上按这块棋盘的格距画一个子（效果层画抬起的子用）：x、y 是画布坐标，h 是高度。 */
     drawPiece: drawOn,
     refreshColors: () => {
