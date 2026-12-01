@@ -8,7 +8,7 @@ describe("树影摇：风多大", () => {
     const r = swayOf("rain");
     const s = swayOf("storm");
     expect(c.amp).toBeGreaterThan(0);
-    expect(c.amp).toBeLessThanOrEqual(2);
+    expect(c.amp).toBeLessThanOrEqual(4);
     expect(swayOf("cloudy").amp).toBeLessThan(r.amp);
     expect(swayOf("snow").amp).toBeLessThan(r.amp);
     expect(r.amp).toBeGreaterThan(c.amp * 2);

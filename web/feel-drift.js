@@ -129,14 +129,14 @@ export const SWAY = Object.freeze({
   fps: 12,
   /** 各种天气摇多大（样片像素，× 光照层的缩放 k）、多快（倍数）。 */
   weather: Object.freeze({
-    clear: Object.freeze({ amp: 1.6, speed: 1 }),
-    cloudy: Object.freeze({ amp: 2.2, speed: 1.1 }),
-    snow: Object.freeze({ amp: 1.4, speed: 0.85 }),
-    rain: Object.freeze({ amp: 4, speed: 1.35 }),
-    storm: Object.freeze({ amp: 7, speed: 1.75 }),
+    clear: Object.freeze({ amp: 3.4, speed: 1 }),
+    cloudy: Object.freeze({ amp: 4.2, speed: 1.1 }),
+    snow: Object.freeze({ amp: 3, speed: 0.85 }),
+    rain: Object.freeze({ amp: 7.5, speed: 1.35 }),
+    storm: Object.freeze({ amp: 12, speed: 1.75 }),
   }),
   /** 有风速时：0 米/秒摇多大、到 WIND_MAX 米/秒摇多大（中间线性）。 */
-  wind: Object.freeze({ calm: 1.2, max: 8, at: 14 }),
+  wind: Object.freeze({ calm: 2.6, max: 14, at: 14 }),
   /** 一个来回多久（秒，× 1 / speed）。 */
   period: 3.4,
   /** 一阵风：多久一回（秒）、风大的时候摇幅大多少（倍）。 */
