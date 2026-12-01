@@ -571,10 +571,6 @@ export function createGoPrimer(ctx) {
       hint();
       return true;
     }
-    if (k === "w" || k === "W") {
-      why();
-      return true;
-    }
     if (k === "n" || k === "N") {
       // 下一题（做完了才往下；没做完的跳过要点按钮）
       if (!inPuzzle() || p()?.kind === "game") act(2);
@@ -603,21 +599,6 @@ export function createGoPrimer(ctx) {
       return true;
     }
     return false;
-  }
-
-  /** 「为什么？」：这一课的规则讲一遍（写死的那句）。 */
-  function why() {
-    if (!run || mode === "list") return;
-    const l = LESSONS.find((x) => x.id === (p()?.lesson ?? run.lesson));
-    if (l) sayIt(l.rule, "plain");
-    ctx.render();
-  }
-
-  /** 「这条规则再说一遍」：她讲的那两句。 */
-  function again() {
-    const l = LESSONS.find((x) => x.id === (p()?.lesson ?? run?.lesson));
-    if (l) sayIt(l.talk.join(""), "plain");
-    ctx.render();
   }
 
   const optionsOf = () => {
@@ -889,7 +870,7 @@ export function createGoPrimer(ctx) {
     requestAnimationFrame(() => ol.querySelector(".sel")?.scrollIntoView?.({ block: "nearest" }));
   }
 
-  /** 侧边栏「启蒙」页：这一题、她的话、选项 / 好了、这一课的小圆点、「这条规则再说一遍」「为什么？」。 */
+  /** 侧边栏「启蒙」页（摆在桌上就是题签）：这一题、提示、她的话、选项 / 好了、这一课的小圆点、这一课的规则。 */
   function renderPage(box) {
     box.textContent = "";
     if (mode === "list") {
@@ -961,10 +942,11 @@ export function createGoPrimer(ctx) {
     dots.setAttribute("aria-label", ds.map((d, i) => `第 ${i + 1} 题${DOT_TEXT[d.state]}`).join("，"));
     for (const d of ds) dots.append(el("i", `pr-dot ${d.state}${d.current ? " cur" : ""}`));
     box.append(dots);
-    if (mode === "lesson") {
-      const acts = el("div", "pr-acts");
-      acts.append(button("这条规则再说一遍", "chip", again), button("为什么？", "chip", why, "这一课的规则（W）"));
-      box.append(acts);
+    // 这一课的规则直接写着（长了只露一行 +「展开」，web/fold.js）
+    // 她讲的时候上面就是她讲的两句，不再重复
+    if (mode === "lesson" && run.phase !== "talk") {
+      const l = LESSONS[k];
+      if (l?.rule) box.append(el("p", "pr-rule", `规则：${l.rule}`));
     }
   }
 

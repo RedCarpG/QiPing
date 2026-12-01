@@ -7,7 +7,7 @@
 export const MATE_SHAPES_TEXT = { knightCannon: "马后炮", doubleCannon: "重炮", smother: "闷宫", trough: "卧槽马", double: "双将" };
 
 /**
- * 十课。talk：她讲的那两句（写死）；rule：「为什么？」时讲的那一句（这一课的规则）；
+ * 十课。talk：她讲的那两句（写死）；rule：这一课的规则（题签最底下写着「规则：……」）；
  * goal：这一课学什么（给模型的事实里也用这一句）。
  */
 export const LESSONS = [

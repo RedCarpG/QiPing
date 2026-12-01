@@ -5,7 +5,7 @@
 // 构建时 checkBank（primer-go.js）把每道题跑一遍；test/primer-go.test.ts、bench/check-primer.mjs 都跑它。
 
 /**
- * 八课。talk：她讲的那两句（写死）；rule：「为什么？」时讲的那一句（这一课的规则）；goal：这一课学什么（给模型的事实里也用这一句）。
+ * 八课。talk：她讲的那两句（写死）；rule：这一课的规则（题签最底下写着「规则：……」）；goal：这一课学什么（给模型的事实里也用这一句）。
  */
 export const LESSONS = [
   {
