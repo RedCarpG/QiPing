@@ -506,7 +506,16 @@ export const resultText = (margin) => {
 export function hintOf(p, level) {
   const h = p.hints ?? [];
   if (level <= 1) return { text: h[0] ?? "再想想。" };
-  if (level === 2) return { mark: cells(h[1]?.mark ?? []), area: cells(h[1]?.area ?? []) };
+  if (level === 2) {
+    // 数气的题：框出这一块，再圈出它上下左右挨着的每一点（空的、被占的、都圈），你自己挑哪些空着——只圈一口气看不出要找什么
+    if (p.kind === "points" && p.rule === "libs" && p.of) {
+      const stones = groupOf(gameOf(p), cell(p.of)).stones;
+      const near = new Set();
+      for (const s of stones) for (const q of around(s)) if (!stones.includes(q)) near.add(q);
+      return { mark: sorted([...near]), area: stones, text: "看这一块上下左右挨着的这几点：空着的才是气，被对方占了的不算。" };
+    }
+    return { mark: cells(h[1]?.mark ?? []), area: cells(h[1]?.area ?? []) };
+  }
   return demoOf(p);
 }
 

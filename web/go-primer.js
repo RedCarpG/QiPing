@@ -234,7 +234,7 @@ export function createGoPrimer(ctx) {
       marks = h2.mark ?? [];
       areaMarks = h2.area ?? [];
       if (q.kind === "choice") sayIt(`${why ? `${why} ` : ""}${h1}`, "hint");
-      else sayIt(`${why ? `${why} ` : ""}看这里。`, "hint");
+      else sayIt(`${why ? `${why} ` : ""}${h2.text ?? "看这里。"}`, "hint");
     } else {
       marks = [];
       areaMarks = [];

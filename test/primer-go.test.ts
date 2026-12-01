@@ -2,7 +2,7 @@
 // 死活题照 go-life 的结论；构建时的检查（checkBank）全过。
 import { describe, expect, it } from "vitest";
 import { FINAL_EXAM, LESSONS, PUZZLES, examOf, lessonPuzzles, puzzleById } from "../web/primer-go-bank.js";
-import { Puzzle, answerOf, cell, cellName, checkBank, countFrames, countLabels, demoFrames, demoOf, gameOf, isCountChoice, lifeAfter, replay, solutions } from "../web/primer-go.js";
+import { Puzzle, answerOf, cell, cellName, checkBank, countFrames, countLabels, demoFrames, demoOf, gameOf, hintOf, isCountChoice, lifeAfter, replay, solutions } from "../web/primer-go.js";
 import { solveLife } from "../web/go-life.js";
 import { goRightTrace } from "./primer-go-helpers.js";
 
@@ -82,6 +82,17 @@ describe("数子的演示（第七课 · 数）", () => {
   it("数子的题，提示第三级是数一遍再指着答案", () => {
     expect(demoOf(byId("go-shu-4"))).toMatchObject({ count: true });
     expect(demoOf(byId("go-qi-1")).count).toBeUndefined();
+  });
+});
+
+describe("数气的题，第二级提示", () => {
+  it("框出这一块，圈出它上下左右挨着的每一点（被占的也圈）", () => {
+    expect(hintOf(byId("go-qi-1"), 2).mark!.map(cellName).sort()).toEqual(["D5", "E4", "E6", "F5"]);
+    const h = hintOf(byId("go-qi-6"), 2);
+    expect(h.area!.map(cellName).sort()).toEqual(["D5", "E4", "E5"]);
+    // 白子占着的 D6、F5、E3 也圈（让你看出它们不算）
+    expect(h.mark!.map(cellName)).toEqual(expect.arrayContaining(["D6", "F5", "E3"]));
+    expect(h.text).toContain("空着的才是气");
   });
 });
 
