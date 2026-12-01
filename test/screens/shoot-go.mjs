@@ -144,7 +144,7 @@ for (const [name, s] of Object.entries(SCENES)) {
       页: document.getElementById("card").dataset.page ?? null,
       棋盘上面: t("#pq"),
       侧边栏: t("#p-primer .e, #p-primer .lbl, #p-primer .pr-ask, #p-primer .pr-say, #p-primer .pr-goal, #p-primer .pr-talk p, #p-primer .pr-opts button"),
-      下一步: t("#p-primer .nextstep, #boardnext"),
+      下一步: t("#p-primer .nextstep"),
       小圆点: vis(".pr-dots").map((e) => e.getAttribute("aria-label")),
       课表: t(".pr-row .pr-pick").map((x) => x.replace(/\s+/g, " ")),
       课表按钮: t(".pr-row .pr-acts button, .pr-foot button"),

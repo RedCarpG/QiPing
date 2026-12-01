@@ -173,35 +173,6 @@
   pointer-events: auto;
 }
 
-/* 按键提示：鼠标在棋盘上停一会儿，棋盘下沿里面浮出一行 */
-.keytip {
-  position: absolute;
-  z-index: 5;
-  margin: 0;
-  padding: 0.25rem 0.9rem;
-  border-radius: 999px;
-  font: 1.1rem/1.6 var(--font-song);
-  letter-spacing: 0.04em;
-  color: var(--muted);
-  background: color-mix(in srgb, var(--paper-solid, #f6f0e3) 88%, transparent);
-  box-shadow: 0 0.1rem 0.6rem rgb(0 0 0 / 0.1);
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translateX(-50%);
-  animation: keytip-in 0.25s ease-out;
-}
-:root[data-theme="dark"] .keytip {
-  background: color-mix(in srgb, #1e1a16 88%, transparent);
-}
-.keytip[hidden] {
-  display: none;
-}
-@keyframes keytip-in {
-  from {
-    opacity: 0;
-  }
-}
-
 /* 她的提议（侧边栏她的话底下） */
 .soffer {
   display: flex;
@@ -1003,12 +974,4 @@
 }
 :root[data-theme="dark"] .rite-qing {
   color: rgb(226 214 192);
-}
-/* 游历一关的终局留着时那一行（和按键提示同一个位置、同一个样子，字是朱色、一直在） */
-.gohint {
-  color: var(--vermilion, #b8442c);
-}
-:root[data-motion="off"] .gohint,
-:root[data-motion="less"] .gohint {
-  animation: none;
 }

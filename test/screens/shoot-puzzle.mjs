@@ -104,7 +104,7 @@ for (const [name, s] of Object.entries(SCENES)) {
       页: document.getElementById("card").dataset.page ?? null,
       棋盘上面: t("#pq"),
       侧边栏: t("#p-primer .e, #p-primer .lbl, #p-primer .pr-ask, #p-primer .pr-rule, #p-primer .pr-say, #p-primer .note"),
-      下一步: t("#p-primer .nextstep, #boardnext"),
+      下一步: t("#p-primer .nextstep"),
       底下一条: t("#oneline"),
       棋盘: { 题: snap.id, 执: snap.turn, 手数: snap.n, 第一手: snap.first, 已下: snap.played, 标点: snap.marks, 圈: snap.ring, 演示: snap.demo, 错: snap.errors, 再证: `${snap.checkMs} ms / ${snap.checkNodes} 节点` },
     };

@@ -153,25 +153,15 @@ describe("复盘「该走的」三种棋一个画法（第 6 条）", () => {
   });
 });
 
-describe("键盘提示都交给 main.js（第 5 条；不占棋盘下面那一行，鼠标停在棋盘上浮出）", () => {
-  it("启蒙、残局、游历各自给 keys()，自己那一页不再画；main.js 拼成悬停那一行", () => {
-    // 三个游历页的 keys() 在共用壳 journey/view-shell.js 里，各棋只给自己那几张卡的键
-    for (const f of ["gomoku-puzzle.js", "go-primer.js", "xiangqi-primer.js", "journey/view-shell.js"]) {
-      const src = web(f);
-      expect(src, f).toMatch(/\n {2}function keys\(\) \{/);
-      expect(src, f).toMatch(/\n {6}keys,\n|\n {4}keys,\n/);
-      expect(src, f).not.toContain("keyHint(");
-    }
-    for (const f of ["journey-view.js", "go-journey-view.js", "xiangqi-journey-view.js"]) {
-      expect(web(f), f).toContain("createJourneyShell(");
-      expect(web(f), f).toMatch(/\n {4}keys: \(r, has\) =>/);
-      expect(web(f), f).not.toContain("keyHint(");
-    }
-    // 棋盘下面那一行不写提示了（棋盘变大），keyItems 拼成 #keytip 那一行，鼠标停一会儿浮出；
-    // 「下完了」照旧住在 #keyrow 里（贴在棋盘下沿外面）
-    expect(web("main.js")).toContain('keyTipText = items.join(" · ")');
-    expect(web("index.html")).toContain('id="keytip"');
-    expect(web("index.html")).toContain('id="keyrow"');
-    expect(web("index.html")).not.toContain('id="keys"');
+describe("按键提示：棋盘上不浮，全的写在设置「按键」里", () => {
+  it("没有悬停浮出的那一行；启蒙、残局、游历不再各给 keys()；设置里写着启蒙的键和游历的卡", () => {
+    for (const f of ["gomoku-puzzle.js", "go-primer.js", "xiangqi-primer.js", "journey/view-shell.js"]) expect(web(f), f).not.toMatch(/\n {2}function keys\(\) \{/);
+    for (const f of ["journey-view.js", "go-journey-view.js", "xiangqi-journey-view.js"]) expect(web(f), f).not.toMatch(/\n {4}keys: \(r, has\) =>/);
+    expect(web("main.js")).not.toContain("keyTipText");
+    const html = web("index.html");
+    expect(html).not.toContain('id="keytip"');
+    expect(html).toContain('id="keyrow"');
+    expect(html).toContain("<dt>游历的卡</dt>");
+    expect(html).toContain("<dt>W</dt>");
   });
 });

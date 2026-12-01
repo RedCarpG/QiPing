@@ -55,7 +55,7 @@ export { HER_WAIT_MAX, herLands } from "../her-lands.js";
  *   whyMax：终局的「为什么」最多几个字；finishExtra(lv)：终局多报的字段；
  *   hurryAt、clockOn(lv)、ticks(lv)、timeout(lv)：钟；
  *   levelBits(r, lv)：上沿第二行；acts(r, a1, a2, a3, setBtn, off)：纸签按钮（画了回 true）；act(k)：按了第几个；
- *   keys(r, has)：键盘提示；oopsClick()、oopsOpen()、dropOops()：做错的那一下摆着；tap(x, y)：点棋盘；boardKey(e)：一关里的键（没管回 undefined）；
+ *   oopsClick()、oopsOpen()、dropOops()：做错的那一下摆着；tap(x, y)：点棋盘；boardKey(e)：一关里的键（没管回 undefined）；
  *   letters：一关里的字母键 → 用哪张卡；beforeDraw(r)、draw(r, lv)：画；pageNote(box, r)、pageLevel(box, r, lv, boss)：侧边栏；
  *   snap(r, lv)：快照里各棋的字段；onStop()：停下时各棋收的。
  */
@@ -408,15 +408,6 @@ export function createJourneyShell(ctx, o) {
     return null;
   }
 
-  /** 键盘提示（main.js 画在棋盘下沿那一条）：只写这一关真能用的；不在关里回 null。 */
-  function keys() {
-    const r = run();
-    if (!r || !lv() || r.phase !== "level") return null;
-    if (ahead) return [`回车 ${goOnLabel()}`];
-    const has = (id) => activeCards(r).includes(id);
-    return o.keys(r, has);
-  }
-
   // ── 换页的过渡 ─────────────────────────────
   // 首页、舆图、一关（棋盘）、三选一、没过、这一趟完了、棋摊之间换过去：整个棋盘那一块（#stage）从中间晕开（墨晕开、淡入，SWAP_MS），
   // 不挡操作（只是遮罩和透明度）。动效「少」「关」直接换。自己有进场的不再叠：茶歇（三滴墨落下）、关主那一关（关主登场）；
@@ -529,7 +520,6 @@ export function createJourneyShell(ctx, o) {
       hear,
       sayText,
       renderPage,
-      keys,
       syncClock,
       get started() {
         return true;

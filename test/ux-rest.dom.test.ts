@@ -292,61 +292,16 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await page.close();
   }, 30_000);
 
-  /** ：按键提示不占棋盘下面那一行了（棋盘变大）——鼠标在棋盘上停 1.2 秒浮出一行（#keytip），挪开就收。 */
-  const tipAfterHover = async (page: Page) => {
+  it("第 5 条：按键提示不再浮出——鼠标停在棋盘上什么都不出；全的在设置「按键」里", async () => {
+    const page = await open();
+    await playGomoku(page);
     const b = await rect(page, "#board");
     await page.mouse.move((b.left + b.right) / 2, (b.top + b.bottom) / 2);
     await page.mouse.move((b.left + b.right) / 2 + 3, (b.top + b.bottom) / 2 + 2);
-    // fastForward：只把到点的计时器跑一次（runFor 会把悬停的动画一帧帧算完，很慢）
-    await page.clock.fastForward(1300);
-    return (await page.isVisible("#keytip")) ? await page.textContent("#keytip") : "";
-  };
-
-  it("第 5 条：键盘提示——鼠标在棋盘上停一会儿浮出一行（棋盘里下沿），挪开就收；只写这一盘能用的；侧边栏、棋盘下面都不再有", async () => {
-    let page = await open();
-    // 没开局：不浮
-    expect(await tipAfterHover(page)).toBe("");
-    await page.mouse.move(2, 2);
-    await playGomoku(page);
+    await page.clock.fastForward(1500);
+    expect(await page.evaluate(() => !!document.getElementById("keytip"))).toBe(false);
     expect(await page.textContent("#keyrow")).not.toContain("方向键");
-    expect(await tipAfterHover(page)).toBe("方向键 + 回车 下子 · U / Ctrl+Z 悔棋");
-    const k = await rect(page, "#keytip");
-    const b = await rect(page, "#board");
-    expect(k.bottom).toBeLessThanOrEqual(b.bottom + 1);
-    expect(k.top).toBeGreaterThan((b.top + b.bottom) / 2);
-    // 挪出棋盘就收
-    await page.mouse.move(2, 2);
-    expect(await page.isVisible("#keytip")).toBe(false);
     expect(await page.evaluate(() => document.querySelectorAll("#side .note.keys").length)).toBe(0);
-    await page.close();
-    page = await open({ game: "xiangqi" });
-    await page.evaluate((m) => window.__boardGamesSetup(m, { game: "xiangqi" }), XQ);
-    expect(await tipAfterHover(page)).toBe("方向键 + 回车 走子 · U / Ctrl+Z 悔棋 · Esc 放下");
-    await page.close();
-  }, 30_000);
-
-  it("第 5 条：残局里和「下一步」并存——「下一步」在题签里（棋盘边上不另挂一条），按键提示悬停时浮在棋盘里", async () => {
-    const page = await open();
-    await puzzle(page);
-    expect(await tipAfterHover(page)).toBe("方向键 + 回车 下子 · H 提示");
-    await page.mouse.move(2, 2);
-    await page.evaluate(() => window.__boardGamesPrimer.test().solveForTest());
-    expect(await page.isVisible("#boardnext")).toBe(false);
-    expect(await page.isVisible("#prdesk .nx-go")).toBe(true);
-    expect(await tipAfterHover(page)).toBe("回车 下一道");
-    expect(await page.evaluate(() => document.querySelectorAll("#primer-page .note.keys").length)).toBe(0);
-    await page.close();
-  }, 30_000);
-
-  it("第 5 条：窄窗口里提示也浮在棋盘里，不出框", async () => {
-    const page = await open({ game: "go" }, { size: NARROW });
-    await page.evaluate((m) => window.__boardGamesSetup(m, { game: "go", size: 9 }), [20, 24, 56, 60]);
-    expect(await tipAfterHover(page)).toBe("方向键 + 回车 下子 · P 停一手 · U / Ctrl+Z 悔棋");
-    const k = await rect(page, "#keytip");
-    const b = await rect(page, "#board");
-    expect(k.bottom).toBeLessThanOrEqual(b.bottom + 1);
-    expect(k.left).toBeGreaterThanOrEqual(0);
-    expect(k.right).toBeLessThanOrEqual(NARROW.width);
     await page.close();
   }, 30_000);
 

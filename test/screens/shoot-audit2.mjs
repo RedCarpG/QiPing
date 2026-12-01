@@ -240,7 +240,7 @@ for (const [name, s] of Object.entries(SCENES)) {
       签: t("#kinds button").join(""),
       上沿: t("#status, #modeline, #swap, .acts button, #grad, #shift"),
       窄: t("#nstatus"),
-      提示条: t("#ktip, #pq, #nextrow, #keyrow, #boardnext"),
+      提示条: t("#ktip, #pq, #keyrow"),
       笺: t("#sheet-h, #sheet-sealed, #sheet-ask"),
       页: document.getElementById("card").dataset.page ?? null,
       侧边栏: p ? p.innerText.replace(/\s+/g, " ").trim().slice(0, 600) : null,

@@ -59,7 +59,6 @@ export function createGoJourney(ctx) {
     levelBits,
     acts: renderActs,
     act,
-    keys: (r, has) => (lv.kind === "puzzle" ? ["方向键 + 回车 下子", has("gPeek") && "V 透视"] : ["方向键 + 回车 下子", "P 停一手", has("undo") && "U 悔棋", has("gTwice") && "T 连下"]),
     oopsClick: () => dropOops(),
     oopsOpen: () => !!lv?.oops,
     dropOops: () => dropOops(),

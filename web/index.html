@@ -142,8 +142,6 @@
         <p id="ktip" class="ktip" role="status" hidden><span id="ktip-say"></span><button id="ktip-back" class="link" type="button">回去</button></p>
         <!-- 启蒙、窄窗口：题面放在棋盘上面一行（抽屉里是她的话和按钮） -->
         <p id="pq" class="pq" hidden></p>
-        <!-- 启蒙、残局的「下一步」那一行：宽窗口放在棋盘上面这一条，不压棋盘；窄窗口照旧在棋盘上 -->
-        <div id="nextrow" class="nextrow" hidden></div>
         <div id="wrap">
           <!-- 桌上的摆件（web/feel-props.js）：光照层没开时画在这里（开着时画进光照层）；点得穿、读屏不念 -->
           <canvas id="props" class="props" aria-hidden="true"></canvas>
@@ -162,10 +160,6 @@
               <div class="slip-row"><button id="slip-go" class="chip">就下这里</button><button id="slip-back" class="chip ink">收回</button></div>
               <div class="slip-why"><button id="slip-why" class="why">为什么？</button></div>
             </div>
-            <!-- 启蒙、残局的「下一步」（web/next-step.js）：做对了、学完一课时棋盘边上一行「做对了 · 回车 下一题」，点了也行；窄窗口里侧边栏收着，它就是入口 -->
-            <button id="boardnext" class="boardnext" type="button" hidden></button>
-            <!-- 再想一手：还在想时棋盘上沿一行「换一手 · 点棋盘落子」（只是说明，点不了） -->
-            <p id="rvhint" class="boardnext rvhint" data-at="top" aria-hidden="true" hidden></p>
             <div id="seal" hidden aria-hidden="true"><span></span><span></span></div>
             <!-- 关主那一关：关主名字的朱印，登场时按在大字「关主」左下，化开以后落到盘左上角；读屏不念（上沿写了） -->
             <div id="bossseal" class="bossseal" hidden aria-hidden="true"></div>
@@ -336,10 +330,6 @@
               <div id="chat-body" class="chat-body"></div>
             </div>
           </section>
-          <!-- 按键提示：鼠标在棋盘上停一会儿浮出一行（keyHint 拼，只写这一盘真能用的）；全的写在设置「按键」里 -->
-          <p id="keytip" class="keytip" aria-hidden="true" hidden></p>
-          <!-- 游历一关的终局留着时：棋盘下沿里面一行「点「下一关」或棋盘往下走」（renderGoHint）；纸签和上沿已经给读屏念了 -->
-          <p id="gohint" class="keytip gohint" aria-hidden="true" hidden></p>
           <!-- 棋盘下沿外面那一行（placeSlips 摆）。以前下完了在这里浮出「下完了 · 回车 再来一局」；拿掉，只留纸签「再来一局」，回车照旧 -->
           <div id="keyrow" class="keyrow"></div>
         </div>
@@ -559,20 +549,24 @@
             <div class="note fold-note" id="invite-note"></div>
           </div>
           <h3 class="set-h">按键</h3>
-          <!-- 棋盘下面不摆按键提示，全的写在这里；默认折成一行（鼠标在棋盘上停一会儿也浮出一行，只写这一盘能用的） -->
+          <!-- 棋盘上不摆按键提示，全的写在这里；默认折成一行 -->
           <details class="set-fold" id="keys-fold">
             <summary>快捷键</summary>
             <dl class="keys-all" aria-label="按键">
               <dt>方向键 + 回车</dt><dd>挪到哪一点、下子（象棋：先挑子再挑落点）</dd>
-              <dt>Esc</dt><dd>放下拿起的子；收起新局笺、确认</dd>
+              <dt>Esc</dt><dd>放下拿起的子；收起新局笺、确认；启蒙：回课表</dd>
+              <dt>空格</dt><dd>启蒙要点几个点的题：点一个点，再按一次取消</dd>
               <dt>U / Ctrl+Z</dt><dd>悔棋（这一档能悔的时候）</dd>
               <dt>P</dt><dd>围棋：停一手</dd>
               <dt>S</dt><dd>暂停、接着下</dd>
               <dt>H</dt><dd>要提示（指点、启蒙、残局）</dd>
+              <dt>W</dt><dd>启蒙：为什么（这一课的规则）；象棋游历：用「预知」卡</dd>
+              <dt>N</dt><dd>启蒙：下一题</dd>
               <dt>T</dt><dd>象棋指点：标出你被捉的子、她叫杀的线</dd>
               <dt>← →</dt><dd>复盘：一步步走</dd>
               <dt>Alt+1 / 2 / 3</dt><dd>换五子棋、围棋、象棋</dd>
-              <dt>回车</dt><dd>下完了：再来一局</dd>
+              <dt>回车</dt><dd>下完了：再来一局；启蒙、残局：下一步（好了、下一题、下一课）</dd>
+              <dt>游历的卡</dt><dd>有那张卡时：五子棋 D 双子、F 预判、T 投石；围棋 V 透视、T 连下；象棋 W 预知</dd>
             </dl>
           </details>
           <h3 class="set-h">旧记</h3>

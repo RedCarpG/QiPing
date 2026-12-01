@@ -80,7 +80,6 @@ export function createGomokuJourney(ctx) {
     levelBits,
     acts: renderActs,
     act,
-    keys: (r, has) => ["方向键 + 回车 下子", lv.kind === "game" && has("undo") && "U 悔棋", lv.kind === "game" && has("double") && "D 双子", has("foresee") && "F 预判", lv.kind === "game" && has("toss") && "T 投石"],
     // 错了那一下摆着：点一下回题面（没过的那一下点了也不回）
     oopsClick: () => {
       if (!oops) return false;

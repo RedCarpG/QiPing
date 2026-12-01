@@ -189,8 +189,7 @@
 :root[data-theme="dark"] .nx-go {
   color: #1a1613;
 }
-.nx-go::after,
-.boardnext::after {
+.nx-go::after {
   display: none;
 }
 .nx-go:hover:not(:disabled),
@@ -218,50 +217,6 @@
 .nx-note {
   color: var(--muted);
   font-size: 1.2rem;
-}
-/* 棋盘边上那一行：轻的（纸底半透明、细边），题在下半边就放上沿；点了和侧边栏那个一样 */
-.boardnext {
-  position: absolute;
-  left: 50%;
-  /* 棋盘下沿那一条盘边写着这一局的按钮（--slip-edge，main.js 的 placeSlips 给）：在它上面 */
-  bottom: calc(var(--slip-edge, 0px) + 0.4rem);
-  transform: translateX(-50%);
-  z-index: 2;
-  font: 400 1.3rem/1.5 var(--font-song);
-  padding: 0.25rem 1.1rem;
-  border: 1px solid var(--edge);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--paper-solid, #f6f0e3) 86%, transparent);
-  color: var(--accent);
-  letter-spacing: 0.08em;
-  white-space: nowrap;
-  box-shadow: 0 0.1rem 0.6rem rgb(0 0 0 / 0.12);
-}
-:root[data-theme="dark"] .boardnext {
-  background: color-mix(in srgb, #1e1a16 86%, transparent);
-}
-.boardnext[data-at="top"] {
-  bottom: auto;
-  top: 0.4rem;
-}
-/* 象棋：放在河界中间 */
-.boardnext[data-at="river"] {
-  bottom: auto;
-  top: 50%;
-  transform: translate(-50%, -50%);
-}
-.boardnext[hidden] {
-  display: none;
-}
-/* 再想一手：棋盘上沿那一行只是说明，不接点击（点下去落到棋盘上） */
-.boardnext.rvhint {
-  margin: 0;
-  pointer-events: none;
-  color: var(--hint, var(--good));
-}
-.boardnext:hover,
-.boardnext:focus-visible {
-  border-color: var(--accent);
 }
 /* 小圆点：实心自己做对、空心里一点看过演示、空心做完、虚线还没做（不只靠颜色）；正在做的那一个下面一道 */
 .pr-dots {

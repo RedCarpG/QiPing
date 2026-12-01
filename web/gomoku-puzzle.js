@@ -609,12 +609,6 @@ export function createGomokuPuzzle(ctx) {
     if (data) box.append(el("p", "note", `做过 ${data.done ?? 0} / ${data.total ?? 0} 道${brk ? " · 休息时只出简单的" : ""}`));
   }
 
-  /** 键盘提示（main.js 画在棋盘下沿那一条）：只写现在真能用的；没有就回 null。 */
-  function keys() {
-    if (!p || state === "wait" || state === "check") return null;
-    return state === "done" ? ["回车 下一道"] : ["方向键 + 回车 下子", "H 提示"];
-  }
-
   function sayText() {
     if (heard && heardAt > (say?.at ?? 0)) return { text: heard, tone: "her" };
     return say;
@@ -632,7 +626,6 @@ export function createGomokuPuzzle(ctx) {
     hear,
     sayText,
     renderPage,
-    keys,
     get started() {
       return true;
     },

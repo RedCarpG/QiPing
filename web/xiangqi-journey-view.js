@@ -67,7 +67,6 @@ export function createXiangqiJourney(ctx) {
     levelBits,
     acts: renderActs,
     act,
-    keys: (r, has) => ["方向键 + 回车 走子", lv.kind === "game" && has("undo") && "U 悔棋", lv.kind === "game" && has("xWarn") && "W 预知"],
     oopsClick: () => dropOops(),
     oopsOpen: () => !!lv?.oops,
     dropOops: () => dropOops(),

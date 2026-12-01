@@ -84,9 +84,9 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     await answerPending(page);
     await page.clock.runFor(3000);
     expect((await retry(page))[7].state).toBe("ask");
-    // 她问的一句（不再是灰色旁白）；棋盘上沿「换一手 · 点棋盘落子」
+    // 她问的一句（不再是灰色旁白）；棋盘上不另挂「换一手 · 点棋盘落子」
     expect(await talk(page)).toContain("再想想这一手？原来下在 C3。");
-    expect(await page.evaluate(() => { const h = document.getElementById("rvhint"); return h.hidden ? null : h.textContent; })).toBe("换一手 · 点棋盘落子");
+    expect(await page.evaluate(() => !!document.getElementById("rvhint"))).toBe(false);
     expect(await page.evaluate(() => document.getElementById("rv-line").textContent)).toBe("看该下的");
     // 还没试过：那一行的签是「再想」（以前是「争一手」）；她先不讲这一手
     expect((await rows(page)).map((r) => r.slip)).toEqual(["再想", "再想", null]);
@@ -98,7 +98,6 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     expect((await rows(page))[1].slip).toBe("争一手");
     const r2 = await tryAt(page, 7, at15("F10"));
     expect(r2.state).toBe("found");
-    expect(await page.evaluate(() => document.getElementById("rvhint").hidden)).toBe(true);
     expect(await talk(page)).toContain("嗯，就是这儿。");
     expect((await rows(page))[1].slip).toBe("想到了");
     expect(await page.evaluate(() => document.getElementById("rv-line").textContent)).toBe("摆出该下的");

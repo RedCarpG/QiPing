@@ -955,12 +955,6 @@ export function createGoPrimer(ctx) {
     }
   }
 
-  /** 键盘提示（main.js 画在棋盘下沿那一条）：只写现在真能用的；没有就回 null。 */
-  function keys() {
-    if (mode !== "lesson") return null;
-    return [multi() && !run.record.done && "空格 点点", "回车 下一步", "H 提示", "W 为什么", "Esc 回课表"];
-  }
-
   function sayNode(s) {
     const n = el("p", `pr-say ${s.tone ?? ""}`, s.text);
     n.setAttribute("aria-live", "polite");
@@ -991,7 +985,6 @@ export function createGoPrimer(ctx) {
     hear,
     sayText,
     renderPage,
-    keys,
     get started() {
       return true;
     },

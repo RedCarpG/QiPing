@@ -694,26 +694,6 @@
   text-underline-offset: 0.3rem;
 }
 
-/* 启蒙、残局的「下一步」那一行：宽窗口在棋盘上面单独一条，不压棋盘（象棋的河界、五子棋的底边） */
-.nextrow {
-  flex: none;
-  height: 2.8rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.nextrow[hidden] {
-  display: none;
-}
-/* 宽窗口的上沿正中浮着状态和玩法（table.css 的 #bar .mid，z-index 44）：这一条排在它下面（#bar 的 top + min-height），
-   不然两样叠在一起，点「下一步」点到的是状态那几个字 */
-.card:not([data-layout="narrow"]) .nextrow {
-  margin-top: calc(0.6rem + 34px);
-}
-.nextrow .boardnext {
-  position: static;
-  transform: none;
-}
 /* 键盘提示：每一项不拆行 */
 .note.keys span {
   white-space: nowrap;

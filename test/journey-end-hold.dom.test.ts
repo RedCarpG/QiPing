@@ -113,7 +113,7 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     expect(await page.evaluate(() => document.getElementById("status").classList.contains("win"))).toBe(true);
     // 大字播完：纸签「下一关」朱色晕着；题签开着，棋盘下沿不再另挂一行引导
     await page.clock.runFor(3000);
-    expect(await page.evaluate(() => ({ hint: document.getElementById("gohint").hidden ? null : document.getElementById("gohint").textContent, beckon: document.getElementById("act3").classList.contains("beckon"), desk: !document.getElementById("prdesk").hidden }))).toEqual({ hint: null, beckon: true, desk: true });
+    expect(await page.evaluate(() => ({ hint: !!document.getElementById("gohint"), beckon: document.getElementById("act3").classList.contains("beckon"), desk: !document.getElementById("prdesk").hidden }))).toEqual({ hint: false, beckon: true, desk: true });
     // 放弃这一关不摆了（插件那边已经不在这一关）
     expect(await page.evaluate(() => !!document.querySelector(".jr-quit"))).toBe(false);
     // 插件这时又推一份（比如她说完话）：照旧留着，换成最新的那一份
@@ -126,7 +126,7 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     expect(await page.evaluate(() => document.getElementById("seal").dataset.text)).toBe("");
     expect(await shown(page)).toEqual({ board: false, list: true });
     // 换过去了：引导收起；动效「关」直接换，不起过渡
-    expect(await page.evaluate(() => ({ hint: document.getElementById("gohint").hidden, beckon: document.getElementById("act3").classList.contains("beckon") }))).toEqual({ hint: true, beckon: false });
+    expect(await page.evaluate(() => document.getElementById("act3").classList.contains("beckon"))).toBe(false);
     expect((await snap(page)).swap).toMatchObject({ to: "list:pick", how: "none" });
     expect(await page.evaluate(() => document.getElementById("stage").classList.contains("jr-swap"))).toBe(false);
     await page.close();
@@ -147,7 +147,7 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     expect(await page.textContent("#act3")).toBe("看这一趟");
     await page.clock.runFor(3000);
     // 纸签「看这一趟」晕着就是引导（题签开着，棋盘下面不另挂一行）
-    expect(await page.evaluate(() => [document.getElementById("gohint").hidden, document.getElementById("act3").classList.contains("beckon")])).toEqual([true, true]);
+    expect(await page.evaluate(() => document.getElementById("act3").classList.contains("beckon"))).toBe(true);
     await page.close();
   });
 
@@ -157,16 +157,16 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     await page.evaluate(() => window.__boardGamesPrimer.test().solve());
     await page.clock.runFor(100);
     await answer(page, d);
-    // 大字播着时引导不出（不和大字抢）
-    expect(await page.evaluate(() => document.getElementById("gohint").hidden)).toBe(true);
+    // 大字播着时盘边那个纸签不晕（不和大字抢）
+    expect(await page.evaluate(() => document.getElementById("act3").classList.contains("beckon"))).toBe(false);
     await page.clock.runFor(3500);
     const hint = await page.evaluate(() => {
       const h = document.getElementById("prdesk").getBoundingClientRect();
       const b = document.getElementById("stage").getBoundingClientRect();
       // 题签不压棋盘（在棋盘下面），在窗口里；棋盘下面不另挂引导
-      return { gohint: !document.getElementById("gohint").hidden, clear: h.width > 0 && h.top >= b.bottom - 1 && h.left >= 0 && h.right <= window.innerWidth };
+      return { clear: h.width > 0 && h.top >= b.bottom - 1 && h.left >= 0 && h.right <= window.innerWidth };
     });
-    expect(hint).toEqual({ gohint: false, clear: true });
+    expect(hint).toEqual({ clear: true });
     // 点棋盘也往下走
     const b = (await (await page.$("#board"))!.boundingBox())!;
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);

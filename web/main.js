@@ -51,7 +51,7 @@ import { retryState, retryVerdict, retryable } from "./retry.js";
 import { jieqiText, jieqiXr } from "./jieqi.js";
 import { exportName as xqExportName, toPgn as xqPgn, toText as xqText } from "./xiangqi-export.js";
 import { createGoPrimer } from "./go-primer.js";
-import { pillText, runStep } from "./next-step.js";
+import { runStep } from "./next-step.js";
 import { foldFocusKey, foldLong, hintNotes, measureFolds } from "./fold.js";
 import { createGomokuPuzzle } from "./gomoku-puzzle.js";
 import { createGomokuJourney } from "./journey-view.js";
@@ -2782,14 +2782,6 @@ function setRetryHover(c) {
   renderBoard();
 }
 
-/** 棋盘上沿那一行「换一手 · 点棋盘落子」：还在想、没在判时才有。 */
-function renderRetryHint() {
-  const h = $("rvhint");
-  const rt = review && !$("board").hidden ? retryLive(review) : null;
-  h.hidden = !rt || rt.state !== "ask";
-  if (h.hidden) return;
-  h.textContent = review.game === "xiangqi" ? "换一步 · 先点子，再点落点" : "换一手 · 点棋盘落子";
-}
 
 /** 这个转折点出不出再想一手。 */
 function retryOk(rv, p) {
@@ -2964,7 +2956,7 @@ function retryEntries(rv) {
   const xqg = rv.game === "xiangqi";
   const orig = xqg ? rv.texts[rv.at - 1] : coordOf(rv.moves[rv.at - 1]);
   // 不再是灰色旁白，是她问的一句（书法那一行是「再想想这一手？」）；
-  // 怎么答（点棋盘、先点子再点落点）写在棋盘上沿那一行（renderRetryHint），这里不重复：复盘那一格矮，三行会把书法那一行顶出去
+  // 只问一句（复盘那一格矮，三行会把书法那一行顶出去）；怎么答就是点棋盘（象棋先点子再点落点）
   const out = [{ kind: "her", text: xqg ? `再想想这一步？原来走的是${orig}。` : `再想想这一手？原来下在 ${orig}。` }];
   r.tries.forEach((t, j) => {
     out.push({ kind: "you", text: `${t.text}？` });
@@ -3741,10 +3733,8 @@ function render() {
   renderSheet();
   renderAgain();
   renderIntro();
-  renderKeys();
   fitStrip(s);
   placeSlips();
-  placeGoHint();
   trackMove();
   sendSnap();
   // 只是菜单开着停的：菜单盖着棋盘，收起就接着下，不出「暂停了」那一块
@@ -3873,102 +3863,13 @@ const INTRO_SAY = { gomoku: "来一盘？想怎么下，在左边挑。", go: "�
 
 /** 侧边栏开场：没开局、这一局还没话的时候。 */
 /**
- * 键盘提示（棋盘下沿那一条 #keyrow；以前在侧边栏那一页最底下）：对弈、指点这里拼，
- * 启蒙、残局、游历问它们自己（keys()）。只写这一盘真能用的；没有就空着（那一条的位置留着，棋盘不跳）。
- */
-function keyItems() {
-  // 下完了（复盘着这一局也是）回车再来一局——以前写在棋盘下面那一条上
-  const doneLive = review ? review.src === "live" : !viewing && !branch && alt().started && alt().over;
-  if (doneLive && !primerOn() && !primerGame && $("act3").textContent === "再来一局") return review ? ["← → 一步步看", "回车 再来一局"] : ["回车 再来一局"];
-  if (viewing || review) return null;
-  if (primerOn()) return pp().keys?.() ?? null;
-  const live = alt().started && !alt().over;
-  if (!live) return null;
-  // 指点局：「H 提示」三种棋都有（五子棋、象棋也接了），象棋还有「T 看被捉的子」
-  const guide = prefs.mode === "guide";
-  return kind === "xiangqi"
-    ? ["方向键 + 回车 走子", "U / Ctrl+Z 悔棋", "Esc 放下", guide && "H 提示", guide && "T 看被捉的子"]
-    : ["方向键 + 回车 下子", kind === "go" && "P 停一手", "U / Ctrl+Z 悔棋", guide && "H 提示"];
-}
-/**
- * 按键提示：棋盘下面那一行不要了（棋盘变大），改成鼠标在棋盘上停一会儿（KEYTIP_MS）浮出一行，
- * 挪开、按下、按键就收；全的写在设置「按键」里。只写这一盘真能用的（keyItems）；没有就不浮。
- */
-const KEYTIP_MS = 1200;
-let keyTipText = "";
-let keyTipT = 0;
-function renderKeys() {
-  const items = keyItems()?.filter(Boolean) ?? [];
-  keyTipText = items.join(" · ");
-  const tip = $("keytip");
-  if (!keyTipText) hideKeyTip();
-  else if (!tip.hidden) tip.textContent = keyTipText;
-}
-/**
- * 游历一关下完、终局留着：大字和印播完以后，棋盘下沿里面一行「点「下一关」或棋盘往下走」，第三个纸签朱色一晕一晕（.beckon，
- * 动效「少」「关」只描一圈朱边不动）。宽窄窗口都在棋盘上，不靠悬停。键盘提示那一行这时不浮（同一个位置）。
+ * 游历一关下完、终局留着：大字和印播完以后，盘边第三个纸签（下一关、看这一趟）朱色一晕一晕（.beckon，
+ * 动效「少」「关」只描一圈朱边不动）。以前棋盘下沿还浮一行「点「下一关」或棋盘往下走」，有了题签以后拿掉了。
  */
 function renderGoHint() {
   const text = primerOn() && !viewing && !review ? (pp().goHint?.() ?? "") : "";
   const live = !!text && !$("board").hidden && !endFx?.live() && !$("seal").classList.contains("waiting");
-  // 盘边那个按钮（下一关、看这一趟）照旧亮着招手；题签开着时棋盘下面不再另挂一条字
-  const on = live && !wantDesk();
-  const hint = $("gohint");
   $("act3").classList.toggle("beckon", live);
-  if (!on) {
-    hint.hidden = true;
-    return;
-  }
-  if (hint.textContent !== text) hint.textContent = text;
-  const was = hint.hidden;
-  hint.hidden = false;
-  if (was) hideKeyTip();
-  placeGoHint();
-}
-/**
- * 那一行放在棋盘外面，不压子：纸签横着一排（窄窗口）放在纸签上面；竖着一列（宽窗口）放在棋盘下沿外面，放不下就贴着窗口底。
- * placeSlips 摆完纸签再摆一次（render 里纸签在它后面摆）。
- */
-function placeGoHint() {
-  const hint = $("gohint");
-  if (hint.hidden) return;
-  const wr = $("wrap").getBoundingClientRect();
-  const sr = $("stage").getBoundingClientRect();
-  if (!sr.width) return;
-  const h = hint.offsetHeight;
-  const sl = $("slips").getBoundingClientRect();
-  const row = $("slips").dataset.dir !== "v" && sl.width > 0 && sl.top >= sr.bottom - 2;
-  const top = row ? sl.top - h - 10 : Math.min(sr.bottom + 6, window.innerHeight - h - 6);
-  hint.style.left = `${Math.round(sr.left - wr.left + sr.width / 2)}px`;
-  hint.style.top = `${Math.round(top - wr.top)}px`;
-}
-function hideKeyTip() {
-  clearTimeout(keyTipT);
-  keyTipT = 0;
-  $("keytip").hidden = true;
-}
-function armKeyTip() {
-  clearTimeout(keyTipT);
-  keyTipT = setTimeout(showKeyTip, KEYTIP_MS);
-}
-function showKeyTip() {
-  keyTipT = 0;
-  if (!keyTipText || $("board").hidden || sheetShown() || !$("gohint").hidden) return;
-  const tip = $("keytip");
-  tip.textContent = keyTipText;
-  tip.hidden = false;
-  placeKeyTip();
-}
-/** 浮在棋盘下沿里面、正中（b：棋盘在 #wrap 里的位置，不给就量）。 */
-function placeKeyTip(b) {
-  const tip = $("keytip");
-  if (!b) {
-    const wr = $("wrap").getBoundingClientRect();
-    const sr = $("stage").getBoundingClientRect();
-    b = { x: sr.left - wr.left, y: sr.top - wr.top, s: sr.width };
-  }
-  tip.style.left = `${Math.round(b.x + b.s / 2)}px`;
-  tip.style.top = `${Math.round(b.y + b.s - tip.offsetHeight - Math.max(6, b.s * 0.02))}px`;
 }
 
 function renderIntro() {
@@ -4404,8 +4305,6 @@ function renderSide() {
   const snap = pr ? pp().snapshot() : null;
   pq.hidden = !(pr && snap.mode !== "list" && (snap.phase === "try" || snap.phase === "puzzle" || snap.phase === "level") && snap.ask);
   pq.textContent = pq.hidden ? "" : snap.ask;
-  renderBoardNext();
-  renderRetryHint();
   if (prefs.tab === "bond") renderBondPage();
   renderSettings();
 }
@@ -4486,29 +4385,6 @@ function writeDeskSay() {
   a.addEventListener("cancel", done);
 }
 
-/** 启蒙、残局的「下一步」在棋盘边上那一行（web/next-step.js）：做对了、看完演示、学完一课、多选题点了点以后才有。 */
-function renderBoardNext() {
-  const b = $("boardnext");
-  // 题签开着：「下一步」那个朱签就在题签里（她的话下面），棋盘边上不再挂一条（回车照旧）
-  // 有题签的地方（菜单开着、题签暂时收起也算）不挂那一条、也不给它留地方：不然开菜单时棋盘往下让，顶上空一条
-  const desk = deskKind();
-  const st = primerOn() && !viewing && !review && !sheetShown() && !desk ? pp().nextStep?.() : null;
-  // 宽窗口：那一行挪到棋盘上面那一条（位置一直留着，免得出来、收起时棋盘跳）；窄窗口照旧在棋盘上
-  const row = $("nextrow");
-  // 游历没有「下一步」这一条（pp().nextStep 没有）：不给它留
-  const wantRow = card.dataset.layout !== "narrow" && primerOn() && !viewing && !review && !$("board").hidden && !desk && !!pp().nextStep;
-  const home = wantRow ? row : $("stage");
-  if (b.parentElement !== home) home.append(b);
-  if (row.hidden === wantRow) {
-    row.hidden = !wantRow;
-    queueMicrotask(layout);
-  }
-  b.hidden = !st || !!st.disabled || $("board").hidden;
-  if (b.hidden) return;
-  b.textContent = pillText(st);
-  b.dataset.at = st.at === "top" || st.at === "river" ? st.at : "bottom";
-  b.setAttribute("aria-label", st.label.replace(/\s*→$/, ""));
-}
 
 /** 「她和你」页：插件给的照画；点一条看那一局（侧边栏切到「对局 ▸ 以前的」）。 */
 function renderBondPage() {
@@ -6275,8 +6151,6 @@ function placeSlips() {
   slipsMotion.after(slips, wrap);
   const kr = $("keyrow");
   kr.style.top = `${Math.round(b.y + b.s + 4)}px`;
-  // 按键提示那一行：浮着时跟着棋盘
-  if (!$("keytip").hidden) placeKeyTip(b);
   // 桌上的摆件：棋盘看得见时才放（课表、游历地图那几页不放）；象棋盒里装着吃掉的子。
   // 窄窗口题签开着时也不放：题签的字直接写在棋盘下面的桌上，两角的罐 / 盒会压住字
   const on = !$("board").hidden && !sheetShown() && !(narrow && deskOn);
@@ -6490,13 +6364,6 @@ function saveDebug(debug) {
 // ── 输入 ─────────────────────────────
 
 const board = $("board");
-// 按键提示：鼠标在棋盘上停一会儿浮出；挪开、按下、按键就收（触屏不浮）
-board.addEventListener("pointermove", (e) => {
-  if (e.pointerType === "touch" || !$("keytip").hidden) return;
-  armKeyTip();
-});
-for (const ev of ["pointerleave", "pointerdown"]) board.addEventListener(ev, hideKeyTip);
-window.addEventListener("keydown", hideKeyTip, true);
 const pointer = (e) => {
   const r = board.getBoundingClientRect();
   return view.cellAt(e.clientX - r.left, e.clientY - r.top);
@@ -6724,12 +6591,6 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-$("boardnext").addEventListener("click", () => {
-  const st = primerOn() ? pp().nextStep?.() : null;
-  if (!st || st.disabled) return;
-  runStep(st, primerCtx);
-  render();
-});
 $("act1").addEventListener("click", () => {
   if (review) return setAt(review.at - 1);
   if (viewing) return enterReview();

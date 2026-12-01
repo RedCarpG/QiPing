@@ -276,9 +276,7 @@ async function shoot(game, { phone, dark }) {
       印样子: seal.className,
       上沿: document.getElementById("status").textContent,
       纸签: document.getElementById("act3").textContent,
-      引导: document.getElementById("gohint").hidden
-        ? null
-        : document.getElementById("gohint").textContent,
+      引导: document.getElementById("act3").classList.contains("beckon") ? "盘边纸签晕着" : null,
       留着: s.held,
     };
   });
