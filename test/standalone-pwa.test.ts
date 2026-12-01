@@ -108,6 +108,8 @@ describe("单独运行版的 PWA", () => {
     const html = readFileSync(join(out, "index.html"), "utf8");
     expect(html).toContain('<link rel="manifest" href="manifest.webmanifest" />');
     expect(html).toContain(`<meta name="theme-color" content="${PAPER}" />`);
+    // 手机上按屏幕宽排版（没有这一行，手机把页面当 980 宽的桌面页缩小显示）
+    expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />');
     expect(html.indexOf("manifest")).toBeLessThan(html.indexOf("</head>"));
     // window.js 改成相对路径：放在子路径下（GitHub Pages 的 /QiPing/）也能开
     expect(html).toContain('<script src="_/window.js"></script>');
