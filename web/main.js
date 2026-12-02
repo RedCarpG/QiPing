@@ -1391,8 +1391,8 @@ function renderChat() {
   chat.hidden = !show;
   if (!show && S.chatOpen) S.chatOpen = false;
   renderLedgerShown(show);
-  // 窄窗口两张纸都摆在棋盘下面：一次只开一张（后开的那张留着）
-  if (card.dataset.layout === "narrow" && S.chatOpen && S.ledgerOpen) {
+  // 窄窗口两张纸都摆在棋盘下面、不够宽的窗口两张一起开会盖掉大半个棋盘（placeSlips 的 onePaper）：一次只开一张（后开的那张留着）
+  if ((card.dataset.layout === "narrow" || card.dataset.onePaper === "1") && S.chatOpen && S.ledgerOpen) {
     if (S.lastPaper === "ledger") S.chatOpen = false;
     else S.ledgerOpen = false;
   }
@@ -1585,7 +1585,10 @@ for (const [which, p] of Object.entries(PAPERS)) {
   const tog = $(`${which}-toggle`);
   let tIn = 0;
   let tOut = 0;
-  const hoverable = () => card.dataset.layout !== "narrow" && matchMedia("(hover: hover)").matches;
+  // 一次只开一张的窗口：另一张开着时悬停不拉开（不然鼠标擦过纸签就把钉住的那张换掉）
+  const other = which === "chat" ? "ledger" : "chat";
+  const hoverable = () =>
+    card.dataset.layout !== "narrow" && matchMedia("(hover: hover)").matches && !(card.dataset.onePaper === "1" && PAPERS[other].open());
   // 点纸签：收着就拉开并钉住；悬停拉开着就钉住；钉住着就收起
   tog.addEventListener("click", () => {
     clearTimeout(tIn);
@@ -1600,7 +1603,7 @@ for (const [which, p] of Object.entries(PAPERS)) {
     if (e.pointerType !== "mouse" || !hoverable() || p.open()) return;
     clearTimeout(tIn);
     tIn = window.setTimeout(() => {
-      if (!p.open() && tog.matches(":hover")) p.toggle(true, { hover: true });
+      if (!p.open() && hoverable() && tog.matches(":hover")) p.toggle(true, { hover: true });
     }, PEEK_IN);
   });
   tog.addEventListener("pointerleave", () => clearTimeout(tIn));
@@ -3234,6 +3237,11 @@ const chatTab = () => Math.max(26, rootEm() * 1.75);
 const CHAT_EM = 27;
 /** 中等窗口两边桌面放不下一张纸时，纸最窄多宽（压到棋盘边上一点）。 */
 const CHAT_MIN = 300;
+/**
+ * 两张纸都开着时，一边最多压进棋盘这么多（棋盘边长的比例，约一两路）。再多（窗口不够宽）就一次只开一张，
+ * 同窄窗口：不然两张纸把棋盘和底下那一行纸签盖掉一大半。
+ */
+const ONE_PAPER_K = 0.18;
 const CHAT_MAX_K = 0.4;
 /** 窄窗口复盘：棋盘缩到窗口高的这么多以上，下面是复盘那张笺（以前笺从棋盘一半往下盖）。 */
 const RV_NARROW_TOP = 0.52;
@@ -3385,17 +3393,15 @@ function placeSlips() {
   slips.classList.remove("tight");
   let sh = slips.offsetHeight;
   const rowY = b.y + lineY + Math.max(0, (band - sh) / 2);
-  // 中等窗口两张纸拉开时压着棋盘两沿：这一行停在两张纸中间
-  const chEl = $("chat");
-  const ldEl = $("ledger");
-  if (!narrow && S.ledgerOpen && !ldEl.hidden) {
-    const cr = ldEl.getBoundingClientRect();
-    if (cr.width) R = Math.min(R, cr.left - wr.left - chatTab() - 6);
-  }
-  if (!narrow && S.chatOpen && !chEl.hidden) {
-    const cr = chEl.getBoundingClientRect();
-    if (cr.width) L = Math.max(L, cr.right - wr.left + chatTab() + 6);
-  }
+  // 两张纸的宽（下面摆纸时用）。宽：按字宽（CHAT_EM 个根字号，最多窗口宽的 CHAT_MAX_K），棋盘边上的桌面放得下就只铺在桌面上；
+  // 放不下（中等窗口、方的棋盘）最窄 CHAT_MIN，压到棋盘边上一点，棋盘不动
+  const tabW = chatTab();
+  const roomL = b.x - tabW;
+  const roomR = W - (b.x + b.s) - tabW;
+  const pw = Math.round(narrow ? Math.min(W - tabW - 12, 340) : Math.max(CHAT_MIN, Math.min(rootEm() * CHAT_EM, W * CHAT_MAX_K, Math.min(roomL, roomR) - 8)));
+  // 中等窗口纸拉开时压着棋盘沿：这一行停在纸中间。按纸拉开后的位置算（贴窗沿、pw 宽），不量正在滑进来的纸
+  if (!narrow && S.ledgerOpen && !$("ledger").hidden) R = Math.min(R, W - pw - tabW - 6);
+  if (!narrow && S.chatOpen && !$("chat").hidden) L = Math.max(L, pw + tabW + 6);
   for (const id of ["seal", "colophon"]) {
     const e = $(id);
     if (e.hidden) continue;
@@ -3484,12 +3490,12 @@ function placeSlips() {
     hl.style.maxHeight = `${Math.round(Math.max(80, bottom - top0))}px`;
   }
   // 两张纸（左「对话」、右「本局」）：纸签贴着窗沿、和棋盘竖着居中；展开的那张纸上下和棋盘齐（窄窗口在棋盘下面，往下到窗口底）。
-  // 宽：按字宽（CHAT_EM 个根字号，最多窗口宽的 CHAT_MAX_K），棋盘边上的桌面放得下就只铺在桌面上（不压棋盘）；
-  // 放不下（中等窗口、方的棋盘）最窄 CHAT_MIN，压到棋盘边上一点，棋盘不动
-  const tabW = chatTab();
-  const roomL = b.x - tabW;
-  const roomR = W - (b.x + b.s) - tabW;
-  const pw = Math.round(narrow ? Math.min(W - tabW - 12, 340) : Math.max(CHAT_MIN, Math.min(rootEm() * CHAT_EM, W * CHAT_MAX_K, Math.min(roomL, roomR) - 8)));
+  const onePaper = !narrow && pw - Math.min(roomL, roomR) > b.s * ONE_PAPER_K;
+  if (onePaper !== (card.dataset.onePaper === "1")) {
+    if (onePaper) card.dataset.onePaper = "1";
+    else delete card.dataset.onePaper;
+    if (onePaper && S.chatOpen && S.ledgerOpen) queueMicrotask(render);
+  }
   for (const [paper, open] of [[ch, S.chatOpen], [ld, S.ledgerOpen]]) {
     if (paper.hidden) continue;
     // 窄窗口纸开着时在棋盘下面，接在纸签那一行下面

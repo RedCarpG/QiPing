@@ -240,7 +240,8 @@ describe("她的引擎", () => {
     }
     expect(inner.nodes).toBeGreaterThan(200_000);
     expect(worst).toBeLessThanOrEqual(2 * QS_YIELD);
-  });
+    // 要真算二十多万个结点：全套一起跑、机器忙时会超过默认的 5 秒
+  }, 30_000);
 });
 
 describe("插件那一半（src/xiangqi.ts、她的局面文字）", () => {

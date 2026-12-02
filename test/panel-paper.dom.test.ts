@@ -213,6 +213,33 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       }
   }, 120_000);
 
+  // 不够宽的窗口（760 × 520）下完了左边「对话」、右边复盘一起开，两张 300 宽的纸盖掉大半个棋盘，「和她说」那一栏压着「‹ 上一步」
+  it("不够宽的窗口两张纸一次只开一张，下完了棋盘下面那一行纸签都点得到；够宽（1200 × 820）照旧两张一起开", async () => {
+    for (const size of [
+      { w: 760, h: 520 },
+      { w: 900, h: 640 },
+      { w: 1200, h: 820 },
+    ]) {
+      const tag = `${size.w}`;
+      const page = await open({ ...size });
+      await playing(page);
+      await endUntilReview(page);
+      await page.clock.runFor(1500);
+      await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish?.()));
+      const s = await st(page);
+      expect(s.rv, tag).toBe(true);
+      for (const id of ["#act1", "#act2", "#act3"]) expect(await hits(page, id), `${tag} ${id}`).toEqual(["ok", "ok", "ok"]);
+      // 1200：下完了两张都拉开着；小窗口只有复盘那张，再拉开左边时右边那张收起（后开的留着）
+      if (size.w < 1200) {
+        expect(s, tag).toMatchObject({ open: false, led: true });
+        await page.click("#chat-toggle");
+        await page.clock.runFor(300);
+        expect(await st(page), tag).toMatchObject({ open: true, led: false });
+      } else expect(s, tag).toMatchObject({ open: true, led: true });
+      await page.close();
+    }
+  }, 90_000);
+
   // 只留纸签那个；复盘着（下完了自动进）回车照旧是再来一局
   it("下完了只有纸签一个「再来一局」；复盘这一局时在棋盘上回车开下一局，复盘往局时回车不开", async () => {
     const page = await open({ motion: "less" });
@@ -356,9 +383,9 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       // 大字在播：笺收着
       expect(await page.evaluate(() => document.getElementById("seal").classList.contains("waiting"))).toBe(true);
       expect((await st(page)).open).toBe(false);
-      // 播完照旧拉开、换到复盘
+      // 播完照旧拉开、换到复盘（900 宽两张纸一次只开一张：左边对话让给复盘）
       for (let k = 0; k < 160 && !(await st(page)).rv; k++) await page.clock.runFor(100);
-      expect((await st(page)).open).toBe(true);
+      expect((await st(page)).open, `${w}`).toBe(w >= 1200);
       expect((await st(page)).led).toBe(true);
       expect((await st(page)).rv).toBe(true);
       await page.close();
