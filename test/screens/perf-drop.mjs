@@ -1,7 +1,7 @@
 // 落子那一刻的长帧（docs/board-games-ui.md「落子不卡」）：真页面、真时钟，录 Chromium 的 trace（devtools.timeline + 帧 + V8 取样），
 // 五子棋、围棋、象棋各下几手（你落、她接着自己想、自己落），量每一手前后最长的一帧、把那一帧里主线程最长的一件事拆开：
 // JS（取样里自身时间最多的函数，带文件:行）、样式重算、布局、绘制、合成、GC、解析编译……
-//   node test/screens/perf-drop.mjs [--games gomoku,go,xiangqi] [--lit on,off] [--motion normal,off] [--rounds 3] [--theme light|dark]
+//   node test/screens/perf-drop.mjs [--games gomoku,go,xiangqi]（另有 xqcap：象棋第一手就吃子；jieqi：揭棋第一手暗子吃暗子） [--lit on,off] [--motion normal,off] [--rounds 3] [--theme light|dark]
 //     [--web <另一份 web 目录>]（量改前：git archive 出来的 web） [--fine]（产品精度，默认就是 fine：Cirra 打开时不带 litq）
 //     [--trace <目录>]（把每一组的 trace.json 存下来，DevTools 的 Performance 面板能打开） [--json <文件>]（结果存成 JSON）
 // 默认三种棋 × 光影开 / 关 × 动效正常 / 关，各 3 手；每组新起一个浏览器（等于刚打开棋枰下第一手），--reuse 整轮共用一个。起浏览器走 launch.mjs（本机显卡；拿不到显卡退回、光照层用 swiftshader，数就不能比了，开头会打出渲染器）。
@@ -51,7 +51,11 @@ const GAME = {
   go: { setup: [[40, 41, 30, 50], { game: "go", size: 9 }], yours: [g9(2, 2), g9(6, 6), g9(2, 6), g9(6, 2), g9(4, 7)] },
   // 象棋你执红：马、马、炮、兵、车（她走什么都不挡这几步；挡了就跳过这一手）
   xiangqi: { setup: [[], { game: "xiangqi", side: "red" }], yours: [["b0", "c2"], ["h0", "g2"], ["a3", "a4"], ["i3", "i4"], ["a0", "a1"]].map(([a, b]) => [sq(a), sq(b)]) },
+  // 第一手就吃子：象棋炮二进七吃马；揭棋 b2 的暗子（走法同炮）隔着暗子吃 b9 的暗子（吃子 + 翻子）
+  xqcap: { setup: [[], { game: "xiangqi", side: "red" }], yours: [["h2", "h9"], ["a3", "a4"], ["i3", "i4"]].map(([a, b]) => [sq(a), sq(b)]) },
+  jieqi: { setup: [[], { game: "xiangqi", side: "red", mode: "jieqi", seed: 7 }], yours: [["b2", "b9"], ["a3", "a4"], ["i3", "i4"]].map(([a, b]) => [sq(a), sq(b)]) },
 };
+const isXq = (g) => g === "xiangqi" || g === "xqcap" || g === "jieqi";
 
 const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, talkLevel: "normal" };
 const CATS = "devtools.timeline,disabled-by-default-devtools.timeline,disabled-by-default-devtools.timeline.frame,v8.execute,disabled-by-default-v8.cpu_profiler,blink.user_timing,gpu,toplevel" + (process.env.QP_CATS ? "," + process.env.QP_CATS : "");
@@ -190,7 +194,8 @@ for (const gname of GAMES)
       page.on("pageerror", (e) => console.error(tag, "页面出错：", e.message));
       await page.goto(`${base}?${[THEME === "dark" ? "theme=dark" : "", LOW ? "litq=low" : ""].filter(Boolean).join("&")}`);
       await page.waitForFunction(() => !!window.__deliver);
-      await page.evaluate((p) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, game: gname === "go" ? "go" : gname, motion, lighting: lit === "on" ? "live" : "off" });
+      await page.evaluate((p) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, game: isXq(gname) ? "xiangqi" : gname, motion, lighting: lit === "on" ? "live" : "off" });
+      if (gname === "jieqi") await page.evaluate(() => window.__deliver({ type: "access", access: { can: { jieqi: true } } }));
       await page.evaluate(() => document.fonts.ready);
       await page.evaluate(([mv, o]) => window.__boardGamesSetup(mv, o), g.setup);
       await page.evaluate(() => window.__boardGamesHush());
@@ -232,7 +237,7 @@ for (const gname of GAMES)
       for (let r = 0; r < ROUNDS && r < g.yours.length; r++) {
         const before = await moveCount();
         const t = await page.evaluate(() => performance.now());
-        if (gname === "xiangqi") await page.evaluate(([a, b]) => window.__boardGamesXqTry(a, b), g.yours[r]);
+        if (isXq(gname)) await page.evaluate(([a, b]) => window.__boardGamesXqTry(a, b), g.yours[r]);
         else if (gname === "go") await page.evaluate((c) => window.__boardGamesGo.try(c), g.yours[r]);
         else await page.evaluate((c) => window.__boardGamesTry(c), g.yours[r]);
         const after = await moveCount();

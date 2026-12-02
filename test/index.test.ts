@@ -23,6 +23,8 @@ import { GAME, analyses } from "./helpers.js";
 import { G9_MARGIN, G9_MOVES } from "./go-g4-game.js";
 import { Game as GoGame, cellOf as goCell } from "../web/go-rules.js";
 import { parseSgf } from "../web/go-export.js";
+import { dealFen } from "../web/jieqi.js";
+import { JIEQI_STYLE } from "../src/talk-text.js";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -3049,6 +3051,42 @@ describe("象棋 X3（docs/xiangqi.md §3.4、§1.4）", () => {
     // 提过一次就重新数
     const stats = JSON.parse(readFileSync(join(f.dir, "stats.json"), "utf8"));
     expect(stats.xiangqi.hcRun).toBeNull();
+  });
+
+  it("揭棋不提让子：平时象棋连输 3 局后开揭棋，她不问让不让、不给按钮；揭棋输赢不动连着的局数", () => {
+    let t = Date.UTC(2026, 10, 17, 12);
+    const run = { key: "normal|none|her", who: "her", n: 3 };
+    const f = fake({
+      now: () => (t += 60_000),
+      files: { "prefs.json": JSON.stringify({ debug: { on: true, as: null } }), "stats.json": JSON.stringify({ xiangqi: { hcRun: run } }) },
+    });
+    const fen = dealFen(1);
+    f.page(xqStart({ jieqi: { fen, free: false, dark: false } }));
+    expect(f.posts.some((p) => p.type === "xq-hc-offer")).toBe(false);
+    const op = f.calls.filter((c) => c.req.kind === "opening").at(-1)!.req;
+    // 揭棋没有「跟着你」：也不问换不换（留到下一盘平时的象棋）
+    expect(op.fallback).toEqual({ kind: "xq-open-normal", values: { what: "" } });
+    expect(op.event).toContain("开了一局揭棋");
+    expect(op.style).toContain(JIEQI_STYLE);
+    f.page(xqEnd({ result: "her", reason: "resign", resigned: true, moves: 0, yourMoves: 0 }));
+    expect(endingOf(f).style).toContain(JIEQI_STYLE);
+    expect(JSON.parse(readFileSync(join(f.dir, "stats.json"), "utf8")).xiangqi.hcRun).toEqual(run);
+    // 回到平时的象棋：先问换不换「跟着你」（只问一次），下一盘连着的 3 局还在，照常提让子
+    f.page(xqStart());
+    expect(f.reacts.at(-1)!.line).toMatchObject({ kind: "adapt-offer" });
+    expect(f.posts.some((p) => p.type === "xq-hc-offer")).toBe(false);
+    f.page(xqStart());
+    expect(f.posts).toContainEqual({ type: "xq-hc-offer", handicap: "knight", giver: "her", dir: "more" });
+  });
+
+  it("tally：揭棋那一局不进让子提议的连着几局（页面报的 jieqi 不认，插件自己补）", () => {
+    const s = emptyStats();
+    const lost = parse(xqEnd({ result: "her", reason: "resign", resigned: true, jieqi: true }))!;
+    expect("jieqi" in lost).toBe(false);
+    tally(s, { ...lost, jieqi: true } as never);
+    expect(s.xiangqi?.hcRun ?? null).toBeNull();
+    tally(s, lost as never);
+    expect(s.xiangqi!.hcRun).toEqual({ key: "normal|none|her", who: "her", n: 1 });
   });
 });
 

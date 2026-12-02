@@ -1,4 +1,4 @@
-// 木纹（docs/board-games-ui.md「0.NEXT 木纹」、docs/texture-options.md）：桌面、棋墩、纸面盘、棋罐、棋盒的纹理。
+// 木纹（docs/board-games-ui.md「0.83.0 木纹」、docs/texture-options.md）：桌面、棋墩、纸面盘、棋罐、棋盒的纹理。
 //   木头用真实扫描（Poly Haven，CC0，来源见 web/img/wood/SOURCES.md）：每种木三张灰度图——明暗（-c）、高度（-h）、光泽（-g），
 //   纹都顺着 x。浅色桌老榆木（elm）、深色桌老红木（rosewood）、棋墩榧木（kaya）、棋罐棋盒枣木（jujube）。
 //   明暗按主题的两个颜色上色（主题的「光照层」一段：--lit-table / --lit-table-grain、--lit-slab / --lit-slab-grain）；

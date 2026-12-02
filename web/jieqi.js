@@ -155,6 +155,8 @@ const TT_SIZE = 1 << 16;
 const TYPES = [ADVISOR, BISHOP, KNIGHT, ROOK, CANNON, PAWN];
 /** 机会节点的窗口放宽多少。 */
 const SLACK = 400;
+/** 静态搜索每走过这么多个结点让出一次（2 的幂）：一段时间片不会超出太多。 */
+export const QS_YIELD = 256;
 
 /** 一方暗子的期望子力（pool 是这一方还没露面的各兵种）。 */
 export function hiddenWorth(pool) {
@@ -295,12 +297,15 @@ export class JieqiSearch {
     return idx.map((k) => buf[k]);
   }
 
-  /** 静态搜索：只搜吃子（被将时搜解将）。暗子去吃子按比例翻，翻完往下不再让暗子吃子（hush），免得一层层乘下去。 */
-  qsearch(alpha, beta, ply, qd, hush = false) {
+  /**
+   * 静态搜索：只搜吃子（被将时搜解将）。暗子去吃子按比例翻，翻完往下不再让暗子吃子（hush），免得一层层乘下去。
+   * 翻子一种种乘下去，一次静态搜索能有几十万个结点（吃过子、线打开以后最多），所以这里也让出时间片（每 QS_YIELD 个结点）。
+   */
+  *qsearch(alpha, beta, ply, qd, hush = false) {
     this.nodes++;
+    if ((this.nodes & (QS_YIELD - 1)) === 0) yield;
     const pos = this.pos;
     const mover = pos.side;
-    // 时间到了：停（静态搜索里不让出时间片，按结点数看一眼钟）
     if ((this.nodes & 4095) === 0 && this.now() >= this.deadline) this.stopped = true;
     if (this.stopped) return 0;
     // 解将只在第一层算（再往下被将了按静态估值，不然翻子 × 解将一层层乘）
@@ -324,10 +329,10 @@ export class JieqiSearch {
       if (!this.legal(m)) continue;
       legal++;
       let v;
-      if (hid) v = this.flipQs(m, ply, qd);
+      if (hid) v = yield* this.flipQs(m, ply, qd);
       else {
         pos.make(m);
-        v = -this.qsearch(-beta, -alpha, ply + 1, qd + 1, hush);
+        v = -(yield* this.qsearch(-beta, -alpha, ply + 1, qd + 1, hush));
         pos.unmake(m);
       }
       if (v > best) {
@@ -343,7 +348,7 @@ export class JieqiSearch {
   }
 
   /** 静态搜索里暗子走 m：按比例翻，每种往下只看明子吃子。 */
-  flipQs(m, ply, qd) {
+  *flipQs(m, ply, qd) {
     const pos = this.pos;
     const pool = this.pool[pos.side];
     let n = 0;
@@ -355,7 +360,7 @@ export class JieqiSearch {
       if (!k) continue;
       pool[t]--;
       pos.make(m, t);
-      sum += (k / n) * -this.qsearch(-INF, INF, ply + 1, qd + 1, true);
+      sum += (k / n) * -(yield* this.qsearch(-INF, INF, ply + 1, qd + 1, true));
       pos.unmake(m);
       pool[t]++;
     }
@@ -363,7 +368,7 @@ export class JieqiSearch {
   }
 
   *pvs(depth, alpha, beta, ply) {
-    if (depth <= 0) return this.qsearch(alpha, beta, ply, 0);
+    if (depth <= 0) return yield* this.qsearch(alpha, beta, ply, 0);
     if ((++this.nodes & 63) === 0) yield;
     const pos = this.pos;
     if (ply >= 64) return this.evaluate();

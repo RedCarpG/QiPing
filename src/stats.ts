@@ -125,8 +125,8 @@ export function tally(stats: Stats, end: GameEnd): Stats {
     }
     if (end.result === "you" && end.reason === "mate" && !end.undos && end.xqHandicap === "none" && end.level !== "easy" && !end.probe)
       x.fastestMate = x.fastestMate ? Math.min(x.fastestMate, end.yourMoves) : end.yourMoves;
-    // 让子她提议：同一难度、同一种让子连着的结果（「棋逢对手」不算：她自己会调力气）
-    if (!end.adaptive)
+    // 让子她提议：同一难度、同一种让子连着的结果（「棋逢对手」不算：她自己会调力气；揭棋不算：没有让子，也不断开平时象棋连着的）
+    if (!end.adaptive && !end.jieqi)
       x.hcRun = hcRunNext(x.hcRun ?? null, { mode: end.mode, level: end.level, handicap: (end.xqHandicap ?? "none") as XqHandicap, giver: end.giver ?? "her", result: end.result, probe: end.probe });
     return stats;
   }

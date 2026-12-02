@@ -44,7 +44,7 @@ import { addXqGame, xqNotesLines } from "./style-notes.js";
 import { roundSummary } from "./bond-q3.js";
 
 import type { PluginTalkRequest } from "./talk-host.js";
-import { LEVEL_NAME, HANDICAP_STYLE } from "./talk-text.js";
+import { LEVEL_NAME, HANDICAP_STYLE, JIEQI_STYLE } from "./talk-text.js";
 
 import { XQ_FASTEST, XQ_STREAK, type AdaptGame } from "./consts.js";
 import type { FromPage } from "./protocol.js";
@@ -162,8 +162,8 @@ export function createXiangqiHost(d: XiangqiDeps) {
     // 开局只说一句（openWith，同五子棋）：叫 opening（带棋风笔记、棋缘），挑好的那句台词当退路
     const b = bondOpening("xiangqi", { mode: m.mode, handicap: x.handicap !== "none", special: !!m.primer });
     S.openedAway = b.away;
-    // 老玩家（选过难度的）：第一次开对弈时她问一句要不要换「跟着你」（和五子棋同一句，问一次）
-    const offer = !b.away && !adaptive && !m.strong && m.mode === "play" && S.prefs.level !== "adaptive" && !S.prefs.adaptOffered;
+    // 老玩家（选过难度的）：第一次开对弈时她问一句要不要换「跟着你」（和五子棋同一句，问一次）；揭棋没有「跟着你」，留到下一盘平时的象棋
+    const offer = !b.away && !adaptive && !m.strong && !x.jieqi && m.mode === "play" && S.prefs.level !== "adaptive" && !S.prefs.adaptOffered;
     if (offer) {
       S.prefs.adaptOffered = true;
       savePrefs();
@@ -173,8 +173,8 @@ export function createXiangqiHost(d: XiangqiDeps) {
     const strongOffer = !!m.strong && x.handicap === "none" && !b.away;
     if (strongOffer) post({ type: "xq-hc-offer", handicap: "rook", giver: "her", dir: "down" });
     // 情绪延续：上一局的事（让子、指点、启蒙、试探局第一盘、隔太久不提）
-    // 让子她提议（连赢、连输 3 局；点了才改，docs/xiangqi.md §1.4）
-    const hcOffer = !m.primer && !afterPrimer && !b.away && !offer && !adaptive && !m.strong ? hcOfferOf(S.stats.xiangqi?.hcRun ?? null, { mode: m.mode, level: m.level, handicap: x.handicap, giver: x.giver }) : null;
+    // 让子她提议（连赢、连输 3 局；点了才改，docs/xiangqi.md §1.4）；揭棋没有让子，不提（连着的留到下一盘平时的象棋）
+    const hcOffer = !m.primer && !afterPrimer && !b.away && !offer && !adaptive && !m.strong && !x.jieqi ? hcOfferOf(S.stats.xiangqi?.hcRun ?? null, { mode: m.mode, level: m.level, handicap: x.handicap, giver: x.giver }) : null;
     if (hcOffer) {
       S.stats.xiangqi!.hcRun = null;
       save();
@@ -227,8 +227,8 @@ export function createXiangqiHost(d: XiangqiDeps) {
           ? `这是启蒙第十课：主人刚学完前面几课（或者考过了），和她下一盘指点局${hc}，下完就算学完启蒙；她用「手下留情」那档下，主人要走坏棋时她会拦一下。`
           : m.mode === "guide"
             ? `开了一局象棋指点${hc}：${GUIDE_HOW.xiangqi(!!plans.xiangqi?.guide)}`
-            : `开了一局象棋（${m.strong ? "最强：她每步用本机的 Pikafish 引擎下，远强过人" : LEVEL_NAME[adaptive ? "adaptive" : m.level]}${hc}），${m.by === "chat" ? "是主人在聊天里叫的" : "主人开的"}。${strongOffer ? "她已经问过主人要不要让一个车。" : ""}${afterPrimer ? "主人刚学完启蒙，这是学完以后的第一盘对弈：她先看看主人怎么下。" : ""}${mood?.event ?? ""}`,
-        style: (n.length ? "一两句开局斗嘴。可以提一句他的棋风，也可以不提；" : "一两句开局斗嘴；") + "别说具体的着法。" + (hc && !adaptive ? HANDICAP_STYLE : "") + (mood?.style ?? "") + b.style,
+            : `开了一局${x.jieqi ? "揭棋" : "象棋"}（${m.strong ? "最强：她每步用本机的 Pikafish 引擎下，远强过人" : LEVEL_NAME[adaptive ? "adaptive" : m.level]}${hc}），${m.by === "chat" ? "是主人在聊天里叫的" : "主人开的"}。${strongOffer ? "她已经问过主人要不要让一个车。" : ""}${afterPrimer ? "主人刚学完启蒙，这是学完以后的第一盘对弈：她先看看主人怎么下。" : ""}${mood?.event ?? ""}`,
+        style: (n.length ? "一两句开局斗嘴。可以提一句他的棋风，也可以不提；" : "一两句开局斗嘴；") + "别说具体的着法。" + (hc && !adaptive ? HANDICAP_STYLE : "") + (x.jieqi ? JIEQI_STYLE : "") + (mood?.style ?? "") + b.style,
         filler: false,
         maxChars: 60,
         ...(b.fallback ? { fallback: b.fallback } : {}),
@@ -383,7 +383,7 @@ export function createXiangqiHost(d: XiangqiDeps) {
       sendLeft();
       return;
     }
-    const m: GameEnd = x.adapt?.probe ? { ...m0, probe: true } : m0;
+    const m: GameEnd = { ...m0, ...(x.adapt?.probe ? { probe: true as const } : {}), ...(x.jieqi ? { jieqi: true as const } : {}) };
     x.over = true;
     dropTalk(x);
     S.stats = tally(S.stats, m);
@@ -462,8 +462,8 @@ export function createXiangqiHost(d: XiangqiDeps) {
         kind: "ending",
         turn: xqRound(v, m.moves),
         state: xqStateText(v, { result: { text: res }, notes: xqNotes() }),
-        event: `一局象棋完了：${m.timeout ? "快棋里主人超时了，她赢了" : res}，一共 ${m.moves} 步（${Math.ceil(m.moves / 2)} 回合）${x.blunders ? `；主人这局大错 ${x.blunders} 次` : ""}${x.goods ? `、好棋 ${x.goods} 次` : ""}。${primerEnd ?? grad?.event ?? sw?.event ?? ke?.event ?? ""}${pn?.event ?? ""}${q.event}`,
-        style: q.style + (pn?.style ?? "") + (primerEnd
+        event: `一局${x.jieqi ? "揭棋" : "象棋"}完了：${m.timeout ? "快棋里主人超时了，她赢了" : res}，一共 ${m.moves} 步（${Math.ceil(m.moves / 2)} 回合）${x.blunders ? `；主人这局大错 ${x.blunders} 次` : ""}${x.goods ? `、好棋 ${x.goods} 次` : ""}。${primerEnd ?? grad?.event ?? sw?.event ?? ke?.event ?? ""}${pn?.event ?? ""}${q.event}`,
+        style: q.style + (pn?.style ?? "") + (x.jieqi ? JIEQI_STYLE : "") + (primerEnd
           ? "一两句，像师姐看完学生下完第一盘。输赢都不要紧；提议他以后先下指点局，她看着。别报记谱，别夸张。"
           : grad
             ? `${grad.style}别报记谱。`

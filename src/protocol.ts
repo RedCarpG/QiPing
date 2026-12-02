@@ -189,6 +189,8 @@ export type FromPage =
       /** 「跟着你」（五子棋、象棋；level 写成 normal）；probe 是插件自己补的（试探局，§4.7：成绩不算最快、连胜，棋缘按让着你）。 */
       adaptive?: true;
       probe?: true;
+      /** 象棋：这局是揭棋（插件照自己记的这一局补，不信页面）：不算让子提议的连着几局。 */
+      jieqi?: true;
       /** 棋缘 Q2：她这局照你的习惯挑了几手（学你）；快棋里你超时了（算认输）。 */
       mimic?: number;
       timeout?: true;

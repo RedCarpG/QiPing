@@ -52,6 +52,8 @@ export const LETTING = /让着?我|放水|手下留情|放我一马|故意输/;
 export const ADAPT_STYLE = "别说「难度」「档」「让你」这类词，别报任何数。";
 /** 让子、让先的局开局她会提一嘴：谁让谁、让什么写在 event 里。 */
 export const HANDICAP_STYLE = "这盘是让子局（谁让谁、让了什么前面写了）：可以顺口提一嘴，比如让了什么、谁先走，别讲规则。";
+/** 揭棋的开局、终局：子是扣着洗过的，平时象棋的让子、开局谱都用不上。 */
+export const JIEQI_STYLE = "这盘是揭棋：别提让子、开局谱（揭棋都没有）。";
 
 /** 水平突变（docs/adaptive-level.md §6，L3）：五个阶段（初识 → 知己）的口气，给 style 用。 */
 const SHIFT_TONE: Record<"up" | "down", string[]> = {

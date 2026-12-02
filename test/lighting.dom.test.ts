@@ -91,6 +91,9 @@ describe.skipIf(!pw)("光照层（页面）", () => {
   }
   /** 摆好的局面落定：不让假时钟一帧帧推动画（软件渲染下每帧都要合成整页），直接 finish() 跳到最后。 */
   async function settle(page: Page) {
+    // 盘边那一行按钮换一套的淡入淡出（element.animate）走真时间、不归假时钟：播完会把字重刻进光照层、再合成一次，
+    // 落在后面数次数的中间就多一次。先把有限长的都播完（无限循环的 finish() 会抛错，跳过）
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
     await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
     await page.clock.runFor(100);
     await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
