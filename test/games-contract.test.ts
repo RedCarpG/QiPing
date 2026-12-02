@@ -1,11 +1,12 @@
 // 棋种登记的契约（docs/shared-layer-plan.md §3、S6）：拿一个只有 3×3 的假棋种（井字棋），只写规则、引擎、几何、题库，
-// 登记进 web/games/，再接上页面的启蒙壳（web/primer/view-shell.js）、新局笺那一半（web/kinds.js）和后台的流水线
+// 登记进 web/games/，再接上页面的启蒙壳（web/primer/view-shell.js）、对弈页的壳（web/play/）、新局笺那一半（web/kinds.js）和后台的流水线
 // （src/game-host.ts 的开局、终局、复盘），走一遍开局 → 下完 → 终局 → 复盘。证明登记加上这几层的钩子够一种新棋用；
 // 还要改共用代码才接得上的地方写在最后的 todo 里。
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { GAME, GAMES, KINDS, gameEntry, registerGame, type GameEntry } from "../web/games/index.js";
 import { kindOfKey, sheetLine, sheetModes, sheetRows, type Kind } from "../web/kinds.js";
 import { createPrimerShell } from "../web/primer/view-shell.js";
+import { createPlay } from "../web/play/index.js";
 import { createGameHost, type GameAdapter, type GameHostDeps, type ReviewAdapter, type StartAdapter, type StartMsg } from "../src/game-host.js";
 import { emptyStats, type GameEnd } from "../src/stats.js";
 import type { GameRecord } from "../src/records.js";
@@ -345,6 +346,97 @@ function adapters(S: Record<string, unknown>, records: { current: GameRecord | n
   return { start, end, review, records };
 }
 
+describe("对弈页的壳只吃登记和各棋的钩子", () => {
+  it("一盘：每个局面排队算、两头都有了才报这一手、悔棋退回去、快棋的钟、难度和按钮", () => {
+    vi.useFakeTimers();
+    let pos = rules.start();
+    const posAt = (k: number) => pos.moves.slice(0, k).reduce((p, i) => rules.play(p, i)!, rules.start());
+    const sent: unknown[] = [];
+    const play = createPlay<{ best: number }>(ttt, { render() {}, busy: () => false }, {
+      gen: () => 0,
+      moves: () => pos.moves.length,
+      ended: () => !!rules.result(pos),
+      blocked: () => false,
+      next: (raws) => {
+        for (let j = 0; j <= pos.moves.length; j++) if (!raws[j]) return j;
+        return -1;
+      },
+      analyze: (k, done) => {
+        const t = setTimeout(() => done({ best: engine.think(posAt(k)) }), 10);
+        return () => clearTimeout(t);
+      },
+      emit: (k, before, after) => sent.push({ k, before: before.best, after: after?.best ?? null }),
+      clockOn: () => !rules.result(pos),
+      held: () => false,
+      blitzMs: () => 1000,
+      timeUp: () => sent.push("超时"),
+    });
+    const { an } = play;
+    const go = (i: number) => {
+      pos = rules.play(pos, i)!;
+      an.schedule();
+      vi.advanceTimersByTime(10);
+    };
+    an.schedule();
+    vi.advanceTimersByTime(10);
+    expect(an.raws[0]).toEqual({ best: 0 });
+    // 你下中间：两个局面都算完了才报第 1 手
+    go(4);
+    expect(sent).toEqual([{ k: 1, before: 0, after: 0 }]);
+    // 等一个已经算完的局面：马上叫
+    let seen = -1;
+    an.when(1, (r) => (seen = r.best));
+    expect(seen).toBe(0);
+    go(0);
+    go(1);
+    // 悔棋退到 1 手：后面的分析、报过的手不要了，再下一遍会重报
+    an.cut(1);
+    expect(an.raws.length).toBe(2);
+    expect([...an.emitted]).toEqual([1]);
+    pos = posAt(1);
+    go(0);
+    expect(sent.at(-1)).toEqual({ k: 2, before: 0, after: 1 });
+    // 下完一局（×连成上面一行）：最后一手「下了以后」是 null；换一手接着用的分析不再报
+    pos = [0, 3, 1, 4, 2].reduce((p, i) => rules.play(p, i)!, rules.start());
+    an.reset();
+    an.carry([{ best: 0 }, { best: 0 }, { best: 1 }, { best: 2 }, { best: 2 }], 4);
+    expect([...an.emitted]).toEqual([1, 2, 3, 4]);
+    an.emit(5);
+    expect(sent.at(-1)).toEqual({ k: 5, before: 2, after: null });
+
+    // 快棋的钟：轮到你走表，走完了叫超时
+    pos = rules.start();
+    play.syncClock();
+    vi.advanceTimersByTime(1000);
+    expect(sent.at(-1)).toBe("超时");
+
+    // 难度和梯子：新棋没有梯子，「棋逢对手」先用保底那一级；指点里挑了「棋逢对手」的她用手下留情
+    expect(play.levels({ level: "adaptive" }, { mode: "play" })).toEqual({ level: "adaptive", shownLevel: null, guideOwn: false });
+    expect(play.levels({ level: "adaptive" }, { mode: "guide" })).toEqual({ level: "easy", shownLevel: "adaptive", guideOwn: false });
+    expect(play.levels({ level: "hard" }, { mode: "guide" })).toEqual({ level: "hard", shownLevel: "hard", guideOwn: true });
+    expect(play.rungs({ level: "adaptive", mode: "play", guideOwn: false, plan: { rung: "T9" }, fallback: "T1" })).toEqual({ gameRung: "T1", guideRung: null });
+    expect(play.undosLeft({ mode: "play", level: "normal", lockUndo: false, used: 1 })).toBe(2);
+    expect(play.undosLeft({ mode: "guide", level: "normal", lockUndo: true, used: 9 })).toBeNull();
+    expect(play.levelLine({ guide: true, level: "easy", guideLevel: "hard" })).toBe("对弈 · 全力以赴 · 指点");
+
+    // 下沿三个按钮：下着、下完
+    const btns: string[] = [];
+    const setBtn = (_el: unknown, label: string) => void btns.push(label);
+    play.renderActs(1, 2, 3, setBtn, { started: true, over: false, primer: false, moves: 3, undosLeft: 2, canUndo: true, guide: false, canHint: false });
+    play.renderActs(1, 2, 3, setBtn, { started: true, over: true, primer: false, moves: 3 });
+    expect(btns).toEqual(["悔棋（2）", "认负", "求和", "复盘", "", "再来一局"]);
+    const calls: string[] = [];
+    const f = { takeBack: () => calls.push("悔棋"), hint: () => calls.push("提示"), resign: () => calls.push("认负") };
+    expect(play.act(1, { started: true, over: true, primer: false, guide: false }, f)).toBe("review");
+    expect(play.act(2, { started: true, over: false, primer: false, guide: true }, f)).toBeNull();
+    expect(play.act(3, { started: true, over: false, primer: false, guide: true }, f)).toBe("new");
+    expect(calls).toEqual(["提示"]);
+    // 存下来再摆回来：认不得的梯子退回保底
+    const back = play.thawCommon({ ...play.freezeCommon({ level: "adaptive", gameRung: "T9", undosUsed: 2 }) }, { fallback: "T1" });
+    expect(back).toMatchObject({ level: "adaptive", gameRung: "T1", undosUsed: 2, rungMemory: null });
+  });
+});
+
 describe("后台流水线只吃各棋的钩子", () => {
   it("开局 → 下完 → 终局 → 复盘里讲一手", () => {
     const { host, trace, posts, records, S } = fakeHost();
@@ -403,6 +495,7 @@ describe("后台流水线只吃各棋的钩子", () => {
   it.todo("后台的棋种是写死的几种：BoardGame、AdaptGame、GameKind、RecordMeta.game 只认三种，protocol.ts 的 isGame 不认的 game-start / game-end 整条丢掉");
   it.todo("成绩（stats.ts 的 tally、summary、endKind）按 game 分支，不认得的棋记进五子棋那一栏、小结写成五子棋");
   it.todo("kinds.js 的 KIND_CHAR、KIND_NAME、SIDE_NAME 是 import 时照表生的，之后 registerGame 的棋不在里面");
-  it.todo("页面的一盘（createGomoku / createGo / createXiangqi）、复盘页、「确定吗？」小笺、导出还是 main.js 里按棋种的表（PLAY、REVIEW、SLIP、EXPORT），新棋要往表里加（S7 的 createPlay）");
+  it.todo("页面的一盘（createGomoku / createGo / createXiangqi）用了对弈页的壳（web/play/），但它们本身、复盘页、「确定吗？」小笺、导出还是 main.js 里按棋种的表（PLAY、REVIEW、SLIP、EXPORT），新棋要往表里加");
+  it.todo("对弈页的壳只收了分析、快棋的钟、难度和梯子、悔棋次数、下沿按钮、存取共有的那几样；她下一手（herMove）、学你的棋风（likeYou）、开局 / 终局报给插件的那几条还在各棋的 *-play.js 里");
   it.todo("台词（src/*-talk-text.ts）、终局 / 开局 / 复盘的后台适配器还在各 host 里，没进登记的后台那一半");
 });

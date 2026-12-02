@@ -14,8 +14,10 @@ import { BLACK, Game, ILLEGAL_TEXT, MAX_HANDICAP, PASS, WHITE, coordName, margin
 import { runSliced } from "./think.js";
 import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
 import { drawAnswer } from "./draw.js";
-import { blitzMs, createClock, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
+import { blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { goFeatures } from "./mimic.js";
+import GO_GAME from "./games/go/index.js";
+import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, createPlay, sealOf } from "./play/index.js";
 
 /** 指点局一局最多拦几次（go.md §3.2：9、13 路 5 次，19 路 8 次；和 src/go-guide.ts 的 GO_INTERCEPTS 一样）。 */
 const INTERCEPTS = { 9: 5, 13: 5, 19: 8 };
@@ -30,16 +32,8 @@ const ERROR_TEXT = {
 };
 
 export const GO_SIZES = [9, 13, 19];
-const LEVEL_NAME = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
-/** 一局能悔几次（null 不限）；19 路每 50 手多给 1 次（§1.6）。 */
-const UNDOS = { easy: null, normal: 3, hard: 1, adaptive: 3 };
-/** 「棋逢对手」（docs/adaptive-level.md §4.4）：她那边局势分 ≥ 这个时，把分析里保得住的几点（safe）交给她的搜索。 */
-const SAFE_PCT = 90;
-/** 试探局换级：插件说要换以后，局面不平静（打劫、有块被叫吃）最多顺延几手（§4.7）。 */
-const SWITCH_DELAY = 6;
 /** 梯子上「手下留情」那一级（插件还没推来时的保底）。 */
 const EASY_RUNG = GO.find((r) => r.level === "easy").id;
-const MIN_THINK_MS = 350;
 /** 交叉点间距小于这个就自动换「两步落子」（§4.1）。 */
 const TWO_STEP_PX = 16;
 /** 她认输：9 路认真、全力两档，她这边胜率连续 5 手 < 5%（13、19 路自带引擎估得太粗，不认输）。 */
@@ -96,11 +90,6 @@ export function createGo(ctx) {
   let primer = false;
   /** 复盘里「从这里接着下」的那一盘（G4）：指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」。 */
   let branch = false;
-  /** 每个局面的分析（raws[k] 是下了 k 手以后的局面）：轮到你时算（她在想时不算，不抢她的时间）。 */
-  let raws = [];
-  let analyzing = null;
-  let waiters = [];
-  const emitted = new Set();
   /** 指点：标的推荐点、拦下的那一手、拦了几次、这一手之前用了哪些帮助（plies.ts 的 HELP_KINDS）。 */
   let hints = [];
   let slip = null; // { cell, errors }
@@ -124,14 +113,30 @@ export function createGo(ctx) {
   let vars = { mirror: false, blitz: false, series: false, renju: false };
   let mimicUsed = 0;
   let lockUndo = false;
-  const clock = createClock({ onTick: () => ctx.tick?.(), onOut: () => timeUp() });
-  const undoBase = () => (mode === "guide" ? null : lockUndo ? 0 : UNDOS[level]);
-  const undosLeft = () => {
-    const base = undoBase();
-    if (base === null) return null;
-    const bonus = game.size === 19 ? Math.floor(game.moves.length / 50) : 0;
-    return Math.max(0, base + bonus - undosUsed);
-  };
+  // 壳（web/play/）：每个局面的分析（an.raws[k] 是下了 k 手以后的局面，轮到你时算，她在想时不算，不抢她的时间）、快棋的钟
+  const play = createPlay(GO_GAME, ctx, {
+    gen: () => gen,
+    moves: () => game.moves.length,
+    ended: () => game.over,
+    blocked: (waiting) => paused || !started || phase !== "play" || ctx.busy() || (!!thinking && !waiting),
+    // 现在这个局面先算（形势块、提示要它），再补前面没算的（每一手的分析要两头）
+    next: (raws) => {
+      if (!raws[game.moves.length]) return game.moves.length;
+      for (let j = game.moves.length - 1; j >= 0; j--) if (!raws[j]) return j;
+      return -1;
+    },
+    analyze: (k, done) => runSliced(new Analysis(positionAt(k), { seed: k + 1 }), done),
+    emit: (k, before, after) => send({ type: "go-ply", turn: k, before: slim(before), after: slim(after) }),
+    // 快棋：轮到你走表，别的时候停（点目时也停）
+    clockOn: () => vars.blitz && started && phase === "play" && !game.over && game.turn === youColor() && !thinking,
+    held: () => paused || ctx.busy(),
+    blitzMs: () => blitzMs("go", game.size),
+    timeUp: () => timeUp(),
+  });
+  const an = play.an;
+  const clock = play.clock;
+  // 19 路每 50 手多给 1 次（§1.6）
+  const undosLeft = () => play.undosLeft({ mode, level, lockUndo, used: undosUsed, bonus: game.size === 19 ? Math.floor(game.moves.length / 50) : 0 });
   const twoStep = () => {
     const how = ctx.prefs().goPlace;
     return how === "two" || (how !== "one" && view.step() < TWO_STEP_PX);
@@ -178,15 +183,13 @@ export function createGo(ctx) {
     mimicUsed = 0;
     clock.stop();
     // 指点局她用「手下留情」那档下（go.md §3.2）；有水平分时比你高 2 级（插件推来的 guide，9 路）。
-    //指点是对弈里的开关、和难度各管各的：挑了「棋逢对手」的照上面；挑了别的照那一档（启蒙、换一手照旧手下留情）
-    const guideOwn = mode === "guide" && !primer && !branch && p.level in LEVEL_NAME && p.level !== "adaptive";
-    shownLevel = mode === "guide" && !primer && !branch && p.level in LEVEL_NAME ? p.level : null;
-    level = mode === "guide" && !guideOwn ? "easy" : p.level in LEVEL_NAME ? p.level : "normal";
+    const lv = play.levels(p, { mode, primer, branch });
+    shownLevel = lv.shownLevel;
+    level = lv.level;
     // 「棋逢对手」只有 9 路（13、19 路按认真）
     if (level === "adaptive" && n !== 9) level = "normal";
     const plan = primer || branch || n !== 9 ? null : (ctx.goAdaptPlan?.() ?? null);
-    gameRung = level === "adaptive" ? (plan?.rung && findRung("go", plan.rung) ? plan.rung : EASY_RUNG) : null;
-    guideRung = mode === "guide" && !primer && !guideOwn && plan?.guide && findRung("go", plan.guide) ? plan.guide : null;
+    ({ gameRung, guideRung } = play.rungs({ level, mode, guideOwn: lv.guideOwn, plan, fallback: EASY_RUNG }));
     rungMemory = newMemory();
     rungSwitch = null;
     started = true;
@@ -205,8 +208,7 @@ export function createGo(ctx) {
       // 换一手：摆好前面那几手（不报给插件、不再判「值得说」），算好的分析接着用
       for (const c of br.moves) if (!game.play(c)) break;
       const m = game.moves.length;
-      (br.raws ?? []).forEach((r, j) => j <= m && r && (raws[j] = r));
-      for (let j = 1; j <= m; j++) emitted.add(j);
+      an.carry(br.raws, m);
       ctx.feedStart(`换一手 · 从第 ${m + 1} 手接着下`);
       send({
         type: "game-start",
@@ -250,7 +252,7 @@ export function createGo(ctx) {
   let lastGood = -1;
   /** 她犹豫不犹豫（docs/board-games-feel.md §10.6）：搜索用得久，或这个局面的分析里前两手差不多；犹豫时先悬在第二手（没有就旁边一点）上方。 */
   function herDoubtCell(cell, ms) {
-    const raw = raws[game.moves.length];
+    const raw = an.raws[game.moves.length];
     const top = (raw?.top ?? []).filter((t) => t.cell !== cell && t.cell >= 0 && !game.cells[t.cell]);
     const best = raw?.top?.[0] ? toPct(raw.top[0].winrate) : null;
     const second = top[0] ? toPct(top[0].winrate) : null;
@@ -313,73 +315,20 @@ export function createGo(ctx) {
     return g;
   }
 
-  function schedule() {
-    if (analyzing || paused || !started || phase !== "play" || ctx.busy()) return;
-    if (thinking && !waiters.length) return;
-    // 现在这个局面先算（形势块、提示要它），再补前面没算的（每一手的分析要两头）
-    let k = raws[game.moves.length] ? -1 : game.moves.length;
-    if (k < 0)
-      for (let j = game.moves.length - 1; j >= 0; j--)
-        if (!raws[j]) {
-          k = j;
-          break;
-        }
-    if (k < 0) return;
-    const g = gen;
-    const a = new Analysis(positionAt(k), { seed: k + 1 });
-    analyzing = {
-      k,
-      cancel: runSliced(a, (raw) => {
-        analyzing = null;
-        if (g === gen && k <= game.moves.length) gotRaw(k, raw);
-        schedule();
-      }),
-    };
-  }
-
-  function stopAnalysis() {
-    analyzing?.cancel();
-    analyzing = null;
-  }
-
-  function resetAnalysis() {
-    stopAnalysis();
-    raws = [];
-    waiters = [];
-    emitted.clear();
-  }
-
-  function gotRaw(k, raw) {
-    raws[k] = raw;
-    if (k >= 1 && raws[k - 1]) emitPly(k);
-    if (k + 1 <= game.moves.length && raws[k + 1]) emitPly(k + 1);
-    const ready = waiters.filter((w) => w.k === k);
-    waiters = waiters.filter((w) => w.k !== k);
-    for (const w of ready) w.fn(raw);
-    ctx.render();
-  }
-
-  function whenAnalyzed(k, fn) {
-    if (raws[k]) return fn(raws[k]);
-    waiters.push({ k, fn });
-    schedule();
-  }
+  const schedule = () => an.schedule();
+  const stopAnalysis = () => an.stop();
+  const resetAnalysis = () => an.reset();
+  const whenAnalyzed = (k, fn) => an.when(k, fn);
+  const emitPly = (k) => an.emit(k);
 
   /** 报给插件的只有两个 raw（胜率、访问最多的几手）；插件自己摆局面、算战术。 */
   const slim = (r) => (r ? { winrate: r.winrate, over: !!r.over, top: r.top.slice(0, 5).map((t) => ({ cell: t.cell, visits: t.visits, winrate: t.winrate })) } : null);
-  function emitPly(k) {
-    if (emitted.has(k) || k > game.moves.length || !raws[k - 1]) return;
-    const after = k === game.moves.length && game.over ? null : raws[k];
-    if (after === undefined) return;
-    emitted.add(k);
-    send({ type: "go-ply", turn: k, before: slim(raws[k - 1]), after: slim(after) });
-  }
 
   /** 形势（主人那边看，−100–100）：最近一个算完的局面。 */
   function trend() {
     // 只看最近两手以内算完的（再旧的不算现在的形势）
     for (let k = game.moves.length; k >= Math.max(0, game.moves.length - 2); k--) {
-      const r = raws[k];
+      const r = an.raws[k];
       if (!r || r.over) continue;
       const g = positionAt(k);
       const pct = toPct(r.winrate);
@@ -667,13 +616,7 @@ export function createGo(ctx) {
   }
 
   /** 快棋的钟（main.js 每次 render 叫）：轮到你走表，别的时候停（点目时也停）。 */
-  function syncClock() {
-    const on = vars.blitz && started && phase === "play" && !game.over && game.turn === youColor() && !thinking;
-    if (!on) return clock.stop();
-    if (paused || ctx.busy()) return clock.pause();
-    if (clock.left === null) clock.start(blitzMs("go", game.size));
-    else clock.resume();
-  }
+  const syncClock = play.syncClock;
 
   /** 棋风学你（docs/board-games/bond.md §3.3）：对弈里照比例（镜子局每一手）等这个局面的分析，在差不多好的几点里挑像你的。 */
   function likeYou(engine, done) {
@@ -738,10 +681,7 @@ export function createGo(ctx) {
     hints = [];
     // 悔棋以后重下的那一手记 undo（board-games/coaching.md §3.9）；悔掉的那几个局面的分析不要了
     if (mode === "guide") help.add("undo");
-    stopAnalysis();
-    raws.length = Math.min(raws.length, game.moves.length + 1);
-    for (const k of [...emitted]) if (k > game.moves.length) emitted.delete(k);
-    waiters = [];
+    an.cut(game.moves.length);
     schedule();
     send({ type: "undo", left: undosLeft(), turn: game.moves.length });
     ctx.render();
@@ -795,7 +735,7 @@ export function createGo(ctx) {
     // 一律「玩法 · 难度」打头（以前手动档只写「认真 · 9 路」）
     // 指点（是对弈里的开关）：「对弈 · 认真 · 指点」
     const lvGuide = started ? (shownLevel ?? lvShown) : lvShown;
-    const what = started && primer ? "启蒙第八课 · 指点" : md === "guide" ? `对弈 · ${LEVEL_NAME[lvGuide] ?? "认真"} · 指点` : `对弈 · ${LEVEL_NAME[lvShown] ?? "认真"}`;
+    const what = started && primer ? "启蒙第八课 · 指点" : play.levelLine({ guide: md === "guide", level: lvShown, guideLevel: lvGuide });
     // 「棋逢对手」只有 9 路，不用再写路数（窄窗口里上沿放不下）
     const v = started ? vars : variantsFor("go", p, { mode: md, handicap: hc >= 2 });
     const extra = phase === "over" ? "" : variantLine("go", v, { left: clock.left, mode: md, handicap: hc >= 2 });
@@ -803,47 +743,48 @@ export function createGo(ctx) {
     return `${what} · ${n} 路${hc >= 2 ? ` · ${giver === "you" ? "你让她" : "她让你"} ${hc} 子` : ""}${extra}`;
   }
 
-  function renderActs(a1, a2, a3, setBtn, armedNew) {
+  const counting_ = () => phase === "score" || phase === "counting";
+  /** 下沿三个按钮：点目时「接着下 · 新局」是围棋自己的，别的照壳（web/play/）。 */
+  function renderActs(a1, a2, a3, setBtn) {
     if (branch) {
       const live = phase === "play";
-      setBtn(a1, phase === "score" || phase === "counting" ? "接着下" : "悔棋", { on: phase !== "over", disabled: live && !canUndo() });
-      setBtn(a2, "提示", { on: live, disabled: !yourTurn() || !!slip });
-      setBtn(a3, "‹ 回到复盘", { primary: phase === "over" });
-      return;
+      return play.branchActs(a1, a2, a3, setBtn, {
+        undoLabel: counting_() ? "接着下" : "悔棋",
+        undo: { on: phase !== "over", disabled: live && !canUndo() },
+        hint: { on: live, disabled: !yourTurn() || !!slip },
+        over: phase === "over",
+      });
     }
-    if (phase === "score" || phase === "counting") {
+    if (counting_()) {
       setBtn(a1, "接着下");
       setBtn(a2, "", { on: false });
       setBtn(a3, "新局");
       return;
     }
-    if (started && phase === "over") {
-      // 下完了：「复盘」（启蒙那一盘不复盘）
-      setBtn(a1, "复盘", { on: !primer && game.moves.length > 0 });
-      setBtn(a2, "", { on: false });
-      // 启蒙第八课那一盘下完：回课表（插件那边已经记学过）
-      setBtn(a3, primer ? "回课表" : "再来一局", { primary: true });
-      return;
-    }
-    const left = undosLeft();
-    setBtn(a1, left === null ? "悔棋" : `悔棋（${left}）`, { disabled: !canUndo() });
-    if (started && mode === "guide") setBtn(a2, "提示", { disabled: !yourTurn() || !!slip, title: "标一两个推荐点，她讲为什么（H）" });
-    else setBtn(a2, "认负", { disabled: !started });
-    // 下着时第三个是「求和」（main.js 的 askDrawSlip 接；还没走子灰着）
-    setBtn(a3, !started ? "开始" : "求和", { primary: !started, disabled: started && !game.moves.length });
+    // 启蒙第八课那一盘下完：回课表（插件那边已经记学过）
+    play.renderActs(a1, a2, a3, setBtn, {
+      started,
+      over: phase === "over",
+      primer,
+      moves: game.moves.length,
+      undosLeft: undosLeft(),
+      canUndo: canUndo(),
+      guide: mode === "guide",
+      canHint: yourTurn() && !slip,
+    });
   }
 
   function act(k) {
+    const acts = { takeBack, hint, resign, backToReview: () => ctx.backToReview?.() };
     if (branch) {
-      if (k === 3) ctx.backToReview?.();
-      else if (phase === "score" || phase === "counting") k === 1 && resume();
-      else if (phase === "over") return null;
-      else if (k === 1) takeBack();
-      else if (k === 2) hint();
-      return null;
+      if (k !== 3 && counting_()) {
+        if (k === 1) resume();
+        return null;
+      }
+      return play.branchAct(k, phase === "over", acts);
     }
     if (started && phase === "over" && k === 1) return primer ? null : "review";
-    if (phase === "score" || phase === "counting") {
+    if (counting_()) {
       if (k === 1) resume();
       return k === 3 ? "new" : null;
     }
@@ -851,16 +792,10 @@ export function createGo(ctx) {
       ctx.backToPrimer?.();
       return null;
     }
-    if (k === 1) takeBack();
-    else if (k === 2) (started && mode === "guide" ? hint() : resign());
-    else return "new";
-    return null;
+    return play.act(k, { started, over: false, primer, guide: mode === "guide" }, acts);
   }
 
-  function seal() {
-    if (!started || phase !== "over" || !result) return "";
-    return result.result === "you" ? "你胜" : result.result === "her" ? "她胜" : "和棋";
-  }
+  const seal = () => (!started || phase !== "over" ? "" : sealOf(result));
 
   function drawBoard() {
     if (!started) {
@@ -1166,15 +1101,15 @@ export function createGo(ctx) {
   function trend() {
     if (!started || phase === "over" || !game.moves.length) return null;
     const n = game.moves.length;
-    if (trendMemo && trendMemo.n === n && trendMemo.raw === raws[n]) return trendMemo.out;
+    if (trendMemo && trendMemo.n === n && trendMemo.raw === an.raws[n]) return trendMemo.out;
     const you = youColor();
     const g = startOf(game);
     const out = [];
     for (let k = 0; k < n; k++) {
       const mover = g.turn;
       const cell = game.moves[k].cell;
-      const before = raws[k];
-      const after = raws[k + 1] ?? null;
+      const before = an.raws[k];
+      const after = an.raws[k + 1] ?? null;
       const by = mover === you ? "you" : "her";
       if (before && after) {
         const p = buildPly({ game: { size: game.size, turn: mover }, cell, by, turn: k + 1, before, after, you, tactic: { captured: 0, errors: [], good: [] } });
@@ -1182,7 +1117,7 @@ export function createGo(ctx) {
       } else out.push({ by, score: null, diff: null });
       g.play(cell);
     }
-    trendMemo = { n, raw: raws[n], out };
+    trendMemo = { n, raw: an.raws[n], out };
     return out;
   }
 
@@ -1196,8 +1131,8 @@ export function createGo(ctx) {
       const mover = g.turn;
       const cell = game.moves[k].cell;
       // 分只看两个 raw（和插件记进对局记录的一样：buildPly 的 score、9 路你那一手的 loss）；战术这里不用
-      const before = raws[k];
-      const after = k + 1 === n ? null : raws[k + 1];
+      const before = an.raws[k];
+      const after = k + 1 === n ? null : an.raws[k + 1];
       if (before && (after || k + 1 === n)) {
         const p = buildPly({ game: { size: game.size, turn: mover }, cell, by: mover === you ? "you" : "her", turn: k + 1, before, after: after ?? null, you, tactic: { captured: 0, errors: [], good: [] } });
         stored.push({ score: p.score, diff: p.by === "you" && !p.rough ? p.loss : null });
@@ -1218,7 +1153,7 @@ export function createGo(ctx) {
         herResigned: !!result?.herResigned,
         margin: result?.margin ?? null,
       },
-      raws: raws.slice(0, n + 1),
+      raws: an.raws.slice(0, n + 1),
       stored,
     };
   }
@@ -1364,20 +1299,8 @@ export function createGo(ctx) {
         handicap: game.handicap,
         komi: game.komi,
         moves: game.moves.map((m) => m.cell),
-        herColor,
-        level,
-        mode,
-        primer,
-        vars,
-        lockUndo,
-        gameRung,
-        guideRung,
-        undosUsed,
-        intercepts,
+        ...play.freezeCommon({ herColor, level, mode, primer, vars, lockUndo, gameRung, guideRung, undosUsed, intercepts, mimicUsed, lowRun }),
         youFirstNext,
-        mimicUsed,
-        lowRun,
-        clockLeft: clock.left,
       };
     },
     /** 照 freeze() 摆回来（不报给插件）：摆好了是封着的，unsealGame 才接着下。 */
@@ -1389,21 +1312,12 @@ export function createGo(ctx) {
       game = new Game({ size: GO_SIZES.includes(s.size) ? s.size : 9, handicap: Number(s.handicap) || 0, ...(typeof s.komi === "number" ? { komi: s.komi } : {}) });
       for (const c of Array.isArray(s.moves) ? s.moves : []) if (!game.play(c)) break;
       herColor = s.herColor === BLACK ? BLACK : WHITE;
-      level = s.level in LEVEL_NAME ? s.level : "normal";
       mode = s.mode === "guide" ? "guide" : "play";
-      primer = !!s.primer;
       branch = false;
-      vars = s.vars && typeof s.vars === "object" ? { mirror: !!s.vars.mirror, blitz: !!s.vars.blitz, series: !!s.vars.series, renju: false } : variantsFor("go", {}, {});
-      lockUndo = !!s.lockUndo;
-      gameRung = typeof s.gameRung === "string" && findRung("go", s.gameRung) ? s.gameRung : level === "adaptive" ? EASY_RUNG : null;
-      guideRung = typeof s.guideRung === "string" && findRung("go", s.guideRung) ? s.guideRung : null;
-      rungMemory = newMemory();
+      // 难度、梯子、花样、悔了几次、钟（web/play/ 的 thawCommon）
+      ({ level, primer, vars, lockUndo, gameRung, guideRung, rungMemory, undosUsed, intercepts, mimicUsed, lowRun } = play.thawCommon(s, { fallback: EASY_RUNG }));
       rungSwitch = null;
-      undosUsed = Number(s.undosUsed) || 0;
-      intercepts = Number(s.intercepts) || 0;
       if (typeof s.youFirstNext === "boolean") youFirstNext = s.youFirstNext;
-      mimicUsed = Number(s.mimicUsed) || 0;
-      lowRun = Number(s.lowRun) || 0;
       started = true;
       resigned = false;
       phase = "play";
@@ -1417,8 +1331,7 @@ export function createGo(ctx) {
       result = null;
       fade = null;
       // 摆回来的几手早就报过插件了：不再报「这一手」的分析
-      for (let j = 1; j <= game.moves.length; j++) emitted.add(j);
-      clock.hold(s.clockLeft);
+      an.seen(game.moves.length);
       paused = true;
     },
     resize: (px) => view.resize(px),
@@ -1477,7 +1390,7 @@ export function createGo(ctx) {
       intercepts,
       help: [...help],
       trend: trend(),
-      analyzed: raws.filter(Boolean).length,
+      analyzed: an.raws.filter(Boolean).length,
     }),
   };
 }
