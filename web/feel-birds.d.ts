@@ -10,7 +10,6 @@ export const BIRDS: Readonly<{
   lag: readonly [number, number];
   pose: readonly [number, number];
   size: number;
-  blur: number;
   gale: number;
   phaseMax: number;
   max: number;

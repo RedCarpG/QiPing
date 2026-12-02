@@ -127,6 +127,8 @@ const lighting = createLighting({
   motion,
   // 算过光以后记号那一层重画（坐标字按新的亮度挑深墨、浅墨）：只重画棋盘，盘面的 key 没变，不会再算光
   onLight: () => alt().refreshColors(),
+  // 闲时预热子的小图：效果层在播时让开
+  busy: () => feel.busy(),
 });
 window.__boardGamesLighting = lighting;
 useLighting(lighting);

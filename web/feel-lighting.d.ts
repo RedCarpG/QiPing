@@ -45,6 +45,7 @@ export type GoboOpts = {
 export function packGobo(full: any, parts: { base?: any; tree?: any } | null, birds?: any, into?: any, o?: { over?: any; rect?: number[] | null }): any;
 /** 盘面上的树影留几成。 */
 export const TREE_ON_BOARD: number;
+export const BRANCH_BLUR: number;
 export type LightingSetting = "live" | "theme" | "off";
 export type GeoPlace = { lat: number; lon: number };
 export const LIGHTINGS: readonly LightingSetting[];
@@ -137,7 +138,7 @@ export type Lighting = {
   resize(): void;
   refresh(): void;
   checkTime(): void;
-  stats(): { renders: number; renderMs: number; composes: number; composeMs: number; sprites: number };
+  stats(): { renders: number; renderMs: number; composes: number; composeMs: number; sprites: number; spriteReads: number };
   bench(n?: number, at?: "day" | "night" | Sky): number | null;
   benchBatch(n?: number, at?: "day" | "night" | Sky): number | null;
   quality(): "fine" | "low";
@@ -149,6 +150,8 @@ export type Lighting = {
   colorAt(x: number, y: number, r?: number): number[] | null;
   memory(): { maps: number; board: number; table: number; gobo: number; sprites: number; spriteCount: number; readback: number; total: number };
   litSprite(spec: { key: string; r: number; at: number[]; albedo(g: any, x: number, y: number, r: number): void; relief(hg: any, mg: any, e: any, top: number, x: number, y: number, r: number): void }): { cv: any; side: number } | null;
+  litSprites(specs: { key: string; r: number; at: number[]; albedo(g: any, x: number, y: number, r: number): void; relief(hg: any, mg: any, e: any, top: number, x: number, y: number, r: number): void }[]): ({ cv: any; side: number } | null)[];
+  warmSprites(specs: () => { key: string; r: number; at: number[]; albedo(g: any, x: number, y: number, r: number): void; relief(hg: any, mg: any, e: any, top: number, x: number, y: number, r: number): void }[]): void;
 };
 export function useLighting(l: Lighting | Pick<Lighting, "on" | "sky" | "dark"> | { board: any } | null): void;
 export function sceneOf(): { sky: Sky | null; dark: boolean } | null;

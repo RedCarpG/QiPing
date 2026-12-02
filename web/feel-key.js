@@ -222,16 +222,17 @@ export function checkMove(A, { from, to, piece, king, check, h0 = 0, cap = null,
           }
         }
       }
+      // 被冲开的、炮架、将都按原来那一格的光（at）：只挪开几像素，光差不了多少；按挪到的地方取，每挪 6 像素光照层就得现算一张小图
       for (const o of others) {
         const Q = A.point(o.s);
         const q = pushed(t, kind, o.d, o.ox, o.oy, mo);
-        A.draw(c.g, Q.x + q.dx * step, Q.y + q.dy * step, o.p, { h: q.h, cell: o.s });
+        A.draw(c.g, Q.x + q.dx * step, Q.y + q.dy * step, o.p, { h: q.h, cell: o.s, at: [Q.x, Q.y] });
       }
       if (scr >= 0) {
         const Q = A.point(scr);
-        A.draw(c.g, Q.x, Q.y, board[scr], { h: sp(t, mo), cell: scr });
+        A.draw(c.g, Q.x, Q.y, board[scr], { h: sp(t, mo), cell: scr, at: [Q.x, Q.y] });
       }
-      A.draw(c.g, K.x + kh.dx * step, K.y + kh.dy * step, kp, { h: kh.h, cell: king });
+      A.draw(c.g, K.x + kh.dx * step, K.y + kh.dy * step, kp, { h: kh.h, cell: king, at: [K.x, K.y] });
       // 将上那一圈朱红：力到了才出来（棋盘那一圈先不画）
       const ra = seg(t, ARR + 60, 200);
       if (ra > 0) {

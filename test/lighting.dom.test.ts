@@ -161,6 +161,8 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     expect(await mode(page)).toEqual({ mode: "gl", lit: true });
     expect(await page.evaluate(() => window.__boardGamesLighting.quality())).toBe(gpu ? "fine" : "low");
     expect((await page.evaluate(() => window.__boardGamesLighting.sway())).timer).toBe(false);
+    // 象棋画完盘面闲下来预热一次子的小图（一批、不排 rAF、不算光）：等它做完再数，之后什么都不再算
+    await page.clock.runFor(1500);
     const a = await snap(page);
     const s0 = await stats(page);
     expect(s0.composes).toBeGreaterThan(0);
@@ -364,7 +366,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await settle(page);
     expect(await mode(page)).toEqual({ mode: "2d", lit: false });
     expect(await page.evaluate(() => getComputedStyle(document.getElementById("lit")).display)).toBe("none");
-    expect(await stats(page)).toEqual({ renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0 });
+    expect(await stats(page)).toEqual({ renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0, spriteReads: 0 });
     // 子画在 #board 上（中间那颗黑子的位置不透明）
     const alpha = await page.evaluate(() => {
       const c = document.getElementById("board");
@@ -386,8 +388,9 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.clock.runFor(100);
     const s1 = await stats(page);
     expect(s1.sprites).toBeGreaterThan(s0.sprites);
-    // 跳到最后、静下来：不再画小图、不排 rAF
+    // 跳到最后、静下来：闲时把盘上的子预热一遍（新到那一格的车），以后不再画小图、不排 rAF
     await skip(page);
+    await page.clock.runFor(1500);
     const s2 = await stats(page);
     const f0 = await page.evaluate(() => window.__rafN);
     await page.clock.runFor(3000);
@@ -403,6 +406,55 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await skip(off);
     expect((await stats(off)).sprites).toBe(0);
     await off.close();
+  });
+
+  it("小图成批算（只读回一次）和一颗一颗算一样", { timeout: 120_000 }, async () => {
+    const page = await open({ prefs: { game: "xiangqi" } });
+    await settle(page);
+    const r = await page.evaluate(() => {
+      const L = window.__boardGamesLighting;
+      // 两颗不一样的子（底色、高度不同），摆在盘上两处
+      const spec = (key: string, col: string, hh: number, at: number[]) => ({
+        key,
+        r: 14,
+        at,
+        albedo: (g: any, x: number, y: number, rr: number) => ((g.fillStyle = col), g.beginPath(), g.arc(x, y, rr, 0, Math.PI * 2), g.fill()),
+        relief: (hg: any, _mg: any, e: any, top: number, x: number, y: number, rr: number) => ((hg.fillStyle = e.hv(top + hh)), hg.beginPath(), hg.arc(x, y, rr * 0.8, 0, Math.PI * 2), hg.fill()),
+      });
+      const px = (s: any) => Array.from(s.cv.getContext("2d").getImageData(0, 0, s.cv.width, s.cv.height).data as number[]);
+      const r0 = L.stats().spriteReads;
+      const [a1, b1] = L.litSprites([spec("t-a1", "#c33", 6, [60, 80]), spec("t-b1", "#eee", 3, [200, 150])]);
+      const r1 = L.stats().spriteReads;
+      const a2 = L.litSprite(spec("t-a2", "#c33", 6, [60, 80]));
+      const b2 = L.litSprite(spec("t-b2", "#eee", 3, [200, 150]));
+      const same = (p: number[], q: number[]) => p.length === q.length && p.every((v, i) => Math.abs(v - q[i]) <= 1);
+      return { reads: r1 - r0, a: same(px(a1), px(a2)), b: same(px(b1), px(b2)), differ: !same(px(a1), px(b1)) };
+    });
+    expect(r).toEqual({ reads: 1, a: true, b: true, differ: true });
+    await page.close();
+  });
+
+  it("将军那一下不当场现算小图：盘上的子闲时预热过，被冲开的、将按原格的光", { timeout: 120_000 }, async () => {
+    const CHE = "d0e1 a6a5 e3e4 e6e5 e4e5 i6i5 e5d5 a5a4 b2b1 i5i4 a0a2 a9a8".split(" ").map(mv);
+    const sq = (t: string) => t.charCodeAt(0) - 97 + Number(t[1]) * 9;
+    const page = await open({ prefs: { game: "xiangqi" } });
+    await page.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), CHE);
+    await settle(page);
+    // 预热：画完盘面 0.5 秒后等空闲，一批算完、只读回一次
+    await page.clock.runFor(1500);
+    const s0 = await stats(page);
+    expect(s0.spriteReads).toBeGreaterThan(0);
+    await page.evaluate(([a, b]: number[]) => (window.__boardGamesXqTry(a, b), window.__boardGamesHush()), [sq("a2"), sq("e2")]);
+    // 当场那一帧：将、被冲开的二三十颗都拿到效果层上了，一张小图都不用现算
+    const lifted = (await page.evaluate(() => window.__boardGamesLifted())) as number[];
+    expect(lifted.length).toBeGreaterThan(10);
+    const s1 = await stats(page);
+    expect(s1.sprites - s0.sprites).toBe(0);
+    // 整下播完：只有走着的车一路现算几张（每挪 6 像素一张），被冲开的、将一颤都不算
+    await page.clock.runFor(1600);
+    const s2 = await stats(page);
+    expect(s2.sprites - s1.sprites).toBeLessThan(lifted.length / 2);
+    await page.close();
   });
 
   it("象棋硝烟：平时浮尘是静的一张（三种棋都有）；将军起烟（尾巴不挡她落子），2.5 秒后 0 帧；光影「关」时都没有", { timeout: 120_000 }, async () => {

@@ -25,7 +25,7 @@ import { rand, rgba } from "./feel-material.js";
 import { DRIFT, GLASS_DOWN, SWAY, driftAt, driftMotes, homesOf, rainSlides, rainStreaks, slideAt, slidesOf, streakAt, swayAt, swayOf, windOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
 import { FLAME, flameAt, flameIn, flameOf, flickerAll } from "./feel-flame.js";
-import { BIRDS, birdsAt, birdsKey, birdsWeather, nextGap, paintBirds, planVisit } from "./feel-birds.js";
+import { birdsAt, birdsKey, birdsWeather, nextGap, paintBirds, planVisit } from "./feel-birds.js";
 import { woodSlab, woodTable } from "./feel-wood.js";
 
 /** 样片里盘的位置和边长（换算用）。 */
@@ -510,6 +510,12 @@ export function trunkRoot(x, y, a, right = REF.W, margin = 40) {
 export const TREE_ON_BOARD = 0.5;
 
 /**
+ * 窗外的树枝在窗影里多糊（blur 的半径，× 样片像素）。落在枝上的鸟（feel-birds.js）离窗一样远，也照这个糊，
+ * 飞着的也一样（离窗远近没变；它动得慢，一帧里挪不了几个像素，不另加拖影）。
+ */
+export const BRANCH_BLUR = 1.6;
+
+/**
  * 窗外一棵树（白天的窗影，白 = 照到）：样片的 goboTree，按「样片坐标 → 光照画布」换算（S = 每样片像素多少画布像素，
  * ox、oy = 样片原点在画布上的位置，画布像素）。filter 的模糊不跟着变换走，所以按 S 乘上去。
  * calm：{ x, y, w, h, keep?, feather? }（画布像素）盘面那一块，树影只留 keep（默认 TREE_ON_BOARD）。
@@ -560,7 +566,7 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
     g.setTransform(S, 0, 0, S, ox, oy);
   }
   g.save();
-  g.filter = `blur(${1.6 * soft * S}px)`;
+  g.filter = `blur(${BRANCH_BLUR * soft * S}px)`;
   g.strokeStyle = `rgba(${leaf},${leaf},${leaf},.9)`;
   g.lineCap = "round";
   // 鸟能落的地方（parts.perches，样片坐标）：中间两层枝上各取三处（主干太粗、梢上全是叶子）
@@ -911,10 +917,11 @@ const VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 // uUnder、uMix：黄昏时先把夜里火光那一遍算进一张离屏贴图（uUnder，单元 7），再算窗光、按 uMix 混。
 // uOrigin、uTex、uView：画的这一块左上角在光照画布上的位置、底色 / 高度 / 材质三张图有多大、画到多大的目标上
 // （整张画布时是 0、uSize、uSize；效果层的一颗子是它那一小块）。
+// uFrag：这一块画在目标的哪个像素上（效果层的子一批画进同一张图、各占一格时是那一格的左下角，别的时候 0）。
 const FS = `precision highp float;
 uniform sampler2D uAlb,uHgt,uMat,uGobo;
 uniform vec2 uSize;uniform float uDpr,uHmax,uK,uCeil;
-uniform vec2 uOrigin,uTex,uView;
+uniform vec2 uOrigin,uTex,uView,uFrag;
 uniform vec3 uLight;uniform float uDirectional;uniform vec3 uDir;
 uniform vec3 uLightCol,uAmb;uniform float uRange,uSoft,uGoboOn,uExpo;
 uniform vec3 uGrade;uniform float uVig;
@@ -937,7 +944,8 @@ float shadowAt(vec2 p,float h0,vec3 L,float soft){
   return sh*sh*(3.-2.*sh);
 }
 void main(){
-  vec2 p=uOrigin+vec2(gl_FragCoord.x,uView.y*uDpr-gl_FragCoord.y)/uDpr;
+  vec2 fc=gl_FragCoord.xy-uFrag;
+  vec2 p=uOrigin+vec2(fc.x,uView.y*uDpr-fc.y)/uDpr;
   vec2 uv=(p-uOrigin)/uTex;
   vec3 alb=lin(texture2D(uAlb,uv).rgb);
   vec3 mat=texture2D(uMat,uv).rgb;
@@ -1065,7 +1073,7 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
     return t;
   });
   const U = {};
-  for (const n of ["uAlb", "uHgt", "uMat", "uGobo", "uSize", "uDpr", "uHmax", "uK", "uCeil", "uOrigin", "uTex", "uView", "uLight", "uDirectional", "uDir", "uLightCol", "uAmb", "uRange", "uSoft", "uGoboOn", "uExpo", "uGrade", "uVig", "uSteps", "uStepMul", "uDirs", "uSpec", "uLight2", "uCol2", "uRange2", "uSoft2", "uOn2", "uUnder", "uMix", "uPass", "uSwayOn", "uLeaf", "uSway", "uPh", "uRoot", "uCache"])
+  for (const n of ["uAlb", "uHgt", "uMat", "uGobo", "uSize", "uDpr", "uHmax", "uK", "uCeil", "uOrigin", "uTex", "uView", "uFrag", "uLight", "uDirectional", "uDir", "uLightCol", "uAmb", "uRange", "uSoft", "uGoboOn", "uExpo", "uGrade", "uVig", "uSteps", "uStepMul", "uDirs", "uSpec", "uLight2", "uCol2", "uRange2", "uSoft2", "uOn2", "uUnder", "uMix", "uPass", "uSwayOn", "uLeaf", "uSway", "uPh", "uRoot", "uCache"])
     U[n] = gl.getUniformLocation(pr, n);
   gl.uniform1i(U.uAlb, 0);
   gl.uniform1i(U.uHgt, 1);
@@ -1246,37 +1254,55 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
       sway = v;
     },
     /**
-     * 效果层的一颗子：画到一张离屏的贴图上（不碰画布上的画面），读回来。w、h 是像素。回 RGBA（行从下往上）。
+     * 效果层的子：一批画到一张离屏的贴图上（不碰画布上的画面），各占一格，只读回一次。jobs：[{ w, h（像素）, draw() }]，
+     * 按先后画（前一格换的贴图后一格还能接着用）。回每一格的 RGBA（行从下往上）。
+     * 一次读回要等显卡把前面排的都画完（几毫秒），一颗一颗读时将军那一下拿起二三十颗子就卡几百毫秒，所以成批读。
      */
-    offscreen(w, h, drawIt) {
+    offscreenMany(jobs) {
       if (!fbo) {
         fbo = gl.createFramebuffer();
         fboTex = gl.createTexture();
       }
+      const cw = Math.max(...jobs.map((j) => j.w));
+      const chh = Math.max(...jobs.map((j) => j.h));
+      const cols = Math.ceil(Math.sqrt(jobs.length));
+      const w = cw * cols;
+      const h = chh * Math.ceil(jobs.length / cols);
       gl.activeTexture(gl.TEXTURE7);
       gl.bindTexture(gl.TEXTURE_2D, fboTex);
-      if (fboW !== w || fboH !== h) {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      // 只往大里换（每批大小不一样，来回重建贴图不值）
+      if (fboW < w || fboH < h) {
+        fboW = Math.max(fboW, w);
+        fboH = Math.max(fboH, h);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, fboW, fboH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        fboW = w;
-        fboH = h;
       }
       bindUnder(blank);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
-      gl.viewport(0, 0, w, h);
-      const out = new Uint8Array(w * h * 4);
+      const all = new Uint8Array(w * h * 4);
+      const at = jobs.map((_, i) => [(i % cols) * cw, Math.floor(i / cols) * chh]);
       try {
-        drawIt();
-        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
+        jobs.forEach((j, i) => {
+          gl.viewport(at[i][0], at[i][1], j.w, j.h);
+          gl.uniform2f(U.uFrag, at[i][0], at[i][1]);
+          j.draw();
+        });
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, all);
       } finally {
+        gl.uniform2f(U.uFrag, 0, 0);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       }
-      return out;
+      return jobs.map((j, i) => {
+        const out = new Uint8Array(j.w * j.h * 4);
+        const [ox, oy] = at[i];
+        for (let r = 0; r < j.h; r++) out.set(all.subarray(((oy + r) * w + ox) * 4, ((oy + r) * w + ox + j.w) * 4), r * j.w * 4);
+        return out;
+      });
     },
     /** 读一个像素（量时间时逼它真的画完；测试比两次结果）。 */
     pixel(x = 0, y = 0) {
@@ -1344,8 +1370,9 @@ export function litFor(canvas) {
  * @param {{ lit: HTMLCanvasElement, board: HTMLCanvasElement, stage: HTMLElement, wrap: HTMLElement,
  *   now?: () => Date, timer?: (f: () => void, ms: number) => any, clearTimer?: (id: any) => void, dpr?: () => number,
  *   allowSoftware?: boolean, gl?: boolean, onMode?: (mode: string) => void, onLight?: () => void, doc?: Document,
- *   setting?: string, motion?: () => string, random?: () => number }} o
+ *   setting?: string, motion?: () => string, random?: () => number, busy?: () => boolean }} o
  *   onLight：算过一次光以后（微任务里）叫，让 board-view 重画记号那一层
+ *   busy：效果层在播没有（闲时预热子的小图 warmSprites 让开）
  *   setting：光影那一项设置（LIGHTINGS，默认 live）；motion：动效（normal / less / off，「关」时不淡变、不闪电）
  */
 export function createLighting(o) {
@@ -1449,7 +1476,7 @@ export function createLighting(o) {
   let propsK = "";
   let propsPaint = null;
   let ceil = 40;
-  const stats = { renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0 };
+  const stats = { renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0, spriteReads: 0 };
   /** 效果层的子打过光的小图（key → { cv, side }）；光、主题、大小变了清掉。 */
   const sprites = new Map();
   /** 算完光的画面读回来的一份（坐标字挑墨用；算过光以后第一次要时才读，静着不读）。 */
@@ -1941,8 +1968,8 @@ export function createLighting(o) {
     g.clearRect(0, 0, birdCv.width, birdCv.height);
     if (list.length) {
       g.setTransform(S, 0, 0, S, ox, oy);
-      // 和树枝一样糊（离窗一样远），再糊一点
-      g.filter = `blur(${BIRDS.blur * soft * S}px)`;
+      // 和树枝一样糊（离窗一样远）
+      g.filter = `blur(${BRANCH_BLUR * soft * S}px)`;
       g.fillStyle = g.strokeStyle = "rgba(0,0,0,.9)";
       paintBirds(g, list);
       g.filter = "none";
@@ -2567,79 +2594,140 @@ export function createLighting(o) {
    * 没在算光（2d、还没合成过）回 null，画的人照老样子画。
    */
   function litSprite(spec) {
-    if (!G || mode !== "gl" || !sceneKey || typeof document === "undefined") return null;
-    const ax = spec.at[0];
-    const ay = spec.at[1];
-    const key = `${spec.key}|${spec.r}|${Math.round(ax / 6)}|${Math.round(ay / 6)}`;
-    const hit = sprites.get(key);
-    if (hit) {
-      // 用到了挪到最后（最近用过的最后丢）
-      sprites.delete(key);
-      sprites.set(key, hit);
-      return hit;
-    }
-    const side = Math.ceil(spec.r * 2.6) + 2;
+    return litSprites([spec])[0];
+  }
+
+  /** 同 litSprite，一批：缓存里没有的一起算、只读回一次（G.offscreenMany）。回的和 specs 一一对应。 */
+  function litSprites(specs) {
+    if (!G || mode !== "gl" || !sceneKey || typeof document === "undefined") return specs.map(() => null);
+    const out = specs.map(() => null);
+    /** 要现算的：key → { at: [specs 的下标], … } */
+    const todo = new Map();
+    specs.forEach((spec, i) => {
+      const key = `${spec.key}|${spec.r}|${Math.round(spec.at[0] / 6)}|${Math.round(spec.at[1] / 6)}`;
+      const hit = sprites.get(key);
+      if (hit) {
+        // 用到了挪到最后（最近用过的最后丢）
+        sprites.delete(key);
+        sprites.set(key, hit);
+        out[i] = hit;
+      } else if (todo.has(key)) todo.get(key).idx.push(i);
+      else todo.set(key, { key, spec, idx: [i] });
+    });
+    if (!todo.size) return out;
     // 2 倍像素就够（子抬起来最多放大到 1.43 倍）
     const sc = quality.sprite;
-    const pw = Math.max(1, Math.round(side * sc));
-    const mk = () => {
+    const mk = (pw) => {
       const c = make(pw, pw);
       const g = c.getContext("2d");
       g.setTransform(sc, 0, 0, sc, 0, 0);
       return [c, g];
     };
-    const [ac, ag] = mk();
-    const [hc, hgc] = mk();
-    const [mc, mgc] = mk();
-    const e = encoder(hmax());
     const top = slabTop();
-    const m = side / 2;
-    spec.albedo(ag, m, m, spec.r);
-    hgc.fillStyle = e.hv(top);
-    hgc.fillRect(0, 0, side, side);
-    mgc.fillStyle = e.mv(theme.slabKind === "paper" ? 0.04 : 0.18);
-    mgc.fillRect(0, 0, side, side);
-    spec.relief(hgc, mgc, e, top, m, m, spec.r);
-    G.upload(4, ac);
-    G.upload(5, hc);
-    G.upload(6, mc);
     const L = cfg();
-    const piece = { x: bx + ax - m, y: by + ay - m, w: side, h: side };
-    const one = (c) => {
-      setGobo(c);
-      return G.offscreen(pw, pw, () => G.draw(c, { W, H, dpr: sc, k: k(), hmax: hmax(), ceil: Math.max(ceil, e.peak + 0.5), piece }));
-    };
-    const px = one(L.a);
-    // 黄昏：火光那一遍也算、按比例混（和整张画布一样）
-    if (L.b && L.mix > 0) {
-      const pb = one(L.b);
-      for (let i = 0; i < px.length; i++) px[i] = Math.round(px[i] + (pb[i] - px[i]) * L.mix);
+    const two = !!L.b && L.mix > 0;
+    const jobs = [];
+    const list = [...todo.values()];
+    for (const t of list) {
+      const { spec } = t;
+      const side = Math.ceil(spec.r * 2.6) + 2;
+      const pw = Math.max(1, Math.round(side * sc));
+      const [ac, ag] = mk(pw);
+      const [hc, hgc] = mk(pw);
+      const [mc, mgc] = mk(pw);
+      const e = encoder(hmax());
+      const m = side / 2;
+      spec.albedo(ag, m, m, spec.r);
+      hgc.fillStyle = e.hv(top);
+      hgc.fillRect(0, 0, side, side);
+      mgc.fillStyle = e.mv(theme.slabKind === "paper" ? 0.04 : 0.18);
+      mgc.fillRect(0, 0, side, side);
+      spec.relief(hgc, mgc, e, top, m, m, spec.r);
+      Object.assign(t, { side, pw, ac });
+      const piece = { x: bx + spec.at[0] - m, y: by + spec.at[1] - m, w: side, h: side };
+      const args = { W, H, dpr: sc, k: k(), hmax: hmax(), ceil: Math.max(ceil, e.peak + 0.5), piece };
+      // 这颗的三张图传一次，窗光那一遍、（黄昏）火光那一遍紧跟着画，都用它
+      jobs.push({
+        w: pw,
+        h: pw,
+        draw() {
+          G.upload(4, ac);
+          G.upload(5, hc);
+          G.upload(6, mc);
+          setGobo(L.a);
+          G.draw(L.a, args);
+        },
+      });
+      if (two)
+        jobs.push({
+          w: pw,
+          h: pw,
+          draw() {
+            setGobo(L.b);
+            G.draw(L.b, args);
+          },
+        });
     }
-    // 读回来的行是从下往上的：翻过来放进一张 2D 画布，再只留子本身。
-    // 先按子的圆裁（clip 再 drawImage），再按底色那张图的不透明处裁（destination-in）：两道都裁，任何一道在哪台机器上不灵，
-    // 也不会把整块方的（底下的平地、子往右下投的影）带出来——不然动的那颗子四周一个方框，右、下两边发暗
-    const raw = make(pw, pw);
-    const rg = raw.getContext("2d");
-    const img = rg.createImageData(pw, pw);
-    const row = pw * 4;
-    for (let y = 0; y < pw; y++) img.data.set(px.subarray((pw - 1 - y) * row, (pw - y) * row), y * row);
-    rg.putImageData(img, 0, 0);
-    const out = make(pw, pw);
-    const og = out.getContext("2d");
-    og.save();
-    og.beginPath();
-    og.arc(pw / 2, pw / 2, (spec.r + 0.75) * sc, 0, Math.PI * 2);
-    og.clip();
-    og.drawImage(raw, 0, 0);
-    og.restore();
-    og.globalCompositeOperation = "destination-in";
-    og.drawImage(ac, 0, 0);
-    stats.sprites++;
-    const res = { cv: out, side };
-    sprites.set(key, res);
+    const pxs = G.offscreenMany(jobs);
+    list.forEach((t, n) => {
+      const { pw, side, ac, spec } = t;
+      const px = pxs[two ? n * 2 : n];
+      // 黄昏：火光那一遍也算、按比例混（和整张画布一样）
+      if (two) {
+        const pb = pxs[n * 2 + 1];
+        for (let i = 0; i < px.length; i++) px[i] = Math.round(px[i] + (pb[i] - px[i]) * L.mix);
+      }
+      // 读回来的行是从下往上的：翻过来放进一张 2D 画布，再只留子本身。
+      // 先按子的圆裁（clip 再 drawImage），再按底色那张图的不透明处裁（destination-in）：两道都裁，任何一道在哪台机器上不灵，
+      // 也不会把整块方的（底下的平地、子往右下投的影）带出来——不然动的那颗子四周一个方框，右、下两边发暗
+      const raw = make(pw, pw);
+      const rg = raw.getContext("2d");
+      const img = rg.createImageData(pw, pw);
+      const row = pw * 4;
+      for (let y = 0; y < pw; y++) img.data.set(px.subarray((pw - 1 - y) * row, (pw - y) * row), y * row);
+      rg.putImageData(img, 0, 0);
+      const cv = make(pw, pw);
+      const og = cv.getContext("2d");
+      og.save();
+      og.beginPath();
+      og.arc(pw / 2, pw / 2, (spec.r + 0.75) * sc, 0, Math.PI * 2);
+      og.clip();
+      og.drawImage(raw, 0, 0);
+      og.restore();
+      og.globalCompositeOperation = "destination-in";
+      og.drawImage(ac, 0, 0);
+      stats.sprites++;
+      const res = { cv, side };
+      sprites.set(t.key, res);
+      for (const i of t.idx) out[i] = res;
+    });
+    stats.spriteReads++;
     // 最多留 SPRITE_MAX 张：超了丢最早的（Map 按放进去的先后排）
     while (sprites.size > SPRITE_MAX) sprites.delete(sprites.keys().next().value);
-    return res;
+    return out;
+  }
+
+  /**
+   * 闲下来先把这些子打过光的小图算好（board-view 画完盘面叫：盘上每颗子在它那一格上的样子），
+   * 将军一下拿起二三十颗子时就不用当场现算。specs() 到时候再取；一次空闲算一批、只读回一次。
+   * 正在播效果（feel 在转）时让开，等下一次空闲。
+   */
+  let warmT = 0;
+  let warmOf = null;
+  function warmSprites(specs) {
+    warmOf = specs;
+    if (warmT || mode !== "gl") return;
+    warmT = later(function go() {
+      warmT = 0;
+      if (!warmOf || mode !== "gl" || !sceneKey) return;
+      if (o.busy?.()) {
+        warmT = later(go);
+        return;
+      }
+      const list = warmOf();
+      warmOf = null;
+      if (list?.length) litSprites(list.slice(-SPRITE_MAX));
+    });
   }
 
   /** 棋盘坐标 (x, y) 附近（边长约 r，字本身那么大）算完光的平均颜色；没在算光回 null。从读回来的那一条边带里取。 */
@@ -2705,6 +2793,8 @@ export function createLighting(o) {
     memory,
     colorAt,
     litSprite,
+    litSprites,
+    warmSprites,
     board,
     /**
      * 桌上的摆件：list 是 web/feel-props.js propsFor 给的（#wrap 里的 CSS 像素），paint 是 { albedo(a, list), relief(hg, mg, e, list) }。

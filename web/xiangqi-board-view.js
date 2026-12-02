@@ -388,7 +388,12 @@ export function createXiangqiBoardView(canvas) {
   function litPiece(cx, cy, p, hidden, ang, base, at) {
     const L = litFor(canvas);
     if (!L) return null;
-    return L.litSprite({
+    return L.litSprite(litSpec(cx, cy, p, hidden, ang, base, at));
+  }
+
+  /** 交给光照层算一颗子的那一份（litPiece 用，闲时预热 restSpecs 也用：两边的 key 得一样）。 */
+  function litSpec(cx, cy, p, hidden, ang, base, at) {
+    return {
       key: `xq|${p}|${hidden ? 1 : 0}|${ang.toFixed(3)}|${fontKey() ? 1 : 0}|${themeKey()}`,
       r: base,
       at: at ?? [cx, cy],
@@ -402,7 +407,21 @@ export function createXiangqiBoardView(canvas) {
         }
       },
       relief: (hg, mg, e, top, x, y, rr) => reliefPiece(hg, mg, e, top, x, y, rr, hidden ? null : faceOf(p), `700 ${Math.max(13, Math.round(rr * 1.12))}px ${FONT}`),
+    };
+  }
+
+  /** 盘上每颗子在它那一格上打过光的样子（闲时预热：将军一下把将和附近二三十颗子拿到效果层上，不用当场现算）。 */
+  function restSpecs() {
+    if (!state || !px) return [];
+    const base = quant(geometry().step * PIECE_R);
+    const out = [];
+    state.cells.forEach((p, i) => {
+      if (!p) return;
+      const [x, y] = pointOf(i);
+      const hidden = !!(p & HIDDEN) && !(state?.reveal && typeOf(p));
+      out.push(litSpec(x, y, p, hidden, grains[i] ?? grainOf(0, p), base, null));
     });
+    return out;
   }
 
   /** 子面（画进小图）：木面 + 木纹 + 清漆的柔光 + 外圈 + 刻进去的里圈和字；暗子是背面。 */
@@ -736,6 +755,8 @@ export function createXiangqiBoardView(canvas) {
       }
       L.commit({ relief: reliefOf(scenePieces), surface: surfaceOf() });
     }
+    // 闲下来把盘上的子打过光的样子先算好（换了光、主题时小图清了，盘面 key 没变也要再算）
+    L.warmSprites(restSpecs);
     paintPass("marks");
   }
 
