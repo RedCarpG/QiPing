@@ -370,22 +370,30 @@ function renderMood() {
   $("mood-say").textContent = m.say;
 }
 
-/** 下完了她的总评：接在左边对话最后（复盘那一页算好的那一段照搬过来；只有算法的那一句时不出，那句留在复盘页）。 */
+/**
+ * 下完了她的总评：接在左边对话最后（复盘那一页算好的那一段照搬过来）。下完就在这里，复盘收起、回到「本局」了也留着，
+ * 直到开下一局（记下是哪一盘的：换了一盘就不出）。往局的复盘不往这里搬（左边对话是正下着的这一局）。
+ */
+let sumKeep = null;
 function renderSumTalk(live) {
   const box = $("sumtalk");
   const src = $("rv-sum");
   const s0 = S.review?.said?.[0];
-  const her = live && !!S.review && !S.viewing && !!(s0?.text || s0?.thinking);
+  const g = H.alt();
+  const over = !!g?.started && !!g.over;
+  if (S.review && !S.viewing && S.review.src === "live" && (s0?.text || s0?.thinking)) sumKeep = { rec: S.recordId, cls: src.className, html: src.innerHTML };
+  if (!over || (sumKeep && sumKeep.rec !== S.recordId)) sumKeep = null;
+  const her = live && !S.viewing && !!sumKeep;
   box.hidden = !her;
-  // 她说的那段搬到对话里了：复盘页不再重复（算法的那一句、往局的总评照旧在复盘页）
-  src.classList.toggle("in-talk", her);
+  // 这一局的复盘页头上不写总评（她说的在左边对话里，算法那一句「这一局 N 手……」也不要）；往局的复盘照旧写
+  src.classList.toggle("in-talk", !!S.review && !S.viewing && S.review.src === "live");
   if (!her) return;
   const say = $("sumtalk-say");
-  const key = src.innerHTML;
+  const key = sumKeep.cls + sumKeep.html;
   if (say.dataset.key === key) return;
   say.dataset.key = key;
-  say.className = src.className;
-  say.replaceChildren(...[...src.childNodes].map((n) => n.cloneNode(true)));
+  say.className = sumKeep.cls;
+  say.innerHTML = sumKeep.html;
 }
 
 function renderGamePage() {

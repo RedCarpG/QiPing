@@ -145,6 +145,34 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     await page.close();
   }, 40_000);
 
+  it("她的总评：一到就在左边对话里，复盘页头上不写；回到「本局」（不复盘了）也留着，开下一局才没", async () => {
+    const page = await open({ motion: "less" });
+    await playing(page);
+    await page.evaluate(() => window.__deliver({ type: "record-id", id: "R1" }));
+    await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
+    for (let k = 0; k < 150 && !(await panel(page)).rv; k++) await page.clock.runFor(100);
+    await page.evaluate(() => window.__deliver({ type: "review-her", id: "R1", turn: 0, done: true, text: "这盘输在第 6 手，白那一串连起来以后就挡不住了。", via: "model" }));
+    await page.clock.runFor(200);
+    const sum = () =>
+      page.evaluate(() => ({
+        talk: !document.getElementById("sumtalk").hidden ? document.getElementById("sumtalk-say").textContent : null,
+        inTalk: document.getElementById("chat-body").contains(document.getElementById("sumtalk")) || document.getElementById("side").contains(document.getElementById("sumtalk")),
+        rvSum: getComputedStyle(document.getElementById("rv-sum")).display,
+      }));
+    let s = await sum();
+    expect(s.talk).toContain("第 6 手");
+    expect(s.rvSum).toBe("none");
+    await page.click('#ledger-head [data-view="game"]');
+    await page.clock.runFor(200);
+    expect((await panel(page)).reviewing).toBe(false);
+    s = await sum();
+    expect(s.talk).toContain("第 6 手");
+    await page.click("#act3");
+    await page.clock.runFor(300);
+    expect((await sum()).talk).toBeNull();
+    await page.close();
+  }, 30_000);
+
   it("动效「少」「关」：大字播完直接是复盘", async () => {
     for (const motion of ["less", "off"] as const) {
       const page = await open({ motion });
