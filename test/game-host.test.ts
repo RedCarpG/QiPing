@@ -4,6 +4,11 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+
+// 快照里的时间戳、按本地时间算的日子都跟着时区走：钉成 UTC，哪台机器录出来都一样（CI 就是 UTC）
+vi.hoisted(() => {
+  process.env.TZ = "UTC";
+});
 import { end, endLineOf, fake, flush, PLIES } from "./index-fake.js";
 import { loadStats } from "../src/stats.js";
 import { GAME } from "./helpers.js";
@@ -691,7 +696,7 @@ const START_ORDER: Record<string, string[]> = {
     "post:left",
   ],
   "go-hc-offer": [
-    "write:20261117-134000-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:20261117-124000-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
     "write:bond.json", "write:stats.json", "post:go-hc-offer", "react:go-hc-even:surprised", "post:her", "post:left",
     "post:her", "post:left", "post:her", "post:left", "post:her", "post:left",
   ],

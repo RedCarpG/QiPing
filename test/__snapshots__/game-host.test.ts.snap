@@ -858,7 +858,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "mode": "play",
         "result": null,
         "size": 9,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -877,7 +877,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "result": null,
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -1048,7 +1048,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "mode": "play",
         "result": null,
         "size": 13,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -1067,7 +1067,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "result": null,
           "reviewed": false,
           "size": 13,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -1245,7 +1245,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           },
         ],
         "size": 9,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -1264,7 +1264,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "result": null,
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -1467,7 +1467,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           },
         ],
         "size": 9,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -1486,7 +1486,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "result": null,
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -1709,7 +1709,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "mode": "guide",
         "result": null,
         "size": 9,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -1728,7 +1728,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "result": null,
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -1899,7 +1899,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "mode": "play",
         "result": null,
         "size": 9,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -1919,7 +1919,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "result": null,
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -2090,7 +2090,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "mode": "play",
         "result": null,
         "size": 9,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "white",
       },
@@ -2110,7 +2110,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "result": null,
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "white",
           "youAsked": 0,
@@ -2233,8 +2233,8 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
 exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > 开局 go-hc-offer 1`] = `
 {
   "files": {
-    "records/2026-11/20261117-134000-0000.json": {
-      "id": "20261117-134000-0000",
+    "records/2026-11/20261117-124000-0000.json": {
+      "id": "20261117-124000-0000",
       "meta": {
         "game": "go",
         "handicap": 2,
@@ -2257,7 +2257,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "game": "go",
           "handicap": 2,
           "herSaid": 0,
-          "id": "20261117-134000-0000",
+          "id": "20261117-124000-0000",
           "level": "normal",
           "mode": "play",
           "result": null,
@@ -2272,7 +2272,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "game": "go",
           "handicap": 2,
           "herSaid": 0,
-          "id": "20261117-132800-0000",
+          "id": "20261117-122800-0000",
           "level": "normal",
           "mode": "play",
           "result": "you",
@@ -2287,7 +2287,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "game": "go",
           "handicap": 2,
           "herSaid": 0,
-          "id": "20261117-131600-0000",
+          "id": "20261117-121600-0000",
           "level": "normal",
           "mode": "play",
           "result": "you",
@@ -2302,7 +2302,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "game": "go",
           "handicap": 2,
           "herSaid": 0,
-          "id": "20261117-130300-0000",
+          "id": "20261117-120300-0000",
           "level": "normal",
           "mode": "play",
           "result": "you",
@@ -2374,7 +2374,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
   },
   "posts": [
     {
-      "id": "20261117-134000-0000",
+      "id": "20261117-124000-0000",
       "type": "record-id",
     },
     {
@@ -2580,7 +2580,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "mode": "guide",
         "result": null,
         "size": 9,
-        "startedAt": 1780300980000,
+        "startedAt": 1780308180000,
         "turns": 0,
         "you": "black",
       },
@@ -2600,7 +2600,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "result": null,
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300980000,
+          "startedAt": 1780308180000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -2773,7 +2773,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
             "rung": "G0",
           },
         ],
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -2790,7 +2790,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -2969,7 +2969,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
     "level.json": {
       "kinds": {
         "gomoku": {
-          "at": 1780300860000,
+          "at": 1780308060000,
           "bias": 0,
           "mu": 1500,
           "n": 0,
@@ -3003,7 +3003,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
             "rung": "G4",
           },
         ],
-        "startedAt": 1780300860000,
+        "startedAt": 1780308060000,
         "turns": 0,
         "you": "black",
       },
@@ -3020,7 +3020,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300860000,
+          "startedAt": 1780308060000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -3252,7 +3252,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "hard",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "white",
       },
@@ -3269,7 +3269,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "white",
           "youAsked": 0,
@@ -3450,7 +3450,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "guide",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -3467,7 +3467,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "guide",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -3654,7 +3654,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "said": null,
       },
       "last": {
-        "at": 1780301640000,
+        "at": 1780308840000,
         "comeback": false,
         "finale": "you-won-stunned",
         "game": "gomoku",
@@ -3669,7 +3669,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "resigned": false,
         "result": "you",
       },
-      "moodTold": 1780301640000,
+      "moodTold": 1780308840000,
       "streak": {
         "n": 1,
         "who": "you",
@@ -3682,7 +3682,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780301700000,
+        "startedAt": 1780308900000,
         "turns": 0,
         "you": "black",
       },
@@ -3699,7 +3699,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780301700000,
+          "startedAt": 1780308900000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -3711,7 +3711,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": "you",
           "reviewed": false,
-          "startedAt": 1780300860000,
+          "startedAt": 1780308060000,
           "turns": 6,
           "you": "black",
           "youAsked": 0,
@@ -3939,7 +3939,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -3956,7 +3956,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -4100,7 +4100,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780301100000,
+        "startedAt": 1780308300000,
         "turns": 2,
         "you": "red",
       },
@@ -4127,7 +4127,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780301280000,
+        "startedAt": 1780308480000,
         "turns": 0,
         "you": "black",
       },
@@ -4144,7 +4144,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780301280000,
+          "startedAt": 1780308480000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -4157,7 +4157,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780301100000,
+          "startedAt": 1780308300000,
           "turns": 2,
           "you": "red",
           "youAsked": 0,
@@ -4171,7 +4171,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "result": null,
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 2,
           "you": "black",
           "youAsked": 0,
@@ -4375,7 +4375,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -4392,7 +4392,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -4581,7 +4581,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
             "rung": "X0",
           },
         ],
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "red",
       },
@@ -4599,7 +4599,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -4815,7 +4815,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
             "rung": "X0",
           },
         ],
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "red",
       },
@@ -4833,7 +4833,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -5069,7 +5069,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "easy",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "black",
       },
@@ -5087,7 +5087,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "black",
           "youAsked": 0,
@@ -5270,7 +5270,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "guide",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "red",
       },
@@ -5288,7 +5288,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "guide",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -5516,7 +5516,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "xqHandicap": "knight",
         "you": "red",
@@ -5535,7 +5535,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "xqHandicap": "knight",
           "you": "red",
@@ -5719,7 +5719,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "red",
       },
@@ -5737,7 +5737,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -5958,7 +5958,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "variants": [],
         "you": "red",
@@ -5979,7 +5979,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -6177,7 +6177,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "red",
       },
@@ -6195,7 +6195,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -6378,7 +6378,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "normal",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "turns": 0,
         "you": "red",
       },
@@ -6396,7 +6396,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -6581,7 +6581,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "easy",
         "mode": "guide",
         "result": null,
-        "startedAt": 1780300980000,
+        "startedAt": 1780308180000,
         "turns": 0,
         "xqHandicap": "knights",
         "you": "red",
@@ -6600,7 +6600,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "guide",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300980000,
+          "startedAt": 1780308180000,
           "turns": 0,
           "xqHandicap": "knights",
           "you": "red",
@@ -6783,7 +6783,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
         "level": "hard",
         "mode": "play",
         "result": null,
-        "startedAt": 1780300920000,
+        "startedAt": 1780308120000,
         "strong": true,
         "turns": 0,
         "you": "red",
@@ -6802,7 +6802,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
           "mode": "play",
           "result": null,
           "reviewed": false,
-          "startedAt": 1780300920000,
+          "startedAt": 1780308120000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -6908,7 +6908,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "her-resign",
         "game": "go",
@@ -6972,7 +6972,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           3,
           4,
         ],
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "game": "go",
         "handicap": 0,
         "herResigned": true,
@@ -6981,7 +6981,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "mode": "guide",
         "result": "you",
         "size": 9,
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 6,
         "you": "black",
       },
@@ -7037,7 +7037,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "result": "you",
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 6,
           "you": "black",
           "youAsked": 0,
@@ -7367,7 +7367,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "she-won",
         "game": "go",
@@ -7400,7 +7400,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       },
       "mimic": {
         "go": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -7436,7 +7436,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           3,
           4,
         ],
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "game": "go",
         "handicap": 0,
         "komi": 7.5,
@@ -7445,7 +7445,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "mode": "play",
         "result": "her",
         "size": 9,
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 6,
         "you": "black",
       },
@@ -7501,7 +7501,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "result": "her",
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 6,
           "you": "black",
           "youAsked": 0,
@@ -7839,7 +7839,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "you-won",
         "game": "go",
@@ -7872,7 +7872,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       },
       "mimic": {
         "go": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -7908,7 +7908,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           3,
           4,
         ],
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "game": "go",
         "handicap": 0,
         "komi": 7.5,
@@ -7917,7 +7917,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "mode": "play",
         "result": "you",
         "size": 13,
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 6,
         "you": "black",
       },
@@ -7973,7 +7973,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "result": "you",
           "reviewed": false,
           "size": 13,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 6,
           "you": "black",
           "youAsked": 0,
@@ -8335,7 +8335,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "primer",
         "game": "go",
@@ -8367,13 +8367,13 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       ],
       "flow": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "teach",
           "game": "go",
           "pts": 1,
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "first",
           "game": "go",
           "key": "primer:go",
@@ -8418,7 +8418,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "games": 0,
       "items": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "game": "go",
           "id": "m1",
           "key": "primer-done-go",
@@ -8470,11 +8470,11 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       },
       "go": {
         "current": null,
-        "doneAt": 1780300800000,
+        "doneAt": 1780308000000,
         "examPassed": false,
         "lessons": {
           "ju": {
-            "at": 1780300800000,
+            "at": 1780308000000,
             "demo": 0,
             "own": 0,
             "state": "done",
@@ -8499,7 +8499,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "game": "go",
         "handicap": 4,
         "komi": 0.5,
@@ -8508,7 +8508,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "resigned": true,
         "result": "her",
         "size": 9,
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 4,
         "you": "black",
       },
@@ -8554,7 +8554,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "result": "her",
           "reviewed": false,
           "size": 9,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 4,
           "you": "black",
           "youAsked": 0,
@@ -8867,7 +8867,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "view": {
         "asked": null,
         "current": null,
-        "doneAt": 1780300800000,
+        "doneAt": 1780308000000,
         "examPassed": false,
         "lessons": {
           "ju": {
@@ -9023,7 +9023,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "you-won",
         "game": "gomoku",
@@ -9058,14 +9058,14 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       ],
       "flow": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "game",
           "game": "gomoku",
           "pts": 3,
           "rec": "20260601-100000-0000",
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "first",
           "game": "gomoku",
           "key": "win:gomoku:easy",
@@ -9073,7 +9073,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "rec": "20260601-100000-0000",
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "first",
           "game": "gomoku",
           "key": "game:gomoku",
@@ -9089,10 +9089,10 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "sent": [],
         "stopped": false,
       },
-      "lastGameAt": 1780300800000,
+      "lastGameAt": 1780308000000,
       "mimic": {
         "gomoku": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -9139,7 +9139,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "level.json": {
       "kinds": {
         "go9": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "bias": 0,
           "mu": 1000,
           "n": 0,
@@ -9155,7 +9155,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "sigma": 350,
         },
         "gomoku": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "bias": 7.834283014686405,
           "mu": 1595.4702902385568,
           "n": 1,
@@ -9164,7 +9164,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           },
           "recent": [
             {
-              "at": 1780300800000,
+              "at": 1780308000000,
               "e": 1275,
               "ex": true,
               "mu0": 1500,
@@ -9186,7 +9186,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "sigma": 261.6695526106907,
         },
         "xiangqi": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "bias": 0,
           "mu": 550,
           "n": 0,
@@ -9212,7 +9212,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "level": "adaptive",
         "mode": "play",
         "probe": true,
@@ -9223,7 +9223,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
             "rung": "G4",
           },
         ],
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 31,
         "you": "black",
       },
@@ -9427,7 +9427,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "mode": "play",
           "result": "you",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 31,
           "you": "black",
           "youAsked": 0,
@@ -9469,7 +9469,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "style.json": {
       "games": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "blunders": 0,
           "goods": 0,
           "level": "adaptive",
@@ -9840,7 +9840,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "she-won",
         "game": "gomoku",
@@ -9904,11 +9904,11 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "level": "normal",
         "mode": "guide",
         "result": "her",
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 8,
         "you": "black",
       },
@@ -9974,7 +9974,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "mode": "guide",
           "result": "her",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 8,
           "you": "black",
           "youAsked": 0,
@@ -10016,7 +10016,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "style.json": {
       "games": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "blunders": 2,
           "goods": 0,
           "level": "normal",
@@ -10445,7 +10445,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": true,
         "finale": "you-won-stunned",
         "game": "gomoku",
@@ -10484,21 +10484,21 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       ],
       "flow": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "game",
           "game": "gomoku",
           "pts": 3,
           "rec": "20260601-100000-0000",
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "comeback",
           "game": "gomoku",
           "pts": 2,
           "rec": "20260601-100000-0000",
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "first",
           "game": "gomoku",
           "key": "win:gomoku:normal",
@@ -10506,7 +10506,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "rec": "20260601-100000-0000",
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "first",
           "game": "gomoku",
           "key": "game:gomoku",
@@ -10522,10 +10522,10 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "sent": [],
         "stopped": false,
       },
-      "lastGameAt": 1780300800000,
+      "lastGameAt": 1780308000000,
       "mimic": {
         "gomoku": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -10572,7 +10572,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "games": 0,
       "items": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "game": "gomoku",
           "id": "m1",
           "key": "first-win-normal",
@@ -10582,7 +10582,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "told": 0,
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "game": "gomoku",
           "id": "m2",
           "key": "comeback",
@@ -10598,7 +10598,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "level.json": {
       "kinds": {
         "go9": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "bias": 0,
           "mu": 1000,
           "n": 0,
@@ -10614,7 +10614,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "sigma": 350,
         },
         "gomoku": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "bias": 25,
           "mu": 1587.4976340780597,
           "n": 1,
@@ -10623,7 +10623,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           },
           "recent": [
             {
-              "at": 1780300800000,
+              "at": 1780308000000,
               "e": 1500,
               "mu0": 1500,
               "rec": "20260601-100000-0000",
@@ -10641,7 +10641,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "sigma": 285.0707150640193,
         },
         "xiangqi": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "bias": 0,
           "mu": 550,
           "n": 0,
@@ -10667,11 +10667,11 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "level": "normal",
         "mode": "play",
         "result": "you",
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 10,
         "you": "black",
       },
@@ -10749,7 +10749,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "mode": "play",
           "result": "you",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 10,
           "you": "black",
           "youAsked": 0,
@@ -10791,7 +10791,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "style.json": {
       "games": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "blunders": 3,
           "goods": 0,
           "level": "normal",
@@ -11198,7 +11198,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "resign",
         "game": "gomoku",
@@ -11235,7 +11235,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       },
       "mimic": {
         "gomoku": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -11267,12 +11267,12 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "level": "hard",
         "mode": "play",
         "resigned": true,
         "result": "her",
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 6,
         "you": "black",
       },
@@ -11327,7 +11327,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "resigned": true,
           "result": "her",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 6,
           "you": "black",
           "youAsked": 0,
@@ -11369,7 +11369,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "style.json": {
       "games": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "blunders": 1,
           "goods": 0,
           "level": "hard",
@@ -11671,7 +11671,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "she-won",
         "game": "gomoku",
@@ -11704,7 +11704,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       },
       "mimic": {
         "gomoku": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -11736,11 +11736,11 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "level": "normal",
         "mode": "play",
         "result": "her",
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 4,
         "you": "black",
       },
@@ -11782,7 +11782,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "mode": "play",
           "result": "her",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 4,
           "you": "black",
           "youAsked": 0,
@@ -11824,7 +11824,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "style.json": {
       "games": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "blunders": 0,
           "goods": 0,
           "level": "normal",
@@ -12134,7 +12134,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "her-resign",
         "game": "xiangqi",
@@ -12167,7 +12167,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       },
       "mimic": {
         "xiangqi": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -12199,14 +12199,14 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "game": "xiangqi",
         "herResigned": true,
         "level": "hard",
         "mode": "play",
         "reason": "resign",
         "result": "you",
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 2,
         "you": "red",
       },
@@ -12237,7 +12237,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "mode": "play",
           "result": "you",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 2,
           "you": "red",
           "youAsked": 0,
@@ -12313,7 +12313,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "v": 1,
       "xiangqi": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "blunders": 0,
           "handicap": "none",
           "level": "hard",
@@ -12624,7 +12624,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "resign",
         "game": "xiangqi",
@@ -12657,7 +12657,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       },
       "mimic": {
         "xiangqi": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -12690,7 +12690,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "id": "20260601-100000-0000",
       "meta": {
         "debug": true,
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "fen": "*p*n*r*pk*p*c*p*p/9/1*n5*a1/*b1*a1*b1*r1*c/9/9/*P1*P1*N1*R1*C/1*B5*B1/9/*A*A*P*NK*P*R*P*C w - - 0 1",
         "game": "xiangqi",
         "jieqi": true,
@@ -12699,7 +12699,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "reason": "resign",
         "resigned": true,
         "result": "her",
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 0,
         "variants": [],
         "you": "red",
@@ -12721,7 +12721,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "resigned": true,
           "result": "her",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -13087,7 +13087,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "you-won",
         "game": "xiangqi",
@@ -13122,14 +13122,14 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       ],
       "flow": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "game",
           "game": "xiangqi",
           "pts": 3,
           "rec": "20260601-100000-0000",
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "first",
           "game": "xiangqi",
           "key": "win:xiangqi:normal",
@@ -13137,7 +13137,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "rec": "20260601-100000-0000",
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "first",
           "game": "xiangqi",
           "key": "game:xiangqi",
@@ -13153,10 +13153,10 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "sent": [],
         "stopped": false,
       },
-      "lastGameAt": 1780300800000,
+      "lastGameAt": 1780308000000,
       "mimic": {
         "xiangqi": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -13196,7 +13196,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "games": 0,
       "items": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "game": "xiangqi",
           "id": "m1",
           "key": "first-win-normal",
@@ -13206,7 +13206,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "told": 0,
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "game": "xiangqi",
           "id": "m2",
           "key": "pin-1",
@@ -13222,7 +13222,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "level.json": {
       "kinds": {
         "go9": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "bias": 0,
           "mu": 1000,
           "n": 0,
@@ -13238,7 +13238,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "sigma": 350,
         },
         "gomoku": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "bias": 0,
           "mu": 1500,
           "n": 0,
@@ -13254,14 +13254,14 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "sigma": 350,
         },
         "xiangqi": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "bias": 25,
           "mu": 791.4507703586339,
           "n": 21,
           "probe": null,
           "recent": [
             {
-              "at": 1780300800000,
+              "at": 1780308000000,
               "e": 704,
               "mu0": 704,
               "rec": "20260601-100000-0000",
@@ -13281,7 +13281,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       },
       "pin": {
         "xiangqi": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "rank": 1,
         },
       },
@@ -13295,7 +13295,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "game": "xiangqi",
         "level": "adaptive",
         "mode": "play",
@@ -13307,7 +13307,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
             "rung": "X5",
           },
         ],
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 0,
         "you": "red",
       },
@@ -13325,7 +13325,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "mode": "play",
           "result": "you",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 0,
           "you": "red",
           "youAsked": 0,
@@ -13396,7 +13396,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "v": 1,
       "xiangqi": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "blunders": 0,
           "handicap": "none",
           "level": "normal",
@@ -13811,7 +13811,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "said": null,
       },
       "last": {
-        "at": 1780300800000,
+        "at": 1780308000000,
         "comeback": false,
         "finale": "you-won",
         "game": "xiangqi",
@@ -13844,7 +13844,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       },
       "mimic": {
         "xiangqi": {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "last": 0,
         },
       },
@@ -13876,13 +13876,13 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "game": "xiangqi",
         "level": "normal",
         "mode": "play",
         "reason": "mate",
         "result": "you",
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 2,
         "you": "red",
       },
@@ -13913,7 +13913,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "mode": "play",
           "result": "you",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 2,
           "you": "red",
           "youAsked": 0,
@@ -13989,7 +13989,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "v": 1,
       "xiangqi": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "blunders": 0,
           "handicap": "none",
           "level": "normal",
@@ -14307,13 +14307,13 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       ],
       "flow": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "teach",
           "game": "xiangqi",
           "pts": 1,
         },
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "ev": "first",
           "game": "xiangqi",
           "key": "primer:xiangqi",
@@ -14358,7 +14358,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "games": 0,
       "items": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "game": "xiangqi",
           "id": "m1",
           "key": "primer-done-xiangqi",
@@ -14416,11 +14416,11 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "v": 1,
       "xiangqi": {
         "current": null,
-        "doneAt": 1780300800000,
+        "doneAt": 1780308000000,
         "examPassed": false,
         "lessons": {
           "ju": {
-            "at": 1780300800000,
+            "at": 1780308000000,
             "demo": 0,
             "own": 0,
             "state": "done",
@@ -14439,7 +14439,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
     "records/2026-06/20260601-100000-0000.json": {
       "id": "20260601-100000-0000",
       "meta": {
-        "endedAt": 1780300800000,
+        "endedAt": 1780308000000,
         "fen": "r1bakab1r/9/1c5c1/p1p1p1p1p/9/9/P1P1P1P1P/1C5C1/9/RNBAKABNR w - - 0 1",
         "game": "xiangqi",
         "giver": "her",
@@ -14448,7 +14448,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "reason": "resign",
         "resigned": true,
         "result": "her",
-        "startedAt": 1780300800000,
+        "startedAt": 1780308000000,
         "turns": 2,
         "xqHandicap": "knights",
         "you": "red",
@@ -14481,7 +14481,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
           "resigned": true,
           "result": "her",
           "reviewed": false,
-          "startedAt": 1780300800000,
+          "startedAt": 1780308000000,
           "turns": 2,
           "xqHandicap": "knights",
           "you": "red",
@@ -14526,7 +14526,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "v": 1,
       "xiangqi": [
         {
-          "at": 1780300800000,
+          "at": 1780308000000,
           "blunders": 0,
           "handicap": "knights",
           "level": "easy",
@@ -14765,7 +14765,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
       "view": {
         "asked": null,
         "current": null,
-        "doneAt": 1780300800000,
+        "doneAt": 1780308000000,
         "examPassed": false,
         "lessons": {
           "ju": {
