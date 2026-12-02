@@ -35,8 +35,9 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
   /** 转折点那几行字、点的样子、纸签上的字（没有是 null）。 */
   const rows = (page: Page) =>
     page.evaluate(() =>
-      [...document.querySelectorAll("#rv-points li")].map((li: any) => ({
-        t: li.querySelector(".t").textContent,
+      // 记谱里带点的那几手（转折点）：字是悬停的那一句（转折点整句）
+      [...document.querySelectorAll("#rv-points .cell.tp")].map((li: any) => ({
+        t: li.querySelector("button.mv").title,
         dot: li.querySelector(".dot").className.replace("dot ", ""),
         slip: li.querySelector("button.contest")?.textContent.trim() ?? null,
       })),
@@ -103,10 +104,12 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     expect(await page.evaluate(() => document.getElementById("rv-line").textContent)).toBe("摆出该下的");
     await answerPending(page);
     await page.clock.runFor(8000); // 她两句之间隔 REVIEW_GAP_MS（5.2 秒）
-    // 转折点不默认叫她讲（下一版）：「问她这一手」里预先填好一句，回车才问
+    // 转折点不默认叫她讲：点小笺上的「问她这一手 ›」，左边对话的输入框里预先填好一句、上面写问的是哪一手，回车才问
     expect(await saidAt(page, 7)).toEqual([]);
-    expect(await page.evaluate(() => (document.getElementById("rv-ask") as unknown as { value: string }).value)).toBe("这一手怎么样？");
-    await page.focus("#rv-ask");
+    await page.click("#rv-askbtn");
+    await page.clock.runFor(300);
+    expect(await page.evaluate(() => ({ v: (document.getElementById("ask") as unknown as { value: string }).value, hint: document.getElementById("askmove").hidden ? null : document.getElementById("askmove-t").textContent }))).toEqual({ v: "这一手怎么样？", hint: "问的是第 7 手 C3" });
+    await page.focus("#ask");
     await page.keyboard.press("Enter");
     expect((await sent(page, "review-ask")).filter((m: Msg) => m.turn === 7 && m.text === "这一手怎么样？").length).toBe(1);
     expect(await saidAt(page, 7)).toEqual([]);
@@ -140,12 +143,12 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
 
   it("还在想时点「争一手」：不再想了，照争一手走；没想过时那枚签是「再想」，点了停到那一手", async () => {
     const page = await reviewLive();
-    await page.click("#rv-points li:nth-child(2) button.contest");
+    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
     expect(await page.evaluate(() => window.__boardGames().review.at)).toBe(7);
     expect((await retry(page))[7].state).toBe("ask");
     // 试过一手才有「争一手」
     await tryAt(page, 7, at15("H7"));
-    await page.click("#rv-points li:nth-child(2) button.contest");
+    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
     expect((await retry(page))[7].state).toBe("gave");
     expect((await rows(page))[1].slip).toBe("她在想");
     await page.close();

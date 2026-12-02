@@ -5,7 +5,8 @@
 import { H, S } from "../page-state.js";
 import { Q2 } from "../variants.js";
 import { brushable, pointLabel, renderFeed, renderRecords, richText, thinkingNode } from "../side.js";
-import { renderReview } from "../review/page.js";
+import { moveName, renderReview } from "../review/page.js";
+import { askingMove } from "../review/index.js";
 import { foldFocusKey, foldLong, measureFolds } from "../fold.js";
 import { sheetShown, sideNow } from "./sheet.js";
 import { openPage, pageNow, showTabPage, sidePageShown } from "./index.js";
@@ -491,8 +492,12 @@ function renderGamePage() {
         quick.append(b);
       }
     }
-    /** @type {HTMLInputElement} */ ($("ask")).disabled = !live;
-    /** @type {HTMLInputElement} */ ($("ask")).placeholder = live ? "和她说…" : "开一局再和她说";
+    // 问着复盘里的那一手：输入框上面一行写问的是哪一手（× 换回和她说）；看以前的局时也能问
+    const am = askingMove();
+    $("askmove").hidden = !am;
+    if (am) $("askmove-t").textContent = `问的是${moveName(S.review, S.review.at)}`;
+    /** @type {HTMLInputElement} */ ($("ask")).disabled = !live && !am;
+    /** @type {HTMLInputElement} */ ($("ask")).placeholder = am ? "问她这一手…" : live ? "和她说…" : "开一局再和她说";
   } else {
     renderRecords($("recs"), S.records.rows, {
       selected: S.viewing?.id,

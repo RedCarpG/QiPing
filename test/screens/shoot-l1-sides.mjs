@@ -1,6 +1,6 @@
 // 棋盘两边那两张纸（L1）：左边「对话」（神色、她说的、和她说、终局总评），右边「本局」（象棋记谱、围棋形势，下完了是复盘）。
 //   node test/screens/shoot-l1-sides.mjs --out <目录> [--theme light,dark] [--only <名字片段>]
-//   截：宽窗口（1600×900）象棋两边收着 / 两边展开 / 终局（复盘停在第 15 步）；中等窗口（1200×820）象棋两边展开、五子棋收着 / 展开；
+//   截：宽窗口（1600×900）象棋两边收着 / 两边展开 / 终局（复盘停在第 15 步）/ 点了「问她这一手 ›」（停在第 16 步）；中等窗口（1200×820）象棋两边展开、五子棋收着 / 展开；
 //   窄窗口（390×760）五子棋拉开「对话」。
 //   光影关着（同页面测试），真时钟（复盘要等分析）。要 Playwright（NODE_PATH）。截图不进 git，放仓库外。
 import { createRequire } from "node:module";
@@ -136,7 +136,7 @@ const GM_SAYS = [
 const GM_PREFS = { ...PREFS, game: "gomoku" };
 /** 截哪几场：尺寸、棋种、截哪几张。 */
 const RUNS = [
-  { sz: "wide", game: "xiangqi", names: ["1closed", "2open", "3end"] },
+  { sz: "wide", game: "xiangqi", names: ["1closed", "2open", "3end", "4ask"] },
   { sz: "mid", game: "xiangqi", names: ["2open"] },
   { sz: "mid", game: "gomoku", names: ["1closed", "2open"] },
   { sz: "narrow", game: "gomoku", names: ["2open"] },
@@ -210,7 +210,7 @@ for (const theme of THEMES)
     }, sz === "narrow");
     await page.waitForTimeout(700);
     await shot("2open");
-    if (!names.includes("3end") || !want("3end")) {
+    if (!["3end", "4ask"].some((n) => names.includes(n) && want(n))) {
       await page.close();
       continue;
     }
@@ -223,15 +223,23 @@ for (const theme of THEMES)
     await deliver([{ type: "record-id", id: REC }]);
     await page.waitForTimeout(1500);
     await page.waitForFunction(
-      () => document.querySelectorAll("#rv-points li").length > 0,
+      () => document.querySelectorAll("#rv-points .cell.tp").length > 0,
       null,
-      { timeout: 60000 },
+      { timeout: 240000 },
     );
     await page.evaluate(() => window.__boardGamesAt(15));
     await page.waitForTimeout(2600);
     await deliver([SUM, AT15]);
     await page.waitForTimeout(800);
     await shot("3end");
+    // 问她这一手：停在她那一步（第 16 步），点小笺上的「问她这一手 ›」，左边对话的输入框问的是这一步
+    if (want("4ask")) {
+      await page.evaluate(() => window.__boardGamesAt(16));
+      await page.waitForTimeout(600);
+      await page.click("#rv-askbtn");
+      await page.waitForTimeout(700);
+      await shot("4ask");
+    }
     await page.close();
   }
 await browser.close();

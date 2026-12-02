@@ -394,6 +394,8 @@
           </div>
           <div id="askbox">
             <div class="quick" id="quick"></div>
+            <!-- 复盘里点了小笺上的「问她这一手 ›」：这里问的是那一手（答在右边那张小笺里），× 换回和她说 -->
+            <p id="askmove" class="askmove" hidden><span id="askmove-t"></span><button id="askmove-x" type="button" aria-label="不问这一手了" title="不问这一手了">×</button></p>
             <form id="askform" class="input" autocomplete="off">
               <input id="ask" maxlength="200" placeholder="和她说…" aria-label="和她说" enterkeyhint="send" />
               <span class="k" aria-hidden="true">回车</span>
@@ -402,20 +404,22 @@
           </div>
         </section>
 
-        <!-- 复盘：总评、局势折线（点哪一手跳到哪一手）、转折点、这一手她讲的、上一个 · 从这里接着下 · 下一个、问她这一手 -->
+        <!-- 复盘：局势折线（点哪一手跳到哪一手）、记谱（转折点标在里面）、正看着的那一手底下一张小笺（她讲的、你问的、从这里接着下、问她这一手） -->
         <section id="p-review" class="page" hidden>
           <div class="sub2" role="group" aria-label="对局里看什么">
             <button data-sub="live">对话</button>
             <button data-sub="review" class="on">复盘</button>
             <button data-sub="old">棋录</button>
           </div>
-          <!-- 一盘下完的题跋笺（web/end-card.js）：怎么完的、几手几分钟、收进棋谱本；大字和印播完才出，在右边「本局」复盘那一页的头上 -->
+          <!-- 局势折线在最上面（下完了在「本局」里淡入）；点哪一手棋盘跳到哪一手 -->
+          <div id="rv-chart" class="chart"></div>
+          <!-- 一盘下完的题跋笺（web/end-card.js）：怎么完的、几手几分钟、收进棋谱本；大字和印播完才出 -->
           <div id="endcard" class="endcard" role="group" aria-label="这一盘" hidden></div>
           <p id="rv-sum" class="sum" aria-live="polite"></p>
-          <div id="rv-chart" class="chart"></div>
-          <ul id="rv-points" class="tps" aria-label="转折点"></ul>
-          <!-- 这一手：她讲的、你问的和这一手能做的事收在一张小笺里；
-               停在转折点上时挂在那一行底下（main.js 的 dockCard），不是转折点时在列表下面 -->
+          <!-- 记谱和转折点是同一张单子：转折点那一手前面一枚点，「只看转折点」只留那几行 -->
+          <div id="rv-bar" class="rv-bar" hidden><span id="rv-npts"></span><button id="rv-only" class="chip" type="button" aria-pressed="false">只看转折点</button></div>
+          <ol id="rv-points" class="tps" aria-label="转折点"></ol>
+          <!-- 这一手：她讲的、你问的和这一手能做的事收在一张小笺里，挂在记谱里正看着的那一行底下（review/page.js 的 dockCard） -->
           <div id="rv-card" class="rv-card">
             <div id="rv-talk" class="feed rv" aria-live="polite" aria-label="这一手"></div>
             <div class="rv-acts" role="group" aria-label="这一手">
@@ -424,22 +428,15 @@
                 ><button id="rv-mate" class="chip" type="button" aria-pressed="false">摆一遍杀法</button
                 ><button id="rv-reveal" class="chip" type="button" aria-pressed="false" hidden>全部翻开</button
                 ><button id="rv-own" class="chip" type="button" aria-pressed="false" hidden>形势图</button></span
-              ><button id="rv-try" class="chip" type="button" hidden>从这里接着下</button>
+              ><button id="rv-try" class="chip" type="button" hidden>从这里接着下</button
+              ><button id="rv-askbtn" class="chip" type="button" hidden>问她这一手 ›</button>
             </div>
           </div>
           <p class="note" id="rv-note"></p>
           <p class="rv-go"><button id="rv-start" class="chip ink" hidden>一步步看这一局</button></p>
-          <!-- 记谱（象棋、围棋）：默认收着一行，点了展开 -->
-          <button id="rv-moves-t" class="rv-moves-t" type="button" aria-expanded="false" aria-controls="rv-moves" hidden>记谱 ›</button>
-          <ol id="rv-moves" class="xq-moves rv-moves" aria-label="记谱：点一步，棋盘跳到那一步" hidden></ol>
           <!-- 看以前的局（从棋录挪来）：收进棋谱本、象棋导出棋谱 -->
           <p id="album-keep" class="note links album-keep" hidden aria-live="polite"></p>
           <div id="xq-export" class="xq-export" hidden aria-live="polite"></div>
-          <form id="rv-askform" class="input" autocomplete="off" hidden>
-            <input id="rv-ask" maxlength="200" placeholder="问她这一手…" aria-label="问她这一手" enterkeyhint="send" />
-            <span class="k" aria-hidden="true">回车</span>
-          </form>
-          <p id="rv-slow" class="slow" hidden></p>
         </section>
 
         <!-- 启蒙（docs/primer.md §9）：这一题、她的话、这一课的小圆点、「这条规则再说一遍」「为什么？」；课表时是那一课学什么 -->
@@ -477,6 +474,14 @@
               <button data-fx="normal" role="radio">正常</button><button data-fx="less" role="radio">少</button><button data-fx="off" role="radio">关</button>
             </div>
             <div class="note fold-note">子拿起来、落下去这些动的样子。少：不抬、不弹、不震；关：直接是最后的样子。没挑过就跟系统的「减少动态效果」。</div>
+          </div>
+          <!-- 这台 Cirra 放得大窗口（cirra.maximize）才有这一行 -->
+          <div id="openmax-row" hidden>
+            <div class="lbl" id="lbl-openmax">打开时放大</div>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-openmax">
+              <button data-openmax="on" role="radio">开</button><button data-openmax="off" role="radio">关</button>
+            </div>
+            <div class="note fold-note">打开棋枰时窗口铺满屏幕，两边的纸都拉开也不压棋盘。你把窗口还原了（拖下来、双击上沿、点右上的按钮），下回就按小窗打开；再放大，下回又放大。</div>
           </div>
           <h3 class="set-h">声响</h3>
           <div>

@@ -24,7 +24,8 @@ const NEW = `
     onMaximize(fn) { window.__maxFns.push(fn); return () => {}; } };
 `;
 let fake = NEW;
-const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "adaptive", adaptOffered: false, adaptSeen: true, game: "gomoku" };
+// 这几条测按钮本身，打开时放大关着；打开时放大的几条另给设置
+const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "adaptive", adaptOffered: false, adaptSeen: true, game: "gomoku", openMax: false };
 
 let server: Server;
 let browser: Browser;
@@ -40,14 +41,14 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     server?.close();
   });
 
-  async function open(which: string, size = { width: 1200, height: 780 }) {
+  async function open(which: string, size = { width: 1200, height: 780 }, prefs: Record<string, unknown> = PREFS) {
     fake = which;
     const page = await browser.newPage({ viewport: size });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await pauseClock(page, new Date("2026-11-28T12:00:01"));
     await page.goto(base);
     await page.waitForFunction(() => !!window.__deliver);
-    await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), PREFS);
+    await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), prefs);
     await page.clock.runFor(300);
     return page;
   }
@@ -106,6 +107,63 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     // 音量按钮在收起左边，不压左上那一簇
     expect(b.vol.right).toBeLessThanOrEqual(b.min.left + 1);
     expect(b.vol.left).toBeGreaterThanOrEqual(b.cluster);
+    await page.close();
+  });
+
+  /** 存设置的那几条 prefs 消息里 openMax 的值。 */
+  const savedOpenMax = (page: Page) => page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").map((m: any) => m.prefs.openMax));
+  const openMaxRadio = (page: Page) =>
+    page.evaluate(() => ({
+      shown: !document.getElementById("openmax-row").hidden,
+      on: [...document.querySelectorAll("[data-openmax]")].find((b: any) => b.getAttribute("aria-checked") === "true")?.dataset.openmax ?? null,
+    }));
+
+  it("打开时放大：没设过就开，读到设置后叫一次 maximize；设置里那一行是「开」", { timeout: 30_000 }, async () => {
+    const { openMax: _, ...prefs } = PREFS;
+    const page = await open(NEW, undefined, prefs);
+    expect(await page.evaluate(() => window.__calls)).toEqual(["maximize"]);
+    expect(await openMaxRadio(page)).toEqual({ shown: true, on: "on" });
+    // 再来一次设置（比如别处改了设置）不再叫
+    await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), prefs);
+    expect(await page.evaluate(() => window.__calls)).toEqual(["maximize"]);
+    await page.close();
+  });
+
+  it("打开时放大关着、或开窗时已经放大着：不叫", { timeout: 30_000 }, async () => {
+    let page = await open(NEW);
+    expect(await page.evaluate(() => window.__calls)).toEqual([]);
+    expect((await openMaxRadio(page)).on).toBe("off");
+    await page.close();
+    const { openMax: _, ...prefs } = PREFS;
+    page = await open(NEW.replace("window.__max = false", "window.__max = true"), undefined, prefs);
+    expect(await page.evaluate(() => window.__calls)).toEqual([]);
+    await page.close();
+  });
+
+  it("放大以后你还原了：记成关（下回小窗打开），设置跟着变；再放大又记成开", { timeout: 30_000 }, async () => {
+    const { openMax: _, ...prefs } = PREFS;
+    const page = await open(NEW, undefined, prefs);
+    await page.evaluate(() => window.__setMax(true));
+    expect(await savedOpenMax(page)).not.toContain(false);
+    await page.evaluate(() => window.__setMax(false));
+    expect((await savedOpenMax(page)).at(-1)).toBe(false);
+    expect((await openMaxRadio(page)).on).toBe("off");
+    await page.evaluate(() => window.__setMax(true));
+    expect((await savedOpenMax(page)).at(-1)).toBe(true);
+    expect((await openMaxRadio(page)).on).toBe("on");
+    await page.close();
+  });
+
+  it("设置里点「关」存下来；老的 Cirra 不出这一行、不叫", { timeout: 30_000 }, async () => {
+    const { openMax: _, ...prefs } = PREFS;
+    let page = await open(NEW, undefined, prefs);
+    await page.evaluate(() => (document.querySelector('[data-openmax="off"]') as any).click());
+    expect((await savedOpenMax(page)).at(-1)).toBe(false);
+    expect((await openMaxRadio(page)).on).toBe("off");
+    await page.close();
+    page = await open(OLD, undefined, prefs);
+    expect((await openMaxRadio(page)).shown).toBe(false);
+    expect(await page.evaluate(() => window.__calls)).toBe(undefined);
     await page.close();
   });
 });

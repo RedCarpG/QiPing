@@ -122,7 +122,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
   }, 60_000);
 
   // 复现到的：复盘里「从这里接着下」→「回到复盘」，棋盘回到复盘，笺却停在对话
-  it("换一手以后「回到复盘」：右边那张也回到复盘；再点「‹ 本局」回到这一局（不是换一手那一盘）", async () => {
+  it("换一手以后「回到复盘」：右边那张也回到复盘；再按 Esc 回到这一局（不是换一手那一盘）", async () => {
     const page = await open({ motion: "less" });
     await playing(page);
     await endUntilReview(page);
@@ -135,14 +135,14 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     await page.click("#act3");
     await page.clock.runFor(300);
     // 以前：rv false（笺头「本局 复盘 ›」，笺里是对话）、棋盘却是复盘的局面
-    expect(await st(page)).toMatchObject({ led: true, rv: true, review: "live", branch: false, head: "‹本局复盘" });
-    await page.click('#ledger-head [data-view="game"]');
+    expect(await st(page)).toMatchObject({ led: true, rv: true, review: "live", branch: false, head: "本局" });
+    await page.keyboard.press("Escape");
     await page.clock.runFor(300);
-    expect(await st(page)).toMatchObject({ led: true, rv: false, review: null, branch: false, olds: false, moves: 8 });
+    expect(await st(page)).toMatchObject({ led: false, rv: false, review: null, branch: false, olds: false, moves: 8 });
     await page.close();
   }, 40_000);
 
-  it("看往局的复盘：拉开左边「对话」是这一局的对话（不是棋录列表、不透出「留最近 200 局」）；「‹ 本局」回到这一局", async () => {
+  it("看往局的复盘：拉开左边「对话」是这一局的对话（不是棋录列表、不透出「留最近 200 局」）；「‹ 回到这一局」回来", async () => {
     const page = await open({ motion: "less" });
     await playing(page);
     await page.keyboard.press("Escape");
@@ -184,7 +184,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
   }, 40_000);
 
   // 复现到的：窄窗口复盘时「下完了 · 回车 再来一局」那一条、纸签那一行（上一手 · 下一手 · 再来一局）压在笺头和讲解上
-  it("宽、中、窄窗口，浅色、深色：「本局」纸头「‹ 本局」「复盘 ›」都没被盖住；窄窗口复盘时纸在纸签那一行下面", async () => {
+  it("宽、中、窄窗口，浅色、深色：复盘时「本局」纸头、记谱头上那一行没被盖住；窄窗口复盘时纸在纸签那一行下面", async () => {
     for (const size of [
       { w: 1200, h: 900 },
       { w: 900, h: 640 },
@@ -195,8 +195,8 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
         const page = await open({ ...size, dark, motion: "less" });
         await playing(page);
         await endUntilReview(page);
-        expect(await hits(page, '#ledger-head [data-view="game"]'), tag).toEqual(["ok", "ok", "ok"]);
-        expect(await hits(page, "#ledger-head .ch-title"), tag).toEqual(["ok", "ok", "ok"]);
+        expect(await hits(page, "#ledger-head"), tag).toEqual(["ok", "ok", "ok"]);
+        expect(await hits(page, "#rv-bar"), tag).toEqual(["ok", "ok", "ok"]);
         if (size.w < 600) {
           const g = await page.evaluate(() => {
             const r = (id: string) => document.getElementById(id).getBoundingClientRect();
@@ -206,9 +206,6 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
           // 以前压在笺头上的「下完了 · 回车 再来一局」那一条整个拿掉了（和纸签「再来一局」重复）
           expect(g.strip, tag).toBe(false);
         }
-        await page.click('#ledger-head [data-view="game"]');
-        await page.clock.runFor(300);
-        expect(await hits(page, '#ledger-head [data-view="review"]'), tag).toEqual(["ok", "ok", "ok"]);
         await page.close();
       }
   }, 120_000);

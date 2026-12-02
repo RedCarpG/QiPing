@@ -37,6 +37,9 @@ export const REVIEW_GAP_MS = 5200;
 //   asks（你在复盘里问的）, pending（等着回的那一句）, busy（在算的）, coolUntil、dwellUntil、timer（什么时候再叫她） }。
 // 以前的局只存了每手的分：补算每个局面（和下棋时同一套分析，切片跑），先算正停着的那一手和转折点。
 
+/** 点了小笺上的「问她这一手 ›」：左边对话的输入框问的是复盘里正看着的那一手（askingMove）。 */
+S.askMove = false;
+
 /** 能复盘的：看着以前的一局，或者这一局下完了（换一手的不算）。 */
 export function reviewable() {
   if (S.branch || S.review) return null;
@@ -254,12 +257,16 @@ export function dropReview() {
   if (rv.pending) H.send({ type: "review-stop" });
   rv.pending = null;
   S.review = null;
+  // 不复盘了：左边输入框里替你填的那一句（问这一手的）拿掉，换回和她说
+  S.askMove = false;
+  const input = /** @type {HTMLInputElement} */ ($("ask"));
+  if (input.dataset.auto === "1") (input.value = ""), (input.dataset.auto = "");
 }
 
 /**
- * 不复盘了、笺还开着：复盘那张纸滑出去时里面已经清空了（renderReview 没有 review 时
- * 把讲解、转折点、手数导航都收掉），看着像一张白纸一闪就没。这里先照下一份（cloneNode，读屏、键盘都不进），压在上面跟着一起滑出去，
- * 滑完拿掉。和滑进来同样长、曲线倒过来（paper.css「笺里的字不出纸」那一节最后）。动效「少」「关」照旧直接换。
+ * 不复盘了、「本局」那张还开着（比如复盘着开下一局）：复盘那一页淡出去时里面已经清空了（renderReview 没有 review 时
+ * 把讲解、记谱都收掉），看着像一张白纸一闪就没。这里先照下一份（cloneNode，读屏、键盘都不进），压在上面跟着一起淡出去，
+ * 淡完拿掉。动效「少」「关」照旧直接换。
  */
 function slideReviewOut() {
   const rp = $("p-review");
@@ -272,8 +279,8 @@ function slideReviewOut() {
   g.inert = true;
   body.append(g);
   g.scrollTop = rp.scrollTop;
-  // 先按「还在复盘」那一刻的位置算一次样式，等 .chat 去掉 rv 时才有过渡
-  void getComputedStyle(g).translate;
+  // 先按「还在复盘」那一刻的样子算一次样式，等 .chat 去掉 rv 时才有过渡
+  void getComputedStyle(g).opacity;
   setTimeout(() => g.remove(), 500);
 }
 
@@ -508,7 +515,7 @@ function kick() {
   // 再想一手：还在想的那一手她先不讲（讲了就是给答案）
   if (pt && retryLive(rv)) return;
   // 转折点不默认叫她讲：
-  // 停在她还没讲过的转折点上，「问她这一手」的输入框里预先填一句 ASK_DEFAULT（fillAsk），回车才问；讲过的（记录里存着的）照旧直接显示
+  // 点了小笺上的「问她这一手 ›」，左边对话的输入框里预先填一句 ASK_DEFAULT（fillAsk），回车才问；讲过的（记录里存着的）照旧直接显示
   // 象棋：摆着杀法回放，她讲一句那个杀（存在第 n + 1 步那一格）
   const mt = rv.moves.length + 1;
   if (rv.game === "xiangqi" && rv.show === "mate" && rv.mate && !rv.said[mt]?.final) return askReview(mt, "mate", []);
@@ -521,17 +528,26 @@ function kick() {
   }
 }
 
-/** 停在转折点上时「问她这一手」里预先填的那一句（回车就问；打字会换掉）。 */
+/** 「问她这一手」里预先填的那一句（回车就问；打字会换掉）。 */
 const ASK_DEFAULT = "这一手怎么样？";
 
 /**
- * 输入框里预先填的那一句：停在她还没讲过、你也还没问过的转折点上填 ASK_DEFAULT，离开了拿掉。
- * 只动自己填的（dataset.auto）：你打的字不碰。再想一手还在想、争一手的那一手不填（填了就是让她给答案、和争一手撞）。
+ * 点了小笺上的「问她这一手 ›」（S.askMove）：左边对话的输入框问的是复盘里正看着的那一手，
+ * 输入框上面一行写问的是哪一手。没在复盘、这一局没有记录、停在开局、再想一手还在想时不算（问了就是让她给答案）。
+ */
+export function askingMove(rv = S.review) {
+  return !!S.askMove && !!rv?.id && rv.at > 0 && !retryLive(rv);
+}
+
+/**
+ * 输入框里预先填的那一句：问着这一手、她还没讲过也还没问过时填 ASK_DEFAULT，不问这一手了拿掉。
+ * 只动自己填的（dataset.auto）：你打的字不碰。争一手的那一手不填（和争一手撞）。
  */
 export function fillAsk(rv) {
-  const input = /** @type {HTMLInputElement} */ ($("rv-ask"));
-  const pt = rv?.id ? pointAt(rv) : null;
-  const want = pt && !rv.said[pt.turn] && !retryLive(rv) && !contestOf(rv, pt.turn) && !rv.asks.some((q) => q.turn === rv.at) ? ASK_DEFAULT : "";
+  if (!askingMove(rv)) S.askMove = false;
+  const input = /** @type {HTMLInputElement} */ ($("ask"));
+  const pt = askingMove(rv) ? pointAt(rv) : null;
+  const want = askingMove(rv) && !(pt && (rv.said[pt.turn]?.text || contestOf(rv, pt.turn))) && !rv.asks.some((q) => q.turn === rv.at) ? ASK_DEFAULT : "";
   if (input.dataset.auto !== "1" && input.value) return;
   if (input.value !== want) input.value = want;
   input.dataset.auto = want ? "1" : "";
@@ -566,7 +582,6 @@ export function setAt(k) {
   if (rv.pending && !rv.pending.ask && rv.pending.turn !== 0 && rv.pending.turn !== k && !rv.pending.started) H.send({ type: "review-stop" });
   rv.dwellUntil = performance.now() + REVIEW_DWELL_MS;
   kickLater(REVIEW_DWELL_MS + 20);
-  $("rv-slow").hidden = true;
   H.render();
 }
 
@@ -592,7 +607,7 @@ export function reviewAsk(text) {
   if (rv.game === "go") H.send({ type: "go-review-ask", id: rv.id, turn: rv.at, text, kind: pt?.kind ?? null, raws: goRawsFor(rv, [rv.at]) });
   else if (rv.game === "xiangqi") H.send({ type: "xq-review-ask", id: rv.id, turn: rv.at, text, kind: pt?.kind ?? null, raws: xqRawsFor(rv, [rv.at]) });
   else H.send({ type: "review-ask", id: rv.id, turn: rv.at, text, kind: pt?.kind ?? null, plies: [rv.plies[rv.at]].filter(Boolean) });
-  $("rv-slow").hidden = true;
+  $("slow").hidden = true;
   H.render();
 }
 
@@ -625,10 +640,11 @@ export function onReviewHer(m) {
       rv.coolUntil = performance.now() + REVIEW_GAP_MS;
       if (ask !== null) {
         rv.asks.splice(rv.asks.indexOf(target), 1);
-        const input = /** @type {HTMLInputElement} */ ($("rv-ask"));
+        const input = /** @type {HTMLInputElement} */ ($("ask"));
         if (!input.value) input.value = ask;
-        $("rv-slow").textContent = String(m.line ?? "慢一点");
-        $("rv-slow").hidden = false;
+        S.askMove = true;
+        $("slow").textContent = String(m.line ?? "慢一点");
+        $("slow").hidden = false;
       }
     } else if (m.reason === "cancelled" || m.reason === "busy") {
       if (ask !== null) target.done = true;

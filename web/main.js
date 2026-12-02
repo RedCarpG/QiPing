@@ -60,7 +60,7 @@ import { S, host } from "./page-state.js";
 import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch.js";
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
 import { ADAPT_TIP, freshDots, movedAt, movedN, playingNow, renderSheet, sheetBack, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
-import { REVIEW_DWELL_MS, dropReview, enterReview, exitReview, goReviewData, goReviewOf, kickLater, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
+import { REVIEW_DWELL_MS, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, kickLater, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
 import { goLineAt, renderGoReview, renderReview, renderXqReview, toggleOwn } from "./review/page.js";
 import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
 import { bondHidden, gomokuBest, modelNote, moodOf, paintBondTab, renderBondPage, renderDesk, renderSide, setNote } from "./menu/pages.js";
@@ -1427,7 +1427,7 @@ function renderLedgerShown(show) {
   led.hidden = !has;
   if (!has && S.ledgerOpen) S.ledgerOpen = false;
 }
-/** 右边「本局」：下着时是记谱（#gopanel），下完了复盘那一页（#p-review）压在上面。 */
+/** 右边「本局」：下着时是记谱（#gopanel）；下完了就地换成复盘（#p-review：局势折线淡入，记谱里标着转折点）。 */
 function renderLedger() {
   const led = $("ledger");
   led.classList.toggle("open", S.ledgerOpen);
@@ -1449,41 +1449,32 @@ function renderLedger() {
   renderLedgerHead(rv);
 }
 /**
- * 「本局」笺头：下着、没得复盘时只写「本局」；下完了、看着以前的局时能在记谱和复盘之间换。复盘是压在记谱上面的另一张纸，
- * 复盘页笺头「‹ 本局 复盘」，记谱页笺头「本局」右边挂「复盘 ›」。
+ * 「本局」笺头：一直是「本局」（下完了复盘就在这张纸里，不另换一页）。看着以前的一局时写「往局」，左边挂「‹ 回到这一局」。
  */
 function renderLedgerHead(rv) {
   const head = $("ledger-head");
-  const can = rv || !!S.review || !!reviewable();
-  const key = `${can}|${rv}`;
+  const old = rv && !!S.viewing;
+  const key = String(old);
   if (head.dataset.key === key) return;
   head.dataset.key = key;
   head.textContent = "";
-  head.classList.toggle("can", can);
-  if (!can) {
+  head.classList.toggle("can", old);
+  if (!old) {
     head.setAttribute("aria-hidden", "true");
     head.textContent = "本局";
     return;
   }
   head.removeAttribute("aria-hidden");
-  const btn = (text, view, cls = "") => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = `ch-go ${cls}`.trim();
-    b.dataset.view = view;
-    b.innerHTML = text;
-    b.addEventListener("click", () => showPanel(view));
-    return b;
-  };
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "ch-go back";
+  b.dataset.view = "game";
+  b.innerHTML = '<b aria-hidden="true">‹</b> 回到这一局';
+  b.addEventListener("click", () => showPanel("game"));
   const t = document.createElement("span");
   t.className = "ch-title";
-  if (rv) {
-    t.textContent = "复盘";
-    head.append(btn('<b aria-hidden="true">‹</b> 本局', "game", "back"), t);
-  } else {
-    t.textContent = "本局";
-    head.append(t, btn('复盘 <b aria-hidden="true">›</b>', "review", "fwd"));
-  }
+  t.textContent = "往局";
+  head.append(b, t);
 }
 /**
  * 右边那张纸换到记谱或复盘。复盘：没在复盘就进（这一局下完了、或看着以前的局）；本局：不复盘了——
@@ -1557,8 +1548,14 @@ function toggleChat(open = !S.chatOpen, { hover = false } = {}) {
   if (S.chatOpen && !noModel()) $("ask").focus({ preventScroll: true });
   else if (!S.chatOpen) $("chat-toggle").focus({ preventScroll: true });
 }
-/** 开 / 收右边那张「本局」（记谱；下完了是复盘）。复盘着收起、再拉开都照旧是复盘那一页。 */
+/** 开 / 收右边那张「本局」（记谱；下完了是复盘）。下完了没在复盘（按过 Esc）时拉开就进复盘；复盘着收起、再拉开都照旧。 */
 function toggleLedger(open = !S.ledgerOpen, { hover = false } = {}) {
+  if (open && !S.review && reviewable()) {
+    enterReview();
+    peek.ledger = hover;
+    render();
+    return;
+  }
   if (open) openPaper("ledger", { hover });
   else {
     S.ledgerOpen = false;
@@ -1857,7 +1854,7 @@ function modeLine() {
 }
 
 // ── 菜单里的页放不下（那时是侧边栏）：能滚的那块底下渐隐，浮一个「往下还有」 ──
-const SCROLLERS = ["#feed", ".recs", "#p-review", ".rv-moves", "#p-settings", "#p-ai", ".bond", "#primer-page"];
+const SCROLLERS = ["#feed", ".recs", "#p-review", "#rv-points", "#p-settings", "#p-ai", ".bond", "#primer-page"];
 /** 「往下还有」的 top：贴着滚动区底边（相对侧边栏），落在底下全透明的那 2rem 里（以前在底下让出的一条里）。 */
 const moreTop = (bottom, h) => bottom - h - 2;
 let moreFor = null;
@@ -2788,6 +2785,7 @@ function renderRuleChips(vs) {
 function renderSettings() {
   for (const b of document.querySelectorAll("[data-textsize]")) setRadio(b, b.dataset.textsize === textSize());
   for (const b of document.querySelectorAll("[data-fx]")) setRadio(b, b.dataset.fx === motion());
+  for (const b of document.querySelectorAll("[data-openmax]")) setRadio(b, b.dataset.openmax === (S.prefs.openMax !== false ? "on" : "off"));
   for (const b of document.querySelectorAll("[data-sound]")) setRadio(b, b.dataset.sound === (S.prefs.sound === true ? "on" : "off"));
   $("volume-row").hidden = S.prefs.sound !== true;
   $("sfx-row").hidden = S.prefs.sound !== true;
@@ -3954,7 +3952,7 @@ document.addEventListener("keydown", (e) => {
     reviewKey(e);
   } else if (e.key === "Escape") {
     if ((S.kind !== "go" || !primerOn()) && playNow().slip()) playNow().slipBack();
-    else if (S.review && document.activeElement?.id !== "rv-ask") exitReview();
+    else if (S.review && !(S.askMove && document.activeElement?.id === "ask")) exitReview();
     else if (!e.defaultPrevented) openMenu();
   }
 });
@@ -3999,9 +3997,22 @@ $("act3").addEventListener("click", () => {
   newGame_();
 });
 $("rv-start").addEventListener("click", enterReview);
-$("rv-moves-t").addEventListener("click", () => {
-  S.rvMovesOpen = !S.rvMovesOpen;
+$("rv-only").addEventListener("click", () => {
+  S.rvOnly = !S.rvOnly;
   renderReview();
+});
+// 问她这一手：拉开左边对话，输入框问的是复盘里正看着的那一手（答在这张小笺里）
+$("rv-askbtn").addEventListener("click", () => {
+  if (!S.review) return;
+  S.askMove = true;
+  toggleChat(true);
+  const input = /** @type {HTMLInputElement} */ ($("ask"));
+  if (input.dataset.auto === "1") input.select();
+});
+$("askmove-x").addEventListener("click", () => {
+  S.askMove = false;
+  render();
+  $("ask").focus({ preventScroll: true });
 });
 $("rv-try").addEventListener("click", tryFromHere);
 // 象棋：摆出该走的（pv）、摆一遍杀法（再点收起）
@@ -4047,21 +4058,12 @@ $("hcoffer").addEventListener("click", () => {
   if (S.kind === "xiangqi" && !S.xqBranch && xq.started && !xq.over && !xq.inProgress()) startGame();
   else render();
 });
-$("rv-askform").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const input = /** @type {HTMLInputElement} */ ($("rv-ask"));
-  const text = input.value.trim().slice(0, 200);
-  if (!text || !S.review) return;
-  input.value = "";
-  input.dataset.auto = "";
-  reviewAsk(text);
-});
-// 预先填的那一句（fillAsk）：一点进去整句选中，直接打字就换掉；打过字就算你的
-$("rv-ask").addEventListener("focus", (e) => {
+// 「问她这一手」预先填的那一句（fillAsk）：一点进去整句选中，直接打字就换掉；打过字就算你的
+$("ask").addEventListener("focus", (e) => {
   const t = /** @type {HTMLInputElement} */ (e.target);
   return t.dataset.auto === "1" && t.select();
 });
-$("rv-ask").addEventListener("input", (e) => (/** @type {HTMLInputElement} */ (e.target).dataset.auto = ""));
+$("ask").addEventListener("input", (e) => (/** @type {HTMLInputElement} */ (e.target).dataset.auto = ""));
 // 围棋的 slipGo、slipBack 不自己重画（五子棋、象棋的自己画）
 $("slip-go").addEventListener("click", () => (playNow().slipGo(), S.kind === "go" && render()));
 $("slip-back").addEventListener("click", () => (playNow().slipBack(), S.kind === "go" && render()));
@@ -4081,6 +4083,8 @@ $("shift").addEventListener("click", () => {
 });
 $("slip-why").addEventListener("click", () => playNow().slipWhy());
 $("nclose").addEventListener("click", () => cirra?.close());
+/** 打开时放大：读到存着的设置以后只做一次；之前主线发来的放大、还原（开窗那一下）不当你的选择。 */
+let openMaxAsked = false;
 // 右上的收起、放大（主线接口 1.41，cirra-deskpet docs/plugin-windows.md §7 W2、W3）：这台 Cirra 有这两样才出按钮；
 // 放大着时换成「还原」。双击上沿放大、还原，按钮也跟着换（onMaximize）
 {
@@ -4091,6 +4095,7 @@ $("nclose").addEventListener("click", () => cirra?.close());
     nmin.addEventListener("click", () => cirra.minimize());
   }
   if (typeof cirra?.maximize === "function") {
+    $("openmax-row").hidden = false;
     const showMax = (on) => {
       /** @type {Element} */ (nmax.querySelector("use")).setAttribute("href", on ? "#wi-restore" : "#wi-max");
       nmax.title = on ? "还原（回到原来的大小；双击上沿也行）" : "放大（铺满屏幕；双击上沿也行）";
@@ -4099,10 +4104,30 @@ $("nclose").addEventListener("click", () => cirra?.close());
     };
     nmax.hidden = false;
     showMax(typeof cirra.maximized === "function" && !!cirra.maximized());
-    cirra.onMaximize?.((on) => showMax(!!on));
+    cirra.onMaximize?.((on) => {
+      showMax(!!on);
+      // 你还原、放大了就记下来：下回照这个样子打开（设置「打开时放大」跟着变）
+      if (!openMaxAsked || (S.prefs.openMax !== false) === !!on) return;
+      S.prefs.openMax = !!on;
+      savePrefs();
+      render();
+    });
     nmax.addEventListener("click", () => cirra.maximize());
   }
 }
+function openMaxOnce() {
+  if (openMaxAsked) return;
+  openMaxAsked = true;
+  // 问得到现在放没放大才叫（maximize 是放大、还原来回换）
+  if (S.prefs.openMax === false || typeof cirra?.maximize !== "function" || typeof cirra.maximized !== "function" || cirra.maximized()) return;
+  cirra.maximize();
+}
+for (const b of document.querySelectorAll("[data-openmax]"))
+  b.addEventListener("click", () => {
+    S.prefs.openMax = b.dataset.openmax === "on";
+    savePrefs();
+    render();
+  });
 
 // 对局里那一行：对话 · 复盘 · 棋录。复盘就是以前的「复盘」页（下着时看这一局的势，下完了一步步复盘）
 for (const b of document.querySelectorAll(".sub2 [data-sub]"))
@@ -4126,6 +4151,15 @@ $("askform").addEventListener("submit", (e) => {
   e.preventDefault();
   const input = /** @type {HTMLInputElement} */ ($("ask"));
   const text = input.value.trim().slice(0, 200);
+  // 问着复盘里的那一手：问的是那一手，她答在右边那张小笺里（一次只开一张纸时把那张拉回来）
+  if (text && askingMove()) {
+    input.value = "";
+    input.dataset.auto = "";
+    S.askMove = false;
+    if (!S.ledgerOpen) openPaper("ledger");
+    reviewAsk(text);
+    return;
+  }
   if (!text || !alt().started) return;
   input.value = "";
   ask(text, PRESET[text]);
@@ -4854,6 +4888,7 @@ if (cirra) {
         idleSwitch();
         layout();
         bootDone();
+        openMaxOnce();
         return;
       case "sky":
         // 光影（src/sky.ts）：Cirra 那边的城市经纬度、天气种类（没设城市、没给天气权限时是 null）

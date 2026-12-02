@@ -104,7 +104,7 @@ for (const theme of THEMES)
       const file = join(OUT, `retry-${theme}-${game}-${name}.png`);
       await page.screenshot({ path: file });
       const text = await page.evaluate(() => ({
-        points: [...document.querySelectorAll("#rv-points li")].map((e) => e.textContent.trim()),
+        points: [...document.querySelectorAll("#rv-points .cell.tp button.mv")].map((e) => e.title),
         talk: [...document.querySelectorAll("#rv-talk > *")].map((e) => e.textContent.trim()).filter(Boolean),
         line: document.getElementById("rv-line").hidden ? null : document.getElementById("rv-line").textContent,
       }));

@@ -107,7 +107,7 @@ for (const theme of THEMES)
       const file = join(OUT, `contest-${theme}-${game}-${name}.png`);
       await page.screenshot({ path: file });
       const text = await page.evaluate(() => ({
-        points: [...document.querySelectorAll("#rv-points li")].map((e) => e.textContent.trim()),
+        points: [...document.querySelectorAll("#rv-points .cell.tp button.mv")].map((e) => e.title),
         talk: [...document.querySelectorAll("#rv-talk > *")].map((e) => e.textContent.trim()).filter(Boolean),
       }));
       console.log(theme, game, name, JSON.stringify(text));
@@ -117,14 +117,14 @@ for (const theme of THEMES)
     page.on("pageerror", (e) => console.error(game, "页面出错：", e.message));
     let turn = await prepare(page, game, theme);
     await shot(page, "1slip");
-    await page.click(`#rv-points li:has(> button[title^="第 ${turn} "]) button.contest`);
+    await page.click(`#rv-points .cell.tp:has(> button.mv[title^="第 ${turn} "]) button.contest`);
     await page.waitForTimeout(500);
     await shot(page, "2think");
     await page.evaluate(([t, s]) => window.__boardGamesContest(t, { overturned: true, plain: s }), [turn, SAID.won]);
     await shot(page, "3won");
     // 没翻案：重新下一盘（一局最多争 2 手，这里只看样子）
     turn = await prepare(page, game, theme);
-    await page.click(`#rv-points li:has(> button[title^="第 ${turn} "]) button.contest`);
+    await page.click(`#rv-points .cell.tp:has(> button.mv[title^="第 ${turn} "]) button.contest`);
     const line = GAMES[game].punish ?? (await page.evaluate(() => window.__boardGames().review.lineNext)) ?? [];
     await page.evaluate(([t, line, s]) => window.__boardGamesContest(t, { overturned: false, line, plain: s }), [turn, line, SAID[game]]);
     await page.waitForTimeout(400);

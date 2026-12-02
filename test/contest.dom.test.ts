@@ -36,8 +36,9 @@ describe.skipIf(!pw)("争一手（页面）", () => {
   /** 转折点那几行字、点的样子、纸签上的字（没有是 null）。 */
   const rows = (page: Page) =>
     page.evaluate(() =>
-      [...document.querySelectorAll("#rv-points li")].map((li: any) => ({
-        t: li.querySelector(".t").textContent,
+      // 记谱里带点的那几手（转折点）：字是悬停的那一句（转折点整句）
+      [...document.querySelectorAll("#rv-points .cell.tp")].map((li: any) => ({
+        t: li.querySelector("button.mv").title,
         // 那一行是短写法（「5 L4 不算错」），整句在 title
         title: li.querySelector("button").title,
         dot: li.querySelector(".dot").className.replace("dot ", ""),
@@ -69,7 +70,7 @@ describe.skipIf(!pw)("争一手（页面）", () => {
     expect((await rows(page)).map((r) => r.slip)).toEqual(["再想", "再想", null]);
     await page.evaluate(() => window.__boardGamesRetrySkip());
     expect((await rows(page)).map((r) => r.slip)).toEqual(["争一手", "争一手", null]);
-    await page.click('#rv-points li:nth-child(2) button.contest');
+    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
     // 深算切片跑（setTimeout 排的），假时钟不走就还在想
     expect((await rows(page))[1].slip).toBe("她在想");
     expect(await page.evaluate(() => window.__boardGames().review.at)).toBe(7);
@@ -86,7 +87,7 @@ describe.skipIf(!pw)("争一手（页面）", () => {
 
   it("没翻案：盘上摆罚你的那条线、报插件；她那一句回来；纸签「收起 / 再摆一遍」", async () => {
     const page = await reviewLive();
-    await page.click('#rv-points li:nth-child(2) button.contest');
+    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
     const line = ["J10", "F10", "K10"].map(at15);
     await page.evaluate((l: number[]) => window.__boardGamesContest(7, { overturned: false, reason: "bad", loss: 70, before: -30, line: l }), line);
     await page.clock.runFor(50);
@@ -98,7 +99,7 @@ describe.skipIf(!pw)("争一手（页面）", () => {
     await page.evaluate((id: string) => window.__deliver({ type: "review-her", id, turn: 7, contest: true, done: true, text: "再算一遍也一样：你放过了我的活三。", via: "model" }), REC);
     await page.clock.runFor(50);
     expect(await talk(page)).toContain("再算一遍也一样：你放过了我的活三。");
-    await page.click('#rv-points li:nth-child(2) button.contest');
+    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
     expect(await page.evaluate(() => window.__boardGames().review.show)).toBe(null);
     expect((await rows(page))[1].slip).toBe("再摆一遍");
     await page.close();
@@ -106,14 +107,13 @@ describe.skipIf(!pw)("争一手（页面）", () => {
 
   it("翻案：改标「不算错」、空心朱圈、纸签成「翻案」；叫不了模型时说插件给的那句", async () => {
     const page = await reviewLive();
-    await page.click('#rv-points li:nth-child(1) button.contest');
+    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[0].querySelector("button.contest") as any).click());
     await page.evaluate(() => window.__boardGamesContest(5, { overturned: true, reason: "fine", loss: 4, before: 2, line: [] }));
     await page.evaluate((id: string) => window.__deliver({ type: "review-her", id, turn: 5, contest: true, done: true, text: null, reason: "day", plain: "……是我看浅了。这手算你的。" }), REC);
     await page.clock.runFor(50);
     const r = (await rows(page))[0];
     expect(r).toMatchObject({ dot: "fair", slip: "翻案" });
     expect(r.title).toBe("第 5 手 L4 · 不算错");
-    expect(r.t).toBe("5L4不算错");
     expect(await talk(page)).toContain("……是我看浅了。这手算你的。");
     expect(await page.evaluate(() => window.__boardGames().review.contest)).toEqual({ n: 1, at: { 5: "overturned" } });
     await page.close();
@@ -121,9 +121,9 @@ describe.skipIf(!pw)("争一手（页面）", () => {
 
   it("一局最多争 2 手：争了两手以后别的大错不再出签（这一局只有两手大错时，争过的那两枚还在）", async () => {
     const page = await reviewLive();
-    await page.click('#rv-points li:nth-child(1) button.contest');
+    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[0].querySelector("button.contest") as any).click());
     await page.evaluate(() => window.__boardGamesContest(5, { overturned: false, reason: "bad", loss: 40, before: 0, line: [] }));
-    await page.click('#rv-points li:nth-child(2) button.contest');
+    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
     expect(await page.evaluate(() => window.__boardGames().review.contest.n)).toBe(2);
     // 用完了：再点哪一枚都不加
     await page.evaluate(() => window.__boardGamesContest(7, { overturned: false, reason: "bad", loss: 70, before: -30, line: [] }));

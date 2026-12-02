@@ -1008,8 +1008,62 @@
 .ledger .chat-body > #gopanel .xq-moves::-webkit-scrollbar {
   display: none;
 }
+/* 下完了「本局」就地换成复盘：记谱那一块收起，复盘那一页淡进来（不再是压上来的第二张纸）；局势折线在最上面慢一点淡入。
+   复盘这一页排成一列：折线、题跋、记谱头那一行不动，记谱自己滚 */
 .ledger.rv .chat-body > #gopanel {
-  opacity: 0.4;
+  display: none;
+}
+:root .chat.ledger.ledger .chat-body > #p-review {
+  inset: 0;
+  padding: 0;
+  translate: none;
+  opacity: 0;
+  overflow: hidden auto;
+  background: none;
+  box-shadow: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:root .chat.ledger.ledger.rv .chat-body > #p-review {
+  opacity: 1;
+}
+.ledger.rv #rv-chart {
+  flex: none;
+  animation: rv-chart-in 1.1s ease both;
+}
+@keyframes rv-chart-in {
+  from {
+    opacity: 0;
+  }
+}
+:root[data-motion="less"] .ledger.rv #rv-chart,
+:root[data-motion="off"] .ledger.rv #rv-chart {
+  animation: none;
+}
+.ledger .chat-body > #p-review > :not(#rv-points) {
+  flex: none;
+}
+/* 复盘里点了「问她这一手 ›」：左边对话输入框上面一行朱字写问的是哪一手，× 换回和她说 */
+.askmove {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.2rem;
+  font: 1rem/1.5 var(--font-song);
+  color: var(--vermilion);
+  letter-spacing: 0.04em;
+}
+.askmove[hidden] {
+  display: none;
+}
+.askmove button {
+  padding: 0 0.3rem;
+  font: inherit;
+  color: var(--muted);
+}
+.askmove button:hover,
+.askmove button:focus-visible {
+  color: var(--vermilion);
 }
 /* 她的总评：在左边对话里（复盘页那一段不再重复） */
 .sumtalk {

@@ -5,7 +5,7 @@ import { H, S } from "../page-state.js";
 import { gomokuBest, liveTrend, renderAlbumKeep, trendWord } from "../menu/pages.js";
 import { fillAsk, pointAt, reviewMoves, reviewable, setAt, tryFrom } from "./index.js";
 import { GAME, gameEntry } from "../games/index.js";
-import { brushable, coordOf, plyLine, pointLabel, renderChart, renderFeed, richText, thinkingNode, tpLine, turningPoints } from "../side.js";
+import { brushable, coordOf, plyLine, pointLabel, renderChart, renderFeed, richText, thinkingNode, turningPoints } from "../side.js";
 import { retryEntries, retryLive, retrySlip } from "./retry.js";
 import { contestEntries, contestKind, contestLabel, contestSlip } from "./contest.js";
 import { BLACK as XQ_BLACK, Game as XqGame, START_FEN as XQ_START } from "../xiangqi-rules.js";
@@ -19,25 +19,124 @@ const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 // ── 复盘页：五子棋、象棋、围棋的复盘和棋录 ──────────────
 
-/** 记谱（象棋、围棋）展开着没有（默认收着一行）。 */
-S.rvMovesOpen = false;
+/** 记谱里只看转折点那几行（「只看转折点」开着）。 */
+S.rvOnly = false;
 /** 「这一手」那张小笺（她讲的、你问的、能做的事）：不在 DOM 里时（列表重画会把它摘下来）也拿得到。 */
 const rvCard = $("rv-card");
 
-/** 复盘页。小笺先放回列表下面（列表要重画），画完再挂到正看着的那个转折点底下。 */
+/** 复盘页。小笺先放回列表下面（列表要重画），画完再挂到记谱里正看着的那一行底下。 */
 export function renderReview() {
   $("rv-points").after(rvCard);
   renderReviewBody();
   dockCard();
 }
 
-/** 正看着的那一手是转折点：小笺挂在那一行底下（那一行展开）；不是：留在列表下面。 */
+/** 小笺挂在记谱里正看着的那一行底下；停在开局（第 0 手）时挂在最上面。换了一手才把那一行滚进来（不和你自己翻记谱抢）。 */
 function dockCard() {
-  const li = S.review ? $("rv-points").querySelector("button.on")?.closest("li") : null;
-  for (const x of $("rv-points").querySelectorAll("li.open")) x.classList.remove("open");
-  if (!li) return;
-  li.classList.add("open");
+  const ol = $("rv-points");
+  for (const x of ol.querySelectorAll(":scope > li.cardrow")) x.remove();
+  if (!S.review || !ol.classList.contains("rec")) return;
+  const li = document.createElement("li");
+  li.className = "cardrow";
   li.append(rvCard);
+  const on = ol.querySelector(":scope > li.row.on");
+  if (on) on.after(li);
+  else ol.prepend(li);
+  // 纸收着、在别处藏着时量不到高：等量得到的那一次再滚
+  const key = `${S.review.id}|${S.review.at}`;
+  if (ol.dataset.seen === key || !ol.clientHeight) return;
+  ol.dataset.seen = key;
+  showRow(ol, on ?? li, li);
+}
+
+/** 记谱滚到看得见正看着的那一行和它底下的小笺：放得下就整个露出来，放不下那一行停在上面三分之一处。 */
+function showRow(box, row, card) {
+  if (box.scrollHeight <= box.clientHeight) return;
+  const y = (e) => e.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+  const top = y(row);
+  const bottom = y(card) + card.offsetHeight;
+  if (top >= box.scrollTop && bottom <= box.scrollTop + box.clientHeight) return;
+  const room = box.clientHeight - (bottom - top);
+  box.scrollTop = Math.max(0, top - Math.max(8, Math.min(box.clientHeight / 3, room - 8)));
+}
+
+/**
+ * 复盘的记谱：两栏一回合一行（先走的一方在左栏），每一手一个按钮（点了跳到那一手，正看着的那一手亮着）。
+ * 转折点那一手前面一枚点（颜色同折线上的点），悬停写那个转折点；「再想」「争一手」那枚纸签跟在那一手后面。
+ * texts[k] 是第 k + 1 手的写法；side(k) 是那一手的栏色（象棋 r / b，五子棋、围棋你 y / 她 h）；lead 为 1 时第一行左栏空着（黑先的象棋）。
+ */
+function renderRecord(rv, { texts, side, lead = 0, points, label, unit }) {
+  const ol = $("rv-points");
+  ol.className = `tps rec${S.rvOnly ? " only" : ""}`;
+  ol.setAttribute("aria-label", "记谱：点一手，棋盘跳到那一手；带点的是转折点");
+  // 每次重画（她讲的字一段段来）都整张重排太费（围棋两三百手），焦点也会丢：手数、停在哪、转折点和签都没变就不重排
+  const slips = new Map(points.map((p) => [p.turn, retrySlip(rv, p) ?? contestSlip(rv, p)]));
+  const sig = (e) => (e ? `${e.className}:${e.textContent}:${e.getAttribute("aria-pressed") ?? ""}:${e.disabled}` : "");
+  const key = JSON.stringify([rv.id, rv.at, texts.length, lead, points.map((p) => [p.turn, p.dot, label(p), sig(slips.get(p.turn))])]);
+  if (ol.dataset.key === key && ol.querySelector(":scope > li.row")) return renderRecordBar(rv, points);
+  ol.dataset.key = key;
+  ol.textContent = "";
+  const at = new Map(points.map((p) => [p.turn, p]));
+  const list = [...Array(lead).fill(null), ...texts];
+  for (let r = 0; r * 2 < list.length; r++) {
+    const li = document.createElement("li");
+    li.className = "row";
+    const no = document.createElement("span");
+    no.className = "n";
+    no.textContent = String(r + 1);
+    li.append(no);
+    for (const j of [r * 2, r * 2 + 1]) {
+      const cell = document.createElement("span");
+      cell.className = "cell";
+      li.append(cell);
+      const text = list[j];
+      if (text === null || text === undefined) continue;
+      const turn = j + 1 - lead;
+      const p = at.get(turn);
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `mv ${side(turn - 1)}${turn === rv.at ? " on" : ""}`;
+      b.setAttribute("aria-current", String(turn === rv.at));
+      if (p) {
+        const full = label(p);
+        const dot = document.createElement("span");
+        dot.className = `dot ${p.dot}`;
+        b.append(dot);
+        cell.classList.add("tp");
+        li.classList.add("tp");
+        b.title = full;
+        b.setAttribute("aria-label", `${text}（${full}）`);
+      } else b.title = `第 ${turn} ${unit}`;
+      b.append(text);
+      b.addEventListener("click", () => setAt(turn));
+      cell.append(b);
+      if (turn === rv.at) li.classList.add("on");
+      const slip = p ? slips.get(turn) : null;
+      if (slip) cell.append(slip);
+    }
+    ol.append(li);
+  }
+  renderRecordBar(rv, points);
+}
+
+/** 记谱头上那一行：转折点几处、「只看转折点」。 */
+function renderRecordBar(rv, points) {
+  // 记谱头上那一行：转折点几处、「只看转折点」（揭棋没有转折点：不出）
+  $("rv-bar").hidden = !!rv.jieqi;
+  $("rv-npts").textContent = !rv.points ? "在找转折点……" : points.length ? `转折点 ${points.length} 处` : "没有转折点";
+  const only = $("rv-only");
+  only.hidden = !points.length;
+  only.classList.toggle("on", S.rvOnly);
+  only.setAttribute("aria-pressed", String(S.rvOnly));
+  only.textContent = S.rvOnly ? "整局记谱" : "只看转折点";
+}
+
+/** 第 k 手怎么叫（「第 15 步 车九平八」「第 12 手 H8」）：「问她这一手」那一行写问的是哪一手。 */
+export function moveName(rv, k) {
+  if (!rv || k < 1) return "";
+  if (rv.game === "xiangqi") return `第 ${k} 步 ${rv.texts[k - 1]}`;
+  const c = rv.moves[k - 1];
+  return `第 ${k} 手 ${rv.game === "go" ? (c < 0 ? "停一手" : goCoord(c, rv.size)) : coordOf(c)}`;
 }
 
 function renderReviewBody() {
@@ -50,15 +149,10 @@ function renderReviewBody() {
   page.classList.toggle("dim", !rv && !can);
   $("rv-start").hidden = !can;
   $("rv-try").hidden = !rv;
-  $("rv-askform").hidden = !rv;
+  // 问她这一手：有记录、叫得了她、停在某一手上（再想一手还在想时不问：问了就是让她给答案）
+  $("rv-askbtn").hidden = !rv || !rv.id || rv.at < 1 || H.noModel() || retryLive(rv);
   fillAsk(rv);
   $("rv-show").hidden = true;
-  // 记谱（象棋、围棋）：默认收着，点「记谱 ›」展开
-  const hasMoves = !!rv && gameEntry(rv.game).review.moves;
-  $("rv-moves-t").hidden = !hasMoves;
-  $("rv-moves-t").textContent = S.rvMovesOpen ? "收起记谱" : `记谱 · ${rv?.moves.length ?? 0} ${gameEntry(rv?.game).unit} ›`;
-  $("rv-moves-t").setAttribute("aria-expanded", String(S.rvMovesOpen));
-  $("rv-moves").hidden = !hasMoves || !S.rvMovesOpen;
   $("rv-try").textContent = `从这里接着${gameEntry(rv?.game).verb}`;
   page.classList.toggle("xq", rv?.game === "xiangqi");
   page.classList.toggle("gor", rv?.game === "go");
@@ -69,8 +163,11 @@ function renderReviewBody() {
     sum.className = "sum";
     const other = S.viewing ? H.gameOf(S.viewing) : S.kind;
     const unit = gameEntry(other).unit;
-    for (const id of ["rv-chart", "rv-points", "rv-talk", "rv-moves"]) $(id).textContent = "";
-    $("rv-slow").hidden = true;
+    for (const id of ["rv-chart", "rv-points", "rv-talk"]) $(id).textContent = "";
+    $("rv-points").dataset.key = "";
+    $("rv-points").className = "tps";
+    $("rv-points").setAttribute("aria-label", "转折点");
+    $("rv-bar").hidden = true;
     // 下着的时候：这一局的「势」——一笔水墨的线（复盘那条）、转折点几条；下完了这一页接着就是一步步复盘
     const lt = !can && !S.branch && !$("p-review").hidden ? liveTrend() : null;
     const scored = lt ? lt.src.filter((m) => m.score !== null && m.score !== undefined) : [];
@@ -133,43 +230,21 @@ function renderReviewBody() {
     sum.classList.add("plain");
     richText(sum, s0?.plain ?? `这一局 ${n} 手，${rv.points ? (rv.points.length ? `有 ${rv.points.length} 个转折点` : "没什么大起大落") : "她在看"}。`);
   }
-  renderChart($("rv-chart"), src, (rv.points ?? []).map((p) => ({ ...p, kind: contestKind(rv, p, p.kind) })), { at: rv.at, onPick: (k) => setAt(k) });
-  const ul = $("rv-points");
-  ul.textContent = "";
-  for (const p of rv.points ?? []) {
+  const gmLabel = (p) => {
     const m = src[p.turn - 1];
     const ply = rv.plies[p.turn];
-    const li = document.createElement("li");
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = p.turn === rv.at ? "on" : "";
-    b.setAttribute("aria-current", String(p.turn === rv.at));
-    const dot = document.createElement("span");
-    dot.className = `dot ${contestKind(rv, p, p.kind)}`;
-    const t = document.createElement("span");
-    t.className = "t";
-    tpLine(t, contestLabel(rv, p, ply ? pointLabel(p.kind, ply) : `第 ${p.turn} 手${m.by === "her" ? "她" : ""} ${coordOf(m.cell)} · ${p.kind === "bad" ? "大错" : p.kind === "good" ? "好棋" : m.score > 0 ? "她快输了" : "她快赢了"}`));
-    const d = document.createElement("span");
-    d.className = "d num";
-    // 不写给引擎看的数（「−91」），话在前面那一行里
-    d.textContent = "";
-    b.append(dot, t, d);
-    // 放不下时省略号、悬停写全
-    b.title = t.dataset.full ?? t.textContent;
-    b.setAttribute("aria-label", b.title);
-    b.addEventListener("click", () => setAt(p.turn));
-    li.append(b);
-    const slip = retrySlip(rv, p) ?? contestSlip(rv, p);
-    if (slip) li.append(slip);
-    ul.append(li);
-  }
-  // 这一手：算法的一行；转折点她讲（讲过的直接显示）；你在这一手问的
+    return contestLabel(rv, p, ply ? pointLabel(p.kind, ply) : `第 ${p.turn} 手${m.by === "her" ? "她" : ""} ${coordOf(m.cell)} · ${p.kind === "bad" ? "大错" : p.kind === "good" ? "好棋" : m.score > 0 ? "她快输了" : "她快赢了"}`);
+  };
+  const gmPoints = (rv.points ?? []).map((p) => ({ ...p, dot: contestKind(rv, p, p.kind) }));
+  renderChart($("rv-chart"), src, gmPoints.map((p) => ({ ...p, kind: p.dot })), { at: rv.at, onPick: (k) => setAt(k) });
+  renderRecord(rv, { texts: rv.moves.map((c) => coordOf(c)), side: (j) => (src[j]?.by === "her" ? "h" : "y"), points: gmPoints, label: gmLabel, unit: "手" });
+  // 这一手：算法的一行；转折点先写是什么转折点，再是她讲的（讲过的直接显示）；你在这一手问的
   const entries = [];
   const ply = rv.plies[rv.at];
   const pt = pointAt(rv);
-  // 转折点那一手的那一行在上面的列表里亮着，这里不重复
   if (rv.at === 0) entries.push({ kind: "mv", text: "开局，还没下子" });
-  else if (ply && !pt) entries.push({ kind: "note", text: plyLine(ply) });
+  else if (pt) entries.push({ kind: "note", text: gmLabel(pt) });
+  else if (ply) entries.push({ kind: "note", text: plyLine(ply) });
   else if (!ply) entries.push({ kind: "note", text: `第 ${rv.at} 手 ${coordOf(rv.moves[rv.at - 1])} · 在算……` });
   // 再想一手还在想：她那一句先不显示（往局里讲过的也先收着）
   if (pt && !retryLive(rv)) {
@@ -216,45 +291,23 @@ export function renderXqReview(rv) {
   const opening = rv.fen === XQ_START ? openingNameOf(rv.moves) : null;
   renderSum(rv, `这一局 ${n} 步${opening ? `，${opening}` : ""}，${rv.points ? (rv.points.length ? `有 ${rv.points.length} 个转折点` : "没什么大起大落") : "她在看"}。`);
   const points = rv.points ?? [];
-  renderChart($("rv-chart"), src, points.map((p) => ({ ...p, kind: contestKind(rv, p, dotClass(p.kind)) })), { at: rv.at, onPick: (k) => setAt(k) });
-  const ul = $("rv-points");
-  ul.textContent = "";
-  for (const p of points) {
+  const xqLabel = (p) => {
     const m = src[p.turn - 1];
     const ply = rv.plies[p.turn];
-    const li = document.createElement("li");
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = p.turn === rv.at ? "on" : "";
-    b.setAttribute("aria-current", String(p.turn === rv.at));
-    const dot = document.createElement("span");
-    dot.className = `dot ${contestKind(rv, p, dotClass(p.kind))}`;
-    const t = document.createElement("span");
-    t.className = "t";
-    tpLine(t, contestLabel(rv, p, xqPointLabel({ turn: p.turn, text: rv.texts[p.turn - 1], by: m.by, kind: p.kind, loss: m.diff, score: m.score, captured: rv.caps[p.turn - 1], capName: capName(rv, p.turn), why: ply?.why, mate: ply?.mate })));
-    const d = document.createElement("span");
-    d.className = "d num";
-    const prev = p.turn > 1 ? (src[p.turn - 2].score ?? 0) : 0;
-    // 不写「−499」这种数：亏多少在前面那一行里按子力说
-    d.textContent = "";
-    void prev;
-    b.append(dot, t, d);
-    // 放不下时省略号、悬停写全
-    b.title = t.dataset.full ?? t.textContent;
-    b.setAttribute("aria-label", b.title);
-    b.addEventListener("click", () => setAt(p.turn));
-    li.append(b);
-    const slip = retrySlip(rv, p) ?? contestSlip(rv, p);
-    if (slip) li.append(slip);
-    ul.append(li);
-  }
-  scrollInto(ul, ul.querySelector("button.on"));
+    return contestLabel(rv, p, xqPointLabel({ turn: p.turn, text: rv.texts[p.turn - 1], by: m.by, kind: p.kind, loss: m.diff, score: m.score, captured: rv.caps[p.turn - 1], capName: capName(rv, p.turn), why: ply?.why, mate: ply?.mate }));
+  };
+  const xqPoints = points.map((p) => ({ ...p, dot: contestKind(rv, p, dotClass(p.kind)) }));
+  renderChart($("rv-chart"), src, xqPoints.map((p) => ({ ...p, kind: p.dot })), { at: rv.at, onPick: (k) => setAt(k) });
+  const blackFirst = new XqGame({ fen: rv.fen }).turn === XQ_BLACK;
+  // 栏色照这一步是红走的还是黑走的（黑先时第一步在右栏）
+  renderRecord(rv, { texts: rv.texts, lead: blackFirst ? 1 : 0, side: (j) => ((j + (blackFirst ? 1 : 0)) % 2 ? "b" : "r"), points: xqPoints, label: xqLabel, unit: "步" });
   const entries = [];
   const ply = rv.plies[rv.at];
   const pt = pointAt(rv);
   const k = rv.at;
   if (k === 0) entries.push({ kind: "mv", text: `开局${opening ? "" : "，还没走"}` });
-  else if (ply && !pt)
+  else if (pt) entries.push({ kind: "note", text: xqLabel(pt) });
+  else if (ply)
     entries.push({ kind: "note", text: xqPlyLine({ turn: k, text: rv.texts[k - 1], by: ply.by, labels: ply.labels, capName: capName(rv, k), loss: ply.loss, grade: ply.grade, mate: ply.mate }) });
   else if (!ply && !pt) entries.push({ kind: "note", text: `第 ${k} 步 ${rv.texts[k - 1]} · 在算……` });
   // 再想一手还在想：她那一句先不显示（往局里讲过的也先收着）
@@ -312,7 +365,6 @@ export function renderXqReview(rv) {
   // 停在最后一步时本来就都翻开了，这一下没东西可翻
   revealBtn.disabled = rv.at === n;
   $("rv-show").hidden = lineBtn.hidden && mateBtn.hidden && revealBtn.hidden;
-  renderXqMoves(rv);
   const done = rv.an.filter(Boolean).length;
   // 复盘里补算用的是哪个引擎（X4）：装了 Pikafish 写一句
   const by = rv.by === "pikafish" ? "复盘用的分析：Pikafish。" : rv.by === "builtin" && (H.engine.installed() || H.engine.state.kind === "error") ? "复盘用的分析：自带引擎。" : "";
@@ -353,38 +405,20 @@ export function renderGoReview(rv) {
   const points = rv.points ?? [];
   // 13、19 路的胜率只当方向：折线压扁（只看往哪边偏）
   const chart = trusted ? src : src.map((m) => ({ ...m, score: m.score === null ? null : Math.sign(m.score) * Math.min(40, Math.abs(m.score) * 0.4) }));
-  renderChart($("rv-chart"), chart, points.map((p) => ({ ...p, kind: goDotClass(p.kind) })), { at: rv.at, onPick: (k) => setAt(k) });
-  const ul = $("rv-points");
-  ul.textContent = "";
-  for (const p of points) {
+  const goLabel = (p) => {
     const f = rv.facts[p.turn - 1];
-    const li = document.createElement("li");
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = p.turn === rv.at ? "on" : "";
-    b.setAttribute("aria-current", String(p.turn === rv.at));
-    const dot = document.createElement("span");
-    dot.className = `dot ${goDotClass(p.kind)}`;
-    const t = document.createElement("span");
-    t.className = "t";
-    tpLine(t, goPointLabel({ turn: p.turn, cell: f.cell, size: rv.size, by: f.by, kind: p.kind, errors: f.errors, good: f.good, captured: f.captured }));
-    b.append(dot, t);
-    // 放不下时省略号、悬停写全
-    b.title = t.dataset.full ?? t.textContent;
-    b.setAttribute("aria-label", b.title);
-    b.addEventListener("click", () => setAt(p.turn));
-    li.append(b);
-    const slip = retrySlip(rv, p) ?? contestSlip(rv, p);
-    if (slip) li.append(slip);
-    ul.append(li);
-  }
-  scrollInto(ul, ul.querySelector("button.on"));
+    return goPointLabel({ turn: p.turn, cell: f.cell, size: rv.size, by: f.by, kind: p.kind, errors: f.errors, good: f.good, captured: f.captured });
+  };
+  const goPoints = points.map((p) => ({ ...p, dot: goDotClass(p.kind) }));
+  renderChart($("rv-chart"), chart, goPoints.map((p) => ({ ...p, kind: p.dot })), { at: rv.at, onPick: (k) => setAt(k) });
+  renderRecord(rv, { texts: rv.moves.map((c) => (c < 0 ? "停" : goCoord(c, rv.size))), side: (j) => (rv.byAt[j] === "her" ? "h" : "y"), points: goPoints, label: goLabel, unit: "手" });
   const entries = [];
   const k = rv.at;
   const ply = rv.plies[k];
   const pt = pointAt(rv);
   if (k === 0) entries.push({ kind: "mv", text: rv.handicap ? `开局：让 ${rv.handicap} 子，白先` : "开局，还没下子" });
-  else if (!pt) {
+  else if (pt) entries.push({ kind: "note", text: goLabel(pt) });
+  else {
     const f = rv.facts[k - 1];
     const line = goPlyLine({ turn: k, cell: f.cell, size: rv.size, by: f.by, grade: ply?.grade ?? null, errors: f.errors, captured: f.captured });
     entries.push({ kind: "note", text: !ply && trusted && f.by === "you" && !f.errors.length ? `${line} · 在算……` : line });
@@ -392,11 +426,8 @@ export function renderGoReview(rv) {
   // 再想一手还在想：她那一句先不显示（往局里讲过的也先收着）
   if (pt && !retryLive(rv)) {
     const sp = rv.said[pt.turn];
-    const f = rv.facts[pt.turn - 1];
     if (sp?.text || sp?.thinking) entries.push({ kind: "her", id: `p${pt.turn}`, text: sp.text ?? "", thinking: !!sp.thinking && !sp.text });
     else if (sp?.plain) entries.push({ kind: "note", text: sp.plain });
-    // 她还没讲（在算这一手、没有记录）：先写这一手是什么转折点
-    else entries.push({ kind: "note", text: goPointLabel({ turn: pt.turn, cell: f.cell, size: rv.size, by: f.by, kind: pt.kind, errors: f.errors, good: f.good, captured: f.captured }) });
   }
   // 摆出该下的：那几手的坐标
   const line = goLineAt(rv);
@@ -434,7 +465,6 @@ export function renderGoReview(rv) {
   ownBtn.textContent = rv.show === "own" ? "收起形势图" : "形势图";
   ownBtn.title = "每一点大概归谁（O）";
   $("rv-show").hidden = false;
-  renderGoMoves(rv);
   const done = rv.an.filter(Boolean).length;
   $("rv-note").textContent = !rv.id
     ? "这一局没有记录，她讲不了，只有算法的标注。"
@@ -443,33 +473,6 @@ export function renderGoReview(rv) {
         ? `她在看这一局…… ${done} / ${n + 1}`
         : ""
       : `${rv.size} 路的胜率只看方向；转折点只标战术上准的（送吃、提子、大龙……）。`;
-}
-
-/** 围棋复盘的手数：一手一个按钮（「12 D4」，点了跳到那一手，正看着的那一手亮着）。 */
-function renderGoMoves(rv) {
-  const ol = $("rv-moves");
-  const key = `go|${rv.id}|${rv.at}|${rv.moves.length}`;
-  if (ol.dataset.key === key) return;
-  ol.dataset.key = key;
-  ol.textContent = "";
-  const li = document.createElement("li");
-  li.className = "go-row";
-  rv.moves.forEach((c, j) => {
-    const turn = j + 1;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = `${rv.byAt[j] === "you" ? "y" : "h"}${turn === rv.at ? " on" : ""}`;
-    b.setAttribute("aria-current", String(turn === rv.at));
-    b.title = `第 ${turn} 手${rv.byAt[j] === "her" ? "（她）" : ""}`;
-    const no = document.createElement("span");
-    no.className = "n";
-    no.textContent = String(turn);
-    b.append(no, document.createTextNode(c < 0 ? "停" : goCoord(c, rv.size)));
-    b.addEventListener("click", () => setAt(turn));
-    li.append(b);
-  });
-  ol.append(li);
-  scrollInto(ol, ol.querySelector(".on"));
 }
 
 /** 第 k 步吃的子叫什么（没吃回 undefined）。 */
@@ -483,46 +486,3 @@ const XQ_NAME = [
   ["", "帅", "仕", "相", "马", "车", "炮", "兵"],
   ["", "将", "士", "象", "马", "车", "炮", "卒"],
 ];
-
-/** 复盘的记谱：两栏一回合一行，每一步一个按钮（点了跳到那一步，正看着的那一步亮着）。 */
-function renderXqMoves(rv) {
-  const ol = $("rv-moves");
-  const blackFirst = new XqGame({ fen: rv.fen }).turn === XQ_BLACK;
-  const list = blackFirst ? [null, ...rv.texts] : rv.texts;
-  const key = `${rv.id}|${rv.at}|${list.length}`;
-  if (ol.dataset.key === key) return;
-  ol.dataset.key = key;
-  ol.textContent = "";
-  for (let r = 0; r * 2 < list.length; r++) {
-    const li = document.createElement("li");
-    const no = document.createElement("span");
-    no.className = "n";
-    no.textContent = String(r + 1);
-    li.append(no);
-    for (const j of [r * 2, r * 2 + 1]) {
-      const text = list[j];
-      const turn = j + 1 - (blackFirst ? 1 : 0);
-      if (!text) {
-        li.append(document.createElement("span"));
-        continue;
-      }
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `${j % 2 === 0 ? "r" : "b"}${turn === rv.at ? " on" : ""}`;
-      b.textContent = text;
-      b.setAttribute("aria-current", String(turn === rv.at));
-      b.title = `第 ${turn} 步`;
-      b.addEventListener("click", () => setAt(turn));
-      li.append(b);
-    }
-    ol.append(li);
-  }
-  scrollInto(ol, ol.querySelector(".on"));
-}
-
-/** 列表自己滚到亮着的那一条（只滚列表，不滚整页）。 */
-function scrollInto(box, on) {
-  if (!on) return;
-  const top = on.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-  if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - on.offsetHeight) box.scrollTop = Math.max(0, top - (box.clientHeight - on.offsetHeight) / 2);
-}

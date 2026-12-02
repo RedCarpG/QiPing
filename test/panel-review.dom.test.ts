@@ -110,21 +110,28 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
 
   // 复盘时棋盘不动（以前 --panel-w 让出整张笺，棋盘往左挪），
   // 笺只占棋盘右边空出来的桌面（最窄 250）
-  it("下完了：大字和印播完，左边「对话」拉开，停一下右边「本局」拉开到复盘；棋盘不动；「‹ 本局」回去、「复盘 ›」再来", async () => {
+  it("下完了：大字和印播完，左边「对话」拉开，停一下右边「本局」就地换成复盘（纸头还是「本局」）；棋盘不动；Esc 收起、再拉开照旧是复盘", async () => {
     const page = await open();
     await playing(page);
     await endUntilOpen(page);
     let p = await panel(page);
-    // 先是左边对话，右边纸头已经能去复盘
+    // 先是左边对话，右边纸签在
     expect(p).toMatchObject({ talk: true, hidden: false, open: false, rv: false, reviewing: false });
-    expect(p.go).toEqual(["review"]);
+    expect(p.go).toEqual([]);
     const before = p.board;
     await page.clock.runFor(700);
     // 笺换宽是 CSS 过渡（跟真时间走）：等它走完再量
     await page.waitForFunction(() => document.getElementById("ledger").getAnimations().length === 0);
     p = await panel(page);
-    expect(p).toMatchObject({ talk: true, open: true, rv: true, reviewing: true, head: "‹本局复盘" });
-    expect(p.go).toEqual(["game"]);
+    expect(p).toMatchObject({ talk: true, open: true, rv: true, reviewing: true, head: "本局" });
+    expect(p.go).toEqual([]);
+    // 复盘不是压上来的第二张纸：下着时的记谱收起，复盘那一页就在这张纸里；局势折线在最上面
+    const look = await page.evaluate(() => {
+      const rp = document.getElementById("p-review");
+      const kids = [...rp.children].filter((e: any) => getComputedStyle(e).display !== "none").map((e: any) => e.id || e.className);
+      return { gp: getComputedStyle(document.getElementById("gopanel")).display, translate: getComputedStyle(rp).translate, first: kids[0] };
+    });
+    expect(look).toEqual({ gp: "none", translate: "none", first: "rv-chart" });
     // 以前：panelW > 200、棋盘往左挪
     expect(p.panelW).toBe(0);
     expect(p.board).toEqual(before);
@@ -132,20 +139,20 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     // 和左边对话那张一样宽，贴着窗口右沿；棋盘照旧不动，纸压住棋盘右沿一点。详细的在 test/panel-paper.dom.test.ts
     expect(p.chat.w).toBe(p.talkW);
     expect(p.chat.x + p.chat.w).toBe(1200);
-    // 回本局：不复盘了；纸头右边挂「复盘 ›」
-    await page.click('#ledger-head [data-view="game"]');
+    // Esc：不复盘了、纸收起；再拉开「本局」照旧是复盘
+    await page.keyboard.press("Escape");
     await page.clock.runFor(100);
     p = await panel(page);
-    expect(p).toMatchObject({ open: true, rv: false, reviewing: false, head: "本局复盘›" });
+    expect(p).toMatchObject({ open: false, rv: false, reviewing: false, head: "本局" });
     expect(p.panelW).toBe(0);
     expect(p.board).toEqual(before);
-    await page.click('#ledger-head [data-view="review"]');
+    await page.click("#ledger-toggle");
     await page.clock.runFor(100);
-    expect(await panel(page)).toMatchObject({ rv: true, reviewing: true });
+    expect(await panel(page)).toMatchObject({ open: true, rv: true, reviewing: true });
     await page.close();
   }, 40_000);
 
-  it("她的总评：一到就在左边对话里，复盘页头上不写；回到「本局」（不复盘了）也留着，开下一局才没", async () => {
+  it("她的总评：一到就在左边对话里，复盘页头上不写；不复盘了（Esc）也留着，开下一局才没", async () => {
     const page = await open({ motion: "less" });
     await playing(page);
     await page.evaluate(() => window.__deliver({ type: "record-id", id: "R1" }));
@@ -162,7 +169,7 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     let s = await sum();
     expect(s.talk).toContain("第 6 手");
     expect(s.rvSum).toBe("none");
-    await page.click('#ledger-head [data-view="game"]');
+    await page.keyboard.press("Escape");
     await page.clock.runFor(200);
     expect((await panel(page)).reviewing).toBe(false);
     s = await sum();
@@ -223,7 +230,7 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     await page.close();
   }, 30_000);
 
-  it("棋录：列表铺满这一页、没有「对话 · 复盘 · 棋录」那三个字；点开一局直接进右边那张的复盘页，「‹ 本局」回到这一局", async () => {
+  it("棋录：列表铺满这一页、没有「对话 · 复盘 · 棋录」那三个字；点开一局直接进右边那张的复盘页（纸头「往局」），「‹ 回到这一局」回来", async () => {
     const page = await open({ motion: "less" });
     await playing(page);
     await page.keyboard.press("Escape");
@@ -245,7 +252,7 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     await page.evaluate((r: Msg) => window.__deliver({ type: "record", record: r }), OLD);
     await page.clock.runFor(300);
     let p = await panel(page);
-    expect(p).toMatchObject({ open: true, rv: true, reviewing: true, head: "‹本局复盘" });
+    expect(p).toMatchObject({ open: true, rv: true, reviewing: true, head: "‹回到这一局往局" });
     expect(await page.evaluate(() => window.__boardGames().review?.src)).toBe("old");
     // 收进棋谱本那一行在复盘页里
     expect(await page.evaluate(() => document.getElementById("album-keep").closest("#p-review") !== null)).toBe(true);

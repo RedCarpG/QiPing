@@ -91,7 +91,7 @@ async function prepareOnce(page, game, theme) {
   if (!pts.includes(`${g.turn}bad`)) throw new Error(`${game}：第 ${g.turn} 手不是大错的转折点（${pts}）`);
   await page.evaluate((k) => window.__boardGamesAt(k), g.turn);
   await page.waitForTimeout(800);
-  await page.click(`#rv-points li:has(> button[title^="第 ${g.turn} "]) button.contest`);
+  await page.click(`#rv-points .cell.tp:has(> button.mv[title^="第 ${g.turn} "]) button.contest`);
   const line = g.punish ?? (await page.evaluate(() => window.__boardGames().review.lineNext)) ?? [];
   // best：「该走的」的局势（你那一方看；五子棋局势分的点、象棋分），亲手下到头和它比
   await page.evaluate(([t, line, s, best]) => window.__boardGamesContest(t, { overturned: false, line, plain: s, best }), [g.turn, line, HELD[game], g.best]);

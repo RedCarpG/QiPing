@@ -592,7 +592,7 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 5rem), transparent calc(100% - 2rem));
   mask-image: linear-gradient(to bottom, #000 calc(100% - 5rem), transparent calc(100% - 2rem));
 }
-.side :is(#feed, .recs, #p-review, .rv-moves, #p-settings, #p-ai, .bond, #primer-page) {
+.side :is(#feed, .recs, #p-review, #rv-points, #p-settings, #p-ai, .bond, #primer-page) {
   scrollbar-color: var(--edge) transparent;
 }
 .side-more {

@@ -89,8 +89,8 @@ describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会�
     }
   }, 120_000);
 
-  // 下完了笺头右边「复盘 ›」压着「今日还能说 90 句」
-  it("下完了回到对话：笺头「复盘 ›」和「今日还能说」不压在一起", async () => {
+  // 以前下完了笺头右边「复盘 ›」压着「今日还能说 90 句」；现在笺头只有「本局」，复盘着也照样查
+  it("下完了复盘着：笺头和「今日还能说」不压在一起", async () => {
     for (const [w, h] of [
       [1200, 780],
       [900, 640],
@@ -100,8 +100,6 @@ describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会�
       await lose(page);
       await settle(page);
       expect((await chat(page)).rv).toBe(true);
-      await page.evaluate(() => document.querySelector("#ledger-head .ch-go.back").click());
-      await settle(page);
       const bad = (await scan(page)).filter((f) => f.kind === "text" && /ledger-head|#left/.test(`${f.a} ${f.b}`));
       expect(bad, `${w}x${h}`).toEqual([]);
       await page.close();
@@ -125,14 +123,14 @@ describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会�
     await less.close();
   }, 60_000);
 
-  it("合上复盘：照下的那一张（读屏、键盘都不进）带着字跟着滑出去，滑完拿掉；动效「少」不照", async () => {
+  it("复盘着开下一局（「本局」那张还开着）：照下的那一张（读屏、键盘都不进）带着字淡出去，淡完拿掉；动效「少」不照", async () => {
     for (const motion of [undefined, "less"] as const) {
       const page = await open(1200, 780, motion);
       await lose(page);
       await page.clock.runFor(2000);
       await settle(page);
       expect((await chat(page)).rv).toBe(true);
-      await page.evaluate(() => document.querySelector("#ledger-head .ch-go.back").click());
+      await page.click("#act3");
       const g = await page.evaluate(() => {
         const e = document.querySelector("#ledger-body > .rv-ghost");
         return e ? { inert: e.inert, hidden: e.getAttribute("aria-hidden"), text: e.textContent.replace(/\s+/g, "").length } : null;
