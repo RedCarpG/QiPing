@@ -22,7 +22,7 @@
   },
   "contributes": {
     "sources": ["board-games"],
-    "windows": [{ "id": "board", "title": "棋枰", "page": "web/index.html", "width": 1440, "height": 900, "resizable": true, "maximizable": true }]
+    "windows": [{ "id": "board", "title": "棋枰", "page": "web/index.html", "width": 1440, "height": 900, "resizable": true, "maximizable": true, "alwaysOnTop": false }]
   },
   "game": {
     "stage": "window",
