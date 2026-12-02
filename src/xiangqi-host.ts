@@ -1,20 +1,16 @@
-// 象棋（docs/xiangqi.md，X1、X2）的一局：开局、每一步、她判你的那一步、提和、将死和终局（记成绩、交给棋缘和「跟着你」、她说终局那句）。
+// 象棋（docs/xiangqi.md，X1、X2）的一局：开局、每一步、她判你的那一步、提和、将死、终局的钩子（流水线在 src/game-host.ts）。
 // 规则和分析在 web/ 和 src/xiangqi.ts，这里管接线。从 index.ts 的 activate() 里拆出来：各块都要的在 ctx（src/ctx.ts），
-// 「跟着你」、一盘下完以后两个 host 整个传进来，别的从 deps 进来。
+// 「跟着你」、一盘下完以后、终局流水线三个 host 整个传进来，别的从 deps 进来。
 
 import type { PluginReactionLine } from "cirra-plugins-kit/api";
 
-import type { BondGame } from "./bond.js";
-import type { GuideFacts } from "./ledger.js";
 import { openingLead } from "./lines.js";
 
-import { dropStale, dropTalk, noteYourMove } from "./talk-pace.js";
+import { dropStale, noteYourMove } from "./talk-pace.js";
 import * as after from "./aftermath.js";
 
-import { FINALE, endLine, finaleOf, type Face } from "./finale.js";
 import { PrimerStore } from "./primer.js";
 
-import type { PrimerGame } from "./primer-banks.js";
 
 import { aidedBy } from "./plies.js";
 
@@ -41,57 +37,52 @@ import { BLACK as XQ_BLACK, RED as XQ_RED } from "../web/xiangqi-rules.js";
 
 import { addXqGame, xqNotesLines } from "./style-notes.js";
 
-import { roundSummary } from "./bond-q3.js";
 
 import type { PluginTalkRequest } from "./talk-host.js";
 import { LEVEL_NAME, HANDICAP_STYLE, JIEQI_STYLE } from "./talk-text.js";
 
 import { XQ_FASTEST, XQ_STREAK, type AdaptGame } from "./consts.js";
 import type { FromPage } from "./protocol.js";
-import { type GameEnd, summary, tally, endKind } from "./stats.js";
+import type { GameEnd } from "./stats.js";
 
-import { graduateTalk } from "./ask-text.js";
 
-import type { Ctx, SpeakExtra } from "./ctx.js";
+import type { Ctx } from "./ctx.js";
 import type { XqPly } from "../web/xiangqi-analysis.js";
 import type { Handicap as XqHandicap } from "./xiangqi.js";
 import { GUIDE_HOW } from "./ask-text.js";
 import type { RecordMeta } from "./records.js";
-import type { Settled } from "./state.js";
 import type { bondPlay } from "./bond-play.js";
-import type { bondQ3 } from "./bond-q3.js";
 import type { AdaptHost } from "./adapt-host.js";
 import type { AftermathHost } from "./aftermath-host.js";
+import type { GameAdapter, GameHost } from "./game-host.js";
+import type { PluginGameRecord } from "cirra-plugins-kit/api";
 import type { BondOpening } from "./bond-opening.js";
 export interface XiangqiDeps extends Ctx {
   /** 「跟着你」（src/adapt-host.ts）。 */
   adapt: AdaptHost;
   /** 一盘下完以后（src/aftermath-host.ts）。 */
   after: AftermathHost;
+  /** 终局流水线（src/game-host.ts）。 */
+  game: GameHost;
   primer: PrimerStore;
-  primerGameEnd(game: PrimerGame, recordId?: string): string;
   savePrimer(): unknown;
   q2: ReturnType<typeof bondPlay>;
-  q3: ReturnType<typeof bondQ3>;
   plans: Partial<Record<AdaptGame, { rung: string; probe: boolean; first: boolean; guide: string | null }>>;
   recording(): boolean;
   beginRecord(meta: Omit<RecordMeta, "turns" | "result" | "startedAt">): void;
-  betNow(): string | null;
   bondOpening: BondOpening;
-  bondSettle(g: BondGame, guide?: GuideFacts): Settled;
   openWith(line: { id: string; values?: Record<string, string | number>; ask: boolean }, req: Omit<PluginTalkRequest, "onText">, onEnd?: (text: string | null) => void, lead?: string): void;
-  endWith(line: { id: string; values: Record<string, string | number> }, face: Face, req: Omit<PluginTalkRequest, "onText">, extra?: SpeakExtra): void;
   /** 存成绩（stats.json）。 */
   save(): void;
   savePrefs(): void;
   sendLeft(): unknown;
-  sendStats(): unknown;
 }
 
 export function createXiangqiHost(d: XiangqiDeps) {
-  const { cirra, post, now, rng, S, records, talk, access, sayLine, speak, pushContext, primer, primerGameEnd, savePrimer, q2, q3, plans, recording, beginRecord, betNow, bondOpening, bondSettle, openWith, endWith, save, savePrefs, sendLeft, sendStats } = d;
-  const { adaptCheck, levelEnd, noteRun, sendPlan, shiftEnd, takePin } = d.adapt;
-  const { keyEnding, moodFor, noteAfter, writeStyle } = d.after;
+  const { post, now, rng, S, records, talk, access, sayLine, speak, pushContext, primer, savePrimer, q2, plans, recording, beginRecord, bondOpening, openWith, save, savePrefs, sendLeft } = d;
+  const { adaptCheck, sendPlan } = d.adapt;
+  const { moodFor } = d.after;
+  const { endGameWith } = d.game;
 
   const xqYou = (x: XqLive) => (x.herColor === XQ_RED ? XQ_BLACK : XQ_RED);
   function xqView(x: XqLive): XqView {
@@ -371,29 +362,16 @@ export function createXiangqiHost(d: XiangqiDeps) {
     else if (m.phase === "decline") sayLine("xq-draw-on");
   }
 
-  function endXiangqi(m0: GameEnd) {
-    const x = S.xqLive;
-    if (!x || x.over) return;
-    if (x.branch) {
-      // 换一手下完了：不算成绩、不进记录、不交代给她；说一句台词
-      x.over = true;
-      dropTalk(x);
-      talk.setContext(null);
-      sayLine(endKind(m0), { moves: m0.moves, rounds: Math.ceil(m0.moves / 2) });
-      sendLeft();
-      return;
-    }
-    const m: GameEnd = { ...m0, ...(x.adapt?.probe ? { probe: true as const } : {}), ...(x.jieqi ? { jieqi: true as const } : {}) };
-    x.over = true;
-    dropTalk(x);
-    S.stats = tally(S.stats, m);
-    save();
-    sendStats();
-    talk.setContext(null);
-    const v = xqView(x);
-    // 棋缘先算（出师那一局终局那句要说）
-    const settled = bondSettle(
-      {
+  /** 象棋的终局钩子（src/game-host.ts 的流水线照它填）。 */
+  const xiangqiEnd: GameAdapter<XqLive> = {
+    id: "xiangqi",
+    unit: "步",
+    branchValues: (m) => ({ moves: m.moves, rounds: Math.ceil(m.moves / 2) }),
+    tag: (x, m0) => ({ ...m0, ...(x.adapt?.probe ? { probe: true as const } : {}), ...(x.jieqi ? { jieqi: true as const } : {}) }),
+    mode: (_x, m) => m.mode,
+    viewMode: (x) => x.mode,
+    bond: (x, m) => ({
+      game: {
         game: "xiangqi",
         mode: m.mode,
         // 「跟着你」当「认真」（level 已经是 normal）；试探局按「让着你」（§4.5、§4.7）
@@ -407,136 +385,101 @@ export function createXiangqiHost(d: XiangqiDeps) {
         goods: x.goods,
         intercepts: x.intercepts,
         undos: m.undos,
-        scores: Array.from({ length: x.game.moves.length }, (_, k) => x.plies[k]?.score ?? null),
+        scores: xiangqiEnd.scores(x),
         moves: [...x.game.moves],
         ...(records.current ? { recordId: records.current.id } : {}),
         at: now(),
       },
-      x.mode === "guide" ? { fixed: x.fixed, hint: x.hintMate, ownGood: x.ownGood } : undefined,
-    );
-    const grad = settled.graduated ? graduateTalk("xiangqi") : null;
-    const bet = betNow();
-    const q = q2.end({
-      game: "xiangqi",
-      mode: m.mode,
-      result: m.result,
-      counted: settled.counted,
-      undos: m.undos,
-      lite: { you: xqYou(x) === XQ_RED ? "red" : "black", moves: [...x.game.moves], ...(x.handicap !== "none" || x.jieqi ? { fen: x.game.startFen } : {}) },
-      handicap: x.handicap !== "none",
-      mimic: m.mimic ?? 0,
-      special: !!x.primer,
-      ...(records.current ? { recordId: records.current.id } : {}),
-    });
+      ...(x.mode === "guide" ? { guide: { fixed: x.fixed, hint: x.hintMate, ownGood: x.ownGood } } : {}),
+    }),
+    lite: (x) => ({ you: xqYou(x) === XQ_RED ? "red" : "black", moves: [...x.game.moves], ...(x.handicap !== "none" || x.jieqi ? { fen: x.game.startFen } : {}) }),
+    handicap: (x) => x.handicap !== "none",
+    special: (x) => !!x.primer,
     // 启蒙第十课那一盘：下完就算学完（将死、认输、和都算），终局这一句就是课末那一句（不说两次）
-    const primerEnd = x.primer && m.mode === "guide" ? primerGameEnd("xiangqi", records.current?.id) : null;
-    // 水平分先更新（突变那句要在这一局的 ending 里说，§6.2）
-    noteRun();
-    const res = xqResultText({ result: m.result, reason: m.reason ?? "agreed", resigned: m.resigned, herResigned: !!m.herResigned });
-    const shift = levelEnd(
-      "xiangqi",
-      { adapt: x.adapt, mine: xqYourMoves(x), level: m.level, mode: m.mode, result: m.result, turns: m.moves, handicap: x.handicap !== "none" },
+    primer: (x, m) => !!x.primer && m.mode === "guide",
+    level: (x, m, s) => ({
+      o: { adapt: x.adapt, mine: xqYourMoves(x), level: m.level, mode: m.mode, result: m.result, turns: m.moves, handicap: x.handicap !== "none" },
       // 「最强」（Pikafish）不算水平分：对手不在梯子上
-      settled.counted && !x.strong && !x.jieqi,
-      { moves: [...x.game.moves], startFen: x.game.startFen, turns: xqYourTurns(x), state: xqStateText(v, { result: { text: res }, notes: xqNotes() }), keyPlies: after.xqKeyPlies(xqRulerPlies(x)) },
-    );
-    const sw = shift ? shiftEnd("xiangqi", shift, { adaptive: !!x.adapt, level: m.level, mode: m.mode }) : null;
-    // 定品（src/pin.ts）：这一局升了品，终局那句带上
-    const pn = takePin();
-    const fin = finaleOf({
+      counted: s.counted && !x.strong && !x.jieqi,
+      deep: { moves: [...x.game.moves], startFen: x.game.startFen, turns: xqYourTurns(x), state: xqStateText(xqView(x), { result: { text: resultOf(m) }, notes: xqNotes() }), keyPlies: after.xqKeyPlies(xqRulerPlies(x)) },
+    }),
+    pins: () => true,
+    finale: (x, m, o) => ({
       result: m.result,
       resigned: m.resigned,
       herResigned: !!m.herResigned,
       // 和 endKind 一样：象棋「全力以赴」看 level（「棋逢对手」的 level 已经是 normal）
       hard: m.level === "hard",
       scores: x.plies.map((p) => p?.score),
-      graduated: settled.graduated,
-      primer: !!primerEnd,
-    });
-    const endId = m.timeout ? "blitz-timeout" : endLine(endKind(m), fin);
-    // 关键一手：启蒙那一盘、出师、水平突变那一局 ending 说那件事，不点评；点评时只说那一步的记谱
-    const key = after.pickKey(after.xqKeyPlies(xqRulerPlies(x)));
-    const ke = primerEnd || grad || sw || pn ? null : keyEnding(key, after.xqWords(v), records.current?.id, x.mode);
-    endWith({ id: endId, values: { moves: m.moves, rounds: Math.ceil(m.moves / 2) } }, FINALE[fin],
-      {
-        kind: "ending",
+      graduated: o.graduated,
+      primer: o.primer,
+    }),
+    keyPlies: (x) => after.xqKeyPlies(xqRulerPlies(x)),
+    keyWords: (x) => after.xqWords(xqView(x)),
+    ending: (x, m) => {
+      const v = xqView(x);
+      const res = resultOf(m);
+      return {
+        values: { moves: m.moves, rounds: Math.ceil(m.moves / 2) },
         turn: xqRound(v, m.moves),
         state: xqStateText(v, { result: { text: res }, notes: xqNotes() }),
-        event: `一局${x.jieqi ? "揭棋" : "象棋"}完了：${m.timeout ? "快棋里主人超时了，她赢了" : res}，一共 ${m.moves} 步（${Math.ceil(m.moves / 2)} 回合）${x.blunders ? `；主人这局大错 ${x.blunders} 次` : ""}${x.goods ? `、好棋 ${x.goods} 次` : ""}。${primerEnd ?? grad?.event ?? sw?.event ?? ke?.event ?? ""}${pn?.event ?? ""}${q.event}`,
-        style: q.style + (pn?.style ?? "") + (x.jieqi ? JIEQI_STYLE : "") + (primerEnd
-          ? "一两句，像师姐看完学生下完第一盘。输赢都不要紧；提议他以后先下指点局，她看着。别报记谱，别夸张。"
-          : grad
-            ? `${grad.style}别报记谱。`
-            : sw
-              ? `${sw.style}别报记谱。`
-              : ke
-                ? `一两句；除了那一步别报记谱。${ke.style}`
-                : "一两句；别报记谱。"),
-        filler: false,
-        maxChars: ke || pn ? 80 : 60,
-        emotion: FINALE[fin].emotion,
-        ...(grad ? { fallback: { kind: "guide-graduate" } as PluginReactionLine } : pn ? { fallback: pn.fallback } : sw ? { fallback: { kind: sw.fallback } as PluginReactionLine } : ke ? { fallback: ke.fallback } : {}),
-      },
-      { ...(ke?.see ? { see: ke.see } : {}), ...(q.onEnd ? { onEnd: q.onEnd } : {}) },
-    );
-    if (!x.primer)
-      noteAfter({
-        game: "xiangqi",
-        finale: fin,
-        mode: m.mode,
-        result: m.result,
-        at: now(),
-        resigned: m.resigned,
-        moves: m.moves,
-        ...(records.current ? { recordId: records.current.id } : {}),
-        key: key ? { turn: key.turn, kind: key.kind, unit: "步" } : null,
-        lowest: after.lowest(x.plies.map((p) => p?.score)),
-      });
-    records.end(m.result, m.resigned, { ...(m.reason ? { reason: m.reason } : {}), ...(m.herResigned ? { herResigned: true } : {}) });
-    const xs = S.stats.xiangqi;
-    if (m.mode === "play" && !m.probe) {
-      if (m.level !== "easy") cirra.games.record({ name: XQ_STREAK, value: xs?.bestStreak ?? 0, better: "higher", unit: "局" });
-      if (xs?.fastestMate && m.result === "you" && m.reason === "mate") cirra.games.record({ name: XQ_FASTEST, value: xs.fastestMate, better: "lower", unit: "步" });
-    }
-    const extras = q3.afterGame({
-      game: "xiangqi",
-      mode: m.mode,
-      level: m.probe ? "easy" : m.level,
-      result: m.result,
-      counted: settled.counted,
-      out: settled.out ?? null,
-      kept: settled.kept ?? [],
-      scores: Array.from({ length: x.game.moves.length }, (_, k) => x.plies[k]?.score ?? null),
-      goods: x.goods,
-      blunders: x.blunders,
-      yourMoves: m.yourMoves,
-      bet,
-      lite: { you: xqYou(x) === XQ_RED ? "red" : "black", moves: [...x.game.moves], ...(x.handicap !== "none" || x.jieqi ? { fen: x.game.startFen } : {}) },
-      primerDone: !!primerEnd,
-      special: !!x.primer,
-      ...(records.current ? { recordId: records.current.id } : {}),
-    });
-    talk.round({ summary: roundSummary(summary(m, S.stats), extras), ...(records.current ? { recordId: records.current.id } : {}) });
-    cirra.diary.count("棋枰");
-    sendPlan("xiangqi");
+        head: `一局${x.jieqi ? "揭棋" : "象棋"}完了：${m.timeout ? "快棋里主人超时了，她赢了" : res}，一共 ${m.moves} 步（${Math.ceil(m.moves / 2)} 回合）`,
+      };
+    },
+    // 点评时只说那一步的记谱
+    style: (x, { q, pn, grad, sw, ke, primerEnd }) =>
+      q.style +
+      (pn?.style ?? "") +
+      (x.jieqi ? JIEQI_STYLE : "") +
+      (primerEnd
+        ? "一两句，像师姐看完学生下完第一盘。输赢都不要紧；提议他以后先下指点局，她看着。别报记谱，别夸张。"
+        : grad
+          ? `${grad.style}别报记谱。`
+          : sw
+            ? `${sw.style}别报记谱。`
+            : ke
+              ? `一两句；除了那一步别报记谱。${ke.style}`
+              : "一两句；别报记谱。"),
+    noteAfter: (x) => !x.primer,
+    lowest: (x) => after.lowest(x.plies.map((p) => p?.score)),
+    recordEnd: (m) => ({ ...(m.reason ? { reason: m.reason } : {}), ...(m.herResigned ? { herResigned: true } : {}) }),
+    bests: (_x, m) => {
+      const xs = S.stats.xiangqi;
+      const out: PluginGameRecord[] = [];
+      if (m.mode === "play" && !m.probe) {
+        if (m.level !== "easy") out.push({ name: XQ_STREAK, value: xs?.bestStreak ?? 0, better: "higher", unit: "局" });
+        if (xs?.fastestMate && m.result === "you" && m.reason === "mate") out.push({ name: XQ_FASTEST, value: xs.fastestMate, better: "lower", unit: "步" });
+      }
+      return out;
+    },
+    scores: (x) => Array.from({ length: x.game.moves.length }, (_, k) => x.plies[k]?.score ?? null),
+    plan: () => true,
     // 棋风笔记（揭棋不记：暗子按位置走，不是平时的下法）
-    if (x.jieqi) return void sendLeft();
-    S.style = addXqGame(S.style, {
-      at: now(),
-      mode: m.mode,
-      level: m.level,
-      you: xqYou(x) === XQ_RED ? "red" : "black",
-      result: m.result,
-      reason: m.reason ?? "agreed",
-      rounds: Math.ceil(m.moves / 2),
-      blunders: x.blunders,
-      slips: x.slips.slice(0, 10),
-      ...(xqOpening(x) ? { opening: xqOpening(x)! } : {}),
-      ...(x.handicap === "none" && xqOpeningName(x.game.moves) ? { name: xqOpeningName(x.game.moves)! } : {}),
-      handicap: x.handicap,
-    });
-    writeStyle();
-    sendLeft();
+    styleNote: (x, m) =>
+      x.jieqi
+        ? null
+        : (s) =>
+            addXqGame(s, {
+              at: now(),
+              mode: m.mode,
+              level: m.level,
+              you: xqYou(x) === XQ_RED ? "red" : "black",
+              result: m.result,
+              reason: m.reason ?? "agreed",
+              rounds: Math.ceil(m.moves / 2),
+              blunders: x.blunders,
+              slips: x.slips.slice(0, 10),
+              ...(xqOpening(x) ? { opening: xqOpening(x)! } : {}),
+              ...(x.handicap === "none" && xqOpeningName(x.game.moves) ? { name: xqOpeningName(x.game.moves)! } : {}),
+              handicap: x.handicap,
+            }),
+  };
+  const resultOf = (m: GameEnd) => xqResultText({ result: m.result, reason: m.reason ?? "agreed", resigned: m.resigned, herResigned: !!m.herResigned });
+
+  function endXiangqi(m0: GameEnd) {
+    const x = S.xqLive;
+    if (!x || x.over) return;
+    endGameWith(xiangqiEnd, x, m0);
   }
 
   return { xqYou, xqView, xqNotes, startXiangqi, xqMoveMsg, xqPlyMsg, xqConfirm, xqAsk, xqIllegal, drawAsked, xqDraw, endXiangqi };

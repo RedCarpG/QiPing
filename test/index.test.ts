@@ -1,209 +1,27 @@
 // 棋枰的 sidecar 那一半：开一局交给页面、每一手的分析 → 值得说就叫主线让她说（接口 1.25 的 games.talk；没有就说台词）、
 // 你在侧边栏问的、桌面上问到棋的问答、局面推给主线、对局记录、棋风笔记、成绩和胜负、一局的小结。
 import { PLAY_STYLE } from "../src/voice.js";
-import { tmpDir } from "./tmp-dir.js";
-import type { SaveAs } from "../src/hand-out.js";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { CirraHost, PluginDeed, PluginGameRecord, PluginGameStart, PluginPlace, PluginReaction, PluginSource, PluginWeatherNow } from "cirra-plugins-kit/api";
-import { activate } from "../src/index.js";
+import type { PluginGameStart } from "cirra-plugins-kit/api";
 import { askText } from "../src/ask-text.js";
 import { cleanText, parse } from "../src/protocol.js";
 import { emptyStats, endKind, loadStats, summary, tally } from "../src/stats.js";
 import { emptyBond } from "../src/bond.js";
 import { emptyLedger, guideEvents } from "../src/ledger.js";
 import { LINES, pickLine } from "../src/lines.js";
-import type { PluginGameChat, PluginGameContext, PluginTalkRequest, PluginTalkResult } from "../src/talk-host.js";
-import { buildPly } from "../web/gomoku-analysis.js";
 import { mv } from "../web/primer-xq.js";
 import { GO } from "../web/rungs.js";
-import { GAME, analyses } from "./helpers.js";
+import { GAME } from "./helpers.js";
 import { G9_MARGIN, G9_MOVES } from "./go-g4-game.js";
 import { Game as GoGame, cellOf as goCell } from "../web/go-rules.js";
 import { parseSgf } from "../web/go-export.js";
 import { dealFen } from "../web/jieqi.js";
 import { JIEQI_STYLE } from "../src/talk-text.js";
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+import { type Call, PLIES, end, endLineOf, fake, flush, openLine } from "./index-fake.js";
 
-/** §3.1 那一局每一手的分析（页面会发的 ply）。 */
-const RES = analyses(GAME);
-const PLIES = GAME.map((cell, j) => buildPly({ moves: GAME, k: j + 1, cell, before: RES[j], after: RES[j + 1], you: 1, note: j === 9 ? "win" : "search" }));
-
-interface Call {
-  req: PluginTalkRequest;
-  cancelled: boolean;
-  /** done 回了（说完、退回台词）。 */
-  settled?: boolean;
-  resolve(r: PluginTalkResult): void;
-}
-
-/**
- * 开局那一句（开局只说一句、叫 opening）：最近那次 opening 的退路台词。
- * 问你要不要、「欠一句」的不叫 opening，直接看 f.reacts。
- */
-function openLine(f: { calls: Call[] }) {
-  return f.calls.filter((c) => c.req.kind === "opening").at(-1)?.req.fallback as { kind: string; values?: Record<string, string | number> } | undefined;
-}
-
-/** 终局那一句（终局也只说一句、叫 ending）：最近那次 ending 的退路台词。她的表情、动作是 f.reacts 最后一条（不带台词）。 */
-function endLineOf(f: { calls: Call[] }) {
-  return f.calls.filter((c) => c.req.kind === "ending").at(-1)?.req.fallback as { kind: string; values?: Record<string, string | number> } | undefined;
-}
-
-function fake({ talk = true, files = {}, now, api = "1.32", deeds: withDeeds = false, deedProxy = false, dir: reuse, weatherOk = true, saveFile, saveAs, debug }: { debug?: boolean; talk?: boolean; files?: Record<string, string>; now?: () => number; api?: string; deeds?: boolean; deedProxy?: boolean; dir?: string; weatherOk?: boolean; saveFile?: (name: string, text: string) => void; saveAs?: SaveAs } = {}) {
-  // dir：接着用上一个的数据文件夹（Cirra 重开）
-  const dir = reuse ?? tmpDir("board-games-");
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
-  const posts: any[] = [];
-  const reacts: PluginReaction[] = [];
-  const records: PluginGameRecord[] = [];
-  const rounds: { summary: string; recordId?: string }[] = [];
-  const diary: string[] = [];
-  /** 报的事迹（接口 1.37；deeds: true 才有 cirra.deeds）。 */
-  const deeds: PluginDeed[] = [];
-  const memTouched: unknown[][] = [];
-  /** deedProxy：cirra.deeds 是一个 Proxy，碰了它的任何一样都记下来（调试模式查它一直是空的）。 */
-  const deedCalls: unknown[][] = [];
-  const sources: PluginSource[] = [];
-  const calls: Call[] = [];
-  const contexts: (PluginGameContext | null)[] = [];
-  const warns: string[] = [];
-  const problems: string[] = [];
-  /** 叫 talk、round 的先后（「ending 在 round 前面」）。 */
-  const order: string[] = [];
-  let talkError: string | null = null;
-  let level = "normal";
-  let onStart: (how: PluginGameStart) => void = () => {};
-  let onMsg: (data: unknown) => void = () => {};
-  let onChat: (e: PluginGameChat) => void = () => {};
-  let onOpen: (id: string) => void = () => {};
-  let onClose: () => void = () => {};
- // 城市、天气（光影，src/sky.ts）：weatherOk false 是没给天气权限（调了出错）
-  let place: PluginPlace | null = { name: "杭州", latitude: 30.27, longitude: 120.16, timeZone: "Asia/Shanghai" };
-  let weatherNow: PluginWeatherNow | null = { kind: "rain", code: 63, temp: 12, at: 0 };
-  const weatherFns = new Set<(w: PluginWeatherNow | null) => void>();
-  const noWeather = () => {
-    throw new Error("没有 weather 权限");
-  };
-  const games: Record<string, unknown> = {
-    onStart: (fn: (how: PluginGameStart) => void) => ((onStart = fn), () => {}),
-    onStop: () => () => {},
-    record: (r: PluginGameRecord) => (records.push(r), false),
-    round: (r: { summary: string; recordId?: string }) => (order.push("round"), void rounds.push(r)),
-    raise: () => {},
-  };
-  if (talk)
-    Object.assign(games, {
-      talk(req: PluginTalkRequest) {
-        if (talkError) throw new Error(talkError);
-        let resolve!: (r: PluginTalkResult) => void;
-        const done = new Promise<PluginTalkResult>((r) => (resolve = r));
-        const call: Call = { req, cancelled: false, resolve: (r) => ((call.settled = true), resolve(r)) };
-        calls.push(call);
-        order.push(`talk:${req.kind}`);
-        return {
-          id: `h${calls.length}`,
-          done,
-          cancel() {
-            call.cancelled = true;
-            resolve({ status: "cancelled" });
-          },
-        };
-      },
-      talkLeft: () => ({ round: 3, day: 78, dayMax: 100, low: false, ready: true, level }),
-      talkLevel: () => level,
-      setTalkLevel: (l: string) => void (level = l),
-      setContext: (c: PluginGameContext | null) => void contexts.push(c),
-      onChat: (fn: (e: PluginGameChat) => void) => ((onChat = fn), () => {}),
-      onOpenRecord: (fn: (id: string) => void) => ((onOpen = fn), () => {}),
-      showCenter: () => true,
-    });
-  const host = {
-    api,
-    data: { dir, path: (n: string) => join(dir, n) },
-    log: { info() {}, warn: (what: string) => void warns.push(what), error() {} },
-    windows: {
-      post: (_id: string, data: unknown) => (posts.push(data), true),
-      onMessage: (_id: string, fn: (d: unknown) => void) => ((onMsg = fn), () => {}),
-      onClosed: (_id: string, fn: () => void) => ((onClose = fn), () => {}),
-    },
-    games,
-    // 1.25 的主线回她实际说了什么；旧的回 undefined
-    pet: { react: (r: PluginReaction) => (reacts.push(r), talk ? { said: r.say, via: "line", shown: true, spoken: true } : undefined) },
-    notifications: { addSource: (src: PluginSource) => void sources.push(src) },
-    diary: { count: (l: string) => void diary.push(l) },
-    ...(withDeeds ? { deeds: { report: (d: PluginDeed) => (deeds.push(d), "recorded" as const) } } : {}),
-    ...(deedProxy ? { deeds: new Proxy({}, { get: (_t, k) => (...a: unknown[]) => (deedCalls.push([String(k), ...a]), "recorded") }) } : {}),
-    problems: { report: (key: string, text: string) => void problems.push(`${key}: ${text}`), clear: () => {} },
-    place: () => place,
-    weather: weatherOk
-      ? { now: () => weatherNow, onChange: (fn: (w: PluginWeatherNow | null) => void) => (weatherFns.add(fn), () => void weatherFns.delete(fn)) }
-      : { now: noWeather, onChange: noWeather },
-    // 插件不碰长期记忆：碰了就记下来（测试查它一直是空的）
-    memory: new Proxy({}, { get: (_t, k) => (...a: unknown[]) => void memTouched.push([String(k), ...a]) }),
-  } as unknown as CirraHost;
-  activate(host, { rng: () => 0, ...(now ? { now } : {}), ...(saveFile ? { saveFile } : {}), ...(saveAs ? { saveAs } : {}), ...(debug !== undefined ? { debug } : {}) });
-  const page = (m: unknown) => onMsg(m);
-  return {
-    dir,
-    sources,
-    posts,
-    reacts,
-    records,
-    rounds,
-    diary,
-    deeds,
-    deedCalls,
-    memTouched,
-    calls,
-    contexts,
-    warns,
-    problems,
-    order,
-    throwTalk: (msg: string) => void (talkError = msg),
-    level: () => level,
-    start: (how: PluginGameStart) => onStart(how),
-    page,
-    chat: (e: PluginGameChat) => onChat(e),
-    openRecord: (id: string) => onOpen(id),
-    /** 关小窗。 */
-    close: () => onClose(),
-    /** 天气（城市）变了：主线叫 weather.onChange。 */
-    setWeather(w: PluginWeatherNow | null, p: PluginPlace | null = place) {
-      weatherNow = w;
-      place = p;
-      for (const fn of weatherFns) fn(w);
-    },
-    weatherListeners: () => weatherFns.size,
-    /** 开一局（你执黑、认真）。 */
-    begin: (o: Record<string, unknown> = {}) => page({ type: "game-start", game: "gomoku", level: "normal", mode: "play", herColor: "white", by: "page", ...o }),
-    /** 下前 n 手（§3.1 那一局），每一手的分析也报上。 */
-    play: (n: number, from = 0) => {
-      for (let k = from; k < n; k++) {
-        page({ type: "move", turn: k + 1, cell: GAME[k], by: k % 2 ? "her" : "you" });
-        page({ type: "ply", ply: PLIES[k] });
-      }
-    },
-    index: () => JSON.parse(readFileSync(join(dir, "records", "index.json"), "utf8")).rows,
-  };
-}
-
-const end = (over: Partial<Record<string, unknown>> = {}) => ({
-  type: "game-end",
-  game: "gomoku",
-  level: "normal",
-  mode: "play",
-  result: "you",
-  resigned: false,
-  moves: 41,
-  yourMoves: 21,
-  undos: 0,
-  herColor: "white",
-  ...over,
-});
 
 describe("光影：城市和天气报给页面（src/sky.ts）", () => {
   it("ready 时报一次经纬度、天气种类；天气变了再报；关小窗不再听", () => {
@@ -780,59 +598,6 @@ describe("存档导出、导入（docs/standalone.md §16）", () => {
 });
 
 describe("结束、胜负", () => {
-  it("结束：胜负存下来、报成绩、小结交代给她、每日小结 +1、棋风笔记记一局", () => {
-    const f = fake();
-    f.page({ type: "ready" });
-    f.begin();
-    f.page(end());
-    f.begin();
-    f.page(end({ result: "you", yourMoves: 15 }));
-    expect(f.records).toEqual([
-      { name: "最长连胜", value: 1, better: "higher", unit: "局" },
-      { name: "最快赢她", value: 21, better: "lower", unit: "手" },
-      { name: "最长连胜", value: 2, better: "higher", unit: "局" },
-      { name: "最快赢她", value: 15, better: "lower", unit: "手" },
-    ]);
-    expect(f.rounds[1].summary).toContain("2 连胜");
-    expect(f.diary).toEqual(["棋枰", "棋枰"]);
-    const saved = loadStats(join(f.dir, "stats.json"));
-    expect(saved.levels.normal.you).toBe(2);
-    expect(saved.bestStreak).toBe(2);
-    expect(JSON.parse(readFileSync(join(f.dir, "style.json"), "utf8")).games).toHaveLength(2);
-  });
-
-  it("指导局不算成绩，胜负另记一栏", () => {
-    const f = fake();
-    f.begin({ mode: "guide" });
-    f.page(end({ mode: "guide" }));
-    expect(f.records).toEqual([]);
-    expect(loadStats(join(f.dir, "stats.json")).guide.you).toBe(1);
-    expect(f.rounds[0].summary).toContain("五子棋（指点）");
-  });
-
-  it("没有「棋缘的大事写进她的长期记忆」：老 prefs.json 里开着也不沿用，下几局不碰长期记忆", () => {
-    const f = fake({ files: { "prefs.json": JSON.stringify({ memory: true }) } });
-    f.page({ type: "ready" });
-    expect([...f.posts].reverse().find((p) => p.type === "prefs").prefs).not.toHaveProperty("memory");
-    f.page({ type: "prefs", prefs: { memory: true } });
-    f.page({ type: "memory-remove" });
-    for (let k = 0; k < 3; k++) {
-      f.begin();
-      f.page(end());
-    }
-    expect(existsSync(join(f.dir, "style.json"))).toBe(true);
-    expect(f.memTouched).toEqual([]);
-    expect(f.posts.some((p) => p.type === "memory")).toBe(false);
-  });
-
-  it("悔过棋的不算「最快赢她」；让着你那档不报成绩、不算连胜", () => {
-    const f = fake();
-    f.page(end({ undos: 1 }));
-    expect(f.records.map((r) => r.name)).toEqual(["最长连胜"]);
-    f.page(end({ level: "easy" }));
-    expect(f.records).toHaveLength(1);
-  });
-
   it("她赢了连胜清零；认输算她赢", () => {
     const s = emptyStats();
     tally(s, parse(end())! as never);
@@ -2577,76 +2342,6 @@ describe("围棋启蒙、指点局（docs/primer.md §3、docs/go.md G2）", asy
     f.page({ type: "ask", text: "这步怎么样", preset: "this-move" });
     expect(f.calls.at(-1)!.req.event).toMatch(/主人问自己第 1 手（.+）怎么样：/);
     expect(f.calls.at(-1)!.req.style).toContain("别说目数");
-  });
-});
-
-describe("一局下完的时刻（finale.ts，接口 1.32）", () => {
-  it("五子棋她赢了：她 cheer（只做动作不说话），ending 带 happy、退路是终局那句；记下来的那一局写着是哪一行", () => {
-    const f = fake();
-    f.begin();
-    f.page(end({ result: "her", moves: 9 }));
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "happy", moment: "cheer" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("she-won");
-    expect(f.calls.find((c) => c.req.kind === "ending")!.req.emotion).toBe("happy");
-    expect(JSON.parse(readFileSync(join(f.dir, "aftermath.json"), "utf8")).last.finale).toBe("she-won");
-  });
-
-  it("你赢了全力以赴的她：you-won-hard + stunned；认真档赢了 pout；你认输照旧 annoyed", () => {
-    const f = fake();
-    f.begin({ level: "hard" });
-    f.page(end({ level: "hard" }));
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "surprised", moment: "stunned" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("you-won-hard");
-    f.begin();
-    f.page(end());
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "sad", moment: "pout" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("you-won");
-    f.begin();
-    f.page(end({ result: "her", resigned: true, moves: 6 }));
-    expect(f.reacts.at(-1)).toMatchObject({ moment: "annoyed" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("resign");
-  });
-
-  it("终局只说一句：没有 games.talk 又没有别的要说，直接说那句台词、带动作", () => {
-    const f = fake({ talk: false });
-    f.begin();
-    const n = f.reacts.length;
-    f.page(end({ result: "her", moves: 9 }));
-    expect(f.reacts.slice(n).map((r) => r.line?.kind)).toEqual(["she-won"]);
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "happy", moment: "cheer" });
-  });
-
-  it("旧主线（1.31）：cheer 退回 greet、pout 退回 annoyed", () => {
-    const f = fake({ api: "1.31" });
-    f.begin();
-    f.page(end({ result: "her", moves: 9 }));
-    expect(f.reacts.at(-1)).toMatchObject({ moment: "greet" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("she-won");
-    f.begin();
-    f.page(end());
-    expect(f.reacts.at(-1)).toMatchObject({ moment: "annoyed" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("you-won");
-  });
-
-  it("围棋数子只赢 1 目：险胜那句 + relieved；象棋她赢了 cheer", () => {
-    const f = fake();
-    f.page({ type: "game-start", game: "go", level: "normal", mode: "play", herColor: "white", by: "page", size: 13, handicap: 0 });
-    f.page({ type: "game-end", game: "go", level: "normal", mode: "play", result: "her", resigned: false, moves: 120, yourMoves: 60, undos: 0, herColor: "white", size: 13, handicap: 0, margin: 1 });
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "happy", moment: "relieved" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("she-won-close");
-    const g = fake();
-    g.page({ type: "game-start", game: "xiangqi", level: "normal", mode: "play", herColor: "black", by: "page" });
-    g.page({ type: "game-end", game: "xiangqi", level: "normal", mode: "play", result: "her", resigned: false, moves: 40, yourMoves: 20, undos: 0, herColor: "black", reason: "mate" });
-    expect(g.reacts.at(-1)).toMatchObject({ moment: "cheer" });
-    expect(g.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(g)?.kind).toBe("xq-she-won");
   });
 });
 

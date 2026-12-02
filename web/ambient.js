@@ -5,7 +5,9 @@
 //     不看光影那一项设置（光影关了外面照样下雨）。没有天气权限、没设城市时 weather 是晴：只按钟分昼夜，不下雨。
 //   - 声音总开关关着、设置「环境」关着、没手势过、窗口藏起来、宿主暂停：什么都不响，定时器也都撤掉（声音层 onChange 时再看）。
 //   - 换了天、换了昼夜：旧的底 FADE 秒淡出、新的同时淡入（比光的 2 秒长一点）。
-//   - 往窗那一边偏：窗光从左上来（feel-lighting 的 dir），屋外的声音声像偏左；远的（更鼓、远雷）偏得少一点；炭火在屋里，略偏右。
+//   - 往窗那一边偏：窗光从左上来（feel-lighting 的 dir），屋外的声音声像偏左；远的（更鼓、远雷）偏得少一点；炭火在屋里画面左边
+//     （和光照层夜里的火光同一处，web/feel-flame.js），也偏左，比窗外近一点、偏得少一点。
+//   - 炭火噼啪响一声时叫 o.onCrackle（光照层的火光跟着亮一下）。
 //   - 稀疏的声音（滴水、鸟、夜鸟、炭火噼啪、不跟闪电的雷、整点的更鼓）用定时器排（o.timer，测试给假的）。白天的鸟是一阵一阵的：
 //     一阵（sound-synth.js 的 birdBout：十几二十秒里两到五声，一两种鸟）叫完，静 1–4 分钟再来一阵。雷雨时光照层在闪电就跟它：
 //     闪电亮起（thunder()）后 THUNDER_LAG 秒雷声到；光照层不闪（没显卡、动效关、光影关）就自己按 AMBIENT_GAPS.thunder 排。
@@ -14,31 +16,21 @@
 
 import { AMBIENT_GAPS, BEDS, NIGHT_BIRDS, THUNDER_LAG, VOICES, birdBout, wallOf } from "./sound-synth.js";
 import { untilChange } from "./feel-lighting.js";
+import { seasonOf } from "./feel-flame.js";
+
+export { seasonOf };
 
 /** 换天、换昼夜时交叉淡变多久（秒）。 */
 export const FADE = 4;
 /** 藏起来、暂停、关掉时多快收住（秒）。 */
 export const CUT = 0.06;
-/** 声像（−1 左 … 1 右）：屋外的偏窗那一边（左），远的偏得少，屋里的炭火略偏右。 */
-export const PAN = Object.freeze({ out: -0.4, far: -0.2, room: 0.15 });
+/** 声像（−1 左 … 1 右）：屋外的偏窗那一边（左），远的偏得少，屋里的炭火在左边那一处火光那里。 */
+export const PAN = Object.freeze({ out: -0.4, far: -0.2, room: -0.3 });
 /** phase 过了这个数算夜里（虫、炭火、更鼓）；没过算白天（鸟）。 */
 export const NIGHT_FROM = 0.5;
 
 /** @typedef {{ phase: number, weather: string, kind?: string | null, wind?: number }} Sky */
 /** @typedef {{ lat: number, lon: number } | null} Place */
-
-/**
- * 暖季还是冷季（只管虫声和炭火）：北半球 4–10 月暖，南半球反过来；南北纬 20° 以内一直暖。没设城市当北半球。
- * @param {Date} date @param {Place} [place]
- * @returns {"warm" | "cold"}
- */
-export function seasonOf(date, place = null) {
-  const lat = place && Number.isFinite(place.lat) ? place.lat : 35;
-  if (Math.abs(lat) < 20) return "warm";
-  const m = date.getMonth() + 1;
-  const summer = m >= 4 && m <= 10;
-  return summer === lat >= 0 ? "warm" : "cold";
-}
 
 /** 风多大（米/秒）起有风声、鸟不出来。 */
 export const GALE_SOUND = 8;
@@ -88,6 +80,7 @@ export const untilHour = (date) => 3600_000 - (date.getTime() % 3600_000);
  *   sound: { graph: () => { ctx: any, input: any, bed?: any } | null, onChange: (f: () => void) => unknown },
  *   sky: () => Sky | null, place?: () => Place, flashing?: () => boolean, journey?: () => boolean,
  *   now?: () => Date, timer?: (f: () => void, ms: number) => any, clearTimer?: (id: any) => void, random?: () => number,
+ *   onCrackle?: () => void,
  * }} o
  */
 export function createAmbient(o) {
@@ -198,6 +191,13 @@ export function createAmbient(o) {
       (end - t) * 1000 + 1500,
     );
     played.push(kind);
+    if (kind === "crackle") {
+      try {
+        o.onCrackle?.();
+      } catch {
+        /* 光那一边出错不能连累声音 */
+      }
+    }
     if (played.length > 40) played = played.slice(-40);
     return true;
   }

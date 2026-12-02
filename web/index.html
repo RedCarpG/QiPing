@@ -137,7 +137,7 @@
         <!-- 不能反悔的事先问一句：认输、正下着点新局（认输 · 求和 · 接着下，求和是 #confirm-alt）、游历放弃这一关；焦点在「不做」那个，Esc 收起 -->
         <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-say" hidden>
           <div class="confirm-head"><span class="jr-oops-seal" aria-hidden="true">慎</span><p id="confirm-say"></p></div>
-          <div class="confirm-row"><button id="confirm-yes" class="chip warn" type="button"></button><button id="confirm-alt" class="chip" type="button" hidden></button><button id="confirm-no" class="chip primary" type="button"></button></div>
+          <div class="confirm-row"><button id="confirm-yes" class="chip warn" type="button"></button><button id="confirm-alt" class="chip" type="button" hidden></button><button id="confirm-no" class="chip ink" type="button"></button></div>
         </div>
         <p id="ktip" class="ktip" role="status" hidden><span id="ktip-say"></span><button id="ktip-back" class="link" type="button">回去</button></p>
         <!-- 启蒙、窄窗口：题面放在棋盘上面一行（抽屉里是她的话和按钮） -->
@@ -196,7 +196,7 @@
                 <div class="chips">
                   <button class="chip" type="button" data-ask="play">会，直接下</button
                   ><button class="chip" type="button" data-ask="exam">会一点，考考我</button
-                  ><button class="chip primary" type="button" data-ask="teach">不会，你教我</button>
+                  ><button class="chip ink" type="button" data-ask="teach">不会，你教我</button>
                 </div>
                 <div class="note">以后想学，玩法里还有「启蒙」。</div>
               </div>
@@ -290,7 +290,7 @@
             </div>
             <!-- 细则：路数、让子、执红执黑、花样、长说明先收着（docs/board-games-ui.md U2），点笺头的「细则」展开；收没收记在偏好里 -->
             <div class="sheet-go">
-              <button id="sheet-go" class="chip primary big" type="button">开始</button><span class="note" aria-hidden="true">回车</span>
+              <button id="sheet-go" class="chip ink big" type="button">开始</button><span class="note" aria-hidden="true">回车</span>
               <!--右边那两个链接拿掉了；棋录在 Esc 菜单，棋谱本在菜单「棋缘」那一页 -->
             </div>
           </div>
@@ -363,7 +363,7 @@
           <div id="primer-ask" class="xq-offer pr-askbox" hidden role="group" aria-label="你会下象棋吗？">
             <button id="pa-play" class="chip" type="button">会，直接下</button>
             <button id="pa-exam" class="chip" type="button">会一点，考考我</button>
-            <button id="pa-teach" class="chip primary" type="button">不会，你教我</button>
+            <button id="pa-teach" class="chip ink" type="button">不会，你教我</button>
           </div>
           <!-- 赌注（docs/board-games/bond.md §3.3）：欠着的这盘兑现、这盘赌了什么、落子前挑一样 -->
           <div id="wager" class="wager" hidden role="group" aria-label="赌注" aria-live="polite"></div>
@@ -421,7 +421,7 @@
             </div>
           </div>
           <p class="note" id="rv-note"></p>
-          <p class="rv-go"><button id="rv-start" class="chip primary" hidden>一步步看这一局</button></p>
+          <p class="rv-go"><button id="rv-start" class="chip ink" hidden>一步步看这一局</button></p>
           <!-- 记谱（象棋、围棋）：默认收着一行，点了展开 -->
           <button id="rv-moves-t" class="rv-moves-t" type="button" aria-expanded="false" aria-controls="rv-moves" hidden>记谱 ›</button>
           <ol id="rv-moves" class="xq-moves rv-moves" aria-label="记谱：点一步，棋盘跳到那一步" hidden></ol>
@@ -462,7 +462,7 @@
               <button data-lighting="live" role="radio">跟着时间天气</button><button data-lighting="theme" role="radio">只跟主题</button
               ><button data-lighting="off" role="radio">关</button>
             </div>
-            <div class="note fold-note">跟着时间天气：白天窗光和树影，黄昏变暖、灯慢慢亮，夜里一组灯；阴天、雨天、下雪跟着你那里的天气（要在 Cirra 里给天气权限，没给就当晴天；没设城市按电脑的钟）。只跟主题：一直是晴天白天。关：不打光。</div>
+            <div class="note fold-note">跟着时间天气：白天窗光和树影，黄昏变暖、火光慢慢亮起来，夜里只点一处火（冷天一盆炭火，别的时候一盏油灯）；阴天、雨天、下雪跟着你那里的天气（要在 Cirra 里给天气权限，没给就当晴天；没设城市按电脑的钟）。只跟主题：一直是晴天白天。关：不打光。</div>
           </div>
           <div>
             <div class="lbl" id="lbl-motion">动效</div>

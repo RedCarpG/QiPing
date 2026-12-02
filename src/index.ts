@@ -83,9 +83,9 @@ import { LEVEL_NAME, contextFull, contextLine, stateText, ADAPT_STYLE } from "./
 import type { ToPage } from "./protocol.js";
 import { WINDOW, SOURCE, type GameId, type AdaptGame, isGame } from "./consts.js";
 import { type FromPage, cleanText, gameOfTag, parse } from "./protocol.js";
-import { type GameEnd, loadStats } from "./stats.js";
+import { loadStats } from "./stats.js";
 import { loadPrefs } from "./prefs.js";
-import type { AdaptLive, Live } from "./live.js";
+import type { AdaptLive } from "./live.js";
 import { GUIDE_HOW, askText, momentText } from "./ask-text.js";
 import { createSavesHost } from "./saves-host.js";
 import { createSealHost } from "./seal-host.js";
@@ -94,6 +94,7 @@ import { createGoHost } from "./go-host.js";
 import { createXiangqiHost } from "./xiangqi-host.js";
 import { createAdaptHost } from "./adapt-host.js";
 import { createAftermathHost } from "./aftermath-host.js";
+import { createGameHost } from "./game-host.js";
 import { createBondOpening } from "./bond-opening.js";
 import { createPrimerHost } from "./primer-host.js";
 import { createContestHost } from "./contest-host.js";
@@ -697,7 +698,7 @@ export function activate(
 
   // ── 「跟着你」（src/adapt-host.ts，docs/adaptive-level.md §3、§4）────────────
   const adaptHost = createAdaptHost({ ...ctx, levels, plans, recording, notes, xqNotes: () => xqNotes(), xqView: (x) => xqView(x), deepKey: (id, plies, unit) => deepKey(id, plies, unit) });
-  const { sendPlan, adaptCheck, rungUsed, dropDeep, forgetDeep, levelEnd, debugPinStep, takePin, deepResult, noteRun, shiftEnd } = adaptHost;
+  const { sendPlan, adaptCheck, rungUsed, dropDeep, forgetDeep, debugPinStep, takePin, deepResult } = adaptHost;
 
   // ── 开局（五子棋在这里开；围棋、象棋转给 startGo、startXiangqi）─────────────────────────────
   function startGame(m: Extract<FromPage, { type: "game-start" }>) {
@@ -838,30 +839,6 @@ export function activate(
   // ── 存档导出、导入（src/saves-host.ts，docs/standalone.md §16） ──
   const { savesExport, savesImport } = createSavesHost({ cirra, post, now, out: opts, version: opts.version, reload: opts.reload });
 
-  /** 一局完了：默契、她记下的事（只看算了的局；不算的什么都不改）。 */
-  function bondEnd(game: Live, m: GameEnd): Settled {
-    const g: BondGame = {
-      game: "gomoku",
-      mode: m.mode,
-      // 「跟着你」当「认真」（§4.5，level 已经是 normal）；试探局按「让着你」（§4.7）
-      level: m.probe ? "easy" : m.level,
-      result: m.result,
-      resigned: m.resigned,
-      turns: m.moves,
-      yourMoves: m.yourMoves,
-      ...(m.thinkMs !== undefined ? { thinkMs: m.thinkMs } : {}),
-      blunders: game.blunders,
-      goods: game.goods,
-      intercepts: game.intercepts,
-      undos: m.undos,
-      scores: Array.from({ length: game.view.moves.length }, (_, k) => game.view.plies[k]?.score ?? null),
-      moves: [...game.view.moves],
-      ...(records.current ? { recordId: records.current.id } : {}),
-      at: now(),
-    };
-    return bondSettle(g, game.guideFacts);
-  }
-
   let keptNow: LedgerItem[] = [];
   /** 一局（哪种棋都行）交给棋缘：默契、她记下的事（只看算了的局；不算的什么都不改）。 */
   function bondSettle(g: BondGame, guide?: GuideFacts): Settled {
@@ -882,15 +859,19 @@ export function activate(
     return { counted: out.counted, graduated: !!out.graduated, out, kept: keptNow };
   }
 
-  // ── 一盘下完以后（src/aftermath-host.ts）：五子棋终局、关键一手、情绪延续、回到桌面后她提一句 ──────
-  const afterHost = createAftermathHost({ ...ctx, save, aft, q2, q3, betNow, bondEnd: (g, m) => bondEnd(g, m), endWith, levelEnd, shiftEnd, takePin, sendPlan, noteRun, notes, sendLeft, sendStats, writeStyleFile });
-  const { moodFor, deepKey, desk, endGame, writeStyle } = afterHost;
+  // ── 终局流水线（src/game-host.ts）：三种棋一局下完记成绩、交给棋缘和「跟着你」、她说终局那句 ──────
+  const gameHost = createGameHost({ ...ctx, aft, adapt: adaptHost, q2, q3, betNow, bondSettle, endWith, primerGameEnd: (g, id) => primerGameEnd(g, id), save, sendStats, sendLeft, writeStyleFile });
+  const { writeStyle } = gameHost;
+
+  // ── 一盘下完以后（src/aftermath-host.ts）：五子棋终局的钩子、情绪延续、回到桌面后她提一句 ──────
+  const afterHost = createAftermathHost({ ...ctx, aft, game: gameHost, takePin, notes, sendLeft, sendStats, save });
+  const { moodFor, deepKey, desk, endGame } = afterHost;
 
   // ── 象棋（src/xiangqi-host.ts，docs/xiangqi.md，X1、X2）─────────────────────────────
-  const { xqYou, xqView, xqNotes, startXiangqi, xqMoveMsg, xqPlyMsg, xqConfirm, xqAsk, xqIllegal, drawAsked, xqDraw, endXiangqi } = createXiangqiHost({ ...ctx, adapt: adaptHost, after: afterHost, primer, primerGameEnd: (g, id) => primerGameEnd(g, id), savePrimer: () => savePrimer(), q2, q3, plans, recording, beginRecord, betNow, bondOpening, bondSettle, openWith, endWith, save, savePrefs, sendLeft, sendStats });
+  const { xqYou, xqView, xqNotes, startXiangqi, xqMoveMsg, xqPlyMsg, xqConfirm, xqAsk, xqIllegal, drawAsked, xqDraw, endXiangqi } = createXiangqiHost({ ...ctx, adapt: adaptHost, after: afterHost, game: gameHost, primer, savePrimer: () => savePrimer(), q2, plans, recording, beginRecord, bondOpening, openWith, save, savePrefs, sendLeft });
 
   // ── 围棋（src/go-host.ts，docs/go.md，G1）─────────────────────────────
-  const { startGo, goMove, goPlyMsg, goConfirm, goUndo, goScore, endGo, goAsk } = createGoHost({ ...ctx, adapt: adaptHost, after: afterHost, primer, primerGameEnd: (g, id) => primerGameEnd(g, id), savePrimer: () => savePrimer(), q2, q3, plans, recording, beginRecord, betNow, bondOpening, bondSettle, openWith, endWith, save, sendLeft, sendStats, notes });
+  const { startGo, goMove, goPlyMsg, goConfirm, goUndo, goScore, endGo, goAsk } = createGoHost({ ...ctx, adapt: adaptHost, after: afterHost, game: gameHost, primer, savePrimer: () => savePrimer(), q2, plans, recording, beginRecord, bondOpening, openWith, save, sendLeft, notes });
 
   // ── 问她（三种棋都从这里进，围棋、象棋转给 goAsk、xqAsk）─────────────────────────────
   function ask(m: Extract<FromPage, { type: "ask" }>) {

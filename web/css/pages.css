@@ -204,6 +204,8 @@ button.icon::after {
 .chip::after {
   display: none;
 }
+/* 按钮两档：主是实心墨（.ink，一屏最多一个往下走的），次是光的 .chip。
+   启蒙题签里的「下一步」是主的大号（.nx-go，primer.css）；盘边刻字的主按钮同样叫 .ink（slips.css） */
 .chip.ink {
   background: var(--accent);
   color: var(--bg-solid, #f6f0e3);
@@ -745,10 +747,6 @@ button.icon::after {
   display: flex;
   gap: 0.6rem;
   margin: 0;
-}
-.chip.primary {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 span.dot {
   width: 0.7rem;

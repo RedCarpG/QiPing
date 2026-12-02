@@ -1,20 +1,16 @@
-// 围棋（docs/go.md，G1）的一局：开局（让子、贴目）、每一手、她的分析报来、悔棋、点目和终局（记成绩、交给棋缘和「跟着你」、她说终局那句）、问她。
+// 围棋（docs/go.md，G1）的一局：开局（让子、贴目）、每一手、她的分析报来、悔棋、点目、终局的钩子（流水线在 src/game-host.ts）、问她。
 // 规则和分析在 web/，这里管接线。从 index.ts 的 activate() 里拆出来：各块都要的在 ctx（src/ctx.ts），
-// 「跟着你」、一盘下完以后两个 host 整个传进来，别的从 deps 进来。
+// 「跟着你」、一盘下完以后、终局流水线三个 host 整个传进来，别的从 deps 进来。
 
 import type { PluginReactionLine } from "cirra-plugins-kit/api";
 
-import type { BondGame } from "./bond.js";
-import type { GuideFacts } from "./ledger.js";
 import { openingLead } from "./lines.js";
 
 import { dropStale, dropTalk, noteYourMove } from "./talk-pace.js";
 import * as after from "./aftermath.js";
 
-import { FINALE, endLine, finaleOf, type Face } from "./finale.js";
 import { PrimerStore } from "./primer.js";
 
-import type { PrimerGame } from "./primer-banks.js";
 
 import { aidedBy } from "./plies.js";
 
@@ -40,55 +36,49 @@ import { BLACK as GO_BLACK, Game as GoGame, WHITE as GO_WHITE, coordName } from 
 
 import { goHcOfferOf, goHcRunNext } from "./go-handicap.js";
 
-import { roundSummary } from "./bond-q3.js";
 
 import type { PluginTalkRequest } from "./talk-host.js";
 import { LEVEL_NAME, ADAPT_STYLE, HANDICAP_STYLE, LETTING, adaptLine } from "./talk-text.js";
 
 import type { AdaptGame } from "./consts.js";
 import type { FromPage } from "./protocol.js";
-import { goResultText, type GameEnd, summary, tally, endKind, goStreakName } from "./stats.js";
+import { goResultText, type GameEnd, goStreakName } from "./stats.js";
 
-import { goYourMoves, type AdaptLive } from "./live.js";
-import { graduateTalk } from "./ask-text.js";
+import { goYourMoves, type AdaptLive, type GoLive } from "./live.js";
 
-import type { Ctx, SpeakExtra } from "./ctx.js";
+import type { Ctx } from "./ctx.js";
 import type { RecordMeta } from "./records.js";
-import type { Settled } from "./state.js";
 import type { bondPlay } from "./bond-play.js";
-import type { bondQ3 } from "./bond-q3.js";
 import type { AdaptHost } from "./adapt-host.js";
 import type { AftermathHost } from "./aftermath-host.js";
+import type { GameAdapter, GameHost } from "./game-host.js";
 import type { BondOpening } from "./bond-opening.js";
 export interface GoDeps extends Ctx {
   /** 「跟着你」（src/adapt-host.ts）。 */
   adapt: AdaptHost;
   /** 一盘下完以后（src/aftermath-host.ts）。 */
   after: AftermathHost;
+  /** 终局流水线（src/game-host.ts）。 */
+  game: GameHost;
   primer: PrimerStore;
-  primerGameEnd(game: PrimerGame, recordId?: string): string;
   savePrimer(): unknown;
   q2: ReturnType<typeof bondPlay>;
-  q3: ReturnType<typeof bondQ3>;
   plans: Partial<Record<AdaptGame, { rung: string; probe: boolean; first: boolean; guide: string | null }>>;
   recording(): boolean;
   beginRecord(meta: Omit<RecordMeta, "turns" | "result" | "startedAt">): void;
-  betNow(): string | null;
   bondOpening: BondOpening;
-  bondSettle(g: BondGame, guide?: GuideFacts): Settled;
   openWith(line: { id: string; values?: Record<string, string | number>; ask: boolean }, req: Omit<PluginTalkRequest, "onText">, onEnd?: (text: string | null) => void, lead?: string): void;
-  endWith(line: { id: string; values: Record<string, string | number> }, face: Face, req: Omit<PluginTalkRequest, "onText">, extra?: SpeakExtra): void;
   /** 存成绩（stats.json）。 */
   save(): void;
   sendLeft(): unknown;
-  sendStats(): unknown;
   notes(): string[];
 }
 
 export function createGoHost(d: GoDeps) {
-  const { cirra, post, now, rng, S, records, talk, sayLine, speak, pushContext, primer, primerGameEnd, savePrimer, q2, q3, plans, recording, beginRecord, betNow, bondOpening, bondSettle, openWith, endWith, save, sendLeft, sendStats, notes } = d;
-  const { adaptCheck, levelEnd, noteRun, sendPlan, shiftEnd, takePin } = d.adapt;
-  const { keyEnding, moodFor, noteAfter } = d.after;
+  const { post, now, rng, S, records, sayLine, speak, pushContext, primer, savePrimer, q2, plans, recording, beginRecord, bondOpening, openWith, save, sendLeft, notes } = d;
+  const { adaptCheck, sendPlan } = d.adapt;
+  const { moodFor } = d.after;
+  const { endGameWith } = d.game;
 
   function startGo(m: Extract<FromPage, { type: "game-start" }>) {
     S.live = null;
@@ -352,47 +342,38 @@ export function createGoHost(d: GoDeps) {
     else if (m.phase === "resume") g.moments.passSaid = false;
   }
 
-  function endGo(m0: GameEnd) {
-    const g = S.goLive;
-    if (!g || g.over) return;
-    if (g.branch) {
-      // 换一手下完了：不算成绩、不进记录、不交代给她；说一句台词
-      g.over = true;
-      dropTalk(g);
-      talk.setContext(null);
-      sayLine(endKind(m0), { margin: typeof m0.margin === "number" ? marginShort(m0.margin) : "", moves: m0.moves });
-      sendLeft();
-      return;
-    }
+  /** 围棋的终局钩子（src/game-host.ts 的流水线照它填）。 */
+  const goEnd: GameAdapter<GoLive> = {
+    id: "go",
+    unit: "手",
+    // 数连着下了几盘在记成绩之前；启蒙那一盘在定品之后才结
+    order: { runFirst: true, primerLate: true },
+    branchValues: (m) => ({ margin: typeof m.margin === "number" ? marginShort(m.margin) : "", moves: m.moves }),
     // 试探局（§4.7）：成绩不算连胜，棋缘按手下留情
-    const m: GameEnd = g.adapt?.probe ? { ...m0, probe: true } : m0;
-    g.over = true;
-    dropTalk(g);
-    noteRun();
-    S.stats = tally(S.stats, m);
+    tag: (g, m0) => (g.adapt?.probe ? { ...m0, probe: true } : m0),
     // 让子她提议：同一路数、同一难度、同一种让子连着的结果（「棋逢对手」、指点、启蒙那一盘、试探局不算）
-    const gst = S.stats.go?.[String(g.view.size) as "9"];
-    if (gst)
-      gst.hcRun = goHcRunNext(gst.hcRun ?? null, {
-        mode: g.mode,
-        level: g.view.level,
-        size: g.view.size,
-        handicap: g.view.handicap,
-        giver: g.herColor === "black" ? "you" : "her",
-        result: m.result,
-        probe: m.probe,
-        adaptive: !!g.adapt,
-        primer: g.primer,
-      });
-    save();
-    sendStats();
-    talk.setContext(null);
-    const size = g.view.size;
-    // 棋缘（G2 接上，board-games/coaching.md §3.9）：指点局只记「她教你」、不记仇；出师、默契和五子棋、象棋同一套
-    const settled = bondSettle(
-      {
+    afterTally: (g, m) => {
+      const gst = S.stats.go?.[String(g.view.size) as "9"];
+      if (gst)
+        gst.hcRun = goHcRunNext(gst.hcRun ?? null, {
+          mode: g.mode,
+          level: g.view.level,
+          size: g.view.size,
+          handicap: g.view.handicap,
+          giver: g.herColor === "black" ? "you" : "her",
+          result: m.result,
+          probe: m.probe,
+          adaptive: !!g.adapt,
+          primer: g.primer,
+        });
+    },
+    mode: (g) => g.mode,
+    viewMode: (g) => g.mode,
+    // 棋缘（board-games/coaching.md §3.9）：指点局只记「她教你」、不记仇；出师、默契和五子棋、象棋同一套
+    bond: (g, m) => ({
+      game: {
         game: "go",
-        size,
+        size: g.view.size,
         mode: g.mode,
         // 「棋逢对手」当「认真」（level 已经是 normal）；试探局按「手下留情」
         level: m.probe ? "easy" : m.level,
@@ -405,121 +386,75 @@ export function createGoHost(d: GoDeps) {
         goods: g.goods,
         intercepts: g.intercepts,
         undos: m.undos,
-        scores: Array.from({ length: g.view.moves.length }, (_, k) => g.plies[k]?.score ?? null),
+        scores: goEnd.scores(g),
         moves: [...g.view.moves],
         ...(records.current ? { recordId: records.current.id } : {}),
         at: now(),
       },
-      g.mode === "guide" ? g.guideFacts : undefined,
-    );
-    const grad = settled.graduated ? graduateTalk("go") : null;
-    const bet = betNow();
-    const q = q2.end({
-      game: "go",
-      mode: g.mode,
-      result: m.result,
-      counted: settled.counted,
-      undos: m.undos,
-      lite: { you: g.view.you, moves: [...g.view.moves], size, ...(g.view.handicap ? { handicap: g.view.handicap } : {}) },
-      handicap: !!g.view.handicap,
-      mimic: m.mimic ?? 0,
-      special: g.primer,
-      ...(records.current ? { recordId: records.current.id } : {}),
-    });
-    // 水平分（9 路，§3.6）：对弈、指点（用了帮助的手不算、不用胜负）都算；让子局只用质量。突变那句在这一局的 ending 里说
-    let sw: ReturnType<typeof shiftEnd> | null = null;
-    if (size === 9) {
-      const shift = levelEnd(
-        "go",
-        { adapt: g.adapt, mine: goYourMoves(g), level: m.level, mode: g.mode, result: m.result, turns: m.moves, handicap: !!m.handicap },
-        settled.counted,
-      );
-      if (shift) sw = shiftEnd("go", shift, { adaptive: !!g.adapt, level: m.level, mode: g.mode });
-    }
-    // 定品（src/pin.ts）：这一局升了品，终局那句带上（13、19 路没有梯子，不定）
-    const pn = size === 9 ? takePin() : null;
+      ...(g.mode === "guide" ? { guide: g.guideFacts } : {}),
+    }),
+    lite: (g) => ({ you: g.view.you, moves: [...g.view.moves], size: g.view.size, ...(g.view.handicap ? { handicap: g.view.handicap } : {}) }),
+    handicap: (g) => !!g.view.handicap,
+    special: (g) => g.primer,
     // 启蒙第八课那一盘：下完就算学完，终局这一句就是课末那一句（不说两次）
-    const primerEnd = g.primer && g.mode === "guide" ? primerGameEnd("go", records.current?.id) : null;
-    const fin = finaleOf({
+    primer: (g) => g.primer && g.mode === "guide",
+    // 水平分（9 路，§3.6）：对弈、指点（用了帮助的手不算、不用胜负）都算；让子局只用质量
+    level: (g, m, s) =>
+      g.view.size === 9 ? { o: { adapt: g.adapt, mine: goYourMoves(g), level: m.level, mode: g.mode, result: m.result, turns: m.moves, handicap: !!m.handicap }, counted: s.counted } : null,
+    // 13、19 路没有梯子，不定品
+    pins: (g) => g.view.size === 9,
+    finale: (g, m, o) => ({
       result: m.result,
       resigned: m.resigned,
       herResigned: !!m.herResigned,
       hard: m.level === "hard" && g.mode === "play",
-      scores: size <= 9 ? g.plies.map((p) => p?.score) : [],
+      scores: g.view.size <= 9 ? g.plies.map((p) => p?.score) : [],
       margin: m.margin ?? null,
-      graduated: settled.graduated,
-      primer: !!primerEnd,
-    });
-    const endId = m.timeout ? "blitz-timeout" : endLine(endKind(m), fin);
-    // 关键一手（局后反应）：9 路有分析才挑；出师、启蒙那一盘终局说那件事，不点评
-    const key = after.pickKey(goKeyPlies(size, g.plies));
-    const ke = grad || primerEnd || sw || pn ? null : keyEnding(key, goKeyWords(g.view, g.plies), records.current?.id, g.mode);
-    endWith({ id: endId, values: { margin: typeof m.margin === "number" ? marginShort(m.margin) : "", moves: m.moves } }, FINALE[fin],
-      {
-        kind: "ending",
-        turn: foldTurn(m.moves, size),
-        state: goStateText(g.view, {
-          result: m.result,
-          margin: m.margin ?? null,
-          resigned: m.resigned ? "you" : m.herResigned ? "her" : null,
-          notes: notes(),
-        }),
-        event: `一局围棋完了：${m.timeout ? "快棋里主人超时了，她赢了" : goResultText(m)}，一共 ${m.moves} 手${g.blunders ? `；主人这局大错 ${g.blunders} 次` : ""}${g.goods ? `、好棋 ${g.goods} 次` : ""}。${primerEnd ?? grad?.event ?? sw?.event ?? ke?.event ?? ""}${pn?.event ?? ""}${q.event}`,
-        style: q.style + (pn?.style ?? "") + (primerEnd
-          ? "一两句，像师姐看完学生下完第一盘。输赢都不要紧；提议他以后先下指点局，她看着。别报坐标，别夸张。"
-          : grad
-            ? grad.style
-            : sw
-              ? `${sw.style}别说目数。`
-              : `一两句。${ke?.style ?? ""}别说目数。`),
-        filler: false,
-        maxChars: ke || pn ? 80 : 60,
-        emotion: FINALE[fin].emotion,
-        ...(grad ? { fallback: { kind: "guide-graduate" } as PluginReactionLine } : pn ? { fallback: pn.fallback } : sw ? { fallback: { kind: sw.fallback } as PluginReactionLine } : ke ? { fallback: ke.fallback } : {}),
-      },
-      { ...(ke?.see ? { see: ke.see } : {}), ...(q.onEnd ? { onEnd: q.onEnd } : {}) },
-    );
-    noteAfter({
-      game: "go",
-      finale: fin,
-      mode: g.mode,
-      result: m.result,
-      at: now(),
-      resigned: m.resigned,
-      moves: m.moves,
-      ...(records.current ? { recordId: records.current.id } : {}),
-      key: key ? { turn: key.turn, kind: key.kind, unit: "手" } : null,
-      lowest: size <= 9 ? after.lowest(g.plies.map((p) => p?.score)) : null,
-    });
-    records.end(m.result, m.resigned, {
+      graduated: o.graduated,
+      primer: o.primer,
+    }),
+    // 关键一手（局后反应）：9 路有分析才挑
+    keyPlies: (g) => goKeyPlies(g.view.size, g.plies),
+    keyWords: (g) => goKeyWords(g.view, g.plies),
+    ending: (g, m) => ({
+      values: { margin: typeof m.margin === "number" ? marginShort(m.margin) : "", moves: m.moves },
+      turn: foldTurn(m.moves, g.view.size),
+      state: goStateText(g.view, {
+        result: m.result,
+        margin: m.margin ?? null,
+        resigned: m.resigned ? "you" : m.herResigned ? "her" : null,
+        notes: notes(),
+      }),
+      head: `一局围棋完了：${m.timeout ? "快棋里主人超时了，她赢了" : goResultText(m)}，一共 ${m.moves} 手`,
+    }),
+    style: (_g, { q, pn, grad, sw, ke, primerEnd }) =>
+      q.style +
+      (pn?.style ?? "") +
+      (primerEnd
+        ? "一两句，像师姐看完学生下完第一盘。输赢都不要紧；提议他以后先下指点局，她看着。别报坐标，别夸张。"
+        : grad
+          ? grad.style
+          : sw
+            ? `${sw.style}别说目数。`
+            : `一两句。${ke?.style ?? ""}别说目数。`),
+    lowest: (g) => (g.view.size <= 9 ? after.lowest(g.plies.map((p) => p?.score)) : null),
+    recordEnd: (m) => ({
       ...(typeof m.margin === "number" ? { margin: m.margin } : {}),
       ...(m.dead?.length ? { dead: m.dead } : {}),
       ...(m.herResigned ? { herResigned: true } : {}),
       ...(m.agreed ? { reason: "agreed" } : {}),
-    });
-    if (g.mode === "play" && m.level !== "easy" && !m.probe) cirra.games.record({ name: goStreakName(size), value: S.stats.go?.[String(size) as "9"]?.bestStreak ?? 0, better: "higher", unit: "局" });
-    const extras = q3.afterGame({
-      game: "go",
-      mode: g.mode,
-      level: m.probe ? "easy" : m.level,
-      result: m.result,
-      counted: settled.counted,
-      out: settled.out ?? null,
-      kept: settled.kept ?? [],
-      scores: Array.from({ length: g.view.moves.length }, (_, k) => g.plies[k]?.score ?? null),
-      goods: g.goods,
-      blunders: g.blunders,
-      yourMoves: m.yourMoves,
-      bet,
-      lite: { you: g.view.you, moves: [...g.view.moves], size, ...(g.view.handicap ? { handicap: g.view.handicap } : {}) },
-      primerDone: !!primerEnd,
-      special: !!g.primer,
-      ...(records.current ? { recordId: records.current.id } : {}),
-    });
-    talk.round({ summary: roundSummary(summary(m, S.stats), extras), ...(records.current ? { recordId: records.current.id } : {}) });
-    cirra.diary.count("棋枰");
-    if (size === 9) sendPlan("go");
-    sendLeft();
+    }),
+    bests: (g, m) =>
+      g.mode === "play" && m.level !== "easy" && !m.probe ? [{ name: goStreakName(g.view.size), value: S.stats.go?.[String(g.view.size) as "9"]?.bestStreak ?? 0, better: "higher", unit: "局" }] : [],
+    scores: (g) => Array.from({ length: g.view.moves.length }, (_, k) => g.plies[k]?.score ?? null),
+    plan: (g) => g.view.size === 9,
+    styleNote: () => null,
+  };
+
+  function endGo(m0: GameEnd) {
+    const g = S.goLive;
+    if (!g || g.over) return;
+    endGameWith(goEnd, g, m0);
   }
 
   /** 下围棋时你在侧边栏说的、快捷问题（提示、为什么、这步怎么样）：有分析就照分析的事实回，只说档。 */

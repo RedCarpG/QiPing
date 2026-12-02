@@ -130,7 +130,7 @@ describe("光影：天气 → 哪种光", () => {
     // 没给天气权限：只按钟、当晴天
     expect(skyOf({ date: at(12), kind: null })).toEqual({ phase: 0, weather: "clear" });
   });
-  it("晴天白天就是 L1 的白天；夜里一组灯（阴、雨、雷雨、雪的夜里灯下面再混一点冷的窗光，见 lighting-night-sky.test.ts）", () => {
+  it("晴天白天就是 L1 的白天；夜里一处火光（阴、雨、雷雨、雪的夜里火光下面再混一点冷的窗光，见 lighting-night-sky.test.ts）", () => {
     const { time: _t, ...day } = lightOf("day", false);
     const L = lightsOf({ phase: 0, weather: "clear" }, false);
     expect(L.b).toBeNull();
@@ -152,7 +152,7 @@ describe("光影：天气 → 哪种光", () => {
     expect(goboOptsOf("cloudy").soft ?? 0).toBeGreaterThan(goboOptsOf("clear").soft ?? 0);
     expect(goboOptsOf("clear").rain).toBeUndefined();
   });
-  it("黄昏：窗光变暖（琥珀）、变低、变暗，和一组灯按 smoothstep 混", () => {
+  it("黄昏：窗光变暖（琥珀）、变低、变暗，和火光按 smoothstep 混", () => {
     const L = lightsOf({ phase: 0.5, weather: "clear" }, false);
     expect(L.b).toEqual(lightOf("night", false));
     expect(L.mix).toBeCloseTo(0.5);

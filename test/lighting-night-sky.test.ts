@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NIGHT_MIX, lightOf, lightsOf, nightWindow } from "../web/feel-lighting.js";
 
 describe("夜里的天气光", () => {
-  it("晴夜只有一组灯，和以前一样", () => {
+  it("晴夜只有火光，没有窗光", () => {
     for (const dark of [false, true]) expect(lightsOf({ phase: 1, weather: "clear" }, dark)).toEqual({ a: lightOf("night", dark), b: null, mix: 0 });
     expect(nightWindow("clear", false)).toBeNull();
   });

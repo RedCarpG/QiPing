@@ -815,7 +815,7 @@ export function createXqPrimer(ctx) {
       li.append(head);
       if (k === sel) {
         const acts = el("div", "pr-acts");
-        acts.append(button(st === "learning" ? "接着学" : st === "todo" ? "开始学" : "再学一遍", "chip primary", () => openLesson(k)));
+        acts.append(button(st === "learning" ? "接着学" : st === "todo" ? "开始学" : "再学一遍", "chip ink", () => openLesson(k)));
         if (examOf(l.id) && st !== "done" && st !== "skipped") acts.append(button("考一道", "chip", () => openExam(l.id), "会的话考一道，做对了这一课算学过"));
         if (st === "learning") acts.append(button("从头学这一课", "chip", () => openLesson(k, true)));
         li.append(acts);

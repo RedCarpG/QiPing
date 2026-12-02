@@ -410,7 +410,7 @@ export function renderWager(box, w, h = {}) {
     head("赌注 ", owe.text);
     if (owe.loser === "you") {
       const r = row();
-      if (owe.stake === "say" && !owe.said) r.append(btn("认了", "primary", () => onSaid?.(), `认了：${owe.line ?? "愿赌服输"}`));
+      if (owe.stake === "say" && !owe.said) r.append(btn("认了", "ink", () => onSaid?.(), `认了：${owe.line ?? "愿赌服输"}`));
       r.append(btn("不认这个", "", () => onWelch?.(), "不认这个赌注（她会记一笔）"));
     }
     return;
@@ -434,7 +434,7 @@ export function renderWager(box, w, h = {}) {
     input.maxLength = nick ? 6 : c.max;
     input.placeholder = nick ? "2–6 个汉字" : `最多 ${c.max} 个字`;
     input.setAttribute("aria-label", nick ? "外号（2–6 个汉字）" : `题字（最多 ${c.max} 个字）`);
-    const ok = el("button", "chip primary", nick ? "起" : "题");
+    const ok = el("button", "chip ink", nick ? "起" : "题");
     ok.type = "submit";
     const no = btn("算了", "", () => onSkip?.());
     form.addEventListener("submit", (e) => {
@@ -466,7 +466,7 @@ export function renderWager(box, w, h = {}) {
     head("她不赌 ", w.refused.name);
     sub(w.refused.why);
     row(
-      btn("换一样", "primary", () => {
+      btn("换一样", "ink", () => {
         wagerPicking = true;
         renderWager(box, { ...w, refused: null }, h);
       }),
@@ -477,7 +477,7 @@ export function renderWager(box, w, h = {}) {
   if (w.offer) {
     head("她想赌 ", w.offer.name);
     sub(`${w.offer.text}。`);
-    const r = row(btn("应了", "primary", () => onSet?.(w.offer.stake), `应了：${w.offer.name}`));
+    const r = row(btn("应了", "ink", () => onSet?.(w.offer.stake), `应了：${w.offer.name}`));
     if (w.offer.more) r.append(btn("换一样", "", () => onSwap?.(), "让她换一样赌"));
     r.append(btn("不赌", "", () => onSet?.(null)));
     return;
@@ -686,7 +686,7 @@ export function renderAlbumPage(box, page, { onBack, onView, onReview, onExport,
     b.addEventListener("click", fn);
     return b;
   };
-  row.append(btn("看这局", "primary", () => onView?.(page.id)), btn("复盘", "", () => onReview?.(page.id), page.key ? `复盘，停在第 ${page.key} ${page.unit}` : "复盘"), btn("导出", "", () => onExport?.(page.id)));
+  row.append(btn("看这局", "", () => onView?.(page.id)), btn("复盘", "", () => onReview?.(page.id), page.key ? `复盘，停在第 ${page.key} ${page.unit}` : "复盘"), btn("导出", "", () => onExport?.(page.id)));
   const id = `album:${page.id}`;
   const sure = now - (arming.get(id) ?? 0) < 3000;
   const del = btn(sure ? "拿掉？" : "拿掉", sure ? "sure" : "", () => {
@@ -752,7 +752,7 @@ export function renderAlbumOffer(box, offer, { onKeep, onDecline, onSee, added, 
     lab.append(pick);
     box.append(lab);
   }
-  const keep = el("button", "chip primary", offer.full ? "换掉并收下" : "收下");
+  const keep = el("button", "chip ink", offer.full ? "换掉并收下" : "收下");
   keep.type = "button";
   keep.addEventListener("click", () => onKeep?.(offer.recordId, pick ? pick.value : undefined));
   const no = el("button", "chip", "不用");

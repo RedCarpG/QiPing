@@ -280,15 +280,74 @@ describe.skipIf(!pw)("粒子（页面）", () => {
     await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { motion: "normal" }, talkLevel: "normal" }));
     await page.clock.runFor(300);
     expect((await sway()).timer).toBe(true);
-    // 雨天摇得比晴天大；晴天夜里没有窗影，不摇
+    // 雨天摇得比晴天大；晴天夜里没有窗影，树不摇（那一圈照转，是夜里的火光在跳，下一条）
     await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "rain" }));
     await page.clock.runFor(2600);
     expect((await sway()).amp).toBeGreaterThan(s0.amp);
     await page.evaluate(() => window.__boardGamesLighting.force({ phase: 1, weather: "clear" }));
     await page.clock.runFor(2600);
-    s = await sway();
-    expect([s.timer, s.shown]).toEqual([false, false]);
+    expect((await page.evaluate(() => window.__boardGamesLighting.birds())).kind).toBeNull();
+    expect((await page.evaluate(() => window.__boardGamesLighting.flame())).kind).toBe("brazier");
     await page.close();
+  });
+  it("夜里的火光（光影开，§2.6）：冷季炭火、暖季油灯；跟树影摇同一圈定时器跳（不排 rAF）；噼啪一声亮一下；暂停、动效「少」「关」、白天不跳", { timeout: 180_000 }, async () => {
+    const page = await open({ lit: true, prefs: { game: "gomoku" }, at: "2026-11-22T21:00:00" });
+    await scene(page, "gomoku-drop");
+    const sway = () => page.evaluate(() => window.__boardGamesLighting.sway());
+    const flame = () => page.evaluate(() => window.__boardGamesLighting.flame());
+    const f0 = await flame();
+    expect(f0.kind).toBe("brazier");
+    const s0 = await sway();
+    expect([s0.timer, s0.shown]).toEqual([true, true]);
+    const r0 = await page.evaluate(() => window.__rafN);
+    // 跳：每秒约 12 回，亮度在 1 上下变（不超过 8%），不排 rAF
+    const ms: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      await page.clock.runFor(250);
+      ms.push((await flame()).m);
+    }
+    expect((await sway()).ticks - s0.ticks).toBeGreaterThanOrEqual(20);
+    expect(await page.evaluate(() => window.__rafN)).toBe(r0);
+    expect(Math.max(...ms) - Math.min(...ms)).toBeGreaterThan(0.005);
+    for (const m of ms) expect(Math.abs(m - 1)).toBeLessThanOrEqual(0.08 + 1e-6);
+    // 「环境」的噼啪：火光亮一下
+    expect(await page.evaluate(() => window.__boardGamesLighting.crackle())).toBe(true);
+    await page.clock.runFor(100);
+    const up = await flame();
+    expect(up.flares).toBe(f0.flares + 1);
+    expect(up.m).toBeGreaterThan(1.03);
+    // 宿主暂停：停，画回不跳的那一帧；噼啪也不记
+    await page.evaluate(() => window.__pause());
+    await page.clock.runFor(300);
+    let s = await sway();
+    expect([s.timer, s.shown]).toEqual([false, false]);
+    expect(await page.evaluate(() => window.__boardGamesLighting.crackle())).toBe(false);
+    await page.evaluate(() => window.__resume());
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(true);
+    // 动效「少」「关」：停在不跳的样子上
+    for (const m of ["less", "off"]) {
+      await page.evaluate((mm: string) => window.__deliver({ type: "prefs", prefs: { motion: mm }, talkLevel: "normal" }), m);
+      await page.clock.runFor(300);
+      s = await sway();
+      expect([s.timer, s.shown], m).toEqual([false, false]);
+    }
+    await page.evaluate(() => window.__deliver({ type: "prefs", prefs: { motion: "normal" }, talkLevel: "normal" }));
+    await page.clock.runFor(300);
+    expect((await sway()).timer).toBe(true);
+    // 白天：没有火光，噼啪不管
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "clear" }));
+    await page.clock.runFor(2600);
+    expect((await flame()).kind).toBeNull();
+    expect(await page.evaluate(() => window.__boardGamesLighting.crackle())).toBe(false);
+    await page.close();
+    // 暖季：油灯，没有噼啪
+    const warm = await open({ lit: true, prefs: { game: "gomoku" }, at: "2026-07-15T21:00:00" });
+    await scene(warm, "gomoku-drop");
+    expect((await warm.evaluate(() => window.__boardGamesLighting.flame())).kind).toBe("oil");
+    expect(await warm.evaluate(() => window.__boardGamesLighting.crackle())).toBe(false);
+    expect((await warm.evaluate(() => window.__boardGamesLighting.sway())).timer).toBe(true);
+    await warm.close();
   });
   it("窗外的鸟（光影开）：晴天白天叫一只来，飞来、落下（叫一声）、飞走；动效「少」时不来", { timeout: 180_000 }, async () => {
     const page = await open({ lit: true, prefs: { game: "gomoku" } });

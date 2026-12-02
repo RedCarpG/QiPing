@@ -33,7 +33,7 @@ export function veil(sceneName, plan) {
   .v-x{display:grid;place-items:center;width:32px;height:32px;font:300 24px/1 var(--font-song);color:${muted};text-shadow:${glow}}
   /* 纸签 → 只有字 */
   #slips > button{background:none!important;box-shadow:none!important;color:${ink}!important;text-shadow:${glow};font-size:1.45rem!important;letter-spacing:.35em!important;rotate:0deg!important;padding:.5rem .4rem!important}
-  #slips > button.red,#slips > button.primary{color:${ver}!important}
+  #slips > button.red,#slips > button.ink{color:${ver}!important}
   #slips[data-dir="v"]{gap:1.6rem!important}
   #slips .cnt{border:none!important;opacity:.65;width:auto!important;height:auto!important;font-size:1.05rem!important;margin:.3rem 0 0!important}
   #slips[data-dir="h"] .cnt{margin:0 0 0 .2rem!important}

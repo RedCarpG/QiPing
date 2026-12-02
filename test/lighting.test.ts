@@ -51,23 +51,38 @@ describe("光照层：按电脑的钟分白天和夜里", () => {
 });
 
 describe("光照层：光的参数（照样片定稿，第 6 条不调）", () => {
-  it("白天是窗光（平行光 + 窗影），夜里是一组灯（台灯 + 落地灯，没有窗影）", () => {
+  it("白天是窗光（平行光 + 窗影），夜里只有左边一处火（没有窗影、没有第二盏灯）", () => {
     const d = lightOf("day", false);
     expect(d.dir).toEqual([-0.62, -0.5, 0.62]);
     expect(d.gobo).toBe("tree");
     expect(d.light2).toBeUndefined();
-    const n = lightOf("night", false);
-    expect(n.light).toEqual([30, 20, 125]);
-    expect(n.gobo).toBeNull();
-    expect(n.light2?.pos).toEqual([540, 286, 230]);
-    // 浅色桌夜里的灯色照原来（偏橙那版，不调）
-    expect(n.col).toEqual([4.0, 3.2, 2.2]);
-    expect(lightOf("night", true).col).toEqual([4.6, 3.3, 1.9]);
+    for (const dark of [false, true])
+      for (const flame of ["brazier", "oil"] as const) {
+        const n = lightOf("night", dark, { flame });
+        expect(n.flame).toBe(flame);
+        expect(n.gobo).toBeNull();
+        expect(n.light2).toBeUndefined();
+        // 在盘的左边外面，比盘面高
+        expect(n.light![0]).toBeLessThan(40);
+        expect(n.light![2]).toBeGreaterThan(0);
+        // 火的颜色：红多、蓝少
+        expect(n.col[0]).toBeGreaterThan(n.col[1]);
+        expect(n.col[1]).toBeGreaterThan(n.col[2]);
+      }
+    // 炭火在左下、贴着桌面；油灯在左边偏上
+    expect(lightOf("night", false, { flame: "brazier" }).light).toEqual([-30, 400, 60]);
+    expect(lightOf("night", false, { flame: "oil" }).light).toEqual([-10, 150, 95]);
+    // 深色主题：底光多一点、高光压下去（红木桌近火处不刺眼）
+    const dk = lightOf("night", true, { flame: "brazier" });
+    expect(dk.amb[0]).toBeGreaterThan(lightOf("night", false, { flame: "brazier" }).amb[0]);
+    expect(dk.spec).toBeLessThan(0.5);
+    // 没说哪种火：油灯
+    expect(lightOf("night", false).flame).toBe("oil");
   });
-  it("灯的位置跟着盘换算（盘大一倍、挪到别处，灯相对盘的位置不变）", () => {
-    const n = lightOf("night", false, { k: 2, o: [100, 50] });
-    expect(n.light).toEqual([100 + (30 - 40) * 2, 50 + (20 - 70) * 2, 250]);
-    expect(n.range).toBe(390);
+  it("火的位置跟着盘换算（盘大一倍、挪到别处，火相对盘的位置不变）", () => {
+    const n = lightOf("night", false, { k: 2, o: [100, 50], flame: "brazier" });
+    expect(n.light).toEqual([100 + (-30 - 40) * 2, 50 + (400 - 70) * 2, 120]);
+    expect(n.range).toBe(600);
   });
   it("同样的输入，结果一样（纯函数）", () => {
     expect(lightOf("night", true, { k: 1.3, o: [12, 34] })).toEqual(lightOf("night", true, { k: 1.3, o: [12, 34] }));
@@ -82,7 +97,7 @@ describe("光照层：影子的方向跟着场景的光（web/feel-light.js）",
     expect(x).toBeGreaterThan(0);
     expect(y).toBeGreaterThan(0);
   });
-  it("夜里从台灯往外放（灯在左上：右下的子影子往右下，灯正下方的子影子往下）", () => {
+  it("夜里从火光往外放（油灯在左边偏上：右下的子影子往右下，火正下方的子影子往下）", () => {
     const cfg = lightOf("night", false);
     const f = shadowFn(cfg, [0, 0]);
     const [ax, ay] = f(400, 400)!;
@@ -229,7 +244,7 @@ describe("光照层：退路（board-view 照老样子画）", () => {
     now = at(18, 31);
     timers[1].f();
     expect(L.time()).toBe("night");
-    // 夜里影子从台灯往外：灯在左上，右下的点影子朝右下
+    // 夜里影子从火光往外：火在左边，右下的点影子朝右下
     const d = shadowDirAt(300, 300)!;
     expect(d[0]).toBeGreaterThan(0);
     L.destroy();

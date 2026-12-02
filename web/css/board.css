@@ -88,7 +88,7 @@
 .strip .acts button:disabled {
   opacity: 0.32;
 }
-.strip .acts button.primary {
+.strip .acts button.ink {
   opacity: 1;
   color: var(--accent);
 }

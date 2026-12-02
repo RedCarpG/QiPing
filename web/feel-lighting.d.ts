@@ -21,6 +21,10 @@ export type LightCfg = {
   vig: number;
   gobo: string | null;
   light2?: { pos: number[]; col: number[]; range: number; soft: number };
+  /** 夜里点的哪种火（brazier 炭火、oil 油灯）。 */
+  flame?: "brazier" | "oil";
+  /** 高光留几成（默认 1）。 */
+  spec?: number;
   W?: number;
   H?: number;
 };
@@ -62,11 +66,11 @@ export function skyOf(o: { date: Date; place?: GeoPlace | null; kind?: string | 
 export function goboOptsOf(weather: string): GoboOpts;
 export function noGobo<T extends { gobo?: unknown } | null | undefined>(c: T): T;
 export function windowLight(weather: string, s: number, dark: boolean): LightCfg & { goboOpts: GoboOpts };
-export function lightsOf(sky: Sky | null, dark: boolean, o?: { k?: number; o?: number[]; W?: number; H?: number }): { a: LightCfg; b: LightCfg | null; mix: number };
+export function lightsOf(sky: Sky | null, dark: boolean, o?: { k?: number; o?: number[]; W?: number; H?: number; flame?: "brazier" | "oil" }): { a: LightCfg; b: LightCfg | null; mix: number };
 export function flashDelay(rnd?: number): number;
 export const NIGHT_MIX: Readonly<Record<string, number>>;
 export function nightWindow(weather: string, dark: boolean): (LightCfg & { goboOpts: GoboOpts; col: number[] }) | null;
-export function lightOf(time: string, dark: boolean, o?: { k?: number; o?: number[]; W?: number; H?: number }): LightCfg;
+export function lightOf(time: string, dark: boolean, o?: { k?: number; o?: number[]; W?: number; H?: number; flame?: "brazier" | "oil" }): LightCfg;
 export function shadowFn(cfg: LightCfg, b?: number[]): (x: number, y: number) => [number, number] | null;
 export function encoder(hmax: number): { hmax: number; hv(h: number): string; mv(gloss: number, sss?: number, unlit?: number): string };
 export function woodRect(g: any, x: number, y: number, w: number, h: number, base: string, grain: string, seed: number, o?: any): void;
@@ -123,6 +127,10 @@ export type Lighting = {
   sway(): { timer: boolean; shown: boolean; cached: boolean; ticks: number; ms: number; maxMs: number; avgMs: number; amp: number; speed: number };
   /** 量摇一帧多久（毫秒）；不走光照层、没有窗影回 null。 */
   benchSway(n?: number): number | null;
+  /** 「环境」的炭火噼啪响了一声：火光跟着亮一下；回记下了没有。 */
+  crackle(): boolean;
+  /** 夜里点的哪种火、跳到的亮度、亮过几次噼啪。 */
+  flame(): { kind: "brazier" | "oil" | null; flares: number; m: number };
   drift(): { on: boolean; timer: boolean; homes: number; rain: number; ticks: number; ms: number; maxMs: number; avgMs: number; n: number; streaks: number };
   begin(key: string, w?: number, h?: number): any;
   commit(spec?: { relief?: (hg: any, mg: any, e: any, top: number) => void; surface?: { x: number; y: number; w: number; h: number } }): void;

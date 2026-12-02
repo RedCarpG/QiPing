@@ -21,7 +21,7 @@ export function newStones(before, after) {
 
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 /** 棋盘上的坐标、手数、推荐点的 1 2：正常字体（马善政里的数字会变形）。 */
-import { SHOULD_ALPHA, drawShould } from "./should-mark.js";
+import { PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawCursor, drawHint, drawLast, drawLastRing, drawPending, drawShould, drawStrike, markColors } from "./marks.js";
 import { coordBand, coordIndices, coordMargin, coordPx, coordStride } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { motion, still } from "./motion.js";
@@ -110,15 +110,11 @@ export function createBoardView(canvas, spec) {
       whiteRim: v("--stone-white-rim", "transparent"),
       shadow: v("--stone-shadow", "rgb(0 0 0 / 0.5)"),
       rim: v("--lift-rim", "transparent"),
-      mark: v("--mark", "#e0503a"),
       win: v("--win", "#f3d590"),
       winGlow: v("--win-glow", "rgb(240 200 120 / 0.9)"),
       winUnder: v("--win-under", "rgb(20 12 4 / 0.55)"),
-      cursor: v("--cursor", "#fff0d0"),
-      // 推荐点、复盘里该下的（石青，不再用光标的蓝）
-      hint: v("--hint", v("--cursor", "#fff0d0")),
-      hintGlow: v("--hint-glow", v("--cursor-glow", "transparent")),
-      cursorGlow: v("--cursor-glow", "transparent"),
+      // 记号的颜色（墨蓝你的、石青建议、朱刚发生的；web/marks.js）
+      ...markColors(v),
       muted: v("--muted", "rgb(0 0 0 / 0.5)"),
       vermilion: v("--vermilion", "#b8371f"),
       text: v("--text", "#2a221a"),
@@ -649,14 +645,7 @@ export function createBoardView(canvas, spec) {
     } else if (state.last !== undefined && state.last >= 0 && state.cells[state.last] && !lifted.has(state.last)) {
       // 最后一手：中间一点朱红（下完了有金线，就不再点）
       const [cx, cy] = xy(state.last);
-      g.save();
-      g.shadowColor = colors.mark;
-      g.shadowBlur = 5;
-      g.fillStyle = colors.mark;
-      g.beginPath();
-      g.arc(cx, cy, Math.max(2.2, step * 0.13), 0, Math.PI * 2);
-      g.fill();
-      g.restore();
+      drawLast(g, cx, cy, step, colors);
     }
     // 手数（看以前的局、复盘）：一格一格淡入淡出（web/num-fade.js；进复盘淡出来、退出淡掉）
     if (M) {
@@ -686,86 +675,34 @@ export function createBoardView(canvas, spec) {
       const [cx, cy] = xy(state.goodMark);
       drawGood(g, cx, cy, step, colors);
     }
-    // 复盘里正在讲的那一手：一圈朱红
+    // 复盘里正在讲的那一手（子上标着手数，点不下）、游历里她刚应的那一手：贴着子的朱细圈
     if (state.ring !== undefined && state.ring !== null && state.ring !== state.goodMark && state.cells[state.ring]) {
       const [cx, cy] = xy(state.ring);
-      g.save();
-      g.strokeStyle = colors.vermilion;
-      g.lineWidth = Math.max(1.6, step * 0.08);
-      g.beginPath();
-      g.arc(cx, cy, step * 0.56, 0, Math.PI * 2);
-      g.stroke();
-      g.restore();
+      drawLastRing(g, cx, cy, step, colors);
     }
     // 再想一手：原来那一手淡淡摆着（不在 cells 里），朱笔划掉
     if (state.crossed && !state.cells[state.crossed.cell]) {
       const [cx, cy] = xy(state.crossed.cell);
-      stone(cx, cy, state.crossed.color, { alpha: 0.32, shadow: false });
-      strikeAt(cx, cy);
+      stone(cx, cy, state.crossed.color, { alpha: STRUCK_ALPHA, shadow: false });
+      drawStrike(g, cx, cy, step, colors);
     }
-    // 残局做错的那一手：子上一笔朱色斜划（起笔重、收笔轻，像批改划掉）
-    if (state.strike !== undefined && state.strike !== null && state.cells[state.strike]) strikeAt(...xy(state.strike));
-    function strikeAt(cx, cy) {
-      const r = step * 0.7;
-      g.save();
-      g.strokeStyle = colors.vermilion;
-      g.fillStyle = colors.vermilion;
-      g.lineCap = "round";
-      g.globalAlpha = 0.92;
-      // 一笔由粗到细：几段越来越细的线叠出来
-      const pts = 8;
-      for (let k = 0; k < pts; k++) {
-        const t0 = k / pts;
-        const t1 = (k + 1) / pts;
-        const at = (t) => [cx - r * 0.78 + r * 1.6 * t, cy - r * 0.62 + r * 1.2 * t + Math.sin(t * Math.PI) * r * 0.12];
-        const [x0, y0] = at(t0);
-        const [x1, y1] = at(t1);
-        g.lineWidth = Math.max(1.6, step * (0.22 - 0.14 * t0));
-        g.beginPath();
-        g.moveTo(x0, y0);
-        g.lineTo(x1, y1);
-        g.stroke();
-      }
-      g.restore();
-    }
-    // 指导里还没落的那一颗：半透明，外面一圈朱红虚线
+    // 残局、游历做错的那一手：子上一笔朱色斜划
+    if (state.strike !== undefined && state.strike !== null && state.cells[state.strike]) drawStrike(g, ...xy(state.strike), step, colors);
+    // 指导里还没落的那一颗（你的、还没下）：半透明，外面一圈墨蓝虚线
     if (state.pending) {
       const [cx, cy] = xy(state.pending.cell);
-      if (!handOn) stone(cx, cy, state.pending.color, { alpha: 0.45, shadow: false });
-      g.save();
-      g.strokeStyle = colors.vermilion;
-      g.lineWidth = 1.4;
-      g.setLineDash([3, 3]);
-      g.beginPath();
-      g.arc(cx, cy, step * 0.45 + 3, 0, Math.PI * 2);
-      g.stroke();
-      g.restore();
+      if (!handOn) stone(cx, cy, state.pending.color, { alpha: PENDING_ALPHA, shadow: false });
+      drawPending(g, cx, cy, step, colors);
     }
-    // 推荐点：石青虚线圈；两个以上才标 1、2（复盘里盘上的子带手数，该下的那一点只一个圈，不和第 1 手撞号）
+    // 推荐点：石青虚线圈 + 淡底；两个以上才在右上角标 1、2（复盘里盘上的子带手数，该下的那一点只一个圈，不和第 1 手撞号）
     const hintNums = (state.hints ?? []).length > 1 && !state.numbers;
+    const hintCount = hintNums ? state.hints.length : 1;
     (state.hints ?? []).forEach((i, k) => {
       if (state.cells[i]) return;
       const [cx, cy] = xy(i);
-      g.save();
-      g.fillStyle = colors.hintGlow;
-      g.strokeStyle = colors.hint;
-      g.lineWidth = 1.5;
-      g.setLineDash([3.5, 2.5]);
-      g.beginPath();
-      g.arc(cx, cy, step * 0.41, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-      g.setLineDash([]);
-      if (hintNums) {
-        g.fillStyle = colors.hint;
-        g.font = `600 ${Math.max(10, Math.round(step * 0.5))}px ${NUM_FONT}`;
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.fillText(String(k + 1), cx, cy + 0.5);
-      }
-      g.restore();
+      drawHint(g, { x: cx, y: cy, step, C: colors, n: k + 1, count: hintCount, on: colors.whiteHi, font: NUM_FONT });
     });
-    // 复盘里该下的（三种棋一个画法，web/should-mark.js）：半透明的子 + 石青虚线圈 + 右上角小号
+    // 复盘里该下的（三种棋一个画法，web/marks.js）：半透明的子 + 石青虚线圈 + 右上角小号
     const should = (state.should ?? []).filter((m) => !state.cells[m.s]);
     for (const m of should) {
       const [cx, cy] = xy(m.s);
@@ -781,34 +718,7 @@ export function createBoardView(canvas, spec) {
       }
     }
     // 键盘光标：一圈淡光加四个角
-    if (state.cursor) {
-      const [cx, cy] = at(state.cursor[0], state.cursor[1]);
-      const r = step * 0.56;
-      const k = r * 0.5;
-      g.save();
-      g.fillStyle = colors.cursorGlow;
-      g.beginPath();
-      g.arc(cx, cy, r * 0.9, 0, Math.PI * 2);
-      g.fill();
-      g.shadowColor = colors.cursor;
-      g.shadowBlur = 4;
-      g.strokeStyle = colors.cursor;
-      g.lineWidth = 2;
-      g.lineCap = "square";
-      g.beginPath();
-      for (const [sx, sy] of [
-        [-1, -1],
-        [1, -1],
-        [1, 1],
-        [-1, 1],
-      ]) {
-        g.moveTo(cx + sx * r, cy + sy * (r - k));
-        g.lineTo(cx + sx * r, cy + sy * r);
-        g.lineTo(cx + sx * (r - k), cy + sy * r);
-      }
-      g.stroke();
-      g.restore();
-    }
+    if (state.cursor) drawCursor(g, ...at(state.cursor[0], state.cursor[1]), step, colors);
     if (busy) frame = requestAnimationFrame(paint);
   }
 

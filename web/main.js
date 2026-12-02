@@ -136,6 +136,8 @@ const ambient = createAmbient({
   flashing: () => lighting.flashing(),
   // 游历里照那一层的天和时辰（lighting.journey），整点不敲更鼓
   journey: () => !!lighting.journeySky(),
+  // 炭火噼啪一声，夜里的火光跟着亮一下
+  onCrackle: () => lighting.crackle(),
 });
 lighting.onSky(() => ambient.sync());
 lighting.onFlash(() => ambient.thunder());
@@ -3846,7 +3848,7 @@ function setBtn(b, text, { on = true, disabled = false, primary = false } = {}) 
   b.removeAttribute("aria-label");
   b.title = "";
   b.disabled = disabled;
-  b.classList.toggle("primary", primary);
+  b.classList.toggle("ink", primary);
 }
 
 /** 几种玩法各一句（侧边栏开场那一块）。 */
@@ -5039,7 +5041,7 @@ function renderXqReview(rv) {
   const canLine = !!ply && ply.by === "you" && (ply.loss ?? 0) >= 60 && ply.line?.length > 0 && ply.line[0] !== rv.moves[k - 1];
   if (rv.show === "line" && canLine) {
     const words = lineText(xqPos(rv.fen, rv.moves, k - 1), ply.line.slice(0, 6));
-    // 盘上已经标了 1、2、3……（should-mark.js）：这里只说一句，记谱放悬停
+    // 盘上已经标了 1、2、3……（web/marks.js）：这里只说一句，记谱放悬停
     entries.push({ kind: "note", text: `该走的 ${words.length} 步，盘上标了 1–${words.length}`, title: words.map((w, j) => `${j + 1}. ${w}`).join("  ") });
   }
   // 杀法回放：最后一步（摆着的时候她讲一句）
@@ -6232,7 +6234,7 @@ function carveSlips(b, wr) {
 let carveWait = false;
 /**
  * 这一行按钮刻进盘边的字（光照层 setCarve）：每个字一项，位置是字的中心（棋盘画布的 CSS 像素，按 DOM 里字真的摆在哪量），
- * tone：主按钮填朱 red、点不了的浅刻 off、别的 ink；深色后面加 -d（填淡粉）。悔棋的次数照它自己的字体、字号。
+ * tone：主按钮（.ink、.red）填朱 red、点不了的浅刻 off、别的墨色 ink；深色后面加 -d（填淡粉）。悔棋的次数照它自己的字体、字号。
  */
 function carveOf(slips, b, wr) {
   const out = [];
@@ -6240,7 +6242,7 @@ function carveOf(slips, b, wr) {
   const range = document.createRange();
   for (const btn of slips.children) {
     if (!(btn instanceof HTMLElement) || btn.hidden || !btn.getClientRects().length) continue;
-    const tone = (btn.disabled ? "off" : btn.matches(".primary, .red") ? "red" : "ink") + dk;
+    const tone = (btn.disabled ? "off" : btn.matches(".ink, .red") ? "red" : "ink") + dk;
     const walk = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;

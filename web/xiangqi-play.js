@@ -1120,7 +1120,7 @@ export function createXiangqi(ctx) {
     if (offer && !over) {
       const slip = el("div", "xq-offer");
       slip.append(el("span", "", "她说：和了吧？"));
-      const yes = el("button", "chip primary", "同意");
+      const yes = el("button", "chip ink", "同意");
       yes.type = "button";
       yes.addEventListener("click", () => answerOffer(true));
       const no = el("button", "chip", "接着下");
@@ -1335,7 +1335,7 @@ export function createXiangqi(ctx) {
       selected,
       targets,
       check: line?.length ? null : checkSquare(g),
-      // 该走的：半透明的子 + 石青虚线圈 + 右上角小号，和五子棋、围棋一个画法（web/should-mark.js）
+      // 该走的：半透明的子 + 石青虚线圈 + 右上角小号，和五子棋、围棋一个画法（web/marks.js）
       should: ghosts,
       moves: -1,
       reveal: !!jieqi && reveal,

@@ -43,4 +43,6 @@ export function createAmbient(o: {
   timer?: (f: () => void, ms: number) => any;
   clearTimer?: (id: any) => void;
   random?: () => number;
+  /** 炭火噼啪响了一声（光照层的火光跟着亮一下）。 */
+  onCrackle?: () => void;
 }): Ambient;

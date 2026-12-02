@@ -577,7 +577,9 @@ export function createGoJourney(ctx) {
         cursor: live ? cursor : null,
         ko: live ? pz.run.koCell : null,
         focus,
-        marks,
+        // 摆着做错的那一下：她那一手已经落了，就是最后一手（朱点），不再圈；你那一手划掉
+        marks: oo ? [] : marks,
+        strike: oo && oo.step === oo.frames.length - 1 ? oo.lasts[0] : null,
       });
     }
     const g = lv.g;

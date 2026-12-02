@@ -987,7 +987,7 @@ export function createGo(ctx) {
     if (phase === "score") {
       box.append(el("div", "go-line muted", dead.size ? `判死的子 ${dead.size} 颗（打 ×）。点棋子改死活。` : "没有死子。点棋子能把一块标成死的。"));
       const row = el("div", "go-acts");
-      const ok = el("button", "chip primary", "就这样");
+      const ok = el("button", "chip ink", "就这样");
       ok.type = "button";
       ok.disabled = disputed;
       ok.addEventListener("click", agree);
@@ -1148,7 +1148,7 @@ export function createGo(ctx) {
       cells: ghostCells ?? cells,
       moves: -1,
       last: line?.length ? -1 : (g.moves.at(-1)?.cell ?? -1),
-      // 该下的：半透明的子 + 石青虚线圈 + 右上角小号，和五子棋、象棋一个画法（web/should-mark.js）
+      // 该下的：半透明的子 + 石青虚线圈 + 右上角小号，和五子棋、象棋一个画法（web/marks.js）
       should: labels,
       own,
       numbers: line?.length ? null : nums,

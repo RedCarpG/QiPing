@@ -280,7 +280,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.close();
   });
 
-  it("黄昏的光：窗光和一组灯都算、混着，和白天、夜里都不一样", { timeout: 120_000 }, async () => {
+  it("黄昏的光：窗光和火光都算、混着，和白天、夜里都不一样", { timeout: 120_000 }, async () => {
     const page = await open({ at: "2026-11-22T18:00:00" });
     await setup(page, "gomoku");
     await settle(page);

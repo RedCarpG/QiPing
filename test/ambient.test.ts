@@ -59,7 +59,7 @@ class FakeCtx {
 
 type Sky = { phase: number; weather: string; kind?: string | null };
 /** 一套假的：声音层（能不能出声可以拨）、天、钟、定时器。 */
-function setup(o: { sky?: Sky; date?: Date; flashing?: boolean; journey?: boolean } = {}) {
+function setup(o: { sky?: Sky; date?: Date; flashing?: boolean; journey?: boolean; onCrackle?: () => void } = {}) {
   const ctx = new FakeCtx();
   const input = ctx.createGain();
   const env = { ok: true, sky: o.sky ?? ({ phase: 0, weather: "clear" } as Sky), date: o.date ?? new Date(2026, 6, 15, 10, 20, 0), flashing: !!o.flashing, journey: !!o.journey };
@@ -79,6 +79,7 @@ function setup(o: { sky?: Sky; date?: Date; flashing?: boolean; journey?: boolea
     },
     clearTimer: (t: any) => void (t.live = false),
     random: () => 0.5,
+    onCrackle: o.onCrackle,
   });
   /** 还排着的定时器里毫秒数是 ms 的那一个，叫一下。 */
   const fire = (ms: number) => {
@@ -283,6 +284,24 @@ describe("窗外：接线", () => {
     expect(n.pans()[0].pan.ev[0][1]).toBe(PAN.room);
     // 炭火在屋里：不隔墙，直接接声像
     expect(fadeOf(n.ctx).outs[0].kind).toBe("pan");
+  });
+  it("炭火在画面左边（和夜里的火光同一处）；噼啪一声，叫 onCrackle 让火光亮一下", () => {
+    expect(PAN.room).toBeLessThan(0);
+    expect(PAN.room).toBeGreaterThan(PAN.out);
+    let n = 0;
+    const d = setup({ sky: { phase: 1, weather: "clear" }, date: winter, onCrackle: () => void n++ });
+    d.a.sync();
+    d.fire(mid(AMBIENT_GAPS.crackle));
+    expect(d.a.state().played).toEqual(["crackle"]);
+    expect(n).toBe(1);
+    // 别的声（夜鸟）不叫它
+    d.fire(mid(AMBIENT_GAPS.nightbird));
+    expect(n).toBe(1);
+    // 光那一边出错不连累声音
+    const e = setup({ sky: { phase: 1, weather: "clear" }, date: winter, onCrackle: () => { throw new Error("x"); } });
+    e.a.sync();
+    e.fire(mid(AMBIENT_GAPS.crackle));
+    expect(e.a.state().played).toEqual(["crackle"]);
   });
 });
 

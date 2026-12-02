@@ -451,7 +451,7 @@
 .card[data-page="new"] #sheet .sheet-go {
   margin-top: 0.4rem;
 }
-.card[data-page="new"] #sheet .chip.primary {
+.card[data-page="new"] #sheet .chip.ink {
   border: none;
   border-radius: 2px;
   padding: 0.55rem 2.4rem;
@@ -461,7 +461,7 @@
     inset 0 1px 0 rgb(255 255 255 / 0.18),
     2px 5px 8px rgb(30 18 8 / 0.3);
 }
-:root[data-theme="dark"] .card[data-page="new"] #sheet .chip.primary {
+:root[data-theme="dark"] .card[data-page="new"] #sheet .chip.ink {
   color: #f6e2d4;
   background: linear-gradient(180deg, #a83c26, #86291a);
   box-shadow:
@@ -605,8 +605,8 @@
   display: none;
 }
 /* 朱签、铺着朱墨的字不要晕（白字晕开发糊） */
-.prdesk :is(.nx-go, .chip.on, .chip.primary),
-.card .primer-list:not(.jr) :is(.chip.primary, .pr-row.sel .pr-name) {
+.prdesk :is(.nx-go, .chip.on, .chip.ink),
+.card .primer-list:not(.jr) :is(.chip.ink, .pr-row.sel .pr-name) {
   text-shadow: none;
 }
 
@@ -753,11 +753,11 @@
   outline-offset: 1px;
 }
 :is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip.on,
-:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.primary {
+:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.ink {
   color: #fffaf2;
 }
 :is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip.on::before,
-:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.primary::before {
+:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.ink::before {
   opacity: 0.88;
 }
 /* 选项一行一个（选项是一整句时并排挤着不好读） */
@@ -890,7 +890,7 @@
   align-items: center;
   gap: 0.6rem 1rem;
 }
-.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary) {
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.ink) {
   isolation: isolate;
   position: relative;
   padding: 0.3rem 0.6rem;
@@ -902,7 +902,7 @@
   letter-spacing: 0.08em;
   color: var(--text);
 }
-.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary)::before {
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.ink)::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -913,13 +913,13 @@
   opacity: 0;
   transition: opacity 0.15s;
 }
-.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary)::after {
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.ink)::after {
   display: none;
 }
-.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary):is(:hover, :focus-visible)::before {
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.ink):is(:hover, :focus-visible)::before {
   opacity: 0.22;
 }
-.card[data-page="new"] #sheet .sheet-ask .chip.primary {
+.card[data-page="new"] #sheet .sheet-ask .chip.ink {
   font-size: 1.4rem;
   letter-spacing: 0.12em;
   padding: 0.5rem 1.8rem;
