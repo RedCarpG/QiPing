@@ -12,11 +12,12 @@ import { mv } from "../web/primer-xq.js";
 import { dealFen } from "../web/jieqi.js";
 
 /** 存文件都是「写临时文件再改名」：改名那一下记进 trace（记录的文件名带 id，记成 record）。 */
-const sink = vi.hoisted(() => ({ trace: null as string[] | null }));
+/** dir：只记这个数据文件夹里的（别的测试的假宿主晚到的存档不算）。 */
+const sink = vi.hoisted(() => ({ trace: null as string[] | null, dir: null as string | null }));
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   const renameSync: typeof fs.renameSync = (from, to) => {
-    if (sink.trace) {
+    if (sink.trace && (!sink.dir || String(to).startsWith(sink.dir))) {
       const name = basename(String(to));
       const dir = basename(dirname(String(to)));
       sink.trace.push(`write:${dir === "records" && name !== "index.json" ? "record" : dir === "records" ? "records/index.json" : name}`);
@@ -484,4 +485,397 @@ describe("一局下完的时刻（finale.ts，接口 1.32）", () => {
     expect(g.reacts.at(-1)!.line).toBeUndefined();
     expect(endLineOf(g)?.kind).toBe("xq-she-won");
   });
+});
+
+// ── 开局、复盘：三种棋开一局、复盘里叫她讲时碰到宿主的每一样，按先后记下来 ──
+
+/** 开一个假宿主；step() 只记那几条消息碰到的（先清空 trace），连她说的台词（pet.react）一起留下。 */
+function stepped(o: Parameters<typeof fake>[0] = {}) {
+  const trace: string[] = [];
+  sink.trace = trace;
+  const f = fake({ ...o, trace });
+  sink.dir = f.dir;
+  // 每条消息走一分钟的假时钟：记录 id 按开局时刻起，同一秒开两局会撞
+  const page = f.page;
+  f.page = (m: unknown) => {
+    vi.setSystemTime(Date.now() + 60_000);
+    page(m);
+  };
+  return {
+    f,
+    async step(...msgs: unknown[]): Promise<Scene> {
+      trace.length = 0;
+      const talks = f.calls.length;
+      const posts = f.posts.length;
+      const reacts = f.reacts.length;
+      const before = files(f.dir);
+      for (const m of msgs) {
+        f.page(m);
+        // 叫了模型的那一句：说完（复盘那几句存进记录）
+        for (const c of f.calls.slice(talks)) if (!c.settled && !c.cancelled) c.resolve({ status: "said", text: `她说的第 ${f.calls.indexOf(c) + 1} 句` });
+        // 说完以后存进记录要隔几轮：都走完再发下一条
+        for (let k = 0; k < 5; k++) await flush();
+      }
+      const after = files(f.dir);
+      return {
+        trace: [...trace],
+        detail: {
+          talk: f.calls.slice(talks).map((c) => c.req),
+          // 台词挑哪一句看同一个文件里前面的测试说过什么（lines.ts 记着最近说的）：只留哪一行、带的值
+          posts: f.posts.slice(posts).map((p) => (p.type === "her" && p.via === "line" ? { ...p, text: "(台词)" } : p)),
+          reacts: f.reacts.slice(reacts).map((r) => (r.line ? { ...r, say: "(台词)" } : r)),
+          files: Object.fromEntries(Object.entries(after).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k]))),
+        },
+      };
+    },
+  };
+}
+
+const PRIMER_DONE = (game: "go" | "xiangqi") => JSON.stringify({ v: 1, asked: { [game]: "teach" }, [game]: { lessons: {}, current: null, doneAt: 1, told: { start: true, hard: false, done: true } } });
+const OFFERED = { "prefs.json": JSON.stringify({ adaptOffered: true }) };
+const gomokuStart = (o: Record<string, unknown> = {}) => ({ type: "game-start", game: "gomoku", level: "normal", mode: "play", herColor: "white", by: "page", ...o });
+
+/** 开好假宿主、页面 ready 过，再开那一局。 */
+function startScene(start: Record<string, unknown>, o: Parameters<typeof fake>[0] = {}, before?: (f: ReturnType<typeof fake>) => void) {
+  return async () => {
+    const { f, step } = stepped(o);
+    f.page({ type: "ready" });
+    before?.(f);
+    return step(start);
+  };
+}
+
+const START_SCENES: Record<string, () => Promise<Scene>> = {
+  "gomoku-play": startScene(gomokuStart(), { files: OFFERED }),
+  "gomoku-chat-white": startScene(gomokuStart({ by: "chat", herColor: "black", level: "hard" }), { files: OFFERED }),
+  "gomoku-offer": startScene(gomokuStart()),
+  "gomoku-guide": startScene(gomokuStart({ mode: "guide" })),
+  "gomoku-adaptive-first": startScene(gomokuStart({ level: "adaptive" })),
+  async "gomoku-adaptive-no-plan"() {
+    // 页面还没 ready、插件还没推过「跟着你」的那一级：开局时补推
+    const { step } = stepped();
+    return step(gomokuStart({ level: "adaptive", rung: "G4" }));
+  },
+  "gomoku-mood": startScene(gomokuStart(), { files: OFFERED }, (f) => {
+    f.begin({ level: "hard" });
+    playGomoku(f, 6);
+    f.page(end({ level: "hard", moves: 6, yourMoves: 3 }));
+  }),
+  "gomoku-branch": startScene(gomokuStart({ from: [GAME[0], GAME[1]] })),
+  "gomoku-hand": startScene(gomokuStart({ from: [GAME[0], GAME[1], GAME[2]], hand: true })),
+  // 下着围棋、象棋时开五子棋：前面那两局收掉
+  "gomoku-over-other-games": startScene(gomokuStart(), { files: OFFERED }, (f) => {
+    f.page(goStart());
+    playGo(f, 2);
+    f.page(xqStart());
+    playXq(f);
+  }),
+  "go-9-play": startScene(goStart()),
+  "go-13-chat": startScene(goStart({ size: 13, by: "chat", level: "hard" })),
+  "go-guide": startScene(goStart({ mode: "guide" })),
+  "go-handicap-her": startScene(goStart({ handicap: 3 })),
+  "go-handicap-you": startScene(goStart({ handicap: 2, herColor: "black" })),
+  "go-adaptive": startScene(goStart({ level: "adaptive" })),
+  "go-primer": startScene({ type: "game-start", game: "go", level: "easy", mode: "guide", herColor: "white", by: "page", size: 9, handicap: 4, primer: true }, {}, (f) =>
+    f.page({ type: "prefs", prefs: { mode: "primer", game: "go" } }),
+  ),
+  "go-after-primer": startScene(goStart({ level: "adaptive" }), { files: { "primer.json": PRIMER_DONE("go") } }),
+  async "go-hc-offer"() {
+    let t = Date.UTC(2026, 10, 17, 12);
+    const { f, step } = stepped({ now: () => (t += 60_000) });
+    for (let k = 0; k < 3; k++) {
+      f.page(goStart({ handicap: 2 }));
+      f.page({ type: "go-move", turn: 1, cell: 40, by: "her", captured: 0, ko: false });
+      f.page(goEnd({ handicap: 2, result: "you", herResigned: true, moves: 1, yourMoves: 0, margin: null }));
+    }
+    return step(goStart({ handicap: 2 }));
+  },
+  "go-branch": startScene(goStart({ from: goMoves(3) })),
+  "go-branch-illegal": startScene(goStart({ from: [40, 40] })),
+  "xiangqi-play": startScene(xqStart(), { files: OFFERED }),
+  "xiangqi-offer": startScene(xqStart()),
+  "xiangqi-chat-red": startScene(xqStart({ by: "chat", herColor: "red", level: "easy" }), { files: OFFERED }),
+  "xiangqi-guide": startScene(xqStart({ mode: "guide" })),
+  "xiangqi-handicap": startScene(xqStart({ handicap: "knight", giver: "you" }), { files: OFFERED }),
+  "xiangqi-strong": startScene(xqStart({ strong: true, level: "hard" }), { files: OFFERED }),
+  "xiangqi-adaptive": startScene(xqStart({ level: "adaptive" })),
+  "xiangqi-primer": startScene({ type: "game-start", game: "xiangqi", level: "easy", mode: "guide", herColor: "black", by: "page", handicap: "knights", giver: "her", primer: true }, {}, (f) =>
+    f.page({ type: "prefs", prefs: { mode: "primer", game: "xiangqi" } }),
+  ),
+  "xiangqi-after-primer": startScene(xqStart({ level: "adaptive" }), { files: { "primer.json": PRIMER_DONE("xiangqi") } }),
+  "xiangqi-hc-offer": startScene(xqStart(), { files: { ...OFFERED, "stats.json": JSON.stringify({ xiangqi: { hcRun: { key: "normal|none|her", who: "her", n: 3 } } }) } }),
+  // 揭棋不提让子（连着的那几局留到下一盘平时的象棋）
+  "xiangqi-jieqi-no-hc-offer": startScene(xqStart({ jieqi: { fen: dealFen(1), free: false, dark: false } }), {
+    files: { "prefs.json": JSON.stringify({ debug: { on: true, as: null } }), "stats.json": JSON.stringify({ xiangqi: { hcRun: { key: "normal|none|her", who: "her", n: 3 } } }) },
+  }),
+  "xiangqi-jieqi-locked": startScene(xqStart({ jieqi: { fen: dealFen(1), free: false, dark: false } })),
+  "xiangqi-branch": startScene(xqStart({ from: [mv("h2e2"), mv("h7e7")] })),
+  "xiangqi-hand": startScene(xqStart({ from: [mv("h2e2")], hand: true })),
+  "xiangqi-branch-illegal": startScene(xqStart({ from: [mv("h2e2"), mv("h2e2")] })),
+};
+
+/** 照没改之前的代码跑出来的先后。 */
+const START_ORDER: Record<string, string[]> = {
+  "gomoku-play": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:open-normal", "post:left", "post:her", "post:left",
+  ],
+  "gomoku-chat-white": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:open-chat", "post:left", "post:her", "post:left",
+  ],
+  "gomoku-offer": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:open-normal", "post:left", "post:her", "post:left",
+  ],
+  "gomoku-guide": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:open-guide", "post:left", "post:her", "post:left",
+  ],
+  "gomoku-adaptive-first": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:adapt-first", "post:left", "post:her", "post:left",
+  ],
+  "gomoku-adaptive-no-plan": [
+    "write:level.json", "post:adapt", "write:20260601-100100-0000.json", "write:records/index.json", "post:record-id", "context:on",
+    "post:wager", "post:series", "write:bond.json", "post:her", "talk:opening:adapt-first", "post:left",
+    "post:her", "post:left",
+  ],
+  "gomoku-mood": [
+    "write:20260601-101500-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "write:aftermath.json", "post:her", "talk:opening:mood-lost-0", "post:left", "post:her",
+    "post:left", "post:her", "post:left", "post:her", "post:left",
+  ],
+  "gomoku-branch": [
+    "context:on", "react:try-open:happy", "post:her", "post:left",
+  ],
+  "gomoku-hand": [
+    "context:on", "react:contest-hand-open:happy", "post:her", "post:left",
+  ],
+  "gomoku-over-other-games": [
+    "write:20260601-100500-0000.json", "write:records/index.json", "write:20260601-100800-0000.json", "write:records/index.json", "post:record-id", "context:on",
+    "post:wager", "post:series", "write:bond.json", "post:her", "talk:opening:open-normal", "post:left",
+    "post:her", "post:left", "post:her", "post:left",
+  ],
+  "go-9-play": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:go-open-normal", "post:left", "post:her", "post:left",
+  ],
+  "go-13-chat": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:go-open-chat", "post:left", "post:her", "post:left",
+  ],
+  "go-guide": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:go-guide-open", "post:left", "post:her", "post:left",
+  ],
+  "go-handicap-her": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:go-open-hc-her", "post:left", "post:her", "post:left",
+  ],
+  "go-handicap-you": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:go-open-hc-you", "post:left", "post:her", "post:left",
+  ],
+  "go-adaptive": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:adapt-first", "post:left", "post:her", "post:left",
+  ],
+  "go-primer": [
+    "write:20260601-100300-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:primer-game-go", "post:left", "post:her", "post:left",
+  ],
+  "go-after-primer": [
+    "write:primer.json", "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager",
+    "post:series", "write:bond.json", "post:her", "talk:opening:primer-probe", "post:left", "post:her",
+    "post:left",
+  ],
+  "go-hc-offer": [
+    "write:20261117-134000-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "write:stats.json", "post:go-hc-offer", "react:go-hc-even:surprised", "post:her", "post:left",
+    "post:her", "post:left", "post:her", "post:left", "post:her", "post:left",
+  ],
+  "go-branch": [
+    "context:on", "react:try-open:happy", "post:her", "post:left",
+  ],
+  "go-branch-illegal": [],
+  "xiangqi-play": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:xq-open-normal", "post:left", "post:her", "post:left",
+  ],
+  "xiangqi-offer": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:xq-open-normal", "post:left", "post:her", "post:left",
+  ],
+  "xiangqi-chat-red": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:xq-open-chat", "post:left", "post:her", "post:left",
+  ],
+  "xiangqi-guide": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:open-guide", "post:left", "post:her", "post:left",
+  ],
+  "xiangqi-handicap": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:xq-open-hc-you", "post:left", "post:her", "post:left",
+  ],
+  "xiangqi-strong": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:xq-hc-offer", "react:xq-open-strong:happy", "post:her", "post:left",
+  ],
+  "xiangqi-adaptive": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:adapt-first", "post:left", "post:her", "post:left",
+  ],
+  "xiangqi-primer": [
+    "write:20260601-100300-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "post:her", "talk:opening:primer-game", "post:left", "post:her", "post:left",
+  ],
+  "xiangqi-after-primer": [
+    "write:primer.json", "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager",
+    "post:series", "write:bond.json", "post:her", "talk:opening:primer-probe", "post:left", "post:her",
+    "post:left",
+  ],
+  "xiangqi-hc-offer": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:bond.json", "write:stats.json", "post:xq-hc-offer", "react:xq-hc-more:happy", "post:her", "post:left",
+  ],
+  "xiangqi-jieqi-no-hc-offer": [
+    "write:20260601-100200-0000.json", "write:records/index.json", "post:record-id", "context:on", "post:wager", "post:series",
+    "write:ledger.json", "write:bond.json", "post:her", "talk:opening:xq-open-normal", "post:left", "post:her",
+    "post:left",
+  ],
+  "xiangqi-jieqi-locked": [],
+  "xiangqi-branch": [
+    "context:on", "react:xq-try-open:happy", "post:her", "post:left",
+  ],
+  "xiangqi-hand": [
+    "context:on", "react:contest-hand-open:happy", "post:her", "post:left",
+  ],
+  "xiangqi-branch-illegal": [],
+};
+
+/** 下完一盘、拿到记录 id（复盘用）。 */
+async function playedRecord(game: "gomoku" | "go" | "xiangqi") {
+  const s = stepped();
+  const { f } = s;
+  f.page({ type: "ready" });
+  if (game === "gomoku") {
+    f.begin();
+    playGomoku(f, 10);
+    f.page(end({ moves: 10, result: "her", resigned: true, yourMoves: 5 }));
+  } else if (game === "go") {
+    f.page(goStart());
+    playGo(f, 6);
+    f.page(goEnd());
+  } else {
+    f.page(xqStart());
+    playXq(f);
+    f.page(xqEnd());
+  }
+  await flush();
+  return { ...s, id: f.index()[0].id as string };
+}
+
+const DEAD = "20250101-000000-dead";
+const REVIEW_SCENES: Record<string, () => Promise<Scene>> = {
+  async "gomoku-say"() {
+    const { step, id } = await playedRecord("gomoku");
+    return step(
+      { type: "review-say", id, turn: 9, kind: "bad", plies: [PLIES[8], PLIES[9]], points: [] },
+      { type: "review-say", id, turn: 0, kind: "sum", plies: [PLIES[8], PLIES[9]], points: [{ turn: 9, kind: "bad" }, { turn: 10, kind: "near" }, { turn: 3, kind: "bad" }] },
+      { type: "review-say", id, turn: 9, kind: "bad", plies: [PLIES[8]], points: [] },
+      { type: "review-say", id, turn: 0, kind: "sum", plies: [], points: [] },
+      { type: "review-say", id, turn: 10, kind: "bad", plies: [PLIES[9]], points: [] },
+      { type: "review-say", id: DEAD, turn: 9, kind: "bad", plies: [PLIES[8]], points: [] },
+    );
+  },
+  async "gomoku-ask"() {
+    const { step, id } = await playedRecord("gomoku");
+    return step(
+      { type: "review-ask", id, turn: 9, text: "这手哪里不好？", kind: "bad", plies: [PLIES[8], PLIES[9]] },
+      { type: "review-ask", id, turn: 0, text: "这局怎么样？", kind: null, plies: [] },
+      { type: "review-ask", id: DEAD, turn: 9, text: "嗯？", kind: null, plies: [] },
+    );
+  },
+  async "go-say"() {
+    const { step, id } = await playedRecord("go");
+    return step(
+      { type: "go-review-say", id, turn: 0, kind: "sum", raws: {} },
+      { type: "go-review-say", id, turn: 0, kind: "sum", raws: {} },
+      { type: "go-review-say", id, turn: 3, kind: "good", raws: {} },
+      { type: "go-review-say", id: DEAD, turn: 3, kind: "good", raws: {} },
+    );
+  },
+  async "go-ask"() {
+    const { step, id } = await playedRecord("go");
+    return step(
+      { type: "go-review-ask", id, turn: 3, text: "这手呢？", kind: null, raws: {} },
+      { type: "go-review-ask", id, turn: 99, text: "最后呢？", kind: "bad", raws: {} },
+      { type: "go-review-ask", id: DEAD, turn: 3, text: "嗯？", kind: null, raws: {} },
+    );
+  },
+  async "xiangqi-say"() {
+    const { step, id } = await playedRecord("xiangqi");
+    return step(
+      { type: "xq-review-say", id, turn: 0, kind: "sum", raws: {} },
+      { type: "xq-review-say", id, turn: 3, kind: "mate", raws: {} },
+      { type: "xq-review-say", id, turn: 2, kind: "bad", raws: {} },
+      { type: "xq-review-say", id, turn: 0, kind: "sum", raws: {} },
+      { type: "xq-review-say", id: DEAD, turn: 0, kind: "sum", raws: {} },
+    );
+  },
+  async "xiangqi-ask"() {
+    const { step, id } = await playedRecord("xiangqi");
+    return step(
+      { type: "xq-review-ask", id, turn: 1, text: "这步呢？", kind: null, raws: {} },
+      { type: "xq-review-ask", id, turn: 0, text: "开局呢？", kind: "bad", raws: {} },
+      { type: "xq-review-ask", id: DEAD, turn: 1, text: "嗯？", kind: null, raws: {} },
+    );
+  },
+};
+
+const REVIEW_ORDER: Record<string, string[]> = {
+  "gomoku-say": [
+    "post:review-her", "talk:review:review-plain", "post:review-her", "post:left", "post:review-her", "talk:review:review-plain",
+    "post:review-her", "post:left", "post:review-her", "post:review-her", "post:review-her", "post:review-her",
+  ],
+  "gomoku-ask": [
+    "post:review-her", "talk:review:ask-plain", "post:review-her", "post:left", "post:review-her", "talk:review:ask-plain",
+    "post:review-her", "post:left", "post:review-her",
+  ],
+  "go-say": [
+    "post:review-her", "talk:review:review-plain", "post:review-her", "post:left", "post:review-her", "post:review-her",
+    "post:review-her",
+  ],
+  "go-ask": [
+    "post:review-her", "talk:review:ask-plain", "post:review-her", "post:left", "post:review-her", "talk:review:ask-plain",
+    "post:review-her", "post:left", "post:review-her",
+  ],
+  "xiangqi-say": [
+    "post:review-her", "talk:review:review-plain", "post:review-her", "post:left", "post:review-her", "post:review-her",
+    "post:review-her", "post:review-her",
+  ],
+  "xiangqi-ask": [
+    "post:review-her", "talk:review:ask-plain", "post:review-her", "post:left", "post:review-her", "talk:review:ask-plain",
+    "post:review-her", "post:left", "post:review-her",
+  ],
+};
+
+describe("开局、复盘：三种棋碰到宿主的先后（特征测试）", () => {
+  const run = async (scene: () => Promise<Scene>, order: string[]) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-01T10:00:00"));
+    try {
+      const t = await scene();
+      expect(t.trace).toEqual(order);
+      expect(t.detail).toMatchSnapshot();
+    } finally {
+      vi.useRealTimers();
+      sink.trace = null;
+      sink.dir = null;
+    }
+  };
+  it.each(Object.keys(START_SCENES))("开局 %s", (name) => run(START_SCENES[name], START_ORDER[name]));
+  it.each(Object.keys(REVIEW_SCENES))("复盘 %s", (name) => run(REVIEW_SCENES[name], REVIEW_ORDER[name]));
 });

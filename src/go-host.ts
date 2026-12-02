@@ -9,7 +9,6 @@ import { openingLead } from "./lines.js";
 import { dropStale, dropTalk, noteYourMove } from "./talk-pace.js";
 import * as after from "./aftermath.js";
 
-import { PrimerStore } from "./primer.js";
 
 
 import { aidedBy } from "./plies.js";
@@ -37,7 +36,6 @@ import { BLACK as GO_BLACK, Game as GoGame, WHITE as GO_WHITE, coordName } from 
 import { goHcOfferOf, goHcRunNext } from "./go-handicap.js";
 
 
-import type { PluginTalkRequest } from "./talk-host.js";
 import { LEVEL_NAME, ADAPT_STYLE, HANDICAP_STYLE, LETTING, adaptLine } from "./talk-text.js";
 
 import type { AdaptGame } from "./consts.js";
@@ -47,11 +45,10 @@ import { goResultText, type GameEnd, goStreakName } from "./stats.js";
 import { goYourMoves, type AdaptLive, type GoLive } from "./live.js";
 
 import type { Ctx } from "./ctx.js";
-import type { RecordMeta } from "./records.js";
 import type { bondPlay } from "./bond-play.js";
 import type { AdaptHost } from "./adapt-host.js";
 import type { AftermathHost } from "./aftermath-host.js";
-import type { GameAdapter, GameHost } from "./game-host.js";
+import type { GameAdapter, GameHost, StartAdapter } from "./game-host.js";
 import type { BondOpening } from "./bond-opening.js";
 export interface GoDeps extends Ctx {
   /** 「跟着你」（src/adapt-host.ts）。 */
@@ -60,41 +57,35 @@ export interface GoDeps extends Ctx {
   after: AftermathHost;
   /** 终局流水线（src/game-host.ts）。 */
   game: GameHost;
-  primer: PrimerStore;
-  savePrimer(): unknown;
   q2: ReturnType<typeof bondPlay>;
   plans: Partial<Record<AdaptGame, { rung: string; probe: boolean; first: boolean; guide: string | null }>>;
   recording(): boolean;
-  beginRecord(meta: Omit<RecordMeta, "turns" | "result" | "startedAt">): void;
   bondOpening: BondOpening;
-  openWith(line: { id: string; values?: Record<string, string | number>; ask: boolean }, req: Omit<PluginTalkRequest, "onText">, onEnd?: (text: string | null) => void, lead?: string): void;
   /** 存成绩（stats.json）。 */
   save(): void;
-  sendLeft(): unknown;
   notes(): string[];
 }
 
 export function createGoHost(d: GoDeps) {
-  const { post, now, rng, S, records, sayLine, speak, pushContext, primer, savePrimer, q2, plans, recording, beginRecord, bondOpening, openWith, save, sendLeft, notes } = d;
-  const { adaptCheck, sendPlan } = d.adapt;
+  const { post, now, rng, S, records, sayLine, speak, pushContext, q2, plans, recording, bondOpening, save, notes } = d;
+  const { adaptCheck } = d.adapt;
   const { moodFor } = d.after;
   const { endGameWith } = d.game;
 
-  function startGo(m: Extract<FromPage, { type: "game-start" }>) {
-    S.live = null;
-    S.xqLive = null;
-    const size = m.size ?? 9;
-    const handicap = m.handicap ?? 0;
-    const you = m.herColor === "black" ? "white" : "black";
-    const mode = m.mode === "guide" ? "guide" : "play";
-    if (m.from) {
-      // 复盘里换一手（G4）：前面那几手照规则摆好（走不通的不认）；不开记录、不叫开局那一句，说一句台词就开始
+  /** 一局围棋开局的钩子（流水线在 src/game-host.ts 的 startWith）。 */
+  const goStart: StartAdapter<GoLive> = {
+    id: "go",
+    branch(m) {
+      // 复盘里换一手（G4）：前面那几手照规则摆好（走不通的不认）
+      const size = m.size ?? 9;
+      const handicap = m.handicap ?? 0;
+      const you = m.herColor === "black" ? "white" : "black";
       const g0 = new GoGame({ size, handicap, komi: m.komi ?? (handicap ? 0.5 : 7.5) });
       const caps: { by: "you" | "her"; n: number }[] = [];
       const youC = you === "black" ? GO_BLACK : GO_WHITE;
       for (const c of m.from) {
         const by = g0.turn === youC ? "you" : "her";
-        if (!g0.play(c)) return;
+        if (!g0.play(c)) return null;
         caps.push({ by, n: g0.moves.at(-1)!.captured.length });
       }
       const view: GoView = { size, handicap, komi: g0.komi, level: "easy", you, moves: [...m.from], caps: [0, 0], mode: "guide" };
@@ -119,120 +110,119 @@ export function createGoHost(d: GoDeps) {
         undoSaid: false,
         branch: true,
       };
-      S.viewingLive = true;
-      pushContext();
-      sayLine("try-open", { turn: m.from.length + 1 });
-      sendLeft();
-      return;
-    }
-    // 「棋逢对手」（9 路，docs/adaptive-level.md）：这局照插件推给页面的那一级；试探局第一局开局说「先看看你怎么下」
-    const adaptive = !!m.adaptive && mode === "play" && size === 9;
-    if (adaptive && !plans.go) sendPlan("go");
-    const plan = plans.go;
-    const first = adaptive && !!plan?.first;
-    // 指点局（对弈里的开关）：难度照页面挑的那一档（「棋逢对手」的指点局页面写的是 easy，parse 里 adaptive 已换成 normal）
-    const level = mode === "guide" ? m.level : adaptive ? "adaptive" : m.level;
-    const adapt: AdaptLive | undefined = adaptive
-      ? { probe: !!plan?.probe, segments: [{ rung: m.rung ?? plan!.rung, from: 1 }], done: [], switches: 0, pending: null, raised: false }
-      : undefined;
-    // 学完启蒙以后第一盘「棋逢对手」的试探局：不改水平分，只换开局那句（docs/primer.md §5.4）
-    const pp = primer.data.go;
-    const afterPrimer = first && !!pp?.doneAt && !pp.probeTold;
-    if (afterPrimer) {
-      pp!.probeTold = true;
-      savePrimer();
-    }
-    const view: GoView = { size, handicap, komi: m.komi ?? (handicap ? 0.5 : 7.5), level, you, moves: [], caps: [0, 0], mode, ...(adapt ? { adapt: { probe: adapt.probe } } : {}), ...(mode === "guide" && size === 9 && !m.primer && plans.go?.guide ? { guideStrong: true } : {}) };
-    S.goLive = {
-      view,
-      mode,
-      primer: !!m.primer,
-      herColor: m.herColor === "black" ? "black" : "white",
-      help: [],
-      raws: [],
-      plies: [],
-      talk: freshGoTalk(),
-      intercepts: 0,
-      guideFacts: { fixed: 0, hint: false, ownGood: false },
-      blunders: 0,
-      goods: 0,
-      caps: [],
-      moments: freshGoMoments(),
-      pending: null,
-      over: false,
-      undoSaid: false,
-      ...(adapt ? { adapt } : {}),
-    };
-    S.viewingLive = true;
-    beginRecord({
+      return "try-open";
+    },
+    // 「棋逢对手」只在 9 路（docs/adaptive-level.md）
+    adaptive: (m) => !!m.adaptive && m.mode !== "guide" && (m.size ?? 9) === 9,
+    primer: "go",
+    live(m, f) {
+      const size = m.size ?? 9;
+      const handicap = m.handicap ?? 0;
+      const you = m.herColor === "black" ? "white" : "black";
+      const mode = m.mode === "guide" ? "guide" : "play";
+      // 指点局（对弈里的开关）：难度照页面挑的那一档（「棋逢对手」的指点局页面写的是 easy，parse 里 adaptive 已换成 normal）
+      const level = mode === "guide" ? m.level : f.adaptive ? "adaptive" : m.level;
+      const adapt = f.adapt;
+      const view: GoView = { size, handicap, komi: m.komi ?? (handicap ? 0.5 : 7.5), level, you, moves: [], caps: [0, 0], mode, ...(adapt ? { adapt: { probe: adapt.probe } } : {}), ...(mode === "guide" && size === 9 && !m.primer && plans.go?.guide ? { guideStrong: true } : {}) };
+      const g: GoLive = {
+        view,
+        mode,
+        primer: !!m.primer,
+        herColor: m.herColor === "black" ? "black" : "white",
+        help: [],
+        raws: [],
+        plies: [],
+        talk: freshGoTalk(),
+        intercepts: 0,
+        guideFacts: { fixed: 0, hint: false, ownGood: false },
+        blunders: 0,
+        goods: 0,
+        caps: [],
+        moments: freshGoMoments(),
+        pending: null,
+        over: false,
+        undoSaid: false,
+        ...(adapt ? { adapt } : {}),
+      };
+      S.goLive = g;
+      return g;
+    },
+    record: (g) => ({
       game: "go",
-      size,
-      handicap,
-      komi: view.komi,
-      mode,
-      level,
-      you,
-      ...(adapt ? { rungs: adapt.segments.map((x) => ({ ...x })), ...(adapt.probe ? { probe: true as const } : {}) } : {}),
-    });
-    post({ type: "record-id", id: records.current?.id });
-    pushContext();
-    // 开局只说一句（openWith，同五子棋）：叫 opening（带棋风笔记），挑好的那句台词当退路
-    // 情绪延续（让子局、指点局不提）
-    const mood = handicap || mode === "guide" || first ? null : moodFor("go");
-    // 棋缘（Q2 起围棋开局也带）：交情、旧事、赌注、学你……
-    const b = bondOpening("go", { mode, handicap: !!handicap, special: !!m.primer });
-    S.openedAway = b.away;
-    // 让子她提议（连赢、连输 3 局；点了才改，docs/go.md §1.5）：「棋逢对手」、指点、启蒙那一盘不提
-    const giver = m.herColor === "black" ? "you" : "her";
-    const gs = S.stats.go?.[String(size) as "9"];
-    const hcOffer = !m.primer && !afterPrimer && !b.away && !adaptive ? goHcOfferOf(gs?.hcRun ?? null, { mode, level, size, handicap, giver }) : null;
-    if (hcOffer) {
-      gs!.hcRun = null;
-      save();
-      post({ type: "go-hc-offer", handicap: hcOffer.handicap, giver: hcOffer.giver, dir: hcOffer.dir, size });
-    }
-    const lineId = m.primer
-      ? "primer-game-go"
-      : mode === "guide"
-        ? "go-guide-open"
-        : afterPrimer
-          ? "primer-probe"
-          : first
-            ? "adapt-first"
-            : mood
-              ? mood.line
-              : m.by === "chat"
-                ? "go-open-chat"
-                : handicap
-                  ? m.herColor === "black"
-                    ? "go-open-hc-you"
-                    : "go-open-hc-her"
-                  : `go-open-${adaptive ? "normal" : m.level}`;
-    const special = m.primer || afterPrimer;
-    const open = hcOffer
-      ? { id: hcOffer.line, values: { stones: hcOffer.stones }, ask: true }
-      : {
-          id: special ? lineId : b.away ? "bond-long-time" : (b.line ?? lineId),
-          values: b.away && !special ? { days: b.away } : (b.lineValues ?? { stones: handicap }),
-          // 「欠一句」：只说那句
-          ask: !special && !b.away && b.verbatim,
-        };
-    const n = notes();
-    const hc = handicap ? `，${m.herColor === "black" ? "主人让她" : "她让主人"} ${handicap} 子` : "";
-    openWith(open, {
-      kind: "opening",
-      turn: 0,
-      state: [goStateText(view, { notes: n }), ...b.state].join("\n"),
-      event: m.primer
-        ? `开了一局围棋：启蒙第八课那一盘，9 路指点局，她让主人 4 子。主人刚学完前七课（气、提、禁、劫、眼、活、数），这是他第一盘真的棋。`
-        : `开了一局围棋（${size} 路、${mode === "guide" ? "指点" : LEVEL_NAME[level]}${hc}），${m.by === "chat" ? "是主人在聊天里叫的" : "主人开的"}。${afterPrimer ? "主人刚学完启蒙，这是学完以后的第一盘对弈：她先看看主人怎么下。" : first ? "这是她头一回跟着主人的水平下：先看看主人怎么下。" : ""}${mood?.event ?? ""}`,
-      style: m.primer ? "一两句，像师姐带学生下第一盘：输赢不要紧、下坏了她会拦。别说具体的下法和坐标。" : `一两句开局斗嘴，别说具体的下法和坐标。${hc && !adaptive ? HANDICAP_STYLE : ""}${mood?.style ?? ""}${b.style}`,
-      filler: false,
-      maxChars: 60,
-      ...(b.fallback && !m.primer ? { fallback: b.fallback } : {}),
-    }, b.onEnd, openingLead("go", handicap ? m.herColor === "white" : m.herColor === "black", rng));
-    sendLeft();
-  }
+      size: g.view.size,
+      handicap: g.view.handicap,
+      komi: g.view.komi,
+      mode: g.mode,
+      level: g.view.level,
+      you: g.view.you,
+      ...(g.adapt ? { rungs: g.adapt.segments.map((x) => ({ ...x })), ...(g.adapt.probe ? { probe: true as const } : {}) } : {}),
+    }),
+    opening(g, m, f) {
+      const { view, mode } = g;
+      const { size, handicap, level } = view;
+      const { adaptive, first, afterPrimer } = f;
+      // 开局只说一句（openWith，同五子棋）：叫 opening（带棋风笔记），挑好的那句台词当退路
+      // 情绪延续（让子局、指点局不提）
+      const mood = handicap || mode === "guide" || first ? null : moodFor("go");
+      // 棋缘（Q2 起围棋开局也带）：交情、旧事、赌注、学你……
+      const b = bondOpening("go", { mode, handicap: !!handicap, special: !!m.primer });
+      S.openedAway = b.away;
+      // 让子她提议（连赢、连输 3 局；点了才改，docs/go.md §1.5）：「棋逢对手」、指点、启蒙那一盘不提
+      const giver = m.herColor === "black" ? "you" : "her";
+      const gs = S.stats.go?.[String(size) as "9"];
+      const hcOffer = !m.primer && !afterPrimer && !b.away && !adaptive ? goHcOfferOf(gs?.hcRun ?? null, { mode, level, size, handicap, giver }) : null;
+      if (hcOffer) {
+        gs!.hcRun = null;
+        save();
+        post({ type: "go-hc-offer", handicap: hcOffer.handicap, giver: hcOffer.giver, dir: hcOffer.dir, size });
+      }
+      const lineId = m.primer
+        ? "primer-game-go"
+        : mode === "guide"
+          ? "go-guide-open"
+          : afterPrimer
+            ? "primer-probe"
+            : first
+              ? "adapt-first"
+              : mood
+                ? mood.line
+                : m.by === "chat"
+                  ? "go-open-chat"
+                  : handicap
+                    ? m.herColor === "black"
+                      ? "go-open-hc-you"
+                      : "go-open-hc-her"
+                    : `go-open-${adaptive ? "normal" : m.level}`;
+      const special = m.primer || afterPrimer;
+      const line = hcOffer
+        ? { id: hcOffer.line, values: { stones: hcOffer.stones }, ask: true }
+        : {
+            id: special ? lineId : b.away ? "bond-long-time" : (b.line ?? lineId),
+            values: b.away && !special ? { days: b.away } : (b.lineValues ?? { stones: handicap }),
+            // 「欠一句」：只说那句
+            ask: !special && !b.away && b.verbatim,
+          };
+      const n = notes();
+      const hc = handicap ? `，${m.herColor === "black" ? "主人让她" : "她让主人"} ${handicap} 子` : "";
+      return {
+        line,
+        req: {
+          kind: "opening",
+          turn: 0,
+          state: [goStateText(view, { notes: n }), ...b.state].join("\n"),
+          event: m.primer
+            ? `开了一局围棋：启蒙第八课那一盘，9 路指点局，她让主人 4 子。主人刚学完前七课（气、提、禁、劫、眼、活、数），这是他第一盘真的棋。`
+            : `开了一局围棋（${size} 路、${mode === "guide" ? "指点" : LEVEL_NAME[level]}${hc}），${m.by === "chat" ? "是主人在聊天里叫的" : "主人开的"}。${afterPrimer ? "主人刚学完启蒙，这是学完以后的第一盘对弈：她先看看主人怎么下。" : first ? "这是她头一回跟着主人的水平下：先看看主人怎么下。" : ""}${mood?.event ?? ""}`,
+          style: m.primer ? "一两句，像师姐带学生下第一盘：输赢不要紧、下坏了她会拦。别说具体的下法和坐标。" : `一两句开局斗嘴，别说具体的下法和坐标。${hc && !adaptive ? HANDICAP_STYLE : ""}${mood?.style ?? ""}${b.style}`,
+          filler: false,
+          maxChars: 60,
+          ...(b.fallback && !m.primer ? { fallback: b.fallback } : {}),
+        },
+        onEnd: b.onEnd,
+        lead: openingLead("go", handicap ? m.herColor === "white" : m.herColor === "black", rng),
+      };
+    },
+  };
 
   function goMove(m: Extract<FromPage, { type: "go-move" }>) {
     const g = S.goLive;
@@ -521,5 +511,5 @@ export function createGoHost(d: GoDeps) {
     );
   }
 
-  return { startGo, goMove, goPlyMsg, goConfirm, goUndo, goScore, endGo, goAsk };
+  return { goStart, goMove, goPlyMsg, goConfirm, goUndo, goScore, endGo, goAsk };
 }

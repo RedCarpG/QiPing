@@ -85,7 +85,7 @@ import { WINDOW, SOURCE, type GameId, type AdaptGame, isGame } from "./consts.js
 import { type FromPage, cleanText, gameOfTag, parse } from "./protocol.js";
 import { loadStats } from "./stats.js";
 import { loadPrefs } from "./prefs.js";
-import type { AdaptLive } from "./live.js";
+import type { AdaptLive, Live } from "./live.js";
 import { GUIDE_HOW, askText, momentText } from "./ask-text.js";
 import { createSavesHost } from "./saves-host.js";
 import { createSealHost } from "./seal-host.js";
@@ -94,7 +94,7 @@ import { createGoHost } from "./go-host.js";
 import { createXiangqiHost } from "./xiangqi-host.js";
 import { createAdaptHost } from "./adapt-host.js";
 import { createAftermathHost } from "./aftermath-host.js";
-import { createGameHost } from "./game-host.js";
+import { createGameHost, type StartAdapter } from "./game-host.js";
 import { createBondOpening } from "./bond-opening.js";
 import { createPrimerHost } from "./primer-host.js";
 import { createContestHost } from "./contest-host.js";
@@ -700,45 +700,21 @@ export function activate(
   const adaptHost = createAdaptHost({ ...ctx, levels, plans, recording, notes, xqNotes: () => xqNotes(), xqView: (x) => xqView(x), deepKey: (id, plies, unit) => deepKey(id, plies, unit) });
   const { sendPlan, adaptCheck, rungUsed, dropDeep, forgetDeep, debugPinStep, takePin, deepResult } = adaptHost;
 
-  // ── 开局（五子棋在这里开；围棋、象棋转给 startGo、startXiangqi）─────────────────────────────
+  // ── 开局（流水线在 src/game-host.ts 的 startWith；五子棋的钩子在这里，围棋、象棋的是 goStart、xiangqiStart）─────────────────────────────
   function startGame(m: Extract<FromPage, { type: "game-start" }>) {
-    if (!m.from) {
-      S.gameStart = now();
-      S.openedAway = null;
-      S.activeStart = m;
-      S.activeSnap = null;
-      // 在封着的那种棋上开了新局（页面确认过一次）：封着的那盘作废（记录里还是「没下完」）
-      if (!S.replaying) dropSeal(m.game);
-    }
-    dropTalk(S.live);
-    dropTalk(S.goLive);
-    S.goLive = null;
-    S.xqLive = null;
-    stopReview();
-    // 上一局的局后深算还没算完：放弃（浅的那份留着）
-    dropDeep();
-    if (m.game === "go") return startGo(m);
-    // 五子棋：填了 Rapfi 还没检查过的，趁开局检查一遍（复盘时就能用）
-    if (m.game !== "xiangqi") rapfi.wake();
-    if (m.game === "xiangqi") {
-      pika.wake();
-      return startXiangqi(m);
-    }
+    if (m.game === "go") return gameHost.startWith(goStart, m);
+    if (m.game === "xiangqi") return gameHost.startWith(xiangqiStart, m);
+    gameHost.startWith(gomokuStart, m);
+  }
+
+  /** 五子棋下着的那一局（换一手的从 from 那几手接着下）。 */
+  function gomokuLive(m: Extract<FromPage, { type: "game-start" }>, adapt?: AdaptLive): Live {
     const herColor = m.herColor === "black" ? "black" : "white";
-    const you = herColor === "black" ? "white" : "black";
-    // 「跟着你」：这局照插件推给页面的那一级（页面说它用的是哪一级）；试探局第一局开局说「先看看你怎么下」
-    const adaptive = !!m.adaptive && m.mode === "play" && !m.from;
-    if (adaptive && !plans.gomoku) sendPlan("gomoku");
-    const plan = plans.gomoku;
-    const first = adaptive && !!plan?.first;
-    const adapt: AdaptLive | undefined = adaptive
-      ? { probe: !!plan?.probe, segments: [{ rung: m.rung ?? plan!.rung, from: 1 }], done: [], switches: 0, pending: null, raised: false }
-      : undefined;
-    S.live = {
+    return {
       view: {
         mode: m.mode,
-        level: adaptive ? "adaptive" : m.level,
-        you,
+        level: adapt ? "adaptive" : m.level,
+        you: herColor === "black" ? "white" : "black",
         moves: m.from ? [...m.from] : [],
         plies: [],
         help: [],
@@ -758,67 +734,79 @@ export function activate(
       ...(m.hand ? { hand: true } : {}),
       ...(adapt ? { adapt } : {}),
     };
-    S.viewingLive = true;
-    if (m.from) {
-      // 换一手：不开记录、不叫开局那一句（省着今天的句数），说一句台词就开始
-      pushContext();
-      // 亲手下：她开口一句就不再说话（结果比完了页面报 contest）
-      sayLine(m.hand ? "contest-hand-open" : "try-open", { turn: m.from.length + 1 });
-      sendLeft();
-      return;
-    }
-    beginRecord({ mode: m.mode, level: S.live.view.level, you, ...(adapt ? { rungs: adapt.segments.map((x) => ({ ...x })), ...(adapt.probe ? { probe: true as const } : {}) } : {}) });
-    post({ type: "record-id", id: records.current?.id });
-    pushContext();
-    // 开局只说一句（openWith）：叫 opening（带棋风笔记、棋缘），挑好的那句台词当退路；问换不换「跟着你」、「欠一句」的只说那句台词
-    // 隔了两周以上：开局那句台词换成「好久没下了」
-    const b = bondOpening("gomoku", { mode: m.mode, handicap: false });
-    S.openedAway = b.away;
-    // 老玩家（选过难度的）：第一次开对弈时她问一句要不要换「跟着你」，设置里那一档点一下（§4.6）
-    const offer = !b.away && !adaptive && m.mode === "play" && S.prefs.level !== "adaptive" && !S.prefs.adaptOffered;
-    if (offer) {
-      S.prefs.adaptOffered = true;
-      savePrefs();
-      post({ type: "prefs", prefs: S.prefs, talkLevel: talk.level() });
-    }
-    // 情绪延续：上一局的事（隔太久、指点、头一回跟着你下、问换难度那一局不提）
-    const mood = !b.away && !offer && !first && m.mode === "play" ? moodFor("gomoku") : null;
-    const lineId = b.away
-      ? "bond-long-time"
-      : offer
-        ? "adapt-offer"
-        : m.mode === "guide"
-          ? "open-guide"
-          : first
-            ? "adapt-first"
-            : mood
-              ? mood.line
-              : m.by === "chat"
-              ? "open-chat"
-              : adaptive
-                ? "open-normal"
-                : `open-${m.level}`;
-    const n = notes();
-    openWith(
-      { id: b.line ?? lineId, values: b.away ? { days: b.away } : b.lineValues, ask: offer || b.verbatim },
-      {
-        kind: "opening",
-        turn: 0,
-        state: [stateText(S.live.view, { notes: n }), ...b.state].join("\n"),
-        event:
-          m.mode === "guide"
-            ? `开了一局指点：${GUIDE_HOW.gomoku(!!plans.gomoku?.guide)}`
-            : `开了一局对弈（${LEVEL_NAME[S.live.view.level]}），${m.by === "chat" ? "是主人在聊天里叫的" : "主人开的"}。${first ? "这是她头一回跟着主人的水平下：先看看主人怎么下。" : ""}${mood?.event ?? ""}`,
-        style: (n.length ? "一两句开局斗嘴。可以提一句他的棋风，也可以不提。" : "一两句开局斗嘴。") + (mood?.style ?? "") + b.style,
-        filler: false,
-        maxChars: 60,
-        ...(b.fallback ? { fallback: b.fallback } : {}),
-      },
-      b.onEnd,
-      openingLead("gomoku", m.herColor === "black", rng),
-    );
-    sendLeft();
   }
+
+  const gomokuStart: StartAdapter<Live> = {
+    id: "gomoku",
+    // 填了 Rapfi 还没检查过的，趁开局检查一遍（复盘时就能用）
+    wake: () => rapfi.wake(),
+    branch(m) {
+      S.live = gomokuLive(m);
+      // 亲手下：她开口一句就不再说话（结果比完了页面报 contest）
+      return m.hand ? "contest-hand-open" : "try-open";
+    },
+    adaptive: (m) => !!m.adaptive && m.mode === "play",
+    live(m, f) {
+      S.live = gomokuLive(m, f.adapt);
+      return S.live;
+    },
+    record: (x) => ({
+      mode: x.view.mode,
+      level: x.view.level,
+      you: x.view.you,
+      ...(x.adapt ? { rungs: x.adapt.segments.map((s) => ({ ...s })), ...(x.adapt.probe ? { probe: true as const } : {}) } : {}),
+    }),
+    opening(x, m, f) {
+      const { adaptive, first } = f;
+      // 开局只说一句（openWith）：叫 opening（带棋风笔记、棋缘），挑好的那句台词当退路；问换不换「跟着你」、「欠一句」的只说那句台词
+      // 隔了两周以上：开局那句台词换成「好久没下了」
+      const b = bondOpening("gomoku", { mode: m.mode, handicap: false });
+      S.openedAway = b.away;
+      // 老玩家（选过难度的）：第一次开对弈时她问一句要不要换「跟着你」，设置里那一档点一下（§4.6）
+      const offer = !b.away && !adaptive && m.mode === "play" && S.prefs.level !== "adaptive" && !S.prefs.adaptOffered;
+      if (offer) {
+        S.prefs.adaptOffered = true;
+        savePrefs();
+        post({ type: "prefs", prefs: S.prefs, talkLevel: talk.level() });
+      }
+      // 情绪延续：上一局的事（隔太久、指点、头一回跟着你下、问换难度那一局不提）
+      const mood = !b.away && !offer && !first && m.mode === "play" ? moodFor("gomoku") : null;
+      const lineId = b.away
+        ? "bond-long-time"
+        : offer
+          ? "adapt-offer"
+          : m.mode === "guide"
+            ? "open-guide"
+            : first
+              ? "adapt-first"
+              : mood
+                ? mood.line
+                : m.by === "chat"
+                  ? "open-chat"
+                  : adaptive
+                    ? "open-normal"
+                    : `open-${m.level}`;
+      const n = notes();
+      return {
+        line: { id: b.line ?? lineId, values: b.away ? { days: b.away } : b.lineValues, ask: offer || b.verbatim },
+        req: {
+          kind: "opening",
+          turn: 0,
+          state: [stateText(x.view, { notes: n }), ...b.state].join("\n"),
+          event:
+            m.mode === "guide"
+              ? `开了一局指点：${GUIDE_HOW.gomoku(!!plans.gomoku?.guide)}`
+              : `开了一局对弈（${LEVEL_NAME[x.view.level]}），${m.by === "chat" ? "是主人在聊天里叫的" : "主人开的"}。${first ? "这是她头一回跟着主人的水平下：先看看主人怎么下。" : ""}${mood?.event ?? ""}`,
+          style: (n.length ? "一两句开局斗嘴。可以提一句他的棋风，也可以不提。" : "一两句开局斗嘴。") + (mood?.style ?? "") + b.style,
+          filler: false,
+          maxChars: 60,
+          ...(b.fallback ? { fallback: b.fallback } : {}),
+        },
+        onEnd: b.onEnd,
+        lead: openingLead("gomoku", m.herColor === "black", rng),
+      };
+    },
+  };
 
   // ── 封盘（src/seal-host.ts，docs/board-games-ui.md §2、U2）：每种棋各留一局，切走时放下、切回来接着 ──────
   const { activeOf, parkActive, unpark, dropSeal } = createSealHost({ S, records, seals, now, pushContext, sayLine, startGame, xqYou: (x) => xqYou(x) });
@@ -860,7 +848,29 @@ export function activate(
   }
 
   // ── 终局流水线（src/game-host.ts）：三种棋一局下完记成绩、交给棋缘和「跟着你」、她说终局那句 ──────
-  const gameHost = createGameHost({ ...ctx, aft, adapt: adaptHost, q2, q3, betNow, bondSettle, endWith, primerGameEnd: (g, id) => primerGameEnd(g, id), save, sendStats, sendLeft, writeStyleFile });
+  const gameHost = createGameHost({
+    ...ctx,
+    aft,
+    adapt: adaptHost,
+    q2,
+    q3,
+    betNow,
+    bondSettle,
+    endWith,
+    primerGameEnd: (g, id) => primerGameEnd(g, id),
+    save,
+    sendStats,
+    sendLeft,
+    writeStyleFile,
+    plans,
+    primer,
+    savePrimer: () => savePrimer(),
+    beginRecord,
+    openWith,
+    dropSeal,
+    stopReview: () => stopReview(),
+    reviewTalk: (...a) => reviewTalk(...a),
+  });
   const { writeStyle } = gameHost;
 
   // ── 一盘下完以后（src/aftermath-host.ts）：五子棋终局的钩子、情绪延续、回到桌面后她提一句 ──────
@@ -868,10 +878,10 @@ export function activate(
   const { moodFor, deepKey, desk, endGame } = afterHost;
 
   // ── 象棋（src/xiangqi-host.ts，docs/xiangqi.md，X1、X2）─────────────────────────────
-  const { xqYou, xqView, xqNotes, startXiangqi, xqMoveMsg, xqPlyMsg, xqConfirm, xqAsk, xqIllegal, drawAsked, xqDraw, endXiangqi } = createXiangqiHost({ ...ctx, adapt: adaptHost, after: afterHost, game: gameHost, primer, savePrimer: () => savePrimer(), q2, plans, recording, beginRecord, bondOpening, openWith, save, savePrefs, sendLeft });
+  const { xqYou, xqView, xqNotes, xiangqiStart, xqMoveMsg, xqPlyMsg, xqConfirm, xqAsk, xqIllegal, drawAsked, xqDraw, endXiangqi } = createXiangqiHost({ ...ctx, adapt: adaptHost, after: afterHost, game: gameHost, q2, plans, recording, bondOpening, save, savePrefs, wake: () => pika.wake() });
 
   // ── 围棋（src/go-host.ts，docs/go.md，G1）─────────────────────────────
-  const { startGo, goMove, goPlyMsg, goConfirm, goUndo, goScore, endGo, goAsk } = createGoHost({ ...ctx, adapt: adaptHost, after: afterHost, game: gameHost, primer, savePrimer: () => savePrimer(), q2, plans, recording, beginRecord, bondOpening, openWith, save, sendLeft, notes });
+  const { goStart, goMove, goPlyMsg, goConfirm, goUndo, goScore, endGo, goAsk } = createGoHost({ ...ctx, adapt: adaptHost, after: afterHost, game: gameHost, q2, plans, recording, bondOpening, save, notes });
 
   // ── 问她（三种棋都从这里进，围棋、象棋转给 goAsk、xqAsk）─────────────────────────────
   function ask(m: Extract<FromPage, { type: "ask" }>) {
@@ -900,9 +910,8 @@ export function activate(
   }
 
   // ── 复盘（src/review-host.ts，§3.6）─────────────────────────────
-  const { stopReview, reviewView, reviewTalk, reviewSay, reviewAsk } = createReviewHost({
+  const { stopReview, reviewView, reviewTalk, gomokuReview } = createReviewHost({
     post,
-    records,
     talk,
     access,
     rng,
@@ -916,10 +925,10 @@ export function activate(
   const { contestSay, handSay } = createContestHost({ ...ctx, reviewTalk, reviewView, xqReviewView: (r, raws) => xqReviewView(r, raws) });
 
   // ── 象棋复盘（src/xq-review-host.ts，docs/xiangqi.md §3.4，X3）─────────────────────────────
-  const { xqReviewView, xqReviewSay, xqReviewAsk, xqExport } = createXqReviewHost({ cirra, out: opts, post, records, reviewTalk, exported, xqNotes });
+  const { xqReviewView, xqReview, xqExport } = createXqReviewHost({ cirra, out: opts, post, records, exported, xqNotes });
 
   // ── 围棋复盘（src/go-review-host.ts，docs/go.md §3.4，G4）─────────────────────────────
-  const { goReviewSay, goReviewAsk, goExport } = createGoReviewHost({ cirra, out: opts, post, records, reviewTalk, exported, notes });
+  const { goReview, goExport } = createGoReviewHost({ cirra, out: opts, post, records, exported, notes });
 
   // ── 启蒙、残局（src/primer-host.ts，docs/primer.md）─────────────────────────────
   const primerHost = createPrimerHost({ ...ctx, primer, puzzles, deedHost, savePrefs, sendLeft, sendPrimer });
@@ -1285,10 +1294,10 @@ export function activate(
         pushContext();
         return;
       case "xq-review-say":
-        xqReviewSay(m);
+        gameHost.reviewSay(xqReview, m);
         return;
       case "xq-review-ask":
-        xqReviewAsk(m);
+        gameHost.reviewAsk(xqReview, m);
         return;
       case "xq-export":
         xqExport(m.id);
@@ -1330,19 +1339,19 @@ export function activate(
         void rapfi.check();
         return;
       case "go-review-say":
-        goReviewSay(m);
+        gameHost.reviewSay(goReview, m);
         return;
       case "go-review-ask":
-        goReviewAsk(m);
+        gameHost.reviewAsk(goReview, m);
         return;
       case "go-export":
         goExport(m.id);
         return;
       case "review-say":
-        reviewSay(m);
+        gameHost.reviewSay(gomokuReview, m);
         return;
       case "review-ask":
-        reviewAsk(m);
+        gameHost.reviewAsk(gomokuReview, m);
         return;
       case "contest":
         contestSay(m);

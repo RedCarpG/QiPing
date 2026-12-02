@@ -1,7 +1,9 @@
-// 一局下完：三种棋共用的终局流水线（记成绩、交给棋缘和「跟着你」、她说终局那句、对局记录、成绩榜、小结、棋风笔记）。
+// 三种棋共用的后台流水线：开局（startWith）、终局（endGameWith）、复盘里叫她讲（reviewSay、reviewAsk）。
+// 终局：记成绩、交给棋缘和「跟着你」、她说终局那句、对局记录、成绩榜、小结、棋风笔记。
 // 先后在这里只写一遍：步骤的先后就是行为（棋缘先算，出师那一局终局那句要说；水平分先更新，突变那句在这一局的 ending 里说；
-// 先叫 ending 再 round，主线的 round() 会收掉这一局的对话）。各棋只给「这一步塞什么」：GameAdapter。
-// test/game-host.test.ts 把三种棋终局时碰到宿主的每一样按先后记着，改这里先看它。
+// 先叫 ending 再 round，主线的 round() 会收掉这一局的对话）。各棋只给「这一步塞什么」：
+// 终局 GameAdapter、开局 StartAdapter、复盘 ReviewAdapter。
+// test/game-host.test.ts 把三种棋开局、终局、复盘时碰到宿主的每一样按先后记着，改这里先看它。
 
 import type { PluginGameRecord, PluginReactionLine } from "cirra-plugins-kit/api";
 
@@ -27,6 +29,10 @@ import type { Settled } from "./state.js";
 import type { bondPlay, Q2End } from "./bond-play.js";
 import type { bondQ3 } from "./bond-q3.js";
 import type { AdaptHost } from "./adapt-host.js";
+import type { FromPage } from "./protocol.js";
+import type { GameRecord } from "./records.js";
+import type { PrimerStore } from "./primer.js";
+import type { ReviewTalk } from "./review-host.js";
 
 /** 三种棋下着时后台记的那一局（Live、GoLive、XqLive）终局要用的公共部分。 */
 export interface EndLive extends TalkPace {
@@ -54,10 +60,7 @@ export interface EndSays {
   primerEnd: string | null;
 }
 
-/**
- * 一种棋的终局钩子：流水线每一步问它要这一步的字段。X 是这种棋下着时后台记的那一局。
- * 开局、复盘的钩子以后也放进来（S5），现在只有终局要的。
- */
+/** 一种棋的终局钩子：流水线每一步问它要这一步的字段。X 是这种棋下着时后台记的那一局。 */
 export interface GameAdapter<X extends EndLive> {
   id: AdaptGame & BoardGame & after.GameKind;
   /** 记谱单位：五子棋、围棋「手」，象棋「步」。 */
@@ -111,6 +114,83 @@ export interface GameAdapter<X extends EndLive> {
   styleNote(x: X, m: GameEnd): ((s: StyleData) => StyleData) | null;
 }
 
+export type StartMsg = Extract<FromPage, { type: "game-start" }>;
+
+/** 开局时定下的几样（各棋的开局钩子都拿到）。 */
+export interface StartFlags {
+  /** 这一局跟着你的水平下。 */
+  adaptive: boolean;
+  /** 「跟着你」的试探局第一局：开局说「先看看你怎么下」。 */
+  first: boolean;
+  /** 学完启蒙以后第一盘试探局：不改水平分，只换开局那句（只说一次）。 */
+  afterPrimer: boolean;
+  /** 跟着你的那一局从哪一级起。 */
+  adapt?: AdaptLive;
+}
+
+/** 开局那一句：台词（退路）、叫模型的请求、说完以后、开局那句前面垫的一句。 */
+export interface Opening {
+  line: { id: string; values?: Record<string, string | number>; ask: boolean };
+  req: Omit<PluginTalkRequest, "onText">;
+  onEnd?: (text: string | null) => void;
+  lead?: string;
+}
+
+/** 一种棋的开局钩子。X 是这种棋下着时后台记的那一局。 */
+export interface StartAdapter<X> {
+  id: AdaptGame & BoardGame;
+  /** 开局前叫醒外部引擎（五子棋 Rapfi、象棋 Pikafish）。 */
+  wake?(): void;
+  /** 这一局开不了（揭棋还没到），什么都不做。 */
+  refuse?(m: StartMsg): boolean;
+  /** 复盘里换一手、亲手下：前面那几手照规则摆好、记成下着的那一局，回开局说的那句台词；摆不通回 null（什么都不做）。 */
+  branch(m: StartMsg & { from: number[] }): string | null;
+  /** 这一局跟不跟着你的水平。 */
+  adaptive(m: StartMsg): boolean;
+  /** 有启蒙的棋（学完以后第一盘试探局换开局那句）。 */
+  primer?: PrimerGame;
+  /** 开出这一局、记成这种棋下着的那一局。 */
+  live(m: StartMsg, f: StartFlags): X;
+  /** 对局记录开头那几样。 */
+  record(x: X, m: StartMsg, f: StartFlags): Omit<RecordMeta, "turns" | "result" | "startedAt">;
+  /** 开局那一句：棋缘、情绪延续、各种提议照各棋自己的先后在这里定（moodFor、提议都会存文件，先后就是行为）。 */
+  opening(x: X, m: StartMsg, f: StartFlags): Opening;
+}
+
+/** 复盘里叫她讲的那几条消息（三种棋共有的几样）。 */
+export interface ReviewSayMsg {
+  id: string;
+  turn: number;
+  kind: string;
+}
+export interface ReviewAskMsg {
+  id: string;
+  turn: number;
+  text: string;
+  kind: string | null;
+}
+
+/** 复盘里她这一句：第几手（回合）、局面、事实、口气、叫不了模型时那句的底子。 */
+export interface ReviewLine {
+  turn: number;
+  state: string;
+  event: string;
+  style: string;
+  plain: string;
+}
+
+/** 一种棋的复盘钩子。V 是记录摆成的复盘用的样子。 */
+export interface ReviewAdapter<V, S extends ReviewSayMsg, A extends ReviewAskMsg> {
+  /** 记录里的一局摆成复盘用的样子；不是这种棋回 null（当成记录没了）。 */
+  view(r: GameRecord, m: S | A): V | null;
+  /** 一句最多几个字。 */
+  chars: number;
+  /** 总评、讲某一手（象棋还有将死那一下）；对不上回 null。sum：说的是总评（存成 summary，不挂在哪一手上）。 */
+  say(v: V, r: GameRecord, m: S): (ReviewLine & { sum: boolean }) | null;
+  /** 复盘里问她。 */
+  ask(v: V, r: GameRecord, m: A): ReviewLine;
+}
+
 /** 关键一手（A）：ending 多带的事实、口气、叫不了模型时那句；侧边栏「看那一手」跳到哪。 */
 function keyEndingOf(key: after.KeyMove | null, words: after.KeyWords, recordId: string | undefined, mode?: string) {
   if (!key) return null;
@@ -125,7 +205,20 @@ function keyEndingOf(key: after.KeyMove | null, words: after.KeyWords, recordId:
 
 export interface GameHostDeps extends Ctx {
   aft: after.AftermathStore;
-  adapt: Pick<AdaptHost, "levelEnd" | "shiftEnd" | "takePin" | "sendPlan" | "noteRun">;
+  adapt: Pick<AdaptHost, "levelEnd" | "shiftEnd" | "takePin" | "sendPlan" | "noteRun" | "dropDeep">;
+  /** 「跟着你」推给页面的那一级（各棋）。 */
+  plans: Partial<Record<AdaptGame, { rung: string; probe: boolean; first: boolean; guide: string | null }>>;
+  primer: PrimerStore;
+  savePrimer(): unknown;
+  beginRecord(meta: Omit<RecordMeta, "turns" | "result" | "startedAt">): void;
+  /** 开局只说一句：叫 opening，挑好的那句台词当退路。 */
+  openWith(line: Opening["line"], req: Opening["req"], onEnd?: Opening["onEnd"], lead?: string): void;
+  /** 在封着的那种棋上开了新局：封着的那盘作废。 */
+  dropSeal(game: BoardGame): void;
+  /** 撤掉复盘里还没出字的那句。 */
+  stopReview(): void;
+  /** 复盘里叫她讲一句（src/review-host.ts）。 */
+  reviewTalk: ReviewTalk;
   q2: ReturnType<typeof bondPlay>;
   q3: ReturnType<typeof bondQ3>;
   /** 赌注那一句（没押是 null）。 */
@@ -142,8 +235,115 @@ export interface GameHostDeps extends Ctx {
 }
 
 export function createGameHost(d: GameHostDeps) {
-  const { cirra, now, S, records, talk, sayLine, aft, q2, q3, betNow, bondSettle, endWith, primerGameEnd, save, sendStats, sendLeft, writeStyleFile } = d;
-  const { levelEnd, shiftEnd, takePin, sendPlan, noteRun } = d.adapt;
+  const { cirra, now, post, S, records, talk, sayLine, pushContext, aft, q2, q3, betNow, bondSettle, endWith, primerGameEnd, save, sendStats, sendLeft, writeStyleFile } = d;
+  const { plans, primer, savePrimer, beginRecord, openWith, dropSeal, stopReview } = d;
+  const { levelEnd, shiftEnd, takePin, sendPlan, noteRun, dropDeep } = d.adapt;
+
+  /**
+   * 开一局：收掉上一局（三种棋的都收），换一手的只说一句台词；别的照下面的先后走一遍。
+   * 各棋只给开出来的那一局、记录开头和开局那一句。
+   */
+  function startWith<X>(a: StartAdapter<X>, m: StartMsg) {
+    if (!m.from) {
+      S.gameStart = now();
+      S.openedAway = null;
+      S.activeStart = m;
+      S.activeSnap = null;
+      // 在封着的那种棋上开了新局（页面确认过一次）：封着的那盘作废（记录里还是「没下完」）
+      if (!S.replaying) dropSeal(m.game);
+    }
+    dropTalk(S.live);
+    dropTalk(S.goLive);
+    S.goLive = null;
+    S.xqLive = null;
+    stopReview();
+    // 上一局的局后深算还没算完：放弃（浅的那份留着）
+    dropDeep();
+    a.wake?.();
+    S.live = null;
+    if (a.refuse?.(m)) return;
+    if (m.from) {
+      // 换一手：不开记录、不叫开局那一句（省着今天的句数），说一句台词就开始
+      const line = a.branch(m as StartMsg & { from: number[] });
+      if (line === null) return;
+      S.viewingLive = true;
+      pushContext();
+      sayLine(line, { turn: m.from.length + 1 });
+      sendLeft();
+      return;
+    }
+    // 「跟着你」：这局照插件推给页面的那一级（页面说它用的是哪一级）
+    const adaptive = a.adaptive(m);
+    if (adaptive && !plans[a.id]) sendPlan(a.id);
+    const plan = plans[a.id];
+    const first = adaptive && !!plan?.first;
+    const adapt: AdaptLive | undefined = adaptive
+      ? { probe: !!plan?.probe, segments: [{ rung: m.rung ?? plan!.rung, from: 1 }], done: [], switches: 0, pending: null, raised: false }
+      : undefined;
+    // 学完启蒙以后第一盘试探局（docs/primer.md §5.4）：记下说过了
+    const pp = a.primer ? primer.data[a.primer] : undefined;
+    const afterPrimer = first && !!pp?.doneAt && !pp.probeTold;
+    if (afterPrimer) {
+      pp!.probeTold = true;
+      savePrimer();
+    }
+    const f: StartFlags = { adaptive, first, afterPrimer, ...(adapt ? { adapt } : {}) };
+    const x = a.live(m, f);
+    S.viewingLive = true;
+    beginRecord(a.record(x, m, f));
+    post({ type: "record-id", id: records.current?.id });
+    pushContext();
+    const o = a.opening(x, m, f);
+    openWith(o.line, o.req, o.onEnd, o.lead);
+    sendLeft();
+  }
+
+  /** 复盘里她讲总评、讲某一手：讲过的不再叫模型；只有模型说的才存（台词那句下次还会再叫）。 */
+  function reviewSay<V, Sm extends ReviewSayMsg, Am extends ReviewAskMsg>(a: ReviewAdapter<V, Sm, Am>, m: Sm) {
+    const r = records.load(m.id);
+    const v = r ? a.view(r, m) : null;
+    if (!r || !v) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: null, reason: "gone" });
+    const cached = m.kind === "sum" ? r.review?.summary : r.review?.points[String(m.turn)];
+    if (cached) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: cached, via: "model", cached: true });
+    const t = a.say(v, r, m);
+    if (!t) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: null, reason: "bad" });
+    d.reviewTalk(
+      {
+        kind: "review",
+        turn: t.turn,
+        state: t.state,
+        event: t.event,
+        style: t.style,
+        maxChars: a.chars,
+        fallback: { kind: "review-plain", values: { why: t.plain.slice(0, 30) } },
+      },
+      { id: m.id, turn: t.sum ? 0 : m.turn },
+      t.plain,
+      (text) => records.saveReview(m.id, t.sum ? { summary: text } : { point: [m.turn, text] }),
+    );
+  }
+
+  /** 复盘里问她。 */
+  function reviewAsk<V, Sm extends ReviewSayMsg, Am extends ReviewAskMsg>(a: ReviewAdapter<V, Sm, Am>, m: Am) {
+    const r = records.load(m.id);
+    const v = r ? a.view(r, m) : null;
+    if (!r || !v) return post({ type: "review-her", id: m.id, turn: m.turn, ask: m.text, done: true, text: null, reason: "gone" });
+    const t = a.ask(v, r, m);
+    d.reviewTalk(
+      {
+        kind: "review",
+        turn: t.turn,
+        state: t.state,
+        event: t.event,
+        question: m.text,
+        style: t.style,
+        maxChars: a.chars,
+        fallback: { kind: "ask-plain", values: { why: t.plain.slice(0, 20) } },
+      },
+      { id: m.id, turn: m.turn, ask: m.text },
+      t.plain,
+    );
+  }
 
   /** 一局完了记下（情绪延续、桌面那句看它）。 */
   function noteAfter(g: Parameters<typeof after.noteGame>[1]) {
@@ -280,7 +480,7 @@ export function createGameHost(d: GameHostDeps) {
     sendLeft();
   }
 
-  return { endGameWith, keyEnding: keyEndingOf, noteAfter, writeStyle };
+  return { startWith, endGameWith, reviewSay, reviewAsk, keyEnding: keyEndingOf, noteAfter, writeStyle };
 }
 
 export type GameHost = ReturnType<typeof createGameHost>;

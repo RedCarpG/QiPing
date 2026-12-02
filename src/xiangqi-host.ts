@@ -9,7 +9,6 @@ import { openingLead } from "./lines.js";
 import { dropStale, noteYourMove } from "./talk-pace.js";
 import * as after from "./aftermath.js";
 
-import { PrimerStore } from "./primer.js";
 
 
 import { aidedBy } from "./plies.js";
@@ -38,7 +37,6 @@ import { BLACK as XQ_BLACK, RED as XQ_RED } from "../web/xiangqi-rules.js";
 import { addXqGame, xqNotesLines } from "./style-notes.js";
 
 
-import type { PluginTalkRequest } from "./talk-host.js";
 import { LEVEL_NAME, HANDICAP_STYLE, JIEQI_STYLE } from "./talk-text.js";
 
 import { XQ_FASTEST, XQ_STREAK, type AdaptGame } from "./consts.js";
@@ -50,11 +48,10 @@ import type { Ctx } from "./ctx.js";
 import type { XqPly } from "../web/xiangqi-analysis.js";
 import type { Handicap as XqHandicap } from "./xiangqi.js";
 import { GUIDE_HOW } from "./ask-text.js";
-import type { RecordMeta } from "./records.js";
 import type { bondPlay } from "./bond-play.js";
 import type { AdaptHost } from "./adapt-host.js";
 import type { AftermathHost } from "./aftermath-host.js";
-import type { GameAdapter, GameHost } from "./game-host.js";
+import type { GameAdapter, GameHost, StartAdapter, StartMsg } from "./game-host.js";
 import type { PluginGameRecord } from "cirra-plugins-kit/api";
 import type { BondOpening } from "./bond-opening.js";
 export interface XiangqiDeps extends Ctx {
@@ -64,23 +61,20 @@ export interface XiangqiDeps extends Ctx {
   after: AftermathHost;
   /** 终局流水线（src/game-host.ts）。 */
   game: GameHost;
-  primer: PrimerStore;
-  savePrimer(): unknown;
   q2: ReturnType<typeof bondPlay>;
   plans: Partial<Record<AdaptGame, { rung: string; probe: boolean; first: boolean; guide: string | null }>>;
   recording(): boolean;
-  beginRecord(meta: Omit<RecordMeta, "turns" | "result" | "startedAt">): void;
   bondOpening: BondOpening;
-  openWith(line: { id: string; values?: Record<string, string | number>; ask: boolean }, req: Omit<PluginTalkRequest, "onText">, onEnd?: (text: string | null) => void, lead?: string): void;
   /** 存成绩（stats.json）。 */
   save(): void;
   savePrefs(): void;
-  sendLeft(): unknown;
+  /** 开局前叫醒 Pikafish（填了还没检查过的，趁开局检查一遍）。 */
+  wake(): void;
 }
 
 export function createXiangqiHost(d: XiangqiDeps) {
-  const { post, now, rng, S, records, talk, access, sayLine, speak, pushContext, primer, savePrimer, q2, plans, recording, beginRecord, bondOpening, openWith, save, savePrefs, sendLeft } = d;
-  const { adaptCheck, sendPlan } = d.adapt;
+  const { post, now, rng, S, records, talk, access, sayLine, speak, pushContext, q2, plans, recording, bondOpening, save, savePrefs } = d;
+  const { adaptCheck } = d.adapt;
   const { moodFor } = d.after;
   const { endGameWith } = d.game;
 
@@ -102,133 +96,127 @@ export function createXiangqiHost(d: XiangqiDeps) {
   }
   const xqNotes = () => xqNotesLines(S.style);
 
-  function startXiangqi(m: Extract<FromPage, { type: "game-start" }>) {
-    S.live = null;
-    const her = m.herColor === "red" ? "red" : "black";
+  /** 摆出这一局（让子、揭棋照页面说的）。 */
+  const xqOf = (m: StartMsg) =>
+    startXq({ herColor: m.herColor === "red" ? "red" : "black", level: m.level, handicap: m.xqHandicap ?? "none", giver: m.giver ?? "her", mode: m.mode, ...(m.jieqi ? { jieqi: m.jieqi } : {}) });
+
+  /** 一局象棋开局的钩子（流水线在 src/game-host.ts 的 startWith）。 */
+  const xiangqiStart: StartAdapter<XqLive> = {
+    id: "xiangqi",
+    wake: () => d.wake(),
     // 揭棋：到了「老对手」、她提过才有（调试模式都开；src/access.ts）
-    if (m.jieqi && !access().can("jieqi")) return;
-    const x = startXq({ herColor: her, level: m.level, handicap: m.xqHandicap ?? "none", giver: m.giver ?? "her", mode: m.mode, ...(m.jieqi ? { jieqi: m.jieqi } : {}) });
-    if (m.from) {
-      // 复盘里换一手（X3）：前面那几步照规则摆好（走不通的不认）；不开记录、不叫开局那一句，说一句台词就开始
-      if ((m.fen && m.fen !== x.game.startFen) || !m.from.every((mv) => xqMove(x, x.game.moves.length + 1, mv, x.game.turn === xqYou(x) ? "you" : "her"))) return;
+    refuse: (m) => !!m.jieqi && !access().can("jieqi"),
+    branch(m) {
+      // 复盘里换一手（X3）：前面那几步照规则摆好（走不通的不认）
+      const x = xqOf(m);
+      if ((m.fen && m.fen !== x.game.startFen) || !m.from.every((mv) => xqMove(x, x.game.moves.length + 1, mv, x.game.turn === xqYou(x) ? "you" : "her"))) return null;
       x.branch = true;
       if (m.hand) x.hand = true;
       x.plies = [];
       S.xqLive = x;
-      S.viewingLive = true;
-      pushContext();
-      sayLine(m.hand ? "contest-hand-open" : "xq-try-open", { turn: m.from.length + 1 });
-      sendLeft();
-      return;
-    }
-    // 「跟着你」：这局照插件推给页面的那一级（页面说它用的是哪一级）；试探局第一局开局说「先看看你怎么下」
-    const adaptive = !!m.adaptive && m.mode === "play";
-    if (adaptive && !plans.xiangqi) sendPlan("xiangqi");
-    const plan = plans.xiangqi;
-    const first = adaptive && !!plan?.first;
-    if (adaptive) x.adapt = { probe: !!plan?.probe, segments: [{ rung: m.rung ?? plan!.rung, from: 1 }], done: [], switches: 0, pending: null, raised: false };
-    if (m.primer) x.primer = true;
-    if (m.strong) x.strong = true;
-    // 学完启蒙以后第一盘「棋逢对手」的试探局：不改水平分，只换开局那句（docs/primer.md §5.4、§13 第 5 条）
-    const pp = primer.data.xiangqi;
-    const afterPrimer = first && !!pp?.doneAt && !pp.probeTold;
-    if (afterPrimer) {
-      pp!.probeTold = true;
-      savePrimer();
-    }
-    S.xqLive = x;
-    S.viewingLive = true;
-    beginRecord({
+      return m.hand ? "contest-hand-open" : "xq-try-open";
+    },
+    adaptive: (m) => !!m.adaptive && m.mode === "play",
+    primer: "xiangqi",
+    live(m, f) {
+      const x = xqOf(m);
+      if (f.adapt) x.adapt = f.adapt;
+      if (m.primer) x.primer = true;
+      if (m.strong) x.strong = true;
+      S.xqLive = x;
+      return x;
+    },
+    record: (x, m, f) => ({
       game: "xiangqi",
       mode: m.mode,
-      level: adaptive ? "adaptive" : m.level,
-      you: her === "red" ? "black" : "red",
+      level: f.adaptive ? "adaptive" : m.level,
+      you: x.herColor === XQ_RED ? "black" : "red",
       ...(x.handicap !== "none" ? { fen: x.game.startFen, xqHandicap: x.handicap, giver: x.giver } : {}),
       ...(x.jieqi ? { fen: x.game.startFen, jieqi: { ...x.jieqi } } : {}),
       ...(x.adapt ? { rungs: x.adapt.segments.map((s) => ({ ...s })), ...(x.adapt.probe ? { probe: true as const } : {}) } : {}),
       ...(x.strong ? { strong: true as const } : {}),
-    });
-    post({ type: "record-id", id: records.current?.id });
-    pushContext();
-    // 开局只说一句（openWith，同五子棋）：叫 opening（带棋风笔记、棋缘），挑好的那句台词当退路
-    const b = bondOpening("xiangqi", { mode: m.mode, handicap: x.handicap !== "none", special: !!m.primer });
-    S.openedAway = b.away;
-    // 老玩家（选过难度的）：第一次开对弈时她问一句要不要换「跟着你」（和五子棋同一句，问一次）；揭棋没有「跟着你」，留到下一盘平时的象棋
-    const offer = !b.away && !adaptive && !m.strong && !x.jieqi && m.mode === "play" && S.prefs.level !== "adaptive" && !S.prefs.adaptOffered;
-    if (offer) {
-      S.prefs.adaptOffered = true;
-      savePrefs();
-      post({ type: "prefs", prefs: S.prefs, talkLevel: talk.level() });
-    }
-    // 「最强」（Pikafish，X4）：不让子时她先提醒一句「要不要让你一个车？」，上沿一个「她让单车」，点了才改
-    const strongOffer = !!m.strong && x.handicap === "none" && !b.away;
-    if (strongOffer) post({ type: "xq-hc-offer", handicap: "rook", giver: "her", dir: "down" });
-    // 情绪延续：上一局的事（让子、指点、启蒙、试探局第一盘、隔太久不提）
-    // 让子她提议（连赢、连输 3 局；点了才改，docs/xiangqi.md §1.4）；揭棋没有让子，不提（连着的留到下一盘平时的象棋）
-    const hcOffer = !m.primer && !afterPrimer && !b.away && !offer && !adaptive && !m.strong && !x.jieqi ? hcOfferOf(S.stats.xiangqi?.hcRun ?? null, { mode: m.mode, level: m.level, handicap: x.handicap, giver: x.giver }) : null;
-    if (hcOffer) {
-      S.stats.xiangqi!.hcRun = null;
-      save();
-      post({ type: "xq-hc-offer", handicap: hcOffer.handicap, giver: hcOffer.giver, dir: hcOffer.dir });
-    }
-    const mood = !m.primer && !afterPrimer && !b.away && !offer && !hcOffer && !strongOffer && !first && m.mode === "play" && x.handicap === "none" ? moodFor("xiangqi") : null;
-    const lineId = m.primer
-      ? "primer-game"
-      : afterPrimer
-        ? "primer-probe"
-        : b.away
-      ? "bond-long-time"
-      : offer
-        ? "adapt-offer"
-        : strongOffer
-          ? "xq-open-strong"
-        : mood
-          ? mood.line
-          : m.by === "chat"
-          ? "xq-open-chat"
-          : x.handicap !== "none"
-            ? x.giver === "her"
-              ? "xq-open-hc-her"
-              : "xq-open-hc-you"
+    }),
+    opening(x, m, f) {
+      const { adaptive, first, afterPrimer } = f;
+      // 开局只说一句（openWith，同五子棋）：叫 opening（带棋风笔记、棋缘），挑好的那句台词当退路
+      const b = bondOpening("xiangqi", { mode: m.mode, handicap: x.handicap !== "none", special: !!m.primer });
+      S.openedAway = b.away;
+      // 老玩家（选过难度的）：第一次开对弈时她问一句要不要换「跟着你」（和五子棋同一句，问一次）；揭棋没有「跟着你」，留到下一盘平时的象棋
+      const offer = !b.away && !adaptive && !m.strong && !x.jieqi && m.mode === "play" && S.prefs.level !== "adaptive" && !S.prefs.adaptOffered;
+      if (offer) {
+        S.prefs.adaptOffered = true;
+        savePrefs();
+        post({ type: "prefs", prefs: S.prefs, talkLevel: talk.level() });
+      }
+      // 「最强」（Pikafish，X4）：不让子时她先提醒一句「要不要让你一个车？」，上沿一个「她让单车」，点了才改
+      const strongOffer = !!m.strong && x.handicap === "none" && !b.away;
+      if (strongOffer) post({ type: "xq-hc-offer", handicap: "rook", giver: "her", dir: "down" });
+      // 情绪延续：上一局的事（让子、指点、启蒙、试探局第一盘、隔太久不提）
+      // 让子她提议（连赢、连输 3 局；点了才改，docs/xiangqi.md §1.4）；揭棋没有让子，不提（连着的留到下一盘平时的象棋）
+      const hcOffer = !m.primer && !afterPrimer && !b.away && !offer && !adaptive && !m.strong && !x.jieqi ? hcOfferOf(S.stats.xiangqi?.hcRun ?? null, { mode: m.mode, level: m.level, handicap: x.handicap, giver: x.giver }) : null;
+      if (hcOffer) {
+        S.stats.xiangqi!.hcRun = null;
+        save();
+        post({ type: "xq-hc-offer", handicap: hcOffer.handicap, giver: hcOffer.giver, dir: hcOffer.dir });
+      }
+      const mood = !m.primer && !afterPrimer && !b.away && !offer && !hcOffer && !strongOffer && !first && m.mode === "play" && x.handicap === "none" ? moodFor("xiangqi") : null;
+      const lineId = m.primer
+        ? "primer-game"
+        : afterPrimer
+          ? "primer-probe"
+          : b.away
+            ? "bond-long-time"
+            : offer
+              ? "adapt-offer"
+              : strongOffer
+                ? "xq-open-strong"
+                : mood
+                  ? mood.line
+                  : m.by === "chat"
+                    ? "xq-open-chat"
+                    : x.handicap !== "none"
+                      ? x.giver === "her"
+                        ? "xq-open-hc-her"
+                        : "xq-open-hc-you"
+                      : m.mode === "guide"
+                        ? "open-guide"
+                        : first
+                          ? "adapt-first"
+                          : adaptive
+                            ? "xq-open-normal"
+                            : `xq-open-${m.level}`;
+      const bLine = !m.primer && !afterPrimer && b.line ? b.line : null;
+      const line = hcOffer
+        ? { id: hcOffer.line, values: { what: hcOffer.what }, ask: true }
+        : {
+            id: bLine ?? lineId,
+            values: b.away ? { days: b.away } : b.lineValues ? b.lineValues : { what: x.handicap !== "none" ? (HANDICAP_WHAT[x.handicap] ?? "") : "" },
+            // 问换不换「跟着你」、「最强」问让不让车、「欠一句」：只说那句
+            ask: offer || strongOffer || (!!bLine && b.verbatim),
+          };
+      const n = xqNotes();
+      const hc = x.handicap !== "none" ? `，${handicapText(x.handicap, x.giver)}` : "";
+      return {
+        line,
+        req: {
+          kind: "opening",
+          turn: 0,
+          state: [xqStateText(xqView(x), { notes: n }), ...b.state].join("\n"),
+          event: m.primer
+            ? `这是启蒙第十课：主人刚学完前面几课（或者考过了），和她下一盘指点局${hc}，下完就算学完启蒙；她用「手下留情」那档下，主人要走坏棋时她会拦一下。`
             : m.mode === "guide"
-              ? "open-guide"
-              : first
-                ? "adapt-first"
-                : adaptive
-                  ? "xq-open-normal"
-                  : `xq-open-${m.level}`;
-    const bLine = !m.primer && !afterPrimer && b.line ? b.line : null;
-    const open = hcOffer
-      ? { id: hcOffer.line, values: { what: hcOffer.what }, ask: true }
-      : {
-          id: bLine ?? lineId,
-          values: b.away ? { days: b.away } : b.lineValues ? b.lineValues : { what: x.handicap !== "none" ? (HANDICAP_WHAT[x.handicap] ?? "") : "" },
-          // 问换不换「跟着你」、「最强」问让不让车、「欠一句」：只说那句
-          ask: offer || strongOffer || (!!bLine && b.verbatim),
-        };
-    const n = xqNotes();
-    const hc = x.handicap !== "none" ? `，${handicapText(x.handicap, x.giver)}` : "";
-    openWith(
-      open,
-      {
-        kind: "opening",
-        turn: 0,
-        state: [xqStateText(xqView(x), { notes: n }), ...b.state].join("\n"),
-        event: m.primer
-          ? `这是启蒙第十课：主人刚学完前面几课（或者考过了），和她下一盘指点局${hc}，下完就算学完启蒙；她用「手下留情」那档下，主人要走坏棋时她会拦一下。`
-          : m.mode === "guide"
-            ? `开了一局象棋指点${hc}：${GUIDE_HOW.xiangqi(!!plans.xiangqi?.guide)}`
-            : `开了一局${x.jieqi ? "揭棋" : "象棋"}（${m.strong ? "最强：她每步用本机的 Pikafish 引擎下，远强过人" : LEVEL_NAME[adaptive ? "adaptive" : m.level]}${hc}），${m.by === "chat" ? "是主人在聊天里叫的" : "主人开的"}。${strongOffer ? "她已经问过主人要不要让一个车。" : ""}${afterPrimer ? "主人刚学完启蒙，这是学完以后的第一盘对弈：她先看看主人怎么下。" : ""}${mood?.event ?? ""}`,
-        style: (n.length ? "一两句开局斗嘴。可以提一句他的棋风，也可以不提；" : "一两句开局斗嘴；") + "别说具体的着法。" + (hc && !adaptive ? HANDICAP_STYLE : "") + (x.jieqi ? JIEQI_STYLE : "") + (mood?.style ?? "") + b.style,
-        filler: false,
-        maxChars: 60,
-        ...(b.fallback ? { fallback: b.fallback } : {}),
-      },
-      b.onEnd,
-      openingLead("xiangqi", x.game.turn === x.herColor, rng),
-    );
-    sendLeft();
-  }
+              ? `开了一局象棋指点${hc}：${GUIDE_HOW.xiangqi(!!plans.xiangqi?.guide)}`
+              : `开了一局${x.jieqi ? "揭棋" : "象棋"}（${m.strong ? "最强：她每步用本机的 Pikafish 引擎下，远强过人" : LEVEL_NAME[adaptive ? "adaptive" : m.level]}${hc}），${m.by === "chat" ? "是主人在聊天里叫的" : "主人开的"}。${strongOffer ? "她已经问过主人要不要让一个车。" : ""}${afterPrimer ? "主人刚学完启蒙，这是学完以后的第一盘对弈：她先看看主人怎么下。" : ""}${mood?.event ?? ""}`,
+          style: (n.length ? "一两句开局斗嘴。可以提一句他的棋风，也可以不提；" : "一两句开局斗嘴；") + "别说具体的着法。" + (hc && !adaptive ? HANDICAP_STYLE : "") + (x.jieqi ? JIEQI_STYLE : "") + (mood?.style ?? "") + b.style,
+          filler: false,
+          maxChars: 60,
+          ...(b.fallback ? { fallback: b.fallback } : {}),
+        },
+        onEnd: b.onEnd,
+        lead: openingLead("xiangqi", x.game.turn === x.herColor, rng),
+      };
+    },
+  };
 
   function xqMoveMsg(m: Extract<FromPage, { type: "xq-move" }>) {
     const x = S.xqLive;
@@ -482,7 +470,7 @@ export function createXiangqiHost(d: XiangqiDeps) {
     endGameWith(xiangqiEnd, x, m0);
   }
 
-  return { xqYou, xqView, xqNotes, startXiangqi, xqMoveMsg, xqPlyMsg, xqConfirm, xqAsk, xqIllegal, drawAsked, xqDraw, endXiangqi };
+  return { xqYou, xqView, xqNotes, xiangqiStart, xqMoveMsg, xqPlyMsg, xqConfirm, xqAsk, xqIllegal, drawAsked, xqDraw, endXiangqi };
 }
 
 /** 你大错的是哪一类（棋风笔记「常犯的错」，style-notes.ts 的 XQ_SLIPS）：看分析里的原因、她接下来那一步。 */

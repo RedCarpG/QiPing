@@ -1,4 +1,4 @@
-// 象棋复盘（docs/xiangqi.md §3.4，X3）：她讲总评、讲某一手、回你问的；导出棋谱（中文纵线、ICCS、PGN）。
+// 象棋复盘（docs/xiangqi.md §3.4，X3）：她讲总评、讲某一手、回你问的（先后在 src/game-host.ts 的 reviewSay、reviewAsk，这里是钩子）；导出棋谱（中文纵线、ICCS、PGN）。
 // 从 index.ts 的 activate() 里拆出来，要用的从 deps 进来。
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -23,15 +23,13 @@ import type { XqPly } from "../web/xiangqi-analysis.js";
 
 import type { FromPage, ToPage } from "./protocol.js";
 
-import type { ReviewTalk } from "./review-host.js";
+import type { ReviewAdapter } from "./game-host.js";
 export interface XqReviewDeps {
   cirra: Pick<CirraHost, "data" | "log">;
   /** 交出去的方式（浏览器下载、另存为；都没有就只写进 exports/）。 */
   out: HandOutOpts;
   post(m: ToPage): void;
   records: Records;
-  /** 叫她讲一句（src/review-host.ts）。 */
-  reviewTalk: ReviewTalk;
   /** 导出完了回给页面的那条（存成了、没存成）。 */
   exported(type: "xq-exported" | "go-exported", id: string, r: HandedOut | null): ToPage;
   /** 象棋的棋风笔记那几行。 */
@@ -42,7 +40,7 @@ export interface XqReviewDeps {
 export type XqReviewView = ReturnType<typeof createXqReviewHost>["xqReviewView"];
 
 export function createXqReviewHost(d: XqReviewDeps) {
-  const { cirra, out: opts, post, records, reviewTalk, exported, xqNotes } = d;
+  const { cirra, out: opts, post, records, exported, xqNotes } = d;
 
   /** 记录里的一局象棋摆成复盘用的样子：着法照规则走（走不通的停住）、记谱插件算；分析是页面报的 raw 按这里的局面重拼的那几步。 */
   function xqReviewView(r: GameRecord, raws: Record<number, [unknown, unknown]>): { v: XqView; scores: (number | null)[]; losses: (number | null)[] } | null {
@@ -95,93 +93,45 @@ export function createXqReviewHost(d: XqReviewDeps) {
     return p;
   }
 
-  function xqReviewSay(m: Extract<FromPage, { type: "xq-review-say" }>) {
-    const r = records.load(m.id);
-    const rv = r ? xqReviewView(r, m.raws) : null;
-    if (!r || !rv) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: null, reason: "gone" });
-    const cached = m.kind === "sum" ? r.review?.summary : r.review?.points[String(m.turn)];
-    if (cached) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: cached, via: "model", cached: true });
-    const { v } = rv;
-    const n = v.moves.length;
-    const res = r.meta.result
-      ? xqResultText({ result: r.meta.result, reason: (r.meta.reason as XqReason | undefined) ?? "agreed", resigned: !!r.meta.resigned, herResigned: !!r.meta.herResigned })
-      : "没下完";
-    if (m.kind === "mate") {
-      const rep = mateReplay({ startFen: v.startFen, moves: v.moves, scores: rv.scores, you: v.you });
-      if (!rep || m.turn !== n + 1) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: null, reason: "bad" });
-      const t = xqMateText(v, rep);
-      return reviewTalk(
-        { kind: "review", turn: xqRound(v, n), state: xqStateText(v, { result: { text: res } }), event: t.event, style: t.style, maxChars: XQ_REVIEW_CHARS, fallback: { kind: "review-plain", values: { why: t.plain.slice(0, 30) } } },
-        { id: m.id, turn: m.turn },
-        t.plain,
-        (text) => records.saveReview(m.id, { point: [m.turn, text] }),
-      );
-    }
-    // 转折点插件按记录自己挑（和页面同一个函数），对得上才讲
-    const points = xqTurningPoints({ startFen: v.startFen, moves: v.moves, scores: rv.scores, losses: rv.losses, you: v.you });
-    const opening = v.startFen === XQ_START_FEN ? xqOpeningName(v.moves) : null;
-    if (m.kind === "sum") {
-      const list = points.map((p) => ({ kind: p.kind, ply: v.plies[p.turn - 1] })).filter((p): p is { kind: XqPointKind; ply: XqPly } => !!p.ply && xqPointFits(p.kind, p.ply));
-      const s = xqSummaryText({ mode: r.meta.mode, level: r.meta.level, result: r.meta.result, resultText: res, opening }, v, list, xqNotes()[0] ?? "");
-      return reviewTalk(
-        {
-          kind: "review",
-          turn: xqRound(v, n),
-          state: xqStateText(v, { result: { text: res }, notes: xqNotes() }),
-          event: s.event,
-          style: s.style,
-          maxChars: XQ_REVIEW_CHARS,
-          fallback: { kind: "review-plain", values: { why: s.plain.slice(0, 30) } },
-        },
-        { id: m.id, turn: 0 },
-        s.plain,
-        (text) => records.saveReview(m.id, { summary: text }),
-      );
-    }
-    const pt = points.find((p) => p.turn === m.turn && p.kind === m.kind);
-    const ply = v.plies[m.turn - 1];
-    if (!pt || !ply || !xqPointFits(pt.kind, ply)) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: null, reason: "bad" });
-    const t = xqPointText(pt.kind, ply, v);
-    const plain = xqPointPlain(pt.kind, ply, v);
-    reviewTalk(
-      {
-        kind: "review",
-        turn: xqRound(v, m.turn),
-        state: xqStateText(v, { at: m.turn }),
-        event: t.event,
-        style: t.style,
-        maxChars: XQ_REVIEW_CHARS,
-        fallback: { kind: "review-plain", values: { why: plain.slice(0, 30) } },
-      },
-      { id: m.id, turn: m.turn },
-      plain,
-      (text) => records.saveReview(m.id, { point: [m.turn, text] }),
-    );
-  }
-
-  function xqReviewAsk(m: Extract<FromPage, { type: "xq-review-ask" }>) {
-    const r = records.load(m.id);
-    const rv = r ? xqReviewView(r, m.raws) : null;
-    if (!r || !rv) return post({ type: "review-her", id: m.id, turn: m.turn, ask: m.text, done: true, text: null, reason: "gone" });
-    const { v } = rv;
-    const at = Math.min(m.turn, v.moves.length);
-    const ply = at ? v.plies[at - 1] : undefined;
-    const a = xqReviewAskText(ply, ply && m.kind && xqPointFits(m.kind, ply) ? m.kind : null, v);
-    reviewTalk(
-      {
-        kind: "review",
-        turn: xqRound(v, at),
-        state: xqStateText(v, { at }),
-        event: a.event,
-        question: m.text,
-        style: a.style,
-        maxChars: XQ_REVIEW_CHARS,
-        fallback: { kind: "ask-plain", values: { why: a.plain.slice(0, 20) } },
-      },
-      { id: m.id, turn: m.turn, ask: m.text },
-      a.plain,
-    );
-  }
+  /** 象棋复盘的钩子（流水线在 src/game-host.ts 的 reviewSay、reviewAsk）。 */
+  const xqReview: ReviewAdapter<NonNullable<ReturnType<typeof xqReviewView>>, Extract<FromPage, { type: "xq-review-say" }>, Extract<FromPage, { type: "xq-review-ask" }>> = {
+    view: (r, m) => xqReviewView(r, m.raws),
+    chars: XQ_REVIEW_CHARS,
+    say(rv, r, m) {
+      const { v } = rv;
+      const n = v.moves.length;
+      const res = r.meta.result
+        ? xqResultText({ result: r.meta.result, reason: (r.meta.reason as XqReason | undefined) ?? "agreed", resigned: !!r.meta.resigned, herResigned: !!r.meta.herResigned })
+        : "没下完";
+      if (m.kind === "mate") {
+        // 将死那一下：讲在最后一步后面那一格
+        const rep = mateReplay({ startFen: v.startFen, moves: v.moves, scores: rv.scores, you: v.you });
+        if (!rep || m.turn !== n + 1) return null;
+        const t = xqMateText(v, rep);
+        return { sum: false, turn: xqRound(v, n), state: xqStateText(v, { result: { text: res } }), event: t.event, style: t.style, plain: t.plain };
+      }
+      // 转折点插件按记录自己挑（和页面同一个函数），对得上才讲
+      const points = xqTurningPoints({ startFen: v.startFen, moves: v.moves, scores: rv.scores, losses: rv.losses, you: v.you });
+      const opening = v.startFen === XQ_START_FEN ? xqOpeningName(v.moves) : null;
+      if (m.kind === "sum") {
+        const list = points.map((p) => ({ kind: p.kind, ply: v.plies[p.turn - 1] })).filter((p): p is { kind: XqPointKind; ply: XqPly } => !!p.ply && xqPointFits(p.kind, p.ply));
+        const s = xqSummaryText({ mode: r.meta.mode, level: r.meta.level, result: r.meta.result, resultText: res, opening }, v, list, xqNotes()[0] ?? "");
+        return { sum: true, turn: xqRound(v, n), state: xqStateText(v, { result: { text: res }, notes: xqNotes() }), event: s.event, style: s.style, plain: s.plain };
+      }
+      const pt = points.find((p) => p.turn === m.turn && p.kind === m.kind);
+      const ply = v.plies[m.turn - 1];
+      if (!pt || !ply || !xqPointFits(pt.kind, ply)) return null;
+      const t = xqPointText(pt.kind, ply, v);
+      return { sum: false, turn: xqRound(v, m.turn), state: xqStateText(v, { at: m.turn }), event: t.event, style: t.style, plain: xqPointPlain(pt.kind, ply, v) };
+    },
+    ask(rv, _r, m) {
+      const { v } = rv;
+      const at = Math.min(m.turn, v.moves.length);
+      const ply = at ? v.plies[at - 1] : undefined;
+      const a = xqReviewAskText(ply, ply && m.kind && xqPointFits(m.kind, ply) ? m.kind : null, v);
+      return { turn: xqRound(v, at), state: xqStateText(v, { at }), event: a.event, style: a.style, plain: a.plain };
+    },
+  };
 
   /** 导出棋谱：中文记谱（.txt）、ICCS 格式的 PGN（.pgn）存进数据文件夹 exports\，回给页面文件名（页面那边能复制）。 */
   function xqExport(id: string) {
@@ -206,5 +156,5 @@ export function createXqReviewHost(d: XqReviewDeps) {
     }
   }
 
-  return { xqReviewView, xqReviewSay, xqReviewAsk, xqExport };
+  return { xqReviewView, xqReview, xqExport };
 }
