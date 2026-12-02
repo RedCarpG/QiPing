@@ -59,7 +59,8 @@ import { createXiangqiJourney } from "./xiangqi-journey-view.js";
 import { createGoJourney } from "./go-journey-view.js";
 import { skyOfRun } from "./journey/weather.js";
 import { Analysis as GoAnalysis, buildPly as goBuildPly } from "./go-analysis.js";
-import { KIND_NAME, SIDE_NAME, createFader, fitLine, fitSide, kindOfKey, sheetLine, sheetModes, sheetRows, sideOf, sideShort, switchPlan, withKind, withLevel, withSide } from "./kinds.js";
+import { GAME, KINDS, gameEntry } from "./games/index.js";
+import { KIND_NAME, MODE_NAME as SHEET_MODE_NAME, SIDE_NAME, createFader, fitLine, fitSide, kindOfKey, sheetLine, sheetModes, sheetRows, sideOf, sideShort, switchPlan, withKind, withLevel, withSide } from "./kinds.js";
 import { inkSvg, plateInkSvg } from "./ink.js";
 import { colophon, endFacts, endHead } from "./end-card.js";
 import { goDotClass, goFacts, goGameAt, goPlyLine, goPointLabel, goTurningPoints, lineCoords } from "./go-review.js";
@@ -338,28 +339,27 @@ const primerCtx = {
 const xqp = createXqPrimer(primerCtx);
 // 象棋「游历」（docs/board-games/plan-done.md §9 R3）：和五子棋的一样，占启蒙那个位置（棋盘那一块 + 侧边栏那一页）
 const xqj = createXiangqiJourney(primerCtx);
-/** 象棋那一格现在是「启蒙」还是「游历」（startGame 时定的）。 */
-let xqWhich = "primer";
-const xqPr = () => (xqWhich === "journey" ? xqj : xqp);
 // 围棋启蒙（docs/primer.md §3）：同一套做法；第八课那一盘指点局交回 go
 const gop = createGoPrimer(primerCtx);
 // 围棋「游历」（docs/board-games/plan-done.md §9 R4）：和象棋的一样，占启蒙那个位置
 const goj = createGoJourney(primerCtx);
-/** 围棋那一格现在是「启蒙」还是「游历」（startGame 时定的）。 */
-let goWhich = "primer";
-const goPr = () => (goWhich === "journey" ? goj : gop);
 // 五子棋「残局」（docs/board-games/plan-done.md §9 R1）：同一套做法，题和判法是 solvers/gomoku.js；画用五子棋的棋盘
 const gzp = createGomokuPuzzle({ ...primerCtx, view, floatAt: () => floatLocal() });
 // 五子棋「游历」（docs/board-games/journey-design.md §4、plan-done.md §9 R2）：同一个位置（棋盘那一块 + 侧边栏那一页），地图、选卡、一关都在 journey-view.js
 const gzj = createGomokuJourney({ ...primerCtx, view, floatAt: () => floatLocal() });
-/** 五子棋那一格现在是「残局」还是「游历」（startGame 时定的）。 */
-let gzWhich = "puzzle";
-const gz = () => (gzWhich === "journey" ? gzj : gzp);
-/** 现在这种棋的启蒙（象棋、围棋）；五子棋是「残局」或者「游历」。 */
-const pp = () => (kind === "go" ? goPr() : kind === "gomoku" ? gz() : xqPr());
-const hasPrimer = (k) => k === "xiangqi" || k === "go" || k === "gomoku";
-/** 这种棋的「启蒙那一格」是哪个玩法：五子棋是残局（puzzle），象棋、围棋是启蒙（primer）。 */
-const primerMode = (k) => (k === "gomoku" ? "puzzle" : "primer");
+/** 各棋启蒙那一格的两页：启蒙（五子棋是残局）、游历。 */
+const PRACTICE = { gomoku: gzp, go: gop, xiangqi: xqp };
+const JOURNEY = { gomoku: gzj, go: goj, xiangqi: xqj };
+/** 各棋那一格现在是启蒙那一页（登记的 practice：primer / puzzle）还是「游历」（startGame 时定的）。 */
+const which = Object.fromEntries(KINDS.map((k) => [k, GAME[k].practice]));
+/** 那种棋启蒙那一格现在的那一页。 */
+const prOf = (k) => (which[k] === "journey" ? JOURNEY[k] : PRACTICE[k]);
+const gz = () => prOf("gomoku");
+/** 现在这种棋的启蒙、残局或者游历。 */
+const pp = () => prOf(kind);
+const hasPrimer = (k) => !!GAME[k];
+/** 这种棋的「启蒙那一格」是哪个玩法（登记的 practice）：五子棋是残局（puzzle），象棋、围棋是启蒙（primer）。 */
+const primerMode = (k) => GAME[k].practice;
 /** 开着启蒙（startGame 时定的）；第十课那一盘正在下（这时是 xq 在下）。 */
 let primerShown = false;
 let primerGame = false;
@@ -372,8 +372,10 @@ let sheetPinned = false;
 /** 封着的局（docs/board-games-ui.md U2）：每种棋一份 { feed, lastSep, recordId, primerGame, turn }。那一局本身原样留在页面里（三种棋各自那一份）。 */
 const sealed = { gomoku: null, go: null, xiangqi: null };
 const primerOn = () => hasPrimer(kind) && primerShown && !primerGame;
+/** 那种棋棋盘上下着的那一盘（换一手时是换一手的那一盘）。 */
+const NOW = { gomoku: () => gmNow(), go: () => goNow(), xiangqi: () => xqNow() };
 /** 棋盘上下着的那一盘（换一手时是换一手的那一盘）。 */
-const playNow = () => (kind === "go" ? goNow() : kind === "xiangqi" ? xqNow() : gmNow());
+const playNow = () => NOW[kind]();
 /** 棋盘那一块现在交给谁：启蒙、残局、游历时是那一页，不然是下着的那一盘。 */
 const alt = () => (primerOn() ? pp() : playNow());
 /** 记录里是哪种棋（旧存档里没写的都是五子棋）。 */
@@ -622,7 +624,20 @@ const send = (data) => {
   return cirra?.send(data);
 };
 /** 那种棋的那一盘（不管换一手）：封盘、摆回来、存一份时用。 */
-const playOf = (k) => (k === "go" ? go : k === "xiangqi" ? xq : gm);
+const PLAY = { gomoku: gm, go, xiangqi: xq };
+/**
+ * 围棋、象棋各自的复盘（这一页里写的那几个函数）：摆成复盘、补算的分析整理成每一手、从这里接着下、画复盘页。
+ * 五子棋的复盘是这一页原来那一份（没有这一项的照它走）。
+ */
+const REVIEW = {
+  go: { of: () => goReviewOf(), data: (rv) => goReviewData(rv), tryFrom: (rv, from) => goTryFrom(rv, from), render: (rv) => renderGoReview(rv) },
+  xiangqi: { of: () => xqReviewOf(), data: (rv) => xqReviewData(rv), tryFrom: (rv, from) => xqTryFrom(rv, from), render: (rv) => renderXqReview(rv) },
+};
+/** 对局记录导出棋谱（登记里 canExport 的那几种）。 */
+const EXPORT = { go: (rec) => exportGo(rec), xiangqi: (rec) => exportXq(rec) };
+/** 「确定吗？」小笺各棋自己摆的（五子棋照 renderSlip 里那一份）。 */
+const SLIP = { go: (slip, say) => renderGoSlip(slip, say), xiangqi: (slip) => renderXqSlip(slip) };
+const playOf = (k) => PLAY[k];
 
 // ── 一局 ─────────────────────────────
 
@@ -667,7 +682,7 @@ function startGame_(by = "page") {
   if (by === "page" && !viewing && !branch && !primerOn() && kind === prefs.game) {
     const a = playOf(kind);
     const old = a?.started && a.over ? (a.boardCells?.() ?? []) : [];
-    if (kind === "xiangqi" && old.some((v) => v)) {
+    if (GAME[kind].board.reset === "home" && old.some((v) => v)) {
       relayed = true;
       queueMicrotask(() => a.home?.(old));
     } else if (old.some((v) => v)) {
@@ -698,35 +713,29 @@ function startGame_(by = "page") {
   goBranch = null;
   hcOffer = null;
   closeRecord();
-  if ((prefs.game === "go" || prefs.game === "xiangqi") && by !== "break") {
-    // 围棋、象棋：别的棋封着的不动（它们自己停着），只开这一种
-    (prefs.game === "go" ? xq : go).stop();
-    setKind(prefs.game);
-    // 象棋、围棋启蒙：开课表（不是一盘棋）
+  // 五子棋走下面那一段：残局、游历和那一盘共用一块棋盘；休息提醒开的（by = "break"）也是五子棋的残局
+  const k = prefs.game;
+  if (k !== "gomoku" && by !== "break") {
+    // 别的棋封着的不动（它们自己停着），只开这一种（五子棋那一盘上面停过了）
+    const others = KINDS.filter((o) => o !== k && o !== "gomoku");
+    for (const o of others) PLAY[o].stop();
+    setKind(k);
+    // 启蒙：开课表（不是一盘棋）
     primerGame = false;
-    // 象棋的「游历」也占启蒙那个位置
-    const xqJourney = prefs.game === "xiangqi" && prefs.mode === "journey" && !!xqj.data?.open;
-    const goJourney = prefs.game === "go" && prefs.mode === "journey" && !!goj.data?.open;
-    primerShown = hasPrimer(prefs.game) && (prefs.mode === primerMode(prefs.game) || xqJourney || goJourney);
-    if (prefs.game === "xiangqi") {
-      xqPr().stop();
-      xqWhich = xqJourney ? "journey" : "primer";
-    }
-    if (prefs.game === "go") {
-      goPr().stop();
-      goWhich = goJourney ? "journey" : "primer";
-    }
+    // 「游历」也占启蒙那个位置
+    const journeyOn = prefs.mode === "journey" && !!JOURNEY[k].data?.open;
+    primerShown = hasPrimer(k) && (prefs.mode === primerMode(k) || journeyOn);
+    prOf(k).stop();
+    which[k] = journeyOn ? "journey" : GAME[k].practice;
     if (primerShown) {
-      xq.stop();
-      go.stop();
+      for (const o of [...others, k]) PLAY[o].stop();
       // 进启蒙、游历就停在那一页（以前课表时停在空的「对局」页）
       if (prefs.tab === "review" || prefs.tab === "game") prefs.tab = "primer";
     } else if (prefs.tab === "primer") prefs.tab = "game";
     alt().start(by);
     return;
   }
-  go.stop();
-  xq.stop();
+  for (const o of KINDS) if (o !== "gomoku") PLAY[o].stop();
   setKind("gomoku");
   // 五子棋「残局」（休息提醒开的也走这里，by = "break"）：不开一局，插件挑一道题；「游历」：插件推这一趟
   if (prefs.mode === "puzzle" || prefs.mode === "journey" || by === "break") {
@@ -735,7 +744,7 @@ function startGame_(by = "page") {
     primerShown = true;
     if (prefs.tab === "review" || prefs.tab === "game") prefs.tab = "primer";
     gz().stop();
-    gzWhich = prefs.mode === "journey" && by !== "break" ? "journey" : "puzzle";
+    which.gomoku = prefs.mode === "journey" && by !== "break" ? "journey" : GAME.gomoku.practice;
     gz().start(by);
     render();
     return;
@@ -750,15 +759,14 @@ function startGame_(by = "page") {
 function startPrimerGame() {
   primerGame = true;
   prefs.tab = "game";
-  if (kind === "go") go.start("page", { primer: true });
-  else xq.start("page", { primer: true });
+  PLAY[kind].start("page", { primer: true });
   render();
 }
 
 function backToPrimer() {
   primerGame = false;
-  xq.stop();
-  go.stop();
+  // 有启蒙那一盘的几种棋（登记里有 primer）
+  for (const k of KINDS) if (GAME[k].primer) PLAY[k].stop();
   primerShown = true;
   prefs.tab = "primer";
   pp().start();
@@ -792,7 +800,7 @@ function askPrimer() {
 }
 
 /** 正在问「会下吗」（答案在新局笺上）。 */
-const asking = () => primerAsking && hasPrimer(kind) && kind !== "gomoku" && !playingNow();
+const asking = () => primerAsking && !!GAME[kind].primer && !playingNow();
 /** 新局笺上该先拿焦点的：在问就是第一个答案，不然是「开始」。 */
 function sheetFocus() {
   const a = asking() && $("sheet").querySelector("[data-ask]");
@@ -1053,16 +1061,14 @@ function sendSnap() {
 /** 启蒙、残局、游历里棋盘那一块现在是哪一种（笺上挑的还是它就只是收起，挑了别的才是「开始」）。 */
 function sideNow() {
   if (!sideMode()) return null;
-  if (kind === "gomoku") return gzWhich;
-  return (kind === "xiangqi" ? xqWhich : goWhich) === "journey" ? "journey" : "primer";
+  return which[kind];
 }
 /** 笺上的主按钮是「收起」（下着一盘，或者在启蒙、残局、游历里没挑别的玩法）还是「开始」。 */
 const sheetCloses = () => playingNow() || (sideMode() && prefs.mode === sideNow());
 
 /** 赌注「执后手」定了下一盘谁先（"you" / "her"，盖过执子），没有是 null。和三种棋开局时判的一样（让子局不算）。 */
 function wagerFirst() {
-  const hc = kind === "go" ? Number(prefs.goHandicap) >= 2 : kind === "xiangqi" ? (prefs.xqHandicap ?? "none") !== "none" : false;
-  return firstBy(prefs.mode, hc);
+  return firstBy(prefs.mode, GAME[kind].handicap(prefs));
 }
 
 /**
@@ -1074,7 +1080,7 @@ function renderSides() {
   const pm = prefs.mode;
   row.hidden = asking() || !sheetRows(kind, modeShown()).side;
   if (row.hidden) return;
-  const fixed = kind === "go" && Number(prefs.goHandicap) >= 2 ? "让子局：受让的一方执黑先下。" : kind === "xiangqi" && pm !== "jieqi" && prefs.xqHandicap === "first" ? "让先：受让的一方执黑先走。" : "";
+  const fixed = GAME[kind].handicapNote(prefs, pm);
   const first = wagerFirst();
   const cur = sideOf(prefs, kind);
   for (const b of row.querySelectorAll("[data-side]")) {
@@ -1082,7 +1088,7 @@ function renderSides() {
     setRadio(b, b.dataset.side === cur);
     b.disabled = !!fixed;
   }
-  $("side-note").textContent = fixed || (first ? `赌注：这一盘${first === "you" ? "你" : "她"}先${kind === "xiangqi" ? "走" : "下"}。` : "");
+  $("side-note").textContent = fixed || (first ? `赌注：这一盘${first === "you" ? "你" : "她"}先${GAME[kind].verb}。` : "");
 }
 for (const b of document.querySelectorAll("[data-side]"))
   b.addEventListener("click", () => {
@@ -1235,8 +1241,7 @@ function sheetBack() {
 /** 现在棋盘那一块是游历吗（是的话回那一页，不是 null）。 */
 const journeyNow = () => {
   if (!primerOn()) return null;
-  const which = kind === "gomoku" ? gzWhich : kind === "go" ? goWhich : xqWhich;
-  return which === "journey" ? pp() : null;
+  return which[kind] === "journey" ? pp() : null;
 };
 /**
  * 游历的天气（docs/board-games/gufeng-refs.md §5）：在游历里、看得见棋盘（没开菜单、没点进棋录设置那些页）时，光跟这一层的天；
@@ -1364,8 +1369,7 @@ function showTabPage() {
 
 /** 菜单里启蒙那一项的名字：五子棋叫「残局」（游历时叫「游历」），象棋、围棋叫「启蒙」。 */
 function primerName() {
-  if (kind === "gomoku") return gzWhich === "journey" ? "游历" : "残局";
-  return (kind === "xiangqi" && xqWhich === "journey") || (kind === "go" && goWhich === "journey") ? "游历" : "启蒙";
+  return which[kind] === "journey" ? SHEET_MODE_NAME.journey : SHEET_MODE_NAME[GAME[kind].practice];
 }
 
 /** render() 里叫：蒙层、菜单、点进去的页、菜单里的勾。 */
@@ -1401,7 +1405,7 @@ function renderMenu() {
   }
   // 玩法：这种棋有的几种（同新局笺）；现在的那个一笔朱墨
   const box = document.querySelector("#menu .menu-modes");
-  const jOpen = kind === "xiangqi" ? !!xqj.data?.open : kind === "gomoku" ? !!gzj.data?.open : !!goj.data?.open;
+  const jOpen = !!JOURNEY[kind].data?.open;
   const modes = sheetModes(kind, { journeyOpen: jOpen, jieqi: canUse("jieqi") });
   // 指点是对弈里的开关，指点局亮「对弈」
   const cur = prefs.mode === "guide" ? "play" : prefs.mode;
@@ -1839,7 +1843,7 @@ function renderKinds() {
   // 新局笺开着时笺里有一行「……那一局还封着 · 回去」，上沿下面这条不再出（笺收起后再出）
   tip.hidden = !st || sheetShown();
   if (st) {
-    $("ktip-say").textContent = `${KIND_NAME[st.kind]}那一局封盘了（第 ${st.turn} ${st.kind === "xiangqi" ? "步" : "手"}）`;
+    $("ktip-say").textContent = `${KIND_NAME[st.kind]}那一局封盘了（第 ${st.turn} ${GAME[st.kind].unit}）`;
     $("ktip-back").dataset.k = st.kind;
   }
   // 上沿「玩法 · 难度」：看记录、复盘、换一手时只是一行字
@@ -1875,7 +1879,7 @@ function variantTip(k) {
 const ADAPT_TIP = "棋逢对手：她照你最近几盘的下法调自己的力气，一局里不变。";
 /** 对弈（不开指点）怎么下：挂在笺头那一行小字和「对弈」的悬停上。 */
 function playTip(k) {
-  return k === "go" ? "照选的难度下，不给提示、不拦你。形势块只说谁好，不是提示。" : k === "xiangqi" ? "照选的难度下，不给提示、不拦你。" : "照选的难度下，不给提示、不拦你。复盘在菜单「复盘本局」。";
+  return GAME[k].playTip;
 }
 function paintFresh() {
   for (const k of SHEET_VARIANTS) {
@@ -1924,7 +1928,7 @@ function renderSheet() {
   sheet.toggleAttribute("data-more", more);
   $("sheet-more").setAttribute("aria-expanded", String(more));
   $("sheet-more").textContent = more ? "收起细则" : "细则";
-  const v = kind === "gomoku" ? variantsFor("gomoku", prefs, { mode: prefs.mode }) : variantsFor(kind, prefs, { mode: prefs.mode, handicap: kind === "go" ? Number(prefs.goHandicap) >= 2 : (prefs.xqHandicap ?? "none") !== "none" });
+  const v = variantsFor(kind, prefs, { mode: prefs.mode, handicap: GAME[kind].handicap(prefs) });
   const on = [v.blitz && "快棋", v.series && "三局两胜", v.renju && "连珠禁手", v.mirror && "镜子局"].filter(Boolean);
   if (!more && on.length) $("sheet-line").textContent += ` · ${on.join(" · ")}`;
   $("sheet-x").hidden = sheetIdle();
@@ -1933,7 +1937,7 @@ function renderSheet() {
   // 第一次下围棋、象棋：她问「会下吗」——答之前笺上只有这一问
   const ask = asking();
   $("sheet-ask").hidden = !ask;
-  $("sheet-ask-q").textContent = kind === "go" ? "你会下围棋吗？" : "你会下象棋吗？";
+  $("sheet-ask-q").textContent = `你会下${KIND_NAME[kind]}吗？`;
   for (const id of ["sheet-modes", "sheet-levels"]) $(id).hidden = ask;
   // 答之前笺上只有这一问（围棋的路数、让子、两段说明、花样以前还露着）
   if (ask) for (const id of ["go-set", "xq-set", "jq-set", "variants"]) $(id).hidden = true;
@@ -1948,7 +1952,7 @@ function renderSheet() {
   box.replaceChildren();
   for (const k of others) {
     const row = document.createElement("span");
-    row.textContent = `${KIND_NAME[k]}那一局还封着（第 ${sealed[k].turn} ${k === "xiangqi" ? "步" : "手"}）· `;
+    row.textContent = `${KIND_NAME[k]}那一局还封着（第 ${sealed[k].turn} ${GAME[k].unit}）· `;
     const b = document.createElement("button");
     b.type = "button";
     b.className = "link";
@@ -1957,7 +1961,7 @@ function renderSheet() {
     row.append(b);
     box.append(row);
   }
-  const jOpen = kind === "xiangqi" ? !!xqj.data?.open : kind === "gomoku" ? !!gzj.data?.open : !!goj.data?.open;
+  const jOpen = !!JOURNEY[kind].data?.open;
   const modes = sheetModes(kind, { journeyOpen: jOpen, jieqi: canUse("jieqi") });
   for (const b of sheet.querySelectorAll("[data-mode]")) {
     b.hidden = !modes.includes(b.dataset.mode);
@@ -1997,7 +2001,7 @@ function renderSheet() {
 function sepTo(turn) {
   if (turn <= lastSep) return;
   const a = lastSep + 1;
-  const u = kind === "xiangqi" ? "步" : "手";
+  const u = GAME[kind].unit;
   feed.push({ kind: "mv", text: turn === a ? `第 ${turn} ${u}` : turn === a + 1 ? `第 ${a} ${u} · 第 ${turn} ${u}` : `第 ${a}–${turn} ${u}` });
   lastSep = turn;
 }
@@ -2011,7 +2015,7 @@ function addEntry(entry, turn) {
 function ask(text, preset, ply) {
   if (!alt().started) return;
   // 残局里不问（她的话是写死的那几句）
-  if (primerOn() && kind === "gomoku") return;
+  if (primerOn() && !GAME[kind].primer) return;
   if (primerOn()) {
     // 启蒙里问的：插件把这一课的规则原文给她，让她照着讲（docs/primer.md §8）
     const id = `a${++localAsk}`;
@@ -2050,7 +2054,7 @@ function onHer(m) {
     // 过时撤掉的（src/talk-pace.ts）：已经出的半句也收掉
     if (m.dropped) e.text = "";
     e.thinking = false;
-    if (m.see && typeof m.see.turn === "number" && typeof m.see.recordId === "string") e.see = { recordId: m.see.recordId, turn: m.see.turn, unit: kind === "xiangqi" ? "步" : "手" };
+    if (m.see && typeof m.see.turn === "number" && typeof m.see.recordId === "string") e.see = { recordId: m.see.recordId, turn: m.see.turn, unit: GAME[kind].unit };
     if (!e.text) feed.splice(feed.indexOf(e), 1);
     else if (primerOn()) pp().hear(e.text);
   }
@@ -2173,8 +2177,9 @@ function reviewable() {
 function enterReview() {
   if (!reviewable()) return;
   gm.hush();
-  if ((viewing ? gameOf(viewing) : kind) === "xiangqi") return openReview(xqReviewOf());
-  if ((viewing ? gameOf(viewing) : kind) === "go") return openReview(goReviewOf());
+  // 围棋、象棋的复盘各摆一份（REVIEW），五子棋照下面摆
+  const own = REVIEW[viewing ? gameOf(viewing) : kind];
+  if (own) return openReview(own.of());
   let rv;
   if (viewing) {
     const rec = viewing;
@@ -2330,7 +2335,7 @@ function openReview(rv) {
   Object.assign(rv, { at: n, points: null, asks: [], pending: null, busy: null, coolUntil: 0, dwellUntil: 0, timer: 0 });
   rv.contest = contestAllowed(rv) ? { n: 0, at: {} } : null;
   // 再想一手（gufeng-refs.md §9.1）：五子棋、象棋（揭棋没有分析），往局也有
-  rv.retry = rv.game === "go" || rv.jieqi ? null : {};
+  rv.retry = !gameEntry(rv.game).review.retry || rv.jieqi ? null : {};
   // 棋缘：真复盘过（停过 2 个转折点，或者开着、有操作 60 秒）告诉插件一次
   Object.assign(rv, { visited: new Set(), openedAt: performance.now(), lastAct: performance.now(), bondSent: false });
   review = rv;
@@ -2535,8 +2540,7 @@ function reviewData() {
   const n = rv.moves.length;
   // 再想一手：等着走之前那个局面算完的那一手接着判
   for (const r of Object.values(rv.retry ?? {})) r.wait?.();
-  if (rv.game === "xiangqi") return xqReviewData(rv);
-  if (rv.game === "go") return goReviewData(rv);
+  if (REVIEW[rv.game]) return REVIEW[rv.game].data(rv);
   for (let t = 1; t <= n; t++) {
     if (rv.plies[t] || !rv.an[t - 1] || !rv.an[t]) continue;
     const p = buildPly({ moves: rv.moves, k: t, cell: rv.moves[t - 1], before: rv.an[t - 1], after: rv.an[t], you: rv.you, note: rv.notes[t] });
@@ -2788,7 +2792,7 @@ function setRetryHover(c) {
 
 /** 这个转折点出不出再想一手。 */
 function retryOk(rv, p) {
-  if (!rv.retry || rv.game === "go" || rv.jieqi) return false;
+  if (!rv.retry || !gameEntry(rv.game).review.retry || rv.jieqi) return false;
   const by = rv.game === "xiangqi" ? rv.byAt[p.turn - 1] : colorAt(p.turn - 1) === rv.you ? "you" : "her";
   const book = rv.game === "xiangqi" && rv.fen === XQ_START && xqBookDepth(rv.moves) >= p.turn;
   return retryable({ kind: p.kind, by, book });
@@ -2936,7 +2940,7 @@ function retrySlip(rv, p) {
     b.type = "button";
     b.className = "contest retry";
     b.textContent = "再想";
-    b.title = rv.game === "xiangqi" ? "停到这一步，自己再走一次" : "停到这一手，自己再下一次";
+    b.title = `停到这一${gameEntry(rv.game).unit}，自己再${gameEntry(rv.game).verb}一次`;
     b.addEventListener("click", () => {
       if (review === rv && rv.at !== p.turn) setAt(p.turn);
     });
@@ -2983,7 +2987,7 @@ const CONTEST_MAX = 2;
 
 /** 这一局能不能争（打开复盘时定）。 */
 function contestAllowed(rv) {
-  return rv.src === "live" && !!rv.id && (rv.game === "xiangqi" ? !rv.jieqi : rv.game !== "go");
+  return rv.src === "live" && !!rv.id && gameEntry(rv.game).review.contest && !rv.jieqi;
 }
 
 const contestOf = (rv, turn) => rv.contest?.at[turn] ?? null;
@@ -3056,7 +3060,7 @@ function contestRun(rv, turn) {
   if (ct.stop) return (ct.queue ??= []).push(turn);
   const done = (res) => {
     ct.stop = null;
-    const v = contestVerdict({ game: rv.game === "xiangqi" ? "xiangqi" : "gomoku", loss: res.loss, before: res.before });
+    const v = contestVerdict({ game: gameEntry(rv.game).id, loss: res.loss, before: res.before });
     contestSettle(rv, turn, { ...res, overturned: v.overturned, reason: v.reason });
     const next = ct.queue?.shift();
     if (next !== undefined && review === rv) contestRun(rv, next);
@@ -3131,7 +3135,7 @@ function contestSettle(rv, turn, res) {
   if (!c.plain) {
     c.speaking = true;
     const shallow = reviewMoves(rv)[turn - 1]?.diff ?? null;
-    send({ type: "contest", id: rv.id, game: rv.game === "xiangqi" ? "xiangqi" : "gomoku", turn, overturned: !!res.overturned, reason: res.reason ?? null, loss: res.loss ?? null, shallow, line: c.line });
+    send({ type: "contest", id: rv.id, game: gameEntry(rv.game).id, turn, overturned: !!res.overturned, reason: res.reason ?? null, loss: res.loss ?? null, shallow, line: c.line });
   }
   render();
 }
@@ -3195,12 +3199,12 @@ function handable(rv, turn) {
   return rv.game === "xiangqi" ? kind === "xiangqi" : rv.game !== "go";
 }
 
-const handUnit = (game) => (game === "xiangqi" ? "步" : "手");
+const handUnit = (game) => gameEntry(game).unit;
 
 /** 复盘「这一手」底下亲手下那几行：你的「那我下给你看」（一个按钮）；下过了是你下了几手、比的结果、她怎么说。 */
 function handEntries(rv, turn, c) {
   const u = handUnit(rv.game);
-  const n = HAND[rv.game === "xiangqi" ? "xiangqi" : "gomoku"].plies;
+  const n = HAND[gameEntry(rv.game).id].plies;
   if (handable(rv, turn))
     return [{ kind: "act", text: "那我下给你看", title: `照你这一${u}接着下，她用全力罚；两边加起来最多 ${n} ${u}，到头比局势`, onClick: () => handStart(rv, turn) }];
   const h = c.hand;
@@ -3221,7 +3225,7 @@ const handLine = (game, h) => handWords(game === "xiangqi" ? "xiangqi" : "gomoku
 function handStart(rv, turn) {
   if (review !== rv || !handable(rv, turn)) return;
   const c = contestOf(rv, turn);
-  const game = rv.game === "xiangqi" ? "xiangqi" : "gomoku";
+  const game = gameEntry(rv.game).id;
   const plies = HAND[game].plies;
   c.hand = { state: "playing", plies: 0, gap: null, reason: null, text: null, plain: null };
   rv.at = turn;
@@ -3306,7 +3310,7 @@ function handSettle(b, res) {
   if (res.ok) cue("concede", { at: 0 });
   if (c && !res.plain && rv.id) {
     c.hand.speaking = true;
-    send({ type: "contest", id: rv.id, game: rv.game === "xiangqi" ? "xiangqi" : "gomoku", turn: h.turn, hand: true, overturned: !!res.ok, reason: res.reason ?? null, gap: res.gap ?? null, plies: c.hand.plies, loss: null, shallow: null, line: [] });
+    send({ type: "contest", id: rv.id, game: gameEntry(rv.game).id, turn: h.turn, hand: true, overturned: !!res.ok, reason: res.reason ?? null, gap: res.gap ?? null, plies: c.hand.plies, loss: null, shallow: null, line: [] });
   }
   render();
 }
@@ -3363,8 +3367,7 @@ function tryFromHere() {
   if (!rv) return;
   const from = tryFrom(rv);
   if (from === null) return;
-  if (rv.game === "xiangqi") return xqTryFrom(rv, from);
-  if (rv.game === "go") return goTryFrom(rv, from);
+  if (REVIEW[rv.game]) return REVIEW[rv.game].tryFrom(rv, from);
   dropReview();
   gm.park();
   branch = { from, back: rv, gomoku: true, viewing, feed, lastSep };
@@ -3492,8 +3495,8 @@ function modeLine() {
   if (viewing) {
     const m = viewing.meta;
     const res = m.result === null ? "没下完" : m.result === "draw" ? "和棋" : m.result === "you" ? "你胜" : "她胜";
-    const head = m.game === "go" ? `围棋 ${m.size} 路 · ` : m.game === "xiangqi" ? "象棋 · " : "";
-    return `${head}${modeText(m.mode, m.level).replace(" ", " · ")} · ${res}（${viewing.moves.length} ${m.game === "xiangqi" ? "步" : "手"}）`;
+    const head = gameEntry(m.game).recordHead(m);
+    return `${head}${modeText(m.mode, m.level).replace(" ", " · ")} · ${res}（${viewing.moves.length} ${gameEntry(m.game).unit}）`;
   }
   // 上沿不写打头的「对弈 · 」：「认真 · 指点」「棋逢对手」「认真 · 9 路」；菜单「新局」后面的小字照旧写全
   return alt().modeLine().replace(/^对弈 · /, "");
@@ -3751,8 +3754,9 @@ function render() {
 }
 
 function renderBoard() {
-  if (viewing && !review && gameOf(viewing) === "go") return go.drawRecord(viewing);
-  if (viewing && !review && gameOf(viewing) === "xiangqi") return xq.drawRecord(viewing, seeAt);
+  // 围棋、象棋的那一盘自己会摆记录（象棋停在「看那一手」那一步）；五子棋照下面画
+  const rec = viewing && !review ? PLAY[gameOf(viewing)] : null;
+  if (rec?.drawRecord) return rec.drawRecord(viewing, seeAt);
   if (!viewing && !review) return alt().drawBoard();
   if (review?.game === "go") {
     const rv = review;
@@ -3880,7 +3884,7 @@ function renderIntro() {
   $("intro").hidden = !show;
   if (!show) return;
   $("intro-say").textContent = INTRO_SAY[kind];
-  const jOpen = kind === "xiangqi" ? !!xqj.data?.open : kind === "gomoku" ? !!gzj.data?.open : !!goj.data?.open;
+  const jOpen = !!JOURNEY[kind].data?.open;
   const dl = $("intro-modes");
   dl.replaceChildren();
   for (const m of sheetModes(kind, { journeyOpen: jOpen, jieqi: canUse("jieqi") })) {
@@ -3918,9 +3922,9 @@ function renderActs_() {
   $("bar").toggleAttribute("data-idle", sheetIdle() && !primerOn());
   $("act4").hidden = true;
   if (review) {
-    const xqr = review.game === "xiangqi";
-    setBtn(a1, xqr ? "‹ 上一步" : "‹ 上一手", { disabled: review.at <= 0 });
-    setBtn(a2, xqr ? "下一步 ›" : "下一手 ›", { disabled: review.at >= review.moves.length });
+    const u = gameEntry(review.game).unit;
+    setBtn(a1, `‹ 上一${u}`, { disabled: review.at <= 0 });
+    setBtn(a2, `下一${u} ›`, { disabled: review.at >= review.moves.length });
     if (review.src === "old") setBtn(a3, "回到这一局 ›");
     else setBtn(a3, "再来一局", { primary: true });
     return;
@@ -3928,7 +3932,7 @@ function renderActs_() {
   if (viewing) {
     setBtn(a1, "看复盘", { disabled: !viewing.moves.length });
     // 象棋：导出棋谱（中文记谱 + PGN）；围棋：SGF（G4）
-    setBtn(a2, "导出棋谱", { on: gameOf(viewing) === "xiangqi" || gameOf(viewing) === "go", disabled: !viewing.moves.length });
+    setBtn(a2, "导出棋谱", { on: gameEntry(gameOf(viewing)).canExport, disabled: !viewing.moves.length });
     setBtn(a3, "回到这一局 ›");
     return;
   }
@@ -4175,8 +4179,7 @@ function renderSlip() {
   const slip = $("slip");
   const say = slip.querySelector(".slip-say");
   say.textContent = "确定吗？";
-  if (kind === "xiangqi") return renderXqSlip(slip);
-  if (kind === "go") return renderGoSlip(slip, say);
+  if (SLIP[kind]) return SLIP[kind](slip, say);
   $("slip-go").textContent = "就下这里";
   const at = !viewing ? gmNow().slip() : null;
   slip.hidden = !at;
@@ -4320,8 +4323,8 @@ function renderSide() {
 let deskOn = false;
 /** 这一块有题签（启蒙、残局、游历一关，棋盘露着）——不管菜单开没开。 */
 function deskKind() {
-  const which = sideNow();
-  return (which === "primer" || which === "puzzle" || which === "journey") && !$("board").hidden && !!pp().renderPage;
+  const w = sideNow();
+  return (w === "primer" || w === "puzzle" || w === "journey") && !$("board").hidden && !!pp().renderPage;
 }
 /** 题签现在摆不摆：有题签、菜单里没开着哪一页。 */
 function wantDesk() {
@@ -4685,7 +4688,7 @@ function renderGamePage() {
   // 第一次选象棋：她问「会下吗」，三个按钮（docs/primer.md §7.3）
   // 答案在新局笺上；笺不在的时候（很少：比如正看着以前的对局）才在侧边栏
   $("primer-ask").hidden = !(primerAsking && hasPrimer(kind) && shown === "live" && !sheetShown());
-  $("primer-ask").setAttribute("aria-label", kind === "go" ? "你会下围棋吗？" : "你会下象棋吗？");
+  $("primer-ask").setAttribute("aria-label", `你会下${KIND_NAME[kind]}吗？`);
   const live = alt().started;
   if (shown === "live") {
     // 亲手下：比完了的那一行、她说的接在「本局」最底下
@@ -4742,7 +4745,7 @@ function liveTrend() {
   const a = playOf(kind);
   const src = a.trend?.();
   if (!src) return null;
-  const unit = kind === "xiangqi" ? "步" : "手";
+  const unit = GAME[kind].unit;
   // 五子棋下着时每一手都有分析（plyAt）：转折点照复盘那样说；围棋、象棋还没有，按分说
   const ply = (p) => a.plyAt?.(p.turn) ?? null;
   return { src, unit, label: (p) => (ply(p) ? pointLabel(p.kind, ply(p)) : trendPointText(p, unit)) };
@@ -4826,12 +4829,12 @@ function renderReviewBody() {
   fillAsk(rv);
   $("rv-show").hidden = true;
   // 记谱（象棋、围棋）：默认收着，点「记谱 ›」展开
-  const hasMoves = rv?.game === "xiangqi" || rv?.game === "go";
+  const hasMoves = !!rv && gameEntry(rv.game).review.moves;
   $("rv-moves-t").hidden = !hasMoves;
-  $("rv-moves-t").textContent = rvMovesOpen ? "收起记谱" : `记谱 · ${rv?.moves.length ?? 0} ${rv?.game === "xiangqi" ? "步" : "手"} ›`;
+  $("rv-moves-t").textContent = rvMovesOpen ? "收起记谱" : `记谱 · ${rv?.moves.length ?? 0} ${gameEntry(rv?.game).unit} ›`;
   $("rv-moves-t").setAttribute("aria-expanded", String(rvMovesOpen));
   $("rv-moves").hidden = !hasMoves || !rvMovesOpen;
-  $("rv-try").textContent = rv?.game === "xiangqi" ? "从这里接着走" : "从这里接着下";
+  $("rv-try").textContent = `从这里接着${gameEntry(rv?.game).verb}`;
   page.classList.toggle("xq", rv?.game === "xiangqi");
   page.classList.toggle("gor", rv?.game === "go");
   // 没有记录的局（她讲不了）：「这一手」那一块不留空，转折点下面直接是按钮
@@ -4840,7 +4843,7 @@ function renderReviewBody() {
     const sum = $("rv-sum");
     sum.className = "sum";
     const other = viewing ? gameOf(viewing) : kind;
-    const unit = other === "xiangqi" ? "步" : "手";
+    const unit = gameEntry(other).unit;
     for (const id of ["rv-chart", "rv-points", "rv-talk", "rv-moves"]) $(id).textContent = "";
     $("rv-slow").hidden = true;
     // 下着的时候：这一局的「势」——一笔水墨的线（复盘那条）、转折点几条；下完了这一页接着就是一步步复盘
@@ -4880,8 +4883,7 @@ function renderReviewBody() {
         : "复盘里有局势折线、转折点，她逐个讲；往局在「棋录」里点那一局，再点「看复盘」。";
     return;
   }
-  if (rv.game === "xiangqi") return renderXqReview(rv);
-  if (rv.game === "go") return renderGoReview(rv);
+  if (REVIEW[rv.game]) return REVIEW[rv.game].render(rv);
   const src = reviewMoves(rv);
   const n = rv.moves.length;
   // 摆出该下的（和象棋、围棋一样一个开关，开着才在盘上标）：你这手不好时才有
@@ -5063,7 +5065,7 @@ function renderXqReview(rv) {
   }
   renderFeed($("rv-talk"), entries);
   $("rv-try").disabled = tryFrom(rv) === null;
-  $("rv-try").title = kind !== "xiangqi" ? "换一手要先点上沿的「象」签" : "";
+  $("rv-try").title = kind !== rv.game ? `换一手要先点上沿的「${GAME[rv.game].char}」签` : "";
   // 摆出该走的 · 摆一遍杀法
   const lineBtn = $("rv-line");
   const mateBtn = $("rv-mate");
@@ -5191,7 +5193,7 @@ function renderGoReview(rv) {
   }
   renderFeed($("rv-talk"), entries);
   $("rv-try").disabled = tryFrom(rv) === null;
-  $("rv-try").title = kind !== "go" ? "换一手要先点上沿的「围」签" : "";
+  $("rv-try").title = kind !== rv.game ? `换一手要先点上沿的「${GAME[rv.game].char}」签` : "";
   // 摆出该下的 · 形势图
   const lineBtn = $("rv-line");
   const ownBtn = $("rv-own");
@@ -6601,7 +6603,7 @@ $("act1").addEventListener("click", () => {
 });
 $("act2").addEventListener("click", () => {
   if (review) return setAt(review.at + 1);
-  if (viewing) return gameOf(viewing) === "xiangqi" ? exportXq(viewing) : gameOf(viewing) === "go" ? exportGo(viewing) : undefined;
+  if (viewing) return EXPORT[gameOf(viewing)]?.(viewing);
   // 认输先问一句（三种棋、游历一样）
   const go = () => alt().act(2);
   if ($("act2").textContent === "认负") return confirmAsk({ say: "认负这一局？", yes: "认负", no: "再想想", from: $("act2"), onYes: go });
@@ -6917,7 +6919,7 @@ const applySound = () => {
   ambient.setEnabled(prefs.ambient !== false);
   music.setEnabled(prefs.music === true);
 };
-const soundSample = () => cue(prefs.game === "xiangqi" ? "piece" : prefs.game === "go" ? "goStone" : "stone", { at: 0 });
+const soundSample = () => cue(gameEntry(prefs.game).cue, { at: 0 });
 /** 打开声音（设置「声音 ▸ 开」、音量板「静音 ▸ 关」）：音量是 0 的回到默认那一格。 */
 function soundOn(on) {
   prefs.sound = on;
@@ -7558,12 +7560,12 @@ if (cirra) {
         render();
         return;
       case "journey-error":
-        (m.game === "xiangqi" ? xqj : m.game === "go" ? goj : gzj).fail(typeof m.why === "string" ? m.why : "");
+        (JOURNEY[m.game] ?? gzj).fail(typeof m.why === "string" ? m.why : "");
         return;
       case "primer":
         // 启蒙的进度（插件存的 primer.json）、要不要问「会下吗」
-        if (m.game === "xiangqi" || m.game === "go") {
-          (m.game === "go" ? gop : xqp).setData(m.view);
+        if (GAME[m.game]?.primer) {
+          PRACTICE[m.game].setData(m.view);
           primerNeed[m.game] = !!m.needAsk;
         }
         render();
@@ -7674,7 +7676,7 @@ if (cirra) {
           board.focus();
           return;
         }
-        if ((m.game === "go" || m.game === "gomoku" || m.game === "xiangqi") && m.game !== kind && !viewing && !review) {
+        if (GAME[m.game] && m.game !== kind && !viewing && !review) {
           sealCurrent();
           prefs = withKind(prefs, m.game);
           if (prefs.mode !== "play" && prefs.mode !== "guide") prefs.mode = "play";
