@@ -237,6 +237,39 @@ describe("下着棋", () => {
       expect(moments.at(-1)!.cancelled).toBe(false);
     });
 
+    it("说完了、还排在桌面上：又过了两手撤回（event-drop）；小窗和对局记录里那句只记一次、不收掉", async () => {
+      const { f, step } = setup(6000);
+      for (let k = 0; k < 9; k++) step(k);
+      const m = f.calls.find((c) => c.req.kind === "moment" && c.req.turn === 9)!;
+      m.resolve({ status: "said", text: "第九手那句。" });
+      await flush();
+      const posts = () => f.posts.filter((p) => p.type === "her" && p.done && p.text === "第九手那句。");
+      step(9, false);
+      expect(m.cancelled).toBe(false);
+      step(10, false);
+      expect(m.retracted).toBe(true);
+      await flush();
+      expect(posts()).toHaveLength(1);
+      expect(posts()[0].dropped).toBeUndefined();
+      expect(f.posts.filter((p) => p.type === "her" && p.dropped && p.turn === 9)).toEqual([]);
+      f.page(end({ moves: 11 }));
+      const id = f.index()[0].id;
+      const rec = JSON.parse(readFileSync(join(f.dir, "records", `${id.slice(0, 4)}-${id.slice(4, 6)}`, `${id}.json`), "utf8"));
+      expect(rec.talk.filter((t: { text: string }) => t.text === "第九手那句。")).toHaveLength(1);
+    });
+
+    it("已经冒出来的：过时了也撤不回来", async () => {
+      const { f, step } = setup(6000);
+      for (let k = 0; k < 9; k++) step(k);
+      const m = f.calls.find((c) => c.req.kind === "moment" && c.req.turn === 9)!;
+      m.resolve({ status: "said", text: "冒出来了。" });
+      await flush();
+      m.shown = true;
+      step(9, false);
+      step(10, false);
+      expect(m.retracted).toBe(false);
+    });
+
     it("分析回来晚了（局面已经过了两手）：那一手不说", () => {
       const { f, step } = setup(6000);
       for (let k = 0; k < 8; k++) step(k);
@@ -301,7 +334,7 @@ describe("你问的", () => {
     const a = f.calls.at(-1)!;
     expect(a.req).toMatchObject({ kind: "asked", question: "这步怎么样" });
     expect(a.req.event).toContain("第 9 手 F8");
-    expect(a.req.fallback).toEqual({ kind: "ask-plain", values: { why: "差 102 分，问题挺大" } });
+    expect(a.req.fallback).toEqual({ kind: "ask-plain", values: { why: "这手亏大了" } });
     a.resolve({ status: "fallback", reason: "rate" });
     await flush();
     expect(f.posts.at(-1)).toMatchObject({ type: "slow", text: "这步怎么样", line: "慢些，我还在想上一句。" });
@@ -346,7 +379,7 @@ describe("你问的", () => {
   });
 
   // 点了提示后她还在想，下完一手再点提示，不能把上一问读完再读新的
-  it("再点一次提示：还没回完的上一问停掉（主线不再念），小窗里已经出的字留着；回完了的不动", async () => {
+  it("再点一次提示：上一问停掉（主线不再念），小窗里已经出的字留着；回完了的也停语音", async () => {
     const f = fake();
     f.begin({ mode: "guide" });
     f.play(8);
@@ -363,12 +396,12 @@ describe("你问的", () => {
     const done1 = f.posts.find((p) => p.type === "her" && p.done && p.id === f.posts.find((q) => q.type === "her" && q.delta === "J9 这里")!.id)!;
     expect(done1).toMatchObject({ text: null });
     expect(done1.dropped).toBeUndefined();
-    // 回完了的上一问：再问不去停它
+    // 回完了的上一问：语音可能还在念，再问也停它
     second.resolve({ status: "said", text: "挡这里。" });
     await Promise.resolve();
     await Promise.resolve();
     f.page({ type: "ask", text: "我是不是要输了", preset: "losing" });
-    expect(second.cancelled).toBe(false);
+    expect(second.retracted).toBe(true);
     expect(f.calls.at(-1)!.cancelled).toBe(false);
   });
 
@@ -776,7 +809,7 @@ describe("复盘（§3.6）", () => {
     expect(f.posts.filter((p) => p.type === "review-her").at(-1)).toMatchObject({ reason: "rate", line: "慢些，我还在想上一句。" });
   });
 
-  it("换了一步、问了新的：还没出字的那句撤掉；出了字的不撤", async () => {
+  it("换了一步、问了新的：还没出字的那句撤掉；出了字的写完再停语音；说完了的停语音", async () => {
     const { f, id } = played();
     const n = f.calls.length;
     f.page({ type: "review-say", id, turn: 9, kind: "bad", plies: [PLIES[8]], points: [] });
@@ -790,6 +823,16 @@ describe("复盘（§3.6）", () => {
     expect(f.calls[n + 1].cancelled).toBe(false);
     expect(f.calls[n + 2].req).toMatchObject({ kind: "review", question: "为什么定了", turn: 10 });
     expect(f.calls[n + 2].req.event).toContain("转折点：她快赢了");
+    // 出了字的那句写完：存下来，语音停掉
+    f.calls[n + 1].resolve({ status: "said", text: "我快赢了。" });
+    await flush();
+    expect(f.calls[n + 1].retracted).toBe(true);
+    // 说完了的那句：再点别处时停语音
+    f.calls[n + 2].resolve({ status: "said", text: "因为这里。" });
+    await flush();
+    expect(f.calls[n + 2].cancelled).toBe(false);
+    f.page({ type: "review-stop" });
+    expect(f.calls[n + 2].retracted).toBe(true);
   });
 
   it("不对的不讲：分析和记录对不上、种类不对、记录没了", () => {
@@ -1348,7 +1391,7 @@ describe("棋缘（docs/board-games/plan-done.md Q1）", () => {
     const req = f.calls[0].req;
     expect(req.state).toMatch(/可以提的一件旧事：\d\d-\d\d 第 31 手翻盘，她到现在不服（她不服的事）/);
     expect(req.style).toContain("可以提，也可以不提");
-    expect(req.fallback).toMatchObject({ kind: "bond-recall", values: { what: "第 31 手翻盘，她到现在不服" } });
+    expect(req.fallback).toMatchObject({ kind: "bond-recall", values: { what: "你翻了盘，我到现在不服" } });
     f.calls[0].resolve({ status: "fallback", reason: "off", text: "那盘，第 31 手翻盘，她到现在不服。" });
     await flush();
     expect(ledgerFile(f).items[0]).toMatchObject({ told: 1, lastToldGame: 11 });

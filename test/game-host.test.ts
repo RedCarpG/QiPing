@@ -837,11 +837,11 @@ const REVIEW_SCENES: Record<string, () => Promise<Scene>> = {
 
 const REVIEW_ORDER: Record<string, string[]> = {
   "gomoku-say": [
-    "post:review-her", "talk:review:review-plain", "post:review-her", "post:left", "post:review-her", "talk:review:review-plain",
+    "post:review-her", "talk:review:review-plain", "post:review-her", "post:left", "cancel:review", "post:review-her", "talk:review:review-plain",
     "post:review-her", "post:left", "post:review-her", "post:review-her", "post:review-her", "post:review-her",
   ],
   "gomoku-ask": [
-    "post:review-her", "talk:review:ask-plain", "post:review-her", "post:left", "post:review-her", "talk:review:ask-plain",
+    "post:review-her", "talk:review:ask-plain", "post:review-her", "post:left", "cancel:review", "post:review-her", "talk:review:ask-plain",
     "post:review-her", "post:left", "post:review-her",
   ],
   "go-say": [
@@ -849,7 +849,7 @@ const REVIEW_ORDER: Record<string, string[]> = {
     "post:review-her",
   ],
   "go-ask": [
-    "post:review-her", "talk:review:ask-plain", "post:review-her", "post:left", "post:review-her", "talk:review:ask-plain",
+    "post:review-her", "talk:review:ask-plain", "post:review-her", "post:left", "cancel:review", "post:review-her", "talk:review:ask-plain",
     "post:review-her", "post:left", "post:review-her",
   ],
   "xiangqi-say": [
@@ -857,7 +857,7 @@ const REVIEW_ORDER: Record<string, string[]> = {
     "post:review-her", "post:review-her",
   ],
   "xiangqi-ask": [
-    "post:review-her", "talk:review:ask-plain", "post:review-her", "post:left", "post:review-her", "talk:review:ask-plain",
+    "post:review-her", "talk:review:ask-plain", "post:review-her", "post:left", "cancel:review", "post:review-her", "talk:review:ask-plain",
     "post:review-her", "post:left", "post:review-her",
   ],
 };

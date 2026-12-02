@@ -4,10 +4,11 @@
 
 import type { XqPly } from "../web/xiangqi-analysis.js";
 import { openingName } from "../web/xiangqi-book.js";
+import { lossWords } from "../web/xiangqi-review.js";
 import { fileName, rounds, toChinese } from "../web/xiangqi-notation.js";
 import { ADVISOR, BISHOP, BLACK, CANNON, HIDDEN, KING, KNIGHT, PAWN, Position, RED, ROOK, START_FEN, colorOf, ownSide, type Color } from "../web/xiangqi-rules.js";
 import type { MoveLabel } from "../web/xiangqi-tactics.js";
-import { ADAPT_STYLE, LETTING, LEVEL_NAME, adaptLine, type Level, type Mode } from "./talk-text.js";
+import { LETTING, LEVEL_NAME, adaptLine, lettingTalk, type Level, type Mode } from "./talk-text.js";
 import type { XqMoment } from "./xiangqi-moments.js";
 import { handicapText, type Handicap } from "./xiangqi.js";
 
@@ -294,6 +295,19 @@ export function xqLeaning(score: number): string {
   return "她大优";
 }
 
+/** 叫不了模型时她直接说给主人听的局势（第一人称、不报分；xqLeaning 是给模型看的）。 */
+export function xqLeaningSaid(score: number): string {
+  if (score >= 100) return "你有杀了";
+  if (score <= -100) return "我有杀了";
+  if (score >= 60) return "你占大优";
+  if (score >= 20) return "你占优";
+  if (score >= 8) return "你稍好";
+  if (score > -8) return "差不多";
+  if (score > -20) return "我稍好";
+  if (score > -60) return "我占优";
+  return "我占大优";
+}
+
 /** 给 talk 的 state（最多 4000 字）：§3.3 那一段。 */
 export function xqStateText(v: XqView, opts: XqStateOptions = {}): string {
   const at = Math.min(opts.at ?? v.moves.length, v.moves.length);
@@ -512,28 +526,15 @@ export function xqAskText(
       question: text || "为什么这步不好",
       event: `主人想走第 ${hypo.turn} 步，还没落子。${moveLine(hv, hypo)}${best.length ? `；该走 ${suggestText(before, best)}（棋盘上标了 1、2）` : ""}。`,
       style: "说为什么这步不好、该走哪，最多两个记谱。",
-      plain: `损失 ${hypo.loss ?? 0} 分${hypo.why === "allowMate" ? "，走了她就有杀" : hypo.net <= -300 ? "，白送子" : ""}`,
+      plain: hypo.why === "allowMate" ? "走了这步，我就有杀" : `${lossWords(hypo.loss ?? 0)}${hypo.net <= -300 ? "，白送子" : ""}`,
       recommend: true,
       maxChars: 100,
     };
   }
   if (!preset && v.mode === "play" && LETTING.test(text)) {
-    // 「你是不是让我了」：照实答（§4.4，和五子棋一样）
-    const fact =
-      v.level === "adaptive"
-        ? (adaptLine(v) ?? "")
-        : v.level === "easy"
-          ? "这盘是主人选的「手下留情」：她确实让着主人下。"
-          : `这盘是主人选的「${LEVEL_NAME[v.level]}」：她没有让。`;
-    return {
-      kind: "asked",
-      question: text,
-      event: `主人问她是不是让着他。照实说：${fact}`,
-      style: `一两句，照实说，口气是你自己的（比如「……我要是让你，你看得出来。」）。${v.level === "adaptive" ? ADAPT_STYLE : "别报数。"}`,
-      plain: v.level === "easy" ? "嗯，这盘是让着你的" : "没让，我认真下的",
-      recommend: !strict,
-      maxChars: 60,
-    };
+    // 「你是不是让我了」：照实答（§4.4），按难度分三种（talk-text.ts 的 lettingTalk）
+    const l = lettingTalk(v.level, adaptLine(v));
+    return { kind: "asked", question: text, ...l, recommend: !strict, maxChars: 60 };
   }
   if (preset === "this-move" || /这步|这一步|这着/.test(text)) {
     if (!lastYou) return { kind: "asked", question: text || "这步怎么样", event: "主人还没走。", style: "一两句，口语。", plain: "你还没走呢", recommend: !strict, maxChars: 60 };
@@ -543,7 +544,7 @@ export function xqAskText(
       question: text || "这步怎么样",
       event: `主人问他第 ${lastYou.turn} 步怎么样。${moveLine(v, lastYou)}。`,
       style: g === "ok" ? "一两句，说好在哪；最多提一个记谱。" : "一两句，照分析说问题在哪；最多提一个记谱。",
-      plain: `损失 ${lastYou.loss ?? 0} 分，${g === "blunder" ? "问题挺大" : g === "slack" ? "有点亏" : "问题不大"}`,
+      plain: g === "ok" ? "没什么问题" : lastYou.why === "allowMate" ? "这步让我有杀了" : lossWords(lastYou.loss ?? 0),
       recommend: !strict,
       maxChars: 60,
     };
@@ -555,7 +556,7 @@ export function xqAskText(
       question: text || "我是不是要输了",
       event: `主人问局势：${xqLeaning(sc)}（${signed(sc)}），${materialText(pos, v.you)}。`,
       style: "一两句，照局势说，别说分析里没有的胜负。",
-      plain: `${xqLeaning(sc)}，${materialText(pos, v.you)}`,
+      plain: xqLeaningSaid(sc),
       recommend: !strict,
       maxChars: 60,
     };
@@ -575,7 +576,7 @@ export function xqAskText(
     question: text,
     event: last ? `主人在下象棋时说的话。现在：${xqLeaning(last.score)}，${materialText(pos, v.you)}。` : "主人在下象棋时说的话。",
     style: "一两句，口语；照【游戏给的】回答，不知道的别编，别说表里没有的子和威胁。",
-    plain: last ? xqLeaning(last.score) : "我在想",
+    plain: last ? xqLeaningSaid(last.score) : "我在想",
     recommend: !strict,
     maxChars: 80,
   };

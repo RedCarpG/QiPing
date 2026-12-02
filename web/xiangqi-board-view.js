@@ -550,12 +550,6 @@ export function createXiangqiBoardView(canvas) {
     const who = fresh ? (next.drop?.by ?? (colorOf(next.cells[to]) === (next.flip ? BLACK : RED) ? "you" : "her")) : "you";
     const cap = eaten && !dragged ? xqCapture(A, { cell: to, piece: eaten, by: who, seed: (next.moves ?? 0) * 131 + to, grain: eatenGrain }) : null;
     if (eaten && dragged) xqCaptureAlone(A, { cell: to, piece: eaten, by: who, seed: (next.moves ?? 0) * 131 + to, grain: eatenGrain });
-    // 声音（web/feel-sound.js）：落子「啪」/ 吃子 / 将军，各在命中那一刻；动效关了照响
-    if (fresh && next.drop !== false) {
-      const ck0 = next.check !== null && next.check !== undefined && next.check >= 0 ? checkKind(next.cells, next.check, to) : null;
-      const h00 = moved ? r.h || HEIGHT.select : 0;
-      moveSound({ piece: next.cells[to], eaten, by: who, h0: h00, doubt: who === "her" && !!next.drop?.doubt, dragged, check: dragged ? null : ck0 });
-    }
     if (fresh && next.drop !== false && !dragged) {
       const p = next.cells[to];
       const by = who;
@@ -566,6 +560,13 @@ export function createXiangqiBoardView(canvas) {
       const played = ck && checkMove(A, { from, to, piece: p, king: next.check, check: ck, h0, cap, mark: !!next.checkMark });
       if (!played) carryPiece(A, { from, to, piece: p, h0, doubt: by === "her" && !!next.drop?.doubt, cap });
       if (next.good === next.last) goodMark(A, { cell: to, at: motion() === "normal" ? 600 : 400 });
+    }
+    // 声音（web/feel-sound.js）：落子「啪」/ 吃子 / 将军，各在命中那一刻；动效关了照响。
+    // 在动效起了以后再排：效果层当场那一帧画得久时动效从画完算起（web/feel.js 的 play），声音也得从那时算才对得上
+    if (fresh && next.drop !== false) {
+      const ck0 = next.check !== null && next.check !== undefined && next.check >= 0 ? checkKind(next.cells, next.check, to) : null;
+      const h00 = moved ? r.h || HEIGHT.select : 0;
+      moveSound({ piece: next.cells[to], eaten, by: who, h0: h00, doubt: who === "her" && !!next.drop?.doubt, dragged, check: dragged ? null : ck0 });
     }
     // 揭棋翻开：同一个局面（认输、和）或刚走的那一步（将死）从扣着换成翻开，背面淡掉，不整盘一下换掉
     if (prev && !prev.reveal && next.reveal && (fresh || next.moves === prev.moves)) revealFx(next);

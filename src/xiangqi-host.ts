@@ -227,7 +227,7 @@ export function createXiangqiHost(d: XiangqiDeps) {
     if (!r) return;
     const used = x.help[x.help.length - 1] ?? [];
     if (recording()) records.addMove({ cell: m.move, by: m.by, score: null, diff: null, ...(used.length ? { help: [...used] } : {}) });
-    // 她的一句还没说完、说的那一步已经过去了：撤掉（src/talk-pace.ts）
+    // 她的一句说的那一步已经过去了：撤掉（src/talk-pace.ts）
     if (m.by === "you") noteYourMove(x, now());
     dropStale(x, x.game.moves.length);
     x.hypo = null;

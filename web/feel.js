@@ -37,6 +37,9 @@ export const GRAINS_MAX = 48;
 /** 预热贴上去的那一个像素多久以后擦（毫秒）：隔开至少一帧。 */
 export const WARM_CLEAR = 60;
 
+/** 当场那一帧画了超过这么久（毫秒，约两帧）算卡了：刚起的那几下从画完算起（见 play）。 */
+export const SLOW_FIRST = 34;
+
 /** 效果用到的主题变量（都在 web/theme.css 和三份 options 里）。 */
 const VARS = {
   text: "--text",
@@ -346,7 +349,13 @@ export function createFeel(o) {
     }
     running.push(e);
     // 当场先画一帧：棋盘这一刻已经不画拿起来的子了，等到下一个 rAF 才画，中间会空一帧（连五那五颗、被带动的邻子一闪）
-    drawAll(now(), false);
+    const t1 = now();
+    drawAll(t1, false);
+    // 这一帧画得久（头一回要现做一批子的小图：将军把将和附近二三十颗子都拿到效果层上，光照层开着时每颗现算一遍光）：
+    // 这段时间里画面是停着的，没人看见。刚起的这几下从画完算起，不然下一帧已经过了这么久，开头（拿起、走过去）整段被吞掉，
+    // 子直接出现在落点上再播后面的。
+    const spent = now() - t1;
+    if (spent > SLOW_FIRST) for (const r of running) if (t1 - r.t0 < SLOW_FIRST) r.t0 += spent;
     spin();
     return handle;
   }

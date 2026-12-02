@@ -3492,7 +3492,7 @@ function statusText() {
 function modeLine() {
   if (review) return card.dataset.layout === "narrow" ? "" : "左右键一步步走";
   if (branch?.hand) return handModeLine();
-  if (branch) return "换一手 · 指点（不算成绩）";
+  if (branch) return "接着下 · 指点（不算成绩）";
   if (viewing) {
     const m = viewing.meta;
     const res = m.result === null ? "没下完" : m.result === "draw" ? "和棋" : m.result === "you" ? "你胜" : "她胜";
@@ -4876,9 +4876,9 @@ function renderReviewBody() {
       $("rv-note").textContent = "下完了，这一页接着就是一步步复盘：线上点哪一手，棋盘跳到哪一手。";
       return;
     }
-    sum.textContent = can ? `这一局 ${can.moves} ${unit}下完了。` : branch ? "正在换一手。" : "一局完了就能复盘。";
+    sum.textContent = can ? `这一局 ${can.moves} ${unit}下完了。` : branch ? `正在从这里接着${unit === "步" ? "走" : "下"}。` : "一局完了就能复盘。";
     $("rv-note").textContent = can
-      ? "棋盘标手数一步步看；转折点她逐个讲，任一步都能换一手接着下。"
+      ? `棋盘标手数一步步看；转折点她逐个讲，任一${unit}都能从那里接着${unit === "步" ? "走" : "下"}。`
       : branch
         ? "下完了点上沿「‹ 回到复盘」。"
         : "复盘里有局势折线、转折点，她逐个讲；往局在「棋录」里点那一局，再点「看复盘」。";
@@ -5066,7 +5066,7 @@ function renderXqReview(rv) {
   }
   renderFeed($("rv-talk"), entries);
   $("rv-try").disabled = tryFrom(rv) === null;
-  $("rv-try").title = kind !== rv.game ? `换一手要先点上沿的「${GAME[rv.game].char}」签` : "";
+  $("rv-try").title = kind !== rv.game ? `要接着${rv.game === "xiangqi" ? "走" : "下"}，先点上沿的「${GAME[rv.game].char}」` : "";
   // 摆出该走的 · 摆一遍杀法
   const lineBtn = $("rv-line");
   const mateBtn = $("rv-mate");
@@ -5194,7 +5194,7 @@ function renderGoReview(rv) {
   }
   renderFeed($("rv-talk"), entries);
   $("rv-try").disabled = tryFrom(rv) === null;
-  $("rv-try").title = kind !== rv.game ? `换一手要先点上沿的「${GAME[rv.game].char}」签` : "";
+  $("rv-try").title = kind !== rv.game ? `要接着${rv.game === "xiangqi" ? "走" : "下"}，先点上沿的「${GAME[rv.game].char}」` : "";
   // 摆出该下的 · 形势图
   const lineBtn = $("rv-line");
   const ownBtn = $("rv-own");

@@ -201,10 +201,48 @@ const md = (t: number) => {
   return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-/** 给模型 state 的一行、台词 bond-recall 的 {date}、{what}。 */
+const CN = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
+const cn = (n: number) => (n <= 10 ? CN[n] : n < 20 ? `十${CN[n - 10]}` : `${CN[Math.floor(n / 10)]}十${CN[n % 10]}`);
+/** 说出口的日子：「十一月十五」。 */
+export const spokenDate = (t: number) => {
+  const d = new Date(t);
+  return `${cn(d.getMonth() + 1)}月${cn(d.getDate())}`;
+};
+
+/** 账本里的字是记给模型、页面看的（她、你）；叫不了模型时她自己说出口的短话（我、你），按哪种事另写，没写的把「她」换成「我」。 */
+const SPOKEN: [RegExp, (x: LedgerItem) => string][] = [
+  [/^first-win-/, () => "你头一回赢我"],
+  [/^clean$/, () => "你一个大错没有，赢了我"],
+  [/^comeback$/, () => "你翻了盘，我到现在不服"],
+  [/^streak-you-/, () => "你连着赢了我好几盘"],
+  [/^streak-her-/, () => "我连着赢了你好几盘"],
+  [/^undos$/, () => "你一盘悔了好多回"],
+  [/^resign-won$/, () => "你明明赢定了，却认了输"],
+  [/^guide-comeback$/, () => "你从劣势下回来了"],
+  [/^graduate$/, () => "你出师了"],
+  [/^guide-fixed$/, () => "我拦过你一手，你改对了"],
+  [/^guide-hint-mate$/, () => "你照我的提示找到了杀"],
+  [/^guide-hint-block$/, () => "你照我的提示挡住了"],
+  [/^guide-hint-save$/, () => "你照我的提示救活了一块"],
+  [/^guide-own/, () => "你头一回自己下出了好棋"],
+  [/^wager-grip$/, (x) => (x.kind === "chou" ? "我赌输了，把柄在你手里" : "你赌输了，把柄在我手里")],
+  [/^wager-paid$/, () => "你认了赌注"],
+  [/^wager-welch$/, () => "你赖过一回账"],
+  [/^shift-up$/, () => "你突然下得好多了"],
+  [/^pin-/, (x) => x.text.replace(/^她/, "我")],
+  [/^primer-start-/, () => "我教你下的头一课"],
+  [/^primer-hard-/, () => "有一道题我摆了一遍你才会"],
+  [/^primer-done-/, () => "你学完了启蒙"],
+];
+export function spokenText(x: LedgerItem): string {
+  const hit = SPOKEN.find(([re]) => re.test(x.key));
+  return hit ? hit[1](x) : x.text.replace(/她/g, "我");
+}
+
+/** 给模型 state 的一行、台词 bond-recall 的 {date}、{what}（台词用的是她说出口的短话）。 */
 export function recallText(x: LedgerItem, game: BoardGame): { state: string; date: string; what: string } {
   const where = x.game !== game ? `（${GAME_NAME[x.game]}）` : "";
-  return { state: `可以提的一件旧事${where}：${md(x.at)} ${x.text}（${KIND_HINT[x.kind]}）`, date: md(x.at), what: x.text };
+  return { state: `可以提的一件旧事${where}：${md(x.at)} ${x.text}（${KIND_HINT[x.kind]}）`, date: spokenDate(x.at), what: spokenText(x) };
 }
 
 /** 「她和你」页：新的在前。stageOf：那时走到哪一段（手卷上挂在哪一段下面）。 */

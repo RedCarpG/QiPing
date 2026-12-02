@@ -249,7 +249,7 @@ export function activate(
   S.viewingLive = true;
   let seq = 0;
   /**
-   * 你在侧边栏问的、点的（提示、为什么、这步怎么样、打的一句）还没回完的那一句（不然前一句还在念，新问的一句要排在它后面）：再问一句就停掉它（主线停掉那次生成，不再念），小窗里已经出的字留着。
+   * 你在侧边栏问的、点的（提示、为什么、这步怎么样、打的一句）最近的那一句（不然前一句还在念，新问的一句要排在它后面）：再问一句就停掉它（主线停掉那次生成或语音），小窗里已经出的字留着。回完了也留着：语音可能还在念。
    */
   let asking: { cancel(): void; superseded: boolean } | null = null;
   /** 今天已经说过「今天说太多啦」（本机日期）。 */
@@ -257,7 +257,6 @@ export function activate(
   // 水平突变的下滑由头（docs/adaptive-level.md §6.1）：这一局什么时候开的、开局说没说「好久没下了」；这一阵连着下了几盘（隔不到 10 分钟算连着，几种棋一起算）
   S.gameStart = 0;
   S.openedAway = null;
-  /** 复盘里还在等的那一句（换了一步、问了新的，没出字的撤掉）。 */
   /** 这一局记不记进对局记录（换一手接着下的不记）。 */
   const recording = () => !S.replaying && !S.live?.branch && !S.xqLive?.branch && !S.goLive?.branch;
   /** 开一局的对局记录；重建封着的那一局时接着原来那一份。 */
@@ -561,9 +560,9 @@ export function activate(
     // 开局的官话：小窗先写它，三个点跳着，她的话接在后面
     const lead = extra.lead ? { lead: extra.lead } : {};
     post({ type: "her", id, kind: req.kind, thinking: true, turn, ...lead });
-    // 先撤掉还没说完的旧的那句（同时只留最新的一句；主线那边旧的在排、在生成都会停，不冒气泡）
+    // 先撤掉旧的那句（同时只留最新的一句；主线那边旧的在排、在生成、还排在桌面上的都不冒气泡）
     if (paced) dropTalk(holder);
-    // 再问一句：还没回完的上一问停掉（同时只等最新的一问）
+    // 再问一句：上一问停掉（没回完的停生成，回完了的停语音；同时只留最新的一问）
     if (extra.question && asking) {
       asking.superseded = true;
       asking.cancel();
@@ -580,8 +579,7 @@ export function activate(
     if (ask) asking = ask;
     void h.done.then(
       (r) => {
-        finishTalk(holder, mark);
-        if (ask && asking === ask) asking = null;
+        finishTalk(mark);
         if (r.status === "fallback" && r.reason === "rate" && extra.question) {
           post({ type: "slow", id, text: extra.question.text, line: pickLine("ask-slow", {}, rng)?.say ?? "慢一点" });
           return;
@@ -677,7 +675,7 @@ export function activate(
       S.live.goods++;
       if (guide) S.live.guideFacts.ownGood = true;
     }
-    // 前一句还没说完：speak 里按 talk-pace 定（新的顶掉旧的；要紧的不让不要紧的顶掉）
+    // 前一句还在：speak 里按 talk-pace 定（新的顶掉旧的；要紧的不让不要紧的顶掉）
     const { event, style: how } = momentText(m, view, ply);
     const turn = ply.turn;
     const moments = S.live.moments;
@@ -1158,7 +1156,7 @@ export function activate(
         const help = v.mode === "guide" && m.by === "you" ? (m.help ?? []) : [];
         v.help = [...(v.help ?? []).slice(0, v.moves.length - 1), help];
         if (recording()) records.addMove({ cell: m.cell, by: m.by, score: null, diff: null, ...(help.length ? { help } : {}) });
-        // 她的一句还没说完、说的那一手已经过去了：撤掉（src/talk-pace.ts）
+        // 她的一句说的那一手已经过去了：撤掉（src/talk-pace.ts）
         if (m.by === "you") noteYourMove(S.live, now());
         dropStale(S.live, v.moves.length);
         pushContext();

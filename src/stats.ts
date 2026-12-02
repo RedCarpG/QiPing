@@ -218,7 +218,9 @@ export function endKind(end: GameEnd): string {
     if (end.result === "draw") return "draw";
     if (end.resigned) return "resign";
     if (end.herResigned) return "go-her-resign";
-    return end.result === "her" ? "go-she-won" : "go-you-won";
+    if (end.result === "her") return "go-she-won";
+    // 赢了全力以赴的她：有专门那一池（不当翻盘说，翻盘要她真的占过上风）
+    return end.level === "hard" && end.mode === "play" ? "go-you-won-hard" : "go-you-won";
   }
   if (end.result === "draw") return "draw";
   if (end.result === "her") return end.resigned ? "resign" : "she-won";

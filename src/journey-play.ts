@@ -206,9 +206,11 @@ export function createJourneyHost(o: JourneyDeps) {
             windowOnly: true,
             state: runFacts(e.run),
             event: `主人用了「复盘券」，请她讲刚过的那一关（${levelText(e.run, lb.node)}，${lb.result === "win" ? "过了" : "没过"}，主人下了 ${lb.moves} 手）。`,
-            style: "两三句，说这一关哪一手是转折、下回怎么走。",
+            // 只留着最后的棋盘、没有着法：算不出转折点，不让她点名哪一手
+            style: "一两句。只就过没过、用了几手、带的卡说说；手上没有这一关的着法，不点名哪一手、不教怎么走。",
             filler: false,
-            maxChars: 100,
+            maxChars: 60,
+            fallback: { kind: "journey-review", values: { how: lb.result === "win" ? "过了" : "没过", moves: lb.moves } },
           });
           break;
         }

@@ -7,6 +7,7 @@ import { BLACK as XQ_BLACK, CANNON, KNIGHT, PAWN, Position, ROOK, BISHOP, ADVISO
 import { bookMoves, inX1Book, openingName } from "../web/xiangqi-book.js";
 import { goPoint } from "../web/mimic.js";
 import type { BoardGame, OpeningEntry } from "./bond.js";
+import { extra } from "./style-parts.js";
 
 /** 同一路下了这么多次（还没有名字）她就起一个。 */
 export const NAME_AFTER = 3;
@@ -224,8 +225,10 @@ export function templateName(o: Opening, taken: string[]): string {
 }
 
 /** 模型起名时 style 多的一句（ending）。 */
-export const NAME_STYLE =
-  "这局开局主人已经下过好几次了：顺口给这路开局起个 2–6 个汉字的名字，用「」括起来说（比如「……这路我叫它「右下小飞」」），名字要像棋的说法，别用不雅的字；";
+export const NAME_STYLE = extra(
+  "name",
+  "这局开局主人已经下过好几次了：顺口给这路开局起个 2–6 个汉字的名字，用「」括起来说（比如「……这路我叫它「右下小飞」」），名字要像棋的说法，别用不雅的字；",
+);
 
 // ── 记在 bond.json 里的那几路 ─────────────────────────────
 

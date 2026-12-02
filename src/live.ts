@@ -35,7 +35,7 @@ export interface Live {
   intercepts: number;
   /** 指导：被拦下以后收回、改下的那一手没问题的次数；照提示挡掉了她的必胜；没用帮助下出了好棋（§3.9）。 */
   guideFacts: GuideFacts;
-  /** 还没说完的那一句（src/talk-pace.ts：新的顶掉、过时撤掉）。 */
+  /** 最新的那一句，可能还没冒出来（src/talk-pace.ts：新的顶掉、过时撤掉）。 */
   pending: TalkMark | null;
   /** 你最近几手的时间（判下得快，src/talk-pace.ts）。 */
   yours?: number[];

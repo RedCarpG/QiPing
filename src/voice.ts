@@ -5,6 +5,9 @@
 import type { PluginTalkRequest } from "cirra-plugins-kit/api";
 import { toneOf } from "./aftermath.js";
 import { tierLine } from "./lines.js";
+import { LONG } from "./style-parts.js";
+
+export { EXTRA, LONG, extra } from "./style-parts.js";
 
 /** 开局、关键时刻的字数上限（原来都是 60：模型常常说满两句）。 */
 export const VOICE_CHARS = { opening: 28, moment: 32 } as const;
@@ -17,9 +20,13 @@ export const PLAY_STYLE = "对弈里只说一句短反应（好棋、失误、�
 /** 对弈里关键时刻、终局那句的字数上限（指点局照 VOICE_CHARS、各处原来的数）。 */
 export const PLAY_CHARS = { moment: 24, ending: 40 } as const;
 
-/** 对弈（mode 是 play 的那一盘）里的关键时刻、终局：前面加 PLAY_STYLE，字数压到 PLAY_CHARS。别的（你问的、复盘、开局）原样。 */
+// 附加的事（src/style-parts.ts 的 extra）一次只带一件：定品 > 赌注 > 起名 > 关键一手；定品、赌注、起名和带 LONG 的算要说长些的
+const isLong = (style: string | undefined) => !!style && (style.includes(LONG) || /\uE000[012]/.test(style));
+
+/** 对弈（mode 是 play 的那一盘）里的关键时刻、终局：前面加 PLAY_STYLE，字数压到 PLAY_CHARS。别的（你问的、复盘、开局）、要说长些的（LONG、定品、赌注、起名）原样。 */
 export function playTalk<T extends Omit<PluginTalkRequest, "onText">>(req: T): T {
   if (req.kind !== "moment" && req.kind !== "ending") return req;
+  if (isLong(req.style)) return req;
   const cap = PLAY_CHARS[req.kind];
   return { ...req, style: PLAY_STYLE + (req.style ?? ""), maxChars: Math.min(req.maxChars ?? cap, cap) };
 }
@@ -42,17 +49,64 @@ export function voiceStyle(kind: PluginTalkRequest["kind"], stage: number, room 
   return core;
 }
 
+/** 一条一条的（到「。」「；」为止）；「别…」「不要…」这类算禁忌。 */
+const clauses = (s: string) => s.match(/[^。；]+[。；]?/g) ?? [];
+/** 禁忌：「别…」「不要…」起头的一条；情境那段里夹在逗号后面的也算（「引就照原句，别念诗人」）。附加的事里只认起头的（整件丢掉时不留半件）。 */
+const TABOO = /^(别|不要|不许|不报|不提|不说|不念|也别)/;
+const TABOO_IN = /(^|[，、：])(别|不要|不许|不报|不提|不说|不念|也别)/;
+
 /**
- * 给一句 talk 加上口气：style（情境那段）后面接口气，合起来不超过接口的 200 字——先缩口气，还放不下才截情境那段；
- * 开局、关键时刻把「一两句」收成「一句」、字数压到 VOICE_CHARS；退回的台词按棋缘换档（tierLine）。
+ * 情境那段放进 room 个字：整条拼，不从中间切。禁忌一直在；附加的事只留排在最前的那一件（EXTRA），
+ * 放不下先丢它，再从后往前丢别的；记号去掉。先后照原来的顺序。
+ */
+export function fitStyle(style: string, room: number): string {
+  type Part = { text: string; taboo: boolean; extra: boolean };
+  const parts: Part[] = [];
+  let best = Infinity;
+  const re = /\uE000(\d)([^\uE001]*)\uE001/g;
+  for (const m of style.matchAll(re)) best = Math.min(best, Number(m[1]));
+  let last = 0;
+  const plain = (t: string) => {
+    for (const c of clauses(t.replaceAll(LONG, ""))) parts.push({ text: c, taboo: TABOO_IN.test(c.trim()), extra: false });
+  };
+  for (const m of style.matchAll(re)) {
+    plain(style.slice(last, m.index));
+    last = m.index! + m[0].length;
+    const keep = Number(m[1]) === best && !parts.some((p) => p.extra);
+    for (const c of clauses(m[2].replaceAll(LONG, ""))) {
+      const taboo = TABOO.test(c.trim());
+      if (keep || taboo) parts.push({ text: c, taboo, extra: keep && !taboo });
+    }
+  }
+  plain(style.slice(last));
+  // 一样的禁忌只留一条
+  const seen = new Set<string>();
+  const list = parts.filter((p) => !p.taboo || (seen.has(p.text) ? false : (seen.add(p.text), true)));
+  const on = list.map(() => true);
+  const total = () => list.reduce((n, p, i) => n + (on[i] ? len(p.text) : 0), 0);
+  const drop = (pick: (p: Part) => boolean) => {
+    for (let i = list.length - 1; i >= 0 && total() > room; i--) if (on[i] && pick(list[i])) on[i] = false;
+  };
+  drop((p) => p.extra);
+  drop((p) => !p.taboo);
+  drop(() => true);
+  return list.filter((_, i) => on[i]).map((p) => p.text).join("");
+}
+
+/**
+ * 给一句 talk 加上口气：style（情境那段）后面接口气，合起来不超过接口的 200 字——核心口气一直在，
+ * 情境那段整条拼（fitStyle），剩下的地方再放棋缘那档、语气词；
+ * 开局、关键时刻把「一两句」收成「一句」、字数压到 VOICE_CHARS（要说长些的不压）；退回的台词按棋缘换档（tierLine）。
  */
 export function withVoice<T extends Omit<PluginTalkRequest, "onText">>(req: T, stage: number): T & { style: string; maxChars?: number } {
-  const short = req.kind === "opening" || req.kind === "moment";
+  const long = isLong(req.style);
+  const short = !long && (req.kind === "opening" || req.kind === "moment");
   let style = req.style ?? "";
   if (short) style = style.replace(/一两句/g, "一句");
-  const voice = voiceStyle(req.kind, stage, LIMIT - len(style));
-  style = [...style].slice(0, LIMIT - len(voice)).join("") + voice;
-  const cap = req.kind === "opening" ? VOICE_CHARS.opening : req.kind === "moment" ? VOICE_CHARS.moment : null;
+  const core = voiceStyle(req.kind, stage, 0);
+  style = fitStyle(style, LIMIT - len(core));
+  style += voiceStyle(req.kind, stage, LIMIT - len(style));
+  const cap = !short ? null : req.kind === "opening" ? VOICE_CHARS.opening : VOICE_CHARS.moment;
   const maxChars = cap ? Math.min(req.maxChars ?? 60, cap) : req.maxChars;
   const fb = req.fallback;
   const fallback = fb && "kind" in fb ? { ...fb, kind: tierLine(fb.kind, toneOf(stage)) } : fb;

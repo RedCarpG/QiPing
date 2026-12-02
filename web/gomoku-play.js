@@ -242,7 +242,7 @@ export function createGomoku(ctx) {
       if (b.plies[k]) plies[k] = b.plies[k];
     }
     herNotes = b.notes.slice(0, from + 1);
-    ctx.feedStart(hand ? `亲手下 · 从第 ${from + 1} 手接着下，最多 ${hand.total} 手` : `换一手 · 从第 ${from + 1} 手接着下`, from);
+    ctx.feedStart(hand ? `亲手下 · 从第 ${from + 1} 手接着下，最多 ${hand.total} 手` : `从第 ${from + 1} 手接着下`, from);
     send({ type: "game-start", game: "gomoku", level: gameLevel, mode: "guide", herColor: herColor === BLACK ? "black" : "white", by: "page", from: b.moves.slice(0, from), ...(hand ? { hand: true } : {}) });
     scheduleAnalysis();
     if (game.turn === herColor) herMove();

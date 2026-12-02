@@ -289,7 +289,7 @@ export function createXiangqi(ctx) {
       }
       const n = game.moves.length;
       an.carry(opts.branch.raws, n);
-      ctx.feedStart(hand ? `亲手下 · 从第 ${n + 1} 步接着走，最多 ${hand.total} 步` : `换一手 · 从第 ${n + 1} 步接着下`);
+      ctx.feedStart(hand ? `亲手下 · 从第 ${n + 1} 步接着走，最多 ${hand.total} 步` : `从第 ${n + 1} 步接着走`);
       send({ type: "game-start", game: "xiangqi", level, mode, herColor: side(herColor), by, handicap, giver, from: game.moves.slice(), ...(game.startFen !== START_FEN ? { fen: game.startFen } : {}), ...(hand ? { hand: true } : {}) });
     } else {
       ctx.feedStart(`开局 · ${jq ? "揭棋" : "象棋"} · ${primer ? "启蒙第十课 · " : ""}${primer ? "指点" : strong ? "最强（Pikafish）" : `${LEVEL_NAME[level]}${mode === "guide" ? " · 指点" : ""}`}${hc} · 你执${youColor() === RED ? "红" : "黑"}`);
@@ -828,7 +828,7 @@ export function createXiangqi(ctx) {
   function modeLine() {
     const p = ctx.prefs();
     if (primer) return `启蒙第十课 · 指点 · 她让双马${started && !over && showThreats ? " · 威胁开着" : ""}`;
-    if (branch) return `换一手 · 指点（不算成绩）${started && !over && showThreats ? " · 威胁开着" : ""}`;
+    if (branch) return `接着走 · 指点（不算成绩）${started && !over && showThreats ? " · 威胁开着" : ""}`;
     const s = started ? { kind: handicap, who: giver, her: herColor } : settings();
     const lv = started ? level : p.level;
     const md = started ? mode : p.mode === "guide" ? "guide" : p.mode === "jieqi" ? "jieqi" : "play";

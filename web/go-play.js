@@ -209,7 +209,7 @@ export function createGo(ctx) {
       for (const c of br.moves) if (!game.play(c)) break;
       const m = game.moves.length;
       an.carry(br.raws, m);
-      ctx.feedStart(`换一手 · 从第 ${m + 1} 手接着下`);
+      ctx.feedStart(`从第 ${m + 1} 手接着下`);
       send({
         type: "game-start",
         game: "go",
@@ -731,7 +731,7 @@ export function createGo(ctx) {
     const md = started ? mode : p.mode === "guide" ? "guide" : "play";
     const lvShown = lv === "adaptive" && n !== 9 ? "normal" : lv;
     // 「棋逢对手」照五子棋、象棋写「对弈 · 棋逢对手」（wording.md）；不写这盘是哪一级
-    if (started && branch) return `换一手 · 指点（不算成绩） · ${game.size} 路`;
+    if (started && branch) return `接着下 · 指点（不算成绩） · ${game.size} 路`;
     // 一律「玩法 · 难度」打头（以前手动档只写「认真 · 9 路」）
     // 指点（是对弈里的开关）：「对弈 · 认真 · 指点」
     const lvGuide = started ? (shownLevel ?? lvShown) : lvShown;

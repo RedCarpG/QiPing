@@ -47,11 +47,16 @@ export type ReviewTalk = ReturnType<typeof createReviewHost>["reviewTalk"];
 
 export function createReviewHost(d: ReviewDeps) {
   const { post, talk, access, rng, nextSeq, sendLeft, tired, notes } = d;
-  let reviewPending: { cancel(): void; started: boolean } | null = null;
+  /** 复盘里最近叫的那一句；说完了也留着（语音可能还在念）。 */
+  let reviewPending: { cancel(): void; started: boolean; done: boolean; superseded: boolean } | null = null;
 
+  /** 不要上一句了：没出字的撤掉；说完了的停语音；出了字还没说完的让它写完（要存下来），写完再停语音。 */
   function stopReview() {
-    if (reviewPending && !reviewPending.started) reviewPending.cancel();
+    const m = reviewPending;
     reviewPending = null;
+    if (!m) return;
+    if (m.done || !m.started) m.cancel();
+    else m.superseded = true;
   }
 
   /** 复盘那一局的样子：走子照记录（不照页面的），分析是页面算好、这里查过的那几手。 */
@@ -78,7 +83,7 @@ export function createReviewHost(d: ReviewDeps) {
     const sid = `r${nextSeq()}`;
     const out = (o: Record<string, unknown>) =>
       post({ type: "review-her", sid, id: at.id, turn: at.turn, ...(at.ask ? { ask: at.ask } : {}), ...(at.contest ? { contest: true } : {}), ...(at.hand ? { hand: true } : {}), ...o });
-    const mark = { cancel: () => h.cancel(), started: false };
+    const mark = { cancel: () => h.cancel(), started: false, done: false, superseded: false };
     out({ thinking: true });
     const h = talk.talk({
       ...withVoice(req, access().stage),
@@ -91,7 +96,8 @@ export function createReviewHost(d: ReviewDeps) {
     reviewPending = mark;
     void h.done.then(
       (r) => {
-        if (reviewPending === mark) reviewPending = null;
+        mark.done = true;
+        if (mark.superseded) h.cancel();
         if (r.status === "said") {
           save?.(r.text);
           out({ done: true, text: r.text, via: "model" });

@@ -83,7 +83,7 @@ export interface XqLive {
   hintMate: boolean;
   ownGood: boolean;
   /** 还没出字的那一句（你又走了一步就撤掉）。 */
-  /** 还没说完的那一句（src/talk-pace.ts）。 */
+  /** 最新的那一句，可能还没冒出来（src/talk-pace.ts）。 */
   pending: TalkMark | null;
   /** 你最近几步的时间（判下得快）。 */
   yours?: number[];

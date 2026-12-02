@@ -33,6 +33,7 @@ import type { FromPage } from "./protocol.js";
 import type { GameRecord } from "./records.js";
 import type { PrimerStore } from "./primer.js";
 import type { ReviewTalk } from "./review-host.js";
+import { extra } from "./style-parts.js";
 
 /** 三种棋下着时后台记的那一局（Live、GoLive、XqLive）终局要用的公共部分。 */
 export interface EndLive extends TalkPace {
@@ -197,7 +198,7 @@ function keyEndingOf(key: after.KeyMove | null, words: after.KeyWords, recordId:
   return {
     event: after.keyFacts(key, words),
     // 对弈里只点出是第几手，不讲为什么
-    style: mode === "play" ? after.KEY_STYLE_PLAY : after.KEY_STYLE,
+    style: extra("key", mode === "play" ? after.KEY_STYLE_PLAY : after.KEY_STYLE),
     fallback: after.keyLine(key, words.unit) as PluginReactionLine,
     ...(recordId ? { see: { recordId, turn: key.turn } } : {}),
   };

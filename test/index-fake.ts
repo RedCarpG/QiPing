@@ -21,6 +21,10 @@ export interface Call {
   cancelled: boolean;
   /** done 回了（说完、退回台词）。 */
   settled?: boolean;
+  /** 桌面上冒出来了（小窗里的那句：念完了）。测试自己置。 */
+  shown?: boolean;
+  /** 说完以后、冒出来之前被 cancel：主线撤回（event-drop / 停语音）。 */
+  retracted?: boolean;
   resolve(r: PluginTalkResult): void;
 }
 
@@ -95,7 +99,9 @@ export function fake({ talk = true, files = {}, now, api = "1.32", deeds: withDe
           cancel() {
             trace.push(`cancel:${req.kind}`);
             call.cancelled = true;
-            resolve({ status: "cancelled" });
+            // 照主线：说完了的，还没冒出来才撤得回来；没说完的停生成
+            if (call.settled) call.retracted = !call.shown;
+            else resolve({ status: "cancelled" });
           },
         };
       },

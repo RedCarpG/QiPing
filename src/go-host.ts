@@ -36,7 +36,7 @@ import { BLACK as GO_BLACK, Game as GoGame, WHITE as GO_WHITE, coordName } from 
 import { goHcOfferOf, goHcRunNext } from "./go-handicap.js";
 
 
-import { LEVEL_NAME, ADAPT_STYLE, HANDICAP_STYLE, LETTING, adaptLine } from "./talk-text.js";
+import { LEVEL_NAME, HANDICAP_STYLE, LETTING, adaptLine, lettingTalk } from "./talk-text.js";
 
 import type { AdaptGame } from "./consts.js";
 import type { FromPage } from "./protocol.js";
@@ -179,7 +179,11 @@ export function createGoHost(d: GoDeps) {
       const lineId = m.primer
         ? "primer-game-go"
         : mode === "guide"
-          ? "go-guide-open"
+          ? handicap
+            ? giver === "her"
+              ? "go-guide-open-give"
+              : "go-guide-open-take"
+            : "go-guide-open"
           : afterPrimer
             ? "primer-probe"
             : first
@@ -236,7 +240,7 @@ export function createGoHost(d: GoDeps) {
     else v.caps[1] += m.captured;
     const used = g.help[m.turn - 1];
     if (recording()) records.addMove({ cell: m.cell, by: m.by, score: null, diff: null, ...(used.length ? { help: [...used] } : {}) });
-    // 她的一句还没说完、说的那一手已经过去了：撤掉（src/talk-pace.ts）
+    // 她的一句说的那一手已经过去了：撤掉（src/talk-pace.ts）
     if (m.by === "you") noteYourMove(g, now());
     dropStale(g, v.moves.length);
     pushContext();
@@ -476,21 +480,13 @@ export function createGoHost(d: GoDeps) {
       style = "一两句，像师姐讲：这手哪里不对（照事实说），该下哪；别说目数。";
       plain = errs ? errs.split("（")[0] : "这手有点问题";
     } else if (!m.preset && g.mode === "play" && LETTING.test(question)) {
-      // 「你是不是让我了」：照实答（§4.4，和五子棋、象棋一样）
-      const fact =
-        v.level === "adaptive"
-          ? (adaptLine({ mode: "play", level: "adaptive", adapt: v.adapt }) ?? "")
-          : v.level === "easy"
-            ? "这盘是主人选的「手下留情」：她确实让着主人下。"
-            : `这盘是主人选的「${LEVEL_NAME[v.level]}」：她没有让。`;
-      event = `主人问她是不是让着他。照实说：${fact}`;
-      style = `一两句，照实说，口气是你自己的（比如「……我要是让你，你看得出来。」）。${v.level === "adaptive" ? ADAPT_STYLE : "别报数。"}`;
-      plain = "没让";
+      // 「你是不是让我了」：照实答（§4.4），按难度分三种（和五子棋、象棋一样）
+      ({ event, style, plain } = lettingTalk(v.level, adaptLine({ mode: "play", level: v.level, adapt: v.adapt })));
     } else if (m.preset === "losing" || /输|赢|局势/.test(question)) {
       // 「我是不是要输了」（围棋也有这个快捷问句，和五子棋、象棋一样）：照【游戏给的】形势说
       event = "主人问局势：是不是要输了。";
       style = "一两句，照【游戏给的】形势说谁好、好多少（用话说，别报目数、胜率）；表里没有形势就说还早、自己也在看。";
-      plain = "还早，看不出来";
+      plain = "这会儿我说不准";
     } else if (m.preset === "this-move" && lastYou) {
       event = `主人问自己第 ${lastYou.turn} 手（${coordName(lastYou.cell, v.size)}）怎么样：${plyText(lastYou)}。`;
       style = "一两句，照这一手的档说（大错、亏了、没问题），别说目数。";

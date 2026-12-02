@@ -204,9 +204,14 @@ export function judgeXq(ply: XqPly, plies: (XqPly | undefined)[], facts: XqMoveF
     if (last && (!last.done || k - last.turn < t.mustGap)) weight = "normal";
     else state.lastMust = { turn: k, done: false };
   }
-  // 你叫的杀：她那句退路台词换成被逼着应的（「小心」是对你说的，只在她叫杀时用）
-  const line = id === "threat" && ply.by === "you" ? "xq-threat-you" : LINE[id];
+  const line = momentLine(id, ply.by);
   return { id, weight, ...(line ? { line } : {}), ...(values ? { values } : {}) };
+}
+
+/** 叫杀、抽将、弃子两边都会有：退路台词按这一步是谁走的分开（「小心」是对你说的，只在她叫杀时用）。 */
+export function momentLine(id: XqMomentId, by: "you" | "her"): string | undefined {
+  if (by === "you") return id === "threat" ? "xq-threat-you" : id === "discover" ? "xq-discover-you" : LINE[id];
+  return id === "sacrifice" ? "xq-sacrifice-her" : LINE[id];
 }
 
 /** 两步以前（同一方上一步）的分析。 */

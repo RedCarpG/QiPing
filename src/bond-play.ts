@@ -11,6 +11,7 @@ import { dayOf } from "./json-file.js";
 import { record as recordMemory, type LedgerStore } from "./ledger.js";
 import { NAME_STYLE, countOpening, giveName, namedOf, openingOf, openingsView, removeOpening, renameOpening, takenNames, validName, type Opening, type PastGameLite } from "./openings-name.js";
 import type { Records } from "./records.js";
+import { extra } from "./style-parts.js";
 import {
   INK_MAX,
   REFUSE_TEXT,
@@ -42,9 +43,9 @@ export function oweText(o: Pick<WagerOwe, "stake" | "loser" | "line">): string {
   return STAKE_TEXT[o.stake][o.loser];
 }
 /** 她赌赢了「起外号」：ending 多的一句。 */
-export const NICK_STYLE = "她赌赢了「起外号」：给主人这盘那一路开局起个损他一点的外号，2–6 个汉字，用「」括起来说，别用不雅的字；";
+export const NICK_STYLE = extra("wager", "她赌赢了「起外号」：给主人这盘那一路开局起个损他一点的外号，2–6 个汉字，用「」括起来说，别用不雅的字；");
 /** 她赌赢了「题字」：ending 多的一句。 */
-export const INK_STYLE = `她赌赢了「题字」：最后单独给这盘题一行字，用『』括起来，不超过 ${INK_MAX} 个字，可以损他一句；`;
+export const INK_STYLE = extra("wager", `她赌赢了「题字」：最后单独给这盘题一行字，用『』括起来，不超过 ${INK_MAX} 个字，可以损他一句；`);
 /** 叫不了模型时她题的字。 */
 export const INK_TPL = ["此局赢得不费力。", "落子太急，下回慢些。", "赌输了，认吧。", "这一盘，记你一笔。"];
 /** 从她的话里取题字（『』括着的，最多 INK_MAX 个字）。 */
@@ -398,7 +399,7 @@ export function bondPlay(d: Q2Deps) {
         return {
           state: `可以挑一句主人${GAME_NAME[game]}棋风的毛病（她看出来的：主人${desc.join("；")}）`,
           style: "一句评语，像熟人直说，可以挑毛病，别刻薄、别报数；",
-          fallback: { kind: "bond-critique", values: { what: desc[0] } },
+          fallback: { kind: "bond-critique", values: { what: desc[0].replace(/她/g, "我") } },
           onEnd: (text) => {
             if (!text || a.debug) return;
             data.topics.critiqueAt = d.now();
@@ -459,15 +460,15 @@ export function bondPlay(d: Q2Deps) {
       if (r.kind === "void") events.push(x.result === "draw" ? "这盘赌了，可是和了，这一注作废。" : "这盘赌的是「起外号」，可这盘的开局太常见、认不出是哪一路，这一注作废。");
       else if (r.kind === "owe") {
         events.push(`这盘赌的是「${nm}」：${r.owe.loser === "you" ? "主人输了，下一盘" : "她输了，下一盘"}${oweText(r.owe).replace(/^这盘/, "")}。`);
-        style += "顺带提一句赌注的结果（谁欠谁），一句；";
+        style += extra("wager", "顺带提一句赌注的结果（谁欠谁），一句；");
       } else if (r.kind === "claim") {
         const what = { say: "她欠主人一句，主人在侧边栏挑她下一盘开局说哪句", nick: `这盘那一路开局（${r.claim.desc ?? ""}）的外号由主人起`, ink: "这盘的题字由主人写" }[r.claim.stake];
         events.push(`这盘赌的是「${nm}」：她输了，${what}。`);
-        style += "认一句这注输了，嘴硬一点也行，一句；";
+        style += extra("wager", "认一句这注输了，嘴硬一点也行，一句；");
       } else if (r.stake === "grip") {
         const you = r.winner === "you";
         events.push(you ? "这盘赌的是「把柄」：她输了，主人攥着她一个把柄，以后能翻一次旧账。" : "这盘赌的是「把柄」：主人输了，她攥着主人一个把柄，以后能翻一次旧账。");
-        style += "顺带提一句把柄归谁了，一句；";
+        style += extra("wager", "顺带提一句把柄归谁了，一句；");
         recordMemory(d.ledger.data, [you ? { kind: "chou", key: "wager-grip", text: "她赌输了，你攥着她一个把柄" } : { kind: "qu", key: "wager-grip", text: "你赌输了，她攥着你一个把柄" }], { at, game: x.game, ...rec });
         d.ledger.save();
       } else if (r.stake === "nick" && open) {
