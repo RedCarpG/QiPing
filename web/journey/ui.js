@@ -1,3 +1,4 @@
+// @ts-check
 // 游历页面里和棋种无关的那一半（docs/board-games/journey-design.md §4、speech-ui-code.md §6）：棋盘那一块换成的列表——没开、首页、地图、三选一、茶歇、棋摊、没过、完了；
 // 侧边栏「游历」页里的「带着的卡」「刚完的那一趟」；放弃、选格、拿卡、棋摊的交易、列表里的键盘。
 // 五子棋（web/journey-view.js，R2）和象棋（web/xiangqi-journey-view.js，R3）共用；一关里怎么下、棋盘怎么画在各自的文件里。
@@ -276,6 +277,7 @@ export function createJourneyUi(env) {
   // ── 一趟里的选择 ─────────────────────────────
 
   /** 走到一格。这一格有赌注可下（底子）：先问一页（bet 是 true / false 时就是问过了）。 */
+  /** @param {string} id @param {boolean | null} [bet] */
   function chooseNode(id, bet = null) {
     const r = run();
     if (!r || !choices(r).includes(id)) return;
@@ -685,9 +687,10 @@ export function createJourneyUi(env) {
       map.style.height = `${h}px`;
     }
     const lay = layoutSheet(r.map, { w, h, rem, bossName });
+    /** @type {[string, string][]} */
     const walked = [];
     for (let k = 1; k < r.path.length; k++) walked.push([r.path[k - 1], r.path[k]]);
-    const open = r.at ? can.map((id) => [r.at, id]) : [];
+    const open = r.at ? can.map((id) => /** @type {[string, string]} */ ([r.at, id])) : [];
     const svgKey = `${w}|${h}|${rem}|${r.path.join(",")}|${r.at}|${can.join(",")}|${bossName}`;
     if (svgKey !== sheetCache.key) sheetCache = { key: svgKey, svg: sheetSvg(r.map, lay, { rem, walked, open, bossName }) };
     map.innerHTML = sheetCache.svg;
@@ -743,7 +746,7 @@ export function createJourneyUi(env) {
         b.style.left = `${p.x}px`;
         b.style.top = `${p.y}px`;
         // 往上能到哪（以前窄窗口每格下面写一行「↑ 局 / 题」；现在路都画着，读屏照样念）
-        const up = n.next.length && !isBoss ? `，往上到 ${n.next.map((id) => TYPE_NAME[nodeById(r.map, id).type]).join("、")}` : "";
+        const up = n.next.length && !isBoss ? `，往上到 ${n.next.map((id) => TYPE_NAME[/** @type {import("./map.js").MapNode} 连线只连图上有的格 */ (nodeById(r.map, id)).type]).join("、")}` : "";
         b.setAttribute("aria-label", `${l + 1} 层${places[l]?.place ? `「${places[l].place}」` : ""} ${isBoss ? `关主「${bossName}」` : label}${state}，${skyLabel(skies[l])}${up}`);
         b.title = `第 ${l + 1} 层 · ${isBoss ? `关主「${bossName}」` : label} · ${skyLabel(skies[l])}${here ? " · 现在在这" : visited ? " · 走过" : isOpen ? " · 能去（回车定）" : ""}`;
         if (!isOpen) b.setAttribute("role", "img");
@@ -773,7 +776,8 @@ export function createJourneyUi(env) {
    * 路数（新的一趟）：卡面右上一枚路数的印（一个字）；手上已经有这一路的卡是朱底，还没有的是墨框。
    */
   function cardBox(id, o = {}) {
-    const c = cardById(id);
+    // 摆出来的卡都是卡表里有的 id
+    const c = /** @type {import("./cards.js").Card} */ (cardById(id));
     const curse = c.kind === "curse";
     const r0 = run();
     const way = isV2(r0) && c.way ? WAYS[c.way] : null;
@@ -825,7 +829,7 @@ export function createJourneyUi(env) {
     const w = isV2(r) ? wouldMake(r.cards, id) : null;
     if (!w) return null;
     const way = WAYS[w];
-    const p = el("p", "jr-combo", `拿「${cardById(id).name}」：`);
+    const p = el("p", "jr-combo", `拿「${/** @type {import("./cards.js").Card} */ (cardById(id)).name}」：`);
     p.append(el("b", "", `${way.name} ${WAY_NEED - 1} → ${WAY_NEED}，成路「${way.made.name}」`), `——${way.made.text}`);
     return p;
   }

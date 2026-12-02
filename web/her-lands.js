@@ -1,3 +1,4 @@
+// @ts-check
 // 她那一手什么时候落到盘上（对局、游历、残局共用）：等你那颗在效果层上落定再落，两颗不在同一帧一起出现。
 import { feelNow } from "./feel-hand.js";
 import { motion } from "./motion.js";

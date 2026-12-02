@@ -1,3 +1,4 @@
+// @ts-check
 // 小窗里的围棋（docs/go.md，G1）：一局的流程——落子、停一手、悔棋、认输、她下（自带引擎切片跑）、双方停一手以后点目（她先判死子，
 // 你点棋子改，不同意就「接着下」）、一局完了报给插件。main.js 管侧边栏、记录、和插件说话的那一套，下围棋时把棋盘、上沿、
 // 侧边栏「对局」页顶上那一块交给这里（createGo 回的那几个函数）。规则 go-rules.js、引擎 go-engine.js、画法 go-board-view.js。
@@ -31,9 +32,11 @@ const ERROR_TEXT = {
   dragon: "这一大块会死",
 };
 
+/** @typedef {import("./go-analysis.js").GoRaw} GoRaw */
 export const GO_SIZES = [9, 13, 19];
 /** 梯子上「手下留情」那一级（插件还没推来时的保底）。 */
-const EASY_RUNG = GO.find((r) => r.level === "easy").id;
+// 梯子上一定有这一级
+const EASY_RUNG = /** @type {{ id: string }} */ (GO.find((r) => r.level === "easy")).id;
 /** 交叉点间距小于这个就自动换「两步落子」（§4.1）。 */
 const TWO_STEP_PX = 16;
 /** 她认输：9 路认真、全力两档，她这边胜率连续 5 手 < 5%（13、19 路自带引擎估得太粗，不认输）。 */
@@ -50,12 +53,14 @@ export function levelNote(level, size) {
 
 /**
  * @param {{ canvas: HTMLCanvasElement, send(d: unknown): void, render(): void, feedStart(text: string): void,
- *   say(text: string): void, prefs(): Record<string, unknown>, busy(): boolean }} ctx
+ *   say(text: string): void, prefs(): Record<string, any>, busy(): boolean } & Record<string, any>} ctx
+ *   别的（paused、ask、rng、goAdaptPlan、focusSlip、waitSeat、backToReview……）main.js 按需给。
  *   busy：在看以前的局、复盘（这时她不下）。say：棋盘上沿下面那一行临时的提示（「这里没气，不能下」）。
  */
 export function createGo(ctx) {
   const view = createGoBoardView(ctx.canvas);
   let game = new Game({ size: 9 });
+  /** @type {1 | 2} */
   let herColor = WHITE;
   let level = "normal";
   let started = false;
@@ -114,6 +119,7 @@ export function createGo(ctx) {
   let mimicUsed = 0;
   let lockUndo = false;
   // 壳（web/play/）：每个局面的分析（an.raws[k] 是下了 k 手以后的局面，轮到你时算，她在想时不算，不抢她的时间）、快棋的钟
+  /** @type {import("./play/index.js").Play<GoRaw>} */
   const play = createPlay(GO_GAME, ctx, {
     gen: () => gen,
     moves: () => game.moves.length,
@@ -270,6 +276,10 @@ export function createGo(ctx) {
   }
 
   /** 落一手（你的或她的）：报给插件；双方连着停一手就点目。 */
+  /**
+   * @param {number} cell
+   * @param {any} [doubt]
+   */
   function commit(cell, doubt = null) {
     const by = game.turn === youColor() ? "you" : "her";
     lastDrop = { by, doubt: by === "her" ? doubt : null };
@@ -284,7 +294,8 @@ export function createGo(ctx) {
     pending = null;
     slip = null;
     hints = [];
-    const mv = game.moves.at(-1);
+    // 刚下成了，一定有这一手
+    const mv = /** @type {any} */ (game.moves.at(-1));
     fade = mv.captured.length ? { cells: mv.captured, color: 3 - mover } : null;
     send({
       type: "go-move",
@@ -479,12 +490,13 @@ export function createGo(ctx) {
       whenAnalyzed(k, (raw) => {
         if (dead || g !== gen || game.moves.length !== k) return;
         const r = findRung("go", gameRung) ?? rung;
-        const { level: lv, persona } = rungSearch(r);
+        // 梯子的 persona 各棋种自己认（围棋的是 go-engine 的 Persona）
+        const { level: lv, persona } = /** @type {{ level: any, persona: any }} */ (rungSearch(r));
         const safe = raw && !raw.over && toPct(raw.winrate) >= SAFE_PCT ? raw.top.filter((t) => toPct(t.winrate) >= SAFE_PCT).map((t) => t.cell) : undefined;
         cancelSearch = runSliced(new Search(game, { ...searchSpec(lv, persona, game.size), persona, memory: persona ? rungMemory : undefined, safe }), onBest);
       });
     } else if (rung) {
-      const { level: lv, persona } = rungSearch(rung);
+      const { level: lv, persona } = /** @type {{ level: any, persona: any }} */ (rungSearch(rung));
       cancelSearch = runSliced(new Search(game, { ...searchSpec(lv, persona, game.size), persona, memory: persona ? rungMemory : undefined }), onBest);
     } else {
       const spec = LEVELS[level][game.size];
@@ -688,7 +700,7 @@ export function createGo(ctx) {
   }
 
   const canUndo = () =>
-    started && phase === "play" && !game.over && !paused && game.moves.length >= (thinking ? 1 : 2) + (herFirst() ? 1 : 0) && (undosLeft() === null || undosLeft() > 0);
+    started && phase === "play" && !game.over && !paused && game.moves.length >= (thinking ? 1 : 2) + (herFirst() ? 1 : 0) && (undosLeft() === null || /** @type {number} */ (undosLeft()) > 0);
 
   // ── 画 ─────────────────────────────
 
@@ -738,7 +750,7 @@ export function createGo(ctx) {
     const what = started && primer ? "启蒙第八课 · 指点" : play.levelLine({ guide: md === "guide", level: lvShown, guideLevel: lvGuide });
     // 「棋逢对手」只有 9 路，不用再写路数（窄窗口里上沿放不下）
     const v = started ? vars : variantsFor("go", p, { mode: md, handicap: hc >= 2 });
-    const extra = phase === "over" ? "" : variantLine("go", v, { left: clock.left, mode: md, handicap: hc >= 2 });
+    const extra = phase === "over" ? "" : variantLine("go", v, { left: /** @type {any} */ (clock.left), mode: md, handicap: hc >= 2 });
     if (lvShown === "adaptive" && md !== "guide" && !(started && primer) && hc < 2) return what + extra;
     return `${what} · ${n} 路${hc >= 2 ? ` · ${giver === "you" ? "你让她" : "她让你"} ${hc} 子` : ""}${extra}`;
   }
@@ -1061,6 +1073,9 @@ export function createGo(ctx) {
    * 复盘时画棋盘（G4）：从开局摆到第 at 手；line（pv）：从这个局面接着摆出来（半透明的子、石青虚线圈、右上角小号）；
    * own：形势图（每点归属，黑为正；那个局面的分析算完了才有）；numbers：子上标手数（9、13 路）。
    */
+  /**
+   * @param {{ size: number, handicap?: number, komi?: number, moves: number[], at: number, line?: number[] | null, own?: any, numbers?: boolean, good?: boolean }} o
+   */
   function drawReview({ size, handicap = 0, komi, moves, at, line = null, own = null, numbers = false, good = false }) {
     const g = new Game({ size, handicap, ...(typeof komi === "number" ? { komi } : {}) });
     const nums = numbers ? new Array(size * size).fill(0) : null;
@@ -1167,7 +1182,8 @@ export function createGo(ctx) {
     gen++;
     for (const c of moves) {
       game.play(c);
-      send({ type: "go-move", turn: game.moves.length, cell: c, by: game.moves.at(-1).color === youColor() ? "you" : "her", captured: game.moves.at(-1).captured.length, ko: false });
+      const mv = /** @type {any} */ (game.moves.at(-1));
+      send({ type: "go-move", turn: game.moves.length, cell: c, by: mv.color === youColor() ? "you" : "her", captured: mv.captured.length, ko: false });
     }
     if (opts.score) {
       game.over = true;
@@ -1218,7 +1234,6 @@ export function createGo(ctx) {
     move,
     leave,
     key,
-    pass,
     takeBack,
     hint,
     /** 新局那张小笺：正下着要先了结——认输、求和。 */
@@ -1235,7 +1250,7 @@ export function createGo(ctx) {
     endForTest: (o) => (started && phase === "play" && !game.over ? finish(o) : undefined),
     her: (m, doubt = null) => {
       stopThinking();
-      if (game.turn === herColor) commit(m, ...(false ? [undefined, !!doubt] : [doubt]));
+      if (game.turn === herColor) commit(m, doubt);
     },
     step: () => view.step(),
     /** 效果层正拿在手上画的格子（页面测试看）。 */

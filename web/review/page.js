@@ -1,3 +1,4 @@
+// @ts-check
 // 复盘页：五子棋、象棋、围棋的复盘卡（#rv-card）和棋录怎么画。从 main.js 拆出来的（S、H 见 web/page-state.js）。
 
 import { H, S } from "../page-state.js";
@@ -13,7 +14,8 @@ import { dotClass, lineText, positionAt as xqPos, shapeName, xqPlyLine, xqPointL
 import { goDotClass, goPlyLine, goPointLabel } from "../go-review.js";
 import { coordName as goCoord } from "../go-rules.js";
 
-const $ = (id) => document.getElementById(id);
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 // ── 复盘页：五子棋、象棋、围棋的复盘和棋录 ──────────────
 
@@ -183,7 +185,7 @@ function renderReviewBody() {
     else if (q.plain) entries.push({ kind: "note", text: q.plain });
   }
   renderFeed($("rv-talk"), entries);
-  $("rv-try").disabled = tryFrom(rv) === null;
+  /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   const done = rv.an.filter(Boolean).length;
   // 复盘里补算用的是哪个引擎（Rapfi，docs/board-games/rapfi.md）：装了 Rapfi 写一句，和象棋那一句一样
   const by = rv.by === "rapfi" ? "复盘用的分析：Rapfi。" : rv.by === "builtin" && (H.rapfi.installed() || H.rapfi.state.kind === "error") ? "复盘用的分析：自带引擎。" : "";
@@ -287,7 +289,7 @@ export function renderXqReview(rv) {
     else if (q.plain) entries.push({ kind: "note", text: q.plain });
   }
   renderFeed($("rv-talk"), entries);
-  $("rv-try").disabled = tryFrom(rv) === null;
+  /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   $("rv-try").title = S.kind !== rv.game ? `要接着${rv.game === "xiangqi" ? "走" : "下"}，先点上沿的「${GAME[rv.game].char}」` : "";
   // 摆出该走的 · 摆一遍杀法
   const lineBtn = $("rv-line");
@@ -302,7 +304,7 @@ export function renderXqReview(rv) {
   lineBtn.textContent = retryLive(rv) ? "看该走的" : rv.show === "line" ? "收起该走的" : "摆出该走的";
   mateBtn.textContent = rv.show === "mate" ? "收起杀法" : "摆一遍杀法";
   // 揭棋：「全部翻开」（扣着的子写真身份，外圈虚线）
-  const revealBtn = $("rv-reveal");
+  const revealBtn = /** @type {HTMLButtonElement} */ ($("rv-reveal"));
   revealBtn.hidden = !rv.jieqi;
   revealBtn.setAttribute("aria-pressed", String(!!rv.reveal));
   revealBtn.classList.toggle("on", !!rv.reveal);
@@ -415,7 +417,7 @@ export function renderGoReview(rv) {
     else if (q.plain) entries.push({ kind: "note", text: q.plain });
   }
   renderFeed($("rv-talk"), entries);
-  $("rv-try").disabled = tryFrom(rv) === null;
+  /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   $("rv-try").title = S.kind !== rv.game ? `要接着${rv.game === "xiangqi" ? "走" : "下"}，先点上沿的「${GAME[rv.game].char}」` : "";
   // 摆出该下的 · 形势图
   const lineBtn = $("rv-line");

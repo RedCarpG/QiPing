@@ -1,3 +1,4 @@
+// @ts-check
 // 菜单（Esc 出来的那一列，#menu）：开、收、点进去哪一页、退一层、render() 里画蒙层和勾、窄了缩字、能滚的那头渐隐。
 // 点进去的页怎么画在 pages.js，新局笺在 sheet.js。从 main.js 拆出来的（S、H 见 web/page-state.js）。
 
@@ -10,7 +11,8 @@ import { GAME } from "../games/index.js";
 import { Q2, canUse } from "../variants.js";
 import { bondHidden } from "./pages.js";
 
-const $ = (id) => document.getElementById(id);
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 /**
  * Esc 菜单：整窗一层蒙层，左边一列；点进去的页是侧边栏原来那几页（#side 挪到蒙层右边）。
@@ -160,7 +162,7 @@ export function renderMenu() {
     b.setAttribute("aria-pressed", String(on));
   }
   // 玩法：这种棋有的几种（同新局笺）；现在的那个一笔朱墨
-  const box = document.querySelector("#menu .menu-modes");
+  const box = /** @type {HTMLElement} */ (document.querySelector("#menu .menu-modes"));
   const jOpen = !!H.JOURNEY[S.kind].data?.open;
   const modes = sheetModes(S.kind, { journeyOpen: jOpen, jieqi: canUse("jieqi") });
   // 指点是对弈里的开关，指点局亮「对弈」
@@ -210,9 +212,9 @@ let menuFitKey = "";
 function fitMenu() {
   const m = $("menu");
   if (m.hidden || !m.getClientRects().length) return;
-  const list = m.querySelector(".menu-items");
+  const list = /** @type {HTMLElement} */ (m.querySelector(".menu-items"));
   const items = [...m.querySelectorAll("button")].filter((b) => !b.hidden).length;
-  const key = `${innerWidth}x${innerHeight}|${H.card.dataset.layout}|${document.documentElement.dataset.text ?? ""}|${items}|${H.card.dataset.page ?? ""}|${m.querySelector(".menu-modes").dataset.k}`;
+  const key = `${innerWidth}x${innerHeight}|${H.card.dataset.layout}|${document.documentElement.dataset.text ?? ""}|${items}|${H.card.dataset.page ?? ""}|${/** @type {HTMLElement} */ (m.querySelector(".menu-modes")).dataset.k}`;
   if (key !== menuFitKey) {
     menuFitKey = key;
     m.style.left = "";
@@ -228,11 +230,11 @@ function fitMenu() {
 }
 /** 下面那一列滚得动的那一头渐隐（没有滚动条，靠这个看出来还有）。 */
 function markMenuScroll() {
-  const list = $("menu").querySelector(".menu-items");
+  const list = /** @type {HTMLElement} */ ($("menu").querySelector(".menu-items"));
   list.toggleAttribute("data-more-below", list.scrollHeight - list.clientHeight - list.scrollTop > 4);
   list.toggleAttribute("data-more-above", list.scrollTop > 4);
 }
-$("menu").querySelector(".menu-items").addEventListener("scroll", markMenuScroll);
+/** @type {HTMLElement} */ ($("menu").querySelector(".menu-items")).addEventListener("scroll", markMenuScroll);
 // 拖窗口时菜单开着：马上再收一次（不等 layout）
 window.addEventListener("resize", () => fitMenu());
 $("menubtn").addEventListener("click", () => (S.menuOpen || pageNow() ? (pageNow() === "new" && sheetIdle() ? null : closeMenu()) : openMenu()));
@@ -242,7 +244,7 @@ $("veil").addEventListener("click", () => {
   closeMenu();
 });
 $("menu").addEventListener("click", (e) => {
-  const b = e.target.closest("button");
+  const b = /** @type {HTMLElement} */ (e.target).closest("button");
   if (!b) return;
   if (b.dataset.mk) {
     H.pickKind(b.dataset.mk);
@@ -264,7 +266,7 @@ $("menu").addEventListener("click", (e) => {
 // 上下键在菜单里挪（只挪看得见的按钮）
 $("menu").addEventListener("keydown", (e) => {
   // 换棋那三枚（菜单开着时左上的棋签藏起来了，键盘在这里左右换，同左上棋签）
-  const mk = e.target.closest?.("[data-mk]");
+  const mk = /** @type {HTMLElement} */ (e.target).closest?.("[data-mk]");
   if (mk && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
     e.preventDefault();
     const list = [...$("menu").querySelectorAll("[data-mk]")];
@@ -276,7 +278,7 @@ $("menu").addEventListener("keydown", (e) => {
   }
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
   const list = [...$("menu").querySelectorAll("button")].filter((b) => !b.hidden && b.offsetParent);
-  const i = list.indexOf(document.activeElement);
+  const i = list.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
   const j = (i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;
   list[j]?.focus();
   e.preventDefault();

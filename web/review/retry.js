@@ -1,3 +1,4 @@
+// @ts-check
 // 复盘里「再想一手」（docs/board-games/gufeng-refs.md §9.1 第一步）：大错那一手你再下一次，对没对、给不给看答案。
 // 判定在 web/retry.js；这里是复盘里的流程和签。从 main.js 拆出来的（共用状态 S、main.js 的函数 H 见 web/page-state.js）。
 
@@ -163,7 +164,8 @@ export function retryTry(rv, turn, move) {
     const v = retryVerdict({ game, before, move, original, win });
     if (v.found !== null) return settle(v);
     const done = (after) => settle(retryVerdict({ game, before, move, original, win, after }));
-    r.stop = xqg ? runSliced(new XqAnalysis(afterInput), done) : runSliced(new Analysis(afterInput, colorAt(turn)), done);
+    // 象棋那一路 afterInput 是对象、五子棋是局面，跟着 xqg 走
+    r.stop = xqg ? runSliced(new XqAnalysis(/** @type {any} */ (afterInput)), done) : runSliced(new Analysis(/** @type {Int8Array} */ (afterInput), colorAt(turn)), done);
   };
   judge();
   H.render();

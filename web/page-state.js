@@ -1,3 +1,4 @@
+// @ts-check
 // 页面几块共用的东西：main.js 和从它拆出去的复盘（web/review/）、菜单和新局笺（web/menu/）、测试钩子（web/test-hooks.js）。
 // S：几块都读写的状态（现在这种棋 kind、偏好 prefs、复盘 review、换一手 branch、菜单开着哪页……）。
 //   各项在原来声明的位置赋初值（S.x = 初值），初始化顺序和以前一样。

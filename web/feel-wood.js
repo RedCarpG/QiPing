@@ -1,3 +1,4 @@
+// @ts-check
 // 木纹（docs/board-games-ui.md「0.83.0 木纹」、docs/texture-options.md）：桌面、棋墩、纸面盘、棋罐、棋盒的纹理。
 //   木头用真实扫描（Poly Haven，CC0，来源见 web/img/wood/SOURCES.md）：每种木三张灰度图——明暗（-c）、高度（-h）、光泽（-g），
 //   纹都顺着 x。浅色桌老榆木（elm）、深色桌老红木（rosewood）、棋墩榧木（kaya）、棋罐棋盒枣木（jujube）。
@@ -405,6 +406,7 @@ function wearFor(color, at, k = 1) {
  * 桌面（theme 是 feel-lighting readScene 读的那份；W、H 是光照画布的 CSS 像素）：竖纹木板拼起来，板宽约 230。
  * hand：{ x, y }（你手边，CSS 像素），磨损只在那一片。
  */
+/** @param {number} W @param {number} H @param {number} res @param {any} theme @param {{ x: number, y: number } | null} [hand] */
 export function woodTable(W, H, res, theme, hand = null) {
   if (state !== "ready") return null;
   const sp = woodOf(theme, "table");

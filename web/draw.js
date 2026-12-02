@@ -1,3 +1,4 @@
+// @ts-check
 // 求和：你提和，她照局面答。三种棋一个规矩，局面一律用「她那边的形势」（−100…100，各棋分析的 toPct 那一套）：
 // 她明显占优（≥ DRAW_EDGE）不接，均势、劣势接。还没算出局面的当均势。象棋的求和（xiangqi-play.js，以前前 10 回合不和、
 // 均势要过 20 回合才和）也改用这个。main.js、go-play.js、xiangqi-play.js 用它，test/draw.test.ts 测它。

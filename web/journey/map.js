@@ -1,3 +1,4 @@
+// @ts-check
 // 游历的地图（docs/board-games/journey-design.md §4.1）：6 层，从下往上——第 1 层开局 1 格，第 2–5 层每层 2–3 格（相邻层的格子连线，
 // 往上走每次选一条），第 6 层关主 1 格（地图一开就亮出来：是她的哪种状态、带哪条规则）。
 // 生成由这一趟的种子定；生成时检查每一条路：时间估计加起来在 15–30 分钟以内、至少有一个茶歇或棋摊、不连着两个精英。
@@ -37,7 +38,7 @@ function tryMap(seed, { odd = false, minutes = null, oddAt = null, oddWeight = O
   const r = rng(seed);
   const counts = [1, 2 + Math.floor(r() * 2), 2 + Math.floor(r() * 2), 2 + Math.floor(r() * 2), 2 + Math.floor(r() * 2), 1];
   const layers = counts.map((n, layer) =>
-    Array.from({ length: n }, (_, idx) => ({ id: `${layer}-${idx}`, layer, idx, type: layer === 0 ? "start" : layer === LAYERS - 1 ? "boss" : pickType(r, layer, odd && (!oddAt || !!oddAt[layer]), go, oddWeight), next: [] })),
+    Array.from({ length: n }, (_, idx) => ({ id: `${layer}-${idx}`, layer, idx, type: layer === 0 ? "start" : layer === LAYERS - 1 ? "boss" : pickType(r, layer, odd && (!oddAt || !!oddAt[layer]), go, oddWeight), next: /** @type {string[]} */ ([]) })),
   );
   // 连线：下一层每格连一段连着的格子（[lo, hi]），一格接一格往右挪、不回头，所以线不交叉；每格至少一条往上、每格至少一条从下来。
   for (let l = 0; l < LAYERS - 1; l++) {
@@ -59,6 +60,7 @@ function tryMap(seed, { odd = false, minutes = null, oddAt = null, oddWeight = O
 
 /** 第 2–5 层（layer 1–4）的格：越往上精英越多、题越少；奇遇解锁了才有。围棋（go）的局长，局少放一点、题多一点。 */
 function pickType(r, layer, odd, go = false, oddWeight = ODD_WEIGHT) {
+  /** @type {[string, number][]} */
   const w = [
     ["puzzle", layer <= 2 ? 3 : go ? 2.5 : 2],
     ["game", go ? 1.6 : 2.5],

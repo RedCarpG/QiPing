@@ -79,3 +79,7 @@ export class Search {
 }
 export function bestMove(input: SearchInput, level: Level, opts?: SearchOptions): Result;
 export function mateIn(score: number): number;
+export interface Search {
+  /** 根上差多少分以内的几步里随手挑。 */
+  pickMargin: number;
+}

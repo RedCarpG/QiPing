@@ -1,3 +1,4 @@
+// @ts-check
 // 小窗里的五子棋（从 main.js 搬出来，docs/optimization-plan.md B2）：一局的流程——落子、她下（切片跑）、每个局面的分析报给插件、
 // 指点（拦你的坏棋「确定吗？」小笺、提示、她的威胁点）、悔棋、认输、求和、快棋的表、封盘和摆回来、换一手（复盘里接着下的那一盘另起一份）。
 // 和围棋（go-play.js）、象棋（xiangqi-play.js）一个样子：createGomoku 回的那几个函数，main.js 的 alt() 是现在棋盘上那一个；
@@ -36,6 +37,7 @@ export const cellsOf = (moves, k) => {
 };
 
 /**
+ * @param {{ render(): void, busy(): boolean } & Record<string, any>} ctx
  * ctx（main.js 给）：view 棋盘画布（共用）、canvas、send、render、say（上沿临时一行）、prefs、tick（快棋的表走一下）、
  * busy（在看以前的局、复盘）、paused（暂停着）、onBoard（棋盘上现在是五子棋）、ask（问她，带这一手的分析）、
  * feedStart（「本局」记录从头一行）、focusSlip、rng、gomokuAdaptPlan（插件推来的下一局用哪一级）、floatAt（光标在画布上的位置）、backToReview。
@@ -44,6 +46,7 @@ export function createGomoku(ctx) {
   const view = ctx.view;
   const send = ctx.send;
   let game = newGame();
+  /** @type {1 | 2} */
   let herColor = WHITE;
   /** 她下一手至少想这么久（她邀请开的那一盘她先，第一手前先停一停，web/kinds.js 的 openPause；用一次就回 0）。 */
   let firstWait = 0;
@@ -111,6 +114,7 @@ export function createGomoku(ctx) {
   };
 
   // 壳（web/play/）：每个局面的分析（an.raws[k]：下了 k 手以后那个局面，该下的那一方看；切片跑，不卡界面，算完了报给插件）、快棋的钟
+  /** @type {import("./play/index.js").Play<import("./gomoku-analysis.js").AnalysisResult>} */
   const shell = createPlay(GOMOKU_GAME, ctx, {
     gen: () => gen,
     moves: () => game.moves.length,
@@ -269,6 +273,11 @@ export function createGomoku(ctx) {
   }
 
   /** 落一手（你的或她的）：报给插件，接着算分析。after：已经算好的「下了以后」（指导拦过的那一手）。 */
+  /**
+   * @param {number} i
+   * @param {any} [after]
+   * @param {any} [doubt]
+   */
   function commit(i, after, doubt = null) {
     const by = game.turn === youColor() ? "you" : "her";
     lastDrop = { by, doubt: by === "her" ? doubt : null };
@@ -451,14 +460,16 @@ export function createGomoku(ctx) {
       whenAnalyzed(n, (res) => {
         if (off || g !== gen) return;
         applySwitch(n);
-        const rung = findRung("gomoku", gameRung) ?? findRung("gomoku", "G2");
+        // 梯子上一定有 G2
+        const rung = /** @type {import("./rungs.js").Rung} */ (findRung("gomoku", gameRung) ?? findRung("gomoku", "G2"));
         const { level, persona, safeLevel } = adaptiveSearch(rung);
         const safe = res && toPct(res.score) >= SAFE_PCT ? res.ranked.filter((x) => toPct(x.score) >= SAFE_PCT).map((x) => x.i) : undefined;
         const search = new Search(game.cells, herColor, level, { persona, memory: persona ? rungMemory : undefined, safe, safeLevel, renju: gameV.renju });
         inner = runSliced(search, (best) => landLike(best.move, best.note));
       });
     } else {
-      const search = new Search(game.cells, herColor, gameLevel, { renju: gameV.renju });
+      // 走到这里的只有三档手动的难度
+      const search = new Search(game.cells, herColor, /** @type {import("./gomoku-ai.js").Level} */ (gameLevel), { renju: gameV.renju });
       cancelSearch = runSliced(search, (best) => landLike(best.move, best.note));
     }
     thinking = () => {
@@ -617,7 +628,7 @@ export function createGomoku(ctx) {
     const p = ctx.prefs();
     const mode = started ? gameMode : p.mode;
     const v = started ? gameV : variantsFor("gomoku", p, { mode });
-    return `对弈 · ${LEVEL_NAME[started ? gameLevel : p.level]}${mode === "guide" ? " · 指点" : ""}` + (started && game.over ? "" : variantLine("gomoku", v, { left: clock.left, mode }));
+    return `对弈 · ${LEVEL_NAME[started ? gameLevel : p.level]}${mode === "guide" ? " · 指点" : ""}` + (started && game.over ? "" : variantLine("gomoku", v, { left: /** @type {any} */ (clock.left), mode }));
   }
 
   function canUndo() {

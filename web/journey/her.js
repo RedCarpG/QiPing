@@ -1,3 +1,4 @@
+// @ts-check
 // 游历里她怎么下（docs/board-games/journey-design.md §4.5）：一关的引擎参数（梯子上的一级 web/rungs.js，或者关主状态）+ 卡（浅算、镜像开局、禁手）。
 // 关主三种状态（R2）：较真、捉弄、急性子；每种 = 引擎参数 + 说话的 style + 一组台词（src/lines.ts 的 journey-boss-*）+ 带的规则。
 // 不碰 DOM；页面切片跑（think.js），模拟、单测同步跑（now 用假的钟，节点数定预算）。

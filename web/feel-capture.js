@@ -1,3 +1,4 @@
+// @ts-check
 // 吃子、提子（「E3」，设计 docs/board-games-feel.md §6 E3、§11.1「象棋吃子 · 震碎」、§11.5「围棋提子」；样子见 docs/board-games-ui.md「吃子」）。
 //   象棋：吃的那颗落下压实那一下，被吃的木子顺木纹裂成几块（兵卒 4、士象 6、车马炮将 8，≤ 物理层上限 8），字跟着碎块走；
 //         碎块带重力、旋转、落在棋盘上弹一下、滑一小段、淡掉。同时侧边栏「你吃的 / 她吃的」那一格里这颗子从淡到实、轻轻落进格子。
@@ -192,6 +193,7 @@ function polyPath(g, poly, r) {
 }
 
 /** 把这颗子画成一张小图（字、圈、木面都在上面），碎块从这张图上剪。没有 document（单元测试）回 null。 */
+/** @param {number | null} [grain] @param {[number, number] | null} [at] */
 function spriteOf(A, piece, r, dpr, grain = null, at = null) {
   if (typeof document === "undefined") return null;
   const side = Math.ceil(r * 2.6);
@@ -207,6 +209,7 @@ function spriteOf(A, piece, r, dpr, grain = null, at = null) {
 }
 
 /** 最近一次象棋吃子用的子、种子、木纹角度（页面测试、截图对「裂口顺着子上画的纹」用）。 */
+/** @type {{ cell: number, piece: number, seed: number, grain: number | null } | null} */
 export let lastCapture = null;
 
 /**

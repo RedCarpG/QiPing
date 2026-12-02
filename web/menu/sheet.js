@@ -1,3 +1,4 @@
+// @ts-check
 // 新局笺（#sheet，docs/board-games-ui.md 方案乙）：笺开没开、执子和指点那两行、开始 / 收起 / 开新局（下着一盘时算认负或直接重开）、renderSheet。
 // 从 main.js 拆出来的（S、H 见 web/page-state.js）。
 
@@ -8,7 +9,8 @@ import { KIND_NAME, SIDE_NAME, sheetLine, sheetModes, sheetRows, sideOf, withSid
 import { closeMenu } from "./index.js";
 import { renderNoModel } from "./pages.js";
 
-const $ = (id) => document.getElementById(id);
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 // ── 棋签、新局笺（docs/board-games-ui.md 方案乙，U1）─────────────────────────────
 
@@ -50,7 +52,7 @@ function renderSides() {
   const fixed = GAME[S.kind].handicapNote(S.prefs, pm);
   const first = wagerFirst();
   const cur = sideOf(S.prefs, S.kind);
-  for (const b of row.querySelectorAll("[data-side]")) {
+  for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (row.querySelectorAll("[data-side]"))) {
     b.textContent = SIDE_NAME[S.kind][b.dataset.side];
     H.setRadio(b, b.dataset.side === cur);
     b.disabled = !!fixed;
@@ -59,7 +61,7 @@ function renderSides() {
 }
 for (const b of document.querySelectorAll("[data-side]"))
   b.addEventListener("click", () => {
-    S.prefs = withSide(S.prefs, S.kind, b.dataset.side);
+    S.prefs = withSide(S.prefs, S.kind, /** @type {string} */ (b.dataset.side));
     H.savePrefs();
     H.render();
   });
@@ -254,7 +256,7 @@ export function renderSheet() {
   for (const id of ["sheet-modes", "sheet-levels"]) $(id).hidden = ask;
   // 答之前笺上只有这一问（围棋的路数、让子、两段说明、花样以前还露着）
   if (ask) for (const id of ["go-set", "xq-set", "jq-set", "variants"]) $(id).hidden = true;
-  sheet.querySelector(".sheet-go").hidden = ask;
+  /** @type {HTMLElement} */ (sheet.querySelector(".sheet-go")).hidden = ask;
   $("sheet-more").hidden = ask;
   sheet.toggleAttribute("data-ask", ask);
   renderNoModel();
@@ -277,7 +279,7 @@ export function renderSheet() {
   const jOpen = !!H.JOURNEY[S.kind].data?.open;
   const modes = sheetModes(S.kind, { journeyOpen: jOpen, jieqi: canUse("jieqi") });
   for (const b of sheet.querySelectorAll("[data-mode]")) {
-    b.hidden = !modes.includes(b.dataset.mode);
+    b.hidden = !modes.includes(/** @type {import("../kinds.js").SheetMode} */ (b.dataset.mode));
     b.title = b.dataset.mode === "play" ? playTip(S.kind) : "";
   }
   // 只放这种玩法要的几样（kinds.js 的 sheetRows）；renderSettings 先按棋种摆过，这里再收

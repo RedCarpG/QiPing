@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋游历一关的规则（docs/board-games/journey-design.md §4.4，R3）：手上的卡 + 关主带的 → 一份开关，按「哪一方」查。
 // 「你的规则」四张（马不蹩腿、飞象、出宫士、过河兵）是花样表里 layer "xr" 的几条（web/games/xiangqi/variants.js），变成 Position.xr 里你那一方的开关（web/xiangqi-rules.js），
 // 照面不算是双方的；她的搜索、求解器、插件核对都拿同一份 xr，所以她知道卡在场、照着下。

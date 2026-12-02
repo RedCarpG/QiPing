@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋游历的一关怎么下、怎么判（docs/board-games/journey-design.md §4.2 围棋那一列，R4）：
 //   · 题（死活）、守（救活一块）：题库 web/puzzles/go-life.json、求解器 solvers/go.js 的 GoPuzzleRun；你执黑先走，
 //     她每一步挑最难缠的应，你下到「定了」（净杀 / 净活）就过；错一次退回题面、她说为什么，错第二次这一关输了
@@ -42,6 +43,9 @@ export class GoLevelGame {
     /** 要赢几目以上（小盘照点数的比例减，至少赢就行）。 */
     const m = spec.margin ?? 0.5;
     this.need = rules.small && m > 0.5 ? Math.max(0.5, Math.round((m * this.n * this.n) / 81)) : m;
+    /** @type {Game} */ this.game;
+    /** @type {number} */ this.yourMoves;
+    /** @type {number} */ this.herMoves;
     this.reset();
   }
 
@@ -144,7 +148,7 @@ export class GoLevelGame {
   count() {
     const ds = new DeadStones(this.game, { rng: makeRng(SCORE_SEED), sims: SCORE_SIMS });
     while (!ds.step(1e9));
-    const dead = ds.best.dead;
+    const dead = /** @type {NonNullable<DeadStones["best"]>} 跑完 step 一定有 */ (ds.best).dead;
     const s = this.game.score(dead);
     const caps = this.game.captures;
     // 提子翻倍：下着当中提的子再算一遍（黑提的算黑的、白提的算白的）

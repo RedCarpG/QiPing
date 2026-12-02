@@ -1,3 +1,4 @@
+// @ts-check
 // 开局的墨雾。
 // 过渡要平滑：雾和棋盘的分割线不能太明显。
 // 整个小窗先盖着一层会卷的墨雾（浓淡不匀），从中间先透、整层一起变薄，雾里浓的地方最后散；没有硬边、不成圈。
@@ -70,8 +71,9 @@ const parseRgb = (s, fb) => {
  * @param {{ host: HTMLElement, motion: () => string, dark: () => boolean, paper: () => string, glOk?: (gl: WebGLRenderingContext) => boolean }} o
  */
 export function createOpening({ host, motion, dark, paper, glOk = () => true }) {
-  const cv = host.querySelector("canvas");
-  const qing = host.querySelector(".rite-qing");
+  // 这一层里写死了一张画布和「请」（index.html）
+  const cv = /** @type {HTMLCanvasElement} */ (host.querySelector("canvas"));
+  const qing = /** @type {HTMLElement} */ (host.querySelector(".rite-qing"));
   let gl = null;
   let prog = null;
   let tried = false;

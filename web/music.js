@@ -1,3 +1,4 @@
+// @ts-check
 // 背景音乐「曲」（docs/board-games/bgm.md）：一个场景一组曲子，洗牌轮流放。整页一个，main.js 建。
 // 曲子是 web/music/ 里的 Opus（bench/bgm-prepare.sh 处理过：去掉头尾静音、淡入淡出、统一响度）。
 // 规矩：

@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋用哪个引擎（docs/xiangqi.md §2.5，X4）：装了 Pikafish、检查过能用时，分析（对局里、复盘、「看那一手」）和「最强」落子
 // 问插件（插件起 Pikafish，src/pikafish.ts）；没装、出错、超时就用页面自带的（xiangqi-analysis.js、xiangqi-engine.js）。
 // 页面只认插件回来的 raw（和自带分析同一个格子），后面的 buildPly、指导、形势、复盘都不用改。不碰 DOM。
@@ -23,7 +24,7 @@ export const XQ_MSG = { engine: "xq-engine", ask: "xq-pika", stop: "xq-pika-stop
  */
 export function createEngineClient(send, opts = {}) {
   const setTimer = opts.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
-  const clearTimer = opts.clearTimer ?? ((h) => clearTimeout(h));
+  const clearTimer = opts.clearTimer ?? ((h) => clearTimeout(/** @type {number | undefined} */ (h)));
   const MSG = opts.msg ?? XQ_MSG;
   const BY = opts.by ?? "pikafish";
   const valid = opts.valid ?? ((raw) => Array.isArray(raw?.best));
@@ -89,6 +90,10 @@ export function createEngineClient(send, opts = {}) {
     /**
      * 算一个局面。input：象棋 { startFen, moves }、五子棋 { moves, renju }（extra 拼进消息）；local(done) 跑自带的那一份、回取消函数；done(raw, by) by 是 BY | "builtin"。
      * purpose：analyze 分析、move「最强」落子；ms：每步多久（不给用设置里的）。回取消函数。
+     * @param {any} input
+     * @param {(raw: any, by: string) => void} done
+     * @param {(done: (raw: any) => void) => (() => void) | null | void} local
+     * @param {{ purpose?: string, ms?: number }} [o]
      */
     analyze(input, done, local, { purpose = "analyze", ms } = {}) {
       let cancelLocal = null;

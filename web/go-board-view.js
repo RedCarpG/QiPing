@@ -1,3 +1,4 @@
+// @ts-check
 // 画围棋棋盘（docs/go.md §4）：9 / 13 / 19 路，四边各留一格标坐标（列 A–T 跳过 I，行从下往上）；星位、子、最后一手、劫（□）、
 // 鼠标下的虚影、键盘光标、两步落子（半透明的子 + 墨蓝虚线圈）、提子、点目时的地（小方块）和死子（半透明 + ×）；启蒙的只亮一块、标一片、数气。
 // 只管画和「点在哪个交叉点」，规则、引擎都不在这里。和五子棋一样的那一半（尺寸、坐标换算、点击命中、一颗子、光照层的两遍画、
@@ -153,6 +154,7 @@ export function createGoBoardView(canvas) {
    * 糊开 soft 格叠回来。紧挨着亮那块的边先往外让半格再糊，亮的那块里的子不被带暗；边上那一圈往画布外多盖一截，
    * 盘边不透出一道亮边。画好的那张按（亮哪几格、颜色、大小）缓存，悬停、落子重画时直接贴。
    */
+  /** @type {{ key: string, cv: HTMLCanvasElement | null }} */
   let dimCache = { key: "", cv: null };
   function drawDimSoft(on, color) {
     const g = B.g;
@@ -186,7 +188,7 @@ export function createGoBoardView(canvas) {
         return c;
       };
       const oc = mk();
-      const og = oc.getContext("2d");
+      const og = /** @type {CanvasRenderingContext2D} */ (oc.getContext("2d"));
       og.setTransform(g.getTransform());
       og.fillStyle = color;
       const pad = (colors.dimSoft + 1) * step;
@@ -206,7 +208,7 @@ export function createGoBoardView(canvas) {
       let out = oc;
       if (colors.dimSoft > 0) {
         out = mk();
-        const bg = out.getContext("2d");
+        const bg = /** @type {CanvasRenderingContext2D} */ (out.getContext("2d"));
         bg.filter = `blur(${((colors.dimSoft * step * canvas.width) / Math.max(1, px)).toFixed(1)}px)`;
         bg.drawImage(oc, 0, 0);
       }
@@ -215,7 +217,7 @@ export function createGoBoardView(canvas) {
     g.save();
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = /** @type {GlobalCompositeOperation} */ (colors.dimBlend);
-    g.drawImage(dimCache.cv, 0, 0);
+    g.drawImage(/** @type {HTMLCanvasElement} */ (dimCache.cv), 0, 0);
     g.restore();
   }
 

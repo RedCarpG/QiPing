@@ -1,3 +1,4 @@
+// @ts-check
 // 复盘里「争一手」（docs/board-games/gufeng-refs.md §4）：你觉得那一手没错，深算一遍看翻不翻得过来；第二步「亲手下」：从那一手接着和她下完。
 // 判定、深算的拼法在 web/contest.js；这里是复盘里的流程、签和亲手下那一盘。从 main.js 拆出来的（S、H 见 web/page-state.js）。
 
@@ -17,7 +18,8 @@ import { cue } from "../sound.js";
 import { createXiangqi } from "../xiangqi-play.js";
 import { BLACK as XQ_BLACK } from "../xiangqi-rules.js";
 
-const $ = (id) => document.getElementById(id);
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 // ── 争一手（docs/board-games/gufeng-refs.md §4 第一步）─────────────
 // 复盘里你下的、被标成大错的那一手旁边一枚纸签「争一手」：点了她深算那一手。翻案了她认、那个转折点改标；没翻案她把罚你的那条线
@@ -101,13 +103,13 @@ function contestRun(rv, turn) {
   if (ct.stop) return (ct.queue ??= []).push(turn);
   const done = (res) => {
     ct.stop = null;
-    const v = contestVerdict({ game: gameEntry(rv.game).id, loss: res.loss, before: res.before });
+    const v = contestVerdict({ game: /** @type {"gomoku" | "xiangqi"} */ (gameEntry(rv.game).id), loss: res.loss, before: res.before });
     contestSettle(rv, turn, { ...res, overturned: v.overturned, reason: v.reason });
     const next = ct.queue?.shift();
     if (next !== undefined && S.review === rv) contestRun(rv, next);
   };
   if (rv.game !== "xiangqi") {
-    const builtin = () => (ct.stop = runSliced(new GomokuContest({ moves: rv.moves, turn }), (r) => done({ loss: r.loss, before: r.before, best: r.before, line: r.line }), { sliceMs: CONTEST.gomoku.sliceMs }));
+    const builtin = () => (ct.stop = runSliced(new GomokuContest({ moves: rv.moves, turn }), (/** @type {any} */ r) => done({ loss: r.loss, before: r.before, best: r.before, line: r.line }), { sliceMs: CONTEST.gomoku.sliceMs }));
     if (!H.rapfi.usable()) return void builtin();
     // 装了 Rapfi：下之前、下了以后两个局面各问一次（各 3 秒）；哪一个出错就整手用自带的深算（两把尺子不混）
     const ask = (k, cb) => {
@@ -394,6 +396,7 @@ export function handFeed() {
   if (h.state === "judging") return [{ kind: "her", text: "", thinking: true }];
   const c = contestOf(S.branch.back, h.turn);
   if (!c?.hand || (h.state !== "won" && h.state !== "lost")) return [];
+  /** @type {{ kind: string, text: string, stamp?: string, thinking?: boolean }[]} */
   const out = [{ kind: "note", text: handLine(S.branch.xq ? "xiangqi" : "gomoku", c.hand), ...(h.state === "won" ? { stamp: "有理" } : {}) }];
   if (c.hand.speaking && !c.hand.text) out.push({ kind: "her", text: "", thinking: true });
   else if (c.hand.text || c.hand.plain) out.push({ kind: "her", text: c.hand.text ?? c.hand.plain });

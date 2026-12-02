@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋启蒙的判题（docs/primer.md §4.0）：一道题怎么摆、你点的 / 走的对不对、错在哪、她怎么应、三级提示，全用规则和引擎判，不靠模型。
 // 页面（web/xiangqi-primer.js）、插件（src/primer.ts 按同一套判法再核一次）、构建时的检查（checkBank，bench/check-primer.mjs 和单测跑）都用这一份。
 // 不碰 DOM。题库在 primer-xq-bank.js。
@@ -112,7 +113,7 @@ export function answerType(pos, m) {
   const to = toOf(m);
   if (pos.roleAt(from) === KING) return "dodge";
   const side = pos.side;
-  const checkers = capturesTo(pos, pos.kings[side], side ^ 1).map(fromOf);
+  const checkers = capturesTo(pos, pos.kings[side], /** @type {import("./xiangqi-rules.js").Color} */ (side ^ 1)).map(fromOf);
   if (checkers.includes(to)) return "capture";
   return "block";
 }
@@ -268,10 +269,14 @@ export function stubbornReply(pos, left) {
  * 一道题做的过程（页面一道题一个；插件核对时照你做的那几下重放一遍）。
  * 记下你每一下（trace），插件用 replay(p, trace) 再判一次。
  */
+/** @typedef {import("./primer-xq.js").Puzzle} PZ */
 export class Puzzle {
   constructor(p) {
     this.p = p;
     this.start = fenOf(p);
+    /** @type {PZ["game"]} */ this.game;
+    /** @type {PZ["played"]} */ this.played;
+    /** @type {number[]} */ this.picked;
     this.reset();
   }
 
@@ -297,6 +302,7 @@ export class Puzzle {
   }
 
   /** 走子题：你走 from → to。回 { ok: false, why, key?, illegal? } 或 { ok: true, done, reply? }。 */
+  /** @returns {import("./primer-xq.js").MoveResult} */
   move(from, to) {
     const p = this.p;
     if (p.kind !== "move" || this.done) return { ok: false, why: "这题不用走子。" };
@@ -542,14 +548,14 @@ export function checkPuzzle(p) {
   try {
     fen = fenOf(p);
   } catch (e) {
-    return [`${p.id}：${e.message}`];
+    return [`${p.id}：${/** @type {Error} */ (e).message}`];
   }
   if (p.kind === "game") return bad;
   let pos;
   try {
     pos = new Position(fen);
   } catch (e) {
-    return [`${p.id}：${e.message}`];
+    return [`${p.id}：${/** @type {Error} */ (e).message}`];
   }
   if (pos.kingsFacing()) say("开局两个将照面");
   if (pos.inCheck(BLACK)) say("开局黑将被将军");
@@ -557,12 +563,12 @@ export function checkPuzzle(p) {
   if (!p.ask) say("没有题面");
   if (!Array.isArray(p.hints) || p.hints.length < 3 || typeof p.hints[0] !== "string") say("提示要三级（字、标点、演示）");
   const g = new Game({ fen });
-  if (g.over && p.kind !== "square" && p.kind !== "choice") say(`开局就完了（${g.result.reason}）`);
+  if (g.over && p.kind !== "square" && p.kind !== "choice") say(`开局就完了（${/** @type {NonNullable<typeof g.result>} 完了就有结果 */ (g.result).reason}）`);
   const want = (() => {
     try {
       return answerOf(p);
     } catch (e) {
-      say(e.message);
+      say(/** @type {Error} */ (e).message);
       return null;
     }
   })();

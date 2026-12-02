@@ -1,3 +1,4 @@
+// @ts-check
 // 侧边栏里的几样怎么画（docs/minigames-ai.md §3.0）：这一局的记录（她说的、你问的、几手一条分隔）、以前的对局列表、局势折线。
 // 只管 DOM，局面和消息在 main.js。字体的规矩：只有她最新的那一句用书法（马善政）——整句短的整句书法，长的只写头一个短句
 // （`brushHead`），切不出的整句正文；旧话和长讲解用宋体；
@@ -59,6 +60,9 @@ export function thinkingNode(label = "她在想") {
 /**
  * 这一局的记录。entries：{ kind: "her", text, thinking, long } | { kind: "you", text, via } | { kind: "mv", text } | { kind: "act", text, title, onClick }（你那边的一个按钮）。
  * 最新那句她说的在最下面、大一号；书法只给它（短的时候）。
+ * @param {HTMLElement} box
+ * @param {any[]} entries
+ * @param {{ stickBottom?: boolean, onSee?: ((see: any) => void) | null }} [o]
  */
 export function renderFeed(box, entries, { stickBottom = true, onSee = null } = {}) {
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
@@ -270,6 +274,10 @@ const svg = (tag, attrs) => {
  * 局势折线：上面对你有利，中间一道淡墨是 0；转折点标朱点。at：复盘停在第几手（一道竖线）；onPick(第几手)：点折线跳过去。
  * 以前固定 242 × 84 像素，侧边栏宽时只占一小块；现在和侧边栏一样宽（量 box），高跟着宽（84–150），
  * 线是一笔墨：每一段的粗细跟着那时差多少变（差得越多越粗），转折点的点大一号。
+ * @param {HTMLElement} box
+ * @param {any[]} moves
+ * @param {any[]} points
+ * @param {{ width?: number, height?: number, at?: number | null, onPick?: ((turn: number) => void) | null }} [o]
  */
 export function renderChart(box, moves, points, { width = 0, height = 0, at = null, onPick = null } = {}) {
   box.textContent = "";
@@ -285,9 +293,9 @@ export function renderChart(box, moves, points, { width = 0, height = 0, at = nu
   const y = (a) => 8 + (height - 16) * (1 - (a + 100) / 200);
   const s = svg("svg", { width, height: height + 14, viewBox: `0 0 ${width} ${height + 14}`, role: "img", "aria-label": "局势折线：上面对你有利" });
   s.append(svg("line", { x1: 0, y1: y(0), x2: width, y2: y(0), class: "zero" }));
-  const pts = scores.map((v, k) => (v === null ? null : [x(k), y(v)])).filter(Boolean);
+  const pts = /** @type {number[][]} */ (scores.map((v, k) => (v === null ? null : [x(k), y(v)])).filter(Boolean));
   if (pts.length) {
-    s.append(svg("path", { d: `M${pts[0][0]},${y(0)} ${pts.map((p) => `L${p[0]},${p[1]}`).join(" ")} L${pts.at(-1)[0]},${y(0)} Z`, class: "area" }));
+    s.append(svg("path", { d: `M${pts[0][0]},${y(0)} ${pts.map((p) => `L${p[0]},${p[1]}`).join(" ")} L${pts[pts.length - 1][0]},${y(0)} Z`, class: "area" }));
     s.append(svg("polyline", { points: pts.map((p) => p.join(",")).join(" "), class: "curve" }));
     // 一笔墨：每一段按两头离 0 多远加粗（1.2–3.6 像素），圆头接起来
     const zero = y(0);

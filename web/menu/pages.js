@@ -1,3 +1,4 @@
+// @ts-check
 // 菜单里点进去的页（装在 #side 里，renderSide 切哪一页露着）：题签 #prdesk、棋缘、棋谱本、「本局」那一页，还有几处共用的局势小工具（gomokuBest、liveTrend、trendWord）。
 // 从 main.js 拆出来的（S、H 见 web/page-state.js）。
 
@@ -14,7 +15,8 @@ import { KIND_NAME } from "../kinds.js";
 import { handFeed } from "../review/contest.js";
 import { GAME } from "../games/index.js";
 
-const $ = (id) => document.getElementById(id);
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 /** 落款、盖印一共多久（style.css 的 st-write、st-stamp、st-bleed）。 */
 const CEREMONY_MS = 2400;
 const QUICK = { play: ["这步怎么样", "我是不是要输了"], guide: ["提示", "这步怎么样"] };
@@ -222,6 +224,7 @@ function bondFresh() {
 
 /** 棋缘藏起来了（没有模型；插件推来的 access 说的，页面不自己猜，docs/standalone.md §15）。 */
 export function bondHidden() {
+  // 插件推来的 access 里有 hidden（没有模型时棋缘藏起来），页面那份默认值没写
   return !!Q2.access?.hidden;
 }
 
@@ -247,7 +250,7 @@ function renderOldAlbum() {
 export function paintBondTab() {
   const on = S.prefs.tab !== "bond" && bondFresh() !== null;
   // 菜单里「棋缘」那一项带小朱点
-  const mb = document.querySelector('#menu [data-go="bond"]');
+  const mb = /** @type {HTMLElement} */ (document.querySelector('#menu [data-go="bond"]'));
   mb.classList.toggle("fresh", on);
   if (on) mb.setAttribute("aria-label", "棋缘，有新的");
   else mb.removeAttribute("aria-label");
@@ -344,7 +347,7 @@ export function modelNote() {
 function renderMood() {
   const box = $("mood");
   const narrow = H.card.dataset.layout === "narrow";
-  const row = $("p-game").querySelector(".sub2");
+  const row = /** @type {HTMLElement} */ ($("p-game").querySelector(".sub2"));
   const want = narrow ? row : row.parentNode;
   if (box.parentNode !== want || (!narrow && box.previousElementSibling !== row)) {
     if (narrow) row.insertBefore(box, $("left"));
@@ -355,7 +358,7 @@ function renderMood() {
   const warn = !!$("left").title;
   box.hidden = !m || (narrow && warn);
   $("left").classList.toggle("yield", narrow && !box.hidden);
-  if (box.hidden) return;
+  if (!m || box.hidden) return;
   if ($("mood-ch").textContent !== m.ch) {
     $("mood-ch").textContent = m.ch;
     box.classList.remove("turn");
@@ -462,8 +465,8 @@ function renderGamePage() {
         quick.append(b);
       }
     }
-    $("ask").disabled = !live;
-    $("ask").placeholder = live ? "和她说…" : "开一局再和她说";
+    /** @type {HTMLInputElement} */ ($("ask")).disabled = !live;
+    /** @type {HTMLInputElement} */ ($("ask")).placeholder = live ? "和她说…" : "开一局再和她说";
   } else {
     renderRecords($("recs"), S.records.rows, {
       selected: S.viewing?.id,

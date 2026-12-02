@@ -1,3 +1,4 @@
+// @ts-check
 // 共用场景库（docs/board-games/debug-mode.md §15.4）：调试页「跳到场景」「播一遍」、截图脚本、页面测试都从这里摆局面，
 // 不再各写一份着法。只在用到时 import（调试关着时页面不加载它）。
 //
@@ -115,7 +116,7 @@ export const SCENES = [
     say: "播一遍时你认输：大字「负」。",
   },
   // —— 象棋 ——
-  ...Object.entries(CHECK).map(([k, [line, last]]) => ({
+  ...Object.entries(CHECK).map(([k, [line, last]]) => /** @type {import("./debug-scenes.js").Scene} */ ({
     name: `xq-check-${k}`,
     game: "xiangqi",
     group: "象棋",
@@ -314,7 +315,7 @@ export function replay(s) {
       // 她接的那一手：走完不再被将
       const h = new XqGame();
       for (const m of [...moves, s.move]) h.play(m);
-      if (h.play(s.reply) && !h.pos.inCheck(h.pos.side ^ 1)) out.did.push("reply");
+      if (h.play(s.reply) && !h.pos.inCheck(/** @type {import("./xiangqi-rules.js").Color} */ (h.pos.side ^ 1))) out.did.push("reply");
     }
     if (s.move !== undefined) {
       out.legal = g.legalMoves().includes(s.move);
@@ -330,7 +331,7 @@ export function replay(s) {
     }
     return out;
   }
-  const size = opts.size ?? 9;
+  const size = /** @type {number} */ (opts.size ?? 9);
   const g = new GoGame({ size });
   const ok = moves.every((c) => g.play(c) !== false);
   const you = g.turn;
@@ -339,7 +340,7 @@ export function replay(s) {
     out.legal = g.legal(s.move);
     if (out.legal) {
       g.play(s.move);
-      if (g.moves.at(-1).captured.length) out.did.push("capture");
+      if (g.moves[g.moves.length - 1].captured.length) out.did.push("capture");
     }
   }
   return out;

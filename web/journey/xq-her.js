@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋游历里她怎么下（docs/board-games/journey-design.md §4.5，R3）：一关的引擎参数（梯子上的一级 web/rungs.js 的 XIANGQI，或者关主状态）+ 卡。
 // 关主五种：较真、捉弄、急性子（照五子棋那三种的意思）+ R3 的护短、学你（镜中）。记仇是 R4。
 // 每种 = 引擎参数 + 说话的 style + 一组台词（src/lines.ts 的 journey-boss-*）+ 带的规则。

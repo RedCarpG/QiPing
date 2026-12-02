@@ -1,3 +1,4 @@
+// @ts-check
 // 侧边栏「她和你」页怎么画（docs/board-games/bond.md §3.2、speech-ui-code.md §6）。
 // 只画插件给的：她和你现在怎么样（一句话，不写数、不写还差多少）、她记下的事（点开看那一局、删）、最近解锁的。
 // 美术先不定：只用 theme.css 的变量，深浅两套跟着走。
@@ -30,6 +31,10 @@ export const HANG_MAX = 2;
  * 旧事用细线挂在那时走到的那一段下面（日子 + 恩 / 仇 / 趣 / 师，点了看那一局）。
  * 侧边栏放不下五段（窄窗口）时纸在两轴之间横着滚，打开时滚到现在那一段。
  * fresh：刚走到、还没看过的那一段——落款一笔写出来，再盖印（since：这一段已经播了几毫秒，重画时接着播，不从头来）。
+ * @param {HTMLElement} box
+ * @param {any} bond
+ * @param {any[]} items
+ * @param {{ fresh?: number | null, since?: number, onOpen?: (rec: any) => void }} [o]
  */
 export function renderScroll(box, bond, items, { fresh = null, since = 0, onOpen } = {}) {
   const stages = Array.isArray(bond.stages) && bond.stages.length ? bond.stages : [{ name: bond.name, date: null }];
@@ -148,6 +153,9 @@ export function renderPins(box, pins) {
 /**
  * data：{ bond: { name, line, stage, stages: [{ name, date }], unlocked: string[], more }, pins?: [{ game, name, words }], items: [{ id, date, text, tag, kind, game, rec? }], openings?: [{ key, game, name, desc, by }] }。
  * onOpen(rec)：点一条看那一局；onForget(id)：删一条；onRename(key, name)、onDropName(key)：开局名改名、删。
+ * @param {HTMLElement} box
+ * @param {any} data
+ * @param {Record<string, any>} [h]
  */
 export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, album, onAlbumPick, onAlbumExportAll, albumExported, now = Date.now(), fresh = null, since = 0 } = {}) {
   box.textContent = "";
@@ -526,6 +534,9 @@ export function renderWager(box, w, h = {}) {
 /**
  * 「棋缘」页里的棋谱本那一段：每页一行（日期 · 棋 · 结果 — 为什么收），点开看那一页；下面「导出整本」。
  * album：{ list: [{ id, game, date, result, why }], counts }；exported：整本导出的结果（文件名数组 / false 没存成 / null 在存）。
+ * @param {HTMLElement} box
+ * @param {any} album
+ * @param {Record<string, any>} [h]
  */
 export function renderAlbumList(box, album, { onPick, onExportAll, exported, hidden = false, bare = false } = {}) {
   // bare：棋缘页里那一节（节名和页数在节名那一行，这里只摆列表和「导出整本」）
@@ -634,6 +645,9 @@ const EXPORT_WHAT = { gomoku: "文本", go: "SGF，Sabaki、KaTrain 能打开", 
 /**
  * 棋谱本的一页（插件的 pageView）：头一行、题记、为什么收、关键一手、赌注；看这局 / 复盘 / 导出 / 拿掉（点两次）。
  * 题记是模板的（叫不了模型那次）能「让她写一句」再叫一次。
+ * @param {HTMLElement} box
+ * @param {any} page
+ * @param {Record<string, any>} [h]
  */
 export function renderAlbumPage(box, page, { onBack, onView, onReview, onExport, onRemove, onInscribe, exported, inscribing, hidden = false, now = Date.now() } = {}) {
   box.textContent = "";
@@ -713,6 +727,9 @@ export function renderAlbumPage(box, page, { onBack, onView, onReview, onExport,
 /**
  * 一局完了她问收不收（offer：插件的 offerView）；你在「以前的」里点「收进棋谱本」碰上满了也用这一块（只画换掉哪一页）。
  * 满了：挑一页换掉（下拉，旧的在前）。added：刚收好（{ id } 或 { error }）。
+ * @param {HTMLElement} box
+ * @param {any} offer
+ * @param {Record<string, any>} [h]
  */
 export function renderAlbumOffer(box, offer, { onKeep, onDecline, onSee, added, hidden = false } = {}) {
   box.textContent = "";

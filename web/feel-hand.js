@@ -1,3 +1,4 @@
+// @ts-check
 // 拿起和落下（「E2」，设计 docs/board-games-feel.md §6 E2、§10.6、§11.5；样子见 docs/board-games-ui.md「拿起和落下」）。
 // 三个 board-view 都从这里起效果（动作曲线在 web/feel-moves.js），效果画在效果层（web/feel.js 的 #fx）上：
 //   dropStone   五子棋、围棋落子（你从下方来、她从上方来；她犹豫时先悬在另一点上方）；紧挨着的子被带得一动、整盘 1 像素一颤。
@@ -247,8 +248,9 @@ export function homePieces(A, { before, after, colorOf, isKing, youColor = 0 }) 
   const boxOf = (p) => (boxes ? boxes[colorOf(p) === youColor ? "her" : "you"] : null);
   const kings = list.filter((q) => isKing(q.p));
   const rest = list.filter((q) => !isKing(q.p));
-  rest.sort((a, b) => (a.from === null) - (b.from === null) || a.to - b.to);
-  const order = [...kings, ...rest];
+  rest.sort((a, b) => Number(a.from === null) - Number(b.from === null) || a.to - b.to);
+  // at：这一颗什么时候动（下一行挂上）
+  const order = /** @type {(typeof list[number] & { at: number })[]} */ ([...kings, ...rest]);
   const gap = HOME.spread / Math.max(1, order.length - 1);
   order.forEach((q, k) => (q.at = kings.includes(q) ? 0 : Math.min(HOME.spread, 80 + k * gap)));
   feel.play({
@@ -593,7 +595,7 @@ export function dropStone(A, { kind, cell, color, by = "you", doubt = null }) {
       }
       dust?.draw(c, t - pose.impact);
       A.draw(c.g, P.x + pose.dx * P.step, P.y + pose.dy * P.step, color, { h: pose.h, squash: pose.squash, tilt: pose.tilt, press: pose.press });
-      if (kind === "go" && !D && "touch" in pose) c.tremble(pose.touch + reach, 0.8, 120);
+      if (kind === "go" && !D && "touch" in pose) c.tremble(/** @type {number} */ (pose.touch) + reach, 0.8, 120);
       c.tremble(pose.impact + reach, 1, 140);
     },
     done() {
@@ -702,7 +704,7 @@ export const handsNow = () =>
 /**
  * 准备落子的呼吸悬停（五子棋、围棋）：cell 是鼠标、键盘光标或两步落子第一下的那一点（空着才挂），null 就收起。
  * 回 true 表示效果层在画（棋盘别再画虚影）；「关」时回 false，棋盘照旧画半透明虚影。
- * @param {{ point(i: number): { x: number, y: number, step: number }, draw(g: any, x: number, y: number, v: number, o: object): void }} A
+ * @param {{ point(i: number): { x: number, y: number, step: number }, draw(g: any, x: number, y: number, v: number, o: object): void, cells(): ArrayLike<number> }} A
  * @param {string} key
  * @param {{ cell: number | null, color: number, alpha?: number, free?: { x: number, y: number } | null }} o  alpha：0.5；大错被拦时0.82，糊开的棋盘上看得清是你那颗。
  *   free（子一直拿在手上）：cell 是 null（盘外、有子的点、禁手）但光标还在桌上时，光标在棋盘画布上的位置（CSS 像素，可以在画布外）：
@@ -732,13 +734,13 @@ export function hoverHold(A, key, { cell, color, alpha = 0.5, free = null }) {
     }
     return false;
   }
-  const P = blocked ? { x: free.x, y: free.y, step: A.point(0).step } : A.point(cell);
+  const P = blocked ? { x: free.x, y: free.y, step: A.point(0).step } : A.point(/** @type {number} */ (cell));
   // 下不了时目标是光标那一点（每动一下都换目标），能下时是那个交叉点
-  if (blocked) cell = `free:${P.x},${P.y}`;
+  if (blocked) cell = /** @type {any} */ (`free:${P.x},${P.y}`);
   let st = hands.get(key);
   if (!st || !feel.holding(key)) {
     // 子从棋罐里来：这一手里第一次拈子（盘上的子数变了才算，鼠标出了棋盘再进来不再飞）——从右下角你的罐里飞到手上
-    const n = Array.prototype.reduce.call(A.cells(), (k, v) => k + (v ? 1 : 0), 0);
+    const n = /** @type {number} */ (Array.prototype.reduce.call(A.cells(), (/** @type {any} */ k, v) => k + (v ? 1 : 0), 0));
     const trip = motion() === "normal" && !!bowls?.you && hoverTurn.get(key) !== n;
     if (trip) hoverTurn.set(key, n);
     st = { spring: createSpring(), cell, color, trip: trip ? { x: bowls.you.x, y: bowls.you.y, r: bowls.you.r } : null, blocked, mixT: -1e9 };

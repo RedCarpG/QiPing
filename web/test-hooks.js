@@ -1,3 +1,4 @@
+// @ts-check
 // 截图脚本、页面测试、调试页用的 window.__boardGames…：摆局面、替她下、结束一局、读现在的样子、复盘停到哪一手、共用场景库。
 // main.js 在页面准备好以后叫 installTestHooks() 挂上去（名字和行为照旧，测试靠它们）。从 main.js 拆出来的（S、H 见 web/page-state.js）。
 
@@ -13,7 +14,8 @@ import { retryOf, retryPick, retryTry } from "./review/retry.js";
 import { contestSettle } from "./review/contest.js";
 import { hazeLog } from "./feel-haze.js";
 
-const $ = (id) => document.getElementById(id);
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 function setupBoard(moves, opts) {
   if (opts.game === "xiangqi") {
     S.prefs = {

@@ -24,14 +24,19 @@ describe("web/ 的类型检查", () => {
     expect(config.compilerOptions.checkJs).toBe(false);
   });
 
-  it("files 里的每个文件第一行是 // @ts-check", () => {
-    const bad = config.files.filter((f) => firstLine(f) !== "// @ts-check");
+  it("files 里的每个 .js 第一行是 // @ts-check", () => {
+    const bad = config.files.filter((f) => f.endsWith(".js") && firstLine(f) !== "// @ts-check");
     expect(bad).toEqual([]);
   });
 
   it("写了 // @ts-check 的都进了 files", () => {
     const listed = new Set(config.files);
     const bad = jsUnder(join(ROOT, "web")).filter((f) => firstLine(f) === "// @ts-check" && !listed.has(f));
+    expect(bad).toEqual([]);
+  });
+
+  it("files 里只有 web/ 的 .js 和登记全局的 web/globals.d.ts", () => {
+    const bad = config.files.filter((f) => !(f.startsWith("web/") && f.endsWith(".js")) && f !== "web/globals.d.ts");
     expect(bad).toEqual([]);
   });
 

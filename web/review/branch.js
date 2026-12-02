@@ -1,3 +1,4 @@
+// @ts-check
 // 复盘里「从这里接着下」（指导，不算成绩；下完能回到原来的复盘）：五子棋、象棋、围棋各另起一盘（gmBranch、xqBranch、goBranch）。
 // 从 main.js 拆出来的（S、H 见 web/page-state.js）。
 
@@ -10,7 +11,8 @@ import { createGo } from "../go-play.js";
 import { BLACK as GO_BLACK, WHITE as GO_WHITE } from "../go-rules.js";
 import { contestOf } from "./contest.js";
 
-const $ = (id) => document.getElementById(id);
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 // ── 从这里接着下（指导，不算成绩；下完能回到原来的复盘）─────────────
 

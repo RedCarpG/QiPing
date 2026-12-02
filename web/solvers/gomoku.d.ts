@@ -68,3 +68,4 @@ export function replay(p: PuzzleSpec, moves: unknown): boolean;
 export function levelOf(o: { n: number; kind: "vcf" | "vct"; spread?: number }): number;
 export const BLACK: 1;
 export const WHITE: 2;
+export function mainLineGen(solver: Solver, n: number): Generator<unknown, number[] | null, unknown>;

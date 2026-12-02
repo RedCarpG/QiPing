@@ -1,3 +1,4 @@
+// @ts-check
 // 复盘（docs/minigames-ai.md §3.6）：能不能复盘、进出复盘、停到第几手、补算各局面的分析、转折点、叫她讲、复盘里问她。
 // 从 main.js 拆出来的；和 main.js 共用的状态在 web/page-state.js 的 S，main.js 的函数从 H 叫。
 // 再想一手在 retry.js、争一手和亲手下在 contest.js、从这里接着下在 branch.js、复盘页怎么画在 page.js。
@@ -23,7 +24,8 @@ import { Analysis, buildPly } from "../gomoku-analysis.js";
 import { turningPoints } from "../side.js";
 import { retryLive } from "./retry.js";
 
-const $ = (id) => document.getElementById(id);
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 /** 复盘：在一个转折点停这么久才叫她讲（按住方向键一路走过去不叫）；两句之间至少隔这么久（主线 5 秒一次）。 */
 export const REVIEW_DWELL_MS = 450;
 export const REVIEW_GAP_MS = 5200;
@@ -84,6 +86,7 @@ export function enterReview() {
  * （xiangqi-review.js），每个局面的分析（摆 pv、她讲要的标签）先算正停着的那一步和转折点。
  */
 export function xqReviewOf() {
+  /** @type {any} */
   let rv;
   if (S.viewing) {
     const rec = S.viewing;
@@ -267,7 +270,7 @@ function slideReviewOut() {
   const body = $("chat-body");
   if (!S.chatOpen || S.panelView !== "review" || motion() !== "normal" || rp.parentNode !== body || rp.hidden) return;
   for (const old of body.querySelectorAll(":scope > .rv-ghost")) old.remove();
-  const g = rp.cloneNode(true);
+  const g = /** @type {HTMLElement} */ (rp.cloneNode(true));
   g.classList.add("rv-ghost");
   g.setAttribute("aria-hidden", "true");
   g.inert = true;
@@ -530,7 +533,7 @@ const ASK_DEFAULT = "这一手怎么样？";
  * 只动自己填的（dataset.auto）：你打的字不碰。再想一手还在想、争一手的那一手不填（填了就是让她给答案、和争一手撞）。
  */
 export function fillAsk(rv) {
-  const input = $("rv-ask");
+  const input = /** @type {HTMLInputElement} */ ($("rv-ask"));
   const pt = rv?.id ? pointAt(rv) : null;
   const want = pt && !rv.said[pt.turn] && !retryLive(rv) && !contestOf(rv, pt.turn) && !rv.asks.some((q) => q.turn === rv.at) ? ASK_DEFAULT : "";
   if (input.dataset.auto !== "1" && input.value) return;
@@ -626,7 +629,7 @@ export function onReviewHer(m) {
       rv.coolUntil = performance.now() + REVIEW_GAP_MS;
       if (ask !== null) {
         rv.asks.splice(rv.asks.indexOf(target), 1);
-        const input = $("rv-ask");
+        const input = /** @type {HTMLInputElement} */ ($("rv-ask"));
         if (!input.value) input.value = ask;
         $("rv-slow").textContent = String(m.line ?? "慢一点");
         $("rv-slow").hidden = false;

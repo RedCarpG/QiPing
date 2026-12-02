@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋复盘（docs/go.md §3.4，G4）：转折点挑选、pv 摆出来、列表里那一行的字。页面和插件共用，纯函数。
 // 转折点只用对局记录里存的数（每一手的局势分、9 路的损失）和规则查得出的（go-analysis.js 的 tactics：送吃、该逃没逃、逃征子、
 // 填眼、自紧气、大龙；吃掉、救活、征子吃住、杀大龙；一次提了几子、开劫），所以一打开复盘就定了，不等每一手的分析补算完；
@@ -54,7 +55,8 @@ export function goFacts({ size, handicap = 0, komi, moves, you }) {
     const by = g.turn === you ? "you" : "her";
     const t = factsOf(g, cell);
     g.play(cell);
-    const mv = g.moves.at(-1);
+    // 刚下过一手，一定有
+    const mv = /** @type {NonNullable<ReturnType<typeof g.moves.at>>} */ (g.moves.at(-1));
     out.push({
       turn: k + 1,
       cell,
@@ -120,7 +122,7 @@ export function goLineGhosts(game, line) {
   for (const c of line) {
     if (c === PASS || !g.play(c)) break;
     ok.push(c);
-    const cap = new Set(g.moves.at(-1).captured);
+    const cap = new Set(/** @type {NonNullable<ReturnType<typeof g.moves.at>>} */ (g.moves.at(-1)).captured);
     for (let i = labels.length - 1; i >= 0; i--) if (cap.has(labels[i].s)) labels.splice(i, 1);
     labels.push({ s: c, n: ok.length });
   }

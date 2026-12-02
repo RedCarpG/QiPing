@@ -1,3 +1,4 @@
+// @ts-check
 // 游历一关的共用壳（docs/optimization-plan.md B4）：五子棋、围棋、象棋三个游历页（web/journey-view.js、web/go-journey-view.js、
 // web/xiangqi-journey-view.js）一样的那一半——插件推来的数据怎么换页、一关下完先留着终局点「接着走」再换（ahead）、
 // 一关的计时和上报、题的候选再证、上沿两行、纸签按钮和键盘点击的公共分发、钟、暂停接着停下、她说的话、快照的公共字段。
@@ -47,7 +48,7 @@ export function runGen(gen, done) {
 export { HER_WAIT_MAX, herLands } from "../her-lands.js";
 
 /**
- * @param {{ canvas: HTMLCanvasElement, listBox: HTMLElement, send(d: unknown): void, render(): void, reduced(): boolean, showPage?(): void }} ctx
+ * @param {{ canvas: HTMLCanvasElement, listBox: HTMLElement, send(d: unknown): void, render(): void, reduced(): boolean, showPage?(): void, paused?(): boolean, pauseShown?(): boolean, floatAt?: any }} ctx
  * @param {object} o 各棋的那一半：
  *   game、title、homeRules、bossNote、boss(id)：交给 ui.js；pin：关主印的棋种（bossPinName）；view：棋盘（resize、pointOf）；
  *   plainSend：发给插件的不带 game（五子棋，插件那边没写 game 的就是五子棋）；

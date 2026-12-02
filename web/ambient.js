@@ -1,3 +1,4 @@
+// @ts-check
 // 「环境」环境声（docs/board-games/gufeng-refs.md §3）：屋外什么天、什么时辰，就有什么声音。整页一个，main.js 建。
 // 声音本身怎么合成在 web/sound-synth.js（BEDS 一直响的底、VOICES 里稀疏的那几声）；AudioContext 和总出口借声音层的（web/sound.js 的 graph()）。
 // 规矩：

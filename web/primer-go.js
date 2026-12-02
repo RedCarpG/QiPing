@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋启蒙的判题（docs/primer.md §3.0）：一道题怎么摆、你点的 / 下的对不对、错在哪、她怎么应、三级提示，全用规则（go-rules.js）、
 // 战术（go-tactics.js 的气、叫吃、征子、Benson）和局部死活（go-life.js）判，不靠模型。
 // 页面（web/go-primer.js）、插件（src/primer.ts 按同一套判法再核一次）、构建时的检查（checkGoBank，bench/check-primer.mjs 和单测跑）都用这一份。
@@ -233,10 +234,15 @@ function runReply(g, c) {
 /**
  * 一道题做的过程（页面一道题一个；插件核对时照你做的那几下重放一遍）。played 是你下的格子号（她的应不在里面），picked 是点了的点。
  */
+/** @typedef {import("./primer-go.js").Puzzle} PZ */
 export class Puzzle {
   constructor(p) {
     this.p = p;
     this.you = youOf(p);
+    /** @type {PZ["game"]} */ this.game;
+    /** @type {number[]} */ this.played;
+    /** @type {number[]} */ this.replies;
+    /** @type {number[]} */ this.picked;
     this.reset();
   }
 
@@ -402,7 +408,7 @@ function setWhy(p, g, extra, lack) {
     if (colorAt(g, s) !== EMPTY) return "有子的点本来就下不了，这题只看空点。";
     const t = cloneGame(g);
     t.turn = col;
-    const capt = t.play(s) && t.moves.at(-1).captured.length;
+    const capt = t.play(s) && /** @type {NonNullable<ReturnType<typeof t.moves.at>>} 刚下了一手 */ (t.moves.at(-1)).captured.length;
     return capt ? `${cellName(s)} 能下：下下去能提掉对方的子。` : `${cellName(s)} 能下：下下去还有气。`;
   }
   if (p.rule === "eyes" && extra.length) {
@@ -424,7 +430,7 @@ function choiceWhy(p) {
     const why = t.whyIllegal(cell(p.at));
     return why
       ? `${ILLEGAL_TEXT[why]}。`
-      : t.play(cell(p.at)) && t.moves.at(-1).captured.length
+      : t.play(cell(p.at)) && /** @type {NonNullable<ReturnType<typeof t.moves.at>>} 刚下了一手 */ (t.moves.at(-1)).captured.length
         ? "下下去能提掉对方的子，提了就有气了，所以能下。"
         : "下下去还有气，能下。";
   }
@@ -534,6 +540,7 @@ export function demoOf(p) {
 export function demoFrames(p) {
   const d = demoOf(p);
   const g = gameOf(p);
+  /** @type {{ cells: Int8Array, numbers: { s: number, n: number }[], links?: { from: number, to: number }[] }[]} */
   const frames = [{ cells: Int8Array.from(g.cells), numbers: [] }];
   if (d.demo) {
     const nums = [];
@@ -579,6 +586,7 @@ export function countFrames(p) {
   const own = s.owner;
   const base = Int8Array.from(g.cells);
   for (const c of dead) base[c] = EMPTY;
+  /** @type {{ cells: Int8Array, owner: Int8Array | null, numbers: { s: number, n: number }[], say: string | null, hold: number }[]} */
   const frames = [{ cells: Int8Array.from(g.cells), owner: null, numbers: [], say: "我数一遍：先黑，后白。", hold: 1400 }];
   if (dead.length) frames.push({ cells: base, owner: null, numbers: [], say: `先拿掉死子 ${dead.map(cellName).join("、")}：那一点算对方的。`, hold: 1800 });
   // 地的小方块：一方数完才铺上（数着的时候数字写在点上，方块会盖住数字）
@@ -737,7 +745,7 @@ export function checkPuzzle(p) {
   try {
     g = gameOf(p);
   } catch (e) {
-    return [`${p.id}：${e.message}`];
+    return [`${p.id}：${/** @type {Error} */ (e).message}`];
   }
   if (!p.ask) say("没有题面");
   if (!Array.isArray(p.hints) || p.hints.length < 3 || typeof p.hints[0] !== "string") say("提示要三级（字、标点、演示）");
@@ -746,7 +754,7 @@ export function checkPuzzle(p) {
   try {
     want = answerOf(p);
   } catch (e) {
-    say(e.message);
+    say(/** @type {Error} */ (e).message);
   }
   if (p.kind === "points") {
     if (!want?.length) say("答案是空的");
@@ -871,7 +879,7 @@ export function checkBank() {
     try {
       problems.push(...checkPuzzle(p));
     } catch (e) {
-      problems.push(`${p.id}：${e.message}`);
+      problems.push(`${p.id}：${/** @type {Error} */ (e).message}`);
     }
   }
   for (const l of LESSONS) {

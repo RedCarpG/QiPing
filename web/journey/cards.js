@@ -1,3 +1,4 @@
+// @ts-check
 // 游历的规则卡（docs/board-games/journey-design.md §4.4，R2 五子棋）：每张卡是规则模块里的一个开关，规则（web/journey/rules.js）、她的搜索
 // （web/journey/her.js）、判一关（web/journey/level.js）读同一份；页面、插件、模拟（bench/journey-sim.mjs）都用这一份。不碰 DOM。
 //
@@ -256,11 +257,11 @@ export function shuffled(list, r) {
 export function pickOffer({ seed, node, pool, held, rare = false, curse = 0, n = 3, ways = false }) {
   const r = rng(salt(seed, `pick:${node}`));
   const ok = (id, chosen) => !held.includes(id) && !clashes(id, held) && !clashes(id, chosen) && !chosen.includes(id) && !cardById(id)?.later;
-  const goods = shuffled(pool.filter((id) => cardById(id) && cardById(id).kind !== "curse"), r);
+  const goods = shuffled(pool.filter((id) => !!cardById(id) && cardById(id)?.kind !== "curse"), r);
   const curses = shuffled(pool.filter((id) => cardById(id)?.kind === "curse"), r);
   const out = [];
   if (rare) {
-    const c = goods.find((id) => cardById(id).rare && ok(id, out));
+    const c = goods.find((id) => cardById(id)?.rare && ok(id, out));
     if (c) out.push(c);
   }
   if (r() < curse) {
@@ -297,9 +298,9 @@ export function stallOffer({ seed, node, pool, held }) {
   if (!curse) return null;
   const after = [...held, curse];
   const goods = shuffled(
-    pool.filter((id) => cardById(id) && cardById(id).kind !== "curse" && !cardById(id).later && !after.includes(id) && !clashes(id, after)),
+    pool.filter((id) => !!cardById(id) && cardById(id)?.kind !== "curse" && !cardById(id)?.later && !after.includes(id) && !clashes(id, after)),
     r,
-  ).sort((a, b) => Number(!!cardById(b).rare) - Number(!!cardById(a).rare));
+  ).sort((a, b) => Number(!!cardById(b)?.rare) - Number(!!cardById(a)?.rare));
   const choices = goods.slice(0, 2);
   return choices.length ? { curse, choices } : null;
 }
@@ -308,6 +309,7 @@ export function stallOffer({ seed, node, pool, held }) {
  * 赌注（底子，§2 第 4 条）：进这一关前能背的那一张诅咒（种子 + 格子定，亮给你看，只管这一关）。
  * 只从卡池里的诅咒挑；手上有的、和手上冲突的、在这种关里不起作用的不给（fits(id) 由 run.js 按这一关是什么来判）。没有回 null。
  */
+/** @param {{ seed: number, node: string, pool: string[], held: string[], fits?: (id: string) => boolean }} o */
 export function wagerOffer({ seed, node, pool, held, fits = () => true }) {
   const r = rng(salt(seed, `wager:${node}`));
   return shuffled(pool.filter((id) => cardById(id)?.kind === "curse" && !held.includes(id) && !clashes(id, held) && fits(id)), r)[0] ?? null;

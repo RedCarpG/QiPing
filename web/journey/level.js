@@ -1,3 +1,4 @@
+// @ts-check
 // 游历的一关怎么下、怎么判（docs/board-games/journey-design.md §4.2）：
 //   · 题（puzzle、精英的题）：R1 的题库和求解器（solvers/gomoku.js 的 PuzzleRun），按这一关的规则（卡）重新摆、重新证（§4.3「关卡开始时再证」）；
 //     错一次退回题面、她说为什么，错第二次这一关输了（「悔一手」：错的那一次不算）。
@@ -26,6 +27,7 @@ export const JOURNEY_NODES = 9000;
  *   herWay?（关主带的路数，stone 每 10 手她挑一格落石；lead 开局她多一颗子） }。
  * rules：rules.js 的 rulesOf。
  */
+/** @typedef {import("./level.js").LevelGame} LG */
 export class LevelGame {
   constructor(spec, rules) {
     this.spec = spec;
@@ -54,6 +56,15 @@ export class LevelGame {
     // 成路「宽限」：局的限手多几手、守少守几手（过关条件；她照常下）
     this.limit = spec.limit ? spec.limit + (rules.grace ? GRACE_LIMIT : 0) : 0;
     this.survive = spec.survive ? Math.max(1, spec.survive - (rules.grace ? GRACE_SURVIVE : 0)) : 0;
+    /** @type {LG["placed"]} */ this.placed;
+    /** @type {LG["seq"]} */ this.seq;
+    /** @type {LG["rocks"]} */ this.rocks;
+    /** @type {LG["pend"]} */ this.pend;
+    /** @type {number} */ this.edgeLeft;
+    /** @type {number} */ this.yourMoves;
+    /** @type {number} */ this.herMoves;
+    /** @type {number} */ this.doubling;
+    /** @type {number[] | null} */ this.line;
     this.reset();
   }
 
@@ -203,7 +214,7 @@ export class LevelGame {
     const at = (Math.floor(this.seq.length / ROCK_EVERY) + 1) * ROCK_EVERY;
     if (this.herRocks) return { at, cell: null, her: true };
     // 磨过：落点你挑，到时候再指
-    return this.rules.rocksPick ? { at, cell: null, pick: true } : { at, cell: nextRock(this.cells, this.order) };
+    return this.rules.rocksPick ? { at, cell: null, pick: true } : { at, cell: nextRock(this.cells, /** @type {number[]} 上面没开落石、关主带石阵的都回了，这里一定有 */ (this.order)) };
   }
 
   /** 双子：这一手下两颗（每关一次）。 */
@@ -248,7 +259,7 @@ export class LevelGame {
     const why = this.whyNot(i);
     if (why) return { ok: false, why };
     // 双子、先机的第二颗不能和第一颗在同一条线上隔 4 格以内（不然一手就成了两步棋）
-    if (this.doubling === 1 && this.apart && nearOnLine(this.seq.at(-1)[0], i)) return { ok: false, why: "这一手的两颗不能在同一条线上隔 4 格以内" };
+    if (this.doubling === 1 && this.apart && nearOnLine(/** @type {LG["seq"][number]} 双子第二颗时第一颗已经下了 */ (this.seq.at(-1))[0], i)) return { ok: false, why: "这一手的两颗不能在同一条线上隔 4 格以内" };
     if (this.edgeLeft > 0 && this.yourMoves === 0 && !this.doubling) this.startEdge();
     this.put(i, this.you);
     this.log.push(["y", i]);
@@ -258,7 +269,7 @@ export class LevelGame {
       return { ok: true, again: true };
     }
 
-    const both = this.doubling === 1 ? [this.seq.at(-2)[0], i] : [i];
+    const both = this.doubling === 1 ? [/** @type {LG["seq"][number]} */ (this.seq.at(-2))[0], i] : [i];
     this.doubling = 0;
     this.yourMoves++;
     // 刚投的石头这一手不借：判的时候那一格当挡住
@@ -302,6 +313,7 @@ export class LevelGame {
     return true;
   }
 
+  /** @param {"win" | "lose"} result @param {string} why @param {number[] | null} [line] */
   end(result, why, line = null) {
     this.over = true;
     this.result = result;
@@ -527,7 +539,7 @@ export function revealLine(lv, steps) {
     if (att) mine++;
     out.push({ s: line[k], n: k + 1, color: att ? s.att : s.def });
   }
-  while (out.length && out.at(-1).color !== s.att) out.pop();
+  while (out.length && /** @type {(typeof out)[number]} */ (out.at(-1)).color !== s.att) out.pop();
   return out;
 }
 

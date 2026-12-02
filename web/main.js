@@ -1,3 +1,4 @@
+// @ts-check
 // 棋枰的页面。界面是「整窗一张棋桌」（0.58 起，docs/board-games-ui.md 按版本分节）：没有上沿和侧边栏，左上「枰」+ 五 · 围 · 象，
 // Esc 出菜单（菜单里的页挪到蒙层右边，窄窗口整屏）；纸签按钮、棋罐棋盒；右沿「本局」是一张抽出来的纸，对话和复盘都在里面。
 // 菜单里的页装在 #side 里（renderSide 画；名字是侧边栏时代留下的，0.58 前它是右边一栏，docs/code-map.md「界面名 → 代码名」）。鼠标、键盘（方向键 + 回车）都能下。
@@ -67,7 +68,8 @@ import { retryClick, retryFound, retryGiveUp, retryLive, setRetryHover } from ".
 import { installTestHooks, sceneApi } from "./test-hooks.js";
 
 const cirra = window.cirra;
-const $ = (id) => document.getElementById(id);
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 // 拆出去的复盘、菜单、新局笺、测试钩子要叫的（web/page-state.js 的 H）：函数直接给，常量给 getter（用到时才读）
 host({
   get albumExported() {
@@ -219,7 +221,7 @@ const NARROW = 600;
 const PRESET = { 这步怎么样: "this-move", 我是不是要输了: "losing", 提示: "hint" };
 const TALK_RULE = { chatty: "别的至少隔 2 手、15 秒", normal: "别的至少隔 4 手、30 秒", quiet: "别的至少隔 8 手、60 秒" };
 
-const view = createBoardView($("board"), {
+const view = createBoardView(/** @type {HTMLCanvasElement} */ ($("board")), {
   size: SIZE,
   coords: true,
   stars: [
@@ -445,7 +447,7 @@ const primerCtx = {
   paused: () => S.paused,
   // 上沿写不写「暂停了」：只是菜单开着停的不写（菜单盖着，收起就接着下）
   pauseShown: () => pauseWhy() !== "menu",
-  canvas: $("board"),
+  canvas: /** @type {HTMLCanvasElement} */ ($("board")),
   listBox: $("primer-list"),
   send: (d) => send(d),
   render: () => render(),
@@ -477,6 +479,7 @@ const gzj = createGomokuJourney({ ...primerCtx, view, floatAt: () => floatLocal(
 const PRACTICE = { gomoku: gzp, go: gop, xiangqi: xqp };
 const JOURNEY = { gomoku: gzj, go: goj, xiangqi: xqj };
 /** 各棋那一格现在是启蒙那一页（登记的 practice：primer / puzzle）还是「游历」（startGame 时定的）。 */
+/** @type {Record<string, string>} */
 const which = Object.fromEntries(KINDS.map((k) => [k, GAME[k].practice]));
 /** 那种棋启蒙那一格现在的那一页。 */
 const prOf = (k) => (which[k] === "journey" ? JOURNEY[k] : PRACTICE[k]);
@@ -946,9 +949,14 @@ function takeBack() {
  * 不能反悔的事（认输、作废这一盘开新局）先问一句（以前是原地再点一下，手快双击就认输了）。
  * 一张小笺贴在上沿下面：她问的话、「做」和「不做」两个按钮，焦点在「不做」；Esc、点「不做」收起，焦点回到点开它的按钮。
  */
+/** @typedef {HTMLElement & { _yes?: (() => void) | null, _alt?: (() => void) | null }} ConfirmBox 小笺上挂着两个按钮要做的事 */
+/** @type {HTMLElement | null} */
 let confirmBack = null;
+/**
+ * @param {{ say: string, yes: string, no: string, from?: HTMLElement | Element | null, onYes: () => void, alt?: { text: string, onClick: () => void } | null }} o
+ */
 function confirmAsk({ say, yes, no, from, onYes, alt: other = null }) {
-  const box = $("confirm");
+  const box = /** @type {ConfirmBox} */ ($("confirm"));
   $("confirm-say").textContent = say;
   $("confirm-yes").textContent = yes;
   $("confirm-no").textContent = no;
@@ -957,12 +965,12 @@ function confirmAsk({ say, yes, no, from, onYes, alt: other = null }) {
   $("confirm-alt").textContent = other?.text ?? "";
   box._alt = other?.onClick ?? null;
   box.hidden = false;
-  confirmBack = from ?? null;
+  confirmBack = /** @type {HTMLElement | null} */ (from ?? null);
   box._yes = onYes;
   $("confirm-no").focus();
 }
 function confirmClose(back = true) {
-  const box = $("confirm");
+  const box = /** @type {ConfirmBox} */ ($("confirm"));
   if (box.hidden) return false;
   box.hidden = true;
   box._yes = null;
@@ -1524,7 +1532,7 @@ function renderKinds() {
   }
   // 封着的那种棋：签右上角一个小圈（形状，不只靠颜色），悬停、读屏写「象棋（封盘）」
   for (const b of document.querySelectorAll("#kinds [data-k]")) {
-    const k = b.dataset.k;
+    const k = /** @type {string} */ (b.dataset.k);
     const on = !!sealed[k] && k !== S.kind;
     b.classList.toggle("sealed", on);
     b.title = `${KIND_NAME[k]}${on ? "（封盘）" : ""}（Alt+${["gomoku", "go", "xiangqi"].indexOf(k) + 1}）`;
@@ -1778,11 +1786,13 @@ function markOverflow() {
   const pg = $("p-game");
   const pgBelow = pg.parentNode === $("chat-body") && pg.scrollHeight - pg.clientHeight - pg.scrollTop > 4;
   const sr = side.getBoundingClientRect();
+  /** @type {{ el: HTMLElement, below: boolean, r: DOMRect }[]} */
   const scrollers = [];
   for (const x of seen) {
     x.el.toggleAttribute("data-more-below", x.below);
     x.el.toggleAttribute("data-more-above", x.above);
-    if (x.can) scrollers.push(x);
+    // can 为真时一定量过（shown），r 不是 null
+    if (x.can) scrollers.push(/** @type {typeof scrollers[number]} */ (x));
   }
   pg.toggleAttribute("data-more-below", pgBelow);
   // 复盘那张纸也是：放不下时整张在纸里滚，没到底时底边一层纸色渐隐 +「往下还有 ⌄」（不在侧边栏里，上面那一圈管不到）
@@ -1991,7 +2001,8 @@ function render() {
   // 只是菜单开着停的：菜单盖着棋盘，收起就接着下，不出「暂停了」那一块
   $("paused").hidden = !S.paused || pauseWhy() === "menu";
   if (S.paused) {
-    const why = pauseWhy();
+    // 停着时三处里至少有一处，why 不是 null
+    const why = /** @type {string} */ (pauseWhy());
     $("paused").dataset.why = why;
     $("paused-why").textContent = why === "you" ? "你按了暂停，棋先停着。" : "电脑全屏了或开着打游戏模式，棋先停着。";
   }
@@ -2185,7 +2196,7 @@ function renderActs_() {
   // 围棋的「停一手」：下着时多一枚纸签
   const ps = alt().passSlip?.() ?? null;
   $("act4").hidden = !ps;
-  $("act4").disabled = !!ps?.disabled;
+  /** @type {HTMLButtonElement} */ ($("act4")).disabled = !!ps?.disabled;
   // 启蒙、残局：「下一课」「下一题」侧边栏有大按钮、棋盘边上有一行，上沿不再放第三个
   const st = primerOn() && !S.viewing && !S.review ? pp().nextStep?.() : null;
   if (st && !st.disabled) {
@@ -2422,7 +2433,7 @@ function renderEndCard(d) {
 /** 「确定吗？」小笺：贴在那颗半透明的子旁边，放在它空着的一边，不挡别的子。 */
 function renderSlip() {
   const slip = $("slip");
-  const say = slip.querySelector(".slip-say");
+  const say = /** @type {HTMLElement} */ (slip.querySelector(".slip-say"));
   say.textContent = "确定吗？";
   if (SLIP[S.kind]) return SLIP[S.kind](slip, say);
   $("slip-go").textContent = "就下这里";
@@ -2551,6 +2562,7 @@ function copyByHand(text) {
 
 /** 围棋导出：页面这边写好 SGF（复制用，带她讲过的复盘），插件存成文件（数据文件夹 exports\）。 */
 function exportGo(rec) {
+  /** @type {Record<number, string>} */
   const comments = {};
   if (rec.review?.summary) comments[0] = rec.review.summary;
   for (const [t, text] of Object.entries(rec.review?.points ?? {})) if (Number(t) > 0) comments[Number(t)] = text;
@@ -2706,7 +2718,7 @@ function renderSettings() {
     }
     for (const b of document.querySelectorAll("[data-giver]")) {
       setRadio(b, b.dataset.giver === S.prefs.goGiver);
-      b.disabled = S.prefs.goHandicap < 2;
+      /** @type {HTMLButtonElement} */ (b).disabled = S.prefs.goHandicap < 2;
     }
     for (const b of document.querySelectorAll("[data-place]")) setRadio(b, b.dataset.place === S.prefs.goPlace);
     const hc = Math.min(max, S.prefs.goHandicap);
@@ -2744,7 +2756,7 @@ function renderSettings() {
   }
   // 揭棋的细则：士象自由；让子不用（揭棋不让子）
   $("jq-set").hidden = md !== "jieqi";
-  $("lbl-xqhc").parentElement.hidden = md === "jieqi";
+  /** @type {HTMLElement} */ ($("lbl-xqhc").parentElement).hidden = md === "jieqi";
   $("xqhc-note").hidden = md === "jieqi";
   renderRuleChips(ruleVariants("xiangqi", "jieqi"));
   for (const b of document.querySelectorAll("[data-talk]")) setRadio(b, b.dataset.talk === talkLevel);
@@ -2766,11 +2778,11 @@ function renderSettings() {
         : later && S.prefs.level !== gm.level ? "下一局起用。" : "";
   // 每一档是什么意思：挂在那一档的悬停上（笺上不每次都摆一句）
   for (const b of $("sheet").querySelectorAll("[data-level]")) {
-    const l = b.dataset.level;
+    const l = /** @type {string} */ (b.dataset.level);
     b.title = b.hidden
       ? ""
       : isGo
-        ? levelNote(l, S.prefs.goSize)
+        ? levelNote(/** @type {"easy" | "normal" | "hard"} */ (l), S.prefs.goSize)
         : isXq && md === "jieqi"
           ? l === "adaptive"
             ? "揭棋没有「棋逢对手」，按「认真」下。"
@@ -2823,7 +2835,7 @@ function renderSettings() {
     const used = S.left.dayMax - S.left.day;
     day.textContent = `今日还能说 ${S.left.day} 句（所有小游戏一共 ${S.left.dayMax} 句）`;
     $("daybar").style.width = `${Math.min(100, (used / S.left.dayMax) * 100)}%`;
-    $("daybar").parentElement.hidden = false;
+    /** @type {HTMLElement} */ ($("daybar").parentElement).hidden = false;
     low.hidden = !S.left.low;
     low.textContent =
       S.left.day > 0
@@ -2831,17 +2843,17 @@ function renderSettings() {
         : "今天的用完了：她用台词陪你，明天恢复。上限在「扩展 ▸ 小游戏」里改。";
   } else {
     day.textContent = S.modelAvailable ? "今天还没和她说话。" : "她现在只说台词。";
-    $("daybar").parentElement.hidden = true;
+    /** @type {HTMLElement} */ ($("daybar").parentElement).hidden = true;
     low.hidden = true;
   }
   setNote("model-note", modelNote());
   // 「局后她提一句」是关了棋盘以后她在桌面上说的：没有模型（单独运行，没有桌面）时不出
-  $("lbl-aftertalk").parentElement.hidden = noModel();
+  /** @type {HTMLElement} */ ($("lbl-aftertalk").parentElement).hidden = noModel();
   // 棋缘藏着：旧记里不出「清掉棋缘」（后台照旧记着，接上模型还在）
   $("clear-bond-row").hidden = bondHidden();
   renderQ3Settings();
   // 「棋伴」底下两项（局后她提一句、她约你下棋）都不出时，标题也不出（单独运行时只剩一个空标题）
-  $("set-h-companion").hidden = $("lbl-aftertalk").parentElement.hidden && $("invite-set").hidden;
+  $("set-h-companion").hidden = /** @type {HTMLElement} */ ($("lbl-aftertalk").parentElement).hidden && $("invite-set").hidden;
   renderDebug();
   // 花样：她提过才出现；连珠禁手只给五子棋
   const vshow = { mirror: canUse("mirror"), blitz: canUse("blitz"), series: canUse("series"), renju: canUse("renju") && S.prefs.game === "gomoku" };
@@ -2863,7 +2875,7 @@ function renderDebug() {
   $("debug-mark").hidden = !on;
   // 单独运行、地址没带 ?debug：设置里没有调试开关（插件推来的 debuggable，docs/standalone.md §21）
   $("debug-set").hidden = a.debuggable === false;
-  $("debug-on").checked = on;
+  /** @type {HTMLInputElement} */ ($("debug-on")).checked = on;
   const as = a.as ?? null;
   for (const b of document.querySelectorAll("[data-debugas]")) setRadio(b, b.dataset.debugas === (as === null ? "real" : String(as)));
   $("debug-note").textContent = on ? `她照这时的棋缘说话（开局那句、语气）；换了以后下一局开局她说一次。实际是「${STAGE_NAMES[a.real] ?? ""}」。` : "";
@@ -2888,7 +2900,7 @@ function syncDebugPanel(on) {
       // 加载的这一会儿又关掉了
       if (!Q2.access.debug || S.debugPanel) return;
       S.debugPanel = mountDebugPanel($("debug-tools"), {
-        stage: $("ktip").parentElement,
+        stage: /** @type {HTMLElement} */ ($("ktip").parentElement),
         lighting,
         feel,
         api: sceneApi,
@@ -2900,7 +2912,7 @@ function syncDebugPanel(on) {
         replayed: () => afterRehearsal(),
         // 曲：临时指定一组（不改设置；关掉调试时 destroy 回到跟着时辰）
         music: {
-          force: (k) => music.force(k),
+          force: (k) => music.force(/** @type {import("./music.js").ListKey | null} */ (k)),
           forced: () => music.forced(),
           on: () => S.prefs.sound === true && S.prefs.music === true,
         },
@@ -2948,7 +2960,7 @@ function renderXqSettings(playing) {
   for (const b of document.querySelectorAll("[data-xqhc]")) setRadio(b, b.dataset.xqhc === S.prefs.xqHandicap);
   for (const b of document.querySelectorAll("[data-xqgiver]")) {
     setRadio(b, b.dataset.xqgiver === S.prefs.xqGiver);
-    b.disabled = S.prefs.xqHandicap === "none";
+    /** @type {HTMLButtonElement} */ (b).disabled = S.prefs.xqHandicap === "none";
   }
   for (const b of document.querySelectorAll("[data-xqcoords]")) setRadio(b, b.dataset.xqcoords === S.prefs.xqCoords);
   const hc = S.prefs.xqHandicap;
@@ -3007,7 +3019,7 @@ function renderGmEngine() {
   $("gmeng-state").textContent = text;
   $("gmeng-state").classList.toggle("bad", st.kind === "error");
   for (const b of document.querySelectorAll("[data-gmeng]")) setRadio(b, (b.dataset.gmeng === "on") === (c.on !== false));
-  const path = $("gmeng-path");
+  const path = /** @type {HTMLInputElement} */ ($("gmeng-path"));
   if (document.activeElement !== path) path.value = c.path ?? "";
   $("gmeng-how").hidden = st.kind === "ok" || st.kind === "checking";
   $("gmeng-onoff").hidden = !c.path;
@@ -3039,8 +3051,8 @@ function renderEngine() {
   $("xqeng-state").classList.toggle("bad", st.kind === "error");
   for (const b of document.querySelectorAll("[data-xqeng]")) setRadio(b, (b.dataset.xqeng === "on") === (c.on !== false));
   for (const b of document.querySelectorAll("[data-xqengms]")) setRadio(b, Number(b.dataset.xqengms) === c.ms);
-  const path = $("xqeng-path");
-  const nnue = $("xqeng-nnue");
+  const path = /** @type {HTMLInputElement} */ ($("xqeng-path"));
+  const nnue = /** @type {HTMLInputElement} */ ($("xqeng-nnue"));
   if (document.activeElement !== path) path.value = c.path ?? "";
   if (document.activeElement !== nnue) nnue.value = c.evalFile ?? "";
   // 没装过、或者用不了：三步说明；能用了收起来
@@ -3258,7 +3270,7 @@ function placeSlips() {
   const b = st.getAnimations().some((a) => a.id === "rv-flip") && st.offsetParent === wrap ? { x: st.offsetLeft, y: st.offsetTop, s: st.offsetWidth } : { x: sr.left - wr.left, y: sr.top - wr.top, s: sr.width };
   const slips = $("slips");
   // 第一个看得见的按钮（换玩法的显隐在 renderKinds 里定，所以在这里量）
-  const vis = [...slips.children].filter((b) => !b.hidden && b.getClientRects().length && b.textContent.trim());
+  const vis = [.../** @type {HTMLCollectionOf<HTMLElement>} */ (slips.children)].filter((b) => !b.hidden && b.getClientRects().length && b.textContent.trim());
   for (const b of slips.children) b.classList.toggle("first", b === vis[0]);
   const narrow = card.dataset.layout === "narrow";
   // 这一行按钮写在棋盘外框线和画布下沿之间那一条盘边里（web/board-edge.js：layout 让棋盘留够这一条，棋盘画的时候报它从哪儿起）
@@ -3421,7 +3433,8 @@ function placeSlips() {
   const bx = list.filter((p) => p.type === "box");
   useBoxes(bx.length ? { you: at(bx.find((p) => p.who === "you")), her: at(bx.find((p) => p.who === "her")) } : null);
   const key = `${propsKey(list)}|${darkTheme() ? "d" : "l"}`;
-  const changed = lighting.setProps(list, key, litPainter());
+  // feel-lighting.d.ts 还没写 setProps、setCarve
+  const changed = /** @type {any} */ (lighting).setProps(list, key, litPainter());
   paintProps(list, key, W, H);
   // 这一行字刻进盘边（光照层开着时）
   const carveChanged = carveSlips(b, wr);
@@ -3464,7 +3477,7 @@ function carveSlips(b, wr) {
   const carved = lighting.on() && !moving.length && !listShown() && !$("board").hidden && !slips.hidden;
   slips.classList.toggle("carved", carved);
   const cv = carved ? carveOf(slips, b, wr) : [];
-  return lighting.setCarve(cv, JSON.stringify(cv));
+  return /** @type {any} */ (lighting).setCarve(cv, JSON.stringify(cv));
 }
 /** 等按钮换一套的动画播完再刻（只排一次）。 */
 let carveWait = false;
@@ -3478,7 +3491,7 @@ function carveOf(slips, b, wr) {
   const range = document.createRange();
   for (const btn of slips.children) {
     if (!(btn instanceof HTMLElement) || btn.hidden || !btn.getClientRects().length) continue;
-    const tone = (btn.disabled ? "off" : btn.matches(".ink, .red") ? "red" : "ink") + dk;
+    const tone = (/** @type {HTMLButtonElement} */ (btn).disabled ? "off" : btn.matches(".ink, .red") ? "red" : "ink") + dk;
     const walk = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;
@@ -3539,7 +3552,7 @@ function renderCapMarks(list, capsAll, W) {
 /** 光照层没开（2d、关）时，摆件画在 #props 上；开着时这张藏起来。 */
 let props2dKey = "";
 function paintProps(list, key, W, H) {
-  const cv = $("props");
+  const cv = /** @type {HTMLCanvasElement} */ ($("props"));
   const gl = lighting.on();
   cv.hidden = gl || !list.length;
   if (cv.hidden) {
@@ -3751,7 +3764,7 @@ board.addEventListener("keydown", (e) => {
 // 启蒙的课表：上下挑一课、回车开始（课表露着的时候棋盘藏起来，键在这里接）
 $("primer-list").addEventListener("keydown", (e) => {
   const jr = alt() === gzj || alt() === xqj || alt() === goj;
-  if ((alt() !== xqp && alt() !== gop && !jr) || e.target !== $("primer-list") && !(jr && $("primer-list").contains(e.target))) return;
+  if ((alt() !== xqp && alt() !== gop && !jr) || e.target !== $("primer-list") && !(jr && $("primer-list").contains(/** @type {Node | null} */ (e.target)))) return;
   if (alt().key(e)) render();
 });
 document.addEventListener("keydown", (e) => {
@@ -3843,7 +3856,7 @@ $("act2").addEventListener("click", () => {
   return go();
 });
 $("confirm-yes").addEventListener("click", () => {
-  const fn = $("confirm")._yes;
+  const fn = /** @type {ConfirmBox} */ ($("confirm"))._yes;
   confirmClose(false);
   fn?.();
   render();
@@ -3851,7 +3864,7 @@ $("confirm-yes").addEventListener("click", () => {
 });
 $("confirm-no").addEventListener("click", () => confirmClose());
 $("confirm-alt").addEventListener("click", () => {
-  const fn = $("confirm")._alt;
+  const fn = /** @type {ConfirmBox} */ ($("confirm"))._alt;
   confirmClose(false);
   fn?.();
   render();
@@ -3919,7 +3932,7 @@ $("hcoffer").addEventListener("click", () => {
 });
 $("rv-askform").addEventListener("submit", (e) => {
   e.preventDefault();
-  const input = $("rv-ask");
+  const input = /** @type {HTMLInputElement} */ ($("rv-ask"));
   const text = input.value.trim().slice(0, 200);
   if (!text || !S.review) return;
   input.value = "";
@@ -3927,8 +3940,11 @@ $("rv-askform").addEventListener("submit", (e) => {
   reviewAsk(text);
 });
 // 预先填的那一句（fillAsk）：一点进去整句选中，直接打字就换掉；打过字就算你的
-$("rv-ask").addEventListener("focus", (e) => e.target.dataset.auto === "1" && e.target.select());
-$("rv-ask").addEventListener("input", (e) => (e.target.dataset.auto = ""));
+$("rv-ask").addEventListener("focus", (e) => {
+  const t = /** @type {HTMLInputElement} */ (e.target);
+  return t.dataset.auto === "1" && t.select();
+});
+$("rv-ask").addEventListener("input", (e) => (/** @type {HTMLInputElement} */ (e.target).dataset.auto = ""));
 // 围棋的 slipGo、slipBack 不自己重画（五子棋、象棋的自己画）
 $("slip-go").addEventListener("click", () => (playNow().slipGo(), S.kind === "go" && render()));
 $("slip-back").addEventListener("click", () => (playNow().slipBack(), S.kind === "go" && render()));
@@ -3959,7 +3975,7 @@ $("nclose").addEventListener("click", () => cirra?.close());
   }
   if (typeof cirra?.maximize === "function") {
     const showMax = (on) => {
-      nmax.querySelector("use").setAttribute("href", on ? "#wi-restore" : "#wi-max");
+      /** @type {Element} */ (nmax.querySelector("use")).setAttribute("href", on ? "#wi-restore" : "#wi-max");
       nmax.title = on ? "还原（回到原来的大小；双击上沿也行）" : "放大（铺满屏幕；双击上沿也行）";
       nmax.setAttribute("aria-label", on ? "还原窗口" : "放大窗口");
       nmax.dataset.on = on ? "1" : "";
@@ -3991,7 +4007,7 @@ $("more").addEventListener("click", () => send({ type: "records", offset: S.reco
 
 $("askform").addEventListener("submit", (e) => {
   e.preventDefault();
-  const input = $("ask");
+  const input = /** @type {HTMLInputElement} */ ($("ask"));
   const text = input.value.trim().slice(0, 200);
   if (!text || !alt().started) return;
   input.value = "";
@@ -4003,7 +4019,7 @@ for (const b of document.querySelectorAll("[data-level]"))
     // 最强（X4，只有象棋、装了 Pikafish）：存成全力 + xqStrong；点别的档就不是最强了
     S.prefs.xqStrong = b.dataset.level === "strong";
     // 难度按棋种记（docs/board-games-ui.md §6 第 8 条）：level 和这种棋那一份一起改
-    S.prefs = withLevel(S.prefs, b.dataset.level === "strong" ? "hard" : b.dataset.level);
+    S.prefs = withLevel(S.prefs, b.dataset.level === "strong" ? "hard" : /** @type {string} */ (b.dataset.level));
     S.prefs.adaptSeen = true;
     // 五子棋还没下子的这一局直接换（gomoku-play.js 的 relevel；围棋、象棋下一局起用）
     if (S.kind === "gomoku") gmNow().relevel(S.prefs.level);
@@ -4072,9 +4088,9 @@ $("sheet-go").addEventListener("click", sheetGo);
 // 焦点在单选项上按回车也当「开始」（单选项本来就选上了，回车没有别的用处；花样那种开关不管）
 $("sheet").addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-  const b = e.target.closest?.("button[aria-checked]");
+  const b = /** @type {HTMLElement} */ (e.target).closest?.("button[aria-checked]");
   if (!b || b.closest("#sheet-ask")) return;
-  const go = $("sheet-go");
+  const go = /** @type {HTMLButtonElement} */ ($("sheet-go"));
   if (go.hidden || go.disabled || !go.offsetParent) return;
   e.preventDefault();
   go.click();
@@ -4178,7 +4194,7 @@ for (const b of document.querySelectorAll("[data-sfx]"))
   });
 // 音量滑块（设置里那一条、音量板里那一条）：拖的时候当场改响度（不存、不整页重画），松开（change）才存、出一声样音。
 // 声音关着时在音量板里拖到 0 以上，就是取消静音
-for (const r of document.querySelectorAll("input[data-vol]")) {
+for (const r of /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll("input[data-vol]"))) {
   r.addEventListener("input", () => {
     const v = cleanVolume(Number(r.value)) ?? VOLUME_DEFAULT;
     S.prefs.volume = v;
@@ -4204,20 +4220,20 @@ function renderVolume() {
   const v = volumeOf();
   const muted = volumeIcon(S.prefs.sound === true, v) === "off";
   const icon = volumeIcon(S.prefs.sound === true, v, sfxOn() || S.prefs.ambient !== false || S.prefs.music === true);
-  volBtn.querySelector("use").setAttribute("href", `#wi-vol-${icon}`);
+  /** @type {Element} */ (volBtn.querySelector("use")).setAttribute("href", `#wi-vol-${icon}`);
   volBtn.dataset.icon = icon;
   const what = icon === "off" ? "静音" : `${v}`;
   volBtn.setAttribute("aria-label", `音量：${what}`);
   volBtn.title = icon === "off" ? "音量：静音（点开调）" : `音量：${v}`;
-  for (const r of document.querySelectorAll("input[data-vol]")) {
+  for (const r of /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll("input[data-vol]"))) {
     if (document.activeElement !== r || r.value !== String(v)) r.value = String(v);
     r.setAttribute("aria-valuetext", v === 0 ? "0，静音" : `${v}`);
-    const out = r.parentElement.querySelector(".vol-num");
+    const out = /** @type {HTMLElement} */ (r.parentElement).querySelector(".vol-num");
     if (out) out.textContent = String(v);
   }
   for (const b of document.querySelectorAll("[data-mute]")) setRadio(b, b.dataset.mute === (muted ? "on" : "off"));
   for (const b of document.querySelectorAll("[data-sfx]")) setRadio(b, b.dataset.sfx === (sfxOn() ? "on" : "off"));
-  for (const b of volPanel.querySelectorAll("[data-sfx], [data-ambient], [data-music]")) b.disabled = muted;
+  for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (volPanel.querySelectorAll("[data-sfx], [data-ambient], [data-music]"))) b.disabled = muted;
 }
 const volOpen = () => !volPanel.hidden;
 function toggleVolPanel(open, focusBack = false) {
@@ -4233,7 +4249,8 @@ volBtn.addEventListener("click", () => toggleVolPanel(!volOpen(), true));
 document.addEventListener(
   "pointerdown",
   (e) => {
-    if (volOpen() && !volPanel.contains(e.target) && !volBtn.contains(e.target)) toggleVolPanel(false);
+    const t = /** @type {Node | null} */ (e.target);
+    if (volOpen() && !volPanel.contains(t) && !volBtn.contains(t)) toggleVolPanel(false);
   },
   true,
 );
@@ -4249,7 +4266,7 @@ window.addEventListener(
   true,
 );
 volPanel.addEventListener("focusout", (e) => {
-  const to = e.relatedTarget;
+  const to = /** @type {Node | null} */ (e.relatedTarget);
   if (to && !volPanel.contains(to) && to !== volBtn) toggleVolPanel(false);
 });
 // 窗外（web/ambient.js）：开（默认）· 关；挑了就存
@@ -4284,14 +4301,14 @@ for (const b of document.querySelectorAll("[data-place]"))
     render();
   });
 // 象棋：执红执黑、让子、谁让谁、坐标写法（没在下的时候棋盘上直接换）
-for (const [attr, key, ok] of [
+for (const [attr, key, ok] of /** @type {[string, string, string[]][]} */ ([
   ["xqhc", "xqHandicap", XQ_HANDICAPS],
   ["xqgiver", "xqGiver", ["her", "you"]],
   ["xqcoords", "xqCoords", ["files", "letters"]],
-])
+]))
   for (const b of document.querySelectorAll(`[data-${attr}]`))
     b.addEventListener("click", () => {
-      const v = b.dataset[attr];
+      const v = /** @type {string} */ (b.dataset[attr]);
       if (!ok.includes(v)) return;
       S.prefs[key] = v;
       savePrefs();
@@ -4305,14 +4322,14 @@ for (const [id, key] of [
   ["xqeng-nnue", "evalFile"],
 ])
   $(id).addEventListener("change", (e) => {
-    const v = e.target.value.trim().replace(/^"(.*)"$/, "$1");
+    const v = /** @type {HTMLInputElement} */ (e.target).value.trim().replace(/^"(.*)"$/, "$1");
     if (v !== (engine.config[key] ?? "")) engine.set({ [key]: v, ...(key === "path" && v ? { on: true } : {}) });
   });
 $("xqeng-find").addEventListener("click", () => engine.find());
 // 五子棋引擎（Rapfi）：同上
 for (const b of document.querySelectorAll("[data-gmeng]")) b.addEventListener("click", () => rapfi.set({ on: b.dataset.gmeng === "on" }));
 $("gmeng-path").addEventListener("change", (e) => {
-  const v = e.target.value.trim().replace(/^"(.*)"$/, "$1");
+  const v = /** @type {HTMLInputElement} */ (e.target).value.trim().replace(/^"(.*)"$/, "$1");
   if (v !== (rapfi.config.path ?? "")) rapfi.set({ path: v, ...(v ? { on: true } : {}) });
 });
 $("gmeng-find").addEventListener("click", () => rapfi.find());
@@ -4322,7 +4339,7 @@ $("gmeng-more").addEventListener("click", () => {
   $("gmeng-path").focus();
 });
 $("gmeng-check").addEventListener("click", () => {
-  const v = $("gmeng-path").value.trim().replace(/^"(.*)"$/, "$1");
+  const v = /** @type {HTMLInputElement} */ ($("gmeng-path")).value.trim().replace(/^"(.*)"$/, "$1");
   if (v && v !== rapfi.config.path) rapfi.set({ path: v, on: true });
   else rapfi.check();
 });
@@ -4332,13 +4349,13 @@ $("xqeng-more").addEventListener("click", () => {
   $("xqeng-path").focus();
 });
 $("xqeng-check").addEventListener("click", () => {
-  const v = $("xqeng-path").value.trim().replace(/^"(.*)"$/, "$1");
+  const v = /** @type {HTMLInputElement} */ ($("xqeng-path")).value.trim().replace(/^"(.*)"$/, "$1");
   if (v && v !== engine.config.path) engine.set({ path: v, on: true });
   else engine.check();
 });
 for (const b of document.querySelectorAll("[data-talk]"))
   b.addEventListener("click", () => {
-    talkLevel = b.dataset.talk;
+    talkLevel = /** @type {string} */ (b.dataset.talk);
     send({ type: "talk-level", level: talkLevel });
     render();
   });
@@ -4357,7 +4374,7 @@ for (const b of document.querySelectorAll("[data-invite]"))
     render();
   });
 armed($("clear-album"), "清掉棋谱本", () => send({ type: "clear-album" }));
-$("debug-on").addEventListener("change", (e) => saveDebug({ on: e.target.checked, as: e.target.checked ? (S.prefs.debug?.as ?? Q2.access.as ?? null) : null }));
+$("debug-on").addEventListener("change", (e) => saveDebug({ on: /** @type {HTMLInputElement} */ (e.target).checked, as: /** @type {HTMLInputElement} */ (e.target).checked ? (S.prefs.debug?.as ?? Q2.access.as ?? null) : null }));
 for (const b of document.querySelectorAll("[data-debugas]"))
   b.addEventListener("click", () => saveDebug({ on: true, as: b.dataset.debugas === "real" ? null : Number(b.dataset.debugas) }));
 $("debug-mark").addEventListener("click", () => {
@@ -4400,6 +4417,7 @@ function armed(btn, label, fn) {
 armed($("clear-notes"), "清掉棋风笔记", () => send({ type: "clear-notes" }));
 // 存档导出、导入（docs/standalone.md §16）：导入点两次再选文件（会换掉现在的存档）；读进来整个交给插件，插件查过再放着、下次起来时换
 // full：桌面版另存为存到的完整位置（悬停、读屏，bond-view.js 的 showFull）；别的时候没有
+/** @param {string} t @param {string | null} [full] */
 const savesNote = (t, full = null) => {
   $("saves-note").textContent = t;
   showFull($("saves-note"), full);
@@ -4410,8 +4428,8 @@ $("saves-export").addEventListener("click", () => {
 });
 armed($("saves-import"), "导入存档", () => $("saves-file").click());
 $("saves-file").addEventListener("change", async () => {
-  const f = $("saves-file").files?.[0];
-  $("saves-file").value = "";
+  const f = /** @type {HTMLInputElement} */ ($("saves-file")).files?.[0];
+  /** @type {HTMLInputElement} */ ($("saves-file")).value = "";
   if (!f) return;
   if (f.size > 40 * 1024 * 1024) return savesNote("文件太大了，不像棋枰的存档。");
   savesNote("在查……");
@@ -4673,7 +4691,7 @@ if (cirra) {
         // 问得太快：你打的字放回输入框，记录里那一条撤掉
         const k = S.feed.findLastIndex((e) => e.kind === "you" && e.text === m.text);
         if (k >= 0) S.feed.splice(k, 1);
-        const input = $("ask");
+        const input = /** @type {HTMLInputElement} */ ($("ask"));
         if (!input.value && PRESET[m.text] === undefined && m.text !== "为什么？") input.value = m.text;
         $("slow").textContent = String(m.line ?? "慢一点");
         $("slow").hidden = false;
@@ -4953,12 +4971,12 @@ function drawStars() {
     dots += `<circle cx="${(rnd() * 760).toFixed(1)}" cy="${(rnd() * 520).toFixed(1)}" r="${r}" fill="#f4e6cc" opacity="${o}"/>`;
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" preserveAspectRatio="none">${dots}</svg>`;
-  document.querySelector(".stars").style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  /** @type {HTMLElement} */ (document.querySelector(".stars")).style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 drawStars();
 // 水墨（远山、晕染、留白）：程序画一次，颜色、浓淡跟主题（web/ink.js、theme.css 的 --ink-*）
-document.querySelector(".atmo .ink").innerHTML = inkSvg();
-document.querySelector("#stage .stage-ink").innerHTML = plateInkSvg();
+/** @type {HTMLElement} */ (document.querySelector(".atmo .ink")).innerHTML = inkSvg();
+/** @type {HTMLElement} */ (document.querySelector("#stage .stage-ink")).innerHTML = plateInkSvg();
 document.documentElement.dataset.game = S.kind;
 // 字号先按默认（大）挂上，偏好到了再照偏好
 applyTextSize();

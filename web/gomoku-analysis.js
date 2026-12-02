@@ -1,3 +1,4 @@
+// @ts-check
 // 算法多算的那几样（docs/minigames-ai.md §3.2）：局势分、威胁、这一手比最好的差多少、推荐点和「为什么」的标签。
 // 都是数：格子号 0–224、分数是整数、形是几个固定的词；拼给模型的字在插件那一半（src/talk-text.ts）写。
 // 不碰 DOM：页面用 think.js 切成小段跑（她下五子棋的搜索一样），测试直接同步跑。
@@ -29,6 +30,8 @@ const BUDGET_MS = 220;
  * 一个局面的分析：color 是该下的那一方。结果 { score, ranked: [{ i, score }]（好的在前）, note, depth }，分数从 color 那边看。
  * 用法和 Search 一样：step(sliceMs) 一段段跑（think.js 的 runSliced），或者 run() 一口气算完。
  */
+/** @typedef {import("./gomoku-analysis.js").Ranked} Ranked */
+/** @typedef {import("./gomoku-ai.js").Candidate} Candidate */
 export class Analysis {
   constructor(cells, color, opts = {}) {
     this.color = color;
@@ -42,7 +45,9 @@ export class Analysis {
     this.include = opts.include ?? null;
     this.deadline = this.now() + (opts.budgetMs ?? BUDGET_MS);
     this.done = false;
+    /** @type {import("./gomoku-analysis.js").AnalysisResult | null} */
     this.best = null;
+    /** 算完的最深一层。 @type {{ ranked: Ranked[], depth: number, raw: Ranked[] } | null} */
     this.completed = null;
     this.it = this.analyze();
   }
@@ -68,6 +73,7 @@ export class Analysis {
     return this.best;
   }
 
+  /** @param {{ ranked: Ranked[], depth: number, note?: any }} r */
   finish({ ranked, depth, note }) {
     if (this.done) return;
     this.best = { score: ranked[0]?.score ?? 0, ranked, depth, note: note ?? (ranked.length ? noteOf(ranked[0].score) : "none") };
@@ -81,12 +87,12 @@ export class Analysis {
     const cands = b.candidates(color);
     if (!cands.length) return this.finish({ ranked: [], depth: 0, note: "none" });
     const f = forced(cands);
-    if (f?.win) return this.finish({ ranked: [{ i: f.move.i, score: WON }], depth: 0, note: f.win === 1 ? "five" : "win" });
-    if (f?.lose) return this.finish({ ranked: [{ i: f.moves[0].i, score: -WON }], depth: 0, note: "lose" });
+    if (f?.win) return this.finish({ ranked: [{ i: /** @type {Candidate} */ (f.move).i, score: WON }], depth: 0, note: f.win === 1 ? "five" : "win" });
+    if (f?.lose) return this.finish({ ranked: [{ i: /** @type {Candidate[]} */ (f.moves)[0].i, score: -WON }], depth: 0, note: "lose" });
     const v = yield* s.vcf(color, this.vcfDepth);
     if (v !== null) return this.finish({ ranked: [{ i: v, score: WON }], depth: 0, note: "win" });
     let list = (f?.moves?.length ? f.moves : cands).sort((p, q) => priority(q) - priority(p)).slice(0, this.top);
-    if (this.include !== null && !list.some((c) => c.i === this.include)) list.push(cands.find((c) => c.i === this.include) ?? { i: this.include });
+    if (this.include !== null && !list.some((c) => c.i === this.include)) list.push(/** @type {Candidate} */ (cands.find((c) => c.i === this.include) ?? { i: this.include }));
     const opp = other(color);
     for (let depth = 1; depth <= this.maxDepth; depth++) {
       const ranked = [];
@@ -107,9 +113,10 @@ export class Analysis {
       this.completed = { ranked, depth, raw };
       if (Math.abs(ranked[0].score) >= WON / 2) break;
       const order = new Map(ranked.map((r, k) => [r.i, k]));
-      list = list.slice().sort((p, q) => order.get(p.i) - order.get(q.i));
+      list = list.slice().sort((p, q) => /** @type {number} */ (order.get(p.i)) - /** @type {number} */ (order.get(q.i)));
     }
-    this.finish(this.completed);
+    // maxDepth ≥ 1：至少算完了一层
+    this.finish(/** @type {NonNullable<typeof this.completed>} */ (this.completed));
   }
 }
 

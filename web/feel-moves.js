@@ -1,3 +1,4 @@
+// @ts-check
 // 拿起和落下的动作曲线（「E2」，设计 docs/board-games-feel.md §6 E2、§10.6、§11.5；从样片 feel/tactile.js、scenes-d.js、scenes-e.js 来）。
 // 全是纯函数：给「这一下开始以后过了多少毫秒」，回这一刻子在哪、多高、扁不扁、斜不斜。假时钟逐帧录、真时钟播、跳到最后，结果都一样。
 // 单位：偏移按「格」（格距 step 的倍数），高度 h 按子的半径（web/feel-light.js 的 HEIGHT）。
@@ -41,7 +42,10 @@ export function dropCurve(t, { h0 = 2, fall = 200, bounce = 0.12, settle = 140, 
   return { h: Math.max(0, b), squash: sq, landed: true };
 }
 
-/** 落定前左右摇两三下、越摇越小（衰减的摆动，9 Hz）：kt 从停住那一刻算，回倾斜 [tx, ty]。 */
+/**
+ * 落定前左右摇两三下、越摇越小（衰减的摆动，9 Hz）：kt 从停住那一刻算，回倾斜 [tx, ty]。
+ * @returns {[number, number]}
+ */
 export function rock(kt, amp = 0.3) {
   if (kt <= 0) return [0, 0];
   const d = Math.exp(-kt / 110);
@@ -73,7 +77,7 @@ export function gomokuDrop(t, { dir = 1, motion = "normal" } = {}) {
   const k = clamp(t / impact);
   const dy = (1 - easeOut(k)) * (L ? 0.2 : 0.8) * dir;
   const air = L ? 0 : 0.55 * clamp(d.h / HEIGHT.drop);
-  const rk = L ? [0, 0] : rock(t - impact - 40);
+  const rk = L ? /** @type {[number, number]} */ ([0, 0]) : rock(t - impact - 40);
   return { dx: 0, dy, h: d.h, squash: d.squash, tilt: [rk[0], air + rk[1]], press: L ? 0 : pressOf(t, impact), impact };
 }
 
@@ -147,7 +151,7 @@ export function doubtDrop(t, { ax = 0, ay = 0, motion = "normal" } = {}) {
   } else {
     const d = dropCurve(t - MOVE, { h0: 1.5, fall: 170, bounce: L ? 0 : 0.14, press: 0.08, less: L });
     const impact = MOVE + 170;
-    const rk = L ? [0, 0] : rock(t - impact - 40, 0.26);
+    const rk = L ? /** @type {[number, number]} */ ([0, 0]) : rock(t - impact - 40, 0.26);
     return { dx: 0, dy: 0, h: d.h, squash: d.squash, tilt: rk, press: L ? 0 : pressOf(t, impact), impact };
   }
   return { dx, dy, h, squash: 1, tilt: [0, L ? 0 : 0.3 * clamp(h / 2.2)], press: 0, impact: MOVE + 170 };

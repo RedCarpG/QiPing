@@ -38,3 +38,8 @@ export function homeMoves(before: ArrayLike<number>, after: ArrayLike<number>): 
 export function sweepStones(A: Hand, o: { cells: ArrayLike<number> }): boolean;
 /** 摆子：cells（摆好以后的局面）的子一颗颗从罐里摆上来；回 true 表示播了。 */
 export function layStones(A: Hand, o: { cells: ArrayLike<number> }): boolean;
+/** 象棋桌上两只棋盒在窗口里的位置（没有是 null）。 */
+export function useBoxes(b: { you: { x: number; y: number } | null; her: { x: number; y: number } | null } | null): void;
+export function homePieces(A: Hand, o: { before: ArrayLike<number>; after: ArrayLike<number>; colorOf: (p: number) => number; isKing: (p: number) => boolean; youColor?: number }): boolean;
+/** 页面测试看：现在挂着的悬停子。 */
+export function handsNow(): { key: string; blocked: boolean; target: unknown }[];

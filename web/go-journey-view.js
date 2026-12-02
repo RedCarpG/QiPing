@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋「游历」（docs/board-games/journey-design.md §4、plan-done.md §9 R4）：围棋玩法里的「游历」，照象棋那一页（web/xiangqi-journey-view.js）挂进 main.js。
 // 地图、三选一、茶歇、棋摊、侧边栏共用的那一半在 web/journey/ui.js；这里是一关怎么下：死活题（杀、活）、守（救活一块）、
 // 9 路的局（赢几目以上）、关主（较真、捉弄、急性子、记仇），和带着的卡（悔一手、透视、试错、连下、快手……）。
@@ -203,6 +204,7 @@ export function createGoJourney(ctx) {
     ctx.render();
   }
 
+  /** @param {string | null} [note] */
   function after(note = null) {
     const g = lv.g;
     marks = [];
@@ -649,7 +651,8 @@ export function createGoJourney(ctx) {
     };
   }
 
-  const parseCell = (t) => (typeof t === "number" ? t : t === "pass" ? -1 : cellOf(t, n()));
+  // 测试、截图脚本给的都是盘上认得的点
+  const parseCell = (t) => /** @type {number} */ (typeof t === "number" ? t : t === "pass" ? -1 : cellOf(t, n()));
 
   return sh.expose({
     /** 这一关你执哪一色（main.js 摆棋罐）；题（ghost 1）执黑，局问 g.you */

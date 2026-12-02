@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋的逐手分析（docs/go.md §2.2「这一手差多少」、§3.1、§3.2，G2a）：自带引擎（go-engine.js 的 MCTS）给每个局面一个胜率，
 // 一手前后两个局面一比就是这一手的损失；再加上规则读得准的战术事实（go-tactics.js 的征子、Benson，go-life.js 的局部死活）。
 // 照 §3「只说自带引擎看得准的」：
@@ -65,10 +66,17 @@ const clock = () => (typeof performance !== "undefined" ? performance.now() : Da
  *   own（每点归属，黑为正）, over（这局下完了 / 没有能下的点）, pv（主变：每层访问最多的那手，最多 8 手，G4 复盘摆出来用）}。
  */
 export class Analysis {
+  /**
+   * @param {any} game
+   * @param {{ sims?: number, ms?: number, seed?: number, now?: () => number }} [opts]
+   */
   constructor(game, opts = {}) {
     this.game = game;
     this.done = false;
+    /** @type {import("./go-analysis.js").GoRaw | null} */
     this.best = null;
+    /** 局面下完了就没有（done 一开始就是 true，step 不会碰它）。 @type {Search} */
+    this.s;
     if (game.over) {
       this.done = true;
       this.best = { winrate: 0.5, score: 0, sims: 0, top: [], own: new Float32Array(game.size * game.size), over: true, pv: [] };
@@ -276,9 +284,10 @@ export function tactics(game, cell) {
 
 /**
  * tactics 的切片版：每算一次大龙的局部死活 yield 一下（GameAnalysis 一片做一件），最后 return 结果。
- * @returns {Generator<void, ReturnType<typeof tactics>>}
+ * @returns {Generator<void, import("./go-analysis.js").Tactics>}
  */
 export function* tacticsSteps(game, cell) {
+  /** @type {import("./go-analysis.js").Tactics} */
   const res = { captured: 0, errors: [], good: [] };
   if (cell === PASS || cell < 0) return res;
   const b = game.board;
@@ -527,6 +536,10 @@ export function startOf(game) {
  * raws[k] 是下第 k 手之前那个局面的 raw。
  */
 export class GameAnalysis {
+  /**
+   * @param {any} game
+   * @param {{ you?: number, sims?: number, seed?: number, from?: number, now?: () => number }} [opts]
+   */
   constructor(game, { you = BLACK, sims, seed = 1, from = 0, now } = {}) {
     this.you = you;
     this.sims = sims;

@@ -127,3 +127,7 @@ export class Game {
 }
 export function iccs(m: number): string;
 export function parseIccs(text: string): number;
+export interface Position {
+  /** 改了 cells、side 以后重算哈希。 */
+  rehash(): void;
+}

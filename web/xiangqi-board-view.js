@@ -1,3 +1,4 @@
+// @ts-check
 // 画象棋棋盘（docs/xiangqi.md §4）：9 条纵线 × 10 条横线，河（楚河 汉界）、九宫斜线、炮位兵位的小标、上下两排纵线号
 // （下面红方「九 … 一」、上面黑方「1 … 9」；你执黑时整个棋盘转过来，你那边永远在下面）。
 // 子、选中（抬起一点）、能走的点（小圆点）、能吃的子（外面一圈）、最后一步（落点贴着子一圈朱细线、来处朱空心小点）、被将军（将上一圈朱红）、
@@ -46,8 +47,9 @@ const BLACK_FILES = "123456789";
 
 /** @param {HTMLCanvasElement} canvas */
 export function createXiangqiBoardView(canvas) {
-  let g = canvas.getContext("2d");
+  let g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   let px = 0;
+  /** 颜色、材质（CSS 变量读来的；key 是缓存小图用的名字，用到时才算）。 @type {any} */
   let colors = readColors();
   let state = null;
   /** 上一次画的格子（抄一份）。 */
@@ -181,6 +183,7 @@ export function createXiangqiBoardView(canvas) {
   }
 
   /** 格子号 → 画布上的点（flip：你执黑，转过来）。 */
+  /** @returns {[number, number]} */
   function pointOf(s) {
     const { step, x0, y0 } = geometry();
     let f = s % 9;
@@ -338,6 +341,10 @@ export function createXiangqiBoardView(canvas) {
   /**
    * 一颗子。cell：它在哪一格（木纹角度跟着那一格上的子）；grain：直接给角度（碎子那颗已经不在格子上了）。
    * 落着的、抬着的、走着的、碎块剪的都从同一张小图画。
+   * @param {number} cx
+   * @param {number} cy
+   * @param {number} p
+   * @param {{ alpha?: number, h?: number, scale?: number, shadow?: boolean, squash?: number, tilt?: any, press?: number, cell?: number | null, grain?: number | null, at?: any }} [o]
    */
   function piece(cx, cy, p, { alpha = 1, h = 0, scale = 1, shadow = true, squash = 1, tilt = null, press = 0, cell = null, grain = null, at = null } = {}) {
     const { step } = geometry();
@@ -532,7 +539,9 @@ export function createXiangqiBoardView(canvas) {
    *   targets?: number[], check?: number | null, cursor?: number | null, drag?: { s: number, x: number, y: number } | null,
    *   moves?: number, dim?: boolean, pending?: { move: number } | null, hints?: number[],
    *   threats?: { chased: number[], line: [number, number] | null } | null,
-   *   show?: number[], marks?: number[], picked?: number[], ghosts?: { s: number, n: number }[], numbers?: { s: number, n: number }[], paths?: { from: number, to: number }[] }} next
+   *   show?: number[], marks?: number[], picked?: number[], ghosts?: { s: number, n: number }[], numbers?: { s: number, n: number }[], paths?: { from: number, to: number }[],
+   *   drop?: any, good?: number | null, checkMark?: boolean, block?: { cell: number, keys?: number[], points?: number[], onPieces?: boolean } | null,
+   *   crossed?: number | null, goodMark?: number | null, should?: { s: number, n?: number }[] }} next
    * pending：指导里拦着的那一步（子停在落点、半透明）；hints：推荐着（起点虚线框、落点虚线圈 + 1、2）；
    * threats：被捉的子（朱色小角）、叫杀的线（淡朱虚线指向将）。
    * 启蒙（docs/primer.md §2.3）：show 题里「圈着的那一点」（细实线圈）；marks 第二级提示标的点（虚线圈）；picked 多选题点了的点
@@ -549,17 +558,19 @@ export function createXiangqiBoardView(canvas) {
     state = next;
     // 新的一步：拿起 → 划弧 → 落下（拖过去的直接在）、吃的子震碎（悔棋、换局不动：被吃的子直接放回去）
     const key = `${next.moves ?? -1}`;
-    const fresh = prev && key !== lastKey && next.moves === (prev.moves ?? -1) + 1 && next.last >= 0;
+    // 没给 last 当 -1（不是新的一步）
+    const last = next.last ?? -1;
+    const fresh = prev && key !== lastKey && next.moves === (prev.moves ?? -1) + 1 && last >= 0;
     // 吃掉的是谁：看上一次画的那一份（next.cells 和 prev.cells 常常是同一个数组，已经走过了）
-    const eaten = fresh && next.drop !== false ? seen[next.last >> 7] || 0 : 0;
+    const eaten = fresh && next.drop !== false ? seen[last >> 7] || 0 : 0;
     // 木纹跟着子走：被吃那颗的角度先拿出来给碎子
     const tracked = trackGrains(prev, next, key);
     const eatenGrain = fresh ? tracked : null;
     if (key !== lastKey && !fresh) for (const d of drops.splice(0)) d.end();
     lastKey = key;
     seen = Array.from(next.cells);
-    const from = fresh ? next.last & 127 : -1;
-    const to = fresh ? next.last >> 7 : -1;
+    const from = fresh ? last & 127 : -1;
+    const to = fresh ? last >> 7 : -1;
     // 选着的子：挂在效果层上呼吸；走了就不落回去，走子从它现在的高度接着拿
     const sel = next.selected !== null && next.selected !== undefined && next.selected >= 0 && next.cells[next.selected] ? next.selected : null;
     const moved = fresh && prev?.selected === from;
@@ -576,7 +587,7 @@ export function createXiangqiBoardView(canvas) {
       // 这一步将军：按将军的那颗子播（车弦震、马踏蹄、炮隔山打牛、兵顶一下）；她将你、你将她都播
       const ck = next.check !== null && next.check !== undefined && next.check >= 0 ? checkKind(next.cells, next.check, to) : null;
       // 大「将」：只有对弈、指点的那一盘给 checkMark（游历、启蒙、复盘不给），将死那一步也不给
-      const played = ck && checkMove(A, { from, to, piece: p, king: next.check, check: ck, h0, cap, mark: !!next.checkMark });
+      const played = ck && checkMove(A, { from, to, piece: p, king: /** @type {number} */ (next.check), check: ck, h0, cap, mark: !!next.checkMark });
       if (!played) carryPiece(A, { from, to, piece: p, h0, doubt: by === "her" && !!next.drop?.doubt, cap });
       if (next.good === next.last) goodMark(A, { cell: to, at: motion() === "normal" ? 600 : 400 });
     }
@@ -595,7 +606,7 @@ export function createXiangqiBoardView(canvas) {
       blockKey = bk;
       if (blockFx?.live()) blockFx.end();
       const pm = next.pending?.move;
-      blockFx = next.block ? blockFocus(A, { ...next.block, mine: pm !== undefined ? { cell: pm >> 7, v: next.cells[pm & 127], src: pm & 127 } : null }) : null;
+      blockFx = next.block ? blockFocus(A, { ...next.block, mine: pm !== undefined ? /** @type {{ cell: number, v: number }} */ ({ cell: pm >> 7, v: next.cells[pm & 127], src: pm & 127 }) : null }) : null;
       if (next.block) blockSound();
     }
     paint();
@@ -680,6 +691,7 @@ export function createXiangqiBoardView(canvas) {
     }
     pts.push(pointOf(to));
     // 起点让出子的半径，终点停在手数那一圈外面
+    /** @returns {[number, number]} */
     const trim = (a, b, d) => {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       return [a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len];
@@ -725,6 +737,7 @@ export function createXiangqiBoardView(canvas) {
   }
 
   /** 预热用（feel-hand.js 的 rehearseSoon）：盘上第一颗、最后一颗子（一红一黑），画在第一颗那一格上；光照层开着时画法不一样，分开预热。 */
+  /** @returns {import("./feel-hand.js").RehearseSpec | null} */
   const warmSpec = () => {
     if (!state || !px) return null;
     const cells = state.cells;

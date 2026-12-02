@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋的杀法求解器（docs/board-games/journey-design.md §4.3「象棋（R3）」）：N 步杀（连将杀先搜，再放开到所有着）、守和（N 回合不被杀）。
 // 规则照 docs/xiangqi.md §1：困毙算输（轮到的一方没有合法着就输，不管被没被将）；长将不许——最短的杀里不会有重复局面
 // （有的话截掉那一圈就更短），所以「N 步内有没有杀」不用管重复，求最短杀时不碍事。
@@ -313,6 +314,7 @@ export class MatePuzzleRun {
     this.start = this.pos.fen();
     /** 走过的（你、她轮着）。 */
     this.played = [];
+    /** @type {number[]} */ this.yours;
     this.reset();
   }
 

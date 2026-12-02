@@ -8,7 +8,7 @@ import { DELTA, pickLike } from "./mimic.js";
 /**
  * @typedef {{ stake: string, loser: string, text: string }} Owe 欠着的赌注
  * @typedef {{
- *   access: { debug: boolean, debuggable: boolean, as: string | null, stage: number, real: number, stageName: string, can: Record<string, boolean> },
+ *   access: { debug: boolean, debuggable: boolean, as: string | null, stage: number, real: number, stageName: string, can: Record<string, boolean>, hidden?: boolean },
  *   mimic: Record<string, { profile: any, rate: number }>,
  *   wager: { owe?: Owe | null, cur?: unknown, [more: string]: unknown } | null,
  *   series: { game: string, you: number, her: number } | null,

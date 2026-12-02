@@ -1,3 +1,4 @@
+// @ts-check
 // 一套光照和高度（设计 docs/board-games-feel.md §10.2；从样片 feel/tactile.js 来）：三种棋、三份主题都用这一套。
 //   光从左上来（和子上那一点高光同一个方向）。
 //   高度 h 用「子的半径」做单位：0 = 放在盘上，1 = 抬起一个半径。拿起 1、选中（象棋）1.8、拿着走 1.5（弧顶 2）、从手里落下 3、关键一手 3.6。
@@ -51,6 +52,7 @@ export const liftScale = (h) => 1 + LIGHT.grow * pos(h);
  * @param {number} r 子的半径（没放大的）
  * @param {number} h
  */
+/** @param {number} r @param {number} h @param {{ soft?: number, drop?: number, dir?: number[] | null }} [o] */
 export function shadowOf(r, h, { soft = 0.3, drop = 0.08, dir = null } = {}) {
   const k = pos(h);
   const R = r * (1 + soft + LIGHT.spread * k);

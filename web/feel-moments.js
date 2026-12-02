@@ -1,3 +1,4 @@
+// @ts-check
 // 关键时刻的动作曲线和挑子（「E5」，设计 docs/board-games-feel.md §6 E5、§10.3、§10.4、§11.5；样子见 docs/board-games-ui.md「关键时刻」）。
 // 全是纯函数：给「这一下开始以后过了多少毫秒」回高度、偏移；给棋盘回该亮哪几颗、该用哪种将军。起效果在 web/feel-key.js。
 // 单位同 web/feel-moves.js：偏移按「格」，高度按子的半径（web/feel-light.js 的 HEIGHT）。动效三档：normal 全有；less 不弹不浮不震不推；off 不播。

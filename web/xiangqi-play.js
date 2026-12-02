@@ -1,3 +1,4 @@
+// @ts-check
 // 小窗里的象棋（docs/xiangqi.md，X1、X2）：一局的流程——点选 / 拖着走子、走不了说为什么、悔棋、认输、求和（你求和她按局势答；
 // 她一局最多提一次）、她下（自带引擎切片跑）、她认输、一局完了报给插件。main.js 管侧边栏、记录、和插件说话的那一套，
 // 下象棋时把棋盘、上沿、侧边栏「对局」页顶上那一块（形势、被吃的子、记谱、求和）交给这里（createXiangqi 回的那几个函数）。
@@ -77,16 +78,18 @@ export function xqLevelNote(level) {
   return "每步约 1.5 秒，往前看七八步；开局照着谱走。";
 }
 
-const ORDER = [ROOK, KNIGHT, CANNON, ADVISOR, BISHOP, PAWN];
+const ORDER = /** @type {number[]} */ ([ROOK, KNIGHT, CANNON, ADVISOR, BISHOP, PAWN]);
 const COUNT = ["", "一", "两", "三", "四", "五"];
 
 /**
  * @param {{ canvas: HTMLCanvasElement, send(d: unknown): void, render(): void, feedStart(text: string): void,
- *   say(text: string): void, prefs(): Record<string, unknown>, busy(): boolean }} ctx
+ *   say(text: string): void, prefs(): Record<string, any>, busy(): boolean } & Record<string, any>} ctx
+ *   别的（paused、ask、rng、engine、adaptPlan、focusSlip、waitSeat、backToReview……）main.js 按需给。
  */
 export function createXiangqi(ctx) {
   const view = createXiangqiBoardView(ctx.canvas);
   let game = new Game();
+  /** @type {0 | 1} */
   let herColor = BLACK;
   /** 她下一手至少想这么久（她邀请开的那一盘她先，第一手前先停一停，web/kinds.js 的 openPause；用一次就回 0）。 */
   let firstWait = 0;
@@ -157,6 +160,7 @@ export function createXiangqi(ctx) {
   const send = ctx.send;
   const yourTurn = () => started && !over && !game.over && game.turn === youColor() && !thinking && !paused && !ctx.busy();
   // 壳（web/play/）：每个局面的分析（轮到你的时候算还没算的，她在想时不算，不抢她的时间）、快棋的钟
+  /** @type {import("./play/index.js").Play<import("./xiangqi-analysis.js").Raw & { by?: string }>} */
   const play = createPlay(XQ_GAME, ctx, {
     gen: () => gen,
     moves: () => game.moves.length,
@@ -209,7 +213,7 @@ export function createXiangqi(ctx) {
     const giverColor = kind === "none" ? null : who === "her" ? her : her === RED ? BLACK : RED;
     // 揭棋：不让子；还没开局时摆一份全扣着的（真身份开局时才洗）
     if (p.mode === "jieqi") return { kind: "none", who, her: mine ? BLACK : RED, random: side === "random", fen: dealFen(1), mode: "jieqi", jq: { ...JQ_DEFAULT, ...jieqiRulesOf(variantsOfPrefs(p, "jieqi")) } };
-    return { kind, who, her, random, fen: kind === "none" ? START_FEN : handicapFen(kind, giverColor), mode: p.mode === "guide" ? "guide" : "play" };
+    return { kind, who, her, random, fen: kind === "none" ? START_FEN : handicapFen(kind, /** @type {0 | 1} */ (giverColor)), mode: p.mode === "guide" ? "guide" : "play" };
   }
 
   function start(by = "page", opts = {}) {
@@ -602,7 +606,7 @@ export function createXiangqi(ctx) {
         // 她提和（一局最多一次）：过了 30 回合、连续 10 步局面平，双方都没车或者 10 回合没吃子
         if (!drawOffered && !hand && level !== "easy" && game.round > 30 && herScores.length >= 10 && herScores.slice(-10).every((v) => Math.abs(v) <= DRAW_FLAT)) {
           const rooks = game.pos.material(RED)[ROOK] + game.pos.material(BLACK)[ROOK];
-          if (!rooks || game.quiet.at(-1) >= 20) {
+          if (!rooks || /** @type {number} */ (game.quiet.at(-1)) >= 20) {
             drawOffered = true;
             offer = true;
             send({ type: "xq-draw", phase: "offer" });
@@ -663,7 +667,8 @@ export function createXiangqi(ctx) {
       );
     } else {
       // 让着你、指导：不走杀棋（你连着两步大错除外）
-      cancelSearch = runSliced(new Search(game, level, level === "easy" ? { noMate: !allowMate() } : {}), onBest);
+      // 走到这里的只有三档手动的难度
+      cancelSearch = runSliced(new Search(game, /** @type {import("./xiangqi-engine.js").Level} */ (level), level === "easy" ? { noMate: !allowMate() } : {}), onBest);
     }
     ctx.render();
   }
@@ -796,7 +801,7 @@ export function createXiangqi(ctx) {
   }
 
   const canUndo = () =>
-    started && !over && !paused && game.moves.length >= (thinking ? 1 : 2) + (herFirst() ? 1 : 0) && (undosLeft() === null || undosLeft() > 0);
+    started && !over && !paused && game.moves.length >= (thinking ? 1 : 2) + (herFirst() ? 1 : 0) && (undosLeft() === null || /** @type {number} */ (undosLeft()) > 0);
 
   // ── 画 ─────────────────────────────
 
@@ -842,7 +847,7 @@ export function createXiangqi(ctx) {
     // 上沿一律「玩法 · 难度」打头（以前象棋只写难度）；下着的时候执什么在第一格，没开局才写在这里
     // 指点（是对弈里的开关）：「对弈 · 认真 · 指点」
     const lvGuide = started ? (shownLevel ?? lv) : lv;
-    return `${play.levelLine({ guide: md === "guide", level: lv, guideLevel: lvGuide, name: st ? "最强" : null })}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${hc}${engineTag(st)}${md === "guide" && started && !over && showThreats ? " · 威胁开着" : ""}${over ? "" : variantLine("xiangqi", v, { left: clock.left, mode: md, handicap: s.kind !== "none" })}`;
+    return `${play.levelLine({ guide: md === "guide", level: lv, guideLevel: lvGuide, name: st ? "最强" : null })}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${hc}${engineTag(st)}${md === "guide" && started && !over && showThreats ? " · 威胁开着" : ""}${over ? "" : variantLine("xiangqi", v, { left: /** @type {any} */ (clock.left), mode: md, handicap: s.kind !== "none" })}`;
   }
 
   /** 「最强」这局 Pikafish 用不了（出错退回全力那档）时上沿写一句（X4）；别的时候引擎写在侧边栏形势那一行。 */
@@ -948,6 +953,7 @@ export function createXiangqi(ctx) {
   }
 
   /** 威胁的标记（指导里按 T）：你被捉的子（朱色小角）、她叫杀的那一步指向你的将（一道淡朱线）。 */
+  /** @returns {{ chased: number[], line: [number, number] | null } | null} */
   function threatMarks() {
     const pos = game.pos;
     if (pos.side !== youColor()) return null;
@@ -1250,9 +1256,13 @@ export function createXiangqi(ctx) {
    * 复盘时画棋盘（X3）：从开局摆到第 at 步；line（pv、杀法回放）：从这个局面接着摆出来，落点标 1 2 3……（半透明）；
    * ring：标一下的那一步（正在看的那一步落点外一圈）。
    */
+  /**
+   * @param {{ fen?: string, moves: number[], at: number, you?: number, line?: number[] | null, jieqi?: any, reveal?: boolean, good?: boolean, selected?: number | null, targets?: number[], noLast?: boolean, crossed?: number }} o
+   */
   function drawReview({ fen, moves, at, you, line = null, jieqi = null, reveal = false, good = false, selected = null, targets = [], noLast = false, crossed = -1 }) {
     const g = new Game({ fen, xr: jieqi ? jieqiXr(jieqi) : null });
     for (const m of moves.slice(0, at)) if (!g.play(m)) break;
+    /** @type {ArrayLike<number>} */
     let cells = g.pos.cells;
     let ghosts = [];
     if (line?.length) {

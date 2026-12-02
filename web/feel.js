@@ -1,3 +1,4 @@
+// @ts-check
 // 手感的效果层（「E1 基础」，设计 docs/board-games-feel.md §4、§6 E1、§11；样子见 docs/board-games-ui.md「手感基础」）。
 // 棋盘上面叠一张效果 canvas（#fx，和 #board 同一个坐标，四边多出 FX_BLEED），后面的 PR（拿起和落下、终局大字、关键时刻、吃子）都往这里加「一下」：
 //   feel.play({ dur, frame(c, t), done?() })：t 是这一下开始以后过了多少毫秒（0 … dur）；frame 每一帧从头画（效果层每帧先清空）。
@@ -58,7 +59,7 @@ const VARS = {
 };
 
 /**
- * @typedef {{ dur: number, frame(c: any, t: number): void, done?(): void }} Effect
+ * @typedef {import("./feel.js").Effect & { now?: number, plates?: boolean }} Effect
  * @param {{ fx: HTMLCanvasElement, big?: HTMLCanvasElement | null, shake?: HTMLElement[], motion?: () => string,
  *   raf?: (f: FrameRequestCallback) => number, caf?: (id: number) => void, now?: () => number, dpr?: () => number, onFinish?: () => void }} o
  */

@@ -20,5 +20,13 @@ export interface GoPlay {
   freeze(): Record<string, unknown> | null;
   thaw(s: Record<string, unknown>): void;
   readonly thinking: boolean;
+  /** 页面要动画都停下（换页、收起时）。 */
+  halt(): void;
+  resize(px: number): void;
+  pause(): void;
+  /** 插件说试探局要换一级（rung-switch）。 */
+  switchRung(rung: string): void;
+  /** 复盘时画棋盘：从开局摆到第 at 手，line 接着摆出来。 */
+  drawReview(o: { size: number; handicap?: number; komi?: number; moves: number[]; at: number; line?: number[] | null; own?: unknown; numbers?: boolean; good?: boolean }): void;
 }
-export function createGo(ctx: unknown): GoPlay;
+export function createGo(ctx: Record<string, any>): GoPlay; // eslint-disable-line @typescript-eslint/no-explicit-any

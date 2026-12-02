@@ -14,5 +14,17 @@ export interface XiangqiPlay {
   unsealGame(stillPaused?: boolean): void;
   freeze(): Record<string, unknown> | null;
   thaw(s: Record<string, unknown>): void;
+  readonly over: boolean;
+  /** 页面要动画都停下（换页、收起时）。 */
+  halt(): void;
+  resize(px: number): void;
+  pause(): void;
+  /** 插件说试探局要换一级（rung-switch）。 */
+  switchRung(rung: string): void;
+  /** 复盘时画棋盘：从开局摆到第 at 步，line 接着摆出来。 */
+  drawReview(o: { fen?: string; moves: number[]; at: number; you?: number; line?: number[] | null; jieqi?: unknown; reveal?: boolean; good?: boolean; selected?: number | null; targets?: number[]; noLast?: boolean; crossed?: number }): void;
 }
-export function createXiangqi(ctx: unknown): XiangqiPlay;
+export function createXiangqi(ctx: Record<string, any>): XiangqiPlay; // eslint-disable-line @typescript-eslint/no-explicit-any
+export const XQ_HANDICAPS: import("./xiangqi-rules.js").Handicap[];
+export { HANDICAP_NAMES } from "./xiangqi-rules.js";
+export function xqLevelNote(level: string): string;

@@ -1,3 +1,4 @@
+// @ts-check
 // 她下五子棋的算法（本机的，不调模型）：给每个空格打分（看四个方向成了什么形：连五、活四、冲四、活三……），
 // 再做有限深度的搜索（负极大值 + α-β 剪枝，只看分高的几步），全力那档先找「连续冲四」能不能直接赢（VCF）。
 // 三档：让着你（只看一步、会走神）· 认真（看三步）· 全力（逐层加深到时间用完，约 250 毫秒）。
@@ -275,6 +276,7 @@ for (let i = 0; i < SIZE * SIZE; i++) {
   }
 }
 
+/** @typedef {{ i: number, a: number, d: number, f: boolean }} Candidate */
 export class Board {
   constructor(cells) {
     this.cells = Int8Array.from(cells);
@@ -283,7 +285,12 @@ export class Board {
     this.near = new Int16Array(SIZE * SIZE);
     this.count = 0;
     // 每格四个方向的三进制码（两种颜色各一份），put/take 时增量改；有石头（ROCK_CELL）时不用
-    this.code = [null, CODE0.slice(), CODE0.slice()];
+    /** 下标是颜色（1 黑、2 白；0 不用，是 null）。 @type {Int32Array[]} */
+    this.code = /** @type {any[]} */ ([null, CODE0.slice(), CODE0.slice()]);
+    /** 连珠：黑的候选去掉禁手点（Search 的 renju 打开时设）。 @type {boolean | undefined} */
+    this.renju;
+    /** 盲下：这一方看不见 set 里的子（Search 给 persona 漏看时设）。 @type {{ color: number, set: Set<number> } | undefined} */
+    this.blind;
     this.inc = true;
     for (let i = 0; i < this.cells.length; i++) {
       const v = this.cells[i];
@@ -337,8 +344,12 @@ export class Board {
     return this.lend?.[color] ?? 0;
   }
 
-  /** 候选：每个空格对 color 和对方各打一分。 */
+  /**
+   * 候选：每个空格对 color 和对方各打一分。
+   * @returns {Candidate[] & { lost?: boolean }}
+   */
   candidates(color) {
+    /** @type {Candidate[] & { lost?: boolean }} */
     const out = [];
     if (this.count === 0) {
       const c = index(7, 7);
@@ -465,7 +476,7 @@ export class Search {
    * @param cells 棋盘（0 空、1 黑、2 白）
    * @param color 她执哪一方
    * @param level easy | normal | hard
-   * @param opts { rng, budgetMs, now }
+   * @param opts 选项：rng、budgetMs、now……
    */
   constructor(cells, color, level, opts = {}) {
     this.board = new Board(cells);
@@ -485,6 +496,7 @@ export class Search {
      * 页面的分析认为能保住胜势（局势分 ≥ 90）的几个点；有的话她就在这几个里挑（§4.4「赢定了不送」）。persona 的几级都看；
      * 原来三档只在 safeLevel 时看（「跟着你」用到让着你时，web/rungs.js 的 ADAPTIVE_SAFE；手动选的三档不传，照旧）。
      */
+    /** @type {Set<number> | null} */
     this.safe = (p || opts.safeLevel) && opts.safe?.length ? new Set(opts.safe) : null;
     this.budget = opts.budgetMs ?? p?.budgetMs ?? BUDGET[this.level];
     this.started = this.now();
@@ -494,7 +506,9 @@ export class Search {
     /** 结果：{ move, score, depth, note, nodes, ms }；note 是她怎么看的（five 连五、win 要赢了、lose 要输了、forced 只能这么下、search 搜出来的、easy）。 */
     this.best = null;
     /** 算完的最深一层的结果（时间到了用它）。 */
+    /** @type {{ move: number, score: number, depth: number } | null} */
     this.completed = null;
+    /** @type {{ move: number, score: number } | null} */
     this.fallback = null;
     this.maxDepth = MAX_DEPTH[this.level];
     this.rootWidth = ROOT_WIDTH[this.level];
@@ -502,6 +516,7 @@ export class Search {
     /** 根上每一步加的随机（认真那档 0–60，「差不多的几步里随便挑」）。 */
     this.jitterAmp = this.level === "normal" ? 60 : 0;
     this.prio = priority;
+    /** 局面分（persona 换成自己的权重）。 @type {(cands: Candidate[], color?: number) => number} */
     this.evalOf = staticEval;
     /** 逐层加深一次加几层（persona 可以只算奇数层：偶数层是对方最后走一步，偏悲观）。 */
     this.depthStep = 1;
@@ -580,6 +595,7 @@ export class Search {
     const opp = other(this.color);
     for (let depth = 1; depth <= this.maxDepth; depth += this.depthStep) {
       let alpha = -INF;
+      /** @type {{ move: number, score: number, jitter: number } | null} */
       let best = null;
       for (const c of root) {
         this.board.put(c.i, this.color);
@@ -590,13 +606,17 @@ export class Search {
         if (!best || v + jitter > best.score + best.jitter) best = { move: c.i, score: v, jitter };
         if (v > alpha) alpha = v;
       }
-      this.completed = { move: best.move, score: best.score, depth };
-      if (Math.abs(best.score) >= WON / 2) break;
+      // root 至少两步（只有一步前面就回了），best 一定有
+      const top = /** @type {{ move: number, score: number, jitter: number }} */ (best);
+      this.completed = { move: top.move, score: top.score, depth };
+      if (Math.abs(top.score) >= WON / 2) break;
       // 最好的挪到最前面，下一层先算它（剪枝剪得多）
-      const at = root.findIndex((r) => r.i === best.move);
+      const at = root.findIndex((r) => r.i === top.move);
       if (at > 0) root.unshift(...root.splice(at, 1));
     }
-    this.finish(this.completed.move, this.completed.score, noteOf(this.completed.score));
+    // maxDepth ≥ 1，至少算完了一层
+    const done = /** @type {{ move: number, score: number }} */ (this.completed);
+    this.finish(done.move, done.score, noteOf(done.score));
   }
 
   easyPick(cands, f) {
@@ -686,7 +706,8 @@ export class Search {
   /** 赢定了：只留保得住胜势的几步（一个都不在里面就照旧）。 */
   keepSafe(list) {
     if (!this.safe) return list;
-    const kept = list.filter((c) => this.safe.has(c.i));
+    const safe = this.safe;
+    const kept = list.filter((c) => safe.has(c.i));
     return kept.length ? kept : list;
   }
 
