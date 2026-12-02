@@ -80,7 +80,7 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
 
   it("第 13 条：对话页她的神色（下着才有）；复盘下着时是这一局的势；棋录是以前的；复盘时「对局」亮着", async () => {
     const page = await open();
-    // 对话页在菜单「和她说话」里；在右边那张「这一局」里（还没开局时没有那一条）
+    // 对话页在左边那张「对话」里（还没开局时没有那一条）
     await openPage(page, "talk");
     expect(await shown(page, "#mood")).toBe(false);
     await inGame(page);
@@ -89,13 +89,13 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     expect("静思疑喜急").toContain(await page.evaluate(() => document.getElementById("mood-ch").textContent));
     expect((await page.evaluate(() => document.getElementById("mood-say").textContent)).length).toBeGreaterThan(3);
     // 下着时没有复盘——
-    // 以前这里从菜单「复盘本局」进去看这一局的势（一笔水墨的线、转折点）；现在菜单里没有这一项，笺里也没有去复盘的地方
+    // 以前这里从菜单「复盘本局」进去看这一局的势（一笔水墨的线、转折点）；现在菜单里没有这一项，右边「本局」里也没有去复盘的地方
     await openPage(page, "review");
     await page.clock.runFor(100);
     const rv = await page.evaluate(() => ({
       item: (document.querySelector('#menu [data-go="review"]') as any).hidden,
-      rv: document.getElementById("chat").classList.contains("rv"),
-      head: document.querySelectorAll("#chat-head button").length,
+      rv: document.getElementById("ledger").classList.contains("rv"),
+      head: document.querySelectorAll("#ledger-head button").length,
     }));
     expect(rv).toEqual({ item: true, rv: false, head: 0 });
     // 棋录：以前的（从菜单进，那一页没有「对话 · 复盘 · 棋录」那三个字）

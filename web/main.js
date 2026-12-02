@@ -20,7 +20,7 @@ import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./
 import { loadWoods } from "./feel-wood.js";
 import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
-import { boxSlots, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
+import { boxSlots, leftPropBottom, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
 import { useBowls, useBoxes, useFeel, warmLayers } from "./feel-hand.js";
 import { createSound, cue, useSound } from "./sound.js";
 import { VOLUME_DEFAULT, cleanVolume, volumeIcon } from "./volume.js";
@@ -128,6 +128,7 @@ host({
   },
   latestHer,
   layout,
+  openPaper,
   get lighting() {
     return lighting;
   },
@@ -582,11 +583,11 @@ S.paused = false;
 /** 光标在窗口里的位置（桌面上才有；子一直拿在手上，见 floatLocal）。 */
 let floatClient = null;
 /**
- * 「本局」那张笺里看哪一页：
- * 下完之后右侧的对话展开，再切到复盘页。talk 对话（#p-game）· review 复盘（#p-review）。下着时只有对话。
- * 复盘时棋盘往左让出这张笺（layout），窄窗口笺只占下面一截。
+ * 右边「本局」那张纸开着没有（左边「对话」是 S.chatOpen）。纸里下着时是记谱，有复盘（S.review）时复盘那一页压在上面。
+ * 窄窗口两张纸都在棋盘下面，一次只开一张：lastPaper 记后开的是哪张。
  */
-S.panelView = "talk";
+S.ledgerOpen = false;
+S.lastPaper = "chat";
 /** 下完一局、大字和印播完以后自动去复盘（autoReview）：这一局还没去过时为真。 */
 let autoReviewArm = false;
 /** 开了几局（startGame 一次加一）：自动去复盘等的那一下看它，等的时候开了新局就不去。 */
@@ -677,6 +678,7 @@ function beginRehearsal() {
       movedAt: { ...movedAt },
       movedN: { ...movedN },
       chatOpen: S.chatOpen,
+      ledgerOpen: S.ledgerOpen,
       endCard,
       endFresh,
     };
@@ -730,7 +732,7 @@ function endRehearsal() {
   endCard = st.endCard;
   endFresh = st.endFresh;
   S.chatOpen = st.chatOpen;
-  S.panelView = "talk";
+  S.ledgerOpen = !!st.ledgerOpen;
   rehearsalSeq = -1;
   // 播之前在启蒙、残局、游历里：回到那一页（进度在插件那边）
   if (st.primer) startGame();
@@ -1371,9 +1373,9 @@ function fitHerline(say, avail, minFs) {
   herlineWhole.set(say, { whole, cut: [shown, sr] });
   say.classList.add("cut");
   say.tabIndex = 0;
-  say.title = "全句在「本局」（点开）";
+  say.title = "全句在「对话」（点开）";
 }
-// 截断了的那一句：点了、回车拉开右边「本局」（对话里有整句）
+// 截断了的那一句：点了、回车拉开左边「对话」（里面有整句）
 $("herline-say").addEventListener("click", () => {
   if ($("herline-say").classList.contains("cut")) openPage("talk");
 });
@@ -1388,43 +1390,70 @@ function renderChat() {
   const show = !pageNow() && !sheetShown() && !$("board").hidden;
   chat.hidden = !show;
   if (!show && S.chatOpen) S.chatOpen = false;
+  renderLedgerShown(show);
+  // 窄窗口两张纸都摆在棋盘下面：一次只开一张（后开的那张留着）
+  if (card.dataset.layout === "narrow" && S.chatOpen && S.ledgerOpen) {
+    if (S.lastPaper === "ledger") S.chatOpen = false;
+    else S.ledgerOpen = false;
+  }
   chat.classList.toggle("open", S.chatOpen);
-  // 窄窗口：笺开着时棋盘缩到上面、笺在下面（layout 里的 lowPaper），开、收了要重排
-  if (card.dataset.layout === "narrow" && (S.chatOpen && show) !== rvWas) queueMicrotask(layout);
+  chat.classList.toggle("peek", S.chatOpen && peek.chat);
+  // 窄窗口：纸开着时棋盘缩到上面、纸在下面（layout 里的 lowPaper），开、收了要重排
+  const low = (S.chatOpen && show) || (S.ledgerOpen && !$("ledger").hidden);
+  if (card.dataset.layout === "narrow" && low !== rvWas) queueMicrotask(layout);
   $("chat-toggle").setAttribute("aria-expanded", String(S.chatOpen));
-  // 右沿那一条竖写的「这一局」一直是这三个字（开着时挪到笺的左沿，再点收回）
-  $("chat-toggle").setAttribute("aria-label", S.chatOpen ? "收起本局" : "本局");
-  $("chat-toggle").title = S.chatOpen ? "收起（Esc）" : "本局：对话、记谱、题跋";
+  // 左沿那一条竖写的「对话」一直是这两个字（开着时挪到纸的右沿，再点收回）
+  $("chat-toggle").setAttribute("aria-label", S.chatOpen ? "收起对话" : "对话");
+  $("chat-toggle").title = S.chatOpen ? "收起（Esc）" : "对话：她说的、和她说";
   $("chat-panel").inert = !S.chatOpen;
-  // 「这一局」那一页（#p-game）：开着时挪进笺里（一直看得见），收起时回侧边栏（菜单「棋录」那一页也是它）
-  // 复盘那一页（#p-review）也在笺里，和对话两页叠着，panelView 定看哪一页
+  // 「这一局」那一页（#p-game：她的神色、对话、和她说）：开着时挪进左边那张纸（一直看得见），收起时回侧边栏（菜单「棋录」那一页也是它）
   const pg = $("p-game");
-  const rp = $("p-review");
   const body = $("chat-body");
   if (S.chatOpen && pg.parentNode !== body) body.append(pg);
-  if (S.chatOpen && rp.parentNode !== body) body.append(rp);
   if (!S.chatOpen && pg.parentNode !== $("side")) $("side").insertBefore(pg, $("p-primer"));
-  if (!S.chatOpen && rp.parentNode !== $("side")) $("side").insertBefore(rp, $("p-primer"));
-  const rv = S.chatOpen && S.panelView === "review" && !!S.review;
-  if (S.chatOpen) {
-    pg.hidden = false;
-    // 下着时（没得复盘）复盘那一页藏着：不画、也不在每次重画时算这一局的势（renderReview 看 hidden）
-    rp.hidden = !S.review && !reviewable();
-    pg.inert = rv;
-    rp.inert = !rv;
-  } else {
-    pg.inert = false;
-    rp.inert = false;
-  }
-  chat.classList.toggle("rv", rv);
-  renderChatHead(rv);
+  if (S.chatOpen) pg.hidden = false;
+  pg.inert = false;
+  renderLedger();
+}
+/** 右边「本局」那张纸有没有东西：象棋的记谱、围棋的形势（#gopanel 看得见），或者有得复盘。五子棋下着时没有，纸签也不出。 */
+function renderLedgerShown(show) {
+  const led = $("ledger");
+  const gp = $("gopanel");
+  // 记谱、形势：这一盘在下就画进右边那张纸。启蒙、残局、游历那几页右边是那一页（题签、舆图），不出这张纸
+  const on = show && !sideMode();
+  if (on) alt().renderPanel(gp);
+  else gp.hidden = true;
+  const has = on && (!gp.hidden || !!S.review || !!reviewable());
+  led.hidden = !has;
+  if (!has && S.ledgerOpen) S.ledgerOpen = false;
+}
+/** 右边「本局」：下着时是记谱（#gopanel），下完了复盘那一页（#p-review）压在上面。 */
+function renderLedger() {
+  const led = $("ledger");
+  led.classList.toggle("open", S.ledgerOpen);
+  led.classList.toggle("peek", S.ledgerOpen && peek.ledger);
+  $("ledger-toggle").setAttribute("aria-expanded", String(S.ledgerOpen));
+  $("ledger-toggle").setAttribute("aria-label", S.ledgerOpen ? "收起本局" : "本局");
+  $("ledger-toggle").title = S.ledgerOpen ? "收起（Esc）" : "本局：记谱、复盘";
+  $("ledger-panel").inert = !S.ledgerOpen;
+  const rp = $("p-review");
+  const body = $("ledger-body");
+  if (S.ledgerOpen && rp.parentNode !== body) body.append(rp);
+  if (!S.ledgerOpen && rp.parentNode !== $("side")) $("side").insertBefore(rp, $("p-primer"));
+  const rv = S.ledgerOpen && !!S.review;
+  // 下着时（没得复盘）复盘那一页藏着：不画、也不在每次重画时算这一局的势（renderReview 看 hidden）
+  if (S.ledgerOpen) rp.hidden = !S.review && !reviewable();
+  rp.inert = S.ledgerOpen && !rv;
+  $("gopanel").inert = rv;
+  led.classList.toggle("rv", rv);
+  renderLedgerHead(rv);
 }
 /**
- * 笺头：下着、没得复盘时只写「本局」；下完了、看着以前的局时能在对话和复盘之间换。做法：复盘是压在对话上面的另一张笺，
- * 复盘页笺头「‹ 对话 复盘」，对话页笺头「本局」右边挂「复盘 ›」（另一种「甲」是笺头「对话 · 复盘」两个字、内容左右滑）。
+ * 「本局」笺头：下着、没得复盘时只写「本局」；下完了、看着以前的局时能在记谱和复盘之间换。复盘是压在记谱上面的另一张纸，
+ * 复盘页笺头「‹ 本局 复盘」，记谱页笺头「本局」右边挂「复盘 ›」。
  */
-function renderChatHead(rv) {
-  const head = $("chat-head");
+function renderLedgerHead(rv) {
+  const head = $("ledger-head");
   const can = rv || !!S.review || !!reviewable();
   const key = `${can}|${rv}`;
   if (head.dataset.key === key) return;
@@ -1433,14 +1462,10 @@ function renderChatHead(rv) {
   head.classList.toggle("can", can);
   if (!can) {
     head.setAttribute("aria-hidden", "true");
-    head.removeAttribute("role");
-    head.removeAttribute("aria-label");
     head.textContent = "本局";
     return;
   }
   head.removeAttribute("aria-hidden");
-  head.removeAttribute("role");
-  head.removeAttribute("aria-label");
   const btn = (text, view, cls = "") => {
     const b = document.createElement("button");
     b.type = "button";
@@ -1454,21 +1479,20 @@ function renderChatHead(rv) {
   t.className = "ch-title";
   if (rv) {
     t.textContent = "复盘";
-    head.append(btn('<b aria-hidden="true">‹</b> 对话', "talk", "back"), t);
+    head.append(btn('<b aria-hidden="true">‹</b> 本局', "game", "back"), t);
   } else {
     t.textContent = "本局";
     head.append(t, btn('复盘 <b aria-hidden="true">›</b>', "review", "fwd"));
   }
 }
 /**
- * 笺里换到对话或复盘。复盘：没在复盘就进（这一局下完了、或看着以前的局）；对话：不复盘了——
+ * 右边那张纸换到记谱或复盘。复盘：没在复盘就进（这一局下完了、或看着以前的局）；本局：不复盘了——
  * 看着以前的局时回到这一局（棋盘回到正下着 / 刚下完的样子）。
  */
 function showPanel(view) {
   if (view === "review") {
     if (S.review) {
-      S.panelView = "review";
-      S.chatOpen = true;
+      openPaper("ledger");
       render();
       queueMicrotask(layout);
       return;
@@ -1478,50 +1502,124 @@ function showPanel(view) {
   if (S.branch) backToReview(false);
   if (S.viewing) closeRecord(true);
   else exitReview();
-  // 对话那一页一定是这一局（不是棋录那一格、不停在以前的哪一手）
+  // 左边对话那一页一定是这一局（不是棋录那一格、不停在以前的哪一手）
   S.sub = "live";
   seeAt = null;
   if (S.prefs.tab === "review") S.prefs.tab = "game";
-  S.panelView = "talk";
   render();
   queueMicrotask(layout);
 }
 /**
- * 一局下完、大字和印播完（renderAgain 里 done 了）：右边那张笺拉开（对话），停一下再换到复盘。
+ * 一局下完、大字和印播完（renderAgain 里 done 了）：左边对话拉开（她最后说的、总评跟着来），停一下右边「本局」拉开、换到复盘。
  * 动效「少」「关」：直接是复盘。去看别的、正开着菜单 / 新局笺时不去；等的时候开了新局（gen 变了）也不去。
  */
 function autoReview() {
   if (S.review || S.viewing || S.branch || primerOn() || S.primerGame || S.menuOpen || pageNow() || !reviewable()) return;
   if (motion() !== "normal") return enterReview();
-  // 大字和印播完以后先停一会儿，让人看清棋盘上的印、落款，再拉开笺
+  // 大字和印播完以后先停一会儿，让人看清棋盘上的印、落款，再拉开纸
   const seq = startSeq;
   const still = () => seq === startSeq && !S.review && !S.viewing && !S.branch && !S.menuOpen && !pageNow() && !!reviewable();
   setTimeout(() => {
     if (!still()) return;
-    if (S.chatOpen) return enterReview();
-    S.chatOpen = true;
-    S.panelView = "talk";
+    if (S.chatOpen || S.ledgerOpen) return enterReview();
+    openPaper("chat");
     render();
     setTimeout(() => {
-      if (still() && S.chatOpen) enterReview();
+      if (still()) enterReview();
     }, AUTO_REVIEW_MS);
   }, AUTO_REVIEW_WAIT);
 }
-/** 开 / 收右边那张「这一局」（菜单「和她说话」那一页并进来了）。开时看的是对话那一格（不是棋录）。 */
-function toggleChat(open = !S.chatOpen) {
-  S.chatOpen = open;
-  // 复盘着（复盘在这张笺里）：收起、再拉开都照旧是复盘那一页，棋盘跟着让出 / 回来
-  if (open && S.sub !== "live" && !S.review) document.querySelector('#p-game .sub2 [data-sub="live"]')?.click();
-  if (S.review) queueMicrotask(layout);
+/** 这张纸是悬停拉开的（移开就收），不是点了钉住的。 */
+const peek = { chat: false, ledger: false };
+/** 拉开一张纸（钉住；悬停拉开的另算 peek）。窄窗口两张纸在同一处：开这张收那张（renderChat 里看 lastPaper）。 */
+function openPaper(which, { hover = false } = {}) {
+  if (which === "chat") S.chatOpen = true;
+  else S.ledgerOpen = true;
+  peek[which] = hover;
+  S.lastPaper = which;
+}
+/** 开 / 收左边那张「对话」（菜单「和她说话」那一页并进来了）。开时看的是对话那一格（不是棋录）。 */
+function toggleChat(open = !S.chatOpen, { hover = false } = {}) {
+  if (open) openPaper("chat", { hover });
+  else {
+    S.chatOpen = false;
+    peek.chat = false;
+  }
+  // 换回对话那一格；不走那一格的点击（它会关掉右边正看着的以前那一局）
+  if (open && S.sub !== "live") S.sub = "live";
+  if (card.dataset.layout === "narrow") queueMicrotask(layout);
   render();
-  // 笺里的对话从最新那一句看起
+  // 纸里的对话从最新那一句看起
   if (S.chatOpen) $("feed").scrollTop = $("feed").scrollHeight;
-  // preventScroll：笺刚开始滑进来时还在窗口外面，聚焦会把整张桌子（溢出藏起来的那一层）卷过去
-  // 没有模型时没有输入框：焦点留在「本局」那个按钮上
+  // preventScroll：纸刚开始滑进来时还在窗口外面，聚焦会把整张桌子（溢出藏起来的那一层）卷过去
+  // 没有模型时没有输入框：焦点留在「对话」那个纸签上。悬停拉开的不抢焦点（手还在棋盘边上，键盘照旧给棋盘）
+  if (hover) return;
   if (S.chatOpen && !noModel()) $("ask").focus({ preventScroll: true });
   else if (!S.chatOpen) $("chat-toggle").focus({ preventScroll: true });
 }
-$("chat-toggle").addEventListener("click", () => toggleChat());
+/** 开 / 收右边那张「本局」（记谱；下完了是复盘）。复盘着收起、再拉开都照旧是复盘那一页。 */
+function toggleLedger(open = !S.ledgerOpen, { hover = false } = {}) {
+  if (open) openPaper("ledger", { hover });
+  else {
+    S.ledgerOpen = false;
+    peek.ledger = false;
+  }
+  queueMicrotask(layout);
+  render();
+  // 记谱从最新那几手看起（收着时画的那一次量不到高，滚不到底）
+  if (S.ledgerOpen)
+    requestAnimationFrame(() => {
+      const list = document.querySelector("#gopanel .xq-moves");
+      if (list) list.scrollTop = list.scrollHeight;
+    });
+  if (hover) return;
+  if (!S.ledgerOpen) $("ledger-toggle").focus({ preventScroll: true });
+}
+/** @type {Record<string, { toggle: (open?: boolean, o?: { hover?: boolean }) => void, open: () => boolean }>} */
+const PAPERS = { chat: { toggle: toggleChat, open: () => !!S.chatOpen }, ledger: { toggle: toggleLedger, open: () => !!S.ledgerOpen } };
+/** 悬停纸签停这么久才拉开（鼠标去棋盘边上落子时擦过不算），移开纸这么久才收回。 */
+const PEEK_IN = 300;
+const PEEK_OUT = 500;
+for (const [which, p] of Object.entries(PAPERS)) {
+  const box = $(which);
+  const tog = $(`${which}-toggle`);
+  let tIn = 0;
+  let tOut = 0;
+  const hoverable = () => card.dataset.layout !== "narrow" && matchMedia("(hover: hover)").matches;
+  // 点纸签：收着就拉开并钉住；悬停拉开着就钉住；钉住着就收起
+  tog.addEventListener("click", () => {
+    clearTimeout(tIn);
+    if (p.open() && peek[which]) {
+      peek[which] = false;
+      render();
+      return;
+    }
+    p.toggle();
+  });
+  tog.addEventListener("pointerenter", (e) => {
+    if (e.pointerType !== "mouse" || !hoverable() || p.open()) return;
+    clearTimeout(tIn);
+    tIn = window.setTimeout(() => {
+      if (!p.open() && tog.matches(":hover")) p.toggle(true, { hover: true });
+    }, PEEK_IN);
+  });
+  tog.addEventListener("pointerleave", () => clearTimeout(tIn));
+  box.addEventListener("pointerenter", () => clearTimeout(tOut));
+  box.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse" || !p.open() || !peek[which]) return;
+    clearTimeout(tOut);
+    tOut = window.setTimeout(() => {
+      if (p.open() && peek[which] && !box.matches(":hover")) p.toggle(false, { hover: true });
+    }, PEEK_OUT);
+  });
+  // 点了纸里任何东西、键盘进了纸里：钉住
+  for (const ev of ["pointerdown", "focusin"])
+    $(`${which}-panel`).addEventListener(ev, () => {
+      if (!peek[which]) return;
+      peek[which] = false;
+      render();
+    });
+}
 
 function renderKinds() {
   for (const b of document.querySelectorAll("#kinds [data-k]")) {
@@ -1797,7 +1895,7 @@ function markOverflow() {
   pg.toggleAttribute("data-more-below", pgBelow);
   // 复盘那张纸也是：放不下时整张在纸里滚，没到底时底边一层纸色渐隐 +「往下还有 ⌄」（不在侧边栏里，上面那一圈管不到）
   const rvp = $("p-review");
-  const rvShown = rvp.parentNode === $("chat-body") && rvp.getClientRects().length > 0;
+  const rvShown = rvp.parentNode === $("ledger-body") && rvp.getClientRects().length > 0;
   rvp.toggleAttribute("data-more-below", rvShown && rvp.scrollHeight - rvp.clientHeight - rvp.scrollTop > 4);
   let best = null;
   for (const x of scrollers) if (!best || x.r.height > best.r.height) best = x;
@@ -2243,10 +2341,10 @@ function placeSeal() {
     let left = Math.min(side - gl + step * 0.5 + 3, room - w - 4);
     // 宽窗口拉开「本局」那张笺（对话、复盘）时它盖住棋盘右沿：印（和跟着它的落款）挪到棋盘左边的桌面上
     //。左边放不下就照旧
-    if (S.chatOpen && card.dataset.layout !== "narrow" && !$("chat").hidden) {
+    if (S.ledgerOpen && card.dataset.layout !== "narrow" && !$("ledger").hidden) {
       const sr = $("stage").getBoundingClientRect();
       // 按笺最后停的位置算（它拉开时有滑入动画，中途量的不准）：笺贴着窗口右沿，宽是 placeSlips 给的 --chat-w
-      const pw = parseFloat($("chat").style.getPropertyValue("--chat-w")) || 0;
+      const pw = parseFloat($("ledger").style.getPropertyValue("--chat-w")) || 0;
       const paperL = $("wrap").getBoundingClientRect().right - pw - sr.left;
       const flip = -w - 10;
       if (left + w > paperL - 4 && sr.left + flip >= 4) {
@@ -2326,8 +2424,9 @@ function renderSeal_() {
     if (seal.dataset.text === text) {
       // 其实播了，可大字画在棋盘正中，
       // 那张纸盖住棋盘右半边，大字和墨被挡掉一大半。拉开着就先收起来；大字和印播完，autoReview 照旧再拉开、换到复盘
-      if (S.chatOpen) {
+      if (S.chatOpen || S.ledgerOpen) {
         S.chatOpen = false;
+        S.ledgerOpen = false;
         render();
       }
       // 象棋另在盘面上贴一层很淡的硝烟
@@ -3133,6 +3232,8 @@ const rootEm = () => parseFloat(getComputedStyle(document.documentElement).fontS
 const chatTab = () => Math.max(26, rootEm() * 1.75);
 /** 「本局」那张笺（宽、中窗口）多宽：这么多个根字号（rem），最多窗口宽的这么多（以前是窗口宽的 0.34、最宽 380）。 */
 const CHAT_EM = 27;
+/** 中等窗口两边桌面放不下一张纸时，纸最窄多宽（压到棋盘边上一点）。 */
+const CHAT_MIN = 300;
 const CHAT_MAX_K = 0.4;
 /** 窄窗口复盘：棋盘缩到窗口高的这么多以上，下面是复盘那张笺（以前笺从棋盘一半往下盖）。 */
 const RV_NARROW_TOP = 0.52;
@@ -3179,36 +3280,37 @@ function layout() {
   const dir = "h";
   // 和她说话、复盘那一页（宽、中窗口）：棋盘往左让出右边那一条（要看着棋盘）
   const menuPanel = !narrow && typeof S.menuPage !== "undefined" && PANEL_PAGES.includes(S.menuPage) ? Math.round(Math.min(420, W * 0.4)) : 0;
-  // 复盘在右边「本局」那张笺里：棋盘往左让出整张笺（宽同 placeSlips 里笺的宽），书签照旧挂在笺左边
-  // 复盘时棋盘不动，复盘那张笺浮在右边
-  // （placeSlips 里笺只占棋盘右边空出来的桌面）；以前棋盘往左让出整张笺。窄窗口棋盘缩到上面那一截，笺在下面
-  const rvOpen = S.chatOpen && S.panelView === "review" && !!S.review && !menuPanel;
-  // 窄窗口：「本局」那张笺开着（对话、复盘一样）就摆在棋盘下面，棋盘缩到上面那一截；以前只有复盘这样，对话从右边盖住整个棋盘
-  const lowPaper = narrow ? S.chatOpen && !$("chat").hidden && !menuPanel : rvOpen;
+  // 复盘在右边「本局」那张纸里，棋盘不动，纸浮在右边。窄窗口棋盘缩到上面那一截，纸在下面
+  const rvOpen = S.ledgerOpen && !!S.review && !menuPanel;
+  // 窄窗口：哪张纸开着（对话、本局一样）就摆在棋盘下面，棋盘缩到上面那一截
+  const lowPaper = narrow ? ((S.chatOpen && !$("chat").hidden) || (S.ledgerOpen && !$("ledger").hidden)) && !menuPanel : rvOpen;
   const panel = menuPanel;
   // 窄窗口拉开、收起笺时棋盘大小变了：记下原来的位置，换完播一下缩放（动效「少」「关」直接到位）
   const flip = narrow && lowPaper !== rvWas && motion() === "normal" ? $("board").getBoundingClientRect() : null;
   rvWas = lowPaper;
   card.style.setProperty("--panel-w", `${panel}px`);
-  // 对话记录收在右沿（那一条竖写的字），棋盘那一块右边让出它（和她说话、复盘那一页时不出）
+  // 两张纸收在两边窗沿（各一条竖写的纸签：左「对话」、右「本局」），棋盘那一块两边各让出一条（和她说话、复盘那一页时不出）
   const tab = menuPanel ? 0 : chatTab();
   let rx = panel + tab;
   let ry = 0;
   let side;
   if (!narrow && !panel) {
-    // 棋盘不居中：左边那条桌面约占空出来的三分之一（她的棋罐），右边留给她那一句、你的棋罐、「本局」
-    side = Math.floor(Math.min(W - tab - 8, H - ry) * inset);
-    // 题签（启蒙、残局做题）：右边至少让出 deskMin() 宽，放不下棋盘就小一点
+    // 棋盘居中：两边的桌面一样宽，左边她（她的罐 / 盒、她竖写的那一句、「对话」），右边这一盘（你的罐 / 盒、「本局」）
+    side = Math.floor(Math.min(W - 2 * tab - 8, H - ry) * inset);
+    // 题签（启蒙、残局做题）：右边至少让出 deskMin() 宽，放不下棋盘就小一点；左边那条约占空出来的三分之一
     const dm = S.deskOn ? deskMin() : 0;
-    if (dm) side = Math.max(Math.min(side, 200), Math.min(side, W - tab - dm - DESK_GAP * 2 - 8));
-    const free = Math.max(0, W - tab - side);
-    let L = Math.min(free / 2, Math.max(8, Math.round(free * 0.34)));
-    if (dm) L = Math.max(8, Math.min(L, free - dm - DESK_GAP * 2));
-    rx = tab + Math.max(0, free - 2 * L);
+    if (dm) side = Math.max(Math.min(side, 200), Math.min(side, W - 2 * tab - dm - DESK_GAP * 2 - 8));
+    const free = Math.max(0, W - 2 * tab - side);
+    const L = dm ? Math.max(8, Math.min(free / 2, Math.max(8, Math.round(free * 0.34)), free - dm - DESK_GAP * 2)) : free / 2;
+    rx = Math.max(0, free - 2 * L);
     stage.style.marginRight = rx ? `${Math.round(rx)}px` : "";
+    stage.style.marginLeft = "";
   } else {
+    // 窄窗口：两条纸签也贴着两边窗沿，棋盘两边各让一条
+    const lx = narrow && !panel ? tab : 0;
+    stage.style.marginLeft = lx ? `${lx}px` : "";
     stage.style.marginRight = rx ? `${rx + (panel ? PANEL_GAP : 0)}px` : "";
-    side = Math.floor(Math.min(W - rx - (panel ? PANEL_GAP : 0), H - ry) * inset);
+    side = Math.floor(Math.min(W - rx - lx - (panel ? PANEL_GAP : 0), H - ry) * inset);
     // 窄窗口复盘：笺在下面，棋盘缩到上面那一截（不被笺盖住）
     if (narrow && lowPaper) side = Math.min(side, Math.floor(H0 * RV_NARROW_TOP - rt - 8));
     // 窄窗口做题：题签在棋盘下面，棋盘最多到窗口高的 DESK_NARROW_TOP
@@ -3278,16 +3380,21 @@ function placeSlips() {
   const band = Math.max(0, b.s - lineY);
   st.style.setProperty("--slip-edge", `${Math.round(band)}px`);
   // 左右在外框里；下完了竖在棋盘右沿上的印、落款（窄窗口）挡着时，在它左边
-  const L = b.x + band;
+  let L = b.x + band;
   let R = b.x + b.s - band;
   slips.classList.remove("tight");
   let sh = slips.offsetHeight;
   const rowY = b.y + lineY + Math.max(0, (band - sh) / 2);
-  // 宽窗口「本局」那张纸拉开时盖住棋盘右沿：这一行停在纸的左边
+  // 中等窗口两张纸拉开时压着棋盘两沿：这一行停在两张纸中间
   const chEl = $("chat");
+  const ldEl = $("ledger");
+  if (!narrow && S.ledgerOpen && !ldEl.hidden) {
+    const cr = ldEl.getBoundingClientRect();
+    if (cr.width) R = Math.min(R, cr.left - wr.left - chatTab() - 6);
+  }
   if (!narrow && S.chatOpen && !chEl.hidden) {
     const cr = chEl.getBoundingClientRect();
-    if (cr.width) R = Math.min(R, cr.left - wr.left - chatTab() - 6);
+    if (cr.width) L = Math.max(L, cr.right - wr.left + chatTab() + 6);
   }
   for (const id of ["seal", "colophon"]) {
     const e = $(id);
@@ -3356,44 +3463,44 @@ function placeSlips() {
       desk.style.maxHeight = `${Math.round(bottom - Math.max(8, b.y))}px`;
     }
   }
-  // 她那一句（宽、中窗口）：纸签外面那一条的正中，从棋盘上沿往下
+  // 她那一句（宽、中窗口）：她那一边（棋盘左边那条桌面）的正中，从她的罐 / 盒底下往下到棋盘下沿
   const hl = $("herline");
   const ch = $("chat");
+  const ld = $("ledger");
   if (!hl.hidden) {
     const say = $("herline-say");
     const other = $("herline-mood").offsetHeight + $("herline-offer").offsetHeight + 40;
-    // 窗口右下角是你那只罐 / 盒，这一句停在它上面
+    // 左上角是她那只罐 / 盒，这一句从它底下起
     const propsOn = !$("board").hidden && !sheetShown();
-    const bottom = Math.min(b.y + b.s - 30, propsOn ? rightPropTop(S.kind, b.s, H) - 12 : H);
-    const top0 = b.y + Math.min(24, b.s * 0.04);
+    const bottom = b.y + b.s - 30;
+    const top0 = Math.max(b.y + Math.min(24, b.s * 0.04), propsOn ? leftPropBottom(S.kind, b.s, b.y) + 16 : 0);
     const avail = Math.max(60, bottom - top0 - other);
     fitHerline(say, avail, H >= 640 ? HERLINE_MIN : HERLINE_MIN_LOW);
-    const sr2 = b.x + b.s;
-    // 右沿让出那一条竖写的「对话记录」
-    const room = W - sr2 - (ch.hidden ? 0 : chatTab());
-    hl.style.left = `${Math.round(sr2 + Math.max(8, (room - hl.offsetWidth) / 2))}px`;
+    // 左沿让出那一条竖写的「对话」
+    const lx = ch.hidden ? 0 : chatTab();
+    const room = b.x - lx;
+    hl.style.left = `${Math.round(lx + Math.max(8, (room - hl.offsetWidth) / 2))}px`;
     hl.style.top = `${Math.round(top0)}px`;
     hl.style.maxHeight = `${Math.round(Math.max(80, bottom - top0))}px`;
   }
-  // 对话记录（挪到右沿）：那一条竖写的字贴着窗口右沿、和棋盘竖着居中；展开的那张笺上下和棋盘齐（窄窗口往下到窗口底）
-  if (!ch.hidden) {
-    // 复盘和对话一样宽（复盘时只占棋盘右边空出来的桌面，1200 宽只有 257，
-    // 转折点、这一手的按钮挤得截字）。棋盘照旧不动，笺盖住棋盘右沿一点，同对话
-    // 以前宽只看窗口（窗口宽的 0.34，夹在 250–380），
-    // 字号「大」、窗口拉大时字跟着大、纸不跟着宽。现在按字宽：CHAT_EM 个根字号，最多窗口宽的 CHAT_MAX_K
-    const pw = Math.round(narrow ? Math.min(W - chatTab() - 12, 340) : Math.max(250, Math.min(rootEm() * CHAT_EM, W * CHAT_MAX_K)));
-    // 窄窗口复盘时笺在棋盘下面（以前复盘那一页也是这样），上面看得见棋盘。
-    // 以前接在棋盘下沿 8 像素，「下完了 · 回车 再来一局」那一条、纸签那一行
-    // （上一手 · 下一手 · 再来一局）都压在笺头「‹ 对话 复盘」和讲解上：现在接在纸签那一行下面（那一条后来整个拿掉了，只留纸签「再来一局」）
-    // 对话也一样（窄窗口笺开着就在下面）
-    const rvN = narrow && S.chatOpen;
-    const top = rvN ? Math.round(Math.max(b.y + b.s + 8, sy + sh + 6)) : Math.max(8, b.y);
-    const ht = Math.max(rvN ? 160 : 220, narrow ? H - top - 8 : Math.min(H - top - 8, b.s));
-    ch.style.top = `${Math.round(top)}px`;
-    ch.style.height = `${Math.round(ht)}px`;
-    ch.style.setProperty("--chat-w", `${pw}px`);
-    const tabH = $("chat-toggle").offsetHeight;
-    ch.style.setProperty("--tab-y", `${Math.round(Math.max(0, Math.min(ht - tabH, b.y + b.s / 2 - top - tabH / 2)))}px`);
+  // 两张纸（左「对话」、右「本局」）：纸签贴着窗沿、和棋盘竖着居中；展开的那张纸上下和棋盘齐（窄窗口在棋盘下面，往下到窗口底）。
+  // 宽：按字宽（CHAT_EM 个根字号，最多窗口宽的 CHAT_MAX_K），棋盘边上的桌面放得下就只铺在桌面上（不压棋盘）；
+  // 放不下（中等窗口、方的棋盘）最窄 CHAT_MIN，压到棋盘边上一点，棋盘不动
+  const tabW = chatTab();
+  const roomL = b.x - tabW;
+  const roomR = W - (b.x + b.s) - tabW;
+  const pw = Math.round(narrow ? Math.min(W - tabW - 12, 340) : Math.max(CHAT_MIN, Math.min(rootEm() * CHAT_EM, W * CHAT_MAX_K, Math.min(roomL, roomR) - 8)));
+  for (const [paper, open] of [[ch, S.chatOpen], [ld, S.ledgerOpen]]) {
+    if (paper.hidden) continue;
+    // 窄窗口纸开着时在棋盘下面，接在纸签那一行下面
+    const low = narrow && open;
+    const top = low ? Math.round(Math.max(b.y + b.s + 8, sy + sh + 6)) : Math.max(8, b.y);
+    const ht = Math.max(low ? 160 : 220, narrow ? H - top - 8 : Math.min(H - top - 8, b.s));
+    paper.style.top = `${Math.round(top)}px`;
+    paper.style.height = `${Math.round(ht)}px`;
+    paper.style.setProperty("--chat-w", `${pw}px`);
+    const tabH = /** @type {HTMLElement} */ (paper.querySelector(".chat-toggle")).offsetHeight;
+    paper.style.setProperty("--tab-y", `${Math.round(Math.max(0, Math.min(ht - tabH, b.y + b.s / 2 - top - tabH / 2)))}px`);
   }
   slips.style.left = `${Math.round(Math.max(0, Math.min(sx, W - sw)))}px`;
   slips.style.top = `${Math.round(Math.max(0, Math.min(sy, H - sh)))}px`;
@@ -3779,15 +3886,16 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
-  // 对话记录展开着时 Esc 先收它
-  if (e.key === "Escape" && S.chatOpen && !S.menuOpen && !pageNow()) {
+  // 两张纸展开着时 Esc 先收：右边「本局」先（复盘着按 Esc：不复盘了，同以前复盘那一页的 Esc；看着以前的局就回到这一局），再左边「对话」
+  if (e.key === "Escape" && (S.chatOpen || S.ledgerOpen) && !S.menuOpen && !pageNow()) {
     e.preventDefault();
-    // 复盘着按 Esc：不复盘了（同以前复盘那一页的 Esc），笺收起；看着以前的局就回到这一局
-    if (S.review) {
-      if (S.viewing) closeRecord(true);
-      else exitReview();
-    }
-    toggleChat(false);
+    if (S.ledgerOpen) {
+      if (S.review) {
+        if (S.viewing) closeRecord(true);
+        else exitReview();
+      }
+      toggleLedger(false);
+    } else toggleChat(false);
     return;
   }
   // 菜单、点进去的页开着时 Esc 一层层退（新局笺也是一页）；别的键不碰棋盘（上下键、回车菜单自己接）

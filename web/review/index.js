@@ -217,13 +217,12 @@ function openReview(rv) {
   Object.assign(rv, { visited: new Set(), openedAt: performance.now(), lastAct: performance.now(), bondSent: false });
   S.review = rv;
   S.prefs.tab = "review";
-  // 复盘在右边「本局」那张笺里（以前是菜单里的一页）：收起菜单、拉开笺、换到复盘那一页，棋盘往左让
+  // 复盘在右边「本局」那张纸里（压在记谱上面）：收起菜单、拉开那张纸
   if (S.menuOpen || S.menuPage) {
     S.menuOpen = false;
     S.menuPage = null;
   }
-  S.chatOpen = true;
-  S.panelView = "review";
+  H.openPaper("ledger");
   queueMicrotask(H.layout);
   H.savePrefs();
   H.send({ type: "view", live: false });
@@ -236,11 +235,8 @@ function openReview(rv) {
 /** 不复盘了（没讲完的那句撤掉）。 */
 export function dropReview() {
   if (S.review) slideReviewOut();
-  // 笺里换回对话那一页（棋盘回到原来的位置）
-  if (S.panelView === "review") {
-    S.panelView = "talk";
-    queueMicrotask(H.layout);
-  }
+  // 右边那张纸换回记谱（五子棋没有记谱：纸签也收掉，renderLedgerShown 看）
+  if (S.review) queueMicrotask(H.layout);
   if (S.menuPage === "review") {
     S.menuPage = null;
     S.menuOpen = false;
@@ -267,8 +263,8 @@ export function dropReview() {
  */
 function slideReviewOut() {
   const rp = $("p-review");
-  const body = $("chat-body");
-  if (!S.chatOpen || S.panelView !== "review" || motion() !== "normal" || rp.parentNode !== body || rp.hidden) return;
+  const body = $("ledger-body");
+  if (!S.ledgerOpen || !S.review || motion() !== "normal" || rp.parentNode !== body || rp.hidden) return;
   for (const old of body.querySelectorAll(":scope > .rv-ghost")) old.remove();
   const g = /** @type {HTMLElement} */ (rp.cloneNode(true));
   g.classList.add("rv-ghost");

@@ -354,7 +354,7 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     await page.close();
   }, 30_000);
 
-  it("整窗一张棋桌第二步：她最新那一句竖写在棋盘右边（神色小印、提议跟在下面），不压棋盘；对话记录（挪到右沿）竖写一条，点了展开、Esc 收起", async () => {
+  it("整窗一张棋桌第二步：她最新那一句竖写在棋盘左边（神色小印、提议跟在下面），不压棋盘；对话（窗口左沿）竖写一条，点了展开、Esc 收起", async () => {
     const page = await open({ level: "normal" });
     await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black" }), window.__boardGamesHush()), ["H8", "H9", "I7", "G9", "G7", "I9"].map(at));
     await deliver(page, [
@@ -369,11 +369,11 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
       return {
         text: say.textContent,
         vertical: window.getComputedStyle(say).writingMode,
-        right: r("herline").left >= r("board").right,
-        inWin: r("herline").right <= window.innerWidth,
+        right: r("herline").right <= r("board").left,
+        inWin: r("herline").left >= 0,
         offer: document.getElementById("shift").parentElement.id,
-        // 对话记录不在棋盘下面了，收在窗口右沿（竖写的一条），她那一句在它左边
-        chatSide: r("chat-toggle").right >= window.innerWidth - 1 && r("chat-toggle").left >= r("herline").right - 1 && r("chat-toggle").left >= r("board").right,
+        // 对话收在窗口左沿（竖写的一条），她那一句在它右边
+        chatSide: r("chat-toggle").left <= 1 && r("chat-toggle").right <= r("herline").left + 1 && r("chat-toggle").right <= r("board").left,
         tabVertical: window.getComputedStyle(document.querySelector(".chat-tab")).writingMode,
         // 笺收着（里面是「这一局」那一页，收着时那一页回侧边栏，不在笺里）
         logHidden: document.getElementById("chat-panel").inert && document.getElementById("p-game").parentElement.id === "side",
@@ -533,7 +533,7 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     }
   }, 30_000);
 
-  it("对话记录在侧边：动效正常时滑出来（translate 过渡），「少」只淡入淡出不滑，「关」没有过渡；窄窗口那一条也在右沿、不压棋盘、笺在窗口里", async () => {
+  it("对话记录在侧边：动效正常时滑出来（translate 过渡），「少」只淡入淡出不滑，「关」没有过渡；窄窗口那一条也在左沿、不压棋盘、纸在窗口里", async () => {
     const trans = async (motion: string, size = WIDE) => {
       const page = await open({ motion }, { size });
       await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black" }), window.__boardGamesHush()), ["H8", "H9", "I7", "G9"].map(at));
@@ -544,8 +544,8 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
         const ps = window.getComputedStyle(document.getElementById("chat-panel"));
         const t = document.getElementById("chat-toggle").getBoundingClientRect();
         const b = document.getElementById("board").getBoundingClientRect();
-        // edge：贴着桌子的右沿（窄窗口桌子两边各有一点留白，不是窗口边）
-        return { slide: cs.transitionProperty.includes("translate") && parseFloat(cs.transitionDuration) > 0, fade: ps.transitionProperty.includes("opacity") && parseFloat(ps.transitionDuration) > 0, edge: t.right >= document.getElementById("wrap").getBoundingClientRect().right - 1, clearOfBoard: t.left >= b.right - 1 };
+        // edge：贴着桌子的左沿（窄窗口桌子两边各有一点留白，不是窗口边）
+        return { slide: cs.transitionProperty.includes("translate") && parseFloat(cs.transitionDuration) > 0, fade: ps.transitionProperty.includes("opacity") && parseFloat(ps.transitionDuration) > 0, edge: t.left <= document.getElementById("wrap").getBoundingClientRect().left + 1, clearOfBoard: t.right <= b.left + 1 };
       });
       await page.click("#chat-toggle");
       await page.clock.runFor(600);

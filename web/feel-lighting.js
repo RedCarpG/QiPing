@@ -22,9 +22,9 @@
 
 import { setSceneLight } from "./feel-light.js";
 import { rand, rgba } from "./feel-material.js";
-import { DRIFT, GLASS_DOWN, SWAY, driftAt, driftMotes, homesOf, rainSlides, rainStreaks, slideAt, slidesOf, streakAt, swayAt, swayOf, windOf } from "./feel-drift.js";
+import { DRIFT, GLASS_DOWN, SWAY, driftAt, driftMotes, homesOf, rainSlides, slideAt, slidesOf, swayAt, swayOf, windOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
-import { FLAME, flameAt, flameIn, flameOf, flickerAll } from "./feel-flame.js";
+import { FLAME, flameAt, flameDrift, flameIn, flameOf, flickerAll } from "./feel-flame.js";
 import { birdsAt, birdsKey, birdsWeather, nextGap, paintBirds, planVisit } from "./feel-birds.js";
 import { woodSlab, woodTable } from "./feel-wood.js";
 
@@ -520,7 +520,7 @@ export const BRANCH_BLUR = 1.6;
  * ox、oy = 样片原点在画布上的位置，画布像素）。filter 的模糊不跟着变换走，所以按 S 乘上去。
  * calm：{ x, y, w, h, keep?, feather? }（画布像素）盘面那一块，树影只留 keep（默认 TREE_ON_BOARD）。
  */
-export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf = 60, snow = false, rain = 0, calm = null, parts = null } = {}) {
+export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf = 60, snow = false, calm = null, parts = null } = {}) {
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = `rgb(${floor},${floor},${floor})`;
@@ -638,7 +638,6 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
     g.restore();
   }
   g.restore();
-  if (rain > 0 && typeof document !== "undefined") paintRainDrops(g, cw, ch, S, ox, oy, rain);
 }
 
 /**
@@ -696,43 +695,6 @@ export function packGobo(full, parts, birds = null, into = null, { over = null, 
     }
   og.putImageData(img, rx, ry);
   return out;
-}
-
-/**
- * 窗玻璃上的雨滴：糊开的「暗边亮心」小圆，用 overlay 叠在窗影上，
- * 所以只在窗光照到的地方看得出。按样片的密度（480 × 520 里 190 颗）铺满整张画布，位置用固定的种子（每次一样）。
- */
-function paintRainDrops(g, cw, ch, S, ox, oy, blur) {
-  const D = document.createElement("canvas");
-  D.width = cw;
-  D.height = ch;
-  const d = D.getContext("2d");
-  const x0 = -ox / S;
-  const y0 = -oy / S;
-  const w = cw / S;
-  const h = ch / S;
-  const n = Math.min(2000, Math.round((190 * w * h) / (REF.W * REF.H)));
-  const R = rand(57);
-  d.setTransform(S, 0, 0, S, ox, oy);
-  d.filter = `blur(${1.4 * blur * S}px)`;
-  for (let k = 0; k < n; k++) {
-    const x = x0 + R() * w;
-    const y = y0 + R() * h;
-    const r = 1.6 + Math.pow(R(), 3) * 5;
-    d.fillStyle = "rgba(0,0,0,.5)";
-    d.beginPath();
-    d.arc(x, y, r, 0, Math.PI * 2);
-    d.fill();
-    d.fillStyle = "rgba(255,255,255,.55)";
-    d.beginPath();
-    d.arc(x + r * 0.15, y + r * 0.25, r * 0.45, 0, Math.PI * 2);
-    d.fill();
-  }
-  g.save();
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalCompositeOperation = "overlay";
-  g.drawImage(D, 0, 0);
-  g.restore();
 }
 
 // —— 记号的字 ——
@@ -1438,9 +1400,8 @@ export function createLighting(o) {
   let driftCv = null;
   let driftT = 0;
   let driftList = [];
-  let driftRain = [];
   let driftDots = null;
-  const driftStat = { ticks: 0, ms: 0, maxMs: 0, n: 0, streaks: 0 };
+  const driftStat = { ticks: 0, ms: 0, maxMs: 0, n: 0 };
   let theme = readScene(board);
   let tick = 0;
   // 大小（CSS 像素）：光照画布 W × H，棋盘在里面的左上角 bx、by，边长 bs
@@ -1710,14 +1671,13 @@ export function createLighting(o) {
     motesKey = "";
     motesN = 0;
     driftList = [];
-    driftRain = [];
     stopDrift(true);
   }
 
-  // —— 会动的那一层（设计 docs/board-games-feel.md §14）：光柱里慢慢漂的浮尘（三种棋都有）、雨天窗光里往下淌的水痕 ——
+  // —— 会动的那一层（设计 docs/board-games-feel.md §14）：光柱里慢慢漂的浮尘（三种棋都有） ——
   // 一张 2D 画布叠在浮尘那一张上面，每秒画 DRIFT.fps 次（一个 timer 接一个，不排 rAF）。只在：走光照层、动效「正常」、没暂停、
   // 窗口看得见、有东西可画时转；别的时候停、画布撤掉（静的那一张浮尘照旧在）。位置是解析式（web/feel-drift.js），按钟（now()）算。
-  const driftOk = () => mode === "gl" && !!sky && !paused && !doc?.hidden && motionOf() === "normal" && W > 1 && (driftList.length > 0 || driftRain.length > 0) && typeof document !== "undefined";
+  const driftOk = () => mode === "gl" && !!sky && !paused && !doc?.hidden && motionOf() === "normal" && W > 1 && driftList.length > 0 && typeof document !== "undefined";
   function stopDrift(drop = true) {
     if (driftT) clearTimer(driftT);
     driftT = 0;
@@ -1763,47 +1723,17 @@ export function createLighting(o) {
         n++;
       }
     }
-    // 水痕：暗的一道（水把光挡掉一点），中间一线亮（水珠把光聚起来），头上一点圆
-    let ns = 0;
-    for (const s of driftRain) {
-      const q = streakAt(s, T);
-      if (q.a < 0.03) continue;
-      const tx = q.x - s.ux * q.len;
-      const ty = q.y - s.uy * q.len;
-      g.lineCap = "round";
-      g.globalAlpha = 0.22 * q.a;
-      g.strokeStyle = theme.dark ? "rgb(10 14 22)" : "rgb(40 48 60)";
-      g.lineWidth = s.w * 2.2;
-      g.beginPath();
-      g.moveTo(tx, ty);
-      g.lineTo(q.x, q.y);
-      g.stroke();
-      g.globalAlpha = 0.3 * q.a;
-      g.strokeStyle = "rgb(255 252 244)";
-      g.lineWidth = s.w * 0.7;
-      g.beginPath();
-      g.moveTo(tx + s.ux * q.len * 0.25, ty + s.uy * q.len * 0.25);
-      g.lineTo(q.x, q.y);
-      g.stroke();
-      g.globalAlpha = 0.35 * q.a;
-      g.fillStyle = "rgb(255 252 244)";
-      g.beginPath();
-      g.arc(q.x, q.y, s.w * 0.9, 0, Math.PI * 2);
-      g.fill();
-      ns++;
-    }
     g.globalAlpha = 1;
     const ms = (typeof performance !== "undefined" ? performance.now() : 0) - t0;
     driftStat.ticks++;
     driftStat.ms += ms;
     driftStat.maxMs = Math.max(driftStat.maxMs, ms);
     driftStat.n = n;
-    driftStat.streaks = ns;
     driftT = timer(drawDrift, Math.round(1000 / DRIFT.fps));
   }
   // —— 窗外的树影摇（docs/board-games-lighting.md §2.4、L3）、夜里的火光跳（§2.6）：一个 timer 接一个，每秒 SWAY.fps 回，
-  // 每回按缓存的阴影重算一遍光（G.drawLights(…, "read")，不走阴影和接触影那两大段），树那一层按位移错开（feel-drift.js 的 swayAt），
-  // 火光按这一刻的亮度调颜色（feel-flame.js 的 flameAt）。
+  // 只有树影摇时每回按缓存的阴影重算一遍光（G.drawLights(…, "read")，不走阴影和接触影那两大段），树那一层按位移错开（feel-drift.js 的 swayAt）；
+  // 有火光时按这一刻的亮度调颜色（feel-flame.js 的 flameAt）、光源挪一点（flameDrift），光挪了阴影要跟着摆，所以每回连阴影重算（"write"）。
   // 只在：走光照层、有窗影（白天、黄昏，夜里阴雨雪的那一点窗光）或有火光（黄昏、夜里）、动效「正常」、没暂停、窗口看得见、
   // 新局笺没开时转；停的时候按不摇、不跳的样子画回一遍（静的样子和以前一模一样）。
   let swayT = 0;
@@ -1822,14 +1752,19 @@ export function createLighting(o) {
   const swayOk = (L = cfg()) => animBase() && ((hasGobo(L) && swayCfg().amp > 0) || !!flameIn(L));
   /** 噼啪响的那几刻（秒，now() 的钟；「环境」的 crackle 响时记下，火光跟着亮一下）。 */
   let flares = [];
-  const flameStat = { flares: 0, m: 1 };
-  /** 这一刻的光（火光按这一刻跳到的亮度调过）。 */
+  const flameStat = { flares: 0, m: 1, d: [0, 0, 0], t: 0 };
+  /** 这一刻的光（火光按这一刻跳到的亮度调过、光源挪到这一刻晃到的地方）。 */
   function liveCfg(L) {
     const kind = flameIn(L);
     if (!kind) return L;
-    const m = flameAt(kind, now().getTime() / 1000, flares);
+    const t = now().getTime() / 1000;
+    const m = flameAt(kind, t, flares);
+    const kk = k();
+    const d = flameDrift(kind, t).map((v) => v * kk);
     flameStat.m = m;
-    return flickerAll(L, m);
+    flameStat.d = d;
+    flameStat.t = t;
+    return flickerAll(L, m, d);
   }
   /** 给着色器的那一份（光照画布的 CSS 像素）。 */
   function swayArgs() {
@@ -1864,7 +1799,9 @@ export function createLighting(o) {
       if (!visit && !birdT && birdsKind()) scheduleBirds();
     }
     G.setSway(tree ? swayArgs() : null);
-    G.drawLights(liveCfg(L), drawArgs(), setGobo, swayCached ? "read" : "write");
+    // 火光的位置在晃：阴影跟着光走，每回重算阴影（写缓存那一遍顺手画出来）
+    const fl = !!flameIn(L);
+    G.drawLights(liveCfg(L), drawArgs(), setGobo, swayCached && !fl ? "read" : "write");
     swayCached = true;
     swayShown = true;
     const ms = clock() - t0;
@@ -2174,13 +2111,8 @@ export function createLighting(o) {
     }
     motesN = drawn;
     fx.motes++;
-    // 会动的那一层：在照得到的地方挑家（越亮越多），雨天再在窗光里挑几道水痕的起点
+    // 会动的那一层：在照得到的地方挑家（越亮越多）
     driftList = driftMotes(homesOf(bright, W, H, DRIFT.max, 7), 11, kk);
-    driftRain = [];
-    if (goboLum && /rain|drizzle|storm/.test(sky.weather ?? "")) {
-      // 水痕往窗上的「往下」淌：投在桌上是顺着窗格竖条朝窗那边（GLASS_DOWN；rainStreaks 往 −dir 走）
-      driftRain = rainStreaks(homesOf((x, y) => Math.max(0, Math.min(1, (goboLum(x, y) - 0.5) * 2.2)) * wDay, W, H, DRIFT.rain, 29), [-GLASS_DOWN[0], -GLASS_DOWN[1]], 23, kk);
-    }
     driftDots = dots;
     startDrift();
     if (!motesCv) {
@@ -2921,8 +2853,8 @@ export function createLighting(o) {
     dark: () => theme.dark,
     /** 测试：平时的浮尘那一张在不在、画了几颗。 */
     motes: () => ({ on: !!motesCv, n: motesN }),
-    /** 测试、看数：会动的那一层在不在转、上一回画了几颗浮尘几道水痕、转过几回、每回多少毫秒。 */
-    drift: () => ({ on: !!driftCv, timer: !!driftT, homes: driftList.length, rain: driftRain.length, ...driftStat, avgMs: driftStat.ticks ? driftStat.ms / driftStat.ticks : 0 }),
+    /** 测试、看数：会动的那一层在不在转、上一回画了几颗浮尘、转过几回、每回多少毫秒。 */
+    drift: () => ({ on: !!driftCv, timer: !!driftT, homes: driftList.length, ...driftStat, avgMs: driftStat.ticks ? driftStat.ms / driftStat.ticks : 0 }),
     /** 测试、看数：窗上的雨滴往下滑：几颗、能从哪儿滑几处、重拼过几次、一共重拼多少像素、多少毫秒。 */
     rainSlide: () => {
       const gb = sky && mode === "gl" ? goboOf(cfg().a) : null;
@@ -2953,10 +2885,11 @@ export function createLighting(o) {
       flameStat.flares++;
       return true;
     },
-    /** 测试、看数：夜里点的哪种火（没有 null）、跳到的亮度、亮过几次噼啪。 */
+    /** 测试、看数：夜里点的哪种火（没有 null）、跳到的亮度、光源晃到哪（光照画布的 CSS 像素）、那是哪一刻（秒）、亮过几次噼啪。 */
     flame: () => ({ kind: sky && mode === "gl" ? flameIn(cfg()) : null, ...flameStat }),
     /**
      * 量摇一帧（树影摇、火光跳）多久（毫秒，连画 n 遍只读回一次、除以 n），和整张重算（benchBatch）比。走光照层、有窗影或火光时才有数。
+     * 有火光时光源每帧在挪，阴影跟着重算（和 drawSway 一样走 "write"）。
      */
     benchSway(n = 15) {
       if (!G || mode !== "gl") return null;
@@ -2969,7 +2902,9 @@ export function createLighting(o) {
       const t0 = performance.now();
       for (let i = 0; i < n; i++) {
         if (tree) G.setSway({ ...swayArgs(), ph: [i * 0.3, i * 0.41, i * 0.87] });
-        G.drawLights(flickerAll(L, 1 + 0.01 * ((i % 5) - 2)), drawArgs(), setGobo, "read");
+        const fl = !!flameIn(L);
+        const d = fl ? [((i % 5) - 2) * k(), ((i % 3) - 1) * k(), 0] : null;
+        G.drawLights(flickerAll(L, 1 + 0.01 * ((i % 5) - 2), d), drawArgs(), setGobo, fl ? "write" : "read");
       }
       G.pixel();
       const ms = (performance.now() - t0) / n;

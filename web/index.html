@@ -316,17 +316,25 @@
           <!-- 启蒙、残局做题时的题签（docs/primer.md §9.2）：这一题、她讲的、选项、下一步、这一课的小圆点摆在桌上（宽窗口棋盘右边，窄窗口棋盘下面），
                #p-primer 挪进来；Esc 菜单「启蒙 / 残局」那一页、课表时挪回侧边栏。placeSlips 摆 -->
           <section id="prdesk" class="prdesk" aria-label="这一题" hidden></section>
-          <!-- 这一局（对话记录；挪到右边，
-               又把菜单「和她说话」那一页并进来）：平常只露窗口右沿一条竖写的「这一局」（书签那样一条淡墨）；
-               点了一张笺从右边滑出来，里面就是「这一局」那一页（#p-game 挪进 #chat-body），书签跟着挪到笺的左沿，再点或 Esc 收回。
-               动效「少」只淡入淡出、「关」直接出。placeSlips 摆（上下和棋盘齐） -->
-          <section id="chat" class="chat" aria-label="对话记录">
-            <button id="chat-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="本局"><span class="chat-tab">本局</span></button>
+          <!-- 两张纸（L1）：左边「对话」（她：神色、她说的、和她说；#p-game 挪进 #chat-body），右边「本局」（这一盘：记谱、吃子、形势 #gopanel；
+               下完了复盘那一页 #p-review 压在上面）。平常只露窗沿一条竖写的纸签；悬停一会儿拉开、移开收回，点了钉住，再点纸签或 Esc 收回。
+               动效「少」只淡入淡出、「关」直接出。placeSlips 摆（上下和棋盘齐）；窄窗口两张都摆在棋盘下面，一次只开一张 -->
+          <section id="chat" class="chat her" aria-label="对话">
+            <button id="chat-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="对话"><span class="chat-tab">对话</span></button>
             <div id="chat-panel" class="chat-panel">
-              <!-- 笺头：下着时只写「本局」；下完了、看以前的局时在对话和复盘之间换（main.js renderChatHead） -->
-              <div id="chat-head" class="chat-head" aria-hidden="true">本局</div>
-              <!-- 开着时「这一局」那一页（#p-game：神色、题跋笺、赌注、提子点目 / 记谱、整段对话、提议、和她说…）挪进这里，收起时回侧边栏（菜单「棋录」那一页也用它） -->
+              <div id="chat-head" class="chat-head" aria-hidden="true">对话</div>
               <div id="chat-body" class="chat-body"></div>
+            </div>
+          </section>
+          <section id="ledger" class="chat ledger" aria-label="本局" hidden>
+            <button id="ledger-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="ledger-panel" aria-label="本局"><span class="chat-tab">本局</span></button>
+            <div id="ledger-panel" class="chat-panel">
+              <!-- 笺头：下着时只写「本局」；下完了、看以前的局时在记谱和复盘之间换（main.js renderLedgerHead） -->
+              <div id="ledger-head" class="chat-head" aria-hidden="true">本局</div>
+              <div id="ledger-body" class="chat-body">
+                <!-- 围棋：提子、贴目、停一手；点目时数子的结果和「就这样 · 接着下」。象棋：开局名、被吃的子、求和、记谱（最后几手在底）。五子棋没有 -->
+                <div id="gopanel" class="gopanel" hidden aria-live="polite"></div>
+              </div>
             </div>
           </section>
           <!-- 棋盘下沿外面那一行（placeSlips 摆）。以前下完了在这里浮出「下完了 · 回车 再来一局」；拿掉，只留纸签「再来一局」，回车照旧 -->
@@ -356,8 +364,6 @@
             <p id="intro-say" class="intro-say"></p>
             <dl id="intro-modes" class="intro-modes"></dl>
           </div>
-          <!-- 围棋：提子、贴目、停一手；点目时数子的结果和「就这样 · 接着下」。象棋：开局名、被吃的子、求和、记谱 -->
-          <div id="gopanel" class="gopanel" hidden aria-live="polite"></div>
           <!-- 第一次选象棋：她问「会下吗」（docs/primer.md §7.3） -->
           <div id="primer-ask" class="xq-offer pr-askbox" hidden role="group" aria-label="你会下象棋吗？">
             <button id="pa-play" class="chip" type="button">会，直接下</button>
@@ -367,6 +373,8 @@
           <!-- 赌注（docs/board-games/bond.md §3.3）：欠着的这盘兑现、这盘赌了什么、落子前挑一样 -->
           <div id="wager" class="wager" hidden role="group" aria-label="赌注" aria-live="polite"></div>
           <div id="feed" class="feed" aria-live="polite" aria-label="本局她说的、你问的"></div>
+          <!-- 下完了她的总评（复盘那一页算出来、她说的那一句）：接在对话最后（main.js renderGamePage） -->
+          <div id="sumtalk" class="sumtalk" hidden><span class="sumtag">这一局 · 她的总评</span><p id="sumtalk-say" class="sum"></p></div>
           <!-- 她的提议（从上沿挪来，她说的事在她说话的地方答；窄窗口挂到第二行 #noffer，main.js placeOffers）：
                出师了换成对弈（docs/board-games/coaching.md §3.9）、手动选档的换一档（docs/adaptive-level.md §6.1）、让子；下一局开始就不显示 -->
           <div id="soffer" class="soffer" role="group" aria-label="她提议">

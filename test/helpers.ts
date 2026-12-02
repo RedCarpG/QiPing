@@ -58,17 +58,15 @@ export function analyses(moves: number[]) {
 
 /**
  * 侧边栏没有了，那几页在 Esc 菜单里：开菜单、点进那一页。
- * go：talk 和她说话（是右边那张「这一局」）· review 复盘 · old 棋录 · bond 棋缘 · settings 设置 · primer 启蒙 / 残局 / 游历 · debug 调试 · new 新局。
+ * go：talk 和她说话（是左边那张「对话」）· review 复盘 · old 棋录 · bond 棋缘 · settings 设置 · primer 启蒙 / 残局 / 游历 · debug 调试 · new 新局。
  */
 export async function openPage(page: { evaluate: (fn: (g: string) => void, arg: string) => Promise<unknown> }, go: string): Promise<void> {
   await page.evaluate((g: string) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const d = (globalThis as any).document;
-    // 「和她说话」那一页并进了右边那张「这一局」（窗口右沿竖写的那一条），不在菜单里了
+    // 「和她说话」那一页并进了左边那张「对话」（窗口左沿竖写的那一条），不在菜单里了；复盘在右边「本局」，不挡着它
     if (g === "talk") {
       if (d.getElementById("chat-toggle")?.getAttribute("aria-expanded") !== "true") d.getElementById("chat-toggle")?.click();
-      // 复盘也在那张笺里（下完了会自动换到复盘）：笺在复盘页时点笺头的「‹ 对话」回对话页
-      if (d.getElementById("chat")?.classList.contains("rv")) d.querySelector('#chat-head [data-view="talk"]')?.click();
       return;
     }
     if (d.getElementById("menu")?.hidden) d.getElementById("menubtn")?.click();

@@ -1,4 +1,4 @@
-/* paper.css：两张纸：右沿「本局」（对话、复盘、棋录）和新局笺。
+/* paper.css：两张纸（左沿「对话」、右沿「本局」：记谱、复盘）、棋录和新局笺。
    这些文件按 index.html 里的顺序叠（后面的盖前面的），顺序别换；分区注释以「── 名字 ──」开头，先 Grep "── " 拿目录再分段读。
    风格（色板、氛围、棋盘和子）在 theme.css、go-theme.css、xiangqi-theme.css，排在这些后面。 */
 
@@ -923,4 +923,118 @@
   font-size: 1.4rem;
   letter-spacing: 0.12em;
   padding: 0.5rem 1.8rem;
+}
+
+/* ── 两张纸：左「对话」、右「本局」 ───────────────────────────
+   左边（#chat.her）：她的——神色、她说的、和她说；下完了她的总评接在最后（#sumtalk）。右边（#ledger）：这一盘——记谱、吃子、形势（#gopanel），
+   下完了复盘那一页压在上面。两张同一种纸；左边那张贴着左窗沿、往左收，纸签挂在纸的右沿外面，毛边、厚度、影子、斜放都左右翻过来。
+   悬停拉开的（.peek）移开就收；点了钉住，纸签上一枚小朱点。 */
+.chat.her {
+  right: auto;
+  left: 0;
+  translate: -100% 0;
+}
+.chat.her.open {
+  translate: 0 0;
+}
+.chat.her .chat-toggle {
+  left: auto;
+  right: calc(-1 * var(--tab));
+}
+.chat.her .chat-toggle::before,
+.chat.her .chat-panel::before,
+.chat.her .chat-panel::after {
+  scale: -1 1;
+}
+.chat.her .chat-tab::before {
+  content: "›";
+}
+.chat.her .chat-panel {
+  padding-left: 2rem;
+  padding-right: 3.6rem;
+  transform-origin: 0 100%;
+}
+.chat.her:not(.open) .chat-panel {
+  rotate: -1.6deg;
+}
+.chat.her::before {
+  inset: 10px -10px -6px 0;
+  border-radius: 0 6px 6px 0;
+  translate: -6px -4px;
+}
+.chat.her.open::before {
+  translate: 0 0;
+}
+:root[data-motion="less"] .chat.her:not(.open) .chat-panel,
+:root[data-motion="off"] .chat.her:not(.open) .chat-panel {
+  rotate: none;
+}
+:root[data-motion="less"] .chat.her::before,
+:root[data-motion="off"] .chat.her::before {
+  translate: none;
+}
+/* 钉住了：纸签头上一枚小朱点（悬停拉开的没有） */
+.chat.open:not(.peek) .chat-toggle::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 0.35rem;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--vermilion);
+}
+/* 右边：记谱那一块铺满纸、自己滚（最后几手在底，xiangqi-play.js 画完滚到底）；复盘压上来时淡下去 */
+.ledger .chat-body > #gopanel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-bottom: none;
+  margin: 0;
+  overflow: hidden;
+}
+.ledger .chat-body > #gopanel[hidden] {
+  display: none;
+}
+.ledger .chat-body > #gopanel .xq-moves {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  scrollbar-width: none;
+}
+.ledger .chat-body > #gopanel .xq-moves::-webkit-scrollbar {
+  display: none;
+}
+.ledger.rv .chat-body > #gopanel {
+  opacity: 0.4;
+}
+/* 她的总评：在左边对话里（复盘页那一段不再重复） */
+.sumtalk {
+  margin: 0.9rem 0 0.4rem;
+  flex: none;
+}
+.sumtalk[hidden],
+#rv-sum.in-talk {
+  display: none;
+}
+.sumtalk .sumtag {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+.sumtalk .sumtag::before,
+.sumtalk .sumtag::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--table-text) 22%, transparent);
+}
+.sumtalk .sum {
+  margin: 0.4rem 0 0;
 }

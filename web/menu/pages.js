@@ -52,6 +52,8 @@ export function renderSide() {
   H.writeIn(node, her?.text ?? "", false);
   renderGamePage();
   renderReview();
+  // 总评照搬复盘页刚画好的那一段（renderReview 之后）
+  renderSumTalk(S.chatOpen && !pageNow() && !sheetShown() ? true : S.sub === "live");
   if (S.prefs.tab === "primer" && pr) {
     // 长说明（游历的规矩、卡的说明）默认只露一行，点「展开」才全（web/fold.js）
     const page = $("primer-page");
@@ -368,6 +370,24 @@ function renderMood() {
   $("mood-say").textContent = m.say;
 }
 
+/** 下完了她的总评：接在左边对话最后（复盘那一页算好的那一段照搬过来；只有算法的那一句时不出，那句留在复盘页）。 */
+function renderSumTalk(live) {
+  const box = $("sumtalk");
+  const src = $("rv-sum");
+  const s0 = S.review?.said?.[0];
+  const her = live && !!S.review && !S.viewing && !!(s0?.text || s0?.thinking);
+  box.hidden = !her;
+  // 她说的那段搬到对话里了：复盘页不再重复（算法的那一句、往局的总评照旧在复盘页）
+  src.classList.toggle("in-talk", her);
+  if (!her) return;
+  const say = $("sumtalk-say");
+  const key = src.innerHTML;
+  if (say.dataset.key === key) return;
+  say.dataset.key = key;
+  say.className = src.className;
+  say.replaceChildren(...[...src.childNodes].map((n) => n.cloneNode(true)));
+}
+
 function renderGamePage() {
   // 在右边「本局」那张笺里时这一页只当对话（棋录那一格是菜单里的；以前 sub 停在 old 时，笺里对话那一页是棋录列表，
   // 复盘压在上面时透出来「留最近 200 局」盖住笺头，切回对话时看到的是往局）
@@ -405,9 +425,7 @@ function renderGamePage() {
     l.classList.add("count");
     l.classList.toggle("low", !!S.left.low);
   } else l.textContent = shown === "old" ? `留最近 200 局` : "";
-  const panel = $("gopanel");
-  if (shown === "live") H.alt().renderPanel(panel);
-  else panel.hidden = true;
+  // 记谱、吃子、形势（#gopanel）在右边「本局」那张纸里（main.js renderLedgerShown 画）
   // 赌注那一行：这一局在下、没在看别的局
   const wbox = $("wager");
   // 棋缘藏着（没有模型）：没有赌注那一行

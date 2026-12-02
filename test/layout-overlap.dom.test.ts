@@ -57,7 +57,9 @@ describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会�
     await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish?.()));
   };
   const scan = (page: Page) => page.evaluate(scanLayout as unknown as (o: unknown) => Found[], { ignore: IGNORE });
-  const chat = (page: Page) => page.evaluate(() => ({ open: document.getElementById("chat").classList.contains("open"), rv: document.getElementById("chat").classList.contains("rv") }));
+  /** 有没有纸拉开着（左边「对话」或右边「本局」）、右边是不是复盘。 */
+  const chat = (page: Page) =>
+    page.evaluate(() => ({ open: ["chat", "ledger"].some((id) => document.getElementById(id).classList.contains("open")), rv: document.getElementById("ledger").classList.contains("rv") }));
   /** 象棋走两步认输，等到大字播完（题跋笺出来）。 */
   async function lose(page: Page) {
     await page.evaluate(() => (window.__boardGamesSetup([], { you: "black", game: "xiangqi" }), window.__boardGamesHush()));
@@ -98,9 +100,9 @@ describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会�
       await lose(page);
       await settle(page);
       expect((await chat(page)).rv).toBe(true);
-      await page.evaluate(() => document.querySelector("#chat-head .ch-go.back").click());
+      await page.evaluate(() => document.querySelector("#ledger-head .ch-go.back").click());
       await settle(page);
-      const bad = (await scan(page)).filter((f) => f.kind === "text" && /chat-head|#left/.test(`${f.a} ${f.b}`));
+      const bad = (await scan(page)).filter((f) => f.kind === "text" && /ledger-head|#left/.test(`${f.a} ${f.b}`));
       expect(bad, `${w}x${h}`).toEqual([]);
       await page.close();
     }
@@ -130,9 +132,9 @@ describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会�
       await page.clock.runFor(2000);
       await settle(page);
       expect((await chat(page)).rv).toBe(true);
-      await page.evaluate(() => document.querySelector("#chat-head .ch-go.back").click());
+      await page.evaluate(() => document.querySelector("#ledger-head .ch-go.back").click());
       const g = await page.evaluate(() => {
-        const e = document.querySelector("#chat-body > .rv-ghost");
+        const e = document.querySelector("#ledger-body > .rv-ghost");
         return e ? { inert: e.inert, hidden: e.getAttribute("aria-hidden"), text: e.textContent.replace(/\s+/g, "").length } : null;
       });
       if (motion === "less") expect(g).toBeNull();

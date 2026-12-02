@@ -101,6 +101,14 @@ export function rightPropTop(kind, s, H) {
   return H;
 }
 
+/** 宽、中窗口左上角她那只摆件的下沿（#wrap 里的 y；by 是棋盘上沿）：她竖写的那一句在同一边，从它底下起。 */
+export function leftPropBottom(kind, s, by) {
+  const top = Math.max(by, TOP_CLEAR);
+  if (kind === "gomoku" || kind === "go") return top + 2 * cornerSize(kind, s).r;
+  if (kind === "xiangqi") return top + cornerSize(kind, s).h;
+  return top;
+}
+
 /** 摆件的 key：变了光照层才重新合成。 */
 export function propsKey(list) {
   return list.map((p) => (p.type === "bowl" ? `b${p.color}:${Math.round(p.x)},${Math.round(p.y)},${p.r}` : `x:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.pieces.map((q) => `${q.face}${q.red ? "r" : "b"}${q.dark ? "d" : ""}`).join("")}`)).join("|");

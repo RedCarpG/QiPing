@@ -747,7 +747,7 @@
   visibility: hidden;
 }
 /* 开着对话记录时，她那一句（右边竖写）先让开：笺里最后一句就是它 */
-.main:has(.chat.open) .herline {
+.main:has(#chat.open) .herline {
   visibility: hidden;
 }
 

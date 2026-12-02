@@ -115,7 +115,7 @@ export type Lighting = {
   flashNow(): void;
   dark(): boolean;
   motes(): { on: boolean; n: number };
-  /** 会动的那一层：浮尘、雨天的水痕。 */
+  /** 会动的那一层：浮尘。 */
   /** 窗上的雨滴往下滑：几颗、正在画没有、能从哪儿滑几处、重拼几次、一共重拼多少像素、多少毫秒。 */
   rainSlide(): { n: number; live: boolean; spots: number; at: { x: number; y: number; a: number }[]; repacks: number; px: number; ms: number };
   /** 窗外的鸟落下时叫。 */
@@ -131,8 +131,8 @@ export type Lighting = {
   /** 「环境」的炭火噼啪响了一声：火光跟着亮一下；回记下了没有。 */
   crackle(): boolean;
   /** 夜里点的哪种火、跳到的亮度、亮过几次噼啪。 */
-  flame(): { kind: "brazier" | "oil" | null; flares: number; m: number };
-  drift(): { on: boolean; timer: boolean; homes: number; rain: number; ticks: number; ms: number; maxMs: number; avgMs: number; n: number; streaks: number };
+  flame(): { kind: "brazier" | "oil" | null; flares: number; m: number; d?: number[]; t?: number };
+  drift(): { on: boolean; timer: boolean; homes: number; ticks: number; ms: number; maxMs: number; avgMs: number; n: number };
   begin(key: string, w?: number, h?: number): any;
   commit(spec?: { relief?: (hg: any, mg: any, e: any, top: number) => void; surface?: { x: number; y: number; w: number; h: number } }): void;
   resize(): void;

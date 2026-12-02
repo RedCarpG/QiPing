@@ -73,11 +73,10 @@ export function goTryFrom(rv, from) {
 
 /**
  * 换一手以后「回到复盘」，棋盘回到复盘了，右边那张笺却还停在对话
- * （dropReview 把 panelView 换成了 talk），笺头「本局 · 复盘 ›」、棋盘却是复盘的局面。回来时笺也回到复盘那一页。
+ * （dropReview 换回了记谱），笺头「本局 · 复盘 ›」、棋盘却是复盘的局面。回来时那张纸也回到复盘那一页。
  */
 function backToPanel() {
-  S.chatOpen = true;
-  S.panelView = "review";
+  H.openPaper("ledger");
   queueMicrotask(H.layout);
 }
 /** 回到原来的复盘（换一手下没下完都行）。tab：切回「复盘」页。 */

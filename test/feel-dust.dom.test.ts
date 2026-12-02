@@ -2,13 +2,14 @@
 //   - 时刻（光影关，和光影无关）：三种棋落子、走子扬起一把，一帧不超过 48 颗；跳到最后（finish，暂停也走它）以后一颗不剩、rAF 停；
 //     动效「少」、系统减少动态效果时不起；胜的墨尘、负的纸灰在大字层上，播完没有。
 //   - 平时那一层（光影开）：三种棋都有会动的浮尘，用定时器（不排 rAF）每秒约 15 回；宿主暂停、窗口藏起来、动效「少」、光影关时停、撤掉画布，
-//     回来再转；雨天窗光里有水痕。
+//     回来再转；雨天窗光里不画水痕（窗上的水珠只有窗影里往下滑的那几颗）。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（test/dom-setup.ts 的 pauseClock）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
 import { NO_LIGHT, pauseClock, serveWeb, type Browser, type Page, pw } from "./dom-setup.js";
+import { FLAME, flameAt } from "../web/feel-flame.js";
 
 declare const window: any;
 declare const document: any;
@@ -218,14 +219,14 @@ describe.skipIf(!pw)("粒子（页面）", () => {
     }
   });
 
-  it("平时那一层：雨天白天窗光里有水痕；光影关时什么都没有", { timeout: 120_000 }, async () => {
+  it("平时那一层：雨天白天浮尘照旧、不画水痕；光影关时什么都没有", { timeout: 120_000 }, async () => {
     const page = await open({ lit: true, prefs: { game: "go" } });
     await scene(page, "go-drop");
     await page.evaluate(() => window.__boardGamesLighting.setSky({ kind: "rain" }));
     await page.clock.runFor(2600);
     const d = await page.evaluate(() => window.__boardGamesLighting.drift());
-    expect(d.rain).toBeGreaterThan(0);
-    expect(d.rain).toBeLessThanOrEqual(6);
+    expect(d.homes).toBeGreaterThan(0);
+    expect("rain" in d).toBe(false);
     await page.close();
     const off = await open({ prefs: { game: "go" } });
     await scene(off, "go-drop");
@@ -300,22 +301,27 @@ describe.skipIf(!pw)("粒子（页面）", () => {
     const s0 = await sway();
     expect([s0.timer, s0.shown]).toEqual([true, true]);
     const r0 = await page.evaluate(() => window.__rafN);
-    // 跳：每秒约 12 回，亮度在 1 上下变（不超过 8%），不排 rAF
+    // 跳：每秒约 12 回，亮度在 1 上下变（不超过 amp），光源跟着晃，不排 rAF
     const ms: number[] = [];
+    const xs: number[] = [];
     for (let i = 0; i < 8; i++) {
       await page.clock.runFor(250);
-      ms.push((await flame()).m);
+      const f = await flame();
+      ms.push(f.m);
+      xs.push(f.d![0]);
     }
     expect((await sway()).ticks - s0.ticks).toBeGreaterThanOrEqual(20);
     expect(await page.evaluate(() => window.__rafN)).toBe(r0);
-    expect(Math.max(...ms) - Math.min(...ms)).toBeGreaterThan(0.005);
-    for (const m of ms) expect(Math.abs(m - 1)).toBeLessThanOrEqual(0.08 + 1e-6);
+    expect(Math.max(...ms) - Math.min(...ms)).toBeGreaterThan(0.05);
+    for (const m of ms) expect(Math.abs(m - 1)).toBeLessThanOrEqual(FLAME.brazier.amp + 1e-6);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(1);
     // 「环境」的噼啪：火光亮一下
     expect(await page.evaluate(() => window.__boardGamesLighting.crackle())).toBe(true);
     await page.clock.runFor(100);
     const up = await flame();
     expect(up.flares).toBe(f0.flares + 1);
-    expect(up.m).toBeGreaterThan(1.03);
+    // 和同一刻没有噼啪的亮度比（flameAt 是纯函数，t 是算那一帧时页面的钟）
+    expect(up.m - flameAt("brazier", up.t!)).toBeGreaterThan(FLAME.brazier.flare.gain * 0.5);
     // 宿主暂停：停，画回不跳的那一帧；噼啪也不记
     await page.evaluate(() => window.__pause());
     await page.clock.runFor(300);
