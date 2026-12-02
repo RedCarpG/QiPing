@@ -222,14 +222,16 @@ describe("复盘「该下」三种棋一个画法", () => {
 
 describe("三块棋盘都调 marks.js，不各画各的", () => {
   const boards = ["board-view.js", "go-board-view.js", "xiangqi-board-view.js"];
+  /** 一块棋盘的源码；五子棋、围棋连同它们共用的底子 stone-board.js（光标、两遍画在那里）。 */
+  const boardSrc = (f: string) => (f === "xiangqi-board-view.js" ? web(f) : web(f) + web("stone-board.js"));
 
   it("都从 marks.js 引，都不再引 should-mark.js", () => {
     for (const f of boards) {
-      const src = web(f);
+      const src = boardSrc(f);
       expect(src, f).toMatch(/from "\.\/marks\.js"/);
       expect(src, f).not.toContain("should-mark");
       expect(src, f).toContain("markColors(v)");
-      expect(src, f).toMatch(/drawCursor\(g, /);
+      expect(src, f).toMatch(/drawCursor\((B\.)?g, /);
       expect(src, f).toMatch(/drawShould\(g, \{[^}]*hint: colors\.hint/);
       expect(src, f).toMatch(/alpha: (shouldAt\.has\(s\) \? )?SHOULD_ALPHA/);
       // 斜划、光标只在 marks.js 里有一份
@@ -258,6 +260,6 @@ describe("三块棋盘都调 marks.js，不各画各的", () => {
   });
 
   it("光影的记号层还在：三块棋盘都还有 paintPass(\"marks\")", () => {
-    for (const f of boards) expect(web(f), f).toContain('paintPass("marks")');
+    for (const f of boards) expect(boardSrc(f), f).toContain('paintPass("marks")');
   });
 });

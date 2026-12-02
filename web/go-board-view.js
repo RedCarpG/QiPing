@@ -1,36 +1,31 @@
 // 画围棋棋盘（docs/go.md §4）：9 / 13 / 19 路，四边各留一格标坐标（列 A–T 跳过 I，行从下往上）；星位、子、最后一手、劫（□）、
-// 鼠标下的虚影、键盘光标、两步落子（半透明的子 + 墨蓝虚线圈）、提子、点目时的地（小方块）和死子（半透明 + ×）。
-// 只管画和「点在哪个交叉点」，规则、引擎都不在这里。样子全从 CSS 变量读（web/go-theme.css），换主题不改这里：
+// 鼠标下的虚影、键盘光标、两步落子（半透明的子 + 墨蓝虚线圈）、提子、点目时的地（小方块）和死子（半透明 + ×）；启蒙的只亮一块、标一片、数气。
+// 只管画和「点在哪个交叉点」，规则、引擎都不在这里。和五子棋一样的那一半（尺寸、坐标换算、点击命中、一颗子、光照层的两遍画、
+// 悬停、手数、光标、收子摆子）在 web/stone-board.js，这里只留围棋自己的。样子全从 CSS 变量读（web/go-theme.css），换主题不改这里：
 //   --stone-kind：glossy 立体的子 / flat 平涂；--grid、--frame、--star、--coord；子 --stone-black(-hi/-rim)、--stone-white(-hi/-rim)、--stone-shadow；
 //   --vermilion 死子的 ×、劫的 □；--own-black、--own-white（「r g b」三个数）、--own-alpha 地的方块。记号（最后一手、提示、光标、你的选择……）
 //   的颜色和画法在 web/marks.js（--cursor、--hint、--mark）。
-// 动的：落子（斜着夹下来、碰到盘面滑过去停住，效果层 web/feel-hand.js 的 dropStone，替掉以前的 0.2 秒淡入）、准备落子的
-// 呼吸悬停（hoverHold；两步落子的第一下也是它）、提子飘进侧边栏（web/feel-capture.js 的 goCapture，替掉以前 0.3 秒的淡出）、点目方块一圈圈出来（0.6 秒）；动完就停。
+// 动的：落子（斜着夹下来、碰到盘面滑过去停住，效果层 web/feel-hand.js 的 dropStone）、准备落子的呼吸悬停（hoverHold；两步落子的第一下也是它）、
+// 提子飘进侧边栏（web/feel-capture.js 的 goCapture）、点目方块一圈圈出来（0.6 秒）；动完就停。
 // 动效「关」（web/motion.js）时直接画成最后的样子（悬停还是那颗半透明虚影）。drop、hand 两个字段同 board-view.js。
-// 子的影子、抬高照 web/feel-light.js 那一套光：stone() 的 h 是离盘面多高（× 半径）。
 
 const SCORE_MS = 600;
-import { PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawCursor, drawFlash, drawHint, drawLast, drawPending, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
-import { coordBand, coordIndices, coordMargin, coordPx, coordStride } from "./coord-label.js";
-import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
-import { haloOf, label, litFor, solid, paintStoneAlbedo, reliefStone } from "./feel-lighting.js";
+import { SHOULD_ALPHA, STRUCK_ALPHA, drawFlash, drawHint, drawLast, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
+import { coordBand, coordMargin, coordPx } from "./coord-label.js";
+import { litFor } from "./feel-lighting.js";
 import { motion, still } from "./motion.js";
-import { NUM_FADE_LESS_MS, NUM_FADE_MS, numFade } from "./num-fade.js";
-import { blockFocus, drawGood, goodMark } from "./feel-key.js";
-import { dropImpact, dropStone, hoverHold, rehearseSoon, layStones, settleTouched, sweepStones } from "./feel-hand.js";
+import { drawGood, goodMark } from "./feel-key.js";
+import { dropImpact, dropStone } from "./feel-hand.js";
 import { goCapture } from "./feel-capture.js";
-import { blockSound, dropSound, goCaptureSound } from "./feel-sound.js";
-import { BLEED_KINDS, BLEED_R, matOf, quant, paintBleed, paintStone, paintSurface, sprite, stamp } from "./feel-material.js";
-import { noteSlipLine, slipEdge } from "./board-edge.js";
-
-let viewSeq = 0;
+import { dropSound, goCaptureSound } from "./feel-sound.js";
+import { slipEdge } from "./board-edge.js";
+import { NUM_FONT, createStoneBoard, matColors } from "./stone-board.js";
 
 /** 落着时影子的软硬、往下偏多少（× 半径）：照 0.36 的样子（以前是 shadowBlur 0.35r、往下 0.12r）；光照见 web/feel-light.js。 */
 const REST = { soft: 0.26, drop: 0.09 };
-
-const NUM_FONT = '"BG Serif", "Noto Serif SC", Georgia, serif';
+/** 子的半径（× 格距）；坐标带要让开边上的子。 */
+const STONE_R = 0.465;
 const COLS = "ABCDEFGHJKLMNOPQRST";
-
 
 /** 星位（和 go-rules.js 的 starPoints 一样，这里只要 x、y）。 */
 function stars(n) {
@@ -56,59 +51,102 @@ function stars(n) {
 
 /** @param {HTMLCanvasElement} canvas */
 export function createGoBoardView(canvas) {
-  let g = canvas.getContext("2d");
   let n = 9;
-  let px = 0;
-  let colors = readColors();
-  let state = null;
-  let lastMoves = -1;
-  /** 刚提掉的子 { cells, color, t }；点目开始的时间。 */
-  const hoverKey = `hover:go:${++viewSeq}`;
-  let handOn = false;
+  /** 点目开始的时间。 */
   let scoreAt = 0;
   let scoreKey = "";
-  let frame = 0;
-  /** 效果层正拿在手上画的格子：棋盘这时不画它们（格子 → 几下在拿着）。 */
-  const lifted = new Map();
-  /** 子上的手数淡入淡出（web/num-fade.js）。 */
-  const nums = numFade();
-  /** 上一次画的格子（抄一份：next.cells 常常和上一次是同一个数组；看局面变了碰没碰到拿着的子）。 */
-  let seen = [];
-  /** 大错被拦的景深：哪一次拦、句柄。 */
-  let blockKey = "";
-  let blockFx = null;
   /** 点错的那一点闪一下（启蒙）：{ i, t }。 */
   let flash = null;
   const FLASH_MS = 600;
   /** 数气演示里连着子的那口气画多大（格距的倍数）：比一般的虚线圈（0.42）小，好让那一笔连线看得见。 */
   const LINKED_R = 0.3;
-  /** 正在给光照层（web/feel-lighting.js）画底色：落着的子只画底色、记下来给高度图。 */
-  let albedo = false;
-  /** 正在画记号那一层（光照层开着）：坐标字垫晕。 */
-  let haloOn = false;
-  /** @type {{ x: number, y: number, r: number, color: number }[]} */
-  let sceneStones = [];
 
-  // 子的半径（× 格距）；坐标带要让开边上的子
-  const STONE_R = 0.465;
-  const geometry = () => {
-    let step = px / (n + 1);
-    let margin = step;
-    let fs = 0;
-    // 坐标：原来格距 < 12 就不标；标的话字 ≥ 12 像素，四边各留一条坐标带（web/coord-label.js），放不下就把棋盘缩一点
-    if (step >= 12) {
-      fs = coordPx(step, 0.34, 16);
-      margin = Math.max(margin, coordMargin(px, n - 1, coordBand(fs, 2), STONE_R));
-      step = (px - margin * 2) / (n - 1);
-    }
-    // 下沿那一条盘边（外框线到画布下沿）留够写按钮的高（web/board-edge.js）；那里不再写下沿的坐标
-    const edge = slipEdge();
-    if (edge && margin < edge) {
-      margin = edge;
-      step = (px - margin * 2) / (n - 1);
-    }
-    return { step, margin, fs };
-  };
+  const { board: B, A, api } = createStoneBoard(canvas, {
+    kind: "go",
+    stoneR: STONE_R,
+    rest: REST,
+    hitR: 0.6,
+    size: () => n,
+    geometry(px) {
+      let step = px / (n + 1);
+      let margin = step;
+      let fs = 0;
+      // 坐标：原来格距 < 12 就不标；标的话字 ≥ 12 像素，四边各留一条坐标带（web/coord-label.js），放不下就把棋盘缩一点
+      if (step >= 12) {
+        fs = coordPx(step, 0.34, 16);
+        margin = Math.max(margin, coordMargin(px, n - 1, coordBand(fs, 2), STONE_R));
+        step = (px - margin * 2) / (n - 1);
+      }
+      // 下沿那一条盘边（外框线到画布下沿）留够写按钮的高（web/board-edge.js）；那里不再写下沿的坐标
+      const edge = slipEdge();
+      if (edge && margin < edge) {
+        margin = edge;
+        step = (px - margin * 2) / (n - 1);
+      }
+      return { step, margin, fs };
+    },
+    colors: (v) => ({
+      kind: v("--stone-kind", "glossy"),
+      grid: v("--grid", "rgb(40 30 20 / 0.7)"),
+      frame: v("--frame", "rgb(30 22 14 / 0.9)"),
+      star: v("--star", "rgb(30 22 14 / 0.9)"),
+      coord: v("--coord", "rgb(40 30 20 / 0.6)"),
+      black: v("--stone-black", "#111"),
+      blackHi: v("--stone-black-hi", "#555"),
+      blackRim: v("--stone-black-rim", "transparent"),
+      white: v("--stone-white", "#eee"),
+      whiteHi: v("--stone-white-hi", "#fff"),
+      whiteRim: v("--stone-white-rim", "rgb(0 0 0 / 0.3)"),
+      shadow: v("--stone-shadow", "rgb(0 0 0 / 0.35)"),
+      rim: v("--lift-rim", "transparent"),
+      vermilion: v("--vermilion", "#b8371f"),
+      good: v("--good", "#2f6f73"),
+      // 材质（web/feel-material.js）：榧木盘的木纹、子的柔光；墨晕在木盘上是 0（不洇）
+      mat: matColors(v),
+      winUnder: v("--win-under", "rgb(246 240 227 / 0.8)"),
+      ownBlack: v("--own-black", "20 18 16"),
+      ownWhite: v("--own-white", "250 248 240"),
+      ownAlpha: Number(v("--own-alpha", "0.85")) || 0.85,
+      ownMap: Number(v("--own-map", "0.3")) || 0.3,
+      ownMapWhite: Number(v("--own-map-white", v("--own-map", "0.3"))) || 0.3,
+      // 记号的颜色（墨蓝你的、石青建议、朱刚发生的；web/marks.js）
+      ...markColors(v),
+      // 启蒙（docs/primer.md §9）：只亮一块时外面那一层、标点、标一片、点了的点
+      dim: v("--primer-dim", "rgb(244 238 226 / 0.62)"),
+      // 光照层开着时（窗影、树影已经在盘上）外面那一层换淡罩，不再叠一层压暗
+      dimLit: v("--primer-dim-lit", v("--primer-dim", "rgb(244 238 226 / 0.62)")),
+      // 外面那一层怎么盖（边不做成一格一格的台阶）：soft 边上糊开多宽（几格）；near 紧挨着那一圈有几成浓、
+      // fall 每远一格再浓几成（到 1 为止；0 是一样浓）；blend 怎么叠（source-over 盖上去 / multiply 像落在阴影里）
+      dimSoft: Number(v("--primer-dim-soft", "0")) || 0,
+      dimNear: Number(v("--primer-dim-near", "1")) || 1,
+      dimFall: Number(v("--primer-dim-fall", "0")) || 0,
+      dimBlend: v("--primer-dim-blend", "source-over"),
+      // 标一片、数气是讲解：石青（主题里 --primer-mark 指 --hint）
+      markInk: v("--primer-mark", v("--hint", "#2f6f62")),
+      area: v("--primer-area", v("--hint-glow", "rgb(47 111 98 / 0.14)")),
+    }),
+    surface: (m) => ({ seed: 5, feather: m.surface === "wood" ? 0 : 0.06 }),
+    slipLine: (geo, px) => px - geo.margin + 2,
+    drawBoard,
+    drawCoords,
+    // 半透明的子（该下的、演示的、死子）画在记号那一层，不进盘面
+    sceneExtra: () => {
+      const s = B.state;
+      return [[...(s.dead ?? []), ...(s.ghosts ?? []), ...(s.strike != null && s.strike >= 0 ? [s.strike] : []), ...(s.should ?? []).map((m) => m.s)].sort((a, b) => a - b).join(",")];
+    },
+    prepare: (next) => setSize(next.size),
+    onDraw,
+    // 大错被拦：你那颗（半透明的）拿到效果层上画
+    blockOf: (next) => ({ ...next.block, mine: { cell: next.block.cell, v: next.cells[next.block.cell] } }),
+    handOf,
+    paintPass,
+  });
+
+  function setSize(size) {
+    if (size === n) return;
+    n = size;
+    B.lastMoves = -1;
+  }
 
   /**
    * 外面那一层的软画法（：由近到远渐暗）：离亮的那块越远越浓（near → 1，每格加 fall），
@@ -117,7 +155,10 @@ export function createGoBoardView(canvas) {
    */
   let dimCache = { key: "", cv: null };
   function drawDimSoft(on, color) {
-    const { step } = geometry();
+    const g = B.g;
+    const colors = B.colors;
+    const px = B.px;
+    const { step } = B.geometry();
     const key = `${n}|${px}|${canvas.width}|${color}|${colors.dimSoft}|${colors.dimNear}|${colors.dimFall}|${[...on].sort((a, b) => a - b).join(",")}`;
     if (key !== dimCache.key || !dimCache.cv) {
       // 每格离亮的那块几格（8 邻接）
@@ -152,7 +193,7 @@ export function createGoBoardView(canvas) {
       const inset = colors.dimSoft > 0 ? step / 2 : 0;
       for (let i = 0; i < n * n; i++) {
         if (on.has(i)) continue;
-        const [cx, cy] = xy(i);
+        const [cx, cy] = B.xy(i);
         const x = i % n;
         const y = Math.floor(i / n);
         const x0 = (x === 0 ? -pad : cx - step / 2) + (lit(x - 1, y) ? inset : 0);
@@ -178,202 +219,19 @@ export function createGoBoardView(canvas) {
     g.restore();
   }
 
-  function readColors() {
-    const s = getComputedStyle(canvas);
-    const v = (name, fallback) => s.getPropertyValue(name).trim() || fallback;
-    return {
-      kind: v("--stone-kind", "glossy"),
-      grid: v("--grid", "rgb(40 30 20 / 0.7)"),
-      frame: v("--frame", "rgb(30 22 14 / 0.9)"),
-      star: v("--star", "rgb(30 22 14 / 0.9)"),
-      coord: v("--coord", "rgb(40 30 20 / 0.6)"),
-      black: v("--stone-black", "#111"),
-      blackHi: v("--stone-black-hi", "#555"),
-      blackRim: v("--stone-black-rim", "transparent"),
-      white: v("--stone-white", "#eee"),
-      whiteHi: v("--stone-white-hi", "#fff"),
-      whiteRim: v("--stone-white-rim", "rgb(0 0 0 / 0.3)"),
-      shadow: v("--stone-shadow", "rgb(0 0 0 / 0.35)"),
-      rim: v("--lift-rim", "transparent"),
-      vermilion: v("--vermilion", "#b8371f"),
-      good: v("--good", "#2f6f73"),
-      // 材质（web/feel-material.js）：榧木盘的木纹、子的柔光；墨晕在木盘上是 0（不洇）
-      mat: matOf({
-        surface: v("--mat-surface", "none"),
-        fiber: v("--mat-fiber", "0"),
-        fiberInk: v("--mat-fiber-ink", "rgb(60 45 30)"),
-        sheen: v("--mat-sheen", "transparent"),
-        bleed: v("--mat-bleed", "0"),
-        bleedInk: v("--mat-bleed-ink", "rgb(20 14 8)"),
-        gloss: v("--mat-gloss", "0"),
-        warm: v("--mat-warm", "transparent"),
-        deep: v("--mat-deep", "transparent"),
-      }),
-      winUnder: v("--win-under", "rgb(246 240 227 / 0.8)"),
-      ownBlack: v("--own-black", "20 18 16"),
-      ownWhite: v("--own-white", "250 248 240"),
-      ownAlpha: Number(v("--own-alpha", "0.85")) || 0.85,
-      ownMap: Number(v("--own-map", "0.3")) || 0.3,
-      ownMapWhite: Number(v("--own-map-white", v("--own-map", "0.3"))) || 0.3,
-      // 记号的颜色（墨蓝你的、石青建议、朱刚发生的；web/marks.js）
-      ...markColors(v),
-      // 启蒙（docs/primer.md §9）：只亮一块时外面那一层、标点、标一片、点了的点
-      dim: v("--primer-dim", "rgb(244 238 226 / 0.62)"),
-      // 光照层开着时（窗影、树影已经在盘上）外面那一层换淡罩，不再叠一层压暗
-      dimLit: v("--primer-dim-lit", v("--primer-dim", "rgb(244 238 226 / 0.62)")),
-      // 外面那一层怎么盖（边不做成一格一格的台阶）：soft 边上糊开多宽（几格）；near 紧挨着那一圈有几成浓、
-      // fall 每远一格再浓几成（到 1 为止；0 是一样浓）；blend 怎么叠（source-over 盖上去 / multiply 像落在阴影里）
-      dimSoft: Number(v("--primer-dim-soft", "0")) || 0,
-      dimNear: Number(v("--primer-dim-near", "1")) || 1,
-      dimFall: Number(v("--primer-dim-fall", "0")) || 0,
-      dimBlend: v("--primer-dim-blend", "source-over"),
-      // 标一片、数气是讲解：石青（主题里 --primer-mark 指 --hint）
-      markInk: v("--primer-mark", v("--hint", "#2f6f62")),
-      area: v("--primer-area", v("--hint-glow", "rgb(47 111 98 / 0.14)")),
-    };
-  }
-
-  function setSize(size) {
-    if (size === n) return;
-    n = size;
-    lastMoves = -1;
-  }
-
-  function resize(sizePx) {
-    px = Math.max(120, Math.floor(sizePx));
-    const dpr = window.devicePixelRatio || 1;
-    canvas.style.width = canvas.style.height = `${px}px`;
-    canvas.width = canvas.height = Math.round(px * dpr);
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    colors = readColors();
-  }
-
-  const at = (x, y) => {
-    const { margin, step } = geometry();
-    return [margin + x * step, margin + y * step];
-  };
-  const xy = (i) => at(i % n, Math.floor(i / n));
-
-  /** 一颗子；h 是离盘面多高（× 半径）：抬起来变大、影子往右下散开变淡。平涂的子（--stone-kind: flat）落着时没有影子，抬起来才有。 */
-  /** 抬起时左上的亮边，跟着子一起斜。 */
-  function rimAt(cx, cy, r, h, alpha, tilt) {
-    g.save();
-    tiltAt(g, cx, cy, tilt);
-    drawRim(g, cx, cy, r, h, colors.rim, alpha);
-    g.restore();
-  }
-
-  function stone(cx, cy, color, { alpha = 1, scale = 1, shadow = true, h = 0, squash = 1, tilt = null, press = 0, at = null } = {}) {
-    const { step } = geometry();
-    const r0 = step * STONE_R * scale;
-    const flat = colors.kind === "flat";
-    if (albedo) {
-      // 光照层的底色：不画影子、不画高光（光照层算）
-      const base = quant(step * STONE_R);
-      const side = base * 2 + 4;
-      const v = Math.abs(Math.round(cx / step) * 7 + Math.round(cy / step) * 13) % 8;
-      const sp = sprite(`alb-stone|${color}|${v}|${themeKey()}`, side, dpr(), (sg, s2) => paintStoneAlbedo(sg, s2 / 2, s2 / 2, base, color, colors, v + 1));
-      if (sp) stamp(g, sp, cx, cy, side * (r0 / base));
-      else paintStoneAlbedo(g, cx, cy, r0, color, colors, v + 1);
-      sceneStones.push({ x: cx, y: cy, r: r0, color });
-      return;
-    }
-    if (shadow && (!flat || h > 0)) drawShadow(g, cx, cy, r0, h, colors.shadow, { alpha, ...REST, contact: flat ? 0 : 1 });
-    if (!flat) drawPress(g, cx, cy, r0, colors.shadow, press * alpha, REST);
-    const r = r0 * liftScale(h) * squash;
-    if (!flat && shadow && color === 1 && colors.mat.bleed > 0) bleedAt(cx, cy, r0, alpha * Math.max(0, 1 - Math.max(0, h) * 4), step);
-    g.save();
-    tiltAt(g, cx, cy, tilt);
-    g.globalAlpha = alpha;
-    // 光照层开着：效果层、记号那一层的子也用光照层按这一点的光算好的样子（提子飘走的用它原来那一格的光）
-    const ls = litStone(cx, cy, color, quant(step * STONE_R), at);
-    if (ls) stamp(g, ls, cx, cy, ls.side * (r / quant(step * STONE_R)));
-    else if (flat) {
-      g.fillStyle = color === 1 ? colors.black : colors.white;
-      g.beginPath();
-      g.arc(cx, cy, r, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = color === 1 ? colors.blackRim : colors.whiteRim;
-      g.lineWidth = Math.max(0.6, r * 0.1);
-      g.beginPath();
-      g.arc(cx, cy, r - g.lineWidth / 2, 0, Math.PI * 2);
-      g.stroke();
-    } else {
-      // 子的柔光：一颗子一张小图（按格距、颜色、材质缓存），落着的、抬着的、飘进侧边栏的都从这张图画
-      const base = quant(step * STONE_R);
-      const side = base * 2 + 4;
-      const sp = sprite(`go-stone|${color}|${themeKey()}`, side, dpr(), (sg, s) => paintStone(sg, s / 2, s / 2, base, color, colors, colors.mat));
-      if (sp) stamp(g, sp, cx, cy, side * (r / base));
-      else paintStone(g, cx, cy, r, color, colors, colors.mat);
-    }
-    g.restore();
-    rimAt(cx, cy, r, h, alpha, tilt);
-  }
-
-  /** 这一套颜色和材质的名字（缓存的小图按它分；换主题就换了）。 */
-  const themeKey = () => (colors.key ??= JSON.stringify([colors.black, colors.blackHi, colors.blackRim, colors.white, colors.whiteHi, colors.whiteRim, colors.mat]));
-  const dpr = () => (typeof window !== "undefined" && window.devicePixelRatio) || 1;
-
-  /** 光照层按 at（没给就是画的这一点）的光算好的子；没开光照层回 null。 */
-  function litStone(cx, cy, color, base, at) {
-    const L = litFor(canvas);
-    if (!L) return null;
-    const { step } = geometry();
-    const [ax, ay] = at ?? [cx, cy];
-    const v = Math.abs(Math.round(ax / step) * 7 + Math.round(ay / step) * 13) % 8;
-    return L.litSprite({
-      key: `go|${color}|${v}|${themeKey()}`,
-      r: base,
-      at: [ax, ay],
-      albedo: (sg, x, y, rr) => paintStoneAlbedo(sg, x, y, rr, color, colors, v + 1),
-      relief: (hg, mg, e, top, x, y, rr) => reliefStone(hg, mg, e, top, x, y, rr, color),
-    });
-  }
-
-  /** 墨晕（主题给了才有；围棋的榧木盘是 0）。 */
-  function bleedAt(cx, cy, r, k, step) {
-    if (!(k > 0.01)) return;
-    const m = colors.mat;
-    const kind = Math.abs(Math.round(cx / step) * 7 + Math.round(cy / step) * 13) % BLEED_KINDS;
-    const base = quant(step * STONE_R);
-    const side = base * BLEED_R * 2 + 6;
-    const sp = sprite(`bleed|${kind}|${m.bleedInk}|${m.bleed}`, side, dpr(), (sg, s) => paintBleed(sg, s / 2, s / 2, base, m.bleedInk, m.bleed, kind), { over: 1 });
-    g.save();
-    g.globalAlpha = k;
-    if (sp) stamp(g, sp, cx, cy, side * (r / base));
-    else paintBleed(g, cx, cy, r, m.bleedInk, m.bleed, kind);
-    g.restore();
-  }
-
-  /** 盘面的木纹：整块一张图，按大小和主题缓存。木盘到画布边（--plate 就是这一块），不往里淡。 */
-  function surface() {
-    const m = colors.mat;
-    if (m.surface === "none" || !(m.fiber > 0)) return;
-    const sp = sprite(`surface|go|${m.surface}|${m.fiber}|${m.fiberInk}|${m.sheen}`, quant(px, 16), dpr(), (sg, s) => paintSurface(sg, s, s, m, { seed: 5, feather: m.surface === "wood" ? 0 : 0.06 }), { over: 1 });
-    if (sp) stamp(g, sp, px / 2, px / 2, px);
-  }
-
   function drawBoard({ coords = true } = {}) {
-    const { margin, step } = geometry();
+    const g = B.g;
+    const colors = B.colors;
+    const { margin, step } = B.geometry();
     const end = margin + (n - 1) * step;
-    g.strokeStyle = colors.grid;
-    g.lineWidth = Math.max(0.6, Math.min(1.1, step * 0.04));
-    g.beginPath();
-    for (let i = 1; i < n - 1; i++) {
-      const p = Math.round(margin + i * step) + 0.5;
-      g.moveTo(margin, p);
-      g.lineTo(end, p);
-      g.moveTo(p, margin);
-      g.lineTo(p, end);
-    }
-    g.stroke();
+    B.gridLines(Math.max(0.6, Math.min(1.1, step * 0.04)));
     g.strokeStyle = colors.frame;
     g.lineWidth = Math.max(1, Math.min(2, step * 0.07));
     g.strokeRect(margin, margin, end - margin, end - margin);
     g.fillStyle = colors.star;
     const d = Math.max(1.6, step * 0.1);
     for (const [x, y] of stars(n)) {
-      const [cx, cy] = at(x, y);
+      const [cx, cy] = B.at(x, y);
       g.beginPath();
       g.arc(cx, cy, d, 0, Math.PI * 2);
       g.fill();
@@ -381,36 +239,13 @@ export function createGoBoardView(canvas) {
     if (coords) drawCoords();
   }
 
-  /** 坐标：四边都写，在坐标带正中（带子到边上那颗子为止）；格子密了隔一个标一个。光照层开着时画在 #board 上（不受光）。 */
+  /** 坐标：四边都写（下沿留给盘边的按钮时不写下沿）。 */
   function drawCoords() {
-    // 光照层开着时（记号那一层）垫一圈晕：底下的光会变
-    const halo = haloOn ? haloOf(colors.coord) : null;
-    const { margin, step, fs } = geometry();
-    if (fs) {
-      g.save();
-      g.fillStyle = halo ? solid(colors.coord) : colors.coord;
-      g.font = `${fs}px ${NUM_FONT}`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      const o = (margin - step * STONE_R - 1) / 2;
-      for (const i of coordIndices(n, coordStride(step, fs * 0.62 + 2))) {
-        const p = margin + i * step;
-        label(g, COLS[i], p, o, halo);
-        if (!slipEdge()) label(g, COLS[i], p, px - o, halo);
-      }
-      for (const i of coordIndices(n, coordStride(step, fs + 2))) {
-        const p = margin + i * step;
-        label(g, String(n - i), o, p, halo);
-        label(g, String(n - i), px - o, p, halo);
-      }
-      g.restore();
-    }
+    B.coordLabels(B.colors.coord, { cols: COLS, bottom: !slipEdge(), right: true });
   }
 
   /**
-   * @param {{ size: number, cells: ArrayLike<number>, moves: number, last?: number, captured?: number[], ko?: number | null,
-   *   hover?: [number, number] | null, ghost?: number, cursor?: [number, number] | null, pending?: number | null,
-   *   owner?: ArrayLike<number> | null, dead?: number[] | null, hints?: number[], strike?: number | null, numbers?: number[] | null, own?: ArrayLike<number> | null }} next
+   * draw(next) 收的局面：{ size, cells, moves, last?, captured?, ko?, hover?, ghost?, cursor?, pending?, owner?, dead?, hints?, strike?, numbers?, own? }。
    *   own：形势图（复盘，每点归属 −1–1，黑为正）；
    *   owner：点目时每个格子归谁（1 黑地、2 白地，有子的格子不画）；dead：判死的子；pending：两步落子点的第一下（格子号）；
    *   captured：这一手刚提掉的子（飘进侧边栏）；fadeColor 它们的颜色；capCount 提完以后提子的那一方一共提了几颗（侧边栏的数一颗颗加）；numbers：每个格子上标的手数（看以前的局时，0 不标）。
@@ -418,23 +253,13 @@ export function createGoBoardView(canvas) {
    *   picked 点了的点（多选）；labels 演示时标的手数 [{ s, n }]（子上写数字，空点上虚线圈加数字）；links 数气演示里每口气连到哪颗子 [{ from, to }]（一笔短线）；ghosts 演示摆上去的子（半透明）。
    *   strike：做错的那一手（子淡下去、朱笔划掉）。
    */
-  function draw(next) {
-    // 局面变了、碰到效果层拿着的子（她提了正在被震的子、悔棋……）：先把那几下跳到最后，不然效果层在原处再画一颗
-    settleTouched({ lifted, drops, before: seen, after: next.cells });
-    seen = Array.from(next.cells);
-    setSize(next.size);
-    noteSlipLine(px, px - geometry().margin + 2);
-    const now = performance.now();
-    const calm = still();
-    const fresh = next.moves > lastMoves && lastMoves >= 0;
-    if (next.moves < lastMoves) for (const d of drops.splice(0)) d.end();
-    lastMoves = next.moves;
+  function onDraw(next, { prev, now, calm }) {
+    const fresh = next.moves > prev && prev >= 0;
     const key = next.owner ? "s" : "";
     if (key !== scoreKey) {
       scoreKey = key;
       scoreAt = key && !calm ? now : 0;
     }
-    state = next;
     // 新下了一手：那颗子斜着夹下来、滑过去停住（你从下方来、她从上方来；不过一手、提子不算）
     if (fresh && next.drop !== false && next.last !== undefined && next.last >= 0 && next.cells[next.last]) {
       const c = next.cells[next.last];
@@ -452,17 +277,6 @@ export function createGoBoardView(canvas) {
       // 指点局里你这一手是好棋：滑过去停住那一刻圆相圈住、字漂起来
       if (next.good === next.last) goodMark(A, { cell: next.last, at: motion() === "normal" ? 390 : 120 });
     }
-    // 大错被拦（指点局）：景深；你那颗（半透明的）拿到效果层上画
-    const bk = next.block ? `${next.block.cell}:${next.moves}` : "";
-    if (bk !== blockKey) {
-      blockKey = bk;
-      if (blockFx?.live()) blockFx.end();
-      blockFx = next.block ? blockFocus(A, { ...next.block, mine: { cell: next.block.cell, v: next.cells[next.block.cell] } }) : null;
-      if (next.block) blockSound();
-    }
-    handOn = hoverHold(A, hoverKey, handOf(next));
-    if (frame) cancelAnimationFrame(frame);
-    paint();
   }
 
   /** 悬停在哪一格（两步落子的第一下优先，再是鼠标；空着才挂）。 */
@@ -477,118 +291,20 @@ export function createGoBoardView(canvas) {
     return { cell, color: s.ghost ?? 1, free };
   }
 
-  const drops = [];
-  const A = {
-    point: (i) => {
-      const [x, y] = xy(i);
-      return { x, y, step: geometry().step };
-    },
-    draw: (ctx, x, y, v, o) => drawOn(ctx, x, y, v, o),
-    lift(cells, on) {
-      for (const i of cells) {
-        const k = (lifted.get(i) ?? 0) + (on ? 1 : -1);
-        if (k > 0) lifted.set(i, k);
-        else lifted.delete(i);
-      }
-      if (state && px) {
-        if (frame) cancelAnimationFrame(frame);
-        paint();
-      }
-    },
-    cells: () => state?.cells ?? [],
-    get size() {
-      return n;
-    },
-    drops,
-  };
-  function drawOn(ctx, x, y, color, o = {}) {
-    const keep = g;
-    g = ctx;
-    try {
-      stone(x, y, color, o);
-    } finally {
-      g = keep;
-    }
-  }
-
-  /** 盘面这一层的 key：一样就不用重画底色、不用重算光。半透明的子（该下的、演示的、死子）画在记号那一层，不进盘面。 */
-  function sceneKey() {
-    const lift = [...lifted.keys()].sort((a, b) => a - b).join(",");
-    const off = [...(state.dead ?? []), ...(state.ghosts ?? []), ...(state.strike != null && state.strike >= 0 ? [state.strike] : []), ...(state.should ?? []).map((m) => m.s)].sort((a, b) => a - b).join(",");
-    return ["go", px, dpr(), n, themeKey(), colors.grid, colors.frame, colors.star, Array.prototype.join.call(state.cells, ""), lift, off].join("|");
-  }
-
-  /** 盘面那一块（光照层的树影在这里淡一半）：格线外再半格，边上的子也在里面。 */
-  function surfaceOf() {
-    const { margin, step } = geometry();
-    const a = Math.max(0, margin - step / 2);
-    return { x: a, y: a, w: px - 2 * a, h: px - 2 * a };
-  }
-
-  /** 高度图、材质图：格线、星位刻进去一点，子是扁圆顶。 */
-  function reliefOf(list) {
-    return (hg, mg, e, top) => {
-      const keepG = g;
-      const keepC = colors;
-      const groove = e.hv(top - 0.35);
-      colors = { ...colors, grid: groove, frame: groove, star: groove };
-      g = hg;
-      try {
-        drawBoard({ coords: false });
-      } finally {
-        g = keepG;
-        colors = keepC;
-      }
-      for (const st of list) reliefStone(hg, mg, e, top, st.x, st.y, st.r, st.color);
-    };
-  }
-
-  /** 预热用（feel-hand.js 的 rehearseSoon）：棋盘中间那一点，黑白两色；光照层开着时画法不一样，分开预热。 */
-  const warmSpec = () => (state && px ? { kind: "go", cell: Math.floor((n * n) / 2), pieces: [1, 2], look: litFor(canvas) ? "lit" : "2d" } : null);
-  function paint() {
-    frame = 0;
-    if (!state || !px) return;
-    // 闲下来预热拿起、落下的画法（第一次落子不卡）
-    rehearseSoon(A, warmSpec);
-    const L = litFor(canvas);
-    if (!L) return paintPass("all");
-    const sg = L.begin(sceneKey(), px, px);
-    if (sg) {
-      const keep = g;
-      g = sg;
-      albedo = true;
-      sceneStones = [];
-      try {
-        paintPass("scene");
-      } finally {
-        g = keep;
-        albedo = false;
-      }
-      L.commit({ relief: reliefOf(sceneStones), surface: surfaceOf() });
-    }
-    paintPass("marks");
-  }
-
-  /** pass：all 全画（没有光照层）；scene 只画盘面（线、星、落着的子）；marks 只画记号。 */
-  function paintPass(pass) {
-    const S = pass !== "marks";
-    const M = pass !== "scene";
-    const now = performance.now();
-    const { step } = geometry();
-    if (pass !== "scene") g.clearRect(0, 0, px, px);
-    if (pass === "all") surface();
-    if (S) drawBoard({ coords: pass === "all" });
-    if (pass === "marks") {
-      haloOn = true;
-      drawCoords();
-      haloOn = false;
-    }
+  /** 盘面、坐标之后：形势图、点目的地、子（落着的在盘面那一遍，半透明的在记号那一遍）；死子、手数、最后一手、劫、启蒙的那些、提示、两步落子、虚影、光标。 */
+  function paintPass({ S, M, now }) {
+    const g = B.g;
+    const colors = B.colors;
+    const state = B.state;
+    const px = B.px;
+    const xy = B.xy;
+    const { step } = B.geometry();
     let busy = false;
     const dead = new Set(state.dead ?? []);
     // 形势图（复盘，G4）：空点上一层淡淡的颜色（黑方墨色、白方米白），透明度 = |归属| × --own-map；|归属| < 0.2 的不画（还在争的地方是空的）；
     // 一格一整块连起来像一片云，子上不盖。不动，没有动画
     if (M && state.own) {
-      const { margin } = geometry();
+      const { margin } = B.geometry();
       const end = margin + (n - 1) * step;
       g.save();
       for (let i = 0; i < n * n; i++) {
@@ -632,30 +348,30 @@ export function createGoBoardView(canvas) {
     const should = new Map((state.should ?? []).filter((m) => state.cells[m.s]).map((m) => [m.s, m.n]));
     for (let i = 0; i < state.cells.length; i++) {
       const c = state.cells[i];
-      if (!c || lifted.has(i)) continue;
+      if (!c || B.lifted.has(i)) continue;
       const [cx, cy] = xy(i);
       const off = should.has(i) || ghosts.has(i) || dead.has(i) || i === state.strike;
       // 光照层开着：落着的子在盘面那一层，半透明的在记号那一层
       if (off ? !M : !S) continue;
       if (should.has(i)) {
-        stone(cx, cy, c, { alpha: SHOULD_ALPHA, shadow: false });
+        B.stone(cx, cy, c, { alpha: SHOULD_ALPHA, shadow: false });
         continue;
       }
       if (ghosts.has(i)) {
-        stone(cx, cy, c, { alpha: 0.62, shadow: false });
+        B.stone(cx, cy, c, { alpha: 0.62, shadow: false });
         continue;
       }
       if (dead.has(i)) {
-        stone(cx, cy, c, { alpha: 0.42, shadow: false });
+        B.stone(cx, cy, c, { alpha: 0.42, shadow: false });
         continue;
       }
       if (i === state.strike) {
-        stone(cx, cy, c, { alpha: STRUCK_ALPHA, shadow: false });
+        B.stone(cx, cy, c, { alpha: STRUCK_ALPHA, shadow: false });
         continue;
       }
-      stone(cx, cy, c);
+      B.stone(cx, cy, c);
     }
-    if (!M) return;
+    if (!M) return false;
     // 死子打一个 ×
     for (const i of dead) {
       if (!state.cells[i]) continue;
@@ -674,27 +390,12 @@ export function createGoBoardView(canvas) {
       g.restore();
     }
     // 手数（看以前的局）
-    // 一格一格淡入淡出（web/num-fade.js；进复盘淡出来、退出淡掉）
     /** @type {Map<number, string>} */
     const want = new Map();
-    if (state.numbers && M) for (let i = 0; i < state.cells.length; i++) if (state.numbers[i] && state.cells[i]) want.set(i, String(state.numbers[i]));
-    const nf = M ? nums.step(now, want, (i) => !!state.cells[i] && !lifted.has(i), still() ? 0 : motion() === "less" ? NUM_FADE_LESS_MS : NUM_FADE_MS) : { list: [], busy: false };
-    if (nf.busy) busy = true;
-    if (nf.list.length) {
-      g.save();
-      g.font = `${Math.max(7, Math.round(step * (n >= 19 ? 0.36 : 0.42)))}px ${NUM_FONT}`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      for (const { cell, text, alpha } of nf.list) {
-        const [cx, cy] = xy(cell);
-        g.globalAlpha = alpha;
-        g.fillStyle = state.cells[cell] === 1 ? colors.whiteHi : colors.black;
-        g.fillText(text, cx, cy + step * 0.02);
-      }
-      g.restore();
-    }
+    if (state.numbers) for (let i = 0; i < state.cells.length; i++) if (state.numbers[i] && state.cells[i]) want.set(i, String(state.numbers[i]));
+    if (B.paintNumbers(want, Math.max(7, Math.round(step * (n >= 19 ? 0.36 : 0.42))), now)) busy = true;
     // 标着手数时不点最后一手
-    if (!state.numbers && state.last !== undefined && state.last >= 0 && state.cells[state.last] && !state.owner && !lifted.has(state.last)) {
+    if (!state.numbers && state.last !== undefined && state.last >= 0 && state.cells[state.last] && !state.owner && !B.lifted.has(state.last)) {
       // 最后一手：子中间一点朱红
       const [cx, cy] = xy(state.last);
       drawLast(g, cx, cy, step, colors);
@@ -719,7 +420,6 @@ export function createGoBoardView(canvas) {
       drawDimSoft(new Set(state.focus), litFor(canvas) ? colors.dimLit : colors.dim);
     } else if (state.focus?.length) {
       const on = new Set(state.focus);
-      const { margin } = geometry();
       g.save();
       g.fillStyle = litFor(canvas) ? colors.dimLit : colors.dim;
       // 一格一格盖（格子是以交叉点为中心的方块；边上那一圈连坐标一起盖）
@@ -735,7 +435,6 @@ export function createGoBoardView(canvas) {
         g.fillRect(x0, y0, x1 - x0, y1 - y0);
       }
       g.restore();
-      void margin;
     }
     for (const i of state.area ?? []) {
       const [cx, cy] = xy(i);
@@ -827,83 +526,25 @@ export function createGoBoardView(canvas) {
       drawHint(g, { x: cx, y: cy, step, C: colors, n: k + 1, count: hints.length, on: colors.whiteHi, font: NUM_FONT });
     });
     // 两步落子的第一下（你的、还没落定）：半透明的子 + 墨蓝虚线圈
-    if (state.pending !== null && state.pending !== undefined && state.pending >= 0 && !state.cells[state.pending]) {
-      const [cx, cy] = xy(state.pending);
-      if (!handOn) stone(cx, cy, state.ghost ?? 1, { alpha: PENDING_ALPHA, shadow: false });
-      drawPending(g, cx, cy, step, colors);
-    }
+    if (state.pending !== null && state.pending !== undefined && state.pending >= 0 && !state.cells[state.pending]) B.pendingAt(state.pending, state.ghost ?? 1);
     // 鼠标下的虚影（动效「关」时；别的时候是效果层上的呼吸悬停）
-    if (state.hover && state.ghost && !handOn) {
-      const [x, y] = state.hover;
-      if (!state.cells[y * n + x] && state.pending !== y * n + x) {
-        const [cx, cy] = at(x, y);
-        stone(cx, cy, state.ghost, { alpha: 0.4, shadow: false });
-      }
-    }
+    B.hoverGhost(0.4, (i) => state.pending === i);
     // 键盘光标：一圈淡光加四个角
-    if (state.cursor) drawCursor(g, ...at(state.cursor[0], state.cursor[1]), step, colors);
-    if (busy) frame = requestAnimationFrame(paint);
-  }
-
-  /** 画布上的一点落在哪个交叉点（半个间距以内）；太远了回 null。 */
-  function cellAt(x, y) {
-    const { margin, step } = geometry();
-    const gx = Math.round((x - margin) / step);
-    const gy = Math.round((y - margin) / step);
-    if (gx < 0 || gy < 0 || gx >= n || gy >= n) return null;
-    const [cx, cy] = at(gx, gy);
-    if (Math.hypot(cx - x, cy - y) > step * 0.6) return null;
-    return [gx, gy];
+    B.cursor();
+    return busy;
   }
 
   return {
-    /** 不再画（换到别的棋时：画布是几种棋共用的，别让这边没跑完的动画盖掉那边）。 */
-    stop() {
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-      handOn = hoverHold(A, hoverKey, { cell: null, color: 0 });
-      for (const d of drops.splice(0)) d.end();
-    },
-    resize,
-    draw,
-    /** 子一直拿在手上（同 board-view.js 的 float）：只换光标在哪，不重画棋盘。 */
-    float(p) {
-      if (!state || String(p) === String(state.free ?? null)) return;
-      state = { ...state, free: p };
-      const was = handOn;
-      handOn = hoverHold(A, hoverKey, handOf(state));
-      if (was !== handOn) paint();
-    },
-    cellAt,
-    /** 现在盘上的子（收子：开新局前抄一份）。 */
-    cells: () => (state ? Array.from(state.cells) : []),
-    /** 下完收子：cells（开新局前抄的那份）的子一颗颗飞回那一色现在的罐里（飞行层画；棋盘照新局面画）。新局摆好以后叫。 */
-    sweep: (cells) => sweepStones(A, { cells }),
-    lay: (cells) => layStones(A, { cells }),
+    ...api,
     /** 交叉点间距（CSS 像素）：两步落子看它。 */
-    step: () => geometry().step,
-    pointOf: (i) => {
-      const [x, y] = xy(i);
-      return { x, y, step: geometry().step };
-    },
-    animating: () => frame !== 0,
-    /** 效果层正拿着的格子（测试看）。 */
-    lifted: () => [...lifted.keys()],
-    /** 在别的画布上按这块棋盘的格距画一颗子（效果层画抬起的子用）：x、y 是画布坐标，h 是高度。 */
-    drawStone: drawOn,
+    step: () => B.geometry().step,
     /** 点错的那一点闪一下（减少动态效果时就标一圈，下次画时去掉）。 */
     flashAt: (i) => {
       flash = { i, t: performance.now() };
-      if (frame) cancelAnimationFrame(frame);
-      paint();
+      B.repaint();
     },
     clearFlash: () => {
       flash = null;
-    },
-    refreshColors: () => {
-      colors = readColors();
-      if (frame) cancelAnimationFrame(frame);
-      paint();
     },
   };
 }

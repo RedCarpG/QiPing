@@ -44,6 +44,7 @@
     "web/renju.js",
     "web/retry.js",
     "web/rungs.js",
+    "web/stone-board.js",
     "web/think.js",
     "web/variants.js",
     "web/volume.js",

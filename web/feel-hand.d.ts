@@ -34,3 +34,7 @@ export function useBowls(b: { you: { x: number; y: number; r: number } | null; h
 export function reachMs(by?: string): number;
 export const REACH: number;
 export function homeMoves(before: ArrayLike<number>, after: ArrayLike<number>): { to: number; from: number | null; p: number }[];
+/** 下完收子：cells（收之前的局面）的子一颗颗飞回那一色的罐里；回 true 表示播了。 */
+export function sweepStones(A: Hand, o: { cells: ArrayLike<number> }): boolean;
+/** 摆子：cells（摆好以后的局面）的子一颗颗从罐里摆上来；回 true 表示播了。 */
+export function layStones(A: Hand, o: { cells: ArrayLike<number> }): boolean;
