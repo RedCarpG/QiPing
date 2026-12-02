@@ -309,7 +309,8 @@ const xqNow = () => xqBranch ?? xq;
 /** 围棋复盘里「从这里接着下」的那一盘（G4）：另起一份围棋，和象棋一样。 */
 let goBranch = null;
 const goNow = () => goBranch ?? go;
-// 象棋启蒙（docs/primer.md）：玩法选「启蒙」时棋盘那一块交给它（课表、一课里的题）；第十课那一盘指点局交回 xq
+// 象棋启蒙（docs/primer.md）：玩法选「启蒙」时棋盘那一块交给它（课表、一课里的题）；第十课那一盘指点局交回 xq。
+// 围棋、象棋两个启蒙页共用一个壳（web/primer/view-shell.js），都只拿 primerCtx；游历、残局也拿它（各自多带几样）
 // 动效「关」（web/motion.js：设置里挑的，没挑过跟系统的「减少动态效果」）：直接画成最后的样子
 const reducedMotion = still;
 const primerCtx = {

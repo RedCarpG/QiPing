@@ -93,7 +93,7 @@ describe("复盘「该走的」三种棋一个画法（第 6 条）", () => {
 
 describe("按键提示：棋盘上不浮，全的写在设置「按键」里", () => {
   it("没有悬停浮出的那一行；启蒙、残局、游历不再各给 keys()；设置里写着启蒙的键和游历的卡", () => {
-    for (const f of ["gomoku-puzzle.js", "go-primer.js", "xiangqi-primer.js", "journey/view-shell.js"]) expect(web(f), f).not.toMatch(/\n {2}function keys\(\) \{/);
+    for (const f of ["gomoku-puzzle.js", "go-primer.js", "xiangqi-primer.js", "primer/view-shell.js", "journey/view-shell.js"]) expect(web(f), f).not.toMatch(/\n {2}function keys\(\) \{/);
     for (const f of ["journey-view.js", "go-journey-view.js", "xiangqi-journey-view.js"]) expect(web(f), f).not.toMatch(/\n {4}keys: \(r, has\) =>/);
     expect(web("main.js")).not.toContain("keyTipText");
     const html = web("index.html");
