@@ -6,6 +6,7 @@ import { openingName } from "./xiangqi-book.js";
 import { rounds, toChinese } from "./xiangqi-notation.js";
 import { BLACK, Game, START_FEN, iccs, parseIccs } from "./xiangqi-rules.js";
 import { jieqiText, jieqiXr } from "./jieqi.js";
+import { jieqiOfRecord } from "./games/xiangqi/variants.js";
 
 // 揭棋（R5）：PGN 里 [Variant "Jieqi"]、[JieqiRules "free,dark"]，FEN 用棋枰自己的写法（扣着的子写「*」+ 真身份），
 // 正文前一段注释说明——一般的象棋软件读不了（暗子按位置走、走完才翻），只有棋枰自己读得回来。
@@ -22,7 +23,7 @@ const LEVEL = { easy: "手下留情", normal: "认真", hard: "全力以赴", ad
  */
 function replay(meta, moves) {
   const fen = typeof meta.fen === "string" ? meta.fen : START_FEN;
-  const jq = meta.jieqi && typeof meta.jieqi === "object" ? meta.jieqi : null;
+  const jq = jieqiOfRecord(meta);
   const g = new Game({ fen, xr: jq ? jieqiXr(jq) : null });
   const texts = [];
   const ok = [];

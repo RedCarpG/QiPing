@@ -11,6 +11,7 @@
 
 import { BLACK, Game, HIDDEN, KING, Position, RED, ROOK, START_FEN, colorOf, fromOf, iccs, moveOf, piece, toOf, typeOf } from "../xiangqi-rules.js";
 import { dealFen, jieqiXr } from "../jieqi.js";
+import { jieqiRulesOf } from "../games/xiangqi/variants.js";
 import { MatePuzzleRun, Unknown, XqSolver, positionOf } from "../solvers/xiangqi.js";
 import { sentryOf, withExtraRook, xrOf } from "./xq-rules.js";
 
@@ -43,9 +44,11 @@ export function jqRules(spec, rules) {
   const you = spec.you ?? RED;
   const sides = [true, true];
   if (rules.jqHers) sides[you] = false;
-  const free = [false, false];
-  if (rules.jqFree) free[you] = true;
-  return { sides, free, dark: !!rules.jqDark };
+  // 士象自由只给你（按方的花样），暗着吃整盘
+  const who = [false, false];
+  who[you] = true;
+  const ids = [rules.jqFree ? "free-guard" : "", rules.jqDark ? "dark-capture" : ""].filter(Boolean);
+  return { sides, ...jieqiRulesOf(ids, who) };
 }
 
 /** 揭棋的值（分）：车 9、马 4、炮 4.5、士象 2、兵 1。 */

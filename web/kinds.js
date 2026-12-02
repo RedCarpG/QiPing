@@ -92,9 +92,18 @@ export function sheetModes(k, { journeyOpen = false, jieqi = false } = {}) {
 }
 
 /**
+ * 新局笺细则里这种棋、这种玩法出的规则花样开关（登记的 variants 里有 sheet、for 写了这种玩法的，表里的先后）。
+ * 不是棋缘解锁的那排「花样」（快棋、三局两胜……，sheetRows 的 variants）。
+ */
+export function ruleVariants(k, mode) {
+  return (GAME[k]?.variants ?? []).filter((v) => v.sheet && v.for.includes(mode));
+}
+
+/**
  * 新局页上这种棋、这种玩法要哪几样。玩法不在新局页上挑（Esc 菜单顶上那一行就是；窄窗口另说，见 style.css）。
  *   level 难度：对弈、揭棋（指点局三种棋她都不看难度：围棋、象棋固定「手下留情」那档，五子棋按指点自己的挑法）；
- *   side 执子：对弈、指点、揭棋；goSet 路数 · 让子（围棋）、xqHc 让子（象棋）：对弈、指点（指点局照用）；jq 士象自由：揭棋；
+ *   side 执子：对弈、指点、揭棋；goSet 路数 · 让子（围棋）、xqHc 让子（象棋）：对弈、指点（指点局照用）；
+ *   jq 揭棋的细则（登记里规则花样 for 写了 "jieqi" 的那几个开关，ruleVariants）：揭棋；
  *   variants 花样："all" 对弈都出，"renju" 只出连珠禁手（五子棋指点局照用），null 不出。
  *   启蒙、残局、游历什么都不选：只有一段说明和「开始」。
  */
@@ -105,7 +114,7 @@ export function sheetRows(k, mode) {
   if (mode === "play") return { ...none, level: true, side: true, coach: true, ...own, variants: "all" };
   // 指点是对弈里的开关（「她在旁边指点」），和难度各管各的：难度照选；花样照旧只有登记里写了的（五子棋的连珠禁手）
   if (mode === "guide") return { ...none, level: true, side: true, coach: true, ...own, variants: GAME[k]?.sheet.guideVariants ?? null };
-  if (mode === "jieqi" && GAME[k]?.extraModes.includes("jieqi")) return { ...none, level: true, side: true, jq: true };
+  if (mode === "jieqi" && GAME[k]?.extraModes.includes("jieqi")) return { ...none, level: true, side: true, jq: ruleVariants(k, mode).length > 0 };
   return none;
 }
 

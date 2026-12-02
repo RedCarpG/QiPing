@@ -10,6 +10,7 @@
 // 象棋（R3）12 张：§4.4 那张表。「你的规则」四张改的是走法（web/xiangqi-rules.js 的 Position.xr，只放开你那一方，她的搜索用同一套）；
 // R5：奇遇格（揭棋小局）有了，「揭她」（界面上叫「翻她」）放出来，加「士象自由」「暗着吃」（§4.9）；这三张只在奇遇的揭棋里起作用
 // （applies: ["odd"]），地图上前面没有奇遇格时三选一、棋摊里不出（run.js 的 poolAhead）。
+// variant：这张卡开的是象棋花样表（web/games/xiangqi/variants.js）里的哪一条；规则模块（xq-rules.js）照它出开关。
 //
 // 围棋（R4）12 张：§4.4 那张表（规则在 web/journey/go-rules.js）。改了的：「小盘」——§4.4 写「局从 13 路变 9 路」，可游历的局本来就是
 // 9 路（§4.2），所以改成 9 路变 7 路；「试错」和「悔一手」在死活题里都是「错一次不算」，所以「试错」改成多一次错的机会（三次才输）。
@@ -52,15 +53,15 @@ export const CARDS = [
   { id: "jieju", game: "gomoku", name: "解局", kind: "see", use: true, text: "残局里用一次：盘上标出正解的下一步。用完这张就没了。", how: "照现在的题面往下标正解（你下哪、她最顽强地怎么应）；不用就一直留着。", applies: ["puzzle"], fine: "标出接下来两步。", transcend: "标出整条正解。" },
   { id: "yourRenju", game: "gomoku", name: "你受禁手", kind: "curse", text: "你执黑时三三、四四、长连不能下，她不受。", how: "禁手判定只管你这一方。", applies: ["puzzle", "game"], way: "ban" },
   // 象棋（R3）
-  { id: "xHorse", game: "xiangqi", name: "马不蹩腿", kind: "yours", rare: true, text: "你的马不受蹩腿。", how: "你的马不查马腿，她算的时候也知道。", applies: ["puzzle", "game"] },
-  { id: "xBishop", game: "xiangqi", name: "飞象", kind: "yours", text: "你的相能过河（象眼照样不能塞）。", how: "你这一方的相去掉「不过河」。", applies: ["puzzle", "game"] },
-  { id: "xAdvisor", game: "xiangqi", name: "出宫士", kind: "yours", rare: true, text: "你的仕能出九宫（还是斜走一格，在你这半盘）。", how: "你这一方的仕换一张能走的格子表。", applies: ["puzzle", "game"] },
-  { id: "xPawn", game: "xiangqi", name: "过河兵", kind: "yours", text: "你的兵一开始就能横走。", how: "你这一方的兵去掉「过河才能横」。", applies: ["puzzle", "game"] },
+  { id: "xHorse", game: "xiangqi", variant: "no-hobble", name: "马不蹩腿", kind: "yours", rare: true, text: "你的马不受蹩腿。", how: "你的马不查马腿，她算的时候也知道。", applies: ["puzzle", "game"] },
+  { id: "xBishop", game: "xiangqi", variant: "bishop-cross", name: "飞象", kind: "yours", text: "你的相能过河（象眼照样不能塞）。", how: "你这一方的相去掉「不过河」。", applies: ["puzzle", "game"] },
+  { id: "xAdvisor", game: "xiangqi", variant: "advisor-out", name: "出宫士", kind: "yours", rare: true, text: "你的仕能出九宫（还是斜走一格，在你这半盘）。", how: "你这一方的仕换一张能走的格子表。", applies: ["puzzle", "game"] },
+  { id: "xPawn", game: "xiangqi", variant: "pawn-sideways", name: "过河兵", kind: "yours", text: "你的兵一开始就能横走。", how: "你这一方的兵去掉「过河才能横」。", applies: ["puzzle", "game"] },
   { id: "xFace", game: "xiangqi", name: "照面不算", kind: "both", text: "将帅照面也能走（双方）。", how: "将帅照面也不算犯规；题也照这条出（靠照面的杀就不成了）。", applies: ["puzzle", "game"] },
   { id: "xWarn", game: "xiangqi", name: "预知", kind: "see", text: "每关一次：标出她下一步能吃的、能将军的。", how: "照现在的规则把她能吃、能将的着都列出来。", applies: ["game"], helper: true },
   { id: "xReveal", game: "xiangqi", name: "翻她", kind: "both", text: "奇遇的揭棋里只她那一方扣着，你的子都明着。", how: "揭棋只扣她那一方（她自己也不知道扣着的是什么）；她的引擎照样只拿公开的局面算。", applies: ["odd"] },
-  { id: "xFree", game: "xiangqi", name: "士象自由", kind: "yours", text: "奇遇的揭棋里，你翻开的士能出九宫、象能过河。", how: "你翻开的士斜走一格哪里都去、翻开的相不管河（扣着的还按位置走）；她算的时候也知道。", applies: ["odd"] },
-  { id: "xDark", game: "xiangqi", name: "暗着吃", kind: "curse", text: "奇遇的揭棋里被吃的暗子不翻开；比子力时你吃掉的暗子不算。", how: "被吃的暗子谁都不知道是什么（这一关完了才翻）；比子力只算你吃的明子。", applies: ["odd"] },
+  { id: "xFree", game: "xiangqi", variant: "free-guard", name: "士象自由", kind: "yours", text: "奇遇的揭棋里，你翻开的士能出九宫、象能过河。", how: "你翻开的士斜走一格哪里都去、翻开的相不管河（扣着的还按位置走）；她算的时候也知道。", applies: ["odd"] },
+  { id: "xDark", game: "xiangqi", variant: "dark-capture", name: "暗着吃", kind: "curse", text: "奇遇的揭棋里被吃的暗子不翻开；比子力时你吃掉的暗子不算。", how: "被吃的暗子谁都不知道是什么（这一关完了才翻）；比子力只算你吃的明子。", applies: ["odd"] },
   { id: "xSentry", game: "xiangqi", name: "藏车", kind: "yours", rare: true, text: "你的一个兵其实是车：第一次吃子时翻出来。", how: "哪个兵开局就定了，盘上看不出来；她不偷看，只当它是兵。", applies: ["game"] },
   { id: "xTwo", game: "xiangqi", name: "先走两步", kind: "curse", text: "她开局连走两步（这两步不能吃子、不能将军）。", how: "开局给她两步，规则里限住这两步。", applies: ["game"] },
   { id: "xRook", game: "xiangqi", name: "让她一车", kind: "curse", text: "她多一个车（换掉她一个卒；她没有卒时这一关没有这张卡）。", how: "换掉她哪个卒，开局就定了。", applies: ["game"] },

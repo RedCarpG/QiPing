@@ -14,6 +14,7 @@ import * as primerBank from "../../primer-xq-bank.js";
 import * as journeyRules from "../../journey/xq-rules.js";
 import * as journeyLevel from "../../journey/xq-level.js";
 import * as journeyHer from "../../journey/xq-her.js";
+import { VARIANTS, sheetVariants } from "./variants.js";
 
 const HC_NAME = { knight: "单马", knights: "双马", rook: "单车", rookKnight: "车马" };
 
@@ -35,13 +36,15 @@ export default {
   handicapNote: (prefs, mode) => (mode !== "jieqi" && prefs.xqHandicap === "first" ? "让先：受让的一方执黑先走。" : ""),
   line(prefs, side) {
     const who = side === "random" ? "先后随机" : side === "second" ? "你执黑" : "你执红先走";
-    if (prefs.mode === "jieqi") return `揭棋 · ${who}${prefs.jqFree ? " · 士象自由" : ""}`;
+    if (prefs.mode === "jieqi") return `揭棋 · ${who}${sheetVariants("jieqi").filter((v) => prefs[v.sheet.pref]).map((v) => ` · ${v.name}`).join("")}`;
     const hc = prefs.xqHandicap ?? "none";
     if (hc === "first") return `象棋 · ${prefs.xqGiver === "you" ? "你让她先" : "她让你先"}`;
     const name = HC_NAME[hc];
     return `象棋 · ${who}${name ? ` · ${prefs.xqGiver === "you" ? "你让她" : "她让你"}${name}` : ""}`;
   },
   playTip: "照选的难度下，不给提示、不拦你。",
+  // 规则花样（§5）：新局笺细则里的开关、游历的卡、对局记录都引用这张表
+  variants: VARIANTS,
   // 复盘：有记谱、「再想一手」「争一手」「亲手下」（揭棋都不做，在 main.js 里另看 rv.jieqi）
   review: { moves: true, retry: true, contest: true, hand: true, analyze: true },
   // 对局记录那一行打头的（「围棋 9 路 · 」）

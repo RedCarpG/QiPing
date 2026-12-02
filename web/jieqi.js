@@ -17,11 +17,15 @@
 import { MATE, PST, VALUE } from "./xiangqi-engine.js";
 import { toChinese } from "./xiangqi-notation.js";
 import { ADVISOR, BISHOP, BLACK, CANNON, Game, HIDDEN, KING, KNIGHT, PAWN, Position, RED, ROOK, START_FEN, colorOf, nameOf, piece, startRole, typeOf } from "./xiangqi-rules.js";
+import { jieqiRulesOf } from "./games/xiangqi/variants.js";
 
 export { HIDDEN };
 
-/** 揭棋的规则开关：free 士象自由（双方，或 [红, 黑]），dark 暗着吃（被吃的暗子不翻），sides 哪方扣着（游历「翻她」只扣她那一方）。 */
-export const JQ_DEFAULT = { free: false, dark: false, sides: [true, true] };
+/**
+ * 揭棋的规则开关：free 士象自由（双方，或 [红, 黑]），dark 暗着吃（被吃的暗子不翻），sides 哪方扣着（游历「翻她」只扣她那一方）。
+ * free、dark 是象棋花样表里 layer "jieqi" 的那几条（web/games/xiangqi/variants.js），一条都不开就是下面这份。
+ */
+export const JQ_DEFAULT = { ...jieqiRulesOf([]), sides: [true, true] };
 
 function rng32(seed) {
   let a = seed >>> 0 || 0x2545f491;

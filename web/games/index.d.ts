@@ -40,6 +40,8 @@ export interface GameEntry {
   /** 启蒙：题库、判题（没有启蒙的是 null）。 */
   primer: { bank: Record<string, any>; Puzzle: any; hintOf: (...a: any[]) => any; demoOf: (...a: any[]) => any } | null;
   journey: { rules: Record<string, unknown>; level: Record<string, unknown>; her: Record<string, unknown> } | null;
+  /** 规则花样（docs/shared-layer-plan.md §5，象棋的在 web/games/xiangqi/variants.js）：新局笺细则里的开关、游历的卡、对局记录都引用它。没有的棋不写。 */
+  variants?: { id: string; name: string; for: string[]; sheet?: { pref: string; id: string; on: string; off: string }; engines: string[]; [more: string]: unknown }[];
   [more: string]: unknown;
 }
 

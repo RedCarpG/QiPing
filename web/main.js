@@ -49,6 +49,7 @@ import { BLACK as XQ_BLACK, Game as XqGame, START_FEN as XQ_START } from "./xian
 import { bookDepth as xqBookDepth, openingName as openingNameOf } from "./xiangqi-book.js";
 import { retryState, retryVerdict, retryable } from "./retry.js";
 import { jieqiText, jieqiXr } from "./jieqi.js";
+import { jieqiOfRecord } from "./games/xiangqi/variants.js";
 import { exportName as xqExportName, toPgn as xqPgn, toText as xqText } from "./xiangqi-export.js";
 import { createGoPrimer } from "./go-primer.js";
 import { runStep } from "./next-step.js";
@@ -60,7 +61,7 @@ import { createGoJourney } from "./go-journey-view.js";
 import { skyOfRun } from "./journey/weather.js";
 import { Analysis as GoAnalysis, buildPly as goBuildPly } from "./go-analysis.js";
 import { GAME, KINDS, gameEntry } from "./games/index.js";
-import { KIND_NAME, MODE_NAME as SHEET_MODE_NAME, SIDE_NAME, createFader, fitLine, fitSide, kindOfKey, sheetLine, sheetModes, sheetRows, sideOf, sideShort, switchPlan, withKind, withLevel, withSide } from "./kinds.js";
+import { KIND_NAME, MODE_NAME as SHEET_MODE_NAME, SIDE_NAME, createFader, fitLine, fitSide, kindOfKey, ruleVariants, sheetLine, sheetModes, sheetRows, sideOf, sideShort, switchPlan, withKind, withLevel, withSide } from "./kinds.js";
 import { inkSvg, plateInkSvg } from "./ink.js";
 import { colophon, endFacts, endHead } from "./end-card.js";
 import { goDotClass, goFacts, goGameAt, goPlyLine, goPointLabel, goTurningPoints, lineCoords } from "./go-review.js";
@@ -2214,8 +2215,8 @@ function xqReviewOf() {
   if (viewing) {
     const rec = viewing;
     const fen = typeof rec.meta.fen === "string" ? rec.meta.fen : XQ_START;
-    // 揭棋的记录（R5）：带着这一局的规则（士象自由、暗着吃）
-    const jqr = rec.meta.jieqi && typeof rec.meta.jieqi === "object" ? rec.meta.jieqi : null;
+    // 揭棋的记录（R5）：带着这一局的规则（士象自由、暗着吃；新记录是花样 id，旧记录是 { free, dark }）
+    const jqr = jieqiOfRecord(rec.meta);
     // 记录里的着法照规则走一遍（走不通的停住）
     const g = new XqGame({ fen, xr: jqr ? jieqiXr(jqr) : null });
     const moves = [];
@@ -5431,6 +5432,31 @@ function modeShown() {
   return (!isXq && !isGo && prefs.mode === "primer") || ((isXq || isGo) && prefs.mode === "puzzle") || (prefs.mode === "journey" && !jOpen) || (prefs.mode === "jieqi" && !jqOpen) ? "play" : prefs.mode;
 }
 
+/**
+ * 新局笺细则里的规则花样开关（登记的 variants，kinds.js 的 ruleVariants）：一条一个按钮，插在 #jq-note 前面；
+ * 底下那句说明照每条开着关着拼起来。设置存在各条的 sheet.pref 里。
+ */
+function renderRuleChips(vs) {
+  const box = $("jq-set");
+  const note = $("jq-note");
+  for (const v of vs) {
+    let b = /** @type {HTMLButtonElement | null} */ (box.querySelector(`[data-variant="${v.id}"]`));
+    if (!b) {
+      b = document.createElement("button");
+      b.id = v.sheet.id;
+      b.className = "chip";
+      b.type = "button";
+      b.dataset.variant = v.id;
+      b.textContent = v.name;
+      box.insertBefore(b, note);
+    }
+    const on = !!prefs[v.sheet.pref];
+    b.setAttribute("aria-pressed", String(on));
+    b.classList.toggle("on", on);
+  }
+  note.textContent = `${vs.map((v) => (prefs[v.sheet.pref] ? v.sheet.on : v.sheet.off)).join("")}下一局起用。`;
+}
+
 function renderSettings() {
   for (const b of document.querySelectorAll("[data-textsize]")) setRadio(b, b.dataset.textsize === textSize());
   for (const b of document.querySelectorAll("[data-fx]")) setRadio(b, b.dataset.fx === motion());
@@ -5509,11 +5535,7 @@ function renderSettings() {
   $("jq-set").hidden = md !== "jieqi";
   $("lbl-xqhc").parentElement.hidden = md === "jieqi";
   $("xqhc-note").hidden = md === "jieqi";
-  $("jq-free").setAttribute("aria-pressed", String(!!prefs.jqFree));
-  $("jq-free").classList.toggle("on", !!prefs.jqFree);
-  $("jq-note").textContent = prefs.jqFree
-    ? "士象自由：翻开的士斜走一格、哪里都能去，翻开的象能过河（网上查到的几家多半这样）。暗着的士、象还是按位置走。下一局起用。"
-    : "照象棋本来的规矩：翻开的士只在九宫里斜走（翻在九宫外的走不动），翻开的象不过河。下一局起用。";
+  renderRuleChips(ruleVariants("xiangqi", "jieqi"));
   for (const b of document.querySelectorAll("[data-talk]")) setRadio(b, b.dataset.talk === talkLevel);
   const later = kind === "gomoku" && gm.inProgress();
   $("level-note").textContent = isGo
@@ -6786,9 +6808,12 @@ for (const b of document.querySelectorAll("[data-mode]"))
     savePrefs();
     render();
   });
-// 揭棋的细则：士象自由（下一局起用）
-$("jq-free").addEventListener("click", () => {
-  prefs.jqFree = !prefs.jqFree;
+// 揭棋的细则：规则花样的开关（下一局起用）
+$("jq-set").addEventListener("click", (e) => {
+  const b = e.target instanceof Element ? e.target.closest("[data-variant]") : null;
+  const v = b && ruleVariants("xiangqi", "jieqi").find((x) => x.id === b.dataset.variant);
+  if (!v?.sheet) return;
+  prefs[v.sheet.pref] = !prefs[v.sheet.pref];
   savePrefs();
   render();
 });

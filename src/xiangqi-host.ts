@@ -32,6 +32,7 @@ import { XQ_MOMENT, judgeXq, xqMustDone } from "./xiangqi-moments.js";
 import { openingName as xqOpeningName } from "../web/xiangqi-book.js";
 
 import { majorsOf, xqAskText, xqMomentText, xqRound, xqStateText, type XqView } from "./xiangqi-talk-text.js";
+import { variantsOfJieqi } from "../web/games/xiangqi/variants.js";
 import { BLACK as XQ_BLACK, RED as XQ_RED } from "../web/xiangqi-rules.js";
 
 import { addXqGame, xqNotesLines } from "./style-notes.js";
@@ -132,7 +133,8 @@ export function createXiangqiHost(d: XiangqiDeps) {
       level: f.adaptive ? "adaptive" : m.level,
       you: x.herColor === XQ_RED ? "black" : "red",
       ...(x.handicap !== "none" ? { fen: x.game.startFen, xqHandicap: x.handicap, giver: x.giver } : {}),
-      ...(x.jieqi ? { fen: x.game.startFen, jieqi: { ...x.jieqi } } : {}),
+      // 揭棋记 true，规则记成花样 id（旧记录的 { free, dark } 照旧能读，见 records.ts）
+      ...(x.jieqi ? { fen: x.game.startFen, jieqi: true as const, variants: variantsOfJieqi(x.jieqi) } : {}),
       ...(x.adapt ? { rungs: x.adapt.segments.map((s) => ({ ...s })), ...(x.adapt.probe ? { probe: true as const } : {}) } : {}),
       ...(x.strong ? { strong: true as const } : {}),
     }),

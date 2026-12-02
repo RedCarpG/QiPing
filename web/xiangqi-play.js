@@ -50,6 +50,7 @@ import { runSliced } from "./think.js";
 import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
 import { drawAnswer } from "./draw.js";
 import { HIDDEN, JQ_DEFAULT, JieqiSearch, dealFen, jieqiBalance, jieqiText, jieqiView, jieqiXr, newJieqi } from "./jieqi.js";
+import { jieqiRulesOf, variantsOfPrefs } from "./games/xiangqi/variants.js";
 import { blitzMs, createClock, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { xiangqiFeatures } from "./mimic.js";
 
@@ -188,7 +189,7 @@ export function createXiangqi(ctx) {
     else her = mine ? BLACK : RED;
     const giverColor = kind === "none" ? null : who === "her" ? her : her === RED ? BLACK : RED;
     // 揭棋：不让子；还没开局时摆一份全扣着的（真身份开局时才洗）
-    if (p.mode === "jieqi") return { kind: "none", who, her: mine ? BLACK : RED, random: side === "random", fen: dealFen(1), mode: "jieqi", jq: { ...JQ_DEFAULT, free: !!p.jqFree } };
+    if (p.mode === "jieqi") return { kind: "none", who, her: mine ? BLACK : RED, random: side === "random", fen: dealFen(1), mode: "jieqi", jq: { ...JQ_DEFAULT, ...jieqiRulesOf(variantsOfPrefs(p, "jieqi")) } };
     return { kind, who, her, random, fen: kind === "none" ? START_FEN : handicapFen(kind, giverColor), mode: p.mode === "guide" ? "guide" : "play" };
   }
 
