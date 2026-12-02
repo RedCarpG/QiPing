@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <!-- 棋枰的图标（接口 1.36 的 icon）：一方朱印，白文「枰」，和棋桌左上角那枚菜单印一个样子。
        字是 web/fonts/xiaowei.woff2（站酷小薇，OFL）里「枰」的轮廓，转成路径写死，不靠装没装字体；描一圈同色细边，16px 时笔画不断。
-       印面朱色照 web/theme.css 的 --vermilion 往深浅各拉一点，四边略带手刻的弧。 -->
+       印面朱色照 web/theme.css 的 vermilion 变量往深浅各拉一点（XML 注释里不能出现两个连字符），四边略带手刻的弧。 -->
   <defs>
     <linearGradient id="seal" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#c9432a"/>

@@ -123,6 +123,11 @@
   font-family: var(--font-num);
   text-align: right;
 }
+/* 五子棋记谱的列名（黑、白）那一行 */
+.gopanel .gm-moves li.hd {
+  color: var(--muted);
+  font-size: 0.9em;
+}
 .gopanel .xq-moves li:last-child .r,
 .gopanel .xq-moves li:last-child .b:not(:empty) {
   color: var(--accent);

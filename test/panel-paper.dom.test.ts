@@ -172,11 +172,11 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     s = await st(page);
     expect(s).toMatchObject({ rv: false, review: null, feed: true, olds: false, moves: 8 });
     expect((await sent(page, "view")).at(-1)).toMatchObject({ live: true });
-    // 回到这一局以后再开菜单的棋录：那一页照旧是列表
-    await page.keyboard.press("Escape");
-    await page.clock.runFor(100);
-    await page.keyboard.press("Escape");
-    await page.clock.runFor(100);
+    // 回到这一局以后再开菜单的棋录：那一页照旧是列表（Esc 先收右边记谱、再收左边对话、再开菜单）
+    for (let k = 0; k < 3; k++) {
+      await page.keyboard.press("Escape");
+      await page.clock.runFor(100);
+    }
     await page.click('#menu [data-go="old"]');
     await page.clock.runFor(200);
     expect(await st(page)).toMatchObject({ olds: true, feed: false });

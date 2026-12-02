@@ -357,8 +357,6 @@
           </div>
           <!-- 她的神色：一个书法大字 + 一团淡墨 + 一行小字，跟着这一局的局势和她在不在想换；窄窗口挪进上面那一行右边 -->
           <div id="mood" class="mood" hidden aria-hidden="true"><span id="mood-ch" class="mood-ch"></span><span id="mood-say" class="mood-say"></span></div>
-          <!-- 一盘下完的题跋笺（web/end-card.js）：怎么完的、几手几分钟、复盘 · 收进棋谱本；大字和印播完才出 -->
-          <div id="endcard" class="endcard" role="group" aria-label="这一盘" hidden></div>
           <!-- 没开局、她还没说话时：她一句开场（写死的，不叫模型）+ 这种棋几种玩法各一句 -->
           <div id="intro" class="intro" hidden>
             <p id="intro-say" class="intro-say"></p>
@@ -411,6 +409,8 @@
             <button data-sub="review" class="on">复盘</button>
             <button data-sub="old">棋录</button>
           </div>
+          <!-- 一盘下完的题跋笺（web/end-card.js）：怎么完的、几手几分钟、收进棋谱本；大字和印播完才出，在右边「本局」复盘那一页的头上 -->
+          <div id="endcard" class="endcard" role="group" aria-label="这一盘" hidden></div>
           <p id="rv-sum" class="sum" aria-live="polite"></p>
           <div id="rv-chart" class="chart"></div>
           <ul id="rv-points" class="tps" aria-label="转折点"></ul>

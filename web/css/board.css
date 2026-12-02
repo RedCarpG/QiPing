@@ -325,7 +325,7 @@
 .card[data-layout="narrow"] .colophon {
   font-size: 1rem;
 }
-/* 题跋笺：侧边栏「对局」页顶上一张纸笺 */
+/* 题跋笺：右边「本局」复盘那一页头上一张纸笺 */
 .endcard {
   margin: 0.6rem 0 0.4rem;
   padding: 0.9rem 1.1rem 0.8rem;
@@ -345,6 +345,18 @@
   font: 1.15rem/1.6 var(--font-song);
   color: var(--muted);
   letter-spacing: 0.06em;
+}
+/* 在「本局」那张纸里：窄一点的纸上书法一行放得下 */
+.chat-body .endcard {
+  margin: 0 0 0.6rem;
+  padding: 0.6rem 0.9rem 0.55rem;
+}
+.chat-body .endcard-head {
+  font-size: 1.55rem;
+}
+.chat-body .endcard-facts,
+.chat-body .endcard-links {
+  font-size: 1rem;
 }
 .endcard-links {
   margin-top: 0.4rem;

@@ -25,6 +25,8 @@ import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, UNDOS, createPlay } f
 const CONFIRM_DIFF = 35;
 const INTERCEPTS = 5;
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/** 记谱的列名（同棋盘上沿的字）。 */
+const COLS = "ABCDEFGHIJKLMNO";
 const NO_VARS = { mirror: false, blitz: false, series: false, renju: false };
 
 /** 下了 k 手以后该谁。 */
@@ -840,9 +842,40 @@ export function createGomoku(ctx) {
     act,
     seal,
     drawBoard,
-    /** 「本局」顶上那一块：五子棋没有（围棋的形势、象棋的吃子在那里）。 */
+    /**
+     * 右边「本局」那一块：规则一行（有没有连珠禁手）+ 记谱（一行一回合，黑、白两栏写坐标，最新的在下面）。
+     * 象棋那一份是记谱 + 吃子，围棋是形势 + 提子；五子棋没有吃子，只记坐标。
+     */
     renderPanel(box) {
-      box.hidden = true;
+      box.textContent = "";
+      if (!started) {
+        box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      const el = (tag, cls, text) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      };
+      box.append(el("div", "go-head", gameV.renju ? "五子棋 · 连珠禁手" : "五子棋 · 无禁手"));
+      if (gameV.renju) box.append(el("div", "go-line muted", `黑不能下${FORBID_NAME["33"]}、${FORBID_NAME["44"]}、${FORBID_NAME.long}`));
+      const list = el("ol", "xq-moves gm-moves");
+      list.setAttribute("aria-label", "记谱");
+      const head = el("li", "hd");
+      head.setAttribute("aria-hidden", "true");
+      head.append(el("span", "n", ""), el("span", "r", "黑"), el("span", "b", "白"));
+      list.append(head);
+      const at = (c) => `${COLS[c % SIZE]}${SIZE - Math.floor(c / SIZE)}`;
+      for (let k = 0; k < game.moves.length; k += 2) {
+        const li = el("li", "");
+        li.append(el("span", "n", String(k / 2 + 1)), el("span", "r", at(game.moves[k])), el("span", "b", k + 1 < game.moves.length ? at(game.moves[k + 1]) : ""));
+        list.append(li);
+      }
+      box.append(list);
+      list.scrollTop = list.scrollHeight;
+      requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
     },
     click,
     move,

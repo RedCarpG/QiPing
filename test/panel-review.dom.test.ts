@@ -89,13 +89,18 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     for (let k = 0; k < 150 && !(await panel(page)).talk; k++) await page.clock.runFor(100);
   }
 
-  it("五子棋下着时右边「本局」没有东西、纸签不出：拉开的只有左边「对话」；菜单里也没有「复盘本局」", async () => {
+  it("五子棋下着时右边「本局」是规则和记谱（黑、白两栏坐标），没有复盘的入口；菜单里也没有「复盘本局」", async () => {
     const page = await open();
     await playing(page);
-    await page.click("#chat-toggle");
+    await page.click("#ledger-toggle");
     await page.clock.runFor(400);
     const p = await panel(page);
-    expect(p).toMatchObject({ talk: true, hidden: true, open: false, rv: false, head: "本局", go: [], headHidden: true, reviewing: false });
+    expect(p).toMatchObject({ hidden: false, open: true, rv: false, head: "本局", go: [], headHidden: true, reviewing: false });
+    const rec = await page.evaluate(() => ({
+      rule: document.querySelector("#gopanel .go-head")?.textContent,
+      rows: [...document.querySelectorAll("#gopanel .gm-moves li:not(.hd)")].map((li: any) => li.textContent.replace(/\s+/g, " ").trim()),
+    }));
+    expect(rec).toEqual({ rule: "五子棋 · 无禁手", rows: ["1H8H9", "2I7G9", "3G7I9", "4J6F9"] });
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page.clock.runFor(300);

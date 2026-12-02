@@ -2474,19 +2474,21 @@ function renderAgain() {
 
 /**
  * 一盘下完的收尾：
- * 甲 侧边栏「对局」页顶上一张题跋笺（书法一行 + 小字一行 + 复盘 · 收进棋谱本）；乙 棋盘上那枚印的正下方竖着一行落款。
+ * 甲 右边「本局」复盘那一页头上一张题跋笺（书法一行 + 小字一行 + 收进棋谱本；不在复盘时多一个「复盘」）；乙 棋盘上那枚印的正下方竖着一行落款。
  */
 function renderEndCard(d) {
   const box = $("endcard");
   const col = $("colophon");
-  box.hidden = !d || S.sub !== "live";
+  box.hidden = !d;
   col.hidden = !d || $("seal").hidden || colophonSqueezed;
   if (!d) {
     box.dataset.key = "";
     return;
   }
   const kept = S.albumAdded && S.albumAdded.recordId === S.recordId ? S.albumAdded : null;
-  const key = [d.game, d.moves, d.result, S.recordId ?? "", kept?.id ?? "", kept?.error ?? ""].join("|");
+  // 复盘着（它就在复盘页头上）不用再挂「复盘」
+  const inRv = !!S.review;
+  const key = [d.game, d.moves, d.result, S.recordId ?? "", kept?.id ?? "", kept?.error ?? "", inRv].join("|");
   if (box.dataset.key !== key) {
     box.dataset.key = key;
     box.textContent = "";
@@ -2508,9 +2510,9 @@ function renderEndCard(d) {
       if (reviewable()) enterReview();
       else render();
     });
-    links.append(rv);
+    if (!inRv) links.append(rv);
     if (S.recordId) {
-      links.append(document.createTextNode(" · "));
+      if (!inRv) links.append(document.createTextNode(" · "));
       if (kept?.id) links.append(document.createTextNode("收进棋谱本了"));
       else {
         const keep = document.createElement("button");
@@ -2522,7 +2524,8 @@ function renderEndCard(d) {
         if (kept?.error) links.append(document.createTextNode(` ${kept.error}`));
       }
     }
-    box.append(head, facts, links);
+    box.append(head, facts);
+    if (links.childNodes.length) box.append(links);
   }
   if (col.hidden) return;
   col.textContent = colophon(d, d.at);

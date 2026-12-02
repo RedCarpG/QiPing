@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
 import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
-import { openPage } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
 // page.evaluate 里的函数在页面里跑；这里的 tsconfig 不带 DOM 的类型，页面里的东西都当 any
@@ -99,17 +98,16 @@ describe.skipIf(!pw)("一盘下完的收尾、将军的大「将」（页面）"
       return { below: c.top >= s.bottom - 4, centered: Math.abs(c.left + c.width / 2 - (s.left + s.width / 2)) < 8 };
     });
     expect(pos).toEqual({ below: true, centered: true });
-    // 题跋笺在「和她说话」那一页（侧边栏的「对局」页挪进了菜单）
-    await openPage(page, "talk");
-    // 收进棋谱本：点了发 album-add，插件回了以后写「收进棋谱本了」
-    await page.click("#endcard .endcard-links button:nth-of-type(2)");
+    // 题跋笺在右边「本局」复盘那一页的头上（下完了自动拉开复盘），不在左边对话里
+    if ((await page.getAttribute("#ledger-toggle", "aria-expanded")) !== "true") await page.click("#ledger-toggle");
+    await page.clock.runFor(300);
+    expect(await page.evaluate(() => document.getElementById("endcard").closest("#ledger-body") !== null && !document.getElementById("chat-body").contains(document.getElementById("endcard")))).toBe(true);
+    // 复盘着：不再挂「复盘」，只有收进棋谱本。点了发 album-add，插件回了以后写「收进棋谱本了」
+    expect(await text(page, "#endcard .endcard-links")).toBe("收进棋谱本");
+    await page.click("#endcard .endcard-links button");
     expect(await page.evaluate(() => (window.__sent as Msg[]).filter((m) => m.type === "album-add").at(-1))).toEqual({ type: "album-add", recordId: "20261122-123000-abcd" });
     await deliver(page, [{ type: "album-added", recordId: "20261122-123000-abcd", id: "p1" }]);
-    expect(await text(page, "#endcard .endcard-links")).toBe("复盘 · 收进棋谱本了");
-    // 复盘：点了到「复盘」页
-    await page.click("#endcard .endcard-links button");
-    // 复盘在「对局」里那一行（对话 · 复盘 · 棋录）
-    expect(await page.evaluate(() => !document.getElementById("p-review").hidden && document.querySelector("#p-review .sub2 .on")?.textContent)).toBe("复盘");
+    expect(await text(page, "#endcard .endcard-links")).toBe("收进棋谱本了");
     // 开新局：收起
     await page.evaluate((m) => window.__boardGamesSetup(m, { you: "black" }), ["H8"].map(at));
     expect(await shown(page, "#endcard")).toBe(false);

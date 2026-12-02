@@ -30,7 +30,7 @@
     "minutes": "五子棋一局 5–10 分钟，9 路围棋 10 分钟，象棋 20–40 分钟",
     "tags": ["五子棋", "下棋", "围棋", "手谈", "象棋", "中国象棋"],
     "breakRound": true,
-    "cover": "web/cover.svg",
+    "cover": "web/cover.webp",
     "talk": {
       "pace": { "base": 2, "per": 6, "unit": "turn" },
       "gap": { "turns": 4, "seconds": 30 },
