@@ -42,7 +42,7 @@ import type { AdaptGame } from "./consts.js";
 import type { FromPage } from "./protocol.js";
 import { goResultText, type GameEnd, goStreakName } from "./stats.js";
 
-import { goYourMoves, type AdaptLive, type GoLive } from "./live.js";
+import { goYourMoves, type GoLive } from "./live.js";
 
 import type { Ctx } from "./ctx.js";
 import type { bondPlay } from "./bond-play.js";

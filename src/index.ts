@@ -62,7 +62,7 @@ import { LevelStore } from "./level.js";
 
 import { THRESHOLDS, freshMoments, judge, mustDone } from "./moments.js";
 import { aidedBy, type Ply } from "./plies.js";
-import { Records, recordForPage, type GameRecord } from "./records.js";
+import { Records, recordForPage } from "./records.js";
 import { Seals } from "./seals.js";
 
 import { foldTurn } from "./go-moments.js";
@@ -1037,401 +1037,270 @@ export function activate(
   }
   const journeyOf = (m: JourneyMsg) => (m.game === "xiangqi" ? journeyXq : m.game === "go" ? journeyGo : journey);
 
-  // ── 收页面的消息：parse() 查过以后分给各块 ─────────────────────────────
+  // ── 收页面的消息：parse() 查过以后按 type 查表分给各块 ─────────────────────────────
+  // 表要把游历以外的每种消息都写上（漏了 typecheck 拦）；游历的整批交给 journeyOf。
+  type PageMsg = Exclude<FromPage, JourneyMsg>;
+  type Handlers = { [K in PageMsg["type"]]: (m: Extract<PageMsg, { type: K }>) => void };
+  const handlers: Handlers = {
+    ready: () => {
+      S.ready = true;
+      desk.opened();
+      S.viewingLive = true;
+      sendStats();
+      sendBond();
+      post({ type: "prefs", prefs: S.prefs, talkLevel: talk.level() });
+      // 光影（src/sky.ts）：城市、天气报给页面；小窗开着时听天气变
+      stopSky?.();
+      stopSky = watchSky(cirra, post);
+      // 封着的局（关了窗、Cirra 重开都还在）：页面摆回去
+      post({ type: "seals", seals: seals.forPage() });
+      journey.send();
+      journeyXq.send();
+      journeyGo.send();
+      q2.sendAll();
+      q3.sendAll();
+      sendPlan();
+      sendLeft();
+      // 这次起来时换上了导入的存档：说一声（只说一次）
+      if (importedNow) {
+        post({ type: "saves-applied", files: importedNow.files, backup: importedNow.backup });
+        importedNow = null;
+      }
+      // 启蒙的进度、第一次选象棋要不要问（「开一局」之前给，页面才知道先问）
+      sendPrimer();
+      // 象棋引擎：填过路径才报（没填的页面默认就是「没装」）；起不了程序的（网页版）也报，页面才知道不出 Pikafish 那几项
+      if (pika.config.path || !programs) sendEngine();
+      if (S.prefs.game === "xiangqi") pika.wake();
+      // 五子棋引擎：同上
+      if (rapfi.config.path || !programs) sendGmEngine();
+      if (S.prefs.game === "gomoku") rapfi.wake();
+      if (pending) {
+        post({ type: "start", ...pending });
+        pending = null;
+      }
+    },
+    "game-start": (m) => {
+      resetPrimerRun();
+      startGame(m);
+    },
+    "primer-asking": onPrimer,
+    "primer-ask": onPrimer,
+    "primer-list": onPrimer,
+    "primer-open": onPrimer,
+    "primer-step": onPrimer,
+    "primer-stuck": onPrimer,
+    "primer-done": onPrimer,
+    "primer-exam": onPrimer,
+    "primer-reset": onPrimer,
+    "primer-q": onPrimer,
+    "puzzle-want": onPuzzle,
+    "puzzle-done": onPuzzle,
+    "puzzle-checked": onPuzzle,
+    "puzzle-bad": onPuzzle,
+    "puzzle-stuck": onPuzzle,
+    "rung-used": (m) => rungUsed(m),
+    "deep-result": (m) => deepResult(m),
+    "debug-pin": (m) => debugPinStep(m),
+    "level-reset": () => {
+      // 「让她重新看你的水平」：五子棋、象棋的都清掉，下一局从对局记录重新补算（还没把握就再试探一次）
+      dropDeep();
+      levels.reset();
+      sendPlan();
+    },
+    "go-move": (m) => goMove(m),
+    "go-ply": (m) => goPlyMsg(m),
+    "go-confirm": (m) => goConfirm(m),
+    "go-score": (m) => goScore(m),
+    "xq-move": (m) => xqMoveMsg(m),
+    "xq-illegal": (m) => xqIllegal(m),
+    "xq-ply": (m) => xqPlyMsg(m),
+    "xq-confirm": (m) => xqConfirm(m),
+    "xq-draw": (m) => xqDraw(m),
+    draw: (m) => drawAsked(m),
+    move: (m) => {
+      if (!S.live || S.live.over) return;
+      const v = S.live.view;
+      if (m.turn !== v.moves.length + 1 || v.moves.includes(m.cell)) return;
+      v.moves.push(m.cell);
+      const help = v.mode === "guide" && m.by === "you" ? (m.help ?? []) : [];
+      v.help = [...(v.help ?? []).slice(0, v.moves.length - 1), help];
+      if (recording()) records.addMove({ cell: m.cell, by: m.by, score: null, diff: null, ...(help.length ? { help } : {}) });
+      // 她的一句说的那一手已经过去了：撤掉（src/talk-pace.ts）
+      if (m.by === "you") noteYourMove(S.live, now());
+      dropStale(S.live, v.moves.length);
+      pushContext();
+      if (!S.live.branch) q2.onMoves("gomoku", { you: v.you, moves: v.moves });
+    },
+    ply: (m) => onPly(m.ply),
+    undo: (m) => {
+      if (S.xqLive) {
+        if (!S.xqLive.over) {
+          xqUndo(S.xqLive, m.turn);
+          if (recording()) records.truncate(m.turn);
+          dropTalk(S.xqLive);
+          pushContext();
+        }
+        if (m.left !== null && !S.xqLive.undoSaid) {
+          S.xqLive.undoSaid = true;
+          sayLine("undo", { left: m.left });
+        }
+        return;
+      }
+      if (S.goLive) return goUndo(m);
+      if (S.live && !S.live.over) {
+        S.live.view.moves.length = Math.min(S.live.view.moves.length, m.turn);
+        S.live.view.plies.length = Math.min(S.live.view.plies.length, m.turn);
+        if (S.live.view.help) S.live.view.help.length = Math.min(S.live.view.help.length, m.turn);
+        if (recording()) records.truncate(m.turn);
+        dropTalk(S.live);
+        pushContext();
+      }
+      // 限了次数的那两档说一次
+      if (m.left !== null && S.live && !S.live.undoSaid) {
+        S.live.undoSaid = true;
+        sayLine("undo", { left: m.left });
+      }
+    },
+    seal: (m) => parkActive(m.game, m.snap),
+    unseal: (m) => unpark(m.game),
+    snap: (m) => {
+      const l = activeOf(m.game);
+      if (l && !l.over && !l.branch) S.activeSnap = { game: m.game, snap: m.snap };
+    },
+    "game-end": (m) => {
+      // 一局真下完了：封着的这种棋的那一份不要了
+      if (isGame(m.game)) seals.delete(m.game);
+      S.activeSnap = null;
+      if (m.game === "go") endGo(m);
+      else if (m.game === "xiangqi") endXiangqi(m);
+      else endGame(m);
+    },
+    ask: (m) => ask(m),
+    confirm: () => {
+      // 指导里拦一下：台词（马上，不叫模型），侧边栏记一行
+      if (S.live && S.live.intercepts < THRESHOLDS.intercepts) {
+        S.live.intercepts++;
+        sayLine("confirm");
+      }
+    },
+    prefs: (m) => {
+      const was = S.prefs.debug;
+      S.prefs = { ...S.prefs, ...m.prefs };
+      if (!debuggable) S.prefs.debug = { ...DEBUG_OFF };
+      savePrefs();
+      if (was.on !== S.prefs.debug.on || was.as !== S.prefs.debug.as) debugChanged(was.on);
+      q2.prefsChanged();
+      if (S.prefs.game === "xiangqi") pika.wake();
+      if (S.prefs.game === "gomoku") rapfi.wake();
+    },
+    "wager-set": (m) => q2.setWager(m.stake),
+    "wager-welch": () => q2.welchWager(),
+    "wager-said": () => q2.owned(),
+    "wager-swap": () => q2.swapOffer(),
+    "wager-skip": () => q2.skipClaim(),
+    "wager-grip": () => q2.flipGrip(),
+    "wager-line": (m) => q2.pickWagerLine(m.line),
+    "wager-nick": (m) => q2.nameNick(m.name),
+    "wager-ink": (m) => q2.writeInk(m.text),
+    "opening-rename": (m) => q2.rename(m.key, m.name),
+    "opening-forget": (m) => q2.forget(m.key),
+    "talk-level": (m) => {
+      talk.setLevel(m.level);
+      if (!talk.available) S.prefs.talkLevel = m.level;
+      savePrefs();
+      sendLeft();
+    },
+    view: (m) => {
+      S.viewingLive = m.live;
+      // 换一手没下完就回复盘了：那一盘不要了
+      if (!m.live && S.live?.branch && !S.live.over) {
+        S.live.over = true;
+        dropTalk(S.live);
+      }
+      if (!m.live && S.xqLive?.branch && !S.xqLive.over) {
+        S.xqLive.over = true;
+        dropTalk(S.xqLive);
+      }
+      if (!m.live && S.goLive?.branch && !S.goLive.over) {
+        S.goLive.over = true;
+        dropTalk(S.goLive);
+      }
+      pushContext();
+    },
+    "xq-review-say": (m) => gameHost.reviewSay(xqReview, m),
+    "xq-review-ask": (m) => gameHost.reviewAsk(xqReview, m),
+    "xq-export": (m) => xqExport(m.id),
+    "xq-pika": (m) => pikaAsk(m),
+    "xq-pika-stop": () => pika.cancel(),
+    "xq-pika-off": () => pika.shutdown(),
+    "xq-engine-set": (m) => engineSet(m.config),
+    "xq-engine-find": () => engineFind(),
+    "xq-engine-check": () => void pika.check(),
+    "gm-rapfi": (m) => rapfiAsk(m),
+    "gm-rapfi-stop": () => rapfi.cancel(),
+    "gm-rapfi-off": () => rapfi.shutdown(),
+    "gm-engine-set": (m) => gmEngineSet(m.config),
+    "gm-engine-find": () => gmEngineFind(),
+    "gm-engine-check": () => void rapfi.check(),
+    "go-review-say": (m) => gameHost.reviewSay(goReview, m),
+    "go-review-ask": (m) => gameHost.reviewAsk(goReview, m),
+    "go-export": (m) => goExport(m.id),
+    "review-say": (m) => gameHost.reviewSay(gomokuReview, m),
+    "review-ask": (m) => gameHost.reviewAsk(gomokuReview, m),
+    contest: (m) => contestSay(m),
+    "contest-hand": (m) => handSay(m),
+    "review-stop": () => stopReview(),
+    records: (m) => post({ type: "records", offset: m.offset, ...records.list(m.offset, 30) }),
+    record: (m) => {
+      const r = records.load(m.id);
+      post({ type: "record", id: m.id, record: r ? recordForPage(r) : null });
+    },
+    "clear-records": () => {
+      records.clear();
+      post({ type: "records", offset: 0, ...records.list(0, 30) });
+    },
+    "clear-notes": () => {
+      S.style = { v: 1, games: [] };
+      writeStyle();
+      post({ type: "notes-cleared" });
+    },
+    bond: () => sendBond(),
+    "bond-forget": (m) => {
+      if (forgetMemory(ledger.data, m.id)) saveLedger();
+      sendBond();
+    },
+    "clear-bond": () => {
+      bond.reset();
+      ledger.reset();
+      sendBond();
+      q2.reset();
+      q3.reset();
+    },
+    "album-add": (m) => q3.albumAdd(m.recordId, m.replace),
+    "album-decline": () => q3.albumDecline(),
+    "album-page": (m) => q3.albumPage(m.id),
+    "album-open": (m) => q3.albumOpen(m.id, m.how),
+    "album-export": (m) => q3.albumExport(m.id),
+    "saves-export": () => savesExport(),
+    "saves-import": (m) => savesImport(m.text),
+    "album-remove": (m) => q3.albumRemove(m.id),
+    "album-inscribe": (m) => q3.albumInscribe(m.id),
+    "clear-album": () => q3.albumClear(),
+    "bond-review": (m) => {
+      // 真复盘过：只认对局记录里下完了的五子棋
+      const r = records.load(m.id);
+      if (!r || (r.meta.game ?? "gomoku") !== "gomoku" || r.meta.result === null) return;
+      if (addReview(bond.data, { recordId: m.id, points: m.points, seconds: m.seconds, at: now(), game: "gomoku" }).added) {
+        saveBond();
+        sendBond();
+      }
+    },
+  };
   cirra.windows.onMessage(WINDOW, (raw) => {
     const m = parse(raw);
     if (!m) return;
     if (isJourneyMsg(m)) return journeyOf(m).onMessage(m);
-    switch (m.type) {
-      case "ready":
-        S.ready = true;
-        desk.opened();
-        S.viewingLive = true;
-        sendStats();
-        sendBond();
-        post({ type: "prefs", prefs: S.prefs, talkLevel: talk.level() });
-        // 光影（src/sky.ts）：城市、天气报给页面；小窗开着时听天气变
-        stopSky?.();
-        stopSky = watchSky(cirra, post);
-        // 封着的局（关了窗、Cirra 重开都还在）：页面摆回去
-        post({ type: "seals", seals: seals.forPage() });
-        journey.send();
-        journeyXq.send();
-        journeyGo.send();
-        q2.sendAll();
-        q3.sendAll();
-        sendPlan();
-        sendLeft();
-        // 这次起来时换上了导入的存档：说一声（只说一次）
-        if (importedNow) {
-          post({ type: "saves-applied", files: importedNow.files, backup: importedNow.backup });
-          importedNow = null;
-        }
-        // 启蒙的进度、第一次选象棋要不要问（「开一局」之前给，页面才知道先问）
-        sendPrimer();
-        // 象棋引擎：填过路径才报（没填的页面默认就是「没装」）；起不了程序的（网页版）也报，页面才知道不出 Pikafish 那几项
-        if (pika.config.path || !programs) sendEngine();
-        if (S.prefs.game === "xiangqi") pika.wake();
-        // 五子棋引擎：同上
-        if (rapfi.config.path || !programs) sendGmEngine();
-        if (S.prefs.game === "gomoku") rapfi.wake();
-        if (pending) {
-          post({ type: "start", ...pending });
-          pending = null;
-        }
-        return;
-      case "game-start":
-        resetPrimerRun();
-        startGame(m);
-        return;
-      case "primer-asking":
-      case "primer-ask":
-      case "primer-list":
-      case "primer-open":
-      case "primer-step":
-      case "primer-stuck":
-      case "primer-done":
-      case "primer-exam":
-      case "primer-reset":
-      case "primer-q":
-        onPrimer(m);
-        return;
-      case "puzzle-want":
-      case "puzzle-done":
-      case "puzzle-checked":
-      case "puzzle-bad":
-      case "puzzle-stuck":
-        onPuzzle(m);
-        return;
-      case "rung-used":
-        rungUsed(m);
-        return;
-      case "deep-result":
-        deepResult(m);
-        return;
-      case "debug-pin":
-        debugPinStep(m);
-        return;
-      case "level-reset":
-        // 「让她重新看你的水平」：五子棋、象棋的都清掉，下一局从对局记录重新补算（还没把握就再试探一次）
-        dropDeep();
-        levels.reset();
-        sendPlan();
-        return;
-      case "go-move":
-        goMove(m);
-        return;
-      case "go-ply":
-        goPlyMsg(m);
-        return;
-      case "go-confirm":
-        goConfirm(m);
-        return;
-      case "go-score":
-        goScore(m);
-        return;
-      case "xq-move":
-        xqMoveMsg(m);
-        return;
-      case "xq-illegal":
-        xqIllegal(m);
-        return;
-      case "xq-ply":
-        xqPlyMsg(m);
-        return;
-      case "xq-confirm":
-        xqConfirm(m);
-        return;
-      case "xq-draw":
-        xqDraw(m);
-        return;
-      case "draw":
-        drawAsked(m);
-        return;
-      case "move": {
-        if (!S.live || S.live.over) return;
-        const v = S.live.view;
-        if (m.turn !== v.moves.length + 1 || v.moves.includes(m.cell)) return;
-        v.moves.push(m.cell);
-        const help = v.mode === "guide" && m.by === "you" ? (m.help ?? []) : [];
-        v.help = [...(v.help ?? []).slice(0, v.moves.length - 1), help];
-        if (recording()) records.addMove({ cell: m.cell, by: m.by, score: null, diff: null, ...(help.length ? { help } : {}) });
-        // 她的一句说的那一手已经过去了：撤掉（src/talk-pace.ts）
-        if (m.by === "you") noteYourMove(S.live, now());
-        dropStale(S.live, v.moves.length);
-        pushContext();
-        if (!S.live.branch) q2.onMoves("gomoku", { you: v.you, moves: v.moves });
-        return;
-      }
-      case "ply":
-        onPly(m.ply);
-        return;
-      case "undo":
-        if (S.xqLive) {
-          if (!S.xqLive.over) {
-            xqUndo(S.xqLive, m.turn);
-            if (recording()) records.truncate(m.turn);
-            dropTalk(S.xqLive);
-            pushContext();
-          }
-          if (m.left !== null && !S.xqLive.undoSaid) {
-            S.xqLive.undoSaid = true;
-            sayLine("undo", { left: m.left });
-          }
-          return;
-        }
-        if (S.goLive) return goUndo(m);
-        if (S.live && !S.live.over) {
-          S.live.view.moves.length = Math.min(S.live.view.moves.length, m.turn);
-          S.live.view.plies.length = Math.min(S.live.view.plies.length, m.turn);
-          if (S.live.view.help) S.live.view.help.length = Math.min(S.live.view.help.length, m.turn);
-          if (recording()) records.truncate(m.turn);
-          dropTalk(S.live);
-          pushContext();
-        }
-        // 限了次数的那两档说一次
-        if (m.left !== null && S.live && !S.live.undoSaid) {
-          S.live.undoSaid = true;
-          sayLine("undo", { left: m.left });
-        }
-        return;
-      case "seal":
-        parkActive(m.game, m.snap);
-        return;
-      case "unseal":
-        unpark(m.game);
-        return;
-      case "snap": {
-        const l = activeOf(m.game);
-        if (l && !l.over && !l.branch) S.activeSnap = { game: m.game, snap: m.snap };
-        return;
-      }
-      case "game-end":
-        // 一局真下完了：封着的这种棋的那一份不要了
-        if (isGame(m.game)) seals.delete(m.game);
-        S.activeSnap = null;
-        if (m.game === "go") endGo(m);
-        else if (m.game === "xiangqi") endXiangqi(m);
-        else endGame(m);
-        return;
-      case "ask":
-        ask(m);
-        return;
-      case "confirm":
-        // 指导里拦一下：台词（马上，不叫模型），侧边栏记一行
-        if (S.live && S.live.intercepts < THRESHOLDS.intercepts) {
-          S.live.intercepts++;
-          sayLine("confirm");
-        }
-        return;
-      case "prefs": {
-        const was = S.prefs.debug;
-        S.prefs = { ...S.prefs, ...m.prefs };
-        if (!debuggable) S.prefs.debug = { ...DEBUG_OFF };
-        savePrefs();
-        if (was.on !== S.prefs.debug.on || was.as !== S.prefs.debug.as) debugChanged(was.on);
-        q2.prefsChanged();
-        if (S.prefs.game === "xiangqi") pika.wake();
-        if (S.prefs.game === "gomoku") rapfi.wake();
-        return;
-      }
-      case "wager-set":
-        q2.setWager(m.stake);
-        return;
-      case "wager-welch":
-        q2.welchWager();
-        return;
-      case "wager-said":
-        q2.owned();
-        return;
-      case "wager-swap":
-        q2.swapOffer();
-        return;
-      case "wager-skip":
-        q2.skipClaim();
-        return;
-      case "wager-grip":
-        q2.flipGrip();
-        return;
-      case "wager-line":
-        q2.pickWagerLine(m.line);
-        return;
-      case "wager-nick":
-        q2.nameNick(m.name);
-        return;
-      case "wager-ink":
-        q2.writeInk(m.text);
-        return;
-      case "opening-rename":
-        q2.rename(m.key, m.name);
-        return;
-      case "opening-forget":
-        q2.forget(m.key);
-        return;
-      case "talk-level":
-        talk.setLevel(m.level);
-        if (!talk.available) S.prefs.talkLevel = m.level;
-        savePrefs();
-        sendLeft();
-        return;
-      case "view":
-        S.viewingLive = m.live;
-        // 换一手没下完就回复盘了：那一盘不要了
-        if (!m.live && S.live?.branch && !S.live.over) {
-          S.live.over = true;
-          dropTalk(S.live);
-        }
-        if (!m.live && S.xqLive?.branch && !S.xqLive.over) {
-          S.xqLive.over = true;
-          dropTalk(S.xqLive);
-        }
-        if (!m.live && S.goLive?.branch && !S.goLive.over) {
-          S.goLive.over = true;
-          dropTalk(S.goLive);
-        }
-        pushContext();
-        return;
-      case "xq-review-say":
-        gameHost.reviewSay(xqReview, m);
-        return;
-      case "xq-review-ask":
-        gameHost.reviewAsk(xqReview, m);
-        return;
-      case "xq-export":
-        xqExport(m.id);
-        return;
-      case "xq-pika":
-        pikaAsk(m);
-        return;
-      case "xq-pika-stop":
-        pika.cancel();
-        return;
-      case "xq-pika-off":
-        pika.shutdown();
-        return;
-      case "xq-engine-set":
-        engineSet(m.config);
-        return;
-      case "xq-engine-find":
-        engineFind();
-        return;
-      case "xq-engine-check":
-        void pika.check();
-        return;
-      case "gm-rapfi":
-        rapfiAsk(m);
-        return;
-      case "gm-rapfi-stop":
-        rapfi.cancel();
-        return;
-      case "gm-rapfi-off":
-        rapfi.shutdown();
-        return;
-      case "gm-engine-set":
-        gmEngineSet(m.config);
-        return;
-      case "gm-engine-find":
-        gmEngineFind();
-        return;
-      case "gm-engine-check":
-        void rapfi.check();
-        return;
-      case "go-review-say":
-        gameHost.reviewSay(goReview, m);
-        return;
-      case "go-review-ask":
-        gameHost.reviewAsk(goReview, m);
-        return;
-      case "go-export":
-        goExport(m.id);
-        return;
-      case "review-say":
-        gameHost.reviewSay(gomokuReview, m);
-        return;
-      case "review-ask":
-        gameHost.reviewAsk(gomokuReview, m);
-        return;
-      case "contest":
-        contestSay(m);
-        return;
-      case "contest-hand":
-        handSay(m);
-        return;
-      case "review-stop":
-        stopReview();
-        return;
-      case "records":
-        post({ type: "records", offset: m.offset, ...records.list(m.offset, 30) });
-        return;
-      case "record": {
-        const r = records.load(m.id);
-        post({ type: "record", id: m.id, record: r ? recordForPage(r) : null });
-        return;
-      }
-      case "clear-records":
-        records.clear();
-        post({ type: "records", offset: 0, ...records.list(0, 30) });
-        return;
-      case "clear-notes":
-        S.style = { v: 1, games: [] };
-        writeStyle();
-        post({ type: "notes-cleared" });
-        return;
-      case "bond":
-        sendBond();
-        return;
-      case "bond-forget":
-        if (forgetMemory(ledger.data, m.id)) saveLedger();
-        sendBond();
-        return;
-      case "clear-bond":
-        bond.reset();
-        ledger.reset();
-        sendBond();
-        q2.reset();
-        q3.reset();
-        return;
-      case "album-add":
-        q3.albumAdd(m.recordId, m.replace);
-        return;
-      case "album-decline":
-        q3.albumDecline();
-        return;
-      case "album-page":
-        q3.albumPage(m.id);
-        return;
-      case "album-open":
-        q3.albumOpen(m.id, m.how);
-        return;
-      case "album-export":
-        q3.albumExport(m.id);
-        return;
-      case "saves-export":
-        savesExport();
-        return;
-      case "saves-import":
-        savesImport(m.text);
-        return;
-      case "album-remove":
-        q3.albumRemove(m.id);
-        return;
-      case "album-inscribe":
-        q3.albumInscribe(m.id);
-        return;
-      case "clear-album":
-        q3.albumClear();
-        return;
-      case "bond-review": {
-        // 真复盘过：只认对局记录里下完了的五子棋
-        const r = records.load(m.id);
-        if (!r || (r.meta.game ?? "gomoku") !== "gomoku" || r.meta.result === null) return;
-        if (addReview(bond.data, { recordId: m.id, points: m.points, seconds: m.seconds, at: now(), game: "gomoku" }).added) {
-          saveBond();
-          sendBond();
-        }
-        return;
-      }
-    }
+    (handlers[m.type] as (m: PageMsg) => void)(m);
   });
 
   // ── 邀约、关插件 ─────────────────────────────
