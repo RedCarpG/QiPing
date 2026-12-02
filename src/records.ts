@@ -120,6 +120,12 @@ export interface IndexRow {
 const pad = (n: number, w = 2) => String(n).padStart(w, "0");
 
 /** 记录 id：本机时间 + 4 位随机（20261115-214012-a3f9）。 */
+/** 给页面的一局记录（就是文件里的那份，字都截过）。 */
+export function recordForPage(r: GameRecord) {
+  return { id: r.id, meta: r.meta, moves: r.moves, talk: r.talk, review: r.review ?? null };
+}
+export type PageRecord = ReturnType<typeof recordForPage>;
+
 export function newId(now: number, rng: () => number): string {
   const d = new Date(now);
   const hex = Math.floor(rng() * 0x10000)

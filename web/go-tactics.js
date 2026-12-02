@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋里「准的」那几样（docs/go.md §2.2 战术读）：一块棋几口气、被叫吃、征子读到底、Benson 无条件活。
 // 不是估的（和模拟不一样），给自带引擎当先验、判死子时把肯定活的钉成活、以后给她说话用。不碰 DOM。
 
@@ -92,17 +93,19 @@ export function ladderAttack(b, h) {
 export function bensonAlive(b, color) {
   const chains = groups(b, color);
   const regionOf = new Int32Array(b.len).fill(-1);
+  /** @type {{ points: number[], empties: number[], chains: Set<number> }[]} */
   const regions = [];
   for (let p = 0; p < b.len; p++) {
     const c = b.c[p];
     if (c === EDGE || c === color || regionOf[p] >= 0) continue;
+    /** @type {{ points: number[], empties: number[], chains: Set<number> }} */
     const r = { points: [], empties: [], chains: new Set() };
     const id = regions.length;
     regions.push(r);
     const stack = [p];
     regionOf[p] = id;
     while (stack.length) {
-      const q = stack.pop();
+      const q = /** @type {number} */ (stack.pop());
       r.points.push(q);
       if (b.c[q] === EMPTY) r.empties.push(q);
       for (const d of b.dirs) {

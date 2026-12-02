@@ -1,3 +1,4 @@
+// @ts-check
 // 棋种登记（docs/shared-layer-plan.md §3）：一种棋一份（web/games/<棋种>/index.js），这里按签上的先后排好。
 // 页面（main.js、kinds.js）按棋种分的地方查这张表，不再写 kind === "…"；加一种棋就是在这里多登记一份。
 

@@ -1,3 +1,4 @@
+// @ts-check
 // 揭棋（docs/board-games/journey-design.md §4.9、plan-done.md §9 R5）：开局摆暗子、公开局面（给她的引擎的「不偷看」视图）、被吃的暗子翻不翻、
 // 她下揭棋的引擎。规则本身（暗子按位置走、走一步翻开、士象自由）在 xiangqi-rules.js 的 Position 里（HIDDEN 那一位）。
 // 不碰 DOM：页面、插件、测试、bench 都用这一份。
@@ -19,13 +20,15 @@ import { toChinese } from "./xiangqi-notation.js";
 import { ADVISOR, BISHOP, BLACK, CANNON, Game, HIDDEN, KING, KNIGHT, PAWN, Position, RED, ROOK, START_FEN, colorOf, nameOf, piece, startRole, typeOf } from "./xiangqi-rules.js";
 import { jieqiRulesOf } from "./games/xiangqi/variants.js";
 
+/** @typedef {import("./xiangqi-rules.js").XRules} XRules */
+
 export { HIDDEN };
 
 /**
  * 揭棋的规则开关：free 士象自由（双方，或 [红, 黑]），dark 暗着吃（被吃的暗子不翻），sides 哪方扣着（游历「翻她」只扣她那一方）。
  * free、dark 是象棋花样表里 layer "jieqi" 的那几条（web/games/xiangqi/variants.js），一条都不开就是下面这份。
  */
-export const JQ_DEFAULT = { ...jieqiRulesOf([]), sides: [true, true] };
+export const JQ_DEFAULT = /** @type {Required<import("./jieqi.js").JieqiRules>} */ ({ ...jieqiRulesOf([]), sides: [true, true] });
 
 function rng32(seed) {
   let a = seed >>> 0 || 0x2545f491;
@@ -72,14 +75,20 @@ export function dealFen(seed, { base = START_FEN, sides = [true, true] } = {}) {
 const ownHalf = (s, color) => (color === RED ? s < 45 : s >= 45);
 
 /** 揭棋给 Game 的规则开关（Position.xr）：士象自由；合上游历别的卡（xr 的 c 每方一份）。 */
+/**
+ * @param {import("./jieqi.js").JieqiRules} [rules]
+ * @param {XRules | null} [xr]
+ * @returns {XRules | null}
+ */
 export function jieqiXr(rules = JQ_DEFAULT, xr = null) {
   const free = Array.isArray(rules.free) ? rules.free : [!!rules.free, !!rules.free];
   if (!free[0] && !free[1]) return xr;
   const c = [0, 1].map((k) => (free[k] ? { ...(xr?.c?.[k] ?? {}), free: true } : (xr?.c?.[k] ?? null)));
-  return { ...(xr ?? {}), c };
+  return /** @type {XRules} */ ({ ...(xr ?? {}), c });
 }
 
 /** 一盘揭棋（页面、插件都用）：Game 带上揭棋的开局和规则。 */
+/** @param {{ seed?: number, rules?: import("./jieqi.js").JieqiRules, base?: string, xr?: XRules | null }} [opts] */
 export function newJieqi({ seed, rules = JQ_DEFAULT, base, xr = null } = {}) {
   const fen = dealFen(seed ?? 1, { base, sides: rules.sides ?? [true, true] });
   return new Game({ fen, xr: jieqiXr(rules, xr) });
@@ -91,6 +100,11 @@ export const isJieqiFen = (fen) => /[*xX]/.test(String(fen ?? "").split(/\s+/)[0
 /**
  * 每一步翻出来的、被吃的（给记谱、复盘、被吃的子那一栏用）：steps[k] = { flip: 翻出来的兵种或 0, cap: 被吃的子（带 HIDDEN 的是暗子）,
  * capShown: 被吃的那个暗子翻没翻（dark 时不翻）}。
+ */
+/**
+ * @param {string} startFen
+ * @param {number[]} moves
+ * @param {import("./jieqi.js").JieqiRules} [rules]
  */
 export function jieqiSteps(startFen, moves, rules = JQ_DEFAULT) {
   const pos = new Position(startFen);
@@ -115,6 +129,7 @@ export function jieqiText(cells, m) {
  * 不偷看的视图：fen 里暗子都写 x / X，pool[color][type] 是这一方还没露面的子（暗子 + 暗着吃掉的）各有几个。
  * 只用公开的事：开局扣着的那些子一共有哪些（谁都知道），减去已经翻开的、被吃时翻开的。
  */
+/** @param {import("./jieqi.js").JieqiRules} [rules] */
 export function jieqiView(game, rules = JQ_DEFAULT) {
   const pos = new Position(game.startFen);
   const pool = [new Int8Array(8), new Int8Array(8)];
@@ -196,6 +211,7 @@ export class JieqiSearch {
     this.nodes = 0;
     this.done = false;
     this.best = null;
+    /** @type {{ move: number, score: number, depth: number } | null} 算完的最深一层 */
     this.completed = null;
     this.started = this.now();
     this.deadline = this.started + this.budget;
@@ -457,7 +473,7 @@ export class JieqiSearch {
       if (order.length === 1) break;
       if (this.now() - this.started > this.budget * 0.4) break;
     }
-    const c = this.completed;
+    const c = /** @type {{ move: number, score: number, depth: number }} */ (this.completed); // 至少算完了一层
     this.finish(c.move, c.score, c.depth);
   }
 

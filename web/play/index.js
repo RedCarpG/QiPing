@@ -1,3 +1,4 @@
+// @ts-check
 // 对弈页的壳（docs/shared-layer-plan.md §3、S7）：一盘棋里各棋一样的那一套——每个局面的分析排队算、快棋的钟、
 // 难度和「棋逢对手」的梯子怎么挑、还能悔几次、上沿第二行的「对弈 · 难度 · 指点」、下沿三个按钮在下完 / 下着 / 换一手时
 // 怎么摆、存下来再摆回来时共有的那几样。各棋的 *-play.js 只留自己的输入、画法和特例（围棋点目、象棋求和和揭棋、
@@ -23,12 +24,7 @@ export const sealOf = (result) => (!result ? "" : result.result === "you" ? "你
 /**
  * @param {import("../games/index.js").GameEntry} game 登记（用 id；梯子的记忆用 game.engine.newMemory）
  * @param {{ render(): void, busy(): boolean, tick?(): void }} ctx
- * @param {{
- *   gen(): number, moves(): number, ended(): boolean,
- *   blocked?(waiting: boolean): boolean, next?(raws: unknown[]): number, analyze?(k: number, done: (raw: unknown) => void): () => void,
- *   emit?(k: number, before: unknown, after: unknown): void, dropStale?: boolean,
- *   clockOn?(): boolean, held?(): boolean, blitzMs?(): number, timeUp?(): void,
- * }} hooks
+ * @param {import("./index.js").PlayHooks} hooks
  */
 export function createPlay(game, ctx, hooks) {
   const kind = game.id;
@@ -37,10 +33,13 @@ export function createPlay(game, ctx, hooks) {
   // ── 分析：每个局面算一次（切片跑），前后两个局面都算完了那一手才报（emit）──────
   // raws[k]：下了 k 手以后那个局面的分析；waiters：等某个局面算完的；emitted：报过的手。
   const an = {
+    /** @type {unknown[]} */
     raws: [],
+    /** @type {{ k: number, fn: (raw: unknown) => void }[]} */
     waiters: [],
+    /** @type {Set<number>} */
     emitted: new Set(),
-    /** 正在算的 { k, cancel }，没有是 null。 */
+    /** 正在算的 { k, cancel }，没有是 null。 @type {{ k: number, cancel: () => void } | null} */
     running: null,
     /** 挑下一个要算的局面接着算；哪一种棋不该算（暂停、她在想、看别的局……）由 blocked 说。 */
     schedule() {
@@ -243,7 +242,7 @@ export function createPlay(game, ctx, hooks) {
     };
   }
 
-  const newMemory = () => game.engine?.newMemory?.() ?? null;
+  const newMemory = () => /** @type {{ newMemory?: () => unknown }} */ (game.engine)?.newMemory?.() ?? null;
 
   return { kind, an, clock, syncClock, levels, rungs, undosLeft, levelLine, renderActs, branchActs, act, branchAct, freezeCommon, thawCommon, newMemory };
 }

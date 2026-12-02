@@ -12,7 +12,7 @@ export interface Variant {
 }
 export const VARIANTS: Variant[];
 export function variantById(id: string): Variant | null;
-export function sheetVariants(mode: string): Variant[];
+export function sheetVariants(mode: string): (Variant & { sheet: NonNullable<Variant["sheet"]> })[];
 export function xrFlags(ids: readonly string[]): Record<string, boolean>;
 export function jieqiRulesOf(ids: readonly string[], who?: readonly boolean[] | null): Record<string, boolean | boolean[]>;
 export function variantsOfJieqi(rules: Record<string, unknown> | null | undefined): string[];

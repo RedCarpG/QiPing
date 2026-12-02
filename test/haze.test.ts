@@ -248,7 +248,7 @@ describe("起不起、和时刻对得上", () => {
     expect(drawEndHaze(c("normal"), 600)).toBe(false);
     // 五子棋、围棋不加：main.js 只在象棋时传 haze，playEnd 只在 haze 时画
     const main = readFileSync(new URL("../web/main.js", import.meta.url), "utf8");
-    expect(main).toMatch(/playEnd\(feel, \{[^}]*haze: kind === "xiangqi"/);
+    expect(main).toMatch(/playEnd\(feel, \{[^}]*haze: S\.kind === "xiangqi"/);
     const end = readFileSync(new URL("../web/feel-end.js", import.meta.url), "utf8");
     expect(end).toMatch(/if \(haze\) drawEndHaze\(c, t - lead\)/);
   });

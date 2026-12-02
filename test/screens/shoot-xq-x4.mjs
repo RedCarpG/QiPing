@@ -119,7 +119,7 @@ for (const [name, s] of Object.entries(SCENES)) {
       const sent = await page.evaluate(() => window.__sent.filter((m) => m.type === "game-start").at(-1));
       check(name, sent?.strong === true && sent.level === "hard", `开局要报 strong + hard，实际 ${JSON.stringify(sent)}`);
       await deliver([
-        { type: "xq-hc-offer", handicap: "rook", giver: "her", dir: "down" },
+        { type: "xq-hc-offer", handicap: "rook", giver: "her", dir: "more" },
         { type: "her", id: "l1", kind: "opening", text: STRONG_LINE, via: "line", done: true, turn: 0 },
       ]);
     }

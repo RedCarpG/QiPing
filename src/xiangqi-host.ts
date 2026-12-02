@@ -152,7 +152,7 @@ export function createXiangqiHost(d: XiangqiDeps) {
       }
       // 「最强」（Pikafish，X4）：不让子时她先提醒一句「要不要让你一个车？」，上沿一个「她让单车」，点了才改
       const strongOffer = !!m.strong && x.handicap === "none" && !b.away;
-      if (strongOffer) post({ type: "xq-hc-offer", handicap: "rook", giver: "her", dir: "down" });
+      if (strongOffer) post({ type: "xq-hc-offer", handicap: "rook", giver: "her", dir: "more" });
       // 情绪延续：上一局的事（让子、指点、启蒙、试探局第一盘、隔太久不提）
       // 让子她提议（连赢、连输 3 局；点了才改，docs/xiangqi.md §1.4）；揭棋没有让子，不提（连着的留到下一盘平时的象棋）
       const hcOffer = !m.primer && !afterPrimer && !b.away && !offer && !adaptive && !m.strong && !x.jieqi ? hcOfferOf(S.stats.xiangqi?.hcRun ?? null, { mode: m.mode, level: m.level, handicap: x.handicap, giver: x.giver }) : null;

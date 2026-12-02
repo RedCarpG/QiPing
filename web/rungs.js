@@ -1,3 +1,4 @@
+// @ts-check
 // 「跟着你」的梯子（docs/adaptive-level.md §3.1、§5）：每种棋她从很弱到「全力」的几级，每一级是「一个什么样的人」，
 // 一整套参数（web/gomoku-ai.js 的 persona）+ 自对弈定的分（「认真」= 1500，bench/ladder.mjs）。
 // 原来三档就是梯子上的三级（level 照旧、没有 persona，参数一点不改）。每一级「像什么人」写在注释里（页面上不出现，

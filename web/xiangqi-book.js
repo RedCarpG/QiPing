@@ -1,3 +1,4 @@
+// @ts-check
 // 她的象棋开局库（自己手写的，不拿别人的库文件；docs/xiangqi.md §2.3）。X1 放了 21 路最常见的，X3 补到 34 路、加了开局名。
 // 一行一路：名字、权重（越大越常走）、主流（全力那档只走主流的）、中文记谱、同一串的 ICCS（载入时用这个，不用逐步认中文——
 // 页面第一次走子不卡；两串对不对得上测试查）。载入时按局面展开（局面键 → 着法），左右对称的自动补上（炮二平五 ↔ 炮八平五）。
@@ -8,7 +9,7 @@
 
 import { Position, START_FEN, fileOf, fromOf, moveOf, parseIccs, rankOf, square, toOf } from "./xiangqi-rules.js";
 
-/** [名字, 权重, 主流, 中文记谱, ICCS] */
+/** [名字, 权重, 主流, 中文记谱, ICCS] @type {[string, number, boolean, string, string][]} */
 export const LINES = [
   ["中炮过河车对屏风马平炮兑车", 10, true, "炮二平五 马8进7 马二进三 车9平8 车一平二 马2进3 兵七进一 卒7进1 车二进六 炮8平9 车二平三 炮9退1 马八进七 士4进5 车九进一 炮9平7 车三平四 马7进8", "h2e2 h9g7 h0g2 i9h9 i0h0 b9c7 c3c4 g6g5 h0h6 h7i7 h6g6 i7i8 b0c2 d9e8 a0a1 i8g8 g6f6 g7h5"],
   ["中炮过河车对屏风马左马盘河", 6, true, "炮二平五 马8进7 马二进三 车9平8 车一平二 马2进3 兵七进一 卒7进1 车二进六 马7进6 马八进七 象3进5", "h2e2 h9g7 h0g2 i9h9 i0h0 b9c7 c3c4 g6g5 h0h6 g7f5 b0c2 c9e7"],

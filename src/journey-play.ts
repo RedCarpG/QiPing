@@ -47,6 +47,9 @@ export interface JourneyDeps {
   grudge?: () => GoGrudge | null;
 }
 
+/** 给页面的游历（整份）：这一趟、局外的、刚完的那一趟。 */
+export type JourneyPageView = ReturnType<typeof journeyView> & { last: (JourneyEntry & { unlocked: string[] }) | null };
+
 export function createJourneyHost(o: JourneyDeps) {
   const store = o.store;
   const kit = kitOf(o.game ?? "gomoku");
@@ -56,7 +59,7 @@ export function createJourneyHost(o: JourneyDeps) {
   /** 这一趟里已经算过默契的关（「再来一次」再过不重复算）。 */
   const counted = new Set<string>();
 
-  const view = () => ({ ...journeyView(store.data, o.access(), kit), last });
+  const view = (): JourneyPageView => ({ ...journeyView(store.data, o.access(), kit), last });
   const send = () => o.post({ type: "journey", game: kit.game, view: view() });
   const hush = (run: Run) => run.cards.includes("hush");
   /** 这一关不是头一回打：新规矩是吃了一份干粮重来，旧一趟是「再来一次」。 */

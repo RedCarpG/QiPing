@@ -1,3 +1,4 @@
+// @ts-check
 // 她偶尔引一句古诗（docs/board-games/gufeng-refs.md §9.3）：挑好的一小份诗句、挑哪一句、一阵子不重复、游历每层的地名。
 // 纯函数，不碰 DOM、不读钟（时辰、季节、随机数都由叫的那边给），插件那一半（src/index.ts、src/journey*.ts）也用。
 // 放在 web/ 是为了字体子集扫得到（fonts/subset.py：页面的字和她的台词两份都切）。
@@ -245,7 +246,7 @@ export function placeNames(seed, game, skies) {
     const t = timeOfPhase(sky.phase);
     // 一听就是山顶、高处的地名只给最上面两层（以前「绝顶」会排到山脚开局那一层）
     const low = k < skies.length - 2;
-    const left = pool.filter((p) => !used.has(p.id) && !(low && HIGH_PLACES.includes(p.place)));
+    const left = pool.filter((p) => !used.has(p.id) && !(low && !!p.place && HIGH_PLACES.includes(p.place)));
     // 天比时辰要紧（不对）：对得上的天 4、同一路的湿天（雾、小雨、雨、雷雨）3、
     // 没写天 2、写了别的天 0；时辰对得上 1、没写 0.5、对不上 0
     const wet = (k) => WET.includes(k);
@@ -277,7 +278,7 @@ export function placeFact(run) {
   const sky = skyOfRun(run);
   const t = sky ? timeOfPhase(sky.phase) : null;
   // 那句和这一层的天、时辰对不上（比如晴天的地名碰上下雨）：只说地名，不递那句
-  const fits = sky && (!poem.sky || poem.sky.includes(sky.kind)) && (!poem.time || poem.time.includes(t));
+  const fits = sky && (!poem.sky || poem.sky.includes(sky.kind)) && (!poem.time || poem.time.includes(/** @type {string} */ (t)));
   return fits
     ? `这一层叫「${here.place}」，地名取自「${poem.text}」（${poem.poet}《${poem.title}》）；贴得上眼前才引，这一趟最多引一次，别讲解`
     : `这一层叫「${here.place}」`;

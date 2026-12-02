@@ -1,3 +1,4 @@
+// @ts-check
 // 再想一手（docs/board-games/gufeng-refs.md §9.1 第一步，照 lichess 的 Learn from your mistakes）：复盘停到你的大错那一手，
 // 先不摆「该走的」，棋盘退回你下之前，让你自己再找一次；找对了她点头，两次没找对再摆正解。
 // 这里只有判定（纯函数，不碰 DOM、不用钟）：用的是复盘那份分析（走之前那个局面的候选和分）和「该走的」同一条线，
@@ -33,6 +34,7 @@ const XQ_WON = 1000;
  * - after：这一手不在候选单子里时，走了以后那个局面的分析（对方看；五子棋 { score }、象棋 raw）。
  * 回 { found: true | false | null（要先算 after）, loss（和最好的一手差多少，五子棋点、象棋分；算不出 null）}。
  */
+/** @param {{ game: string, before?: any, move: number, original?: number | null, win?: boolean, after?: any }} opts */
 export function retryVerdict({ game, before, move, original = null, win = false, after = null }) {
   if (move === original) return { found: false, loss: null, same: true };
   if (win) return { found: true, loss: 0 };

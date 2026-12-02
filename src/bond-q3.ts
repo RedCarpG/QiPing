@@ -133,6 +133,23 @@ export const REASON_TEXT: Record<InviteReason, string> = {
   anniversary: "你们第一盘是一年前的今天",
 };
 
+/** 她提议收进棋谱本的那一局（满了带上同一种棋的页，挑一页换掉）。 */
+export interface OfferView {
+  recordId: string;
+  game: BoardGame;
+  reasons: string[];
+  full: boolean;
+  pages: ReturnType<typeof albumList>;
+}
+/** 给页面的邀约那一块。 */
+export interface InviteView {
+  stage: number;
+  can: boolean;
+  desk: boolean;
+  stopped: boolean;
+  restUntil: number | null;
+}
+
 export function bondQ3(d: Q3Deps) {
   const b = () => d.bond.data;
   let offer: Offer | null = null;
@@ -149,7 +166,7 @@ export function bondQ3(d: Q3Deps) {
     });
   }
 
-  function offerView(o: Offer) {
+  function offerView(o: Offer): OfferView {
     const full = d.album.full(o.game);
     return {
       recordId: o.recordId,
@@ -408,7 +425,7 @@ export function bondQ3(d: Q3Deps) {
     return true;
   }
 
-  function inviteView() {
+  function inviteView(): InviteView {
     const s = b().invite;
     const a = d.access();
     return { stage: a.stage, can: a.can("invite"), desk: false, stopped: s.stopped, restUntil: s.restUntil ?? null };

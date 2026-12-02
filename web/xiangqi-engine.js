@@ -1,3 +1,4 @@
+// @ts-check
 // 她下象棋的自带引擎（本机的，不调模型；docs/xiangqi.md §2.2）：PVS + 迭代加深 + 置换表 + 走法排序
 // （置换表的着、吃子 MVV-LVA、两个杀手着、历史表）+ 静态搜索（吃子、被将时解将）+ 空着裁剪 + 后面的着减层 + 将军延伸，
 // 估值是子力 + 位置表 + 几样特征（空头炮、将的安全、残局马炮）。三档：让着你 0.3 秒 · 认真 1.5 秒 · 全力 4 秒。
@@ -9,6 +10,8 @@
 
 import { bookMoves } from "./xiangqi-book.js";
 import { ADVISOR, BISHOP, BLACK, CANNON, KING, KNIGHT, KNIGHT_MOVES, PAWN, PAWN_MOVES, Position, RED, ROOK, START_FEN, fileOf, rankOf, xrKey } from "./xiangqi-rules.js";
+
+/** @typedef {import("./xiangqi-rules.js").Color} Color */
 
 export const LEVELS = ["easy", "normal", "hard"];
 export const MATE = 30000;
@@ -175,7 +178,7 @@ export class Search {
     for (const m of moves.slice(-1000)) {
       const mover = this.pos.side;
       const cap = this.pos.make(m);
-      this.push(this.pos.inCheck(mover ^ 1), !!cap);
+      this.push(this.pos.inCheck(/** @type {Color} */ (mover ^ 1)), !!cap);
     }
     this.root = this.pos.side;
     this.rootFen = this.pos.fen();
@@ -194,6 +197,7 @@ export class Search {
     /** 静态搜索最多几层（0 不限；persona 的 qs）。 */
     this.qsMax = 0;
     /** 漏看：这一步看不见的「对方的哪个子 × 哪一类」（编号 × 8 + 类）；null 没有。 */
+    /** @type {Set<number> | null} */
     this.blind = null;
     this.secure = false;
     /** 梯子上的一级（web/rungs.js 的 persona）；null 时就是原来的三档。 */
@@ -207,6 +211,7 @@ export class Search {
     this.gnodes = 0;
     this.done = false;
     this.best = null;
+    /** 算完的最深一层。 @type {{ move: number, score: number, depth: number, scores: { move: number, score: number, avg: number }[] } | null} */
     this.completed = null;
     this.partial = null;
     this.stopped = false;
@@ -472,7 +477,7 @@ export class Search {
         // 简化的 SEE：用贵的吃便宜的、而且那一格有人保，就不搜
         const victim = cells[m >> 7];
         const attacker = cells[m & 127];
-        if (VALUE[victim & 7] < VALUE[attacker & 7] && pos.attacked(m >> 7, mover ^ 1)) continue;
+        if (VALUE[victim & 7] < VALUE[attacker & 7] && pos.attacked(m >> 7, /** @type {Color} */ (mover ^ 1))) continue;
       }
       const hidden = blindOn && this.blindPre(m);
       this.doMove(m, ply);
@@ -572,29 +577,31 @@ export class Search {
 
   /** 走之前就认得出的：对方的炮隔子打、长车吃子（m 是对方的着法，还没走）。 */
   blindPre(m) {
+    const blind = /** @type {Set<number>} */ (this.blind); // 只在 blindOn 时叫
     const pos = this.pos;
     const from = m & 127;
     const to = m >> 7;
     if (!pos.cells[to]) return false;
     const role = pos.cells[from] & 7;
     const id = pos.ids[from] * 8;
-    if (role === CANNON) return this.blind.has(id + 0);
-    if (role === ROOK && Math.abs(fileOf(from) - fileOf(to)) + Math.abs(rankOf(from) - rankOf(to)) >= LONG_ROOK) return this.blind.has(id + 3);
+    if (role === CANNON) return blind.has(id + 0);
+    if (role === ROOK && Math.abs(fileOf(from) - fileOf(to)) + Math.abs(rankOf(from) - rankOf(to)) >= LONG_ROOK) return blind.has(id + 3);
     return false;
   }
 
   /** 走了以后才认得出的：抽将（将军的不是走的那个子）、底线（车炮沉到她的底线将军）、马的双（m 已经走了）。 */
   blindPost(m, gives) {
+    const blind = /** @type {Set<number>} */ (this.blind); // 只在 blindOn 时叫
     const pos = this.pos;
     const to = m >> 7;
     const id = pos.ids[to] * 8;
     const role = pos.cells[to] & 7;
     const her = this.root;
     if (gives) {
-      if (this.blind.has(id + 2) && !directCheck(pos, to, pos.kings[her])) return true;
-      if ((role === ROOK || role === CANNON) && rankOf(to) === (her === RED ? 0 : 9) && this.blind.has(id + 4)) return true;
+      if (blind.has(id + 2) && !directCheck(pos, to, pos.kings[her])) return true;
+      if ((role === ROOK || role === CANNON) && rankOf(to) === (her === RED ? 0 : 9) && blind.has(id + 4)) return true;
     }
-    if (role === KNIGHT && this.blind.has(id + 1) && forkCount(pos, to, her) >= 2) return true;
+    if (role === KNIGHT && blind.has(id + 1) && forkCount(pos, to, her) >= 2) return true;
     return false;
   }
 
@@ -788,7 +795,7 @@ export class Search {
       // 下一层多半算不完：省下时间
       if (this.clock() - this.started > this.budget * 0.55) break;
     }
-    const c = this.completed;
+    const c = /** @type {NonNullable<typeof this.completed>} */ (this.completed); // 至少算完了一层
     this.finish(c.move, c.score, "search", c.depth, c.scores);
   }
 
@@ -825,6 +832,7 @@ const LONG_ROOK = 4;
  * 底线（backRank：车炮沉到她的底线将军）。key = 对方那个子的编号 × 8 + 下标。
  */
 export const MISS_KINDS = ["cannon", "fork", "discover", "longRook", "backRank"];
+/** @type {number[][]} */
 const MISS_ROLES = [[CANNON], [KNIGHT], [ROOK, KNIGHT, CANNON, PAWN, ADVISOR, BISHOP], [ROOK], [ROOK, CANNON]];
 
 /** 一局里 persona 要记的：每个子每一类看没看见（key → { sq 抽的时候它在哪, blind }）、漏看过的（bench 用）。 */

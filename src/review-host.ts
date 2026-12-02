@@ -22,7 +22,7 @@ import type { PluginTalkRequest, TalkHost } from "./talk-host.js";
 import { stateText, type GameView } from "./talk-text.js";
 import type { ToPage } from "./protocol.js";
 
-import { type FromPage } from "./protocol.js";
+import { type FromPage, type ReviewHerPhase } from "./protocol.js";
 import type { ReviewAdapter } from "./game-host.js";
 
 import type { Access } from "./access.js";
@@ -81,7 +81,7 @@ export function createReviewHost(d: ReviewDeps) {
   ) {
     stopReview();
     const sid = `r${nextSeq()}`;
-    const out = (o: Record<string, unknown>) =>
+    const out = (o: ReviewHerPhase) =>
       post({ type: "review-her", sid, id: at.id, turn: at.turn, ...(at.ask ? { ask: at.ask } : {}), ...(at.contest ? { contest: true } : {}), ...(at.hand ? { hand: true } : {}), ...o });
     const mark = { cancel: () => h.cancel(), started: false, done: false, superseded: false };
     out({ thinking: true });

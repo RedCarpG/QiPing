@@ -16,7 +16,7 @@
     "standalone:serve": "node standalone/serve.mjs",
     "standalone:tauri": "tauri dev",
     "standalone:tauri:build": "node standalone/tauri/build.mjs",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "check": "node test/check-changed.mjs"
   },

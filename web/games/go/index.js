@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋的登记（docs/shared-layer-plan.md §3.2）：叫什么、记谱单位、有哪些玩法、棋盘的三个开关，加上规则、引擎、启蒙、游历这几份的出处。
 // 只做登记，不搬代码：规则、引擎还在 web/go-*.js 原处。不碰 DOM，页面、单测都能 import。
 
@@ -13,6 +14,8 @@ import * as journeyLevel from "../../journey/go-level.js";
 import * as journeyHer from "../../journey/go-her.js";
 
 const SIZES = [9, 13, 19];
+/** 新局笺上的路数（不是 9、13、19 的当 9 路）。 @param {unknown} v */
+const sizeOf = (v) => (typeof v === "number" && SIZES.includes(v) ? v : 9);
 /** 新局笺上的让子数（2 子起才算让子局）。 */
 const hcOf = (prefs) => (Number(prefs.goHandicap) >= 2 ? Number(prefs.goHandicap) : 0);
 
@@ -24,7 +27,7 @@ export default {
   sides: { first: "执黑（先下）", second: "执白" },
   unit: "手",
   verb: "下",
-  board: { kind: "points", input: "place", markShape: "dot", size: (prefs) => (SIZES.includes(prefs?.goSize) ? prefs.goSize : 9), reset: "sweep" },
+  board: { kind: "points", input: "place", markShape: "dot", size: (prefs) => sizeOf(prefs?.goSize), reset: "sweep" },
   practice: "primer",
   extraModes: [],
   sheet: { set: "goSet", guideVariants: null },
@@ -32,7 +35,7 @@ export default {
   handicap: (prefs) => hcOf(prefs) > 0,
   handicapNote: (prefs) => (hcOf(prefs) ? "让子局：受让的一方执黑先下。" : ""),
   line(prefs, side) {
-    const n = SIZES.includes(prefs.goSize) ? prefs.goSize : 9;
+    const n = sizeOf(prefs.goSize);
     const hc = hcOf(prefs);
     // 让子局照让子的规矩（受让的执黑），不随机
     return `围棋 · ${n} 路 · ${hc ? `${prefs.goGiver === "you" ? "你让她" : "她让你"} ${hc} 子` : `分先 · ${side === "random" ? "先后随机" : side === "first" ? "你执黑先下" : "她执黑先下"}`}`;

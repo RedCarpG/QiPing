@@ -1,3 +1,4 @@
+// @ts-check
 // 定品（docs/board-games/gufeng-refs.md §2）：九品的名字和每一品的说法。照《棋经十三篇 · 品格篇》，从低到高
 // （下标就是存下来的 rank）。判定、给模型的事实在 src/pin.ts；棋缘页的小印在 bond-view.js（renderPins）。
 // 门（PIN_GATES）和「一级在梯子上算哪一品」（pinOfRung）也在这里：src/pin.ts 和页面（游历关主的名帖）共用一套。

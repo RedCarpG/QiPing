@@ -1,3 +1,4 @@
+// @ts-check
 // 启蒙页的共用壳（docs/optimization-plan.md B4、docs/shared-layer-plan.md S3）：围棋、象棋两个启蒙页（web/go-primer.js、
 // web/xiangqi-primer.js）一样的那一大半——课表、开课、考一道、整套结业题、一道题的对错和逐级帮、演示的节拍、键盘和点击的公共分发、
 // 上沿两行、「下一步」主按钮、纸签按钮、课表和侧边栏「启蒙」页、她说的话、快照的公共字段。
@@ -38,6 +39,7 @@ export function createPrimerShell(ctx, o) {
   const view = o.view;
   const GAME = o.game;
   /** 插件给的进度（primer.json 的这种棋那一份，src/primer.ts 的 primerView）。 */
+  /** @type {{ lessons: Record<string, any>, current: { lesson: string, puzzle?: number } | null, suggest: string[], doneAt: unknown, examPassed?: boolean, [more: string]: unknown }} */
   let data = { lessons: {}, current: null, suggest: [], doneAt: null, examPassed: false };
   let mode = "list"; // list · lesson · exam
   let sel = 0; // 课表里选着的那一行
@@ -61,7 +63,10 @@ export function createPrimerShell(ctx, o) {
   const send = ctx.send;
   const puzzlesOf = (id) => lessonPuzzles(id);
   const lessonState = (id) => data.lessons?.[id]?.state ?? "todo";
-  const curIdx = () => (data.current ? LESSONS.findIndex((l) => l.id === data.current.lesson) : -1);
+  const curIdx = () => {
+    const c = data.current;
+    return c ? LESSONS.findIndex((l) => l.id === c.lesson) : -1;
+  };
 
   function setData(v) {
     if (!v || typeof v !== "object") return;
@@ -106,7 +111,7 @@ export function createPrimerShell(ctx, o) {
     const l = LESSONS[k];
     if (!l) return;
     stopDemo();
-    const cur = data.current?.lesson === l.id && !restart ? Math.max(0, Math.min(data.current.puzzle ?? 0, puzzlesOf(l.id).length - 1)) : 0;
+    const cur = data.current?.lesson === l.id && !restart ? Math.max(0, Math.min(data.current?.puzzle ?? 0, puzzlesOf(l.id).length - 1)) : 0;
     run = new LessonRun({ lesson: l.id, puzzles: puzzlesOf(l.id), start: cur });
     mode = "lesson";
     examScope = null;
@@ -759,7 +764,7 @@ export function createPrimerShell(ctx, o) {
       head.setAttribute("aria-current", k === sel ? "true" : "false");
       head.append(el("span", "pr-name", lessonTitle(k)));
       const learning = st === "learning" && data.current?.lesson === l.id;
-      const stText = learning ? `正在学：第 ${(data.current.puzzle ?? 0) + 1} 题` : STATE_TEXT[st];
+      const stText = learning ? `正在学：第 ${(data.current?.puzzle ?? 0) + 1} 题` : STATE_TEXT[st];
       // 没学的不写「还没学」（印已经是淡的）；别的照写
       const suggest = (data.suggest ?? []).includes(l.id) && st !== "done" ? "建议学一下" : "";
       const stLine = learning ? stText : st === "todo" ? suggest : [stText, suggest].filter(Boolean).join(" · ");

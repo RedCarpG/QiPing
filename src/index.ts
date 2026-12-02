@@ -62,7 +62,7 @@ import { LevelStore } from "./level.js";
 
 import { THRESHOLDS, freshMoments, judge, mustDone } from "./moments.js";
 import { aidedBy, type Ply } from "./plies.js";
-import { Records, type GameRecord } from "./records.js";
+import { Records, recordForPage, type GameRecord } from "./records.js";
 import { Seals } from "./seals.js";
 
 import { foldTurn } from "./go-moments.js";
@@ -82,7 +82,7 @@ import { talkHost, type PluginTalkRequest, type TalkHost } from "./talk-host.js"
 import { LEVEL_NAME, contextFull, contextLine, stateText, ADAPT_STYLE } from "./talk-text.js";
 import type { ToPage } from "./protocol.js";
 import { WINDOW, SOURCE, type GameId, type AdaptGame, isGame } from "./consts.js";
-import { type FromPage, cleanText, gameOfTag, parse } from "./protocol.js";
+import { type FromPage, cleanText, gameOfTag, isJourneyMsg, parse } from "./protocol.js";
 import { loadStats } from "./stats.js";
 import { loadPrefs } from "./prefs.js";
 import type { AdaptLive, Live } from "./live.js";
@@ -1041,7 +1041,7 @@ export function activate(
   cirra.windows.onMessage(WINDOW, (raw) => {
     const m = parse(raw);
     if (!m) return;
-    if (m.type.startsWith("journey-")) return journeyOf(m as JourneyMsg).onMessage(m as JourneyMsg);
+    if (isJourneyMsg(m)) return journeyOf(m).onMessage(m);
     switch (m.type) {
       case "ready":
         S.ready = true;
@@ -1467,11 +1467,6 @@ export function activate(
 
   // 局后深算（另一个会话在做）合进来以前，测试和它从这里拿关键一手的接口
   return { deepKey, desk };
-}
-
-/** 给页面的一局记录（就是文件里的那份，字都截过）。 */
-function recordForPage(r: GameRecord) {
-  return { id: r.id, meta: r.meta, moves: r.moves, talk: r.talk, review: r.review ?? null };
 }
 
 /** 插件里那一个 Pikafish（关插件时结束进程）。 */

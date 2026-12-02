@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋的规则花样（docs/shared-layer-plan.md §5）：「在标准规则上开一个开关」，一条写一次，新局笺的细则、游历的卡、对局记录都引用它。
 // 只是数据和几个换算，不 import 别的文件（jieqi.js、journey/xq-rules.js 反过来 import 它）；不碰 DOM，页面、插件、单测都能用。
 //
@@ -12,6 +13,7 @@
 //   engines 哪些引擎认它。Pikafish 不认自定规则：开了只认 "builtin" 的花样，「最强」退回自带引擎。
 
 /** @typedef {{ id: string, name: string, layer: "xr" | "jieqi", flag?: string, key?: string, perSide?: boolean, for: string[], sheet?: { pref: string, id: string, on: string, off: string }, engines: string[] }} Variant */
+/** @typedef {Variant & { sheet: NonNullable<Variant["sheet"]> }} SheetVariant */
 
 /** @type {Variant[]} */
 export const VARIANTS = [
@@ -45,7 +47,7 @@ const BY_ID = new Map(VARIANTS.map((v) => [v.id, v]));
 export const variantById = (id) => BY_ID.get(id) ?? null;
 
 /** 新局笺上这种玩法出哪几个开关（表里的先后）。 */
-export const sheetVariants = (mode) => VARIANTS.filter((v) => v.sheet && v.for.includes(mode));
+export const sheetVariants = (mode) => VARIANTS.filter(/** @returns {v is SheetVariant} */ (v) => !!v.sheet && v.for.includes(mode));
 
 /** 这些花样里 layer 是 "xr" 的开关，每个都写上（没开的 false）：{ legless, fly, advisor, pawn }。 */
 export function xrFlags(ids) {
@@ -57,13 +59,18 @@ export function xrFlags(ids) {
  * 花样 → 揭棋的规则（web/jieqi.js 的 JQ_DEFAULT 那几项，不含 sides）。
  * who：按方的花样给哪几方（[红, 黑]），不给是双方——这时按方的开关写成一个 boolean（新局笺、记录里都是双方的）。
  */
+/**
+ * @param {readonly string[]} ids
+ * @param {readonly boolean[] | null} [who]
+ */
 export function jieqiRulesOf(ids, who = null) {
   const on = new Set(ids);
+  /** @type {Record<string, boolean | boolean[]>} */
   const out = {};
   for (const v of VARIANTS) {
     if (v.layer !== "jieqi") continue;
     const has = on.has(v.id);
-    out[v.key] = v.perSide && who ? who.map((w) => has && !!w) : has;
+    out[/** @type {string} */ (v.key)] = v.perSide && who ? who.map((w) => has && !!w) : has;
   }
   return out;
 }
@@ -71,7 +78,7 @@ export function jieqiRulesOf(ids, who = null) {
 /** 揭棋的规则 → 花样 id（按方的哪一方开着都算）。 */
 export function variantsOfJieqi(rules) {
   if (!rules) return [];
-  return VARIANTS.filter((v) => v.layer === "jieqi" && [rules[v.key]].flat().some(Boolean)).map((v) => v.id);
+  return VARIANTS.filter((v) => v.layer === "jieqi" && [rules[/** @type {string} */ (v.key)]].flat().some(Boolean)).map((v) => v.id);
 }
 
 /** 新局笺上的设置 → 开着的花样 id（mode 是新局笺上的玩法）。 */

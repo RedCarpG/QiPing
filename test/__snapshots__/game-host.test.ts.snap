@@ -6853,7 +6853,7 @@ exports[`开局、复盘：三种棋碰到宿主的先后（特征测试） > �
       "type": "series",
     },
     {
-      "dir": "down",
+      "dir": "more",
       "giver": "her",
       "handicap": "rook",
       "type": "xq-hc-offer",

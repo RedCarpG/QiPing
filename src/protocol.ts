@@ -1,6 +1,7 @@
 // 后台和页面之间的消息，两个方向都在这里。
-// 后台 → 页面（cirra.windows.post）：消息名都列在 TO_PAGE 里。post() 收的是 ToPage，名字拼错、发了一个没登记的，typecheck 就报；
-//   test/protocol.test.ts 查每个名字后台发、页面接。字段还没逐个写类型（以后按消息补成联合类型）。加一种消息：名字加进 TO_PAGE（按块放），页面那边接上。
+// 后台 → 页面（cirra.windows.post）：消息名都列在 TO_PAGE 里，每种消息的字段写在 ToPageFields 里；post() 收的是 ToPage（按 type 的判别联合），
+//   名字拼错、没登记、字段名或类型不对，typecheck 就报。test/protocol.test.ts 查每个名字后台发、页面接。
+//   加一种消息：名字加进 TO_PAGE（按块放）、字段写进 ToPageFields，页面那边接上。
 // 页面 → 后台：FromPage 和 parse()，页面发来的都照外来的数据逐字段查一遍，查不过回 null。
 
 import { PACK_LIMITS } from "./saves-io.js";
@@ -26,6 +27,29 @@ import { isTalkLevel, type PluginTalkLevel } from "./talk-host.js";
 import type { Mode } from "./talk-text.js";
 import { ASK_MAX, GO_SIZES, type AskPreset, type GameId, type Level, GO_MAX_TURNS, GO_MAX_HANDICAP, type AdaptGame, int, isLevel, isMode, isGame } from "./consts.js";
 import { cleanPrefs, type Prefs } from "./prefs.js";
+import type { PluginTalkLeft } from "cirra-plugins-kit/api";
+import type { HandOutHow } from "./hand-out.js";
+import type { IndexRow, PageRecord } from "./records.js";
+import type { Seals } from "./seals.js";
+import type { Stats } from "./stats.js";
+import type { accessView } from "./access.js";
+import type { SkyMsg } from "./sky.js";
+import type { PikaState } from "./pikafish.js";
+import type { RapfiState } from "./rapfi.js";
+import type { Raw as XqRaw } from "../web/xiangqi-analysis.js";
+import type { GmRaw } from "./gomocup.js";
+import type { BondData, bondView } from "./bond.js";
+import type { ledgerView } from "./ledger.js";
+import type { openingsView } from "./openings-name.js";
+import type { pinView } from "./pin.js";
+import type { Profile } from "../web/mimic.js";
+import type { WagerView } from "./bond-play.js";
+import type { InviteView, OfferView } from "./bond-q3.js";
+import type { albumList, pageView } from "./album.js";
+import type { PrimerGame } from "./primer-banks.js";
+import type { primerView } from "./primer.js";
+import type { WinPuzzle, puzzleView } from "./puzzle.js";
+import type { JourneyPageView } from "./journey-play.js";
 
 export const TO_PAGE = [
   // 开局、对局
@@ -94,8 +118,125 @@ export const TO_PAGE = [
 
 export type ToPageType = (typeof TO_PAGE)[number];
 
-/** 发给页面的一条消息：type 必须是登记过的名字，别的字段各消息自己定。 */
-export type ToPage = { type: ToPageType; [k: string]: unknown };
+/** 交出去的文件（src/hand-out.ts）：存成了 files、how、where；没存成 files 是 null。 */
+type Exported = { id: string; files: string[]; how: HandOutHow; where?: string } | { id: string; files: null };
+/** 引擎算回来的一个局面：raw 是 null 时页面自己算。 */
+type EngineAnswer<R> = { id: string; raw: R | null; engine: string | null };
+/** 给页面的一局记录。 */
+type PageRecordMsg = { id: string; record: PageRecord | null };
+
+/**
+ * 她说的一句（侧边栏）：先 thinking，再一段段 delta，最后 done（text 是整句；null 没说成）。
+ * you：你点的「认了」那一行，写成你说的。lead：开局的官话，写在她那句前面。
+ */
+type HerMsg = { id: string; kind: string; turn: number; lead?: string } & (
+  | { thinking: true }
+  | { delta: string }
+  | {
+      done: true;
+      text: string | null;
+      /** 谁说的：model 模型、line / say 台词（主线 pet.react 的 via）、you 你点的。 */
+      via?: "model" | "line" | "say" | "you";
+      you?: true;
+      /** 退回台词的原因（主线 PluginTalkResult 的 reason）。 */
+      reason?: string;
+      /** 过时撤掉的：已经出的半句也收掉。 */
+      dropped?: true;
+      /** 「看那一手」。 */
+      see?: { recordId: string; turn: number };
+    }
+);
+
+/**
+ * 复盘里她讲的一句（src/review-host.ts、game-host.ts、contest-host.ts）：同上 thinking → delta → done。
+ * ask：你问的那句（讲解没有）；contest、hand：争一手、亲手下的。done 时 text 是 null 看 reason（gone、bad、old、full、rate、day、cancelled、error……）。
+ */
+type ReviewHerMsg = { id: string; turn: number; sid?: string; ask?: string; contest?: true; hand?: true } & ReviewHerPhase;
+/** 复盘里她那一句走到哪了（ReviewHerMsg 去掉哪一句的那几样）。 */
+export type ReviewHerPhase =
+  | { thinking: true }
+  | { delta: string }
+  | { done: true; text: string; via: "model"; cached?: true }
+  | { done: true; text: null; reason: string; plain?: string; line?: string };
+
+/** 每种消息的字段（type 以外的）。加一种消息：名字加进 TO_PAGE，这里写上它的字段。 */
+interface ToPageFields {
+  // 开局、对局
+  /** 主线叫开一局（games.onStart）：谁开的、聊天里说了哪种棋。 */
+  start: { by: PluginGameStart["by"]; game?: GameId };
+  prefs: { prefs: Prefs; talkLevel: PluginTalkLevel };
+  record: PageRecordMsg;
+  /** 这一局的记录 id（不记的局是 undefined）。 */
+  "record-id": { id: string | undefined };
+  records: { offset: number; rows: IndexRow[]; total: number };
+  /** 对话记录里点了「看这局」。 */
+  "open-record": PageRecordMsg;
+  seals: { seals: ReturnType<Seals["forPage"]> };
+  stats: { stats: Stats };
+  access: { access: ReturnType<typeof accessView> };
+  /** 问得太快：你问的那句还回去，line 是她说的「慢一点」。 */
+  slow: { id: string; text: string; line: string };
+  sky: Omit<SkyMsg, "type">;
+  // 她说话
+  her: HerMsg;
+  "review-her": ReviewHerMsg;
+  /** 桌宠输入框里问到棋的那一问一答。 */
+  chat: { question: string; answer: string; turn: number };
+  left: { left: PluginTalkLeft; available: boolean };
+  /** 局后深算挑出的关键一手（null：没有）。 */
+  "key-move": { recordId: string; turn: number | null };
+  "notes-cleared": object;
+  // 水平、定品、让子
+  adapt: { game: AdaptGame; rung: string; probe: boolean; guide: string | null };
+  "rung-switch": { game: AdaptGame; rung: string };
+  "shift-offer": { game: AdaptGame; dir: "up" | "down"; level: Level };
+  "pin-up": { game: BoardGame };
+  graduated: { game: BoardGame };
+  /** 她提议改让子：dir 是让得少一点（less）还是多一点（more）。 */
+  "xq-hc-offer": { handicap: XqHandicap; giver: "her" | "you"; dir: "less" | "more" };
+  "go-hc-offer": { handicap: number; giver: "her" | "you"; dir: "less" | "more"; size: number };
+  // 局后深算
+  "deep-review": { game: AdaptGame; token: string; moves: number[]; startFen?: string; turns: number[] };
+  "deep-stop": object;
+  // 外部引擎
+  "xq-engine": { state: PikaState; config: PikaConfig; programs: boolean; found?: string[] };
+  "xq-pika": EngineAnswer<XqRaw>;
+  "gm-engine": { state: RapfiState; config: RapfiConfig; programs: boolean; found?: string[] };
+  "gm-rapfi": EngineAnswer<GmRaw>;
+  // 导出、存档
+  "xq-exported": Exported;
+  "go-exported": Exported;
+  "saves-exported": { error: string } | { name: string; files: number; how: HandOutHow; where?: string };
+  "saves-imported": { error: string } | { files: number; at: number; when: "now" | "restart" };
+  "saves-applied": { files: number; backup: string };
+  // 棋缘
+  bond: { bond: ReturnType<typeof bondView>; items: ReturnType<typeof ledgerView>; openings: ReturnType<typeof openingsView>; pins: ReturnType<typeof pinView> };
+  "bond-unlocks": { ids: string[] };
+  mimic: { game: BoardGame; profile: Profile | null; rate: number };
+  "opening-named": { name: string; game: BoardGame };
+  /** 改开局名：error 是 null 改成了。 */
+  "opening-rename": { key: string; error: string | null };
+  wager: { wager: WagerView };
+  series: { series: BondData["series"] };
+  invite: { invite: InviteView };
+  album: { list: ReturnType<typeof albumList>; counts: Record<BoardGame, number>; offer: OfferView | null };
+  "album-added": { recordId: string } & ({ id: string } | { error: string; full?: OfferView });
+  "album-exported": { id: string | null; files: string[]; how: HandOutHow; where?: string } | { id: string | null; files: null };
+  "album-inscribing": { id: string };
+  "album-opened": { id: string; ok: false } | { id: string; ok: boolean; how: "view" | "review"; turn: number };
+  "album-page": { page: ReturnType<typeof pageView> | null };
+  // 启蒙、残局、游历
+  primer: { game: PrimerGame; view: ReturnType<typeof primerView>; needAsk: boolean };
+  puzzle: { view: ReturnType<typeof puzzleView> & { puzzle: WinPuzzle | null; brk: boolean } };
+  "puzzle-progress": { view: ReturnType<typeof puzzleView> };
+  journey: { game: BoardGame; view: JourneyPageView };
+  "journey-error": { game: BoardGame; why: string };
+}
+
+/** 发给页面的一条消息：每种 type 一个成员，字段照 ToPageFields（判别联合，按 type 收窄）。 */
+export type ToPage = { [K in ToPageType]: { type: K } & ToPageFields[K] }[ToPageType];
+/** 某一种发给页面的消息。 */
+export type ToPageOf<K extends ToPageType> = Extract<ToPage, { type: K }>;
 
 // ── 页面 → 后台：FromPage、parse() ──
 
@@ -290,6 +431,9 @@ export type FromPage =
   | PuzzleMsg
   /** 游历（docs/board-games/journey-design.md §4，R2）：src/journey.ts。 */
   | JourneyMsg;
+
+/** 游历的消息（都叫 journey-…，交给 src/journey-play.ts）。 */
+export const isJourneyMsg = (m: FromPage): m is JourneyMsg => m.type.startsWith("journey-");
 
 /** 页面给的揭棋开局：FEN 摆得出来、有暗子。 */
 function parseJieqi(raw: unknown): { fen: string; free: boolean; dark: boolean } | null {

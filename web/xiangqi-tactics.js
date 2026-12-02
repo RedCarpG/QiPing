@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋里「准的」那几样（docs/xiangqi.md §2.4 的威胁表、推荐着的标签）：规则直接查出来的，不是估的。
 // 攻击和有根没根、SEE（一格上换子换到底谁赚）、捉（和规则 §1.3 的「捉」同一个函数 chasedBy）、抽将、捉双、叫杀（对方空走一步
 // 就能一步将死）、空头炮、一步将死的杀形（马后炮、重炮、闷宫、卧槽）、一步棋的标签。
@@ -214,7 +215,7 @@ export function describeMove(pos, m) {
   const targets = [];
   let shape = null;
   const wasChecked = pos.inCheck(mover);
-  const chasedBefore = new Set(chasedBy(pos, mover ^ 1));
+  const chasedBefore = new Set(chasedBy(pos, /** @type {import("./xiangqi-rules.js").Color} */ (mover ^ 1)));
   const myChasedBefore = chasedSquares(pos, mover ^ 1);
   const seeGain = capRole ? see(pos, m) : 0;
   const disc = discoverGain(pos, m);
@@ -227,7 +228,7 @@ export function describeMove(pos, m) {
     shape = check ? mateShape(pos) : null;
   }
   const threat = !replies || check ? -1 : mateThreat(pos);
-  const chasedAfter = new Set(chasedBy(pos, mover ^ 1));
+  const chasedAfter = new Set(chasedBy(pos, /** @type {import("./xiangqi-rules.js").Color} */ (mover ^ 1)));
   const movedId = pos.ids[to];
   pos.unmake(m);
   if (check && replies) labels.push("check");

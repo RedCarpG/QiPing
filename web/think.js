@@ -1,3 +1,4 @@
+// @ts-check
 // 把她的搜索切成小段跑：小窗的页面在沙盒 iframe 里（来源是 null、CSP 只放自己的文件），开不了 Worker；
 // 所以每段最多算十几毫秒就把手让给页面（画「她在想」、响应鼠标），下一段用 setTimeout 接着算。
 // 和哪种棋无关：传进来的 search 有 step(sliceMs) → 是否算完、best 结果就行。

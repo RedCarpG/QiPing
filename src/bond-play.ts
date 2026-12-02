@@ -33,11 +33,29 @@ import {
   useGrip,
   welch,
   type Stake,
+  type WagerBet,
   type WagerOwe,
 } from "./wager.js";
 import type { ToPage } from "./protocol.js";
 
 /** 欠着的那一注页面上怎么写（「这盘你执后手」「她欠你一句「我下不过你」」）。 */
+/** 一样赌注的名字和说明。 */
+type StakeText = { stake: Stake; name: string; text: string };
+/** 给页面的赌注那一块（棋缘 Q2）。 */
+export interface WagerView {
+  can: boolean;
+  owe: { stake: Stake; loser: WagerOwe["loser"]; said: boolean; line: string | null; text: string; on: boolean } | null;
+  cur: (StakeText & { by: WagerBet["by"] }) | null;
+  offer: (StakeText & { more: boolean }) | null;
+  refused: (StakeText & { why: string }) | null;
+  claim: (StakeText & { lines: string[]; desc: string | null; max: number }) | null;
+  grip: boolean;
+  note: string | null;
+  open: boolean;
+  stakes: { stake: Stake; name: string; what: string }[];
+  more: boolean;
+}
+
 export function oweText(o: Pick<WagerOwe, "stake" | "loser" | "line">): string {
   if (o.stake === "say") return o.loser === "you" ? `这盘你先认一句「${o.line ?? "愿赌服输"}」` : `她欠你一句「${o.line ?? ""}」`;
   return STAKE_TEXT[o.stake][o.loser];
@@ -230,7 +248,7 @@ export function bondPlay(d: Q2Deps) {
   /** 能赌哪几样（「老对手」以后多三样）。 */
   const avail = () => stakesFor(d.access().can("wager2"));
 
-  function wagerView() {
+  function wagerView(): WagerView {
     const w = b().wager;
     const a = d.access();
     const can = a.can("wager");

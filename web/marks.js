@@ -1,3 +1,4 @@
+// @ts-check
 // 棋盘上的记号：三种棋（以后加的棋也是）一个意思一种样子，三块棋盘（board-view.js、go-board-view.js、xiangqi-board-view.js）
 // 的 paintPass() 都调这里，不各画各的。
 //
