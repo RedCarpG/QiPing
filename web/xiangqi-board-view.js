@@ -14,7 +14,7 @@
 import { BLACK, HIDDEN, KING, RED, colorOf, faceOf, typeOf } from "./xiangqi-rules.js";
 
 const FLASH_MS = 500;
-import { PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawCursor, drawFlash, drawFrom, drawHint, drawLastRing, drawPath as drawMarkPath, drawPending, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
+import { PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawCursor, drawFlash, drawFrom, drawHint, drawHintMoves, drawLastRing, drawPath as drawMarkPath, drawPending, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
 import { coordBand, coordIndices, coordPx, coordStride } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { haloOf, label, litFor, solid, reliefPiece } from "./feel-lighting.js";
@@ -872,14 +872,9 @@ export function createXiangqiBoardView(canvas) {
         drawStrike(g, tx, ty, step, colors);
       }
     }
-    // 推荐着：来处石青空心小点、落点石青虚线圈（落点有子的贴着子）；两着以上才在右上角标序号
-    const hints = (state.hints ?? []).filter((m) => m >= 0);
-    hints.forEach((m, k) => {
-      const [fx, fy] = pointOf(m & 127);
-      const [tx, ty] = pointOf(m >> 7);
-      drawFrom(g, fx, fy, step, colors.hint);
-      drawHint(g, { x: tx, y: ty, step, C: colors, onStone: !!state.cells[m >> 7], n: k + 1, count: hints.length, on: colors.face, font: FONT });
-    });
+    // 推荐着：起点到落点一支石青虚线箭头（web/marks.js 的 drawHintMoves）
+    const hints = (state.hints ?? []).filter((m) => m >= 0).map((m) => ({ from: pointOf(m & 127), to: pointOf(m >> 7), onStone: !!state.cells[m >> 7] }));
+    drawHintMoves(g, hints, step, colors, colors.face, FONT);
     // 威胁：被捉的子四角朱色小角；叫杀一道淡朱虚线指向将
     if (state.threats) {
       g.save();

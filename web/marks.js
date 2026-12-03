@@ -31,6 +31,15 @@ export const MARK = {
   /** 空心小点（象棋的来处）。 */
   from: 0.12,
   minFrom: 3,
+  /** 提示的箭头（象棋）：线宽、箭头长（格距的倍数，min 开头的是像素下限）。 */
+  arrow: 0.065,
+  minArrow: 2,
+  arrowHead: 0.22,
+  minArrowHead: 7,
+  /** 箭头起点离子心多远；起点到落点不到 arrowShort 格时靠里起，一步一格也看得出方向。 */
+  arrowFrom: 0.44,
+  arrowFromShort: 0.28,
+  arrowShort: 1.6,
   /** 你的选择：空点上的那颗小点。 */
   pickDot: 0.12,
   minPickDot: 2.4,
@@ -156,6 +165,60 @@ export function drawHint(g, { x, y, step, C, onStone = false, n = 0, count = 0, 
   ring(g, x, y, r, C.hint, lineOf(step), dashOf(step));
   g.restore();
   if (count > 1) drawBadge(g, x, y, step, n, C.hint, on, font);
+}
+
+/**
+ * 象棋的提示：从起点到落点一支石青虚线直箭头；起点那颗子外面一圈淡虚线，落点同 drawHint。moves 是几步建议
+ * （from、to 是 [x, y]，onStone：落点有子），两步以上才标号。号标在起点子上；两步出自同一颗子时那两步标在各自的落点上。
+ * 圈和箭头全画完再画号，号不被线压住。
+ * @param {CanvasRenderingContext2D} g
+ * @param {{ from: [number, number], to: [number, number], onStone: boolean }[]} moves
+ * @param {number} step
+ * @param {{ hint: string, hintGlow: string }} C
+ * @param {string} on
+ * @param {string} font
+ */
+export function drawHintMoves(g, moves, step, C, on, font) {
+  for (const { from, to, onStone } of moves) {
+    const len = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+    const ux = (to[0] - from[0]) / len;
+    const uy = (to[1] - from[1]) / len;
+    g.save();
+    g.globalAlpha = 0.6;
+    ring(g, from[0], from[1], step * MARK.ringOn, C.hint, lineOf(step), dashOf(step));
+    g.restore();
+    drawHint(g, { x: to[0], y: to[1], step, C, onStone });
+    const near = step * (len < step * MARK.arrowShort ? MARK.arrowFromShort : MARK.arrowFrom);
+    const stop = step * (onStone ? MARK.ringOn : MARK.ring);
+    const head = Math.max(MARK.minArrowHead, step * MARK.arrowHead);
+    const tip = [to[0] - ux * stop, to[1] - uy * stop];
+    const ang = Math.atan2(uy, ux);
+    g.save();
+    g.strokeStyle = C.hint;
+    g.fillStyle = C.hint;
+    g.globalAlpha = 0.88;
+    g.lineCap = "round";
+    g.lineWidth = Math.max(MARK.minArrow, step * MARK.arrow);
+    g.setLineDash(dashOf(step));
+    g.beginPath();
+    g.moveTo(from[0] + ux * near, from[1] + uy * near);
+    g.lineTo(tip[0] - ux * head * 0.6, tip[1] - uy * head * 0.6);
+    g.stroke();
+    g.setLineDash([]);
+    g.beginPath();
+    g.moveTo(tip[0], tip[1]);
+    g.lineTo(tip[0] - head * Math.cos(ang - 0.46), tip[1] - head * Math.sin(ang - 0.46));
+    g.lineTo(tip[0] - head * Math.cos(ang + 0.46), tip[1] - head * Math.sin(ang + 0.46));
+    g.closePath();
+    g.fill();
+    g.restore();
+  }
+  if (moves.length < 2) return;
+  moves.forEach(({ from, to }, k) => {
+    const shared = moves.some((m, j) => j !== k && m.from[0] === from[0] && m.from[1] === from[1]);
+    const [x, y] = shared ? to : from;
+    drawBadge(g, x, y, step, k + 1, C.hint, on, font);
+  });
 }
 
 /**

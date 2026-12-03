@@ -8,6 +8,7 @@ import {
   drawFlash,
   drawFrom,
   drawHint,
+  drawHintMoves,
   drawLast,
   drawLastRing,
   drawPath,
@@ -183,6 +184,63 @@ describe("记号：颜色管谁的、线型管真假", () => {
     expect(strokes(ops)[0].stroke).toBe(C.hint);
     expect(strokes(ops)[0].dash!.length).toBe(2);
     expect(fills(ops)[0].fill).toBe(C.hint);
+  });
+});
+
+describe("象棋的提示：从起点到落点一支箭头", () => {
+  const draw = (moves: Parameters<typeof drawHintMoves>[1]) => {
+    const f = fake();
+    drawHintMoves(f.g, moves, 40, C, "#fff", "serif");
+    return f.ops;
+  };
+  const texts = (ops: Op[]) => ops.filter((o) => o.op === "text").map((o) => o.args);
+  const badges = (ops: Op[]) => ops.filter((o) => o.op === "arc" && o.args[2] === shouldGeometry(40).badge).map((o) => o.args.slice(0, 2));
+  const { dx, dy } = shouldGeometry(40);
+
+  it("起点、落点石青虚线圈，之间虚线直箭头；一步不标号", () => {
+    const ops = draw([{ from: [0, 200], to: [0, 0], onStone: false }]);
+    expect(ops.filter((o) => o.op === "arc").map((o) => o.args.slice(0, 3))).toEqual([
+      [0, 200, 40 * MARK.ringOn],
+      [0, 0, 40 * MARK.ring],
+      [0, 0, 40 * MARK.ring],
+    ]);
+    expect(strokes(ops)).toHaveLength(3);
+    expect(strokes(ops).every((o) => o.stroke === C.hint && o.dash!.length === 2)).toBe(true);
+    expect(ops.filter((o) => o.op === "moveTo")[0].args).toEqual([0, 200 - 40 * MARK.arrowFrom]);
+    expect(texts(ops)).toHaveLength(0);
+    expect(balanced(ops)).toBe(true);
+  });
+
+  it("只走一格：箭头靠里起", () => {
+    const ops = draw([{ from: [0, 40], to: [0, 0], onStone: false }]);
+    expect(ops.filter((o) => o.op === "moveTo")[0].args).toEqual([0, 40 - 40 * MARK.arrowFromShort]);
+  });
+
+  it("两步：号标在各自起点子上", () => {
+    const ops = draw([
+      { from: [0, 200], to: [0, 0], onStone: false },
+      { from: [80, 200], to: [120, 120], onStone: true },
+    ]);
+    expect(texts(ops).map((a) => a[0])).toEqual(["1", "2"]);
+    expect(badges(ops)).toEqual([
+      [dx, 200 + dy],
+      [80 + dx, 200 + dy],
+    ]);
+  });
+
+  it("两步出自同一颗子：号标在各自落点上", () => {
+    const ops = draw([
+      { from: [0, 200], to: [0, 0], onStone: false },
+      { from: [0, 200], to: [120, 200], onStone: false },
+    ]);
+    expect(badges(ops)).toEqual([
+      [dx, dy],
+      [120 + dx, 200 + dy],
+    ]);
+  });
+
+  it("象棋棋盘的提示走这里", () => {
+    expect(web("xiangqi-board-view.js")).toContain("drawHintMoves(g, ");
   });
 });
 
