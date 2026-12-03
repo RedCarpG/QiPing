@@ -56,6 +56,11 @@
       <symbol id="wi-vol-low" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /></symbol>
       <symbol id="wi-vol-high" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /><path d="M16.6 7.8c2 2.6 2 5.8 0 8.4" /></symbol>
       <symbol id="wi-close" viewBox="0 0 24 24"><path d="M6.4 6.3c4 3.7 7.7 7.5 11.2 11.4" /><path d="M17.7 6.3c-4.1 3.7-7.8 7.5-11.3 11.4" /></symbol>
+      <!-- 复盘小笺上那几个圆钮（只有图，叫法在悬停）：该走的（一颗虚线圈着的子）、从这里接着下（三角）、问她（一个话泡）、更多（三点） -->
+      <symbol id="ri-line" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.6" stroke-dasharray="2.6 2.2" /><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" /></symbol>
+      <symbol id="ri-try" viewBox="0 0 24 24"><path d="M8.2 5.6c3.6 2 7 4.1 10 6.4-3 2.3-6.4 4.5-10 6.4-.3-4.3-.3-8.6 0-12.8z" /></symbol>
+      <symbol id="ri-ask" viewBox="0 0 24 24"><path d="M4.6 6.4c4.9-.6 9.9-.6 14.8 0 .3 3 .3 6 0 9-3 .3-6 .4-9 .3l-3.6 3v-3.2c-.7 0-1.5-.1-2.2-.1-.3-3-.3-6 0-9z" /></symbol>
+      <symbol id="ri-more" viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="17.5" cy="12" r="1.3" fill="currentColor" stroke="none" /></symbol>
     </svg>
     <!-- 布局（docs/minigames-ai.md §3.0 方案 A）：左边棋盘一栏（上沿最左边三个棋签，docs/board-games-ui.md 方案乙），右边 27.2rem 宽（默认 329、272）的侧边栏（对局 · 复盘 · 设置）；
          收起时侧边栏变成右边一条书脊；宽不到 600 时侧边栏变成底下一条 + 上拉的抽屉。 -->
@@ -373,6 +378,8 @@
           <div id="feed" class="feed" aria-live="polite" aria-label="本局她说的、你问的"></div>
           <!-- 下完了她的总评（复盘那一页算出来、她说的那一句）：接在对话最后（main.js renderGamePage） -->
           <div id="sumtalk" class="sumtalk" hidden><span class="sumtag">这一局 · 她的总评</span><p id="sumtalk-say" class="sum"></p></div>
+          <!-- 复盘里你问的、她答的（问哪一手、问这一局）：她只在你问了才讲，讲在这里（review/page.js 的 renderRvTalk） -->
+          <div id="rvtalk" class="feed rvtalk" hidden aria-live="polite" aria-label="复盘里问她的"></div>
           <!-- 她的提议（从上沿挪来，她说的事在她说话的地方答；窄窗口挂到第二行 #noffer，main.js placeOffers）：
                出师了换成对弈（docs/board-games/coaching.md §3.9）、手动选档的换一档（docs/adaptive-level.md §6.1）、让子；下一局开始就不显示 -->
           <div id="soffer" class="soffer" role="group" aria-label="她提议">
@@ -411,26 +418,29 @@
             <button data-sub="review" class="on">复盘</button>
             <button data-sub="old">棋录</button>
           </div>
-          <!-- 局势折线在最上面（下完了在「本局」里淡入）；点哪一手棋盘跳到哪一手 -->
-          <div id="rv-chart" class="chart"></div>
           <!-- 一盘下完的题跋笺（web/end-card.js）：怎么完的、几手几分钟、收进棋谱本；大字和印播完才出 -->
           <div id="endcard" class="endcard" role="group" aria-label="这一盘" hidden></div>
+          <!-- 局势折线在题跋笺下面（下完了在「本局」里淡入；放最上面时头上那行「对你有利」被纸边裁掉）；点哪一手棋盘跳到哪一手 -->
+          <div id="rv-chart" class="chart"></div>
           <p id="rv-sum" class="sum" aria-live="polite"></p>
           <!-- 记谱和转折点是同一张单子：转折点那一手前面一枚点，「只看转折点」只留那几行 -->
           <div id="rv-bar" class="rv-bar" hidden><span id="rv-npts"></span><button id="rv-only" class="chip" type="button" aria-pressed="false">只看转折点</button></div>
           <ol id="rv-points" class="tps" aria-label="转折点"></ol>
-          <!-- 这一手：她讲的、你问的和这一手能做的事收在一张小笺里，挂在记谱里正看着的那一行底下（review/page.js 的 dockCard） -->
+          <!-- 这一手：一枚签（是什么转折点，整句在悬停）、一排圆钮（只有图，叫法在悬停），挂在记谱里正看着的那一行底下（review/page.js 的 dockCard）。
+               她的话不在这里：你问了她才说，说在左边对话里（#rvtalk） -->
           <div id="rv-card" class="rv-card">
             <div id="rv-talk" class="feed rv" aria-live="polite" aria-label="这一手"></div>
             <div class="rv-acts" role="group" aria-label="这一手">
-              <span id="rv-show" class="rv-show" hidden
-                ><button id="rv-line" class="chip" type="button" aria-pressed="false">摆出该走的</button
-                ><button id="rv-mate" class="chip" type="button" aria-pressed="false">摆一遍杀法</button
-                ><button id="rv-reveal" class="chip" type="button" aria-pressed="false" hidden>全部翻开</button
-                ><button id="rv-own" class="chip" type="button" aria-pressed="false" hidden>形势图</button></span
-              ><button id="rv-try" class="chip" type="button" hidden>从这里接着下</button
-              ><button id="rv-askbtn" class="chip" type="button" hidden>问她这一手 ›</button>
+              <button id="rv-line" class="ib" type="button" aria-pressed="false" hidden><svg class="ri" aria-hidden="true"><use href="#ri-line" /></svg></button
+              ><button id="rv-try" class="ib" type="button" hidden><svg class="ri" aria-hidden="true"><use href="#ri-try" /></svg></button
+              ><button id="rv-askbtn" class="ib" type="button" hidden><svg class="ri" aria-hidden="true"><use href="#ri-ask" /></svg></button
+              ><button id="rv-more" class="ib" type="button" aria-expanded="false" aria-controls="rv-show" title="更多" aria-label="更多" hidden><svg class="ri" aria-hidden="true"><use href="#ri-more" /></svg></button>
             </div>
+            <!-- 「更多」里不常用的：摆一遍杀法（象棋）、全部翻开（揭棋）、形势图（围棋） -->
+            <div id="rv-show" class="rv-show" hidden
+              ><button id="rv-mate" class="chip" type="button" aria-pressed="false" hidden>摆一遍杀法</button
+              ><button id="rv-reveal" class="chip" type="button" aria-pressed="false" hidden>全部翻开</button
+              ><button id="rv-own" class="chip" type="button" aria-pressed="false" hidden>形势图</button></div>
           </div>
           <p class="note" id="rv-note"></p>
           <p class="rv-go"><button id="rv-start" class="chip ink" hidden>一步步看这一局</button></p>

@@ -5,7 +5,7 @@
 import { H, S } from "../page-state.js";
 import { Q2 } from "../variants.js";
 import { brushable, pointLabel, renderFeed, renderRecords, richText, thinkingNode } from "../side.js";
-import { moveName, renderReview } from "../review/page.js";
+import { moveName, renderReview, rvTalkEntries } from "../review/page.js";
 import { askingMove } from "../review/index.js";
 import { foldFocusKey, foldLong, measureFolds } from "../fold.js";
 import { sheetShown, sideNow } from "./sheet.js";
@@ -55,6 +55,7 @@ export function renderSide() {
   renderReview();
   // 总评照搬复盘页刚画好的那一段（renderReview 之后）
   renderSumTalk(S.chatOpen && !pageNow() && !sheetShown() ? true : S.sub === "live");
+  renderRvTalk(S.chatOpen && !pageNow() && !sheetShown() ? true : S.sub === "live");
   if (S.prefs.tab === "primer" && pr) {
     // 长说明（游历的规矩、卡的说明）默认只露一行，点「展开」才全（web/fold.js）
     const page = $("primer-page");
@@ -376,6 +377,20 @@ function renderMood() {
  * 直到开下一局（记下是哪一盘的：换了一盘就不出）。往局的复盘不往这里搬（左边对话是正下着的这一局）。
  */
 let sumKeep = null;
+/** 复盘里你问的、她答的：接在左边对话最后（review/page.js 的 rvTalkEntries）。字没变就不重画（她的字一段段来时才画）。 */
+function renderRvTalk(live) {
+  const box = $("rvtalk");
+  // 字照画（对话那一页没在看时也备好），只在看着对话时出
+  const entries = rvTalkEntries(S.review);
+  box.hidden = !live || !entries.length;
+  const key = JSON.stringify(entries);
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  renderFeed(box, entries, { stickBottom: false });
+  // 新的一句出来了：滚到看得见
+  if (entries.length) box.lastElementChild?.scrollIntoView?.({ block: "nearest" });
+}
+
 function renderSumTalk(live) {
   const box = $("sumtalk");
   const src = $("rv-sum");

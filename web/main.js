@@ -60,7 +60,7 @@ import { S, host } from "./page-state.js";
 import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch.js";
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
 import { ADAPT_TIP, freshDots, movedAt, movedN, playingNow, renderSheet, sheetBack, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
-import { REVIEW_DWELL_MS, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, kickLater, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
+import { askSum, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
 import { goLineAt, renderGoReview, renderReview, renderXqReview, toggleOwn } from "./review/page.js";
 import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
 import { bondHidden, gomokuBest, modelNote, moodOf, paintBondTab, renderBondPage, renderDesk, renderSide, setNote } from "./menu/pages.js";
@@ -4001,9 +4001,14 @@ $("rv-only").addEventListener("click", () => {
   S.rvOnly = !S.rvOnly;
   renderReview();
 });
-// 问她这一手：拉开左边对话，输入框问的是复盘里正看着的那一手（答在这张小笺里）
+// 问她：停在某一手上，拉开左边对话，输入框问的是复盘里正看着的那一手；停在开局请她讲这一局。她答在左边对话里
 $("rv-askbtn").addEventListener("click", () => {
   if (!S.review) return;
+  if (S.review.at < 1) {
+    askSum();
+    toggleChat(true);
+    return;
+  }
   S.askMove = true;
   toggleChat(true);
   const input = /** @type {HTMLInputElement} */ ($("ask"));
@@ -4015,6 +4020,11 @@ $("askmove-x").addEventListener("click", () => {
   $("ask").focus({ preventScroll: true });
 });
 $("rv-try").addEventListener("click", tryFromHere);
+// 更多：杀法、全部翻开、形势图那一排
+$("rv-more").addEventListener("click", () => {
+  S.rvMore = !S.rvMore;
+  renderReview();
+});
 // 象棋：摆出该走的（pv）、摆一遍杀法（再点收起）
 $("rv-line").addEventListener("click", () => {
   if (!S.review) return;
@@ -4035,7 +4045,6 @@ $("rv-mate").addEventListener("click", () => {
   if (!S.review?.mate) return;
   S.review.show = S.review.show === "mate" ? null : "mate";
   S.review.lastAct = performance.now();
-  if (S.review.show === "mate") kickLater(REVIEW_DWELL_MS);
   render();
 });
 // 她提议改让子：点了下一局起照这个（这一局还没走就马上换）
@@ -4151,12 +4160,11 @@ $("askform").addEventListener("submit", (e) => {
   e.preventDefault();
   const input = /** @type {HTMLInputElement} */ ($("ask"));
   const text = input.value.trim().slice(0, 200);
-  // 问着复盘里的那一手：问的是那一手，她答在右边那张小笺里（一次只开一张纸时把那张拉回来）
+  // 问着复盘里的那一手：问的是那一手，她答在左边对话里（就在你问的地方）
   if (text && askingMove()) {
     input.value = "";
     input.dataset.auto = "";
     S.askMove = false;
-    if (!S.ledgerOpen) openPaper("ledger");
     reviewAsk(text);
     return;
   }

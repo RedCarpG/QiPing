@@ -1092,3 +1092,13 @@
 .sumtalk .sum {
   margin: 0.4rem 0 0;
 }
+/* 复盘里问她的：接在对话最后，问哪一手一行小字隔开 */
+.rvtalk {
+  flex: none;
+  margin: 0.6rem 0 0.4rem;
+  max-height: none;
+  overflow: visible;
+}
+.rvtalk[hidden] {
+  display: none;
+}

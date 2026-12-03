@@ -512,20 +512,27 @@ function kick() {
     rv.visited.add(pt.turn);
     bondReview(rv);
   }
-  // 再想一手：还在想的那一手她先不讲（讲了就是给答案）
-  if (pt && retryLive(rv)) return;
-  // 转折点不默认叫她讲：
-  // 点了小笺上的「问她这一手 ›」，左边对话的输入框里预先填一句 ASK_DEFAULT（fillAsk），回车才问；讲过的（记录里存着的）照旧直接显示
-  // 象棋：摆着杀法回放，她讲一句那个杀（存在第 n + 1 步那一格）
-  const mt = rv.moves.length + 1;
-  if (rv.game === "xiangqi" && rv.show === "mate" && rv.mate && !rv.said[mt]?.final) return askReview(mt, "mate", []);
-  if (!rv.said[0]?.final) {
-    const need = [...rv.points.map((p) => p.turn), rv.moves.length].filter((t) => t > 0);
-    // 围棋的总评只用转折点的事实（规则查的），不等分析
-    if (rv.game !== "go" && need.some((t) => !rv.plies[t])) return;
-    const list = [...new Set(need)].map((t) => rv.plies[t]);
-    askReview(0, "sum", list);
-  }
+  // 她不自己讲（总评、转折点、杀法都不）：你问了才讲。
+  // 小笺上的「问她」：停在某一手上，左边对话的输入框里预先填一句 ASK_DEFAULT（fillAsk），回车才问；停在开局问这一局（askSum）
+}
+
+/** 转折点那几手和最后一手：她讲这一局要用的事实。 */
+function sumNeed(rv) {
+  return [...new Set([...(rv.points ?? []).map((p) => p.turn), rv.moves.length].filter((t) => t > 0))];
+}
+
+/** 问得了这一局了吗：转折点找完了（围棋的总评只用规则查的事实，不等分析；五子棋、象棋要那几手算完）。 */
+export function sumReady(rv = S.review) {
+  if (!rv?.points) return false;
+  return rv.game === "go" || sumNeed(rv).every((t) => rv.plies[t]);
+}
+
+/** 停在开局点「问她」：请她讲讲这一局（讲在左边对话里「这一局 · 她的总评」）。讲过、正在讲就不再叫。 */
+export function askSum() {
+  const rv = S.review;
+  if (!rv || !rv.id || rv.pending || !sumReady(rv) || rv.said[0]?.text || rv.said[0]?.thinking) return;
+  rv.lastAct = performance.now();
+  askReview(0, "sum", sumNeed(rv).map((t) => rv.plies[t]));
 }
 
 /** 「问她这一手」里预先填的那一句（回车就问；打字会换掉）。 */

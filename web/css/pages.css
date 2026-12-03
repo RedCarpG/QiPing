@@ -392,6 +392,24 @@ button.icon::after {
   color: var(--ink-brown);
   margin: 0 0 0.8rem;
 }
+/* 引擎还在分析这一局：页底一个很小、很淡的加载提示（「分析中」加三个跳的点），只示意在忙，不用读 */
+#rv-note.busy .think {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+  opacity: 0.65;
+}
+#rv-note.busy .think i {
+  width: 0.28em;
+  height: 0.28em;
+  margin: 0 0.15em;
+  vertical-align: 0.2em;
+}
+/* 复盘页头上那一句（往局的总评、算法的一句）小一号：折线、记谱才是这一页的主角 */
+#rv-sum {
+  font-size: 1.1rem;
+  margin-bottom: 0.6rem;
+}
 .chart svg {
   display: block;
   margin: 0 -0.2rem;
@@ -644,20 +662,98 @@ button.icon::after {
 .rv-go:has(> [hidden]) {
   display: none;
 }
-/* 这一手能做的事：摆出该走的 · 摆一遍杀法 · 从这里接着下，一行排开放不下就折行；按着的那个加底色 */
+/* 这一手能做的事：一排圆钮（该走的 · 从这里接着下 · 问她 · 更多），只有图、叫法在悬停；按着的那个加底色 */
 .rv-acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.5rem 0 0.2rem;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0.1rem;
+}
+.rv-acts .ib {
+  display: inline-grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-brown);
+  cursor: pointer;
+}
+.rv-acts .ib[hidden] {
+  display: none;
+}
+.rv-acts .ib:hover,
+.rv-acts .ib:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rv-acts .ib.on,
+.rv-acts .ib[aria-expanded="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rv-acts .ib:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ri {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* 这一手是什么（转折点「大错 · 送吃 5 子」、平常一手「还行」）：一枚小签，整句在悬停 */
+.rv-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: 100%;
+  margin: 0.1rem 0 0.25rem;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.7rem;
+  font: 0.9rem/1.45 var(--font-song);
+  color: var(--muted);
+}
+.rv-tag .dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+/* 小笺里她的话（再想一手、争一手）：正文小字 */
+.rv-card .e.her p {
+  font-size: 1.05rem;
+}
+.rv-tag.bad {
+  color: var(--vermilion);
+  border-color: color-mix(in srgb, var(--vermilion) 45%, transparent);
 }
 .rv-acts:not(:has(> :not([hidden]):not(:empty))) {
   display: none;
 }
+/* 「更多」点开的那一排（字按钮）：杀法、全部翻开、形势图 */
 .rv-show {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0.1rem;
 }
 .rv-show[hidden] {
+  display: none;
+}
+.rv-show .chip {
+  font-size: 1rem;
+  padding: 0.15rem 0.7rem;
+}
+.rv-show .chip[hidden] {
   display: none;
 }
 .rv-acts .chip {

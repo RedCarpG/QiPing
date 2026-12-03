@@ -42,6 +42,8 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
         slip: li.querySelector("button.contest")?.textContent.trim() ?? null,
       })),
     );
+  /** 左边对话里复盘问她的那一块（她讲过的在这里，不在小笺里）。 */
+  const leftTalk = (page: Page) => page.evaluate(() => document.getElementById("rvtalk").textContent);
   const talk = (page: Page) => page.evaluate(() => [...document.querySelectorAll("#rv-talk > *")].map((e: any) => e.textContent.trim()));
 
   /** 刚下完的一局（你认输）进复盘，等转折点出来。 */
@@ -88,7 +90,7 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     // 她问的一句（不再是灰色旁白）；棋盘上不另挂「换一手 · 点棋盘落子」
     expect(await talk(page)).toContain("再想想这一手？原来下在 C3。");
     expect(await page.evaluate(() => !!document.getElementById("rvhint"))).toBe(false);
-    expect(await page.evaluate(() => document.getElementById("rv-line").textContent)).toBe("看该下的");
+    expect(await page.evaluate(() => document.getElementById("rv-line").title.split("\n")[0])).toBe("看该下的");
     // 还没试过：那一行的签是「再想」（以前是「争一手」）；她先不讲这一手
     expect((await rows(page)).map((r) => r.slip)).toEqual(["再想", "再想", null]);
     expect(await saidAt(page, 7)).toEqual([]);
@@ -101,7 +103,7 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     expect(r2.state).toBe("found");
     expect(await talk(page)).toContain("嗯，就是这儿。");
     expect((await rows(page))[1].slip).toBe("想到了");
-    expect(await page.evaluate(() => document.getElementById("rv-line").textContent)).toBe("摆出该下的");
+    expect(await page.evaluate(() => document.getElementById("rv-line").title.split("\n")[0])).toBe("摆出该下的");
     await answerPending(page);
     await page.clock.runFor(8000); // 她两句之间隔 REVIEW_GAP_MS（5.2 秒）
     // 转折点不默认叫她讲：点小笺上的「问她这一手 ›」，左边对话的输入框里预先填好一句、上面写问的是哪一手，回车才问
@@ -113,6 +115,32 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     await page.keyboard.press("Enter");
     expect((await sent(page, "review-ask")).filter((m: Msg) => m.turn === 7 && m.text === "这一手怎么样？").length).toBe(1);
     expect(await saidAt(page, 7)).toEqual([]);
+    // 她答在左边对话里（问的哪一手先一行），右边小笺里没有
+    await page.evaluate((id: string) => window.__deliver({ type: "review-her", id, turn: 7, ask: "这一手怎么样？", done: true, text: "这手没管我的三，后面就挡不住了。", via: "model" }), REC);
+    await page.clock.runFor(100);
+    const left = await page.evaluate(() => ({ hidden: document.getElementById("rvtalk").hidden, text: document.getElementById("rvtalk").textContent }));
+    expect(left.hidden).toBe(false);
+    expect(left.text).toContain("第 7 手 C3");
+    expect(left.text).toContain("这手没管我的三");
+    expect((await talk(page)).join("")).not.toContain("这手没管我的三");
+    // 她不自己讲这一局：一直没叫过总评
+    expect(await saidAt(page, 0)).toEqual([]);
+    await page.close();
+  }, 120_000);
+
+  it("停在开局点「问她」：请她讲这一局（叫一次总评），讲过了这个钮就不出", async () => {
+    const page = await reviewLive();
+    await answerPending(page);
+    await page.clock.runFor(3000);
+    expect(await saidAt(page, 0)).toEqual([]);
+    await page.evaluate(() => window.__boardGamesAt(0));
+    await page.clock.runFor(100);
+    expect(await page.evaluate(() => document.getElementById("rv-askbtn").title)).toBe("问她这一局怎么样");
+    await page.click("#rv-askbtn");
+    expect((await saidAt(page, 0)).map((m: Msg) => m.kind)).toEqual(["sum"]);
+    await page.evaluate((id: string) => window.__deliver({ type: "review-her", id, turn: 0, done: true, text: "前面都好，输在没挡那个三。", via: "model" }), REC);
+    await page.clock.runFor(100);
+    expect(await page.evaluate(() => document.getElementById("rv-askbtn").hidden)).toBe(true);
     await page.close();
   }, 120_000);
 
@@ -174,9 +202,9 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     await page.evaluate(() => window.__boardGamesAt(7));
     expect(await page.evaluate(() => window.__boardGames().review.contest)).toBe(null);
     expect((await retry(page))[7].state).toBe("ask");
-    expect(await talk(page)).not.toContain("第 7 手该挡我的活三。");
+    expect(await leftTalk(page)).not.toContain("第 7 手该挡我的活三。");
     await page.click("#rv-line");
-    expect(await talk(page)).toContain("第 7 手该挡我的活三。");
+    expect(await leftTalk(page)).toContain("第 7 手该挡我的活三。");
     await page.close();
   }, 60_000);
 });

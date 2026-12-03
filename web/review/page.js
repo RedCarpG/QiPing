@@ -3,7 +3,7 @@
 
 import { H, S } from "../page-state.js";
 import { gomokuBest, liveTrend, renderAlbumKeep, trendWord } from "../menu/pages.js";
-import { fillAsk, pointAt, reviewMoves, reviewable, setAt, tryFrom } from "./index.js";
+import { fillAsk, pointAt, reviewMoves, reviewable, setAt, sumReady, tryFrom } from "./index.js";
 import { GAME, gameEntry } from "../games/index.js";
 import { brushable, coordOf, plyLine, pointLabel, renderChart, renderFeed, richText, thinkingNode, turningPoints } from "../side.js";
 import { retryEntries, retryLive, retrySlip } from "./retry.js";
@@ -24,11 +24,107 @@ S.rvOnly = false;
 /** 「这一手」那张小笺（她讲的、你问的、能做的事）：不在 DOM 里时（列表重画会把它摘下来）也拿得到。 */
 const rvCard = $("rv-card");
 
+/** 「更多」点开着（杀法、全部翻开、形势图那一排）。 */
+S.rvMore = false;
+
 /** 复盘页。小笺先放回列表下面（列表要重画），画完再挂到记谱里正看着的那一行底下。 */
 export function renderReview() {
   $("rv-points").after(rvCard);
   renderReviewBody();
+  renderMore();
   dockCard();
+}
+
+/**
+ * 页底那一行：引擎还在逐手分析这一局时只写「分析中」加三个跳的点（小字；不写几 / 几，也不说成她在看），算完了换成 text。
+ * 字没变就不重画（三个点的动画不被每次重画打断）。
+ */
+function setNote(busy, text) {
+  const note = $("rv-note");
+  const same = busy ? !!note.querySelector(":scope > .think") : !note.classList.contains("busy") && note.textContent === text;
+  if (same) return;
+  note.classList.toggle("busy", busy);
+  note.textContent = busy ? "" : text;
+  if (busy) note.append(thinkingNode("分析中"));
+}
+
+/** 「更多」：里面有东西才出这个圆钮；点开了才出那一排。 */
+function renderMore() {
+  const any = ["rv-mate", "rv-reveal", "rv-own"].some((id) => !$(id).hidden);
+  if (!any) S.rvMore = false;
+  const more = $("rv-more");
+  more.hidden = !S.review || !any;
+  more.setAttribute("aria-expanded", String(S.rvMore));
+  $("rv-show").hidden = !S.review || !S.rvMore;
+}
+
+/** 圆钮只有图：叫法写在悬停和读屏上。 */
+function iconLabel(b, label) {
+  b.title = label;
+  b.setAttribute("aria-label", label);
+}
+
+/** 小笺头上那枚签的字：「第 39 手 J9 · 大错（送吃 5 子）」→「大错 · 送吃 5 子」（哪一手记谱那一行写着，整句在悬停）。 */
+export function tagText(full) {
+  return full.replace(/^第 \d+ (?:手|步)[^·]*· /, "").replace(/（(.+)）$/, " · $1");
+}
+
+/**
+ * 小笺：头一句（这一手是什么）成一枚签，颜色同记谱里那一手前面的点；其余照旧（再想一手、争一手那几行）。
+ * 「该走的 N 步，盘上标了……」「形势图：……」不占地方，挪进那两个钮的悬停（回给调用的人去写）。
+ */
+function renderCard(entries) {
+  const box = $("rv-talk");
+  const [head, ...rest] = entries;
+  renderFeed(
+    box,
+    // 小笺里她的话（再想一手、争一手）一律正文小字，不用书法大字
+    rest.filter((e) => !e.line && !e.own).map((e) => (e.kind === "her" ? { ...e, long: true } : e)),
+    { stickBottom: false },
+  );
+  if (head) {
+    const dot = document.querySelector("#rv-points button.mv.on .dot")?.className.replace(/^dot\s*/, "") ?? "";
+    const t = document.createElement("div");
+    t.className = `rv-tag${dot ? ` ${dot}` : ""}`;
+    if (dot) {
+      const d = document.createElement("span");
+      d.className = `dot ${dot}`;
+      t.append(d);
+    }
+    t.append(tagText(head.text));
+    t.title = head.text;
+    box.prepend(t);
+  }
+  return { line: rest.find((e) => e.line), own: rest.find((e) => e.own) };
+}
+
+/** 「该走的」那个钮的悬停：摆出 / 收起，加上盘上标了几步、是哪几步。 */
+function lineTitle(label, note) {
+  return note ? `${label}\n${note.text}${note.title ? `：${note.title}` : ""}` : label;
+}
+
+/**
+ * 复盘里你问的、她答的：在左边对话里（她只在你问了才讲）。问哪一手先写一行「第 39 手 J9」，问这一局写「这一局」；
+ * 以前存下来的她讲过的转折点也列在这里。
+ */
+export function rvTalkEntries(rv) {
+  if (!rv) return [];
+  const out = [];
+  for (const [t, s] of Object.entries(rv.said)) {
+    const k = Number(t);
+    if (!(k > 0 && k <= rv.moves.length) || !(s?.text || s?.thinking || s?.plain)) continue;
+    // 再想一手还在想那一手：她讲过的先收着（讲了就是给答案）
+    if (k === rv.at && retryLive(rv)) continue;
+    out.push({ kind: "mv", text: moveName(rv, k) });
+    out.push(s.text || s.thinking ? { kind: "her", text: s.text ?? "", thinking: !!s.thinking && !s.text } : { kind: "note", text: s.plain });
+  }
+  for (const q of rv.asks) {
+    out.push({ kind: "mv", text: q.turn > 0 ? moveName(rv, q.turn) : "这一局" });
+    out.push({ kind: "you", text: q.q });
+    if (q.text || q.thinking) out.push({ kind: "her", text: q.text, thinking: q.thinking && !q.text });
+    else if (q.plain) out.push({ kind: "note", text: q.plain });
+  }
+  return out;
 }
 
 /** 小笺挂在记谱里正看着的那一行底下；停在开局（第 0 手）时挂在最上面。换了一手才把那一行滚进来（不和你自己翻记谱抢）。 */
@@ -149,11 +245,18 @@ function renderReviewBody() {
   page.classList.toggle("dim", !rv && !can);
   $("rv-start").hidden = !can;
   $("rv-try").hidden = !rv;
-  // 问她这一手：有记录、叫得了她、停在某一手上（再想一手还在想时不问：问了就是让她给答案）
-  $("rv-askbtn").hidden = !rv || !rv.id || rv.at < 1 || H.noModel() || retryLive(rv);
+  // 问她：有记录、叫得了她（再想一手还在想时不问：问了就是让她给答案）。停在某一手上问这一手；停在开局问这一局（讲过了不再出）
+  const ask = $("rv-askbtn");
+  const sum0 = rv?.said[0];
+  ask.hidden = !rv || !rv.id || H.noModel() || retryLive(rv) || (rv.at < 1 && !!(sum0?.text || sum0?.thinking));
+  if (rv) {
+    iconLabel(ask, rv.at < 1 ? "问她这一局怎么样" : `问她这一手（${moveName(rv, rv.at)}）`);
+    /** @type {HTMLButtonElement} */ (ask).disabled = rv.at < 1 && !sumReady(rv);
+    if (rv.at < 1 && !sumReady(rv)) iconLabel(ask, "她还在看这一局，看完了能问");
+  }
   fillAsk(rv);
   $("rv-show").hidden = true;
-  $("rv-try").textContent = `从这里接着${gameEntry(rv?.game).verb}`;
+  iconLabel($("rv-try"), `从这里接着${gameEntry(rv?.game).verb}`);
   page.classList.toggle("xq", rv?.game === "xiangqi");
   page.classList.toggle("gor", rv?.game === "go");
   // 没有记录的局（她讲不了）：「这一手」那一块不留空，转折点下面直接是按钮
@@ -194,15 +297,18 @@ function renderReviewBody() {
         li.append(dot, t);
         ul.append(li);
       }
-      $("rv-note").textContent = "下完了，这一页接着就是一步步复盘：线上点哪一手，棋盘跳到哪一手。";
+      setNote(false, "下完了，这一页接着就是一步步复盘：线上点哪一手，棋盘跳到哪一手。");
       return;
     }
     sum.textContent = can ? `这一局 ${can.moves} ${unit}下完了。` : S.branch ? `正在从这里接着${unit === "步" ? "走" : "下"}。` : "一局完了就能复盘。";
-    $("rv-note").textContent = can
-      ? `棋盘标手数一步步看；转折点她逐个讲，任一${unit}都能从那里接着${unit === "步" ? "走" : "下"}。`
-      : S.branch
-        ? "下完了点上沿「‹ 回到复盘」。"
-        : "复盘里有局势折线、转折点，她逐个讲；往局在「棋录」里点那一局，再点「看复盘」。";
+    setNote(
+      false,
+      can
+        ? `棋盘标手数一步步看；转折点标在记谱里，想听她讲哪一手就问她，任一${unit}都能从那里接着${unit === "步" ? "走" : "下"}。`
+        : S.branch
+          ? "下完了点上沿「‹ 回到复盘」。"
+          : "复盘里有局势折线、转折点，想听她讲就问她；往局在「棋录」里点那一局，再点「看复盘」。",
+    );
     return;
   }
   if (H.REVIEW[rv.game]) return H.REVIEW[rv.game].render(rv);
@@ -213,10 +319,8 @@ function renderReviewBody() {
   const lineBtn = $("rv-line");
   for (const id of ["rv-mate", "rv-reveal", "rv-own"]) $(id).hidden = true;
   lineBtn.hidden = !best0;
-  lineBtn.textContent = retryLive(rv) ? "看该下的" : rv.show === "line" ? "收起该下的" : "摆出该下的";
   lineBtn.setAttribute("aria-pressed", String(rv.show === "line"));
   lineBtn.classList.toggle("on", rv.show === "line");
-  $("rv-show").hidden = !best0;
   // 总评：她说的（短的用书法），没有就是算法的一句
   const sum = $("rv-sum");
   const s0 = rv.said[0];
@@ -245,27 +349,16 @@ function renderReviewBody() {
   if (rv.at === 0) entries.push({ kind: "mv", text: "开局，还没下子" });
   else if (pt) entries.push({ kind: "note", text: gmLabel(pt) });
   else if (ply) entries.push({ kind: "note", text: plyLine(ply) });
-  else if (!ply) entries.push({ kind: "note", text: `第 ${rv.at} 手 ${coordOf(rv.moves[rv.at - 1])} · 在算……` });
-  // 再想一手还在想：她那一句先不显示（往局里讲过的也先收着）
-  if (pt && !retryLive(rv)) {
-    const sp = rv.said[pt.turn];
-    if (sp?.text || sp?.thinking) entries.push({ kind: "her", id: `p${pt.turn}`, text: sp.text ?? "", thinking: !!sp.thinking && !sp.text });
-    else if (sp?.plain) entries.push({ kind: "note", text: sp.plain });
-  }
+  else if (!ply) entries.push({ kind: "note", text: `第 ${rv.at} 手 ${coordOf(rv.moves[rv.at - 1])} · 分析中…` });
   entries.push(...retryEntries(rv));
   entries.push(...contestEntries(rv));
-  for (const q of rv.asks.filter((x) => x.turn === rv.at)) {
-    entries.push({ kind: "you", text: q.q });
-    if (q.text || q.thinking) entries.push({ kind: "her", text: q.text, thinking: q.thinking && !q.text });
-    else if (q.plain) entries.push({ kind: "note", text: q.plain });
-  }
-  renderFeed($("rv-talk"), entries);
+  const extra = renderCard(entries);
+  iconLabel(lineBtn, lineTitle(retryLive(rv) ? "看该下的" : rv.show === "line" ? "收起该下的" : "摆出该下的", extra.line));
   /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   const done = rv.an.filter(Boolean).length;
   // 复盘里补算用的是哪个引擎（Rapfi，docs/board-games/rapfi.md）：装了 Rapfi 写一句，和象棋那一句一样
   const by = rv.by === "rapfi" ? "复盘用的分析：Rapfi。" : rv.by === "builtin" && (H.rapfi.installed() || H.rapfi.state.kind === "error") ? "复盘用的分析：自带引擎。" : "";
-  $("rv-note").textContent =
-    done < n + 1 && !rv.points ? `她在看这一局…… ${done} / ${n + 1}` : rv.id ? by : `这一局没有记录，她讲不了，只有算法的标注。${by}`;
+  setNote(done < n + 1 && !rv.points, rv.id ? by : `这一局没有记录，她讲不了，只有算法的标注。${by}`);
 }
 
 /** 总评那一段（她说的，短的用书法；没有就是算法的一句）。 */
@@ -309,13 +402,7 @@ export function renderXqReview(rv) {
   else if (pt) entries.push({ kind: "note", text: xqLabel(pt) });
   else if (ply)
     entries.push({ kind: "note", text: xqPlyLine({ turn: k, text: rv.texts[k - 1], by: ply.by, labels: ply.labels, capName: capName(rv, k), loss: ply.loss, grade: ply.grade, mate: ply.mate }) });
-  else if (!ply && !pt) entries.push({ kind: "note", text: `第 ${k} 步 ${rv.texts[k - 1]} · 在算……` });
-  // 再想一手还在想：她那一句先不显示（往局里讲过的也先收着）
-  if (pt && !retryLive(rv)) {
-    const sp = rv.said[pt.turn];
-    if (sp?.text || sp?.thinking) entries.push({ kind: "her", id: `p${pt.turn}`, text: sp.text ?? "", thinking: !!sp.thinking && !sp.text });
-    else if (sp?.plain) entries.push({ kind: "note", text: sp.plain });
-  }
+  else if (!ply && !pt) entries.push({ kind: "note", text: `第 ${k} 步 ${rv.texts[k - 1]} · 分析中…` });
   // 再想一手的几行在「该走的」记谱前面（先你试、她报正解，再摆）
   entries.push(...retryEntries(rv));
   // 摆出该走的：那几步的记谱
@@ -323,25 +410,15 @@ export function renderXqReview(rv) {
   if (rv.show === "line" && canLine) {
     const words = lineText(xqPos(rv.fen, rv.moves, k - 1), ply.line.slice(0, 6));
     // 盘上已经标了 1、2、3……（web/marks.js）：这里只说一句，记谱放悬停
-    entries.push({ kind: "note", text: `该走的 ${words.length} 步，盘上标了 1–${words.length}`, title: words.map((w, j) => `${j + 1}. ${w}`).join("  ") });
+    entries.push({ kind: "note", line: true, text: `该走的 ${words.length} 步，盘上标了 1–${words.length}`, title: words.map((w, j) => `${j + 1}. ${w}`).join("  ") });
   }
-  // 杀法回放：最后一步（摆着的时候她讲一句）
+  // 杀法回放：最后一步（她不自己讲：要听问她）
   if (rv.mate && (k === n || rv.show === "mate")) {
     const m = rv.mate;
     entries.push({ kind: "mv", text: `杀法：${shapeName(m.shape)}（第 ${m.from + 1}–${m.to} 步，${m.winner === rv.you ? "你" : "她"}杀的）` });
-    if (rv.show === "mate") {
-      const sm = rv.said[n + 1];
-      if (sm?.text || sm?.thinking) entries.push({ kind: "her", id: "mate", text: sm.text ?? "", thinking: !!sm.thinking && !sm.text });
-      else if (sm?.plain) entries.push({ kind: "note", text: sm.plain });
-    }
   }
   entries.push(...contestEntries(rv));
-  for (const q of rv.asks.filter((x) => x.turn === rv.at)) {
-    entries.push({ kind: "you", text: q.q });
-    if (q.text || q.thinking) entries.push({ kind: "her", text: q.text, thinking: q.thinking && !q.text });
-    else if (q.plain) entries.push({ kind: "note", text: q.plain });
-  }
-  renderFeed($("rv-talk"), entries);
+  const extra = renderCard(entries);
   /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   $("rv-try").title = S.kind !== rv.game ? `要接着${rv.game === "xiangqi" ? "走" : "下"}，先点上沿的「${GAME[rv.game].char}」` : "";
   // 摆出该走的 · 摆一遍杀法
@@ -354,7 +431,7 @@ export function renderXqReview(rv) {
   mateBtn.setAttribute("aria-pressed", String(rv.show === "mate"));
   lineBtn.classList.toggle("on", rv.show === "line");
   mateBtn.classList.toggle("on", rv.show === "mate");
-  lineBtn.textContent = retryLive(rv) ? "看该走的" : rv.show === "line" ? "收起该走的" : "摆出该走的";
+  iconLabel(lineBtn, lineTitle(retryLive(rv) ? "看该走的" : rv.show === "line" ? "收起该走的" : "摆出该走的", extra.line));
   mateBtn.textContent = rv.show === "mate" ? "收起杀法" : "摆一遍杀法";
   // 揭棋：「全部翻开」（扣着的子写真身份，外圈虚线）
   const revealBtn = /** @type {HTMLButtonElement} */ ($("rv-reveal"));
@@ -368,9 +445,12 @@ export function renderXqReview(rv) {
   const done = rv.an.filter(Boolean).length;
   // 复盘里补算用的是哪个引擎（X4）：装了 Pikafish 写一句
   const by = rv.by === "pikafish" ? "复盘用的分析：Pikafish。" : rv.by === "builtin" && (H.engine.installed() || H.engine.state.kind === "error") ? "复盘用的分析：自带引擎。" : "";
-  $("rv-note").textContent = rv.jieqi
-    ? "揭棋的复盘只摆着法：扣着的子照那时的样子（最后一步都翻开），点「全部翻开」看下面是什么。没有分析和转折点（分析会看到暗子）。"
-    : (!rv.points ? `她在看这一局…… ${done} / ${n + 1}` : rv.id ? "" : "这一局没有记录，她讲不了，只有算法的标注。") + by;
+  setNote(
+    !rv.jieqi && !rv.points,
+    rv.jieqi
+      ? "揭棋的复盘只摆着法：扣着的子照那时的样子（最后一步都翻开），点「全部翻开」看下面是什么。没有分析和转折点（分析会看到暗子）。"
+      : (rv.id ? "" : "这一局没有记录，她讲不了，只有算法的标注。") + by,
+  );
 }
 
 /** 围棋：摆得出「该下的那一路」吗（你这一手是大错、亏了；下之前那个局面算完了、pv 第一手不是你下的那手）。回 pv 或 null。 */
@@ -421,33 +501,23 @@ export function renderGoReview(rv) {
   else {
     const f = rv.facts[k - 1];
     const line = goPlyLine({ turn: k, cell: f.cell, size: rv.size, by: f.by, grade: ply?.grade ?? null, errors: f.errors, captured: f.captured });
-    entries.push({ kind: "note", text: !ply && trusted && f.by === "you" && !f.errors.length ? `${line} · 在算……` : line });
-  }
-  // 再想一手还在想：她那一句先不显示（往局里讲过的也先收着）
-  if (pt && !retryLive(rv)) {
-    const sp = rv.said[pt.turn];
-    if (sp?.text || sp?.thinking) entries.push({ kind: "her", id: `p${pt.turn}`, text: sp.text ?? "", thinking: !!sp.thinking && !sp.text });
-    else if (sp?.plain) entries.push({ kind: "note", text: sp.plain });
+    entries.push({ kind: "note", text: !ply && trusted && f.by === "you" && !f.errors.length ? `${line} · 分析中…` : line });
   }
   // 摆出该下的：那几手的坐标
   const line = goLineAt(rv);
   if (rv.show === "line" && line) {
     const six = line.slice(0, 6);
-    entries.push({ kind: "note", text: `该下的 ${six.length} 手，盘上标了 1–${six.length}`, title: six.map((c, j) => `${j + 1}. ${goCoord(c, rv.size)}`).join("  ") });
+    entries.push({ kind: "note", line: true, text: `该下的 ${six.length} 手，盘上标了 1–${six.length}`, title: six.map((c, j) => `${j + 1}. ${goCoord(c, rv.size)}`).join("  ") });
   }
   if (rv.show === "own")
     entries.push({
       kind: "note",
+      own: true,
       text: rv.an[k] ? "形势图：深的一片是黑的地，浅的一片是白的地，空着的是还在争的（估得粗，看个大概）。" : "形势图：这一手还在算……",
     });
   entries.push(...retryEntries(rv));
   entries.push(...contestEntries(rv));
-  for (const q of rv.asks.filter((x) => x.turn === rv.at)) {
-    entries.push({ kind: "you", text: q.q });
-    if (q.text || q.thinking) entries.push({ kind: "her", text: q.text, thinking: q.thinking && !q.text });
-    else if (q.plain) entries.push({ kind: "note", text: q.plain });
-  }
-  renderFeed($("rv-talk"), entries);
+  const extra = renderCard(entries);
   /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   $("rv-try").title = S.kind !== rv.game ? `要接着${rv.game === "xiangqi" ? "走" : "下"}，先点上沿的「${GAME[rv.game].char}」` : "";
   // 摆出该下的 · 形势图
@@ -461,18 +531,15 @@ export function renderGoReview(rv) {
   ownBtn.setAttribute("aria-pressed", String(rv.show === "own"));
   lineBtn.classList.toggle("on", rv.show === "line");
   ownBtn.classList.toggle("on", rv.show === "own");
-  lineBtn.textContent = rv.show === "line" ? "收起该下的" : "摆出该下的";
+  iconLabel(lineBtn, lineTitle(rv.show === "line" ? "收起该下的" : "摆出该下的", extra.line));
   ownBtn.textContent = rv.show === "own" ? "收起形势图" : "形势图";
-  ownBtn.title = "每一点大概归谁（O）";
+  ownBtn.title = extra.own ? `每一点大概归谁（O）\n${extra.own.text}` : "每一点大概归谁（O）";
   $("rv-show").hidden = false;
   const done = rv.an.filter(Boolean).length;
-  $("rv-note").textContent = !rv.id
-    ? "这一局没有记录，她讲不了，只有算法的标注。"
-    : trusted
-      ? done < n + 1
-        ? `她在看这一局…… ${done} / ${n + 1}`
-        : ""
-      : `${rv.size} 路的胜率只看方向；转折点只标战术上准的（送吃、提子、大龙……）。`;
+  setNote(
+    !!rv.id && trusted && done < n + 1,
+    !rv.id ? "这一局没有记录，她讲不了，只有算法的标注。" : trusted ? "" : `${rv.size} 路的胜率只看方向；转折点只标战术上准的（送吃、提子、大龙……）。`,
+  );
 }
 
 /** 第 k 步吃的子叫什么（没吃回 undefined）。 */

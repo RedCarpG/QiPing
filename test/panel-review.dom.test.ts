@@ -125,13 +125,13 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     p = await panel(page);
     expect(p).toMatchObject({ talk: true, open: true, rv: true, reviewing: true, head: "本局" });
     expect(p.go).toEqual([]);
-    // 复盘不是压上来的第二张纸：下着时的记谱收起，复盘那一页就在这张纸里；局势折线在最上面
+    // 复盘不是压上来的第二张纸：下着时的记谱收起，复盘那一页就在这张纸里；局势折线在题跋笺下面（没有题跋笺时在最上面）
     const look = await page.evaluate(() => {
       const rp = document.getElementById("p-review");
       const kids = [...rp.children].filter((e: any) => getComputedStyle(e).display !== "none").map((e: any) => e.id || e.className);
-      return { gp: getComputedStyle(document.getElementById("gopanel")).display, translate: getComputedStyle(rp).translate, first: kids[0] };
+      return { gp: getComputedStyle(document.getElementById("gopanel")).display, translate: getComputedStyle(rp).translate, first: kids.filter((k) => k !== "endcard")[0], afterCard: kids.indexOf("endcard") < kids.indexOf("rv-chart") };
     });
-    expect(look).toEqual({ gp: "none", translate: "none", first: "rv-chart" });
+    expect(look).toEqual({ gp: "none", translate: "none", first: "rv-chart", afterCard: true });
     // 以前：panelW > 200、棋盘往左挪
     expect(p.panelW).toBe(0);
     expect(p.board).toEqual(before);
