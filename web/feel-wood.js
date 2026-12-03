@@ -47,15 +47,19 @@ function canvas(w, h) {
  * 同一个局面两次合成会差几个色阶（罐子那块，测试要逐像素一样）。都是画一次就缓存的小图，不靠显卡。
  */
 const ctx = (c) => c.getContext("2d", { willReadFrequently: true });
+// 用 <img> 读，不用 fetch：Cirra 的插件页面 CSP 是 connect-src 'none'，读自己的文件也不行。页面在没有同源权限的 iframe 里，
+// 自己的文件也算跨域：要带 crossOrigin，画布才不被污染、读得到像素。
 async function bitmap(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return createImageBitmap(await r.blob());
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = url;
+  await img.decode();
+  return createImageBitmap(img);
 }
 /** 读四种木的三张图（只读一次；读不到回 false，页面照程序纹理画）。 */
 export function loadWoods(base = new URL("./img/wood/", import.meta.url).href) {
   if (loading) return loading;
-  if (typeof fetch !== "function" || typeof createImageBitmap !== "function") return (loading = Promise.resolve(false));
+  if (typeof Image !== "function" || typeof createImageBitmap !== "function") return (loading = Promise.resolve(false));
   state = "loading";
   const t0 = performance.now();
   loading = Promise.all(
