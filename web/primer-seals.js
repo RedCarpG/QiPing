@@ -7,8 +7,10 @@
  * @param {(k: number) => string} stateOf 第 k 课学到哪：done · skipped · learning · todo
  * @param {number} sel 选着第几课
  * @param {(k: number) => void} onPick 点了第 k 枚
- * @param {(k: number) => string} titleOf 悬停写什么（「第一课 · 气」）
+ * @param {(k: number) => string} titleOf 悬停写什么（「第一课 · 气 · 学过」）
  */
+const NUMS = "一二三四五六七八九十";
+
 export function lessonSeals(lessons, stateOf, sel, onPick, titleOf) {
   const row = document.createElement("div");
   row.className = "pr-seals";
@@ -19,6 +21,11 @@ export function lessonSeals(lessons, stateOf, sel, onPick, titleOf) {
     b.tabIndex = -1;
     b.className = `pr-seal ${stateOf(k)}${k === sel ? " sel" : ""}${l.name.length > 1 ? " two" : ""}`;
     b.textContent = l.name;
+    // 印下一行小字：第几课（一、二……）
+    const no = document.createElement("span");
+    no.className = "no";
+    no.textContent = NUMS[k] ?? String(k + 1);
+    b.append(no);
     b.title = titleOf(k);
     b.addEventListener("click", (e) => {
       e.stopPropagation();

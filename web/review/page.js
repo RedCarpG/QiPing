@@ -19,8 +19,8 @@ const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 // ── 复盘页：五子棋、象棋、围棋的复盘和棋录 ──────────────
 
-/** 记谱里只看转折点那几行（「只看转折点」开着）。 */
-S.rvOnly = false;
+/** 记谱里只看转折点那几行（默认开着：别的手折成一道细线，点线或「全部 N 手」展开）。 */
+S.rvOnly = true;
 /** 「这一手」那张小笺（她讲的、你问的、能做的事）：不在 DOM 里时（列表重画会把它摘下来）也拿得到。 */
 const rvCard = $("rv-card");
 
@@ -86,12 +86,14 @@ function renderCard(entries) {
     const dot = document.querySelector("#rv-points button.mv.on .dot")?.className.replace(/^dot\s*/, "") ?? "";
     const t = document.createElement("div");
     t.className = `rv-tag${dot ? ` ${dot}` : ""}`;
-    if (dot) {
-      const d = document.createElement("span");
-      d.className = `dot ${dot}`;
-      t.append(d);
-    }
-    t.append(tagText(head.text));
+    const [kind, ...more] = tagText(head.text).split(" · ");
+    // 转折点：前半（大错、好棋……）成一枚小印，后半小字；平常一手照旧一行
+    if (dot && more.length) {
+      const seal = document.createElement("span");
+      seal.className = `seal ${dot}`;
+      seal.textContent = kind;
+      t.append(seal, more.join(" · "));
+    } else t.append(tagText(head.text));
     t.title = head.text;
     box.prepend(t);
   }
@@ -163,17 +165,24 @@ function showRow(box, row, card) {
  */
 function renderRecord(rv, { texts, side, lead = 0, points, label, unit }) {
   const ol = $("rv-points");
-  ol.className = `tps rec${S.rvOnly ? " only" : ""}`;
+  ol.className = `tps rec${S.rvOnly && points.length ? " only" : ""}`;
   ol.setAttribute("aria-label", "记谱：点一手，棋盘跳到那一手；带点的是转折点");
   // 每次重画（她讲的字一段段来）都整张重排太费（围棋两三百手），焦点也会丢：手数、停在哪、转折点和签都没变就不重排
   const slips = new Map(points.map((p) => [p.turn, retrySlip(rv, p) ?? contestSlip(rv, p)]));
   const sig = (e) => (e ? `${e.className}:${e.textContent}:${e.getAttribute("aria-pressed") ?? ""}:${e.disabled}` : "");
   const key = JSON.stringify([rv.id, rv.at, texts.length, lead, points.map((p) => [p.turn, p.dot, label(p), sig(slips.get(p.turn))])]);
-  if (ol.dataset.key === key && ol.querySelector(":scope > li.row")) return renderRecordBar(rv, points);
+  if (ol.dataset.key === key && ol.querySelector(":scope > li.row")) return renderRecordBar(rv, points, texts.length, unit);
   ol.dataset.key = key;
   ol.textContent = "";
   const at = new Map(points.map((p) => [p.turn, p]));
   const list = [...Array(lead).fill(null), ...texts];
+  /** @type {string[]} */
+  let run = [];
+  const gap = () => {
+    if (!run.length) return;
+    ol.append(gapRow(run));
+    run = [];
+  };
   for (let r = 0; r * 2 < list.length; r++) {
     const li = document.createElement("li");
     li.className = "row";
@@ -210,13 +219,32 @@ function renderRecord(rv, { texts, side, lead = 0, points, label, unit }) {
       const slip = p ? slips.get(turn) : null;
       if (slip) cell.append(slip);
     }
+    if (li.classList.contains("tp")) gap();
+    else run.push(String(r + 1));
     ol.append(li);
   }
-  renderRecordBar(rv, points);
+  gap();
+  renderRecordBar(rv, points, texts.length, unit);
+}
+
+/** 只看转折点时，两个转折点之间那几行折成的一道细线（「1–7」）；点了展开整局。整局记谱时不出（CSS）。 */
+function gapRow(run) {
+  const li = document.createElement("li");
+  li.className = "gap";
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = run.length > 1 ? `${run[0]}–${run.at(-1)}` : run[0];
+  b.title = "展开整局记谱";
+  b.addEventListener("click", () => {
+    S.rvOnly = false;
+    renderReview();
+  });
+  li.append(b);
+  return li;
 }
 
 /** 记谱头上那一行：转折点几处、「只看转折点」。 */
-function renderRecordBar(rv, points) {
+function renderRecordBar(rv, points, n, unit) {
   // 记谱头上那一行：转折点几处、「只看转折点」（揭棋没有转折点：不出）
   $("rv-bar").hidden = !!rv.jieqi;
   $("rv-npts").textContent = !rv.points ? "在找转折点……" : points.length ? `转折点 ${points.length} 处` : "没有转折点";
@@ -224,7 +252,7 @@ function renderRecordBar(rv, points) {
   only.hidden = !points.length;
   only.classList.toggle("on", S.rvOnly);
   only.setAttribute("aria-pressed", String(S.rvOnly));
-  only.textContent = S.rvOnly ? "整局记谱" : "只看转折点";
+  only.textContent = S.rvOnly ? `全部 ${n} ${unit} ▾` : "只看转折点";
 }
 
 /** 第 k 手怎么叫（「第 15 步 车九平八」「第 12 手 H8」）：「问她这一手」那一行写问的是哪一手。 */
@@ -322,18 +350,7 @@ function renderReviewBody() {
   lineBtn.setAttribute("aria-pressed", String(rv.show === "line"));
   lineBtn.classList.toggle("on", rv.show === "line");
   // 总评：她说的（短的用书法），没有就是算法的一句
-  const sum = $("rv-sum");
-  const s0 = rv.said[0];
-  sum.textContent = "";
-  sum.className = "sum";
-  if (s0?.thinking && !s0.text) sum.append(thinkingNode("她在看这一局"));
-  else if (s0?.text) {
-    richText(sum, s0.text);
-    if (brushable(s0.text)) sum.classList.add("brush");
-  } else {
-    sum.classList.add("plain");
-    richText(sum, s0?.plain ?? `这一局 ${n} 手，${rv.points ? (rv.points.length ? `有 ${rv.points.length} 个转折点` : "没什么大起大落") : "她在看"}。`);
-  }
+  renderSum(rv, `这一局 ${n} 手，${rv.points ? (rv.points.length ? `有 ${rv.points.length} 个转折点` : "没什么大起大落") : "她在看"}。`);
   const gmLabel = (p) => {
     const m = src[p.turn - 1];
     const ply = rv.plies[p.turn];
@@ -361,20 +378,41 @@ function renderReviewBody() {
   setNote(done < n + 1 && !rv.points, rv.id ? by : `这一局没有记录，她讲不了，只有算法的标注。${by}`);
 }
 
-/** 总评那一段（她说的，短的用书法；没有就是算法的一句）。 */
+/**
+ * 总评那一段（她说的，没有就是算法的一句）：开头那一截（到第一个冒号、逗号、句号，4–14 个字）当一行大字，
+ * 后面的小字淡一点、最多两行，整句在悬停。切不出来的短句照旧（短的用书法）。
+ */
 function renderSum(rv, plain) {
   const sum = $("rv-sum");
   const s0 = rv.said[0];
   sum.textContent = "";
   sum.className = "sum";
-  if (s0?.thinking && !s0.text) sum.append(thinkingNode("她在看这一局"));
-  else if (s0?.text) {
-    richText(sum, s0.text);
-    if (brushable(s0.text)) sum.classList.add("brush");
-  } else {
-    sum.classList.add("plain");
-    richText(sum, s0?.plain ?? plain);
+  sum.removeAttribute("title");
+  if (s0?.thinking && !s0.text) return sum.append(thinkingNode("她在看这一局"));
+  const text = s0?.text || (s0?.plain ?? plain);
+  if (!s0?.text) sum.classList.add("plain");
+  const cut = sumHead(text);
+  if (!cut) {
+    richText(sum, text);
+    if (s0?.text && brushable(text)) sum.classList.add("brush");
+    return;
   }
+  sum.classList.add("split");
+  sum.title = text;
+  const head = document.createElement("span");
+  head.className = "head";
+  richText(head, cut.head);
+  const sub = document.createElement("span");
+  sub.className = "sub";
+  richText(sub, cut.sub);
+  sum.append(head, sub);
+}
+
+/** 总评切成「一行大字 + 小字」：开头到第一个冒号、逗号、句号、分号（4–14 个字），后面还有字才切。 */
+export function sumHead(text) {
+  const m = /^(.{4,14}?)[：:，,。；;]\s*(.+)$/su.exec(String(text).trim());
+  if (!m) return null;
+  return { head: m[1], sub: m[2].replace(/[。.]$/, "") };
 }
 
 /** 象棋的复盘页（docs/xiangqi.md §3.4）：总评、折线、转折点、这一步、pv 摆出来、杀法回放、记谱（点一步跳过去）。 */

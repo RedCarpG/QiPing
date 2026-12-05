@@ -475,7 +475,10 @@ export function createJourneyUi(env) {
     for (const [type, cap] of STOPS) {
       const s = el("span", "jr-stop");
       s.dataset.type = type;
-      s.append(el("span", "jr-seal", SEAL[type]), el("small", "", cap));
+      // 印上的字已经说清是哪一层：叫法只在悬停（关主那枚下面照旧写「她」）
+      s.title = cap;
+      // 叫法那一行占着位置（印之间的连线按它排），看不见
+      s.append(el("span", "jr-seal", SEAL[type]), el("small", "hush", cap));
       route.append(s);
     }
     const top = el("span", "jr-stop boss");
@@ -484,28 +487,36 @@ export function createJourneyUi(env) {
     top.append(bs, el("small", "", "她"));
     route.append(top);
     box.append(route);
-    box.append(el("p", "jr-route-cap", "6 层 · 一趟 15–30 分钟 · 能停，下回接着走"));
-    // 行囊：一格一样，图在上、两行字在下
+    const cap = el("p", "jr-route-cap", "6 层 · 约 20 分钟");
+    cap.title = "一趟 15–30 分钟，能停，下回接着走";
+    box.append(cap);
+    // 行囊：一格一样，图在上、下面一行小字叫法（带数的写数），怎么用在悬停和旁边的「?」（读屏照旧念那一句）
     const pack = el("div", "jr-pack");
-    const item = (icon, name, line) => {
+    const item = (icon, name, line, num) => {
       const s = el("div", "jr-pack-item");
+      s.title = line;
       const i = el("span", "jr-pack-icon");
       i.append(icon);
-      s.append(i, el("b", "", name), el("small", "", line));
+      const b = el("b", "", name);
+      if (num !== undefined) b.append(el("span", "num", String(num)));
+      const q = el("span", "q", "?");
+      q.setAttribute("aria-hidden", "true");
+      b.append(q);
+      s.append(i, b, el("small", "", line));
       pack.append(s);
     };
     const cardIcon = el("span", "jr-mini-cards");
     cardIcon.setAttribute("aria-hidden", "true");
     cardIcon.append(el("i"), el("i"), el("i"));
     item(cardIcon, "规则卡", "出发挑一张，过一关再拿一张");
-    item(foodEl(RATIONS), `干粮 ${RATIONS} 份`, "输一关吃一份、重来；吃完到头");
+    item(foodEl(RATIONS), "干粮", `${RATIONS} 份：输一关吃一份、重来；吃完到头`, RATIONS);
     const ways = waysOf(env.game);
     if (ways.length) {
       const seals = el("span", "jr-pack-ways");
       seals.setAttribute("aria-hidden", "true");
       for (const w of ways) seals.append(sealEl(w, true));
       item(seals, "路数", `同一路凑齐 ${WAY_NEED} 张成路，多一条规则`);
-      seals.parentElement.title = ways.map((w) => w.name).join("、");
+      seals.parentElement.parentElement.title = `${ways.map((w) => w.name).join("、")}：同一路凑齐 ${WAY_NEED} 张成路，多一条规则`;
     }
     box.append(pack);
     // 险途：打通一趟才开第 1 档，没开之前不摆

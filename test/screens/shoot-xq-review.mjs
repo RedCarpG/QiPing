@@ -133,12 +133,16 @@ for (const [name, s] of Object.entries(SCENES)) {
       // 窄窗口：复盘的按钮在抽屉里
       if (s.w < 600) await openSavedPage(page);
       // 「摆出该走的」要等这一步算完才露出来（以前直接点，按钮还藏着时会等到超时）
+      // 机器忙时这一步算得慢：多等一会儿，还没出就记一笔接着截（不让整个脚本停在这里）
       if (s.line) {
-        await page.waitForSelector("#rv-line:not([hidden])", { timeout: 15000 });
-        await page.click("#rv-line");
+        const shown = await page.waitForSelector("#rv-line:not([hidden])", { timeout: 40000 }).then(() => true, () => false);
+        if (shown) await page.click("#rv-line");
+        else check(name, false, "「摆出该走的」等了 40 秒还没出来（这一步没算完？）");
       }
       if (s.mate) await page.click("#rv-mate");
       if (s.click) {
+        // 记谱默认只看转折点：先展开整局再点
+        if (await page.locator("#rv-points.only").count()) await page.click("#rv-only");
         await page.click(`#rv-points button.mv[title^="第 ${s.click} 步"]`);
         const st = await page.evaluate(() => window.__boardGames().review);
         check(name, st.at === s.click, `点记谱第 ${s.click} 步应该跳过去，实际停在 ${st.at}`);

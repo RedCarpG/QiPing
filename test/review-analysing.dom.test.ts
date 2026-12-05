@@ -13,7 +13,8 @@ type Msg = Record<string, unknown>;
 declare const window: any;
 declare const document: any;
 
-const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "go", goSize: 9 };
+// 执子钉成你执黑：随机到她先手时，开新局以后她的搜索会在停着的假时钟下跑（按时间收尾的搜不完），拖到超时
+const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "go", goSize: 9, sides: { go: "first" } };
 const MOVES = G9_MOVES.slice(0, 2);
 const REC = {
   id: "20261117-214000-a9b9",

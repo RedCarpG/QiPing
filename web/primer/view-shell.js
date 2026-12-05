@@ -728,7 +728,10 @@ export function createPrimerShell(ctx, o) {
     return b;
   };
 
-  /** 课表（棋盘的位置）：每行「第 N 课 · 字」和学到哪；选着的那一行带按钮；下面「整套考一下」。 */
+  /**
+   * 课表（棋盘的位置）：一排印就是课表（印下小字第几课，学到哪看印的样子，整句在悬停）；下面只摊开选着的那一课：
+   * 大字课名、小字「第四课 · 正在学」、正在学的一排小圆点、按钮。各课的行还在列表里（读屏照旧念课表），没选着的看不见、不进 Tab。
+   */
   function renderList(box) {
     box.textContent = "";
     // 课表占棋盘那一整块（棋盘藏起来时 #stage 没有大小）；窄窗口里高一些，各课和「整套考一下」都放得下
@@ -749,10 +752,13 @@ export function createPrimerShell(ctx, o) {
           sel = k;
           ctx.render();
         },
-        lessonTitle,
+        (k) => {
+          const st = lessonState(LESSONS[k].id);
+          return `${lessonTitle(k)} · ${st === "learning" && data.current?.lesson === LESSONS[k].id ? `正在学：第 ${(data.current?.puzzle ?? 0) + 1} 题` : STATE_TEXT[st]}`;
+        },
       ),
     );
-    const ol = el("ol", "pr-list");
+    const ol = el("ol", "pr-list fold");
     ol.setAttribute("aria-label", "课表");
     LESSONS.forEach((l, k) => {
       const st = lessonState(l.id);
@@ -762,14 +768,28 @@ export function createPrimerShell(ctx, o) {
         ctx.render();
       });
       head.setAttribute("aria-current", k === sel ? "true" : "false");
-      head.append(el("span", "pr-name", lessonTitle(k)));
+      if (k !== sel) head.tabIndex = -1;
+      // 选着的那一课：大字只写印上那个字，第几课挪到旁边的小字；读屏照旧念整个课名
+      const name = el("span", "pr-name", k === sel ? l.name : lessonTitle(k));
+      if (k === sel) name.setAttribute("aria-label", lessonTitle(k));
+      head.append(name);
       const learning = st === "learning" && data.current?.lesson === l.id;
       const stText = learning ? `正在学：第 ${(data.current?.puzzle ?? 0) + 1} 题` : STATE_TEXT[st];
       // 没学的不写「还没学」（印已经是淡的）；别的照写
       const suggest = (data.suggest ?? []).includes(l.id) && st !== "done" ? "建议学一下" : "";
       const stLine = learning ? stText : st === "todo" ? suggest : [stText, suggest].filter(Boolean).join(" · ");
-      head.append(el("span", `pr-st ${st}`, stLine));
+      const ord = lessonTitle(k).split(" · ")[0];
+      head.append(el("span", `pr-st ${st}`, k === sel ? [ord, learning ? "正在学" : stLine || STATE_TEXT[st]].join(" · ") : stLine));
       li.append(head);
+      if (k === sel && learning) {
+        // 学到第几题：一排小圆点（做过的实心、正在做的朱圈）
+        const n = lessonPuzzles(l.id).length;
+        const at = data.current?.puzzle ?? 0;
+        const dots = el("div", "pr-dots");
+        dots.setAttribute("aria-hidden", "true");
+        for (let j = 0; j < n; j++) dots.append(el("i", j < at ? "on" : j === at ? "cur" : ""));
+        li.append(dots);
+      }
       if (k === sel) {
         const acts = el("div", "pr-acts");
         acts.append(button(st === "learning" ? "接着学" : st === "todo" ? "开始学" : "再学一遍", "chip ink", () => openLesson(k)));

@@ -2057,3 +2057,107 @@ button.memo-t:hover {
   min-height: 0;
 }
 
+
+/* ── 复盘「本局」的字分档（docs/board-games-ui.md「界面字的分档」）────────────
+   总评切成一行大字（一档）+ 一两行淡小字（三档）；折线的刻度、「对你有利」是点缀（四档）；
+   记谱默认只看转折点，别的手折成一道带「1–7」的细虚线；小笺头上转折点的叫法成一枚小印。 */
+#rv-sum.split {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+#rv-sum.split .head {
+  font: 1.6rem/1.35 var(--font-song);
+  letter-spacing: 0.08em;
+  color: var(--text);
+}
+#rv-sum.split .head .num {
+  color: var(--vermilion);
+  margin: 0 0.12em;
+}
+#rv-sum.split .sub {
+  font: 0.85rem/1.5 var(--font-song);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+#p-review .chart .tick {
+  font-size: 0.7rem;
+  opacity: 0.6;
+}
+#p-review .rv-bar {
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  padding-bottom: 0.2rem;
+}
+#p-review .rv-bar .chip {
+  border-color: transparent;
+  background: none;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+#p-review .rv-bar .chip:hover {
+  color: var(--text);
+}
+.tps.rec li.gap {
+  display: none;
+}
+.tps.rec.only li.gap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tps.rec li.gap::before,
+.tps.rec li.gap::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.tps.rec li.gap button {
+  font: 0.72rem/1.6 var(--font-num);
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  opacity: 0.75;
+  background: none;
+  border: 0;
+  padding: 0 0.2rem;
+  cursor: pointer;
+}
+.tps.rec li.gap button:hover {
+  opacity: 1;
+}
+.tps.rec.only li.row .n {
+  font-size: 0.8em;
+}
+.rv-tag:has(> .seal) {
+  border: 0;
+  padding: 0;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.rv-tag .seal {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 0.2rem;
+  border-radius: 0.15rem;
+  font: 0.85rem/1 var(--font-song);
+  letter-spacing: 0;
+  color: #fbf6ea;
+  background: var(--muted);
+  transform: rotate(-4deg);
+}
+.rv-tag .seal.bad {
+  background: var(--vermilion);
+}
+.rv-tag .seal.good {
+  background: var(--good);
+}

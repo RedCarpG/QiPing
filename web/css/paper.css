@@ -1102,3 +1102,94 @@
 .rvtalk[hidden] {
   display: none;
 }
+
+/* ── 启蒙课表的字分档（docs/board-games-ui.md「界面字的分档」）────────────
+   一排印就是课表：印放大，印下一行淡小字「一、二……」；列表只摊开选着的那一课（大字课名 + 小字第几课和学到哪 +
+   一排小圆点 + 按钮）；别的课的行留给读屏（.fold 下看不见），「整套考一下」降成一行淡字。 */
+.card .primer-list:not(.jr) .pr-seals {
+  gap: 1.9rem 1.1rem;
+  margin: 1.4rem 0 2.4rem;
+  overflow: visible;
+}
+.card .primer-list:not(.jr) .pr-seal {
+  position: relative;
+  width: 3.8rem;
+  height: 3.8rem;
+  font-size: 2rem;
+}
+.card .primer-list:not(.jr) .pr-seal.two {
+  font-size: 1.3rem;
+}
+.pr-seal .no {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 0.45rem);
+  writing-mode: horizontal-tb;
+  font: 0.75rem/1 var(--font-song);
+  letter-spacing: 0.1em;
+  text-align: center;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.pr-seal.sel .no {
+  color: var(--vermilion);
+  opacity: 1;
+}
+.pr-list.fold .pr-row:not(.sel) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.card .primer-list:not(.jr) .pr-list.fold {
+  border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  padding-top: 1rem;
+}
+.card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-pick {
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 1.4rem;
+  cursor: default;
+}
+.card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-name {
+  font-size: 3.2rem;
+  line-height: 1.2;
+  color: var(--text);
+}
+.card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-name::before {
+  display: none;
+}
+.card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-st {
+  font-size: 0.9rem;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+}
+.pr-dots {
+  display: flex;
+  gap: 0.45rem;
+  margin: 0.4rem 0 1rem 0.3rem;
+}
+.pr-dots i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--text) 40%, transparent);
+}
+.pr-dots i.on {
+  background: var(--text);
+  border-color: var(--text);
+}
+.pr-dots i.cur {
+  border-color: var(--vermilion);
+  box-shadow: 0 0 0 0.12rem color-mix(in srgb, var(--vermilion) 25%, transparent);
+}
+.card .primer-list:not(.jr) .pr-foot .chip {
+  border-color: transparent;
+  background: none;
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
