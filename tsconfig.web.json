@@ -16,6 +16,7 @@
     "resolveJsonModule": true
   },
   "files": [
+    "web/advised.js",
     "web/ambient.js",
     "web/board-edge.js",
     "web/board-view.js",

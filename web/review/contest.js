@@ -187,7 +187,7 @@ export function contestSettle(rv, turn, res) {
 export function onContestHer(m) {
   // 亲手下比完了她讲的那一句（棋盘可能还停在亲手下那一盘，复盘在 branch.back 里留着）
   if (m.hand) return onHandHer(m);
-  const rv = S.review;
+  const rv = S.review ?? S.branch?.back;
   const c = rv && m.id === rv.id ? contestOf(rv, m.turn) : null;
   if (!c) return;
   if (typeof m.delta === "string" && m.delta) c.text = (c.text ?? "") + m.delta;

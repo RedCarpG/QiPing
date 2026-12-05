@@ -337,7 +337,9 @@ describe("你问的", () => {
     expect(a.req.fallback).toEqual({ kind: "ask-plain", values: { why: "这手亏大了" } });
     a.resolve({ status: "fallback", reason: "rate" });
     await flush();
-    expect(f.posts.at(-1)).toMatchObject({ type: "slow", text: "这步怎么样", line: "慢些，我还在想上一句。" });
+    expect(f.posts.find((p) => p.type === "slow")).toMatchObject({ text: "这步怎么样", line: "慢些，我还在想上一句。" });
+    // 已经摆出来的「她在想」跟着收掉
+    expect(f.posts.at(-1)).toMatchObject({ type: "her", done: true, dropped: true });
     f.page(end({ moves: 9 }));
     const id = f.index()[0].id;
     const rec = JSON.parse(readFileSync(join(f.dir, "records", `${id.slice(0, 4)}-${id.slice(4, 6)}`, `${id}.json`), "utf8"));

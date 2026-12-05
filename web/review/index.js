@@ -253,6 +253,15 @@ export function dropReview() {
     rv.contest.stop();
     rv.contest.stop = null;
   }
+  // 停掉的、排着队的那几手：「她在想」一起收掉（换一手回来时复盘还是这一份）
+  if (rv.contest) {
+    rv.contest.queue = [];
+    for (const [turn, c] of Object.entries(rv.contest.at)) {
+      if (c.state !== "thinking") continue;
+      delete rv.contest.at[turn];
+      rv.contest.n--;
+    }
+  }
   clearTimeout(rv.timer);
   if (rv.pending) H.send({ type: "review-stop" });
   rv.pending = null;
@@ -621,7 +630,8 @@ export function reviewAsk(text) {
 /** 插件回的：她讲的一段段字、讲完了、叫不了模型（换成算法的一句）、太快了（等一下再叫）。 */
 export function onReviewHer(m) {
   if (m.contest) return onContestHer(m);
-  const rv = S.review;
+  // 换一手时复盘收在 branch.back 里：她讲的照样记到那一份上
+  const rv = S.review ?? S.branch?.back;
   if (!rv || m.id !== rv.id || typeof m.turn !== "number") return;
   const ask = typeof m.ask === "string" ? m.ask : null;
   const p = rv.pending;
@@ -630,8 +640,11 @@ export function onReviewHer(m) {
   if (mine && typeof m.delta === "string") p.started = true;
   let target;
   if (ask !== null) {
-    target = rv.asks.findLast((x) => x.turn === m.turn && x.q === ask && !x.done);
+    // 同一句问了两次：按插件给的 sid 认；还没认过 sid 的从早问的起（插件照问的顺序回）
+    const open = rv.asks.filter((x) => x.turn === m.turn && x.q === ask && !x.done);
+    target = m.sid ? (open.find((x) => x.sid === m.sid) ?? open.find((x) => !x.sid)) : open.at(-1);
     if (!target) return;
+    if (m.sid) target.sid = m.sid;
   } else target = rv.said[m.turn] ??= {};
   if (m.thinking) target.thinking = true;
   if (typeof m.delta === "string") {

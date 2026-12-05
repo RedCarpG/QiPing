@@ -12,6 +12,7 @@
 
 import { createXiangqiBoardView } from "./xiangqi-board-view.js";
 import { Analysis, buildPly, shouldIntercept, toPct } from "./xiangqi-analysis.js";
+import { createAdvised } from "./advised.js";
 import { herDoubts } from "./feel-moves.js";
 import { feelNow } from "./feel-hand.js";
 import { xiangqiFocus, xiangqiGood } from "./feel-moments.js";
@@ -136,6 +137,7 @@ export function createXiangqi(ctx) {
   /** 指导：要走的那一步还在算 / 被拦住了 { move, phase: "checking" | "ask", before, after, ply }。 */
   let pending = null;
   let hints = [];
+  const advised = createAdvised();
   let showThreats = false;
   let intercepts = 0;
   /** 指导：这一步走之前你用了哪些帮助（hint 要了提示、why 问了为什么、threats 开着威胁、confirm 被拦过、
@@ -457,7 +459,7 @@ export function createXiangqi(ctx) {
       return false;
     }
     const m = moveOf(from, to);
-    if (mode !== "guide" || hand || intercepts >= INTERCEPTS || (game.startFen === START_FEN && bookMoves(game.pos).some((e) => e.move === m))) return commit(m);
+    if (mode !== "guide" || hand || intercepts >= INTERCEPTS || advised.has(game, m) || (game.startFen === START_FEN && bookMoves(game.pos).some((e) => e.move === m))) return commit(m);
     // 指导：先算这一步（子先停成半透明），坏棋就拦一下
     const n = game.moves.length;
     const g = gen;
@@ -506,6 +508,7 @@ export function createXiangqi(ctx) {
   function slipWhy() {
     if (pending?.phase !== "ask") return;
     hints = pending.ply.best.filter((b) => b.move !== pending.move).slice(0, 2).map((b) => b.move);
+    advised.add(game, hints);
     help.add("why");
     ctx.ask("为什么？", "why");
     ctx.render();
@@ -518,6 +521,7 @@ export function createXiangqi(ctx) {
     whenAnalyzed(n, (raw) => {
       if (game.moves.length !== n) return;
       hints = raw.best.filter((e, k) => k === 0 || e.score >= raw.best[0].score - 60).slice(0, 2).map((e) => e.move);
+      advised.add(game, hints);
       help.add("hint");
       ctx.render();
       ctx.ask("提示", "hint");

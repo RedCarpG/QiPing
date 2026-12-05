@@ -588,6 +588,8 @@ export function activate(
         finishTalk(mark);
         if (r.status === "fallback" && r.reason === "rate" && extra.question) {
           post({ type: "slow", id, text: extra.question.text, line: pickLine("ask-slow", {}, rng)?.say ?? "慢一点" });
+          // 这一句的「她在想」已经摆出来了：没说成也要收掉
+          post({ type: "her", id, kind: req.kind, text: null, done: true, turn, dropped: true });
           return;
         }
         const rec = xq ? xq === S.xqLive : game === S.live && !game?.branch && (!!game || !!S.goLive);

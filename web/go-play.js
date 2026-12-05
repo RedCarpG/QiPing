@@ -4,6 +4,7 @@
 // 侧边栏「对局」页顶上那一块交给这里（createGo 回的那几个函数）。规则 go-rules.js、引擎 go-engine.js、画法 go-board-view.js。
 
 import { createGoBoardView } from "./go-board-view.js";
+import { createAdvised } from "./advised.js";
 import { herDoubts } from "./feel-moves.js";
 import { goFocus, goGood } from "./feel-moments.js";
 import { paintSlot } from "./feel-capture.js";
@@ -97,6 +98,7 @@ export function createGo(ctx) {
   let branch = false;
   /** 指点：标的推荐点、拦下的那一手、拦了几次、这一手之前用了哪些帮助（plies.ts 的 HELP_KINDS）。 */
   let hints = [];
+  const advised = createAdvised();
   let slip = null; // { cell, errors }
   let intercepts = 0;
   let help = new Set();
@@ -352,7 +354,7 @@ export function createGo(ctx) {
 
   /** 指点里你要下 cell：战术上的错（送吃、该逃没逃、逃征子、填眼、自紧气、大龙）先拦一句「确定吗？」；该提不提不拦。 */
   function guideTry(cell) {
-    if (mode !== "guide" || intercepts >= (INTERCEPTS[game.size] ?? 5)) return false;
+    if (mode !== "guide" || intercepts >= (INTERCEPTS[game.size] ?? 5) || advised.has(game, cell)) return false;
     const t = tactics(game, cell);
     if (!shouldIntercept(t)) return false;
     intercepts++;
@@ -385,6 +387,7 @@ export function createGo(ctx) {
     whenAnalyzed(n, (raw) => {
       if (game.moves.length !== n) return;
       hints = topCells(raw).filter((x) => x !== c).slice(0, 2);
+      advised.add(game, hints);
       ctx.render();
     });
     ctx.ask("为什么？", "why");
@@ -400,6 +403,7 @@ export function createGo(ctx) {
     whenAnalyzed(n, (raw) => {
       if (game.moves.length !== n) return;
       hints = topCells(raw);
+      advised.add(game, hints);
       help.add("hint");
       ctx.render();
       ctx.ask("提示", "hint");

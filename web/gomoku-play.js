@@ -6,6 +6,7 @@
 // 规则 gomoku-rules.js、她的算法 gomoku-ai.js、多算的分析 gomoku-analysis.js（都切成小段跑，think.js）。
 // 「跟着你」（docs/adaptive-level.md §4）：她照插件推来的那一级下，赢定了把保得住的几个点交给她；试探局要换的一级在局面平静时换。
 
+import { createAdvised } from "./advised.js";
 import { herDoubts } from "./feel-moves.js";
 import { gomokuFocus, gomokuGood } from "./feel-moments.js";
 import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
@@ -86,6 +87,7 @@ export function createGomoku(ctx) {
   /** 指导：还没落的那一颗 { cell, phase: "checking" | "ask", after, ply }。 */
   let pendingMove = null;
   let hints = [];
+  const advised = createAdvised();
   let intercepts = 0;
   /**
    * 指导：这一手下之前你用了哪些帮助（docs/board-games/coaching.md §3.9；和象棋同一套名字）：hint 要了提示、why 被拦以后问了为什么、
@@ -326,7 +328,7 @@ export function createGomoku(ctx) {
       const why = forbidden(game.cells, i);
       if (why) return ctx.say(`禁手（${FORBID_NAME[why]}）：这里不能下`);
     }
-    if (gameMode !== "guide" || hand || intercepts >= INTERCEPTS) return commit(i);
+    if (gameMode !== "guide" || hand || intercepts >= INTERCEPTS || advised.has(game, i)) return commit(i);
     // 指导：先算这一手（棋子先画成半透明），差 ≥ 35 分就拦一下
     const n = game.moves.length;
     const g = gen;
@@ -369,7 +371,9 @@ export function createGomoku(ctx) {
   }
   function slipWhy() {
     if (!pendingMove || pendingMove.phase !== "ask") return;
-    hints = pendingMove.ply.best.slice(0, 2).map((s) => s.cell);
+    const { cell } = pendingMove;
+    hints = pendingMove.ply.best.filter((s) => s.cell !== cell).slice(0, 2).map((s) => s.cell);
+    advised.add(game, hints);
     help.add("why");
     ctx.ask("为什么？", "why", pendingMove.ply);
     ctx.render();
@@ -576,6 +580,7 @@ export function createGomoku(ctx) {
     whenAnalyzed(n, (res) => {
       if (game.moves.length !== n) return;
       hints = suggest(cellsAt(n), res, youColor(), 2).map((s) => s.cell);
+      advised.add(game, hints);
       help.add("hint");
       ctx.render();
       ctx.ask("提示", "hint");
@@ -1080,6 +1085,7 @@ export function createGomoku(ctx) {
       mode: gameMode,
       analyzed: an.raws.length,
       pending: pendingMove?.phase ?? null,
+      hints: [...hints],
     }),
   };
 }

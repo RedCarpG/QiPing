@@ -1149,7 +1149,7 @@ function restoreSeals(list) {
     if (!s || typeof s !== "object" || sealed[k] || (S.kind === k && playingNow())) continue;
     playOf(k).thaw(s);
     const turn = Array.isArray(s.moves) ? s.moves.length : 0;
-    sealed[k] = { feed: Array.isArray(s.feed) ? s.feed : [{ kind: "mv", text: `封盘 · 接着第 ${turn} 手` }], lastSep: 0, recordId: typeof s.recordId === "string" ? s.recordId : null, primerGame: !!s.primerGame, turn };
+    sealed[k] = { feed: Array.isArray(s.feed) ? settledFeed(s.feed) : [{ kind: "mv", text: `封盘 · 接着第 ${turn} 手` }], lastSep: 0, recordId: typeof s.recordId === "string" ? s.recordId : null, primerGame: !!s.primerGame, turn };
     // 最后一手是什么时候（以前存的没有：当作封盘的时候，插件那边不给，就当现在）
     if (typeof s.movedAt === "number") {
       movedAt[k] = s.movedAt;
@@ -1163,6 +1163,11 @@ function restoreSeals(list) {
     });
   }
   render();
+}
+
+/** 存下来的「本局」：存的那一刻她还在说的那几条不会再有下文了，三个点收掉，一个字没出的那条不要。 */
+function settledFeed(feed) {
+  return feed.filter((e) => !(e?.kind === "her" && e.thinking && !e.text)).map((e) => (e?.kind === "her" && e.thinking !== undefined ? { ...e, thinking: false, settled: true } : e));
 }
 
 /** 下着的这一局隔一手报一次它的样子（插件存着，关窗时封起来）；没变不报。 */
@@ -1699,7 +1704,14 @@ function onHer(m) {
     if (typeof m.text === "string" && m.text) addEntry({ kind: "you", text: m.text }, m.turn);
     return render();
   }
-  let e = S.feed.find((x) => x.kind === "her" && x.id === m.id);
+  // 她还在说时「本局」那份可能换走了（封盘切到别的棋、换一手）：还没说完的那一条到换走的那几份里找
+  let feed = S.feed;
+  let e = feed.find((x) => x.kind === "her" && x.id === m.id);
+  for (const held of /** @type {(any[] | undefined)[]} */ ([...Object.values(/** @type {Record<string, any>} */ (sealed)).map((s) => s?.feed), /** @type {any} */ (S.branch)?.feed])) {
+    if (e || !held) continue;
+    e = held.find((x) => x.kind === "her" && x.id === m.id && x.thinking !== undefined && !x.settled);
+    if (e) feed = held;
+  }
   if (!e) {
     if (m.done && !m.text) return;
     // 开局的官话：先写「开阵。」「请。」，后面三个点跳着，她的话接在后面
@@ -1716,8 +1728,9 @@ function onHer(m) {
     // 过时撤掉的（src/talk-pace.ts）：已经出的半句也收掉
     if (m.dropped) e.text = "";
     e.thinking = false;
+    e.settled = true;
     if (m.see && typeof m.see.turn === "number" && typeof m.see.recordId === "string") e.see = { recordId: m.see.recordId, turn: m.see.turn, unit: GAME[S.kind].unit };
-    if (!e.text) S.feed.splice(S.feed.indexOf(e), 1);
+    if (!e.text) feed.splice(feed.indexOf(e), 1);
     else if (primerOn()) pp().hear(e.text);
   }
   render();

@@ -91,7 +91,8 @@ export function askText(
   const strict = view.mode === "play" && view.level !== "easy";
   const wantsWhere = /下哪|走哪|该下|怎么下|提示|下在哪/.test(text);
   if (preset === "hint") {
-    const next = last?.next ?? [];
+    // 和棋盘上标的 1、2 一样多：多说的那一个盘上没有，照着下会被拦
+    const next = (last?.next ?? []).slice(0, 2);
     const top = next[0];
     return {
       kind: "hint",
