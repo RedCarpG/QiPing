@@ -318,7 +318,7 @@ export function createXiangqiHost(d: XiangqiDeps) {
       {
         kind: a.kind,
         turn: xqRound(v, v.moves.length),
-        state: xqStateText(v, { recommend: a.recommend, notes: xqNotes() }),
+        state: x.ended ? x.ended.full : xqStateText(v, { recommend: a.recommend, notes: xqNotes() }),
         event: a.event,
         question: a.question,
         style: a.style,

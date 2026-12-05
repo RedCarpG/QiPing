@@ -54,6 +54,8 @@ export interface XqLive {
   giver: "her" | "you";
   /** 每一步的中文记谱（插件算的）。 */
   texts: string[];
+  /** 终局以后的局面（src/talk-pace.ts）。 */
+  ended?: import("./talk-pace.js").EndedCtx;
   over: boolean;
   undoSaid: boolean;
   /** 她上一次说「将！」是第几回合。 */

@@ -17,8 +17,16 @@ export interface TalkMark {
   done?: boolean;
 }
 
+/** 一局下完以后交给主线、问她时用的局面：一行（桌宠输入框）、全文（写明已经结束、谁赢、怎么结束的）。 */
+export interface EndedCtx {
+  line: string;
+  full: string;
+}
+
 /** 一局里管解说时机的那点状态（Live、GoLive、XqLive 各带一份）。 */
 export interface TalkPace {
+  /** 终局以后的局面（没下完是空的）：问她时用它，不用下着时的那份。 */
+  ended?: EndedCtx;
   /** 最新的那一句（同时只留一句；说完了也留着，可能还没冒出来）。 */
   pending: TalkMark | null;
   /** 你最近几手是什么时候下的（毫秒，判「下得快」；没下过是空的）。 */

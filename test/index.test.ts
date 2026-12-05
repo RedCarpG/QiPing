@@ -122,7 +122,7 @@ describe("开局", () => {
 });
 
 describe("下着棋", () => {
-  it("每一手把局面推给主线（一行 + 全文）；完了给 null", () => {
+  it("每一手把局面推给主线（一行 + 全文）；完了换成「一局完了」的局面（写明结果）", () => {
     const f = fake();
     f.begin();
     f.play(3);
@@ -132,7 +132,7 @@ describe("下着棋", () => {
     expect(last.full).toContain("走子：1.H8 2.H9 3.I7");
     expect(last.full).not.toContain("棋风笔记");
     f.page(end({ moves: 3 }));
-    expect(f.contexts.at(-1)).toBeNull();
+    expect(f.contexts.at(-1)).toMatchObject({ line: expect.stringContaining("一局完了：主人连五赢了"), full: expect.stringContaining("主人赢了"), turn: 3 });
   });
 
   it("第 9 手大错：叫 moment（must），state 是 §3.1 那一段，台词 you-blunder；她说的记进对局记录", async () => {

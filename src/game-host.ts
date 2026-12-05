@@ -383,7 +383,13 @@ export function createGameHost(d: GameHostDeps) {
     dropTalk(x);
     if (order.runFirst) noteRun();
     if (!order.statsFirst) stats();
-    talk.setContext(null);
+    // 下完了：问她时交给模型的是「已经结束、谁赢、怎么结束的」，不是下着时的局面
+    {
+      const end = a.ending(x, m);
+      const head = end.head;
+      x.ended = { line: head.slice(0, 80), full: `${head}\n${end.state}`.slice(0, 3000) };
+    }
+    pushContext();
     const mode = a.mode(x, m);
     const rec = records.current ? { recordId: records.current.id } : {};
     // 棋缘先算（出师那一局终局那句要说）

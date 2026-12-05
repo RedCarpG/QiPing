@@ -496,7 +496,7 @@ export function createGoHost(d: GoDeps) {
       {
         kind,
         turn: foldTurn(at, v.size),
-        state: goStateText(v, { notes: notes(), analysis: g.plies.some(Boolean), lines: goAnalysisLines(v, [...g.plies].reverse().find((p) => p) ?? null) }),
+        state: g.ended ? g.ended.full : goStateText(v, { notes: notes(), analysis: g.plies.some(Boolean), lines: goAnalysisLines(v, [...g.plies].reverse().find((p) => p) ?? null) }),
         event,
         question,
         style,

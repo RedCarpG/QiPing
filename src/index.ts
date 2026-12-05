@@ -41,7 +41,7 @@ import {
 } from "./ledger.js";
 import { LINE_KINDS, openingLead, pickLine, tierLine } from "./lines.js";
 import { playTalk, withVoice } from "./voice.js";
-import { begin as beginTalk, dropStale, dropTalk, finish as finishTalk, noteYourMove, planMoment, type TalkMark } from "./talk-pace.js";
+import { begin as beginTalk, dropStale, dropTalk, finish as finishTalk, noteYourMove, planMoment, type EndedCtx, type TalkMark } from "./talk-pace.js";
 import * as after from "./aftermath.js";
 import { bondPlay } from "./bond-play.js";
 import { openingsView } from "./openings-name.js";
@@ -497,18 +497,24 @@ export function activate(
     return said.said;
   };
 
+  /** 下完的一局交给主线的局面（没有就不交）。 */
+  const endedContext = (e: EndedCtx | undefined, turn: number) => (e ? { line: e.line, full: e.full, turn } : null);
+
   const pushContext = () => {
     if (S.xqLive) {
-      if (S.xqLive.over || !S.viewingLive) return talk.setContext(null);
+      if (!S.viewingLive) return talk.setContext(null);
       const v = xqView(S.xqLive);
+      if (S.xqLive.over) return talk.setContext(endedContext(S.xqLive.ended, xqRound(v, v.moves.length)));
       return talk.setContext({ line: xqContextLine(v), full: xqContextFull(v), turn: xqRound(v, v.moves.length) });
     }
     if (S.goLive) {
-      if (S.goLive.over || !S.viewingLive) return talk.setContext(null);
+      if (!S.viewingLive) return talk.setContext(null);
+      if (S.goLive.over) return talk.setContext(endedContext(S.goLive.ended, foldTurn(S.goLive.view.moves.length, S.goLive.view.size)));
       const v = S.goLive.view;
       return talk.setContext({ line: goContextLine(v), full: goStateText(v), turn: foldTurn(v.moves.length, v.size) });
     }
-    if (!S.live || S.live.over || !S.viewingLive) return talk.setContext(null);
+    if (!S.live || !S.viewingLive) return talk.setContext(null);
+    if (S.live.over) return talk.setContext(endedContext(S.live.ended, S.live.view.moves.length));
     talk.setContext({ line: contextLine(S.live.view), full: contextFull(S.live.view), turn: S.live.view.moves.length });
   };
 
@@ -884,7 +890,7 @@ export function activate(
   // ── 问她（三种棋都从这里进，围棋、象棋转给 goAsk、xqAsk）─────────────────────────────
   function ask(m: Extract<FromPage, { type: "ask" }>) {
     if (S.xqLive) return xqAsk(m);
-    if (S.goLive && !S.goLive.over) return goAsk(m);
+    if (S.goLive) return goAsk(m);
     if (!S.live) return;
     const view = S.live.view;
     const a = askText(m.preset, m.text, view, { hypo: m.ply });
@@ -896,7 +902,7 @@ export function activate(
       {
         kind: a.kind,
         turn: view.moves.length,
-        state: stateText(stateView, { recommend: a.recommend, notes: notes() }),
+        state: S.live.ended ? S.live.ended.full : stateText(stateView, { recommend: a.recommend, notes: notes() }),
         event: a.event,
         question: a.question,
         style: a.style,

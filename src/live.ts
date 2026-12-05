@@ -39,6 +39,8 @@ export interface Live {
   pending: TalkMark | null;
   /** 你最近几手的时间（判下得快，src/talk-pace.ts）。 */
   yours?: number[];
+  /** 终局以后的局面（src/talk-pace.ts）。 */
+  ended?: import("./talk-pace.js").EndedCtx;
   over: boolean;
   undoSaid: boolean;
   /** 复盘里「从这里接着下」接着下的（指导，不算成绩、不进对局记录、不交代给她）。 */
@@ -128,6 +130,8 @@ export interface GoLive {
   yours?: number[];
   /** 走完马上说过台词（吃子）的那一手：这一手的关键时刻不再说（src/talk-pace.ts）。 */
   lineAt?: number;
+  /** 终局以后的局面（src/talk-pace.ts）。 */
+  ended?: import("./talk-pace.js").EndedCtx;
   over: boolean;
   undoSaid: boolean;
   /** 「棋逢对手」（9 路）：她用过的几段、试探局的检查点。 */

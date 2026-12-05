@@ -469,7 +469,7 @@ describe("后台流水线只吃各棋的钩子", () => {
     expect(trace.map((t) => t.split(":")[0])).toEqual([
       "save",
       "sendStats",
-      "talk.setContext",
+      "pushContext",
       "bondSettle",
       "noteRun",
       "endWith",
