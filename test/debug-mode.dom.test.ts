@@ -105,7 +105,9 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
     // 花样在「细则」里（默认收着）
     await page.click("#sheet-more");
     expect(await page.isVisible("#variants")).toBe(true);
-    for (const v of ["blitz", "series", "renju", "mirror"]) expect(await page.isVisible(`#v-${v}`)).toBe(true);
+    for (const v of ["series", "renju", "mirror"]) expect(await page.isVisible(`#v-${v}`)).toBe(true);
+    // 五子棋的快棋换成了笺上的「限时」一行（不在细则里）
+    expect(await page.isVisible("#sheet-limit")).toBe(true);
     // 当作老对手（在调试页）
     await openPage(page, "debug");
     await page.click("[data-debugas='3']");

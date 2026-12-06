@@ -322,7 +322,9 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
         return {
           em: parseFloat(getComputedStyle(document.documentElement).fontSize),
           w: Math.round(document.getElementById("chat").getBoundingClientRect().width),
-          tab: t.width,
+          // 看得见的纸签宽：盒子减去透明边（透明边只用来把点得到的范围凑到 32px）
+          tab: t.width - parseFloat(getComputedStyle(document.getElementById("chat-toggle")).borderLeftWidth) - parseFloat(getComputedStyle(document.getElementById("chat-toggle")).borderRightWidth),
+          hit: t.width,
           tabText: s.width,
         };
       });
@@ -352,6 +354,8 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     const small = await at(1200, 780, "l");
     expect(small.w).toBe(300);
     expect(small.tab).toBe(26);
+    // 点得到的范围不小于 32px
+    expect(small.hit).toBeGreaterThanOrEqual(32);
   }, 60_000);
 
   // 展开「对话」时点求和 / 认负：确认的小笺要在画面中间、不被右上角遮住；认了以后照常走失败 / 获胜动画

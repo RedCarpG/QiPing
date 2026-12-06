@@ -114,12 +114,12 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
   }, 30_000);
 
   it("第 1 条：点了那个按钮小点就去掉；开一局再回新局笺不再自动展开", async () => {
-    const page = await open({ seenNew: [] }, { msgs: [CAN(["blitz"])] });
-    expect(await dots(page)).toEqual(["快棋"]);
-    await page.click("#v-blitz");
+    const page = await open({ seenNew: [] }, { msgs: [CAN(["series"])] });
+    expect(await dots(page)).toEqual(["三局两胜"]);
+    await page.click("#v-series");
     expect(await dots(page)).toEqual([]);
-    expect(await page.getAttribute("#v-blitz", "aria-pressed")).toBe("true");
-    await page.click("#v-blitz");
+    expect(await page.getAttribute("#v-series", "aria-pressed")).toBe("true");
+    await page.click("#v-series");
     // 开一局（笺收起），再点上沿打开新局笺：细则收着
     await page.click("#sheet-go");
     expect(await page.isVisible("#sheet")).toBe(false);
@@ -271,11 +271,11 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     expect(await page.textContent("#nstatus")).toBe("轮到你 · 棋逢对手");
     expect(await fits(page, "#nstatus")).toBe(true);
     await page.close();
-    // 开着快棋、三局两胜：第一格只写「轮到你」，整句放得下（以前放不下、去掉最后一项）
+    // 开着限时、三局两胜：第一格只写「轮到你」，整句放得下（以前放不下、去掉最后一项）；剩多久看盘边的印，这里只写「限时」
     page = await open({ blitz: true, series: true }, { size: NARROW, msgs: [CAN(["blitz", "series"])] });
     await playGomoku(page);
     const t = (await page.textContent("#nstatus"))!;
-    expect(t).toMatch(/^轮到你 · 棋逢对手 · 快棋 \d+ 秒 · 三局两胜 0 : 0$/);
+    expect(t).toMatch(/^轮到你 · 棋逢对手 · 限时 · 三局两胜 0 : 0$/);
     expect(await fits(page, "#nstatus")).toBe(true);
     // 悬停写全
     expect(await page.getAttribute("#nstatus", "title")).toContain("三局两胜 0 : 0");

@@ -138,7 +138,8 @@ export const SHEET_VARIANTS = ["blitz", "series", "renju", "mirror"];
  */
 export function freshVariants(prefs, kind) {
   if (Q2.access.debug || !Array.isArray(prefs?.seenNew)) return [];
-  return SHEET_VARIANTS.filter((id) => canUse(id) && !prefs.seenNew.includes(id) && (id !== "renju" || kind === "gomoku"));
+  // 五子棋的「快棋」换成了笺上的「限时」一行（不在细则里），不当作细则里新的
+  return SHEET_VARIANTS.filter((id) => canUse(id) && !prefs.seenNew.includes(id) && (id !== "renju" || kind === "gomoku") && !(id === "blitz" && kind === "gomoku"));
 }
 
 /** 看过了：记进 seenNew（回新的数组，不改原来的）。 */
