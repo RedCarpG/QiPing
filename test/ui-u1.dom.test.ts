@@ -157,19 +157,19 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
   }, 20_000);
 
-  it("快棋：切走时表停，切回来接着走（假时钟）", async () => {
+  it("限时：切走时表停，切回来接着走（假时钟）", async () => {
     const page = await open({ blitz: true, level: "normal" });
     // 插件推的「能不能用」（src/access.ts；页面照它开花样，不再看「新得」的 id）
     await page.evaluate(() => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "access", access: { debug: false, as: null, stage: 2, real: 2, stageName: "棋友", can: { blitz: true } } }));
     await page.click("#sheet-go");
-    // 下一手（没下子的局不算下着，切走就不要了）；她接着下完，轮到你、表重新从 20 秒走
+    // 下一手（没下子的局不算下着，切走就不要了）；她接着下完，轮到你、表接着走（整局一个钟：老存档的 blitz 当「快」，3 分钟）
     await page.evaluate(() => (window as never as { __boardGamesTry(c: number): void }).__boardGamesTry(7 * 15 + 7));
     for (let k = 0; k < 40 && ((await state(page)).moves as number) < 2; k++) await page.clock.runFor(250);
     expect((await state(page)).moves).toBe(2);
     await page.clock.runFor(5000);
     const left = (await state(page)).clockLeft as number;
-    expect(left).toBeGreaterThan(14_000);
-    expect(left).toBeLessThanOrEqual(15_250);
+    expect(left).toBeGreaterThan(172_000);
+    expect(left).toBeLessThanOrEqual(175_250);
     await clickKind(page, "xiangqi");
     // 停的那一刻把上一跳以后走掉的零头算进去（表 250 ms 跳一次），之后一分钟不动
     const held = (await state(page)).clockLeft as number;

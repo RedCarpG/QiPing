@@ -362,16 +362,16 @@
   color: var(--text);
 }
 /* 一行一样：左边名目（小字、疏排），右边几个选项 */
-.card[data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) {
+.card[data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) {
   display: grid;
   grid-template-columns: 4.2rem minmax(0, 1fr);
   column-gap: 0.6rem;
   align-items: baseline;
 }
-.card[data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) > :not(.lbl) {
+.card[data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) > :not(.lbl) {
   grid-column: 2;
 }
-.card[data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) > .lbl {
+.card[data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) > .lbl {
   grid-row: 1 / span 3;
 }
 .card[data-page="new"] #sheet .sheet-two {
@@ -483,7 +483,7 @@
   left: 0.6rem;
   right: 0.6rem;
 }
-.card[data-layout="narrow"][data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) {
+.card[data-layout="narrow"][data-page="new"] #sheet :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) {
   grid-template-columns: 3.6rem minmax(0, 1fr);
   column-gap: 0.4rem;
 }

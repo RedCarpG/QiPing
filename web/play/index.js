@@ -113,13 +113,37 @@ export function createPlay(game, ctx, hooks) {
   };
 
   // ── 快棋的钟：轮到你走表，暂停、看别的局时停住，别的时候停 ──────
-  const clock = createClock({ onTick: () => ctx.tick?.(), onOut: () => h.timeUp?.() });
+  const limitOn = () => {
+    const v = h.blitzMs();
+    return typeof v === "object" ? v : null;
+  };
+  const clock = createClock({ onTick: () => ctx.tick?.(), onOut: () => h.timeUp?.(), kind, limit: limitOn });
+  /** 总时间 + 读秒的钟整局一个：轮到她、你落了子都只停表（读秒的这一手重新给满）；每手限时的钟（围棋、象棋）一停就清。 */
+  let runMoves = -1;
   /** main.js 每次 render 叫一次，跟着局面对一遍。 */
   function syncClock() {
-    if (!h.clockOn()) return clock.stop();
+    if (!h.clockOn()) {
+      if (!clock.persistent) return clock.stop();
+      if (h.ended()) return clock.stop();
+      clock.pause();
+      if (h.moves() !== runMoves) {
+        runMoves = h.moves();
+        clock.moved();
+      }
+      return clock.turn(false);
+    }
+    clock.turn(true);
     if (h.held()) return clock.pause();
-    if (clock.left === null) clock.start(h.blitzMs());
-    else clock.resume();
+    if (clock.left === null) {
+      runMoves = h.moves();
+      clock.start(h.blitzMs());
+    } else {
+      if (clock.persistent && h.moves() !== runMoves) {
+        runMoves = h.moves();
+        clock.moved();
+      }
+      clock.resume();
+    }
   }
 
   // ── 难度、梯子 ──────

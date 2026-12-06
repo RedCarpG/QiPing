@@ -137,6 +137,7 @@
     "web/temper.js",
     "web/test-hooks.js",
     "web/think.js",
+    "web/timing.js",
     "web/variants.js",
     "web/volume.js",
     "web/xiangqi-analysis.js",

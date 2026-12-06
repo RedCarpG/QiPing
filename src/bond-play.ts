@@ -5,6 +5,7 @@
 
 import type { PluginReactionLine } from "cirra-plugins-kit/api";
 import { RATE, describe, profileOf, type Profile } from "../web/mimic.js";
+import { limitOf, limitSpec } from "../web/timing.js";
 import type { Access } from "./access.js";
 import { GAME_NAME, STAGES, addWager, markUnlock, nextUnlock, type BoardGame, type BondStore } from "./bond.js";
 import { dayOf } from "./json-file.js";
@@ -216,7 +217,8 @@ export function bondPlay(d: Q2Deps) {
     const play = mode === "play";
     return {
       mirror: play && p.mirror && a.can("mirror"),
-      blitz: play && p.blitz && a.can("blitz"),
+      // 五子棋的限时（总时间 + 读秒）挑了档就算开着；围棋、象棋还是快棋那一格
+      blitz: play && (game === "gomoku" ? limitOf(p, game) !== "off" : p.blitz) && a.can("blitz"),
       series: play && !handicap && p.series && a.can("series"),
       renju: game === "gomoku" && p.renju && a.can("renju"),
     };
@@ -349,7 +351,10 @@ export function bondPlay(d: Q2Deps) {
       const s = data.series && data.series.game === game ? data.series : null;
       out.state.push(`三局两胜：现在主人 ${s?.you ?? 0} : ${s?.her ?? 0} 她`);
     }
-    if (v.blitz) out.state.push(`快棋：主人每手限 ${Math.round(BLITZ_MS[game]() / 1000)} 秒，超时算输`);
+    if (v.blitz) {
+      const lim = game === "gomoku" ? limitSpec(game, limitOf(d.prefs(), game)) : null;
+      out.state.push(lim ? `限时：每人总时间 ${lim.mainMs / 60_000} 分钟，用完后读秒 ${lim.byoN} 次、每次 ${lim.byoMs / 1000} 秒，主人超时算输` : `限时：主人每手限 ${Math.round(BLITZ_MS[game]() / 1000)} 秒，超时算输`);
+    }
     if (v.renju) out.state.push("这局用连珠禁手：黑方三三、四四、长连不能下");
     // 学你：说得出主人的样子、她已经在学了
     if (d.access().can("mimic")) {

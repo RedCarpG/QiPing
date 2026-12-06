@@ -29,7 +29,8 @@ import { createMusic } from "./music.js";
 import { pinSound } from "./feel-sound.js";
 import { playEnd, sealStyleOf, warmEnd, playBossMark } from "./feel-end.js";
 import { exportFull, exportWhere, NOT_SAVED, renameError, showFull } from "./bond-view.js";
-import { Q2, canUse, onQ2 } from "./variants.js";
+import { Q2, canUse, limitNow, onQ2 } from "./variants.js";
+import { limitOf, timeSeals } from "./timing.js";
 import { SIZE, fiveThrough } from "./gomoku-rules.js";
 import { runSliced } from "./think.js";
 import { cellsOf, colorAt, createGomoku } from "./gomoku-play.js";
@@ -566,8 +567,26 @@ S.modelAvailable = false;
 const noModel = () => S.leftKnown && !S.modelAvailable;
 /** 插件报过能不能说话没有（没报之前不说「她现在只说台词」，免得一打开先闪一下）。 */
 S.leftKnown = false;
+/** 限时的局盘边两枚时间印（web/timing.js 的 timeSeals）：只在这种棋的这一局在棋盘上时出，轮到谁谁亮，剩得少了变朱。 */
+function renderTimeSeals() {
+  const v = timeSeals.view;
+  const box = $("tseals");
+  const show = !!v && v.kind === S.kind && !S.viewing && !S.review;
+  box.hidden = !show;
+  if (!show) return;
+  /** @type {[string, import("./timing.js").SealSide][]} */
+  const sides = [["you", v.you], ["her", v.her]];
+  for (const [who, d] of sides) {
+    const el = /** @type {HTMLElement} */ (box.querySelector(`.${who}`));
+    el.classList.toggle("on", d.on);
+    el.classList.toggle("low", d.red);
+    el.children[1].textContent = d.text;
+    el.children[2].replaceChildren(...Array.from({ length: 3 }, (_, i) => Object.assign(document.createElement("i"), { className: i < d.dots ? "f" : "" })));
+  }
+}
 /** 快棋的表走一下：宽窗口改上沿那一格；窄窗口那一格只写「玩法」，改第二行。 */
 function tickModeline() {
+  renderTimeSeals();
   if (card.dataset.layout === "narrow") render();
   else $("modeline").textContent = modeLine();
 }
@@ -2038,7 +2057,9 @@ function renderBoss(s) {
 
 function render() {
   syncMenuPause();
+  limitNow.tier = limitOf(S.prefs, "gomoku");
   syncClock();
+  renderTimeSeals();
   syncJourneySky();
   // 菜单开着（含菜单里点进去的页）：「环境」和曲压低、压沉；换了棋种，曲跟着换组
   sound.duck(S.menuOpen || !!pageNow());
@@ -2972,7 +2993,7 @@ function renderSettings() {
   $("set-h-companion").hidden = /** @type {HTMLElement} */ ($("lbl-aftertalk").parentElement).hidden && $("invite-set").hidden;
   renderDebug();
   // 花样：她提过才出现；连珠禁手只给五子棋
-  const vshow = { mirror: canUse("mirror"), blitz: canUse("blitz"), series: canUse("series"), renju: canUse("renju") && S.prefs.game === "gomoku" };
+  const vshow = { mirror: canUse("mirror"), blitz: canUse("blitz") && S.prefs.game !== "gomoku", series: canUse("series"), renju: canUse("renju") && S.prefs.game === "gomoku" };
   $("variants").hidden = !Object.values(vshow).some(Boolean);
   for (const k of Object.keys(vshow)) {
     const b = $(`v-${k}`);

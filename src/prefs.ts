@@ -94,9 +94,18 @@ export interface Prefs {
   blitz: boolean;
   series: boolean;
   renju: boolean;
+  /**
+   * 限时（新局笺「执子」下面那一行；docs/board-games/timer-design.md）：按棋种记，off 不限时 · fast · mid · slow（web/timing.js 的档位表）。
+   * 没记过的：五子棋看老存档的 blitz（开着当 fast），其余不限时（web/timing.js 的 limitOf）。
+   */
+  limit?: Partial<Record<GameId, Limit>>;
   /** 调试模式（设置最底下「调试（Debug）」；docs/board-games/debug-mode.md「调试模式」）：按棋缘解锁的都能用、把棋缘当作某一段；不改存档。 */
   debug: DebugPrefs;
 }
+
+/** 限时的档。 */
+export const LIMITS = ["off", "fast", "mid", "slow"] as const;
+export type Limit = (typeof LIMITS)[number];
 
 /** 新局页的执子：随机 · 执先走的 · 执后走的。 */
 export const SIDES = ["random", "first", "second"] as const;
@@ -181,6 +190,11 @@ export function cleanPrefs(raw: Record<string, unknown>): Partial<Prefs> {
   if ((XQ_HANDICAPS as readonly unknown[]).includes(raw.xqHandicap)) out.xqHandicap = raw.xqHandicap as XqHandicap;
   if (raw.xqGiver === "her" || raw.xqGiver === "you") out.xqGiver = raw.xqGiver;
   if (raw.xqCoords === "files" || raw.xqCoords === "letters") out.xqCoords = raw.xqCoords;
+  if (raw.limit && typeof raw.limit === "object" && !Array.isArray(raw.limit)) {
+    const lm: Partial<Record<GameId, Limit>> = {};
+    for (const [k, v] of Object.entries(raw.limit as Record<string, unknown>)) if (isGame(k) && (LIMITS as readonly unknown[]).includes(v)) lm[k] = v as Limit;
+    out.limit = lm;
+  }
   if (typeof raw.xqBar === "boolean") out.xqBar = raw.xqBar;
   if (typeof raw.xqStrong === "boolean") out.xqStrong = raw.xqStrong;
   if (typeof raw.afterTalk === "boolean") out.afterTalk = raw.afterTalk;

@@ -19,7 +19,7 @@ export interface PlayHooks<R = unknown> {
   dropStale?: boolean;
   clockOn(): boolean;
   held(): boolean;
-  blitzMs(): number;
+  blitzMs(): number | import("../timing.js").LimitSpec;
   timeUp?(): void;
 }
 
@@ -42,7 +42,7 @@ export interface Play<R = unknown> {
     carry(raws: (R | undefined)[] | undefined, n: number): void;
     seen(n: number): void;
   };
-  clock: { left: number | null; stop(): void; pause(): void; resume(): void; start(ms: number): void; hold(ms: unknown): void };
+  clock: { left: number | null; stop(): void; pause(): void; resume(): void; start(ms: number | import("../timing.js").LimitSpec): void; hold(ms: unknown): void; moved(): void; turn(you: boolean): void; readonly persistent: boolean };
   syncClock(): void;
   levels(prefs: Record<string, unknown>, o: { mode: string; primer?: boolean; branch?: boolean }): { level: string; shownLevel: string | null; guideOwn: boolean };
   rungs(o: { level: string; mode: string; guideOwn: boolean; plan: { rung?: string; guide?: string } | null; fallback: string | null }): { gameRung: string | null; guideRung: string | null };

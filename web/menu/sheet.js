@@ -8,6 +8,7 @@ import { GAME } from "../games/index.js";
 import { KIND_NAME, SIDE_NAME, sheetLine, sheetModes, sheetRows, sideOf, withSide } from "../kinds.js";
 import { closeMenu } from "./index.js";
 import { renderNoModel } from "./pages.js";
+import { TIERS, limitOf, tierLabel, tierNote } from "../timing.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -62,6 +63,30 @@ function renderSides() {
 for (const b of document.querySelectorAll("[data-side]"))
   b.addEventListener("click", () => {
     S.prefs = withSide(S.prefs, S.kind, /** @type {string} */ (b.dataset.side));
+    H.savePrefs();
+    H.render();
+  });
+/**
+ * 新局笺「限时」那一行（执子下面）：不限时 · 快 · 中 · 慢，按棋种记（prefs.limit）；每人总时间加读秒，超时判负。
+ * 对弈里出；她提过才有（棋缘 blitz）；这一版只有五子棋（围棋、象棋还是细则里的「快棋」）。
+ */
+function renderLimit() {
+  const row = $("sheet-limit");
+  row.hidden = H.asking() || S.kind !== "gomoku" || sheetRows(S.kind, H.modeShown()).variants !== "all" || !canUse("blitz");
+  if (row.hidden) return;
+  const cur = limitOf(S.prefs, S.kind);
+  for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (row.querySelectorAll("[data-limit]"))) {
+    const t = /** @type {import("../timing.js").Tier} */ (b.dataset.limit);
+    b.textContent = tierLabel(S.kind, t);
+    H.setRadio(b, t === cur);
+  }
+  $("limit-note").textContent = tierNote(S.kind, cur);
+}
+for (const b of document.querySelectorAll("[data-limit]"))
+  b.addEventListener("click", () => {
+    const t = /** @type {any} */ (b.dataset.limit);
+    if (!TIERS.includes(t)) return;
+    S.prefs = { ...S.prefs, limit: { ...(S.prefs.limit ?? {}), [S.kind]: t } };
     H.savePrefs();
     H.render();
   });
@@ -183,7 +208,7 @@ export const freshDots = new Set();
 function variantTip(k) {
   const what = {
     mirror: "镜子局：她整盘照你的习惯下，只在差不多好的几手里挑，不放水。",
-    blitz: `快棋：每手五子棋、9 路围棋 ${blitzMs("gomoku") / 1000} 秒，13、19 路 ${blitzMs("go", 13) / 1000} 秒，象棋 ${blitzMs("xiangqi") / 1000} 秒，超时算输。`,
+    blitz: `快棋：每手 9 路围棋 ${/** @type {number} */ (blitzMs("go", 9)) / 1000} 秒，13、19 路 ${/** @type {number} */ (blitzMs("go", 13)) / 1000} 秒，象棋 ${/** @type {number} */ (blitzMs("xiangqi")) / 1000} 秒，超时算输。`,
     series: "三局两胜：先赢两盘的算赢这一场，和棋不算；让子局不算。",
     renju: "连珠禁手：黑方三三、四四、长连不能下（谁执黑都一样）。",
   }[k];
@@ -244,7 +269,7 @@ export function renderSheet() {
   $("sheet-more").setAttribute("aria-expanded", String(more));
   $("sheet-more").textContent = more ? "收起细则" : "细则";
   const v = variantsFor(S.kind, S.prefs, { mode: S.prefs.mode, handicap: GAME[S.kind].handicap(S.prefs) });
-  const on = [v.blitz && "快棋", v.series && "三局两胜", v.renju && "连珠禁手", v.mirror && "镜子局"].filter(Boolean);
+  const on = [v.blitz && (S.kind === "gomoku" ? `限时 · ${tierLabel("gomoku", limitOf(S.prefs, "gomoku"))}` : "快棋"), v.series && "三局两胜", v.renju && "连珠禁手", v.mirror && "镜子局"].filter(Boolean);
   if (!more && on.length) $("sheet-line").textContent += ` · ${on.join(" · ")}`;
   $("sheet-x").hidden = sheetIdle();
   $("sheet-go").textContent = H.mustSettle() ? "另开一局" : sheetCloses() ? "收起" : "开始";
@@ -307,5 +332,6 @@ export function renderSheet() {
   }
   $("sheet-line").title = !ask && md === "play" ? playTip(S.kind) : "";
   renderSides();
+  renderLimit();
   renderCoach();
 }

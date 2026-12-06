@@ -196,7 +196,7 @@ export const LINES: BoardLine[] = [
   { id: "wager-said", label: "棋缘：你认了赌注", vars: [], emotion: "happy", defaults: ["嗯，这还差不多。", "认了就好。这盘重新来。"] },
   { id: "wager-welch", label: "棋缘：你赖账", vars: [], emotion: "neutral", moment: "annoyed", defaults: ["……赖账？我记下了。", "行，这次算你的。我记着。"] },
   { id: "mirror-open", label: "棋缘：镜子局开局", vars: [], emotion: "neutral", moment: "greet", defaults: ["这盘我用你的下法。", "这盘照你的习惯下。你自己破给我看。"] },
-  { id: "blitz-timeout", label: "快棋：你超时了", vars: [], emotion: "happy", defaults: ["时间到。这盘算我的。", "超时了。快棋就是快棋。"] },
+  { id: "blitz-timeout", label: "限时：你超时了", vars: [], emotion: "happy", defaults: ["时间到。这盘算我的。", "超时了。限时就是限时。"] },
   { id: "bond-month", label: "棋缘：每月第一盘说说上个月", vars: ["n", "won"], emotion: "neutral", moment: "greet", defaults: ["上个月 {n} 盘，你赢 {won} 盘。这个月呢？", "新的一月了。上月你赢了 {won} 盘。"] },
   { id: "bond-critique", label: "棋缘：评语", vars: ["what"], emotion: "neutral", defaults: ["你啊，{what}。我记着呢。", "说真的，你{what}。我摸透了。"] },
   // 棋缘 Q3 邀约（docs/board-games/bond.md §3.8）：按由头说；现在只在你开局时说（退路），有了主线 games.invite 也是桌面气泡那一句
@@ -214,7 +214,7 @@ export const LINES: BoardLine[] = [
   { id: "unlock-wager3", label: "新得：欠一句难开口的", vars: [], emotion: "neutral", defaults: ["……以后赌「欠一句」，你挑什么我都认。", "欠一句的话，可以再难开口一点。"] },
   { id: "unlock-critique", label: "新得：评语", vars: [], emotion: "neutral", defaults: ["以后你棋风上的毛病，我一个月说你一回。", "你的毛病，我攒着，一个月说一次。"] },
   { id: "unlock-month", label: "新得：这个月", vars: [], emotion: "neutral", defaults: ["以后每个月第一盘，我跟你算算上个月。", "每月第一盘，说说上个月怎么样。"] },
-  { id: "unlock-blitz", label: "新得：快棋", vars: [], emotion: "happy", defaults: ["想下快的？开新局「细则」里有快棋。", "嫌慢？开新局「细则」里能开快棋。"] },
+  { id: "unlock-blitz", label: "新得：限时", vars: [], emotion: "happy", defaults: ["想下快的？开新局时有「限时」一行。", "嫌慢？开新局时能挑「限时」。"] },
   { id: "unlock-series", label: "新得：三局两胜", vars: [], emotion: "happy", defaults: ["一盘不过瘾？开新局「细则」里能开三局两胜。", "三局两胜？开新局「细则」里有。"] },
   { id: "unlock-renju", label: "新得：连珠禁手", vars: [], emotion: "neutral", defaults: ["想下正规的？开新局「细则」里有连珠禁手。", "黑棋太占便宜……开新局「细则」里能开禁手。"] },
   { id: "unlock-mirror", label: "新得：镜子局", vars: [], emotion: "neutral", defaults: ["想看你自己的下法？开新局「细则」里有镜子局。", "镜子局：我整盘学你。开新局「细则」里能开。"] },

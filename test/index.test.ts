@@ -2481,14 +2481,14 @@ describe("棋缘 Q2（docs/board-games/bond.md §3.3、§3.5）", () => {
     expect(opening(f).fallback).toEqual({ kind: "unlock-naming" });
   });
 
-  it("三局两胜：开着时上沿写比分，先赢两盘那一局终局带结果；快棋超时说台词、给她「超时」", () => {
+  it("三局两胜：开着时上沿写比分，先赢两盘那一局终局带结果；限时超时说台词、给她「超时」", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const t0 = Date.now();
     const f = fake({ files: { "bond.json": bondJson(), "prefs.json": JSON.stringify({ series: true, blitz: true, adaptOffered: true }) } });
     f.page({ type: "ready" });
     f.begin();
     expect(opening(f).state).toContain("三局两胜：现在主人 0 : 0 她");
-    expect(opening(f).state).toContain("快棋：主人每手限 20 秒，超时算输");
+    expect(opening(f).state).toContain("限时：每人总时间 3 分钟，用完后读秒 3 次、每次 10 秒，主人超时算输");
     f.play(10);
     f.page(end({ moves: 10, yourMoves: 5, thinkMs: 20_000 }));
     expect(lastOf(f, "series").series).toMatchObject({ game: "gomoku", you: 1, her: 0 });
