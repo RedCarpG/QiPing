@@ -174,8 +174,8 @@
             <div id="greet" class="greet" hidden aria-hidden="true">请</div>
             <!-- 大字层（web/feel.js，E4 的终局大字）：不跟着棋盘一颤，化开只改 CSS -->
             <canvas id="big" aria-hidden="true"></canvas>
-            <!-- 时间印（web/timing.js）：限时的局盘边两枚，上她下你；读屏不念（上沿写了「限时」） -->
-            <div id="tseals" class="tseals" hidden aria-hidden="true"><div class="tseal her"><small>她</small><span></span><span class="dots"></span></div><div class="tseal you"><small>你</small><span></span><span class="dots"></span></div></div>
+            <!-- 时间印（web/timing.js）：限时的局盘边一枚，只限你每一手；读屏不念（上沿写了「限时」） -->
+            <div id="tseals" class="tseals" hidden aria-hidden="true"><div class="tseal you"><small>你</small><span></span></div></div>
             <!-- 暂停：写清为什么停了，「接着下」本地解除（主线再叫停就再停）；S 键、菜单「暂停」同一件事 -->
             <div id="paused" hidden>
               <b>暂停了</b>
@@ -236,7 +236,7 @@
                 </div>
                 <div class="note" id="side-note"></div>
               </div>
-              <!-- 限时（docs/board-games/timer-design.md）：不限时 · 快 · 中 · 慢，按棋种记；每人总时间加读秒，超时判负。她提过限时才出现（棋缘 blitz） -->
+              <!-- 限时（docs/board-games/timer-design.md）：不限时 · 快 · 中 · 慢，按棋种记；只限你每一手，超时判负。她提过限时才出现（棋缘 blitz） -->
               <div id="sheet-limit" data-row hidden>
                 <div class="lbl" id="lbl-limit">限时</div>
                 <div class="seg" role="radiogroup" aria-labelledby="lbl-limit">

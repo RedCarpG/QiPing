@@ -1,26 +1,19 @@
 // timing.js 的类型（插件、测试从 TypeScript 引它时用这份）。
 export interface LimitSpec {
-  mainMs: number;
-  byoN: number;
-  byoMs: number;
+  perMs: number;
 }
 export interface TimeState {
-  main: number;
-  byo: boolean;
-  cur: number;
-  byoLeft: number;
+  left: number;
   per: number;
 }
 export type Tier = "off" | "fast" | "mid" | "slow";
 export interface SealSide {
   text: string;
   red: boolean;
-  dots: number;
   on: boolean;
 }
 export const TIERS: readonly Tier[];
 export const TIER_NAME: Record<Tier, string>;
-export const BYO_N: number;
 export function limitSpec(game: string, tier: string, size?: number): LimitSpec | null;
 export function tierLabel(game: string, tier: Tier, size?: number): string;
 export function tierNote(game: string, tier: Tier, size?: number): string;
@@ -32,8 +25,8 @@ export function shown(st: TimeState): number;
 export function redAt(st: TimeState): number;
 export function isRed(st: TimeState): boolean;
 export function fmt(ms: number): string;
-export function sealView(st: TimeState, spec: LimitSpec, youTurn: boolean): { you: SealSide; her: SealSide };
-export const timeSeals: { view: null | { kind: string; you: SealSide; her: SealSide } };
+export function sealView(st: TimeState, youTurn: boolean): SealSide;
+export const timeSeals: { view: null | { kind: string; you: SealSide } };
 export interface Clock {
   start(v: number | LimitSpec): void;
   stop(): void;

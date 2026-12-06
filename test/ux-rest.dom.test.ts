@@ -283,6 +283,20 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     expect(await fits(page, "#nstatus")).toBe(true);
     // 悬停写全
     expect(await page.getAttribute("#nstatus", "title")).toContain("三局两胜 0 : 0");
+    // 只有你那一枚时间印，在盘上面；棋盘下面她说的那一行（两行长）压不着它
+    await page.evaluate(() => window.__deliver({ type: "her", id: "t1", kind: "moment", text: "这一手你想好了没有？慢慢来，时间可不等人哦。", via: "line", done: true, turn: 4 }));
+    expect(await page.evaluate(() => document.querySelectorAll("#tseals .tseal").length)).toBe(1);
+    expect(await page.isVisible("#tseals .you")).toBe(true);
+    const r = await page.evaluate(() => {
+      const box = (s: string) => {
+        const b = document.querySelector(s)!.getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, left: b.left, right: b.right };
+      };
+      return { seal: box("#tseals .you"), board: box("#board"), line: box("#oneline") };
+    });
+    expect(r.seal.top).toBeGreaterThanOrEqual(0);
+    expect(r.seal.bottom).toBeLessThanOrEqual(r.board.top);
+    expect(r.line.bottom > r.seal.top && r.line.top < r.seal.bottom && r.line.right > r.seal.left && r.line.left < r.seal.right).toBe(false);
     await page.close();
   }, 30_000);
 

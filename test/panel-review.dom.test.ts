@@ -301,4 +301,36 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
       await page.close();
     }
   }, 40_000);
+
+  it("窄窗口下完了：不先拉开左边「对话」，直接进复盘（两张纸不先后弹）；「对话」纸签的字变朱色，拉开看过就复原", async () => {
+    const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
+    await pauseClock(page, new Date("2026-11-17T12:00:01+08:00"));
+    await page.goto(base);
+    await page.waitForFunction(() => !!window.__deliver);
+    await page.evaluate((p: Msg) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), PREFS);
+    await page.clock.runFor(50);
+    await playing(page);
+    await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
+    const unseen = () => page.evaluate(() => document.getElementById("chat").classList.contains("unseen"));
+    let p = await panel(page);
+    let talked = false;
+    for (let k = 0; k < 200 && !p.rv; k++) {
+      await page.clock.runFor(50);
+      p = await panel(page);
+      if (p.talk) talked = true;
+    }
+    expect(p).toMatchObject({ rv: true, open: true, reviewing: true, talk: false });
+    expect(talked).toBe(false);
+    // 复盘停稳以后也不再拉开对话
+    await page.clock.runFor(2000);
+    expect(await panel(page)).toMatchObject({ talk: false, open: true, rv: true });
+    expect(await unseen()).toBe(true);
+    expect(await page.getAttribute("#chat-toggle", "aria-label")).toBe("对话（她有一句新的）");
+    // 拉开对话：复盘那张收起（窄窗口一次只开一张），纸签复原
+    await page.click("#chat-toggle");
+    await page.clock.runFor(100);
+    expect(await panel(page)).toMatchObject({ talk: true, open: false });
+    expect(await unseen()).toBe(false);
+    await page.close();
+  }, 40_000);
 });

@@ -81,7 +81,7 @@ for (const b of document.querySelectorAll("[data-side]"))
     H.render();
   });
 /**
- * 新局笺「限时」那一行（执子下面）：不限时 · 快 · 中 · 慢，按棋种记（prefs.limit）；每人总时间加读秒，超时判负。
+ * 新局笺「限时」那一行（执子下面）：不限时 · 快 · 中 · 慢，按棋种记（prefs.limit）；只限你每一手，超时判负，她不限时。
  * 对弈里出；她提过才有（棋缘 blitz）；这一版只有五子棋（围棋、象棋还是细则里的「快棋」）。
  */
 function renderLimit() {

@@ -118,8 +118,14 @@ export function createPlay(game, ctx, hooks) {
     return typeof v === "object" ? v : null;
   };
   const clock = createClock({ onTick: () => ctx.tick?.(), onOut: () => h.timeUp?.(), kind, limit: limitOn });
-  /** 总时间 + 读秒的钟整局一个：轮到她、你落了子都只停表（读秒的这一手重新给满）；每手限时的钟（围棋、象棋）一停就清。 */
+  /** 限时的钟整局挂着（出印）：轮到她只停表，你走了一手、悔了棋下一手给满；快棋的钟（围棋、象棋）一停就清。 */
   let runMoves = -1;
+  // 摆回封着的局：剩的就是这一手的，别当成又走了一手给满
+  const holdRaw = clock.hold;
+  clock.hold = (ms) => {
+    holdRaw(ms);
+    runMoves = h.moves();
+  };
   /** main.js 每次 render 叫一次，跟着局面对一遍。 */
   function syncClock() {
     if (!h.clockOn()) {

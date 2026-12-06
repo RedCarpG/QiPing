@@ -567,22 +567,17 @@ S.modelAvailable = false;
 const noModel = () => S.leftKnown && !S.modelAvailable;
 /** 插件报过能不能说话没有（没报之前不说「她现在只说台词」，免得一打开先闪一下）。 */
 S.leftKnown = false;
-/** 限时的局盘边两枚时间印（web/timing.js 的 timeSeals）：只在这种棋的这一局在棋盘上时出，轮到谁谁亮，剩得少了变朱。 */
+/** 限时的局盘边你那一枚时间印（web/timing.js 的 timeSeals）：只在这种棋的这一局在棋盘上时出，轮到你才亮，剩得少了变朱。 */
 function renderTimeSeals() {
   const v = timeSeals.view;
   const box = $("tseals");
   const show = !!v && v.kind === S.kind && !S.viewing && !S.review;
   box.hidden = !show;
   if (!show) return;
-  /** @type {[string, import("./timing.js").SealSide][]} */
-  const sides = [["you", v.you], ["her", v.her]];
-  for (const [who, d] of sides) {
-    const el = /** @type {HTMLElement} */ (box.querySelector(`.${who}`));
-    el.classList.toggle("on", d.on);
-    el.classList.toggle("low", d.red);
-    el.children[1].textContent = d.text;
-    el.children[2].replaceChildren(...Array.from({ length: 3 }, (_, i) => Object.assign(document.createElement("i"), { className: i < d.dots ? "f" : "" })));
-  }
+  const el = /** @type {HTMLElement} */ (box.querySelector(".you"));
+  el.classList.toggle("on", v.you.on);
+  el.classList.toggle("low", v.you.red);
+  el.children[1].textContent = v.you.text;
 }
 /** 快棋的表走一下：宽窗口改上沿那一格；窄窗口那一格只写「玩法」，改第二行。 */
 function tickModeline() {
@@ -818,6 +813,7 @@ function startGame_(by = "page") {
   if (by !== "page") seatFrom = performance.now();
   startSeq++;
   autoReviewArm = false;
+  S.chatUnseen = false;
   // 她在问「会下吗」：先答（「开始」、棋盘上回车、上沿「开始」都不跳过这一问）
   if (by === "page" && asking()) {
     render();
@@ -1262,6 +1258,8 @@ const sideMode = () => !S.viewing && !S.review && !S.branch && primerOn();
  *   菜单「和她说话」那一页照旧是整页（#askbox 回到那一页）。
  */
 S.chatOpen = false;
+/** 下完了一次只开一张纸的窗口没自动拉开对话：她那一句还没看（autoReview）。 */
+S.chatUnseen = false;
 const AUTO_REVIEW_MS = 520;
 /** 下完一局、大字和印播完以后，停多久再拉开笺去复盘（动效「少」「关」不停）。 */
 const AUTO_REVIEW_WAIT = 900;
@@ -1414,6 +1412,9 @@ function renderChat() {
   const show = !pageNow() && !sheetShown() && !$("board").hidden;
   chat.hidden = !show;
   if (!show && S.chatOpen) S.chatOpen = false;
+  // 下完了没自动拉开的那一句（onePaperNow 时）：纸签上的字是朱色，拉开看过就算看了
+  if (S.chatOpen) S.chatUnseen = false;
+  chat.classList.toggle("unseen", !!S.chatUnseen && !S.chatOpen);
   renderLedgerShown(show);
   // 窄窗口两张纸都摆在棋盘下面、不够宽的窗口两张一起开会盖掉大半个棋盘（placeSlips 的 onePaper）：一次只开一张（后开的那张留着）
   if ((card.dataset.layout === "narrow" || card.dataset.onePaper === "1") && S.chatOpen && S.ledgerOpen) {
@@ -1427,7 +1428,7 @@ function renderChat() {
   if (card.dataset.layout === "narrow" && low !== rvWas) queueMicrotask(layout);
   $("chat-toggle").setAttribute("aria-expanded", String(S.chatOpen));
   // 左沿那一条竖写的「对话」一直是这两个字（开着时挪到纸的右沿，再点收回）
-  $("chat-toggle").setAttribute("aria-label", S.chatOpen ? "收起对话" : "对话");
+  $("chat-toggle").setAttribute("aria-label", S.chatOpen ? "收起对话" : S.chatUnseen ? "对话（她有一句新的）" : "对话");
   $("chat-toggle").title = S.chatOpen ? "收起（Esc）" : "对话：她说的、和她说";
   $("chat-panel").inert = !S.chatOpen;
   // 「这一局」那一页（#p-game：她的神色、对话、和她说）：开着时挪进左边那张纸（一直看得见），收起时回侧边栏（菜单「棋录」那一页也是它）
@@ -1524,8 +1525,12 @@ function showPanel(view) {
   render();
   queueMicrotask(layout);
 }
+/** 两张纸一次只开一张的窗口（窄窗口两张摆在同一处；不够宽的窗口两张一起开会盖掉大半个棋盘）。 */
+const onePaperNow = () => card.dataset.layout === "narrow" || card.dataset.onePaper === "1";
 /**
  * 一局下完、大字和印播完（renderAgain 里 done 了）：左边对话拉开（她最后说的、总评跟着来），停一下右边「本局」拉开、换到复盘。
+ * 一次只开一张纸的窗口（onePaperNow）：不拉开对话（拉开半秒又被复盘换掉，两张先后弹），直接进复盘；
+ * 她那一句照旧进对话记录，「对话」纸签的字变朱色，拉开看过就复原。
  * 动效「少」「关」：直接是复盘。去看别的、正开着菜单 / 新局笺时不去；等的时候开了新局（gen 变了）也不去。
  */
 function autoReview() {
@@ -1537,6 +1542,10 @@ function autoReview() {
   setTimeout(() => {
     if (!still()) return;
     if (S.chatOpen || S.ledgerOpen) return enterReview();
+    if (onePaperNow()) {
+      S.chatUnseen = true;
+      return enterReview();
+    }
     openPaper("chat");
     render();
     setTimeout(() => {

@@ -984,6 +984,10 @@
 :root[data-motion="off"] .chat.her::before {
   translate: none;
 }
+/* 下完了没自动拉开（一次只开一张纸的窗口直接进复盘）：她那一句还没看，纸签上的字是朱色，拉开看过就复原 */
+.chat.her.unseen .chat-toggle {
+  color: var(--vermilion);
+}
 /* 钉住了：纸签头上一枚小朱点（悬停拉开的没有） */
 .chat.open:not(.peek) .chat-toggle::after {
   content: "";

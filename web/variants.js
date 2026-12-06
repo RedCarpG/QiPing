@@ -51,7 +51,7 @@ export function onQ2(m) {
 export const limitNow = { tier: /** @type {import("./timing.js").Tier} */ ("off") };
 
 /**
- * 钟的规格：五子棋开了限时是总时间 + 读秒（timing.js 的 LimitSpec）；围棋、象棋还是快棋每手限时（毫秒），和插件的 BLITZ_MS 一样。
+ * 钟的规格：五子棋开了限时是你每一手的长度（timing.js 的 LimitSpec，出印）；围棋、象棋还是快棋每手限时（毫秒），和插件的 BLITZ_MS 一样。
  * @returns {number | import("./timing.js").LimitSpec}
  */
 export const blitzMs = (game, size) =>
@@ -126,7 +126,7 @@ export function variantLine(game, v, { left = null, mode = "play", handicap = fa
   return out.length ? ` · ${out.join(" · ")}` : "";
 }
 
-/** 钟在 web/timing.js（总时间 + 读秒）；这里转一下，各棋的页面还从这里拿。 */
+/** 钟在 web/timing.js；这里转一下，各棋的页面还从这里拿。 */
 export { createClock } from "./timing.js";
 
 /** 新局笺「细则」里的花样（和插件 src/access.ts 的 SHEET_VARIANTS 一样）。 */

@@ -2488,7 +2488,7 @@ describe("棋缘 Q2（docs/board-games/bond.md §3.3、§3.5）", () => {
     f.page({ type: "ready" });
     f.begin();
     expect(opening(f).state).toContain("三局两胜：现在主人 0 : 0 她");
-    expect(opening(f).state).toContain("限时：每人总时间 3 分钟，用完后读秒 3 次、每次 10 秒，主人超时算输");
+    expect(opening(f).state).toContain("限时：主人每手限 20 秒，超时算输；她不限时");
     f.play(10);
     f.page(end({ moves: 10, yourMoves: 5, thinkMs: 20_000 }));
     expect(lastOf(f, "series").series).toMatchObject({ game: "gomoku", you: 1, her: 0 });
