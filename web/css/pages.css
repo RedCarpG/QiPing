@@ -317,7 +317,7 @@ button.icon::after {
 }
 .recs .m {
   color: var(--muted);
-  font-size: 1.05rem;
+  font-size: max(1.05rem, 12px);
 }
 /* 输赢：下完了的一枚小印（赢朱底、输墨框、和淡）；下着、封盘、没下完只写淡字 */
 .recs .r {
@@ -924,6 +924,7 @@ span.dot {
 }
 .seg button {
   flex: 1;
+  min-height: 32px;
   padding: 0.3rem 0;
   font: 1.25rem/1.5 var(--font-song);
   color: var(--text);
@@ -1045,12 +1046,17 @@ span.dot {
   font: 1rem/1 var(--font-song);
   letter-spacing: 0;
   vertical-align: 0.1em;
+  position: relative;
 }
 .set-hint::before {
   content: "?";
 }
+/* 看得见的是小圆框；点得到的范围向外扩到 32px */
 .set-hint::after {
-  display: none;
+  content: "";
+  display: block;
+  position: absolute;
+  inset: min(0px, calc((1.6rem - 32px) / 2));
 }
 .set-hint:hover,
 .set-hint[aria-expanded="true"] {
@@ -1157,8 +1163,15 @@ button.link {
   padding: 0;
   letter-spacing: 0.02em;
 }
+/* 字小，点得到的范围上下左右多留一点（横向留得少，免得挤到旁边的链接） */
+button.link {
+  position: relative;
+}
 button.link::after {
-  display: none;
+  content: "";
+  display: block;
+  position: absolute;
+  inset: -7px -4px;
 }
 button.link:hover {
   color: var(--vermilion);

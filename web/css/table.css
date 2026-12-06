@@ -580,9 +580,14 @@
 }
 .chat-toggle {
   position: absolute;
-  left: calc(-1 * var(--tab));
+  /* 看得见的一条宽 --tab；点得到的范围向外多 hit 宽，凑到 32px（透明边，不挡着里面的画法） */
+  --hit: max(0px, calc(32px - var(--tab)));
+  left: calc(-1 * (var(--tab) + var(--hit)));
   top: var(--tab-y, 40%);
-  width: var(--tab);
+  width: calc(var(--tab) + var(--hit));
+  border: 0 solid transparent;
+  border-left-width: var(--hit);
+  background-clip: padding-box;
   min-height: 7.6rem;
   padding: 1rem 0;
   display: grid;

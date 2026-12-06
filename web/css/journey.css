@@ -197,14 +197,14 @@
   border: 0.11rem solid color-mix(in srgb, var(--text) 30%, transparent);
   border-radius: 0.3rem;
   font: 400 1.55rem/1 var(--font-brush);
-  color: color-mix(in srgb, var(--text) 40%, transparent);
+  color: color-mix(in srgb, var(--text) 66%, transparent);
   filter: url(#jm-seal);
 }
 .jr-cap {
   font: 1.1rem/1.1 var(--font-song);
   letter-spacing: 0.04em;
   color: var(--muted);
-  opacity: 0.8;
+  opacity: 1;
 }
 /* 走过的：朱底白字（略淡）；现在在的：朱底、实一点 */
 .jr-node.done .jr-seal {

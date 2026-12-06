@@ -398,17 +398,26 @@
   border-radius: 0;
   overflow: visible;
   flex-wrap: wrap;
-  gap: 0.15rem 0.1rem;
+  /* 行距留够：上下各扩 3px 的点击范围不压到邻行 */
+  gap: 0.55rem 0.1rem;
 }
 .card[data-page="new"] #sheet .seg button {
   flex: 0 0 auto;
   isolation: isolate;
+  min-height: 0;
   padding: 0.25rem 0.55rem;
   box-shadow: none;
   background: none;
   font-size: 1.35rem;
   letter-spacing: 0.08em;
   color: var(--text);
+}
+/* 看得见的高不变；点得到的范围上下多 3px，凑到 32px */
+.card[data-page="new"] #sheet .seg button::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: -3px 0;
 }
 .card[data-page="new"] #sheet .seg button::before {
   content: "";
@@ -939,7 +948,9 @@
 }
 .chat.her .chat-toggle {
   left: auto;
-  right: calc(-1 * var(--tab));
+  right: calc(-1 * (var(--tab) + var(--hit)));
+  border-left-width: 0;
+  border-right-width: var(--hit);
 }
 .chat.her .chat-toggle::before,
 .chat.her .chat-panel::before,
@@ -1189,7 +1200,7 @@
 .card .primer-list:not(.jr) .pr-foot .chip {
   border-color: transparent;
   background: none;
-  font-size: 0.9rem;
+  font-size: max(0.9rem, 12px);
   letter-spacing: 0.1em;
   color: var(--muted);
 }

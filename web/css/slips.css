@@ -20,8 +20,8 @@
 .slips[data-dir] > button {
   isolation: isolate;
   min-width: 0;
-  min-height: 0;
-  /* 上下留白不显眼，点得着（盘边多高它就多高） */
+  min-height: 32px;
+  /* 上下留白不显眼，点得着（盘边多高它就多高，至少 32px） */
   padding: 0.3rem 0.4rem;
   border-radius: 0;
   writing-mode: horizontal-tb;
@@ -58,7 +58,7 @@
   --carve-ink: color-mix(in srgb, var(--text) 56%, transparent);
   --carve-hi: rgb(255 238 214 / 0.12);
   --carve-lo: rgb(0 0 0 / 0.7);
-  --carve-red: color-mix(in srgb, var(--vermilion) 72%, transparent);
+  --carve-red: color-mix(in srgb, var(--vermilion) 78%, #fff);
   --carve-off: rgb(150 142 132 / 0.34);
 }
 /* 光照层开着：字刻在光照层里，这里透明 */
@@ -139,7 +139,7 @@
   font-family: var(--font-num);
   font-size: 0.95rem;
   letter-spacing: 0;
-  opacity: 0.6;
+  opacity: 0.85;
 }
 /* 盘边上放不下（窄窗口、下完了印和落款挡着）：收紧一档 */
 .slips.tight {
