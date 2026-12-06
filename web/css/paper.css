@@ -1,4 +1,4 @@
-/* paper.css：两张纸：右沿「本局」（对话、复盘、棋录）和新局笺。
+/* paper.css：两张纸（左沿「对话」、右沿「本局」：记谱、复盘）、棋录和新局笺。
    这些文件按 index.html 里的顺序叠（后面的盖前面的），顺序别换；分区注释以「── 名字 ──」开头，先 Grep "── " 拿目录再分段读。
    风格（色板、氛围、棋盘和子）在 theme.css、go-theme.css、xiangqi-theme.css，排在这些后面。 */
 
@@ -451,7 +451,7 @@
 .card[data-page="new"] #sheet .sheet-go {
   margin-top: 0.4rem;
 }
-.card[data-page="new"] #sheet .chip.primary {
+.card[data-page="new"] #sheet .chip.ink {
   border: none;
   border-radius: 2px;
   padding: 0.55rem 2.4rem;
@@ -461,7 +461,7 @@
     inset 0 1px 0 rgb(255 255 255 / 0.18),
     2px 5px 8px rgb(30 18 8 / 0.3);
 }
-:root[data-theme="dark"] .card[data-page="new"] #sheet .chip.primary {
+:root[data-theme="dark"] .card[data-page="new"] #sheet .chip.ink {
   color: #f6e2d4;
   background: linear-gradient(180deg, #a83c26, #86291a);
   box-shadow:
@@ -605,8 +605,8 @@
   display: none;
 }
 /* 朱签、铺着朱墨的字不要晕（白字晕开发糊） */
-.prdesk :is(.nx-go, .chip.on, .chip.primary),
-.card .primer-list:not(.jr) :is(.chip.primary, .pr-row.sel .pr-name) {
+.prdesk :is(.nx-go, .chip.on, .chip.ink),
+.card .primer-list:not(.jr) :is(.chip.ink, .pr-row.sel .pr-name) {
   text-shadow: none;
 }
 
@@ -753,11 +753,11 @@
   outline-offset: 1px;
 }
 :is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip.on,
-:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.primary {
+:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.ink {
   color: #fffaf2;
 }
 :is(.prdesk, .card .primer-list:not(.jr)) :is(.pr-opts, .pr-acts, .pr-foot) .chip.on::before,
-:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.primary::before {
+:is(.prdesk, .card .primer-list:not(.jr)) .pr-acts .chip.ink::before {
   opacity: 0.88;
 }
 /* 选项一行一个（选项是一整句时并排挤着不好读） */
@@ -890,7 +890,7 @@
   align-items: center;
   gap: 0.6rem 1rem;
 }
-.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary) {
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.ink) {
   isolation: isolate;
   position: relative;
   padding: 0.3rem 0.6rem;
@@ -902,7 +902,7 @@
   letter-spacing: 0.08em;
   color: var(--text);
 }
-.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary)::before {
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.ink)::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -913,14 +913,283 @@
   opacity: 0;
   transition: opacity 0.15s;
 }
-.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary)::after {
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.ink)::after {
   display: none;
 }
-.card[data-page="new"] #sheet .sheet-ask .chip:not(.primary):is(:hover, :focus-visible)::before {
+.card[data-page="new"] #sheet .sheet-ask .chip:not(.ink):is(:hover, :focus-visible)::before {
   opacity: 0.22;
 }
-.card[data-page="new"] #sheet .sheet-ask .chip.primary {
+.card[data-page="new"] #sheet .sheet-ask .chip.ink {
   font-size: 1.4rem;
   letter-spacing: 0.12em;
   padding: 0.5rem 1.8rem;
+}
+
+/* ── 两张纸：左「对话」、右「本局」 ───────────────────────────
+   左边（#chat.her）：她的——神色、她说的、和她说；下完了她的总评接在最后（#sumtalk）。右边（#ledger）：这一盘——记谱、吃子、形势（#gopanel），
+   下完了复盘那一页压在上面。两张同一种纸；左边那张贴着左窗沿、往左收，纸签挂在纸的右沿外面，毛边、厚度、影子、斜放都左右翻过来。
+   悬停拉开的（.peek）移开就收；点了钉住，纸签上一枚小朱点。 */
+.chat.her {
+  right: auto;
+  left: 0;
+  translate: -100% 0;
+}
+.chat.her.open {
+  translate: 0 0;
+}
+.chat.her .chat-toggle {
+  left: auto;
+  right: calc(-1 * var(--tab));
+}
+.chat.her .chat-toggle::before,
+.chat.her .chat-panel::before,
+.chat.her .chat-panel::after {
+  scale: -1 1;
+}
+.chat.her .chat-tab::before {
+  content: "›";
+}
+.chat.her .chat-panel {
+  padding-left: 2rem;
+  padding-right: 3.6rem;
+  transform-origin: 0 100%;
+}
+.chat.her:not(.open) .chat-panel {
+  rotate: -1.6deg;
+}
+.chat.her::before {
+  inset: 10px -10px -6px 0;
+  border-radius: 0 6px 6px 0;
+  translate: -6px -4px;
+}
+.chat.her.open::before {
+  translate: 0 0;
+}
+:root[data-motion="less"] .chat.her:not(.open) .chat-panel,
+:root[data-motion="off"] .chat.her:not(.open) .chat-panel {
+  rotate: none;
+}
+:root[data-motion="less"] .chat.her::before,
+:root[data-motion="off"] .chat.her::before {
+  translate: none;
+}
+/* 钉住了：纸签头上一枚小朱点（悬停拉开的没有） */
+.chat.open:not(.peek) .chat-toggle::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 0.35rem;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--vermilion);
+}
+/* 右边：记谱那一块铺满纸、自己滚（最后几手在底，xiangqi-play.js 画完滚到底）；复盘压上来时淡下去 */
+.ledger .chat-body > #gopanel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-bottom: none;
+  margin: 0;
+  overflow: hidden;
+}
+.ledger .chat-body > #gopanel[hidden] {
+  display: none;
+}
+.ledger .chat-body > #gopanel .xq-moves {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  scrollbar-width: none;
+}
+.ledger .chat-body > #gopanel .xq-moves::-webkit-scrollbar {
+  display: none;
+}
+/* 下完了「本局」就地换成复盘：记谱那一块收起，复盘那一页淡进来（不再是压上来的第二张纸）；局势折线在最上面慢一点淡入。
+   复盘这一页排成一列：折线、题跋、记谱头那一行不动，记谱自己滚 */
+.ledger.rv .chat-body > #gopanel {
+  display: none;
+}
+:root .chat.ledger.ledger .chat-body > #p-review {
+  inset: 0;
+  padding: 0;
+  translate: none;
+  opacity: 0;
+  overflow: hidden auto;
+  background: none;
+  box-shadow: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+:root .chat.ledger.ledger.rv .chat-body > #p-review {
+  opacity: 1;
+}
+.ledger.rv #rv-chart {
+  flex: none;
+  animation: rv-chart-in 1.1s ease both;
+}
+@keyframes rv-chart-in {
+  from {
+    opacity: 0;
+  }
+}
+:root[data-motion="less"] .ledger.rv #rv-chart,
+:root[data-motion="off"] .ledger.rv #rv-chart {
+  animation: none;
+}
+.ledger .chat-body > #p-review > :not(#rv-points) {
+  flex: none;
+}
+/* 复盘里点了「问她这一手 ›」：左边对话输入框上面一行朱字写问的是哪一手，× 换回和她说 */
+.askmove {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0.2rem 0 0.2rem;
+  font: 1rem/1.5 var(--font-song);
+  color: var(--vermilion);
+  letter-spacing: 0.04em;
+}
+.askmove[hidden] {
+  display: none;
+}
+.askmove button {
+  padding: 0 0.3rem;
+  font: inherit;
+  color: var(--muted);
+}
+.askmove button:hover,
+.askmove button:focus-visible {
+  color: var(--vermilion);
+}
+/* 她的总评：在左边对话里（复盘页那一段不再重复） */
+.sumtalk {
+  margin: 0.9rem 0 0.4rem;
+  flex: none;
+}
+.sumtalk[hidden],
+#rv-sum.in-talk {
+  display: none;
+}
+.sumtalk .sumtag {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.95rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+.sumtalk .sumtag::before,
+.sumtalk .sumtag::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--table-text) 22%, transparent);
+}
+.sumtalk .sum {
+  margin: 0.4rem 0 0;
+}
+/* 复盘里问她的：接在对话最后，问哪一手一行小字隔开 */
+.rvtalk {
+  flex: none;
+  margin: 0.6rem 0 0.4rem;
+  max-height: none;
+  overflow: visible;
+}
+.rvtalk[hidden] {
+  display: none;
+}
+
+/* ── 启蒙课表的字分档（docs/board-games-ui.md「界面字的分档」）────────────
+   一排印就是课表：印放大，印下一行淡小字「一、二……」；列表只摊开选着的那一课（大字课名 + 小字第几课和学到哪 +
+   一排小圆点 + 按钮）；别的课的行留给读屏（.fold 下看不见），「整套考一下」降成一行淡字。 */
+.card .primer-list:not(.jr) .pr-seals {
+  gap: 1.9rem 1.1rem;
+  margin: 1.4rem 0 2.4rem;
+  overflow: visible;
+}
+.card .primer-list:not(.jr) .pr-seal {
+  position: relative;
+  width: 3.8rem;
+  height: 3.8rem;
+  font-size: 2rem;
+}
+.card .primer-list:not(.jr) .pr-seal.two {
+  font-size: 1.3rem;
+}
+.pr-seal .no {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 0.45rem);
+  writing-mode: horizontal-tb;
+  font: 0.75rem/1 var(--font-song);
+  letter-spacing: 0.1em;
+  text-align: center;
+  color: var(--muted);
+  opacity: 0.8;
+}
+.pr-seal.sel .no {
+  color: var(--vermilion);
+  opacity: 1;
+}
+.pr-list.fold .pr-row:not(.sel) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.card .primer-list:not(.jr) .pr-list.fold {
+  border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  padding-top: 1rem;
+}
+.card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-pick {
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 1.4rem;
+  cursor: default;
+}
+.card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-name {
+  font-size: 3.2rem;
+  line-height: 1.2;
+  color: var(--text);
+}
+.card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-name::before {
+  display: none;
+}
+.card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-st {
+  font-size: 0.9rem;
+  letter-spacing: 0.15em;
+  color: var(--muted);
+}
+.pr-dots {
+  display: flex;
+  gap: 0.45rem;
+  margin: 0.4rem 0 1rem 0.3rem;
+}
+.pr-dots i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--text) 40%, transparent);
+}
+.pr-dots i.on {
+  background: var(--text);
+  border-color: var(--text);
+}
+.pr-dots i.cur {
+  border-color: var(--vermilion);
+  box-shadow: 0 0 0 0.12rem color-mix(in srgb, var(--vermilion) 25%, transparent);
+}
+.card .primer-list:not(.jr) .pr-foot .chip {
+  border-color: transparent;
+  background: none;
+  font-size: 0.9rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
 }

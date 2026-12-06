@@ -1,0 +1,311 @@
+// @ts-check
+// 新局笺（#sheet，docs/board-games-ui.md 方案乙）：笺开没开、执子和指点那两行、开始 / 收起 / 开新局（下着一盘时算认负或直接重开）、renderSheet。
+// 从 main.js 拆出来的（S、H 见 web/page-state.js）。
+
+import { H, S } from "../page-state.js";
+import { SHEET_VARIANTS, blitzMs, canUse, firstBy, freshVariants, variantsFor, withSeen } from "../variants.js";
+import { GAME } from "../games/index.js";
+import { KIND_NAME, SIDE_NAME, sheetLine, sheetModes, sheetRows, sideOf, withSide } from "../kinds.js";
+import { closeMenu } from "./index.js";
+import { renderNoModel } from "./pages.js";
+
+/** id 写死在 index.html 里的元素，一定在。 @param {string} id */
+const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
+
+// ── 棋签、新局笺（docs/board-games-ui.md 方案乙，U1）─────────────────────────────
+
+/** 正下着一局（换签前要问）：五子棋你下过子了；围棋、象棋（含启蒙第十课那一盘）下过子了。看记录、复盘、换一手不算。 */
+export function playingNow() {
+  if (S.viewing || S.review || S.branch) return false;
+  return H.alt().inProgress();
+}
+
+/** 棋盘那一块空着（这种棋还没开局，不在启蒙、残局、游历、记录、复盘里）：新局笺一直在。 */
+export function sheetIdle() {
+  if (S.viewing || S.review || S.branch || H.primerOn()) return false;
+  return !H.alt().started;
+}
+export const sheetShown = () => sheetIdle() || (S.sheetPinned && !S.viewing && !S.review && !S.branch);
+
+/** 启蒙、残局、游历里棋盘那一块现在是哪一种（笺上挑的还是它就只是收起，挑了别的才是「开始」）。 */
+export function sideNow() {
+  if (!H.sideMode()) return null;
+  return H.which[S.kind];
+}
+/** 笺上的主按钮是「收起」（下着一盘，或者在启蒙、残局、游历里没挑别的玩法）还是「开始」。 */
+const sheetCloses = () => playingNow() || (H.sideMode() && S.prefs.mode === sideNow());
+
+/** 赌注「执后手」定了下一盘谁先（"you" / "her"，盖过执子），没有是 null。和三种棋开局时判的一样（让子局不算）。 */
+function wagerFirst() {
+  return firstBy(S.prefs.mode, GAME[S.kind].handicap(S.prefs));
+}
+
+/**
+ * 新局笺「执子」那一行：随机 · 执先走的 · 执后走的，按棋种记（prefs.sides）。启蒙、残局、游历没有这一行；
+ * 围棋让子局照让子（受让的执黑）、象棋让先照谁让谁，这一行点不了、底下一句说为什么。
+ */
+function renderSides() {
+  const row = $("sheet-side");
+  const pm = S.prefs.mode;
+  row.hidden = H.asking() || !sheetRows(S.kind, H.modeShown()).side;
+  if (row.hidden) return;
+  const fixed = GAME[S.kind].handicapNote(S.prefs, pm);
+  const first = wagerFirst();
+  const cur = sideOf(S.prefs, S.kind);
+  for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (row.querySelectorAll("[data-side]"))) {
+    b.textContent = SIDE_NAME[S.kind][b.dataset.side];
+    H.setRadio(b, b.dataset.side === cur);
+    b.disabled = !!fixed;
+  }
+  $("side-note").textContent = fixed || (first ? `赌注：这一盘${first === "you" ? "你" : "她"}先${GAME[S.kind].verb}。` : "");
+}
+for (const b of document.querySelectorAll("[data-side]"))
+  b.addEventListener("click", () => {
+    S.prefs = withSide(S.prefs, S.kind, /** @type {string} */ (b.dataset.side));
+    H.savePrefs();
+    H.render();
+  });
+/**
+ * 新局笺「指点」那一行：对弈里一个开关，和难度各管各的（难度管她下多强，指点管她帮不帮你）。
+ * 只在对弈里有（启蒙、残局、游历、揭棋没有）；开着的那一局照指点局记。
+ */
+function renderCoach() {
+  const row = $("sheet-coach");
+  row.hidden = H.asking() || !sheetRows(S.kind, H.modeShown()).coach;
+  if (row.hidden) return;
+  // 内部照旧是玩法 guide（指点局）：开着 = prefs.mode "guide"，关着 = "play"
+  const on = S.prefs.mode === "guide";
+  for (const b of row.querySelectorAll("[data-coach]")) H.setRadio(b, (b.dataset.coach === "on") === on);
+  $("coach-note").textContent = on ? "要提示、问为什么都行，下坏了她拦一下。指点局不算成绩。" : "";
+}
+for (const b of document.querySelectorAll("[data-coach]"))
+  b.addEventListener("click", () => {
+    S.prefs.mode = b.dataset.coach === "on" ? "guide" : "play";
+    H.savePrefs();
+    H.render();
+  });
+
+/**
+ * 下着一盘时开新局：
+ * 新局页的主按钮是「开新局」。这一盘最后一手（谁下的都算）离现在 STALE_MS 以上：直接重开，那一盘作废（不算输、不进记录）；
+ * 不到：先问一句「现在开新局算你认输」（认输，开新局 · 接着下），认输照常收尾，接着开新的。
+ * 最后一手的时间：这次开着窗时自己记（trackMove）；关了窗再开、Cirra 重开的，照封盘时存进去的 movedAt。
+ */
+const STALE_MS = 30 * 60 * 1000;
+export const movedAt = {};
+export const movedN = {};
+export function trackMove() {
+  if (S.viewing || S.review || S.branch) return;
+  const n = H.alt().moves ?? 0;
+  if (movedN[S.kind] === n) return;
+  movedN[S.kind] = n;
+  movedAt[S.kind] = Date.now();
+}
+/** 正下着的这一盘隔了很久（能直接重开）。 */
+const staleGame = () => H.mustSettle() && Date.now() - (movedAt[S.kind] ?? Date.now()) >= STALE_MS;
+function newOverPlaying() {
+  S.sheetPinned = false;
+  if (S.menuOpen || S.menuPage) closeMenu();
+  else H.render();
+  if (staleGame()) {
+    H.startGame();
+    boardAfterStart();
+    return;
+  }
+  H.confirmAsk({
+    say: "这一局还没下完，现在另开一局算你认负。",
+    yes: "认负，另开一局",
+    no: "接着下",
+    from: $("act3"),
+    onYes: () => {
+      H.resignNow();
+      H.startGame();
+      boardAfterStart();
+    },
+  });
+}
+
+/**
+ * 开了一局以后：Esc 菜单、蒙层都收起，回到棋桌；
+ * 焦点到棋盘（启蒙的课表那一块是 #primer-list）。菜单收起本来就是直接藏（hidden），动效「少」「关」一样。
+ */
+function boardAfterStart() {
+  if (S.menuOpen || S.menuPage) {
+    S.menuOpen = false;
+    S.menuPage = null;
+  }
+  S.sheetPinned = false;
+  H.render();
+  if (H.asking()) return;
+  const list = $("primer-list");
+  (list && !list.hidden && list.getClientRects().length ? list : $("board")).focus({ preventScroll: true });
+}
+
+/** 新局笺上的「开始」：下着的时候（从上沿打开的）是收起；下着对弈、指点时是「开新局」（newOverPlaying）。 */
+export function sheetGo() {
+  if (H.mustSettle()) return newOverPlaying();
+  if (sheetCloses()) {
+    S.sheetPinned = false;
+    H.render();
+    sheetBack();
+    return;
+  }
+  H.startGame();
+  boardAfterStart();
+  // 以前每天第一盘盘中浮一枚「请」（greetToday）；现在每开一局整窗墨雾里都有「请」（startGame 里播）
+}
+
+/** 上沿「玩法 · 难度」、启蒙残局游历里的「换玩法」：打开 / 收起新局笺。 */
+export function toggleSheet() {
+  if (S.viewing || S.review || S.branch) return;
+  if (sheetIdle()) return $("sheet-go").focus();
+  S.sheetPinned = !S.sheetPinned;
+  H.render();
+  // 启蒙、残局、游历里打开：焦点在现在这个玩法上（宽窗口新局页上没有玩法那一行，是菜单顶上那一枚）
+  const curMode = () => [...document.querySelectorAll('#sheet [data-mode][aria-checked="true"]:not([hidden]), #menu [data-mm].on')].find((x) => x.offsetParent);
+  if (S.sheetPinned) ((H.primerOn() ? curMode() : null) ?? $("sheet-go")).focus();
+  else sheetBack();
+}
+
+/** 笺收起以后焦点回哪：启蒙、残局、游历里回「换玩法」，别的回棋盘。 */
+export function sheetBack() {
+  if (H.primerOn() && !$("swap").hidden) $("swap").focus();
+  else $("board").focus();
+}
+
+/**
+ * 刚解锁的花样：这次打开新局笺时细则自动展开着（sheetPeek，不改「细则展开着」那个偏好）、
+ * 那几个按钮带小点（freshDots）。笺收起、点了「收起细则」、点了那个按钮就没了；「看过了」当场存进偏好（seenNew），下次不再来。
+ */
+S.sheetPeek = false;
+export const freshDots = new Set();
+/** 花样各是什么（新局笺上那一排的悬停）。 */
+function variantTip(k) {
+  const what = {
+    mirror: "镜子局：她整盘照你的习惯下，只在差不多好的几手里挑，不放水。",
+    blitz: `快棋：每手五子棋、9 路围棋 ${blitzMs("gomoku") / 1000} 秒，13、19 路 ${blitzMs("go", 13) / 1000} 秒，象棋 ${blitzMs("xiangqi") / 1000} 秒，超时算输。`,
+    series: "三局两胜：先赢两盘的算赢这一场，和棋不算；让子局不算。",
+    renju: "连珠禁手：黑方三三、四四、长连不能下（谁执黑都一样）。",
+  }[k];
+  // 连珠禁手指点局里也用（kinds.js 的 sheetRows），别的只在对弈里
+  return `${what}${k === "renju" ? "" : "只在对弈里用，"}下一局起生效。`;
+}
+/** 「棋逢对手」是什么（新局笺上那一档的悬停）。 */
+export const ADAPT_TIP = "棋逢对手：她照你最近几盘的下法调自己的力气，一局里不变。";
+/** 对弈（不开指点）怎么下：挂在笺头那一行小字和「对弈」的悬停上。 */
+function playTip(k) {
+  return GAME[k].playTip;
+}
+function paintFresh() {
+  for (const k of SHEET_VARIANTS) {
+    const b = $(`v-${k}`);
+    const on = freshDots.has(k);
+    b.classList.toggle("fresh", on);
+    // 不只靠小点：悬停、读屏都说「新」
+    const name = b.textContent;
+    // 悬停写这一样是什么（笺上不再每次摆一段说明）；新的时候前面加「新 · 快棋」
+    b.title = on ? `新 · ${name}\n${variantTip(k)}` : variantTip(k);
+    if (on) b.setAttribute("aria-label", `${name}，新`);
+    else b.removeAttribute("aria-label");
+  }
+}
+
+export function renderSheet() {
+  // 菜单里点进了别的页（棋录、棋缘、设置……）：只留那一页，新局笺先不出（免得在菜单里点了『棋录』再切换玩法或棋盘时，
+  // 背景里能看到『新局』笺；换到一种还没开局的棋，sheetIdle 让笺出来，叠在棋录那一页后面）
+  const shown = sheetShown() && !(S.menuPage && S.menuPage !== "new");
+  const sheet = $("sheet");
+  sheet.hidden = !shown;
+  $("wrap").toggleAttribute("data-sheet", shown);
+  // 新局笺开着：虚化的盘上不画窗影、树影
+  H.lighting.setCalm(shown);
+  if (!shown) {
+    S.sheetPeek = false;
+    freshDots.clear();
+    paintFresh();
+    return;
+  }
+  // 她还在问「会下吗」时笺上只有那一问，细则露不出来：等答了再算
+  const fresh = H.asking() ? [] : freshVariants(S.prefs, S.kind);
+  if (fresh.length) {
+    if (!S.prefs.sheetMore) S.sheetPeek = true;
+    for (const id of fresh) freshDots.add(id);
+    S.prefs.seenNew = withSeen(S.prefs, fresh);
+    H.savePrefs();
+  }
+  paintFresh();
+  const playing = playingNow();
+  const line = sheetLine(S.kind, S.prefs, { first: wagerFirst() });
+  $("sheet-line").textContent = playing ? `下一局起 · ${line}` : line;
+  sheet.setAttribute("aria-label", `新局 · ${KIND_NAME[S.kind]}`);
+  // 细则（路数、让子、执红执黑、花样、长说明）：收着时只露玩法、难度、开始；小字后面带上开着的花样
+  const more = !!S.prefs.sheetMore || S.sheetPeek;
+  sheet.toggleAttribute("data-more", more);
+  $("sheet-more").setAttribute("aria-expanded", String(more));
+  $("sheet-more").textContent = more ? "收起细则" : "细则";
+  const v = variantsFor(S.kind, S.prefs, { mode: S.prefs.mode, handicap: GAME[S.kind].handicap(S.prefs) });
+  const on = [v.blitz && "快棋", v.series && "三局两胜", v.renju && "连珠禁手", v.mirror && "镜子局"].filter(Boolean);
+  if (!more && on.length) $("sheet-line").textContent += ` · ${on.join(" · ")}`;
+  $("sheet-x").hidden = sheetIdle();
+  $("sheet-go").textContent = H.mustSettle() ? "另开一局" : sheetCloses() ? "收起" : "开始";
+  $("sheet-go").title = H.mustSettle() ? (staleGame() ? "这一局隔了很久，直接重开（不算输）" : "这一局还没下完：现在另开一局算你认负") : "";
+  // 第一次下围棋、象棋：她问「会下吗」——答之前笺上只有这一问
+  const ask = H.asking();
+  $("sheet-ask").hidden = !ask;
+  $("sheet-ask-q").textContent = `你会下${KIND_NAME[S.kind]}吗？`;
+  for (const id of ["sheet-modes", "sheet-levels"]) $(id).hidden = ask;
+  // 答之前笺上只有这一问（围棋的路数、让子、两段说明、花样以前还露着）
+  if (ask) for (const id of ["go-set", "xq-set", "jq-set", "variants"]) $(id).hidden = true;
+  /** @type {HTMLElement} */ (sheet.querySelector(".sheet-go")).hidden = ask;
+  $("sheet-more").hidden = ask;
+  sheet.toggleAttribute("data-ask", ask);
+  renderNoModel();
+  // 别的棋还封着一盘：笺上一行「五子棋那一局还封着 · 回去」
+  const others = ["gomoku", "go", "xiangqi"].filter((k) => k !== S.kind && H.sealed[k]);
+  const box = $("sheet-sealed");
+  box.hidden = !others.length;
+  box.replaceChildren();
+  for (const k of others) {
+    const row = document.createElement("span");
+    row.textContent = `${KIND_NAME[k]}那一局还封着（第 ${H.sealed[k].turn} ${GAME[k].unit}）· `;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "link";
+    b.textContent = "回去";
+    b.addEventListener("click", () => H.pickKind(k));
+    row.append(b);
+    box.append(row);
+  }
+  const jOpen = !!H.JOURNEY[S.kind].data?.open;
+  const modes = sheetModes(S.kind, { journeyOpen: jOpen, jieqi: canUse("jieqi") });
+  for (const b of sheet.querySelectorAll("[data-mode]")) {
+    b.hidden = !modes.includes(/** @type {import("../kinds.js").SheetMode} */ (b.dataset.mode));
+    b.title = b.dataset.mode === "play" ? playTip(S.kind) : "";
+  }
+  // 只放这种玩法要的几样（kinds.js 的 sheetRows）；renderSettings 先按棋种摆过，这里再收
+  const md = H.modeShown();
+  const rows = sheetRows(S.kind, md);
+  const bare = !rows.level && !rows.side && !rows.goSet && !rows.xqHc && !rows.jq && !rows.variants;
+  sheet.toggleAttribute("data-bare", bare && !ask);
+  if (!ask) {
+    $("sheet-levels").hidden = !rows.level;
+    if (!rows.goSet) $("go-set").hidden = true;
+    if (!rows.xqHc && !rows.jq) $("xq-set").hidden = true;
+    if (!rows.jq) $("jq-set").hidden = true;
+    if (!rows.variants) $("variants").hidden = true;
+    else if (rows.variants === "renju") {
+      for (const k of ["blitz", "series", "mirror"]) $(`v-${k}`).hidden = true;
+      $("variants").hidden = $("v-renju").hidden;
+    }
+  }
+  $("sheet-more").hidden = ask || bare;
+  // 笺头那一行小字打头写玩法（新局页上不再挑玩法，看这里知道开的是什么）
+  if (!ask) {
+    const head = bare ? `${H.MODE_NAME[md]} · ${KIND_NAME[S.kind]}` : md === "jieqi" ? null : md === "guide" ? "对弈 · 指点 · " : `${H.MODE_NAME[md]} · `;
+    if (bare) $("sheet-line").textContent = playing ? `下一局起 · ${head}` : head;
+    else if (head) $("sheet-line").textContent = playing ? $("sheet-line").textContent.replace(/^下一局起 · /, `下一局起 · ${head}`) : head + $("sheet-line").textContent;
+  }
+  $("sheet-line").title = !ask && md === "play" ? playTip(S.kind) : "";
+  renderSides();
+  renderCoach();
+}

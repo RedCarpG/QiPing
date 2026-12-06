@@ -1,19 +1,20 @@
+// @ts-check
 // 画象棋棋盘（docs/xiangqi.md §4）：9 条纵线 × 10 条横线，河（楚河 汉界）、九宫斜线、炮位兵位的小标、上下两排纵线号
 // （下面红方「九 … 一」、上面黑方「1 … 9」；你执黑时整个棋盘转过来，你那边永远在下面）。
-// 子、选中（抬起一点）、能走的点（小圆点）、能吃的子（外面一圈）、最后一步（起点虚线方框、落点一道底色）、被将军（将上一圈朱红）、
+// 子、选中（抬起一点）、能走的点（小圆点）、能吃的子（外面一圈）、最后一步（落点贴着子一圈朱细线、来处朱空心小点）、被将军（将上一圈朱红）、
 // 走不了的点（闪一下）、键盘光标、拖着的子。只管画和「点在哪个交叉点」，规则、引擎都不在这里。
 // 样子全从 CSS 变量读（web/xiangqi-theme.css，它又照 theme.css 的颜色），换主题不改这里。
 // 动的：选着的子抬到 1.8、呼吸（效果层 web/feel-hand.js 的 selectHold，只在选着时转 rAF；放下 0.13 秒落回去）、
 // 走子拿起 → 划弧平移 → 落下压实（carryPiece，替掉以前 0.18 秒的「滑过去」）、吃子木子震碎（web/feel-capture.js，替掉以前 0.3 秒的淡出）、
 // 走不了的那一点闪一下（0.5 秒）；
-// 动完就停。动效「关」（web/motion.js）时直接画成最后的样子（选着的子静静抬着；闪一下换成一圈静的，0.6 秒后去掉）。
+// 动完就停。动效「关」（web/motion.js）时直接画成最后的样子（选着的子静静抬着；点错的 × 静静标着，0.6 秒后去掉）。
 // drop：{ by: "you" | "her", doubt }（她犹豫：先拿起来悬一下再走）；false 不播（现在没人传；换一手的那一盘照播）。不传就按 flip 猜谁走的。
 // 子的影子、抬高照 web/feel-light.js 那一套光：piece() 的 h 是离盘面多高（× 半径；选中、拖着、走着都是抬起的）。
 
 import { BLACK, HIDDEN, KING, RED, colorOf, faceOf, typeOf } from "./xiangqi-rules.js";
 
 const FLASH_MS = 500;
-import { SHOULD_ALPHA, drawShould } from "./should-mark.js";
+import { PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawCursor, drawFlash, drawFrom, drawHint, drawHintMoves, drawLastRing, drawPath as drawMarkPath, drawPending, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
 import { coordBand, coordIndices, coordPx, coordStride } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { haloOf, label, litFor, solid, reliefPiece } from "./feel-lighting.js";
@@ -46,8 +47,9 @@ const BLACK_FILES = "123456789";
 
 /** @param {HTMLCanvasElement} canvas */
 export function createXiangqiBoardView(canvas) {
-  let g = canvas.getContext("2d");
+  let g = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
   let px = 0;
+  /** 颜色、材质（CSS 变量读来的；key 是缓存小图用的名字，用到时才算）。 @type {any} */
   let colors = readColors();
   let state = null;
   /** 上一次画的格子（抄一份）。 */
@@ -127,15 +129,12 @@ export function createXiangqiBoardView(canvas) {
       shadow: v("--xq-shadow", "rgb(60 45 30 / 0.35)"),
       rim: v("--lift-rim", "transparent"),
       dot: v("--xq-dot", "rgb(31 79 134 / 0.75)"),
-      last: v("--xq-last", "rgb(31 79 134 / 0.16)"),
-      lastEdge: v("--xq-last-edge", "rgb(31 79 134 / 0.6)"),
       check: v("--xq-check", "#c23b22"),
       vermilion: v("--vermilion", "#b8371f"),
       good: v("--good", "#2f6f73"),
       winUnder: v("--win-under", "rgb(246 240 227 / 0.8)"),
-      cursor: v("--cursor", "#1f4f86"),
-      hint: v("--hint", v("--cursor", "#1f4f86")),
-      cursorGlow: v("--cursor-glow", "rgb(31 79 134 / 0.18)"),
+      // 记号的颜色（墨蓝你的、石青建议、朱刚发生的；web/marks.js）
+      ...markColors(v),
       // 材质（web/feel-material.js）：纸纹；木子的木纹、清漆、刻字
       mat: matOf({
         surface: v("--mat-surface", "none"),
@@ -184,6 +183,7 @@ export function createXiangqiBoardView(canvas) {
   }
 
   /** 格子号 → 画布上的点（flip：你执黑，转过来）。 */
+  /** @returns {[number, number]} */
   function pointOf(s) {
     const { step, x0, y0 } = geometry();
     let f = s % 9;
@@ -341,6 +341,10 @@ export function createXiangqiBoardView(canvas) {
   /**
    * 一颗子。cell：它在哪一格（木纹角度跟着那一格上的子）；grain：直接给角度（碎子那颗已经不在格子上了）。
    * 落着的、抬着的、走着的、碎块剪的都从同一张小图画。
+   * @param {number} cx
+   * @param {number} cy
+   * @param {number} p
+   * @param {{ alpha?: number, h?: number, scale?: number, shadow?: boolean, squash?: number, tilt?: any, press?: number, cell?: number | null, grain?: number | null, at?: any }} [o]
    */
   function piece(cx, cy, p, { alpha = 1, h = 0, scale = 1, shadow = true, squash = 1, tilt = null, press = 0, cell = null, grain = null, at = null } = {}) {
     const { step } = geometry();
@@ -391,7 +395,12 @@ export function createXiangqiBoardView(canvas) {
   function litPiece(cx, cy, p, hidden, ang, base, at) {
     const L = litFor(canvas);
     if (!L) return null;
-    return L.litSprite({
+    return L.litSprite(litSpec(cx, cy, p, hidden, ang, base, at));
+  }
+
+  /** 交给光照层算一颗子的那一份（litPiece 用，闲时预热 restSpecs 也用：两边的 key 得一样）。 */
+  function litSpec(cx, cy, p, hidden, ang, base, at) {
+    return {
       key: `xq|${p}|${hidden ? 1 : 0}|${ang.toFixed(3)}|${fontKey() ? 1 : 0}|${themeKey()}`,
       r: base,
       at: at ?? [cx, cy],
@@ -405,7 +414,21 @@ export function createXiangqiBoardView(canvas) {
         }
       },
       relief: (hg, mg, e, top, x, y, rr) => reliefPiece(hg, mg, e, top, x, y, rr, hidden ? null : faceOf(p), `700 ${Math.max(13, Math.round(rr * 1.12))}px ${FONT}`),
+    };
+  }
+
+  /** 盘上每颗子在它那一格上打过光的样子（闲时预热：将军一下把将和附近二三十颗子拿到效果层上，不用当场现算）。 */
+  function restSpecs() {
+    if (!state || !px) return [];
+    const base = quant(geometry().step * PIECE_R);
+    const out = [];
+    state.cells.forEach((p, i) => {
+      if (!p) return;
+      const [x, y] = pointOf(i);
+      const hidden = !!(p & HIDDEN) && !(state?.reveal && typeOf(p));
+      out.push(litSpec(x, y, p, hidden, grains[i] ?? grainOf(0, p), base, null));
     });
+    return out;
   }
 
   /** 子面（画进小图）：木面 + 木纹 + 清漆的柔光 + 外圈 + 刻进去的里圈和字；暗子是背面。 */
@@ -516,7 +539,9 @@ export function createXiangqiBoardView(canvas) {
    *   targets?: number[], check?: number | null, cursor?: number | null, drag?: { s: number, x: number, y: number } | null,
    *   moves?: number, dim?: boolean, pending?: { move: number } | null, hints?: number[],
    *   threats?: { chased: number[], line: [number, number] | null } | null,
-   *   show?: number[], marks?: number[], picked?: number[], ghosts?: { s: number, n: number }[], numbers?: { s: number, n: number }[], paths?: { from: number, to: number }[] }} next
+   *   show?: number[], marks?: number[], picked?: number[], ghosts?: { s: number, n: number }[], numbers?: { s: number, n: number }[], paths?: { from: number, to: number }[],
+   *   drop?: any, good?: number | null, checkMark?: boolean, block?: { cell: number, keys?: number[], points?: number[], onPieces?: boolean } | null,
+   *   crossed?: number | null, goodMark?: number | null, should?: { s: number, n?: number }[] }} next
    * pending：指导里拦着的那一步（子停在落点、半透明）；hints：推荐着（起点虚线框、落点虚线圈 + 1、2）；
    * threats：被捉的子（朱色小角）、叫杀的线（淡朱虚线指向将）。
    * 启蒙（docs/primer.md §2.3）：show 题里「圈着的那一点」（细实线圈）；marks 第二级提示标的点（虚线圈）；picked 多选题点了的点
@@ -533,17 +558,19 @@ export function createXiangqiBoardView(canvas) {
     state = next;
     // 新的一步：拿起 → 划弧 → 落下（拖过去的直接在）、吃的子震碎（悔棋、换局不动：被吃的子直接放回去）
     const key = `${next.moves ?? -1}`;
-    const fresh = prev && key !== lastKey && next.moves === (prev.moves ?? -1) + 1 && next.last >= 0;
+    // 没给 last 当 -1（不是新的一步）
+    const last = next.last ?? -1;
+    const fresh = prev && key !== lastKey && next.moves === (prev.moves ?? -1) + 1 && last >= 0;
     // 吃掉的是谁：看上一次画的那一份（next.cells 和 prev.cells 常常是同一个数组，已经走过了）
-    const eaten = fresh && next.drop !== false ? seen[next.last >> 7] || 0 : 0;
+    const eaten = fresh && next.drop !== false ? seen[last >> 7] || 0 : 0;
     // 木纹跟着子走：被吃那颗的角度先拿出来给碎子
     const tracked = trackGrains(prev, next, key);
     const eatenGrain = fresh ? tracked : null;
     if (key !== lastKey && !fresh) for (const d of drops.splice(0)) d.end();
     lastKey = key;
     seen = Array.from(next.cells);
-    const from = fresh ? next.last & 127 : -1;
-    const to = fresh ? next.last >> 7 : -1;
+    const from = fresh ? last & 127 : -1;
+    const to = fresh ? last >> 7 : -1;
     // 选着的子：挂在效果层上呼吸；走了就不落回去，走子从它现在的高度接着拿
     const sel = next.selected !== null && next.selected !== undefined && next.selected >= 0 && next.cells[next.selected] ? next.selected : null;
     const moved = fresh && prev?.selected === from;
@@ -553,12 +580,6 @@ export function createXiangqiBoardView(canvas) {
     const who = fresh ? (next.drop?.by ?? (colorOf(next.cells[to]) === (next.flip ? BLACK : RED) ? "you" : "her")) : "you";
     const cap = eaten && !dragged ? xqCapture(A, { cell: to, piece: eaten, by: who, seed: (next.moves ?? 0) * 131 + to, grain: eatenGrain }) : null;
     if (eaten && dragged) xqCaptureAlone(A, { cell: to, piece: eaten, by: who, seed: (next.moves ?? 0) * 131 + to, grain: eatenGrain });
-    // 声音（web/feel-sound.js）：落子「啪」/ 吃子 / 将军，各在命中那一刻；动效关了照响
-    if (fresh && next.drop !== false) {
-      const ck0 = next.check !== null && next.check !== undefined && next.check >= 0 ? checkKind(next.cells, next.check, to) : null;
-      const h00 = moved ? r.h || HEIGHT.select : 0;
-      moveSound({ piece: next.cells[to], eaten, by: who, h0: h00, doubt: who === "her" && !!next.drop?.doubt, dragged, check: dragged ? null : ck0 });
-    }
     if (fresh && next.drop !== false && !dragged) {
       const p = next.cells[to];
       const by = who;
@@ -566,9 +587,16 @@ export function createXiangqiBoardView(canvas) {
       // 这一步将军：按将军的那颗子播（车弦震、马踏蹄、炮隔山打牛、兵顶一下）；她将你、你将她都播
       const ck = next.check !== null && next.check !== undefined && next.check >= 0 ? checkKind(next.cells, next.check, to) : null;
       // 大「将」：只有对弈、指点的那一盘给 checkMark（游历、启蒙、复盘不给），将死那一步也不给
-      const played = ck && checkMove(A, { from, to, piece: p, king: next.check, check: ck, h0, cap, mark: !!next.checkMark });
+      const played = ck && checkMove(A, { from, to, piece: p, king: /** @type {number} */ (next.check), check: ck, h0, cap, mark: !!next.checkMark });
       if (!played) carryPiece(A, { from, to, piece: p, h0, doubt: by === "her" && !!next.drop?.doubt, cap });
       if (next.good === next.last) goodMark(A, { cell: to, at: motion() === "normal" ? 600 : 400 });
+    }
+    // 声音（web/feel-sound.js）：落子「啪」/ 吃子 / 将军，各在命中那一刻；动效关了照响。
+    // 在动效起了以后再排：效果层当场那一帧画得久时动效从画完算起（web/feel.js 的 play），声音也得从那时算才对得上
+    if (fresh && next.drop !== false) {
+      const ck0 = next.check !== null && next.check !== undefined && next.check >= 0 ? checkKind(next.cells, next.check, to) : null;
+      const h00 = moved ? r.h || HEIGHT.select : 0;
+      moveSound({ piece: next.cells[to], eaten, by: who, h0: h00, doubt: who === "her" && !!next.drop?.doubt, dragged, check: dragged ? null : ck0 });
     }
     // 揭棋翻开：同一个局面（认输、和）或刚走的那一步（将死）从扣着换成翻开，背面淡掉，不整盘一下换掉
     if (prev && !prev.reveal && next.reveal && (fresh || next.moves === prev.moves)) revealFx(next);
@@ -578,7 +606,7 @@ export function createXiangqiBoardView(canvas) {
       blockKey = bk;
       if (blockFx?.live()) blockFx.end();
       const pm = next.pending?.move;
-      blockFx = next.block ? blockFocus(A, { ...next.block, mine: pm !== undefined ? { cell: pm >> 7, v: next.cells[pm & 127], src: pm & 127 } : null }) : null;
+      blockFx = next.block ? blockFocus(A, { ...next.block, mine: pm !== undefined ? /** @type {{ cell: number, v: number }} */ ({ cell: pm >> 7, v: next.cells[pm & 127], src: pm & 127 }) : null }) : null;
       if (next.block) blockSound();
     }
     paint();
@@ -647,7 +675,7 @@ export function createXiangqiBoardView(canvas) {
   }
 
   /**
-   * 演示里一颗子走到一点的路：淡的实线，末端一个小箭头。马先直走一格（马腿）再斜一格，别的子直线过去
+   * 演示里一颗子走到一点的路：石青虚线（演示 = 还没下），末端一个小箭头（web/marks.js 的 drawPath）。马先直走一格（马腿）再斜一格，别的子直线过去
    * （相的田字斜线正好穿过象眼）。格子号 = 列 + 行 × 9。
    */
   function drawPath(from, to) {
@@ -663,6 +691,7 @@ export function createXiangqiBoardView(canvas) {
     }
     pts.push(pointOf(to));
     // 起点让出子的半径，终点停在手数那一圈外面
+    /** @returns {[number, number]} */
     const trim = (a, b, d) => {
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       return [a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len];
@@ -670,29 +699,7 @@ export function createXiangqiBoardView(canvas) {
     const start = trim(pts[0], pts[1], step * 0.44);
     const n = pts.length;
     const end = trim(pts[n - 1], pts[n - 2], step * 0.3);
-    const line = [start, ...pts.slice(1, -1), end];
-    g.save();
-    g.strokeStyle = colors.hint;
-    g.fillStyle = colors.hint;
-    g.globalAlpha = 0.8;
-    g.lineWidth = Math.max(2, step * 0.07);
-    g.lineCap = "round";
-    g.lineJoin = "round";
-    g.beginPath();
-    g.moveTo(line[0][0], line[0][1]);
-    for (const [x, y] of line.slice(1)) g.lineTo(x, y);
-    g.stroke();
-    // 箭头
-    const [px0, py0] = line[line.length - 2];
-    const ang = Math.atan2(end[1] - py0, end[0] - px0);
-    const ah = Math.max(7, step * 0.2);
-    g.beginPath();
-    g.moveTo(end[0], end[1]);
-    g.lineTo(end[0] - ah * Math.cos(ang - 0.45), end[1] - ah * Math.sin(ang - 0.45));
-    g.lineTo(end[0] - ah * Math.cos(ang + 0.45), end[1] - ah * Math.sin(ang + 0.45));
-    g.closePath();
-    g.fill();
-    g.restore();
+    drawMarkPath(g, [start, ...pts.slice(1, -1), end], step, colors);
   }
 
   /** 走不了的那一点闪一下。 */
@@ -708,7 +715,7 @@ export function createXiangqiBoardView(canvas) {
     const off = [state.selected ?? -1, state.drag?.s ?? -1, state.pending ? state.pending.move & 127 : -1, ...(state.ghosts ?? []).map((x) => x.s), ...(state.should ?? []).map((m) => m.s)].join(",");
     const marks = [state.last ?? -1, state.check ?? -1, (state.picked ?? []).join(","), state.flip ? 1 : 0, state.dim ? 1 : 0, state.reveal ? 1 : 0].join(";");
     const gr = grains.map((a) => (a === null ? "" : a.toFixed(3))).join(",");
-    return ["xq", px, dpr(), themeKey(), colors.grid, colors.frame, colors.river, colors.last, colors.lastEdge, colors.check, fontKey() ? 1 : 0, Array.prototype.join.call(state.cells, ","), gr, lift, off, marks].join("|");
+    return ["xq", px, dpr(), themeKey(), colors.grid, colors.frame, colors.river, colors.check, fontKey() ? 1 : 0, Array.prototype.join.call(state.cells, ","), gr, lift, off, marks].join("|");
   }
 
   /** 高度图、材质图：线、楚河汉界刻进去一点，子是圆柱 + 倒角、字刻进去。 */
@@ -730,6 +737,7 @@ export function createXiangqiBoardView(canvas) {
   }
 
   /** 预热用（feel-hand.js 的 rehearseSoon）：盘上第一颗、最后一颗子（一红一黑），画在第一颗那一格上；光照层开着时画法不一样，分开预热。 */
+  /** @returns {import("./feel-hand.js").RehearseSpec | null} */
   const warmSpec = () => {
     if (!state || !px) return null;
     const cells = state.cells;
@@ -760,6 +768,8 @@ export function createXiangqiBoardView(canvas) {
       }
       L.commit({ relief: reliefOf(scenePieces), surface: surfaceOf() });
     }
+    // 闲下来把盘上的子打过光的样子先算好（换了光、主题时小图清了，盘面 key 没变也要再算）
+    L.warmSprites(restSpecs);
     paintPass("marks");
   }
 
@@ -780,23 +790,6 @@ export function createXiangqiBoardView(canvas) {
       haloOn = false;
     }
     let busy = false;
-    // 最后一步：起点虚线方框、落点一道底色
-    if (S && state.last >= 0) {
-      const [fx, fy] = pointOf(state.last & 127);
-      const [tx, ty] = pointOf(state.last >> 7);
-      g.save();
-      g.strokeStyle = colors.lastEdge;
-      g.lineWidth = Math.max(1, step * 0.04);
-      g.setLineDash([step * 0.1, step * 0.08]);
-      const a = step * 0.36;
-      g.strokeRect(fx - a, fy - a, a * 2, a * 2);
-      g.setLineDash([]);
-      g.fillStyle = colors.last;
-      g.beginPath();
-      g.arc(tx, ty, step * 0.52, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
-    }
     // 被将着：将底下一层淡朱晕（将军那一下播完就停在这个样子；应将以后撤），压在子底下
     if (S && state.check != null && state.check >= 0 && !lifted.has(state.check)) {
       const [x, y] = pointOf(state.check);
@@ -804,17 +797,9 @@ export function createXiangqiBoardView(canvas) {
     }
     const pendFrom = state.pending ? state.pending.move & 127 : -1;
     const ghost = new Set((state.ghosts ?? []).map((x) => x.s));
-    // 复盘里该走的（三种棋一个画法，web/should-mark.js）
+    // 复盘里该走的（三种棋一个画法，web/marks.js）
     const should = (state.should ?? []).filter((m) => state.cells[m.s]);
     const shouldAt = new Set(should.map((m) => m.s));
-    // 启蒙：多选题点了的点（淡底，压在子下面）
-    for (const s of S ? (state.picked ?? []) : []) {
-      const [x, y] = pointOf(s);
-      g.fillStyle = colors.last;
-      g.beginPath();
-      g.arc(x, y, step * 0.5, 0, Math.PI * 2);
-      g.fill();
-    }
     for (let s = 0; s < 90; s++) {
       const p = state.cells[s];
       if (!p || s === state.drag?.s || s === pendFrom || lifted.has(s)) continue;
@@ -839,28 +824,15 @@ export function createXiangqiBoardView(canvas) {
       g.stroke();
       g.restore();
     }
-    // 多选题点了的点：一圈
+    // 多选题点了的点（你的选择）：墨蓝实线圈，空点上再加一颗墨蓝小点
     for (const s of state.picked ?? []) {
       const [x, y] = pointOf(s);
-      g.save();
-      g.strokeStyle = colors.hint;
-      g.lineWidth = Math.max(2, step * 0.06);
-      g.beginPath();
-      g.arc(x, y, step * 0.46, 0, Math.PI * 2);
-      g.stroke();
-      g.restore();
+      drawPicked(g, x, y, step, colors, !state.cells[s]);
     }
-    // 第二级提示：「看这里」，虚线圈
+    // 第二级提示：「看这里」，同提示（石青虚线圈），在子上的贴着子
     for (const s of state.marks ?? []) {
       const [x, y] = pointOf(s);
-      g.save();
-      g.strokeStyle = colors.hint;
-      g.lineWidth = Math.max(1.5, step * 0.055);
-      g.setLineDash([step * 0.1, step * 0.07]);
-      g.beginPath();
-      g.arc(x, y, step * 0.54, 0, Math.PI * 2);
-      g.stroke();
-      g.restore();
+      drawHint(g, { x, y, step, C: colors, onStone: !!state.cells[s] });
     }
     // 演示：点出能走的点时，从那颗子到每一点的路（先画，手数压在上面）
     for (const pth of state.paths ?? []) drawPath(pth.from, pth.to);
@@ -872,18 +844,12 @@ export function createXiangqiBoardView(canvas) {
       drawShould(g, { x, y, step, n: m.n, count: should.length, hint: colors.hint, on: colors.face, font: FONT });
     }
     if (state.pending) {
-      // 还没落的那一步：起点留一个虚线圈，子在落点半透明
+      // 还没落定的那一步（你的）：来处墨蓝空心小点，子在落点半透明、外面一圈墨蓝虚线
       const [fx, fy] = pointOf(pendFrom);
       const [tx, ty] = pointOf(state.pending.move >> 7);
-      g.save();
-      g.strokeStyle = colors.dot;
-      g.lineWidth = Math.max(1, step * 0.035);
-      g.setLineDash([step * 0.08, step * 0.08]);
-      g.beginPath();
-      g.arc(fx, fy, step * 0.4, 0, Math.PI * 2);
-      g.stroke();
-      g.restore();
-      if (!lifted.has(state.pending.move >> 7)) piece(tx, ty, state.cells[pendFrom], { alpha: 0.55, cell: pendFrom });
+      drawFrom(g, fx, fy, step, colors.cursor);
+      if (!lifted.has(state.pending.move >> 7)) piece(tx, ty, state.cells[pendFrom], { alpha: PENDING_ALPHA, cell: pendFrom });
+      drawPending(g, tx, ty, step, colors);
     }
     // 再想一手：你原来那一步——起点（子还在那）一圈虚线，
     // 落点一枚淡淡的同一颗子、朱笔划掉（同五子棋的 crossed）
@@ -894,7 +860,7 @@ export function createXiangqiBoardView(canvas) {
         const [fx, fy] = pointOf(from);
         const [tx, ty] = pointOf(state.crossed >> 7);
         g.save();
-        g.strokeStyle = colors.vermilion;
+        g.strokeStyle = colors.mark;
         g.globalAlpha = 0.85;
         g.lineWidth = Math.max(1.2, step * 0.04);
         g.setLineDash([step * 0.08, step * 0.07]);
@@ -902,56 +868,13 @@ export function createXiangqiBoardView(canvas) {
         g.arc(fx, fy, step * 0.5, 0, Math.PI * 2);
         g.stroke();
         g.restore();
-        piece(tx, ty, p, { alpha: 0.38, shadow: false, cell: from });
-        // 一笔由粗到细的朱色斜划
-        const r = step * 0.62;
-        g.save();
-        g.strokeStyle = colors.vermilion;
-        g.lineCap = "round";
-        g.globalAlpha = 0.92;
-        const pts = 8;
-        for (let k = 0; k < pts; k++) {
-          const at = (t) => [tx - r * 0.78 + r * 1.6 * t, ty - r * 0.62 + r * 1.2 * t + Math.sin(t * Math.PI) * r * 0.12];
-          const [x0, y0] = at(k / pts);
-          const [x1, y1] = at((k + 1) / pts);
-          g.lineWidth = Math.max(1.6, step * (0.2 - 0.13 * (k / pts)));
-          g.beginPath();
-          g.moveTo(x0, y0);
-          g.lineTo(x1, y1);
-          g.stroke();
-        }
-        g.restore();
+        piece(tx, ty, p, { alpha: STRUCK_ALPHA, shadow: false, cell: from });
+        drawStrike(g, tx, ty, step, colors);
       }
     }
-    // 推荐着：起点虚线方框、落点虚线圈 + 序号
-    (state.hints ?? []).forEach((m, k) => {
-      if (m < 0) return;
-      const [fx, fy] = pointOf(m & 127);
-      const [tx, ty] = pointOf(m >> 7);
-      g.save();
-      g.strokeStyle = colors.hint;
-      g.lineWidth = Math.max(1.5, step * 0.05);
-      g.setLineDash([step * 0.1, step * 0.07]);
-      const a = step * 0.47;
-      g.strokeRect(fx - a, fy - a, a * 2, a * 2);
-      g.beginPath();
-      g.arc(tx, ty, step * 0.47, 0, Math.PI * 2);
-      g.stroke();
-      g.setLineDash([]);
-      const r = Math.max(8, step * 0.2);
-      const nx = tx + step * 0.38;
-      const ny = ty - step * 0.38;
-      g.fillStyle = colors.hint;
-      g.beginPath();
-      g.arc(nx, ny, r, 0, Math.PI * 2);
-      g.fill();
-      g.fillStyle = colors.face;
-      g.font = `700 ${Math.max(11, Math.round(r * 1.3))}px ${FONT}`;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.fillText(String(k + 1), nx, ny + r * 0.06);
-      g.restore();
-    });
+    // 推荐着：起点到落点一支石青虚线箭头（web/marks.js 的 drawHintMoves）
+    const hints = (state.hints ?? []).filter((m) => m >= 0).map((m) => ({ from: pointOf(m & 127), to: pointOf(m >> 7), onStone: !!state.cells[m >> 7] }));
+    drawHintMoves(g, hints, step, colors, colors.face, FONT);
     // 威胁：被捉的子四角朱色小角；叫杀一道淡朱虚线指向将
     if (state.threats) {
       g.save();
@@ -986,14 +909,11 @@ export function createXiangqiBoardView(canvas) {
       }
       g.restore();
     }
-    // 最后一步的落点：子外面再一圈细线（底色被子挡住大半；子还在手上时不画）
-    if (state.last >= 0 && !lifted.has(state.last >> 7)) {
-      const [tx, ty] = pointOf(state.last >> 7);
-      g.strokeStyle = colors.lastEdge;
-      g.lineWidth = Math.max(1, step * 0.035);
-      g.beginPath();
-      g.arc(tx, ty, step * 0.5, 0, Math.PI * 2);
-      g.stroke();
+    // 最后一步：落点贴着子一圈朱细线（子还在手上时不画），来处一颗朱空心小点
+    if (state.last >= 0) {
+      const [fx, fy] = pointOf(state.last & 127);
+      if (!state.cells[state.last & 127]) drawFrom(g, fx, fy, step, colors.mark);
+      if (!lifted.has(state.last >> 7)) drawLastRing(g, ...pointOf(state.last >> 7), step, colors);
     }
     // 被将军：将上一圈朱红
     if (state.check != null && state.check >= 0 && !lifted.has(state.check)) {
@@ -1025,43 +945,12 @@ export function createXiangqiBoardView(canvas) {
         g.fill();
       }
     }
-    if (state.cursor != null && state.cursor >= 0) {
-      const [x, y] = pointOf(state.cursor);
-      g.fillStyle = colors.cursorGlow;
-      g.beginPath();
-      g.arc(x, y, step * 0.56, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = colors.cursor;
-      g.lineWidth = Math.max(1.5, step * 0.045);
-      const a = step * 0.46;
-      const b = step * 0.16;
-      for (const [sx, sy] of [
-        [-1, -1],
-        [1, -1],
-        [-1, 1],
-        [1, 1],
-      ]) {
-        g.beginPath();
-        g.moveTo(x + sx * a, y + sy * (a - b));
-        g.lineTo(x + sx * a, y + sy * a);
-        g.lineTo(x + sx * (a - b), y + sy * a);
-        g.stroke();
-      }
-    }
+    if (state.cursor != null && state.cursor >= 0) drawCursor(g, ...pointOf(state.cursor), step, colors);
+    // 走不了的那一点：朱 × 一闪
     if (flash) {
       const ft2 = (now - flash.t) / FLASH_MS;
-      const [x, y] = pointOf(flash.s);
       if (still() || ft2 < 1) {
-        g.strokeStyle = colors.check;
-        g.globalAlpha = still() ? 0.9 : 1 - ft2;
-        g.lineWidth = Math.max(2, step * 0.07);
-        g.beginPath();
-        g.moveTo(x - step * 0.2, y - step * 0.2);
-        g.lineTo(x + step * 0.2, y + step * 0.2);
-        g.moveTo(x + step * 0.2, y - step * 0.2);
-        g.lineTo(x - step * 0.2, y + step * 0.2);
-        g.stroke();
-        g.globalAlpha = 1;
+        drawFlash(g, ...pointOf(flash.s), step, colors, still() ? 0.9 : 1 - ft2);
         if (!still()) busy = true;
       } else flash = null;
     }

@@ -1,9 +1,21 @@
+// @ts-check
 // 棋缘 Q2 在页面这一半（docs/board-games/bond.md §3.3、§3.5）：插件推来的学你（你的样子、比例）、赌注、三局两胜、她提过的玩法；
 // 三种棋的页面都从这里拿：这一局开着哪几样、她落子前在差不多好的几步里挑像你的、快棋的钟、赌注怎么摆。
 // 判法在插件和 mimic.js；这里只存插件推来的、算这一局的开关。
 
 import { DELTA, pickLike } from "./mimic.js";
 
+/**
+ * @typedef {{ stake: string, loser: string, text: string }} Owe 欠着的赌注
+ * @typedef {{
+ *   access: { debug: boolean, debuggable: boolean, as: string | null, stage: number, real: number, stageName: string, can: Record<string, boolean>, hidden?: boolean },
+ *   mimic: Record<string, { profile: any, rate: number }>,
+ *   wager: { owe?: Owe | null, cur?: unknown, [more: string]: unknown } | null,
+ *   series: { game: string, you: number, her: number } | null,
+ * }} Q2State
+ */
+
+/** @type {Q2State} */
 export const Q2 = {
   /**
    * 能不能用某样（插件 src/access.ts 的 accessView，{ type: "access" } 推来）：页面不自己算棋缘。
@@ -37,6 +49,11 @@ export const blitzMs = (game, size) => (game === "xiangqi" ? 40_000 : game === "
 export const canUse = (id) => !!Q2.access.can?.[id];
 
 /** 这一局开着哪几样（和插件 variants() 同一套：能用、你打开了）。 */
+/**
+ * @param {string} game
+ * @param {Record<string, unknown>} prefs
+ * @param {{ mode?: string, handicap?: boolean }} [opts]
+ */
 export function variantsFor(game, prefs, { mode, handicap = false } = {}) {
   const has = canUse;
   const play = mode === "play";
@@ -49,6 +66,7 @@ export function variantsFor(game, prefs, { mode, handicap = false } = {}) {
 }
 
 /** 欠着的赌注这一盘要兑现的（对弈、不让子）：{ stake, loser } 或 null。 */
+/** @returns {Owe | null} */
 export function oweFor(mode, handicap) {
   const o = Q2.wager?.owe;
   if (!o || mode !== "play" || handicap) return null;
@@ -100,6 +118,7 @@ export function variantLine(game, v, { left = null, mode = "play", handicap = fa
  * 快棋的钟：轮到你时 start，你落子、悔棋、一局完了 stop；暂停时 pause / resume（停表）。到点 onOut。
  * onTick 每秒一次（只改字，不做动画）。
  */
+/** @param {{ onTick?: (left: number) => void, onOut?: () => void, now?: () => number, timers?: Pick<typeof globalThis, "setInterval" | "clearInterval"> }} [opts] */
 export function createClock({ onTick, onOut, now = () => Date.now(), timers = globalThis } = {}) {
   let left = null;
   let since = 0;

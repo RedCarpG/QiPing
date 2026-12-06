@@ -46,7 +46,9 @@ export type Page = {
   getAttribute(sel: string, a: string): Promise<string | null>;
   locator(sel: string): { boundingBox(): Promise<Box | null> };
   $(sel: string): Promise<{ boundingBox(): Promise<Box> }>;
-  keyboard: { press(k: string): Promise<void> };
+  keyboard: { press(k: string): Promise<void>; type(text: string): Promise<void> };
+  inputValue(sel: string): Promise<string>;
+  hover(sel: string): Promise<void>;
   mouse: { move(x: number, y: number, o?: { steps?: number }): Promise<void>; click(x: number, y: number): Promise<void> };
   clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void>; fastForward(ms: number): Promise<void> };
   emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;

@@ -1,0 +1,60 @@
+// web/play/index.js 的类型（测试用）。
+import type { GameEntry } from "../games/index.js";
+
+export const LEVEL_NAME: Record<"easy" | "normal" | "hard" | "adaptive", string>;
+export const UNDOS: Record<string, number | null>;
+export const MIN_THINK_MS: number;
+export const SAFE_PCT: number;
+export const SWITCH_DELAY: number;
+export function sealOf(result: { result: "you" | "her" | "draw" } | null | undefined): string;
+
+export interface PlayHooks<R = unknown> {
+  gen(): number;
+  moves(): number;
+  ended(): boolean;
+  blocked(waiting: boolean): boolean;
+  next(raws: (R | undefined)[]): number;
+  analyze(k: number, done: (raw: R) => void): () => void;
+  emit(k: number, before: R, after: R | null): void;
+  dropStale?: boolean;
+  clockOn(): boolean;
+  held(): boolean;
+  blitzMs(): number;
+  timeUp?(): void;
+}
+
+type SetBtn = (el: unknown, label: string, o?: Record<string, unknown>) => void;
+
+export interface Play<R = unknown> {
+  kind: string;
+  an: {
+    raws: (R | undefined)[];
+    waiters: { k: number; fn(raw: R): void }[];
+    emitted: Set<number>;
+    running: { k: number; cancel(): void } | null;
+    schedule(): void;
+    stop(): void;
+    reset(): void;
+    cut(n: number, o?: { keepWaiters?: boolean }): void;
+    got(k: number, raw: R): void;
+    when(k: number, fn: (raw: R) => void): void;
+    emit(k: number): void;
+    carry(raws: (R | undefined)[] | undefined, n: number): void;
+    seen(n: number): void;
+  };
+  clock: { left: number | null; stop(): void; pause(): void; resume(): void; start(ms: number): void; hold(ms: unknown): void };
+  syncClock(): void;
+  levels(prefs: Record<string, unknown>, o: { mode: string; primer?: boolean; branch?: boolean }): { level: string; shownLevel: string | null; guideOwn: boolean };
+  rungs(o: { level: string; mode: string; guideOwn: boolean; plan: { rung?: string; guide?: string } | null; fallback: string | null }): { gameRung: string | null; guideRung: string | null };
+  undosLeft(o: { mode: string; level: string; lockUndo: boolean; used: number; bonus?: number }): number | null;
+  levelLine(o: { guide: boolean; level: string; guideLevel?: string; name?: string | null }): string;
+  renderActs(a1: unknown, a2: unknown, a3: unknown, setBtn: SetBtn, s: Record<string, unknown>): void;
+  branchActs(a1: unknown, a2: unknown, a3: unknown, setBtn: SetBtn, s: { undoLabel?: string; undo: Record<string, unknown>; hint: Record<string, unknown>; over: boolean }): void;
+  act(k: number, s: { started: boolean; over: boolean; primer: boolean; guide: boolean }, f: { takeBack(): void; hint(): void; resign(): void }): "review" | "new" | null;
+  branchAct(k: number, over: boolean, f: { takeBack(): void; hint(): void; backToReview?(): void }): null;
+  freezeCommon(s: Record<string, unknown>): Record<string, unknown>;
+  thawCommon(s: Record<string, unknown>, o: { fallback: string | null }): Record<string, any>;
+  newMemory(): unknown;
+}
+
+export function createPlay<R = unknown>(game: GameEntry, ctx: { render(): void; busy(): boolean; tick?(): void }, hooks: PlayHooks<R>): Play<R>;

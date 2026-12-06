@@ -35,10 +35,12 @@ export interface Live {
   intercepts: number;
   /** 指导：被拦下以后收回、改下的那一手没问题的次数；照提示挡掉了她的必胜；没用帮助下出了好棋（§3.9）。 */
   guideFacts: GuideFacts;
-  /** 还没说完的那一句（src/talk-pace.ts：新的顶掉、过时撤掉）。 */
+  /** 最新的那一句，可能还没冒出来（src/talk-pace.ts：新的顶掉、过时撤掉）。 */
   pending: TalkMark | null;
   /** 你最近几手的时间（判下得快，src/talk-pace.ts）。 */
   yours?: number[];
+  /** 终局以后的局面（src/talk-pace.ts）。 */
+  ended?: import("./talk-pace.js").EndedCtx;
   over: boolean;
   undoSaid: boolean;
   /** 复盘里「从这里接着下」接着下的（指导，不算成绩、不进对局记录、不交代给她）。 */
@@ -128,6 +130,8 @@ export interface GoLive {
   yours?: number[];
   /** 走完马上说过台词（吃子）的那一手：这一手的关键时刻不再说（src/talk-pace.ts）。 */
   lineAt?: number;
+  /** 终局以后的局面（src/talk-pace.ts）。 */
+  ended?: import("./talk-pace.js").EndedCtx;
   over: boolean;
   undoSaid: boolean;
   /** 「棋逢对手」（9 路）：她用过的几段、试探局的检查点。 */

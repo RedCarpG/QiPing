@@ -1,3 +1,4 @@
+// @ts-check
 // 声音层（「声音」，样子见 docs/board-games-ui.md「声音」）：整页一个，main.js 开头 createSound() 再 useSound()。
 // 声音本身怎么合成在 web/sound-synth.js；什么时刻出哪一声在 web/feel-sound.js（接在方向 E 各效果「命中」的那一刻上）。
 // 规矩：
@@ -202,7 +203,8 @@ export function createSound(o = {}) {
     const t = now + delay + 0.005;
     const bus = ctx.createGain();
     bus.gain.value = 1;
-    bus.connect(out.input);
+    // ensure() 过了，总出口一定建好了
+    bus.connect(/** @type {NonNullable<typeof out>} */ (out).input);
     let end = t + 2;
     try {
       end = v(ctx, bus, t, { ...o, noLead }) ?? end;
@@ -319,7 +321,9 @@ export function createSound(o = {}) {
     graph() {
       if (quiet() || !ensure()) return null;
       wake();
-      return { ctx, input: out.input, bed: bed?.gain ?? out.input };
+      // ensure() 过了，总出口一定建好了
+      const o = /** @type {NonNullable<typeof out>} */ (out);
+      return { ctx, input: o.input, bed: bed?.gain ?? o.input };
     },
     /** 打开菜单（true）/ 回到棋盘（false）：「环境」和背景音乐一起压低、压沉 / 回来。一样的就不动。 */
     duck(on) {

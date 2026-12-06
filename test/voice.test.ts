@@ -1,7 +1,11 @@
 // 她的口气（src/voice.ts）和台词分档、不连着重复（src/lines.ts）：「侠气」口吻 + 按棋缘渐变。
 import { describe, expect, it } from "vitest";
 import { LINES, pickLine, tierLine } from "../src/lines.js";
-import { PLAY_CHARS, PLAY_STYLE, VOICE_CHARS, playTalk, voiceStyle, withVoice } from "../src/voice.js";
+import { KEY_STYLE_PLAY } from "../src/aftermath.js";
+import { NAME_STYLE } from "../src/openings-name.js";
+import { pinTalk } from "../src/pin.js";
+import { ADAPT_STYLE } from "../src/talk-text.js";
+import { LONG, PLAY_CHARS, PLAY_STYLE, VOICE_CHARS, extra, fitStyle, playTalk, voiceStyle, withVoice } from "../src/voice.js";
 
 const len = (s: string) => [...s].length;
 
@@ -69,9 +73,71 @@ describe("给模型的口气", () => {
     expect(len(r.style!)).toBeLessThanOrEqual(200);
     expect(r.style!.startsWith(long)).toBe(true);
     expect(r.style).toContain("口气：");
-    const huge = withVoice({ kind: "moment", weight: "must", turn: 9, state: "", event: "", style: "情".repeat(400) }, 0);
-    expect(len(huge.style!)).toBe(200);
-    expect(huge.style).toContain("口气：");
+    // 放不下的整条丢掉，不从中间切
+    const huge = withVoice({ kind: "moment", weight: "must", turn: 9, state: "", event: "", style: `一句。${"情".repeat(400)}。` }, 0);
+    expect(len(huge.style!)).toBeLessThanOrEqual(200);
+    expect(huge.style).toMatch(/^一句。口气：/);
+  });
+});
+
+describe("情境那段整条拼（fitStyle）", () => {
+  const taboo = "别报分数，别说「难度」「档」「水平分」。";
+  it("超长时禁忌一直在，先丢后面的整条，不留半句", () => {
+    const style = `一两句。${"甲".repeat(60)}；${"乙".repeat(60)}。${taboo}`;
+    const out = fitStyle(style, 100);
+    expect(out).toContain(taboo);
+    expect(out).toContain("一两句。");
+    expect(out).not.toContain("乙");
+    expect(len(out)).toBeLessThanOrEqual(100);
+    expect(out.endsWith(taboo)).toBe(true);
+  });
+
+  it("夹在逗号后面的禁忌也算（引诗那条）", () => {
+    const out = fitStyle(`${"甲".repeat(80)}。引就照原句，别念诗人和诗题。`, 30);
+    expect(out).toBe("引就照原句，别念诗人和诗题。");
+  });
+
+  it("附加的事一次只带一件：定品 > 赌注 > 起名 > 关键一手；丢掉的那件里起头的禁忌照样留", () => {
+    const style = `一两句。${extra("key", "再点一下关键一手。别报分数。")}${extra("name", "给这路开局起个名字；")}${extra("pin", "两句：先报品名「若愚」。")}`;
+    const out = fitStyle(style, 200);
+    expect(out).toContain("品名");
+    expect(out).not.toContain("起个名字");
+    expect(out).not.toContain("关键一手");
+    expect(out).toContain("别报分数。");
+    expect(out).not.toMatch(/[\uE000-\uE002]/);
+    // 没有定品：赌注先于起名
+    const w = fitStyle(`${extra("name", "起个名字；")}${extra("wager", "提一句赌注；")}`, 200);
+    expect(w).toBe("提一句赌注；");
+  });
+
+  it("放不下时先丢附加的事，再丢别的", () => {
+    const out = fitStyle(`一两句。${"甲".repeat(20)}。${extra("pin", "乙".repeat(40) + "。")}`, 30);
+    expect(out).toBe(`一两句。${"甲".repeat(20)}。`);
+  });
+
+  it("各种棋最长的终局组合拼出来不超过 200 字，禁忌都在、口气都在", () => {
+    const pin = pinTalk({ game: "xiangqi", rank: 4, from: 3 });
+    const style = `${extra("wager", "顺带提一句赌注的结果（谁欠谁），一句；")}${NAME_STYLE}${pin.style}一两句。${extra("key", KEY_STYLE_PLAY)}别报记谱。${ADAPT_STYLE}`;
+    const r = withVoice(playTalk({ kind: "ending", turn: 30, state: "", event: "", style, maxChars: 80 }), 4);
+    expect(len(r.style)).toBeLessThanOrEqual(200);
+    for (const t of ["别报记谱。", ADAPT_STYLE, "口气："]) expect(r.style).toContain(t);
+    expect(r.style).toContain("品名");
+  });
+});
+
+describe("对弈里要说长些的不套短反应", () => {
+  it("定品、起名、赌注、水平突变：不加 PLAY_STYLE，字数不压", () => {
+    for (const style of [pinTalk({ game: "gomoku", rank: 2, from: null }).style, NAME_STYLE, extra("wager", "提一句赌注；"), `${LONG}惊讶一下。`]) {
+      const r = playTalk({ kind: "ending", turn: 30, state: "", event: "", style, maxChars: 80 });
+      expect(r.maxChars).toBe(80);
+      expect(r.style).not.toContain(PLAY_STYLE);
+      const m = withVoice({ kind: "moment", weight: "must", turn: 30, state: "", event: "", style, maxChars: 80 }, 0);
+      expect(m.maxChars).toBe(80);
+    }
+  });
+  it("只有关键一手的照样压短", () => {
+    const r = playTalk({ kind: "ending", turn: 30, state: "", event: "", style: extra("key", KEY_STYLE_PLAY), maxChars: 80 });
+    expect(r.maxChars).toBe(PLAY_CHARS.ending);
   });
 });
 

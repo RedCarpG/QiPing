@@ -1,3 +1,4 @@
+// @ts-check
 // 粒子（设计 docs/board-games-feel.md §14）：落子、吃子和提子、胜负时刻扬起的一点点东西，和棋桌是同一种材料。
 // 「特效和主题同源，不炫技」（§10.0）：五子棋是宣纸盘，落子扬起几根纸毛、一点纸屑；围棋、象棋是木头，扬起木粉、木屑；
 // 胜是墨（大字砸下以后墨尘往上散），负是纸灰（往下飘）。不发光、没有火星、没有彩纸。
@@ -175,7 +176,8 @@ export function drawGrains(c, list, u, { cx, cy, step, kind, dark = false, g = c
   if (!n) return 0;
   const L = lookOf(kind, dark);
   const tint = color ? [1, 1, 1] : lightTint();
-  const css = color ?? `rgb(${L.rgb.map((v, i) => Math.round(v * tint[i])).join(" ")})`;
+  // 没有自己颜色（rgb 是 null）的只有墨，墨一定给 color
+  const css = color ?? `rgb(${/** @type {number[]} */ (L.rgb).map((v, i) => Math.round(v * tint[i])).join(" ")})`;
   const edge = L.edge ? `rgb(${L.edge.join(" ")} / 0.5)` : null;
   g.save();
   // 影子：离盘越高错得越远、越淡（按场景的光往外错，和子的影子同一个方向）

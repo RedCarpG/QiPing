@@ -1,4 +1,4 @@
-// 围棋复盘（docs/go.md §3.4，G4）：她讲总评、讲某一手、回你问的；导出 SGF。
+// 围棋复盘（docs/go.md §3.4，G4）：她讲总评、讲某一手、回你问的（先后在 src/game-host.ts 的 reviewSay、reviewAsk，这里是钩子）；导出 SGF。
 // 从 index.ts 的 activate() 里拆出来，要用的从 deps 进来。
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -19,7 +19,7 @@ import { GO_REVIEW_CHARS, goPointFits, goPointPlain, goPointText, goReviewAskTex
 
 import type { FromPage, ToPage } from "./protocol.js";
 
-import type { ReviewTalk } from "./review-host.js";
+import type { ReviewAdapter } from "./game-host.js";
 import type { HandOutOpts } from "./hand-out.js";
 export interface GoReviewDeps {
   cirra: Pick<CirraHost, "data" | "log">;
@@ -27,8 +27,6 @@ export interface GoReviewDeps {
   out: HandOutOpts;
   post(m: ToPage): void;
   records: Records;
-  /** 叫她讲一句（src/review-host.ts）。 */
-  reviewTalk: ReviewTalk;
   /** 导出完了回给页面的那条（存成了、没存成）。 */
   exported(type: "xq-exported" | "go-exported", id: string, r: HandedOut | null): ToPage;
   /** 棋风笔记那几行。 */
@@ -36,7 +34,7 @@ export interface GoReviewDeps {
 }
 
 export function createGoReviewHost(d: GoReviewDeps) {
-  const { cirra, out: opts, post, records, reviewTalk, exported, notes } = d;
+  const { cirra, out: opts, post, records, exported, notes } = d;
 
   /**
    * 记录里的一局围棋摆成复盘用的样子：着法照规则走（走不通的停住）；每一手的事实（战术）插件自己算；分析是页面报的 raw
@@ -78,79 +76,35 @@ export function createGoReviewHost(d: GoReviewDeps) {
     return { v, facts, plies, pvs, points, meta };
   }
 
-  function goReviewSay(m: Extract<FromPage, { type: "go-review-say" }>) {
-    const r = records.load(m.id);
-    const rv = r ? goReviewView(r, m.raws) : null;
-    if (!r || !rv) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: null, reason: "gone" });
-    const cached = m.kind === "sum" ? r.review?.summary : r.review?.points[String(m.turn)];
-    if (cached) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: cached, via: "model", cached: true });
-    const { v, facts, points, meta } = rv;
-    const n = v.moves.length;
-    if (m.kind === "sum") {
-      const list = points.map((p) => ({ kind: p.kind, fact: facts[p.turn - 1] })).filter((p) => goPointFits(p.kind, p.fact));
-      const s = goSummaryText(meta, v, list, notes()[0] ?? "");
-      return reviewTalk(
-        {
-          kind: "review",
-          turn: foldTurn(n, v.size),
-          state: goReviewState(v, meta, n, notes()),
-          event: s.event,
-          style: s.style,
-          maxChars: GO_REVIEW_CHARS,
-          fallback: { kind: "review-plain", values: { why: s.plain.slice(0, 30) } },
-        },
-        { id: m.id, turn: 0 },
-        s.plain,
-        (text) => records.saveReview(m.id, { summary: text }),
-      );
-    }
-    // 转折点插件按记录自己挑（和页面同一个函数），对得上才讲
-    const pt = points.find((p) => p.turn === m.turn && p.kind === m.kind);
-    const f = facts[m.turn - 1];
-    if (!pt || !f || !goPointFits(pt.kind, f)) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: null, reason: "bad" });
-    const ply = rv.plies[m.turn - 1] ?? null;
-    const t = goPointText(pt.kind, f, ply, v, rv.pvs[m.turn - 1]);
-    const plain = goPointPlain(pt.kind, f, ply, v);
-    reviewTalk(
-      {
-        kind: "review",
-        turn: foldTurn(m.turn, v.size),
-        state: goReviewState(v, meta, m.turn),
-        event: t.event,
-        style: t.style,
-        maxChars: GO_REVIEW_CHARS,
-        fallback: { kind: "review-plain", values: { why: plain.slice(0, 30) } },
-      },
-      { id: m.id, turn: m.turn },
-      plain,
-      (text) => records.saveReview(m.id, { point: [m.turn, text] }),
-    );
-  }
-
-  function goReviewAsk(m: Extract<FromPage, { type: "go-review-ask" }>) {
-    const r = records.load(m.id);
-    const rv = r ? goReviewView(r, m.raws) : null;
-    if (!r || !rv) return post({ type: "review-her", id: m.id, turn: m.turn, ask: m.text, done: true, text: null, reason: "gone" });
-    const { v, facts, meta } = rv;
-    const at = Math.min(m.turn, v.moves.length);
-    const f: GoFact | undefined = at ? facts[at - 1] : undefined;
-    const ply = at ? (rv.plies[at - 1] ?? null) : null;
-    const a = goReviewAskText(f, ply, f && m.kind && goPointFits(m.kind, f) ? m.kind : null, v, at ? rv.pvs[at - 1] : undefined);
-    reviewTalk(
-      {
-        kind: "review",
-        turn: foldTurn(at, v.size),
-        state: goReviewState(v, meta, at),
-        event: a.event,
-        question: m.text,
-        style: a.style,
-        maxChars: GO_REVIEW_CHARS,
-        fallback: { kind: "ask-plain", values: { why: a.plain.slice(0, 20) } },
-      },
-      { id: m.id, turn: m.turn, ask: m.text },
-      a.plain,
-    );
-  }
+  /** 围棋复盘的钩子（流水线在 src/game-host.ts 的 reviewSay、reviewAsk）。 */
+  const goReview: ReviewAdapter<NonNullable<ReturnType<typeof goReviewView>>, Extract<FromPage, { type: "go-review-say" }>, Extract<FromPage, { type: "go-review-ask" }>> = {
+    view: (r, m) => goReviewView(r, m.raws),
+    chars: GO_REVIEW_CHARS,
+    say(rv, _r, m) {
+      const { v, facts, points, meta } = rv;
+      const n = v.moves.length;
+      if (m.kind === "sum") {
+        const list = points.map((p) => ({ kind: p.kind, fact: facts[p.turn - 1] })).filter((p) => goPointFits(p.kind, p.fact));
+        const s = goSummaryText(meta, v, list, notes()[0] ?? "");
+        return { sum: true, turn: foldTurn(n, v.size), state: goReviewState(v, meta, n, notes()), event: s.event, style: s.style, plain: s.plain };
+      }
+      // 转折点插件按记录自己挑（和页面同一个函数），对得上才讲
+      const pt = points.find((p) => p.turn === m.turn && p.kind === m.kind);
+      const f = facts[m.turn - 1];
+      if (!pt || !f || !goPointFits(pt.kind, f)) return null;
+      const ply = rv.plies[m.turn - 1] ?? null;
+      const t = goPointText(pt.kind, f, ply, v, rv.pvs[m.turn - 1]);
+      return { sum: false, turn: foldTurn(m.turn, v.size), state: goReviewState(v, meta, m.turn), event: t.event, style: t.style, plain: goPointPlain(pt.kind, f, ply, v) };
+    },
+    ask(rv, _r, m) {
+      const { v, facts, meta } = rv;
+      const at = Math.min(m.turn, v.moves.length);
+      const f: GoFact | undefined = at ? facts[at - 1] : undefined;
+      const ply = at ? (rv.plies[at - 1] ?? null) : null;
+      const a = goReviewAskText(f, ply, f && m.kind && goPointFits(m.kind, f) ? m.kind : null, v, at ? rv.pvs[at - 1] : undefined);
+      return { turn: foldTurn(at, v.size), state: goReviewState(v, meta, at), event: a.event, style: a.style, plain: a.plain };
+    },
+  };
 
   /** 导出 SGF：存进数据文件夹 exports\（她讲过的复盘挂在那一手上），回给页面文件名（页面那边能复制）。 */
   function goExport(id: string) {
@@ -172,5 +126,5 @@ export function createGoReviewHost(d: GoReviewDeps) {
     }
   }
 
-  return { goReviewSay, goReviewAsk, goExport };
+  return { goReview, goExport };
 }

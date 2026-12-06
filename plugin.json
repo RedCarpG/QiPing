@@ -1,7 +1,7 @@
 {
   "id": "qiping",
   "name": "棋枰",
-  "version": "0.83.0",
+  "version": "0.84.0",
   "description": "在小窗里和她下五子棋、围棋、象棋：对弈、指点两种玩法，四档难度（默认「棋逢对手」，她照你的水平下），一局完了能复盘、导出棋谱；不会下的有「启蒙」，五子棋有「残局」。下得越久她和你越熟（「棋缘」）：旧事、棋谱本、赌一盘、快棋这些花样，熟了还能「游历」、下「揭棋」。她用自带的引擎下；你自己装了 Pikafish 时，象棋的分析换成它算、多一档「最强」；装了 Rapfi 时，五子棋的复盘和争一手换成它算。",
   "uses": ["休息", "陪伴"],
   "group": "小游戏",
@@ -22,7 +22,7 @@
   },
   "contributes": {
     "sources": ["board-games"],
-    "windows": [{ "id": "board", "title": "棋枰", "page": "web/index.html", "width": 1440, "height": 900, "resizable": true, "maximizable": true }]
+    "windows": [{ "id": "board", "title": "棋枰", "page": "web/index.html", "width": 1440, "height": 900, "resizable": true, "maximizable": true, "alwaysOnTop": false }]
   },
   "game": {
     "stage": "window",
@@ -30,7 +30,7 @@
     "minutes": "五子棋一局 5–10 分钟，9 路围棋 10 分钟，象棋 20–40 分钟",
     "tags": ["五子棋", "下棋", "围棋", "手谈", "象棋", "中国象棋"],
     "breakRound": true,
-    "cover": "web/cover.svg",
+    "cover": "web/cover.webp",
     "talk": {
       "pace": { "base": 2, "per": 6, "unit": "turn" },
       "gap": { "turns": 4, "seconds": 30 },

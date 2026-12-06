@@ -371,12 +371,12 @@
   padding: 0.3rem 2.2rem;
   letter-spacing: 0.3em;
 }
-.sheet .chip.primary {
+.sheet .chip.ink {
   background: var(--accent);
   color: var(--bg-solid, #f6f0e3);
   border-color: var(--accent);
 }
-:root[data-theme="dark"] .sheet .chip.primary {
+:root[data-theme="dark"] .sheet .chip.ink {
   color: #1a1613;
 }
 
@@ -569,12 +569,12 @@
   color: var(--vermilion);
   border-color: var(--vermilion);
 }
-.confirm .chip.primary {
+.confirm .chip.ink {
   background: var(--accent);
   color: var(--bg-solid, #f6f0e3);
   border-color: var(--accent);
 }
-:root[data-theme="dark"] .confirm .chip.primary {
+:root[data-theme="dark"] .confirm .chip.ink {
   color: #1a1613;
 }
 
@@ -592,7 +592,7 @@
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 5rem), transparent calc(100% - 2rem));
   mask-image: linear-gradient(to bottom, #000 calc(100% - 5rem), transparent calc(100% - 2rem));
 }
-.side :is(#feed, .recs, #p-review, .rv-moves, #p-settings, #p-ai, .bond, #primer-page) {
+.side :is(#feed, .recs, #p-review, #rv-points, #p-settings, #p-ai, .bond, #primer-page) {
   scrollbar-color: var(--edge) transparent;
 }
 .side-more {

@@ -1,3 +1,4 @@
+// @ts-check
 // 游历的一趟（docs/board-games/journey-design.md §4.1、§4.6、§4.7）：状态机，纯数据（JSON 存得下），插件存（src/journey.ts，journey.json）、页面画、模拟跑。
 // 一趟：地图（map.js）→ 选一格 → 下棋的格是一关（题或者一盘，level.js），茶歇、棋摊是二选一 → 过了一关三选一拿卡 → … → 关主。
 // 底子（docs/board-games/journey-cards-redesign.md §2，run.v = 2）：
@@ -27,6 +28,7 @@ import { GO_BOSSES, goBossById, goRungAt } from "./go-her.js";
 import { goRulesOf } from "./go-rules.js";
 
 export class JourneyError extends Error {}
+/** @type {(why: string) => never} */
 const fail = (why) => {
   throw new JourneyError(why);
 };
@@ -95,7 +97,8 @@ export function newRun(o) {
   const r = rng(salt(seed, "boss"));
   const list = bossesFor(game);
   const grudge = game === "go" && o.grudge ? o.grudge : null;
-  const byId = (id) => list.find((b) => b.id === id && (!b.grudge || grudge)) ?? null;
+  // 只有围棋的关主有 grudge（记仇），别的棋这一项总是空的
+  const byId = (id) => list.find((b) => b.id === id && (!(/** @type {{ grudge?: unknown }} */ (b).grudge) || grudge)) ?? null;
   const bosses = (o.bosses?.length ? o.bosses : ["serious", "tease"]).filter((id) => byId(id));
   const boss = byId(bosses[Math.floor(r() * bosses.length)]) ?? list[0];
   // 关主带的规则：捉弄二选一（种子定）；「险途」1 档起多带一条（双方规则里挑一条，种子定、不和别的冲突）
@@ -182,7 +185,8 @@ export function wagerFor(run, id) {
 export function choose(run0, id, bank = [], opts = {}) {
   if (!choices(run0).includes(id)) fail("这一格现在走不到");
   const run = clone(run0);
-  const node = nodeById(run.map, id);
+  // 上面查过这一格走得到，图上一定有
+  const node = /** @type {import("./map.js").MapNode} */ (nodeById(run.map, id));
   run.at = id;
   run.path.push(id);
   if (node.type === "tea") {
@@ -278,6 +282,12 @@ export function puzzleRules(run, p) {
  *   题：tier（1–5）、candidates（按种子排好的几道题，页面按顺序再证，用第一道证得过的）；
  *   一盘：you、limit（你最多下几手要赢）或 survive（守住几手）、setup（开局摆的子）、engine（梯子上的一级 / 关主）、fade（盲下）、variant。
  * 层越高越难（§4.1「难度往上走」）；精英难一档；「险途」3 档起再难一档。
+ */
+/**
+ * @param {any} run
+ * @param {any} node
+ * @param {any} [bank]
+ * @param {string | null} [wager]
  */
 export function levelSpec(run, node, bank = [], wager = null) {
   if (run.game === "go") return goLevelSpec(run, node, Array.isArray(bank) ? bank : []);
@@ -539,7 +549,8 @@ export function progress(run0, { log, ms }) {
 export function finishLevel(run0, result, info = {}) {
   if (run0.phase !== "level") fail("不在一关里");
   const run = clone(run0);
-  const node = nodeById(run.map, run.level.node);
+  // 正在下的这一关一定在图上
+  const node = /** @type {import("./map.js").MapNode} */ (nodeById(run.map, run.level.node));
   run.playMs += run.level.ms;
   if (info.usedUndo) run.usedUndo = true;
   // 茶歇讨来的那一次：这一关用了就没了（手上有卡「悔一手」的旧一趟不走这里：undos 没有）

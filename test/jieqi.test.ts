@@ -1,7 +1,7 @@
 // 揭棋（docs/board-games/journey-design.md §4.9、plan-done.md §9 R5）：开局摆暗子、暗子按位置走、翻开、士象自由、暗着吃、记谱；
 // 不偷看：给她的视图里没有真身份，暗子身份全换一遍（剩下的子一样），她这一步不变。
 import { describe, expect, it } from "vitest";
-import { JQ_DEFAULT, JieqiSearch, dealFen, hiddenWorth, isJieqiFen, jieqiSteps, jieqiText, jieqiView, newJieqi, publicFen } from "../web/jieqi.js";
+import { JQ_DEFAULT, JieqiSearch, QS_YIELD, dealFen, hiddenWorth, isJieqiFen, jieqiSteps, jieqiText, jieqiView, newJieqi, publicFen } from "../web/jieqi.js";
 import { ADVISOR, BISHOP, BLACK, CANNON, Game, HIDDEN, KING, KNIGHT, PAWN, Position, RED, ROOK, START_FEN, parseIccs, typeOf } from "../web/xiangqi-rules.js";
 
 const sq = (name: string) => Number(name[1]) * 9 + name.charCodeAt(0) - 97;
@@ -224,6 +224,24 @@ describe("她的引擎", () => {
     expect(n).toBeLessThan(200);
     void [ADVISOR, BISHOP, CANNON, KNIGHT, ROOK];
   });
+
+  it("吃过子、线打开以后静态搜索也让出时间片：两次让出之间的结点数有上限（不会一段算上几十万个结点、页面卡住）", () => {
+    // 炮位暗子隔着暗子吃马位暗子：轮到她，暗子吃暗子、翻子一种种乘，静态搜索最重的局面
+    const g = newJieqi({ seed: 7 });
+    play(g, "b2b9");
+    const s = new JieqiSearch(jieqiView(g), "hard", { now: () => 0, rng: () => 0.5, maxDepth: 2 });
+    // 一步步拨搜索的生成器（step 按时间切，这里按让出的次数看）
+    const inner = s as unknown as { it: Iterator<unknown>; nodes: number };
+    let worst = 0;
+    let prev = inner.nodes;
+    for (let k = 0; k < 3000 && !inner.it.next().done; k++) {
+      worst = Math.max(worst, inner.nodes - prev);
+      prev = inner.nodes;
+    }
+    expect(inner.nodes).toBeGreaterThan(200_000);
+    expect(worst).toBeLessThanOrEqual(2 * QS_YIELD);
+    // 要真算二十多万个结点：全套一起跑、机器忙时会超过默认的 5 秒
+  }, 30_000);
 });
 
 describe("插件那一半（src/xiangqi.ts、她的局面文字）", () => {

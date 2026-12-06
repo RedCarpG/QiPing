@@ -37,9 +37,9 @@
   rotate: 0deg !important;
   transition: scale 0.08s ease-out;
 }
-.slips > button.primary,
+.slips > button.ink,
 .slips > button.red,
-:root[data-theme="dark"] .slips > button.primary,
+:root[data-theme="dark"] .slips > button.ink,
 :root[data-theme="dark"] .slips > button.red {
   color: var(--carve-red);
   background: none;
@@ -114,8 +114,8 @@
     0 0 3px var(--halo),
     0 0 8px var(--halo);
 }
-.slips > button:is(.primary, .red):is(:hover, :focus-visible):not(:disabled),
-.slips.carved > button:is(.primary, .red):is(:hover, :focus-visible):not(:disabled) {
+.slips > button:is(.ink, .red):is(:hover, :focus-visible):not(:disabled),
+.slips.carved > button:is(.ink, .red):is(:hover, :focus-visible):not(:disabled) {
   color: var(--vermilion);
 }
 .slips > button:active:not(:disabled) {

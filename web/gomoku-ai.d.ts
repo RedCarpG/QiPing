@@ -98,6 +98,10 @@ export class Search {
   run(): Result;
   /** 时间到了：用算完的最深一层；还没有就用排在最前的候选。 */
   timeUp(): void;
+  board: Board;
+  /** 连续冲四：depth 步以内能连五回第一步，不能回 null（生成器，每算一阵让一次）。 */
+  vcf(color: Color, depth: number): Generator<undefined, number | null, unknown>;
+  negamax(depth: number, alpha: number, beta: number, color: Color, ply: number): Generator<undefined, number, unknown>;
 }
 export function bestMove(cells: ArrayLike<number>, color: Color, level: Level, opts?: SearchOptions): Result;
 export function isStrongMove(cells: ArrayLike<number>, i: number, color: Color): boolean;
@@ -106,3 +110,7 @@ export const WON: number;
 export function priority(c: Candidate): number;
 export function forced(cands: Candidate[]): { win?: number; lose?: number; move?: Candidate; moves?: Candidate[] } | null;
 export function noteOf(score: number): "win" | "lose" | "search";
+export interface Search {
+  /** 迭代加深每次加几层（只看奇数层时是 2）。 */
+  depthStep: number;
+}

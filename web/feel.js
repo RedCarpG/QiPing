@@ -1,3 +1,4 @@
+// @ts-check
 // 手感的效果层（「E1 基础」，设计 docs/board-games-feel.md §4、§6 E1、§11；样子见 docs/board-games-ui.md「手感基础」）。
 // 棋盘上面叠一张效果 canvas（#fx，和 #board 同一个坐标，四边多出 FX_BLEED），后面的 PR（拿起和落下、终局大字、关键时刻、吃子）都往这里加「一下」：
 //   feel.play({ dur, frame(c, t), done?() })：t 是这一下开始以后过了多少毫秒（0 … dur）；frame 每一帧从头画（效果层每帧先清空）。
@@ -37,6 +38,9 @@ export const GRAINS_MAX = 48;
 /** 预热贴上去的那一个像素多久以后擦（毫秒）：隔开至少一帧。 */
 export const WARM_CLEAR = 60;
 
+/** 当场那一帧画了超过这么久（毫秒，约两帧）算卡了：刚起的那几下从画完算起（见 play）。 */
+export const SLOW_FIRST = 34;
+
 /** 效果用到的主题变量（都在 web/theme.css 和三份 options 里）。 */
 const VARS = {
   text: "--text",
@@ -55,7 +59,7 @@ const VARS = {
 };
 
 /**
- * @typedef {{ dur: number, frame(c: any, t: number): void, done?(): void }} Effect
+ * @typedef {import("./feel.js").Effect & { now?: number, plates?: boolean }} Effect
  * @param {{ fx: HTMLCanvasElement, big?: HTMLCanvasElement | null, shake?: HTMLElement[], motion?: () => string,
  *   raf?: (f: FrameRequestCallback) => number, caf?: (id: number) => void, now?: () => number, dpr?: () => number, onFinish?: () => void }} o
  */
@@ -346,7 +350,13 @@ export function createFeel(o) {
     }
     running.push(e);
     // 当场先画一帧：棋盘这一刻已经不画拿起来的子了，等到下一个 rAF 才画，中间会空一帧（连五那五颗、被带动的邻子一闪）
-    drawAll(now(), false);
+    const t1 = now();
+    drawAll(t1, false);
+    // 这一帧画得久（头一回要现做一批子的小图：将军把将和附近二三十颗子都拿到效果层上，光照层开着时每颗现算一遍光）：
+    // 这段时间里画面是停着的，没人看见。刚起的这几下从画完算起，不然下一帧已经过了这么久，开头（拿起、走过去）整段被吞掉，
+    // 子直接出现在落点上再播后面的。
+    const spent = now() - t1;
+    if (spent > SLOW_FIRST) for (const r of running) if (t1 - r.t0 < SLOW_FIRST) r.t0 += spent;
     spin();
     return handle;
   }

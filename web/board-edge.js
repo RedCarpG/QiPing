@@ -1,3 +1,4 @@
+// @ts-check
 // 棋盘下沿的盘边：这一局的按钮（#slips）写在棋盘外框线和画布下沿之间那一条里。
 // main.js 的 layout 按字号定这一条至少多高（setSlipEdge）；三种棋盘（board-view、go-board-view、xiangqi-board-view）
 // 算格距时留够它，画的时候报一下这一条从哪儿起（noteSlipLine：画布上从这条线往下到画布下沿都空着），placeSlips 照它摆。

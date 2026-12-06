@@ -204,6 +204,8 @@ button.icon::after {
 .chip::after {
   display: none;
 }
+/* 按钮两档：主是实心墨（.ink，一屏最多一个往下走的），次是光的 .chip。
+   启蒙题签里的「下一步」是主的大号（.nx-go，primer.css）；盘边刻字的主按钮同样叫 .ink（slips.css） */
 .chip.ink {
   background: var(--accent);
   color: var(--bg-solid, #f6f0e3);
@@ -389,6 +391,24 @@ button.icon::after {
   font: 1.4rem/1.5 var(--font-song);
   color: var(--ink-brown);
   margin: 0 0 0.8rem;
+}
+/* 引擎还在分析这一局：页底一个很小、很淡的加载提示（「分析中」加三个跳的点），只示意在忙，不用读 */
+#rv-note.busy .think {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  letter-spacing: 0.05em;
+  opacity: 0.65;
+}
+#rv-note.busy .think i {
+  width: 0.28em;
+  height: 0.28em;
+  margin: 0 0.15em;
+  vertical-align: 0.2em;
+}
+/* 复盘页头上那一句（往局的总评、算法的一句）小一号：折线、记谱才是这一页的主角 */
+#rv-sum {
+  font-size: 1.1rem;
+  margin-bottom: 0.6rem;
 }
 .chart svg {
   display: block;
@@ -642,20 +662,98 @@ button.icon::after {
 .rv-go:has(> [hidden]) {
   display: none;
 }
-/* 这一手能做的事：摆出该走的 · 摆一遍杀法 · 从这里接着下，一行排开放不下就折行；按着的那个加底色 */
+/* 这一手能做的事：一排圆钮（该走的 · 从这里接着下 · 问她 · 更多），只有图、叫法在悬停；按着的那个加底色 */
 .rv-acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0.5rem 0 0.2rem;
+  gap: 0.45rem;
+  margin: 0.35rem 0 0.1rem;
+}
+.rv-acts .ib {
+  display: inline-grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  padding: 0;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-brown);
+  cursor: pointer;
+}
+.rv-acts .ib[hidden] {
+  display: none;
+}
+.rv-acts .ib:hover,
+.rv-acts .ib:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rv-acts .ib.on,
+.rv-acts .ib[aria-expanded="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.rv-acts .ib:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ri {
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* 这一手是什么（转折点「大错 · 送吃 5 子」、平常一手「还行」）：一枚小签，整句在悬停 */
+.rv-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: max-content;
+  max-width: 100%;
+  margin: 0.1rem 0 0.25rem;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.7rem;
+  font: 0.9rem/1.45 var(--font-song);
+  color: var(--muted);
+}
+.rv-tag .dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+}
+/* 小笺里她的话（再想一手、争一手）：正文小字 */
+.rv-card .e.her p {
+  font-size: 1.05rem;
+}
+.rv-tag.bad {
+  color: var(--vermilion);
+  border-color: color-mix(in srgb, var(--vermilion) 45%, transparent);
 }
 .rv-acts:not(:has(> :not([hidden]):not(:empty))) {
   display: none;
 }
+/* 「更多」点开的那一排（字按钮）：杀法、全部翻开、形势图 */
 .rv-show {
-  display: contents;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0.1rem;
 }
 .rv-show[hidden] {
+  display: none;
+}
+.rv-show .chip {
+  font-size: 1rem;
+  padding: 0.15rem 0.7rem;
+}
+.rv-show .chip[hidden] {
   display: none;
 }
 .rv-acts .chip {
@@ -673,66 +771,110 @@ button.icon::after {
   border-color: var(--accent);
   color: var(--accent);
 }
-/* 象棋复盘的记谱：两栏一回合一行，每一步一个按钮（点了棋盘跳到那一步）；正看着的那一步加底色。几十步时自己滚 */
-.rv-moves {
+/* 复盘的记谱（三种棋一样）：两栏一回合一行，每一手一个按钮（点了棋盘跳到那一手），正看着的那一手加底色、那一行淡朱底。
+   转折点那一手字前一枚小点（颜色同折线上的点），「再想」「争一手」那枚签跟在那一手后面；「只看转折点」时只留带点的几行和正看着的那一行。
+   记谱自己滚（#p-review 在「本局」里是一列：折线、题跋、这一行在上面不动） */
+.rv-bar {
   flex: none;
-  list-style: none;
-  margin: 0.2rem 0 0.6rem;
-  padding: 0;
-  max-height: 4.7em;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0.2rem;
+  font: 1.05rem/1.6 var(--font-song);
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+.rv-bar[hidden] {
+  display: none;
+}
+.rv-bar .chip {
+  font-size: 0.95rem;
+  padding: 0.05rem 0.6rem;
+}
+.tps.rec {
+  flex: 1 1 auto;
+  min-height: 7rem;
+  margin: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  font: 1.25rem/1.55 var(--font-song);
+  font: 1.25rem/1.6 var(--font-song);
 }
-.rv-moves li {
+.tps.rec li.row {
   display: grid;
   grid-template-columns: 2em 1fr 1fr;
   column-gap: 0.4rem;
+  align-items: baseline;
   padding: 0;
+  border-radius: 0.3rem;
 }
-.rv-moves .n {
+.tps.rec li.row.on {
+  background: color-mix(in srgb, var(--vermilion) 8%, transparent);
+}
+.tps.rec.only li.row:not(.tp):not(.on) {
+  display: none;
+}
+.tps.rec .n {
   color: var(--muted);
   font-family: var(--font-num);
   text-align: right;
 }
-.rv-moves button {
-  font: inherit;
-  color: var(--text);
-  text-align: left;
+.tps.rec .cell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.35rem;
+  min-width: 0;
+}
+.tps.rec button.mv {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   padding: 0 0.4rem;
-  border-radius: 0.3rem;
-  letter-spacing: 0.02em;
-}
-.rv-moves button::after {
-  display: none;
-}
-.rv-moves button:hover {
-  color: var(--accent);
-}
-.rv-moves button.on {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-/* 围棋复盘（G4）：转折点列表限高；手数一手一个小按钮（「12 D4」），排成几列，正看着的那一手加底色；她下的那一手手数后面加一个小点（不只靠颜色） */
-
-.rv-moves li.go-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(3.9em, 1fr));
-  column-gap: 0.2rem;
-}
-.rv-moves li.go-row button {
+  font: inherit;
   white-space: nowrap;
-  padding: 0 0.3rem;
 }
-.rv-moves li.go-row .n {
+.tps.rec button.mv.b,
+.tps.rec button.mv.h {
+  color: var(--text);
+}
+.tps.rec button.mv:hover {
+  color: var(--accent);
+}
+.tps.rec button.mv.on {
+  background: var(--accent-soft);
+  color: var(--vermilion);
+}
+.tps.rec button.mv .dot {
+  flex: none;
   display: inline-block;
-  min-width: 1.6em;
-  margin-right: 0.3rem;
-  font-size: 1.1rem;
+  width: 0.46rem;
+  height: 0.46rem;
+  border-radius: 50%;
 }
-.rv-moves li.go-row button.h .n::after {
-  content: "·";
-  margin-left: 1px;
+.tps.rec .cell > button.contest {
+  font-size: 0.95rem;
+  padding: 0.1rem 0.4rem 0.08rem;
+}
+/* 正看着的那一手底下那张小笺：左边一道朱，往里缩一格 */
+.tps.rec li.cardrow {
+  display: block;
+  margin: 0.15rem 0 0.5rem 2.3rem;
+  padding: 0.35rem 0 0.35rem 0.8rem;
+  border-left: 2px solid var(--vermilion);
+}
+.tps.rec li.cardrow > .rv-card {
+  margin: 0;
+}
+.tps.rec li.cardrow .feed.rv {
+  margin-top: 0;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+}
+.tps.rec li.cardrow .feed.rv:empty {
+  display: none;
 }
 /* 对局记录里导出棋谱的结果：存在哪、两个复制按钮 */
 .xq-export {
@@ -745,10 +887,6 @@ button.icon::after {
   display: flex;
   gap: 0.6rem;
   margin: 0;
-}
-.chip.primary {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 span.dot {
   width: 0.7rem;
@@ -1910,7 +2048,7 @@ button.memo-t:hover {
 .tps .ty {
   color: var(--muted);
 }
-/* 「这一手」那张小笺：挂在正看着的转折点底下时，左边一道朱，往里缩一格；不在转折点时就在列表下面 */
+/* 「这一手」那张小笺：挂在记谱里正看着的那一行底下（样子在「复盘的记谱」那一节） */
 .rv-card {
   margin-top: 0.4rem;
 }
@@ -1918,38 +2056,108 @@ button.memo-t:hover {
 .rv-card > .feed.rv {
   min-height: 0;
 }
-.tps li.open {
-  flex-wrap: wrap;
+
+
+/* ── 复盘「本局」的字分档（docs/board-games-ui.md「界面字的分档」）────────────
+   总评切成一行大字（一档）+ 一两行淡小字（三档）；折线的刻度、「对你有利」是点缀（四档）；
+   记谱默认只看转折点，别的手折成一道带「1–7」的细虚线；小笺头上转折点的叫法成一枚小印。 */
+#rv-sum.split {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
 }
-.tps li.open > .rv-card {
-  flex-basis: 100%;
-  margin: 0.15rem 0 0.5rem 2.3rem;
-  padding: 0.35rem 0 0.35rem 0.8rem;
-  border-left: 2px solid var(--vermilion);
+#rv-sum.split .head {
+  font: 1.6rem/1.35 var(--font-song);
+  letter-spacing: 0.08em;
+  color: var(--text);
 }
-.tps li.open > .rv-card .feed.rv {
-  margin-top: 0;
-  min-height: 0;
-  max-height: none;
-  overflow: visible;
+#rv-sum.split .head .num {
+  color: var(--vermilion);
+  margin: 0 0.12em;
 }
-.tps li.open > .rv-card .feed.rv:empty {
-  display: none;
-}
-/* 记谱收着时一行 */
-.rv-moves-t {
-  display: block;
-  margin: 0.6rem 0 0.2rem;
-  padding: 0.2rem 0;
-  font: 1.1rem/1.5 var(--font-song);
-  color: var(--muted);
+#rv-sum.split .sub {
+  font: 0.85rem/1.5 var(--font-song);
   letter-spacing: 0.04em;
-  text-align: left;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
-.rv-moves-t:hover,
-.rv-moves-t:focus-visible {
-  color: var(--accent);
+#p-review .chart .tick {
+  font-size: 0.7rem;
+  opacity: 0.6;
 }
-.rv-moves-t[hidden] {
+#p-review .rv-bar {
+  font-size: 0.8rem;
+  letter-spacing: 0.2em;
+  border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  padding-bottom: 0.2rem;
+}
+#p-review .rv-bar .chip {
+  border-color: transparent;
+  background: none;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+#p-review .rv-bar .chip:hover {
+  color: var(--text);
+}
+.tps.rec li.gap {
   display: none;
+}
+.tps.rec.only li.gap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.tps.rec li.gap::before,
+.tps.rec li.gap::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dashed color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.tps.rec li.gap button {
+  font: 0.72rem/1.6 var(--font-num);
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  opacity: 0.75;
+  background: none;
+  border: 0;
+  padding: 0 0.2rem;
+  cursor: pointer;
+}
+.tps.rec li.gap button:hover {
+  opacity: 1;
+}
+.tps.rec.only li.row .n {
+  font-size: 0.8em;
+}
+.rv-tag:has(> .seal) {
+  border: 0;
+  padding: 0;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.rv-tag .seal {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.9rem;
+  height: 1.9rem;
+  padding: 0 0.2rem;
+  border-radius: 0.15rem;
+  font: 0.85rem/1 var(--font-song);
+  letter-spacing: 0;
+  color: #fbf6ea;
+  background: var(--muted);
+  transform: rotate(-4deg);
+}
+.rv-tag .seal.bad {
+  background: var(--vermilion);
+}
+.rv-tag .seal.good {
+  background: var(--good);
 }

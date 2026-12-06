@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋游历的一关怎么下、怎么判（docs/board-games/journey-design.md §4.2 象棋那一列，R3）：
 //   · 题（杀）：题库 web/puzzles/xiangqi-mate.json、求解器 solvers/xiangqi.js 的 MatePuzzleRun，按这一关的规则（卡）重新摆、重新证；
 //     连将杀：每一步都要将军；错一次退回题面、她说为什么，错第二次这一关输了（「悔一手」：错的那一次不算）。
@@ -11,6 +12,7 @@
 
 import { BLACK, Game, HIDDEN, KING, Position, RED, ROOK, START_FEN, colorOf, fromOf, iccs, moveOf, piece, toOf, typeOf } from "../xiangqi-rules.js";
 import { dealFen, jieqiXr } from "../jieqi.js";
+import { jieqiRulesOf } from "../games/xiangqi/variants.js";
 import { MatePuzzleRun, Unknown, XqSolver, positionOf } from "../solvers/xiangqi.js";
 import { sentryOf, withExtraRook, xrOf } from "./xq-rules.js";
 
@@ -39,13 +41,18 @@ export function startFen(spec, rules) {
 }
 
 /** 奇遇的揭棋这一关的规矩（web/jieqi.js 的 rules）：翻她只扣她、士象自由只给你、暗着吃。 */
+/** @returns {import("./xq-level.js").XqJieqi} */
 export function jqRules(spec, rules) {
   const you = spec.you ?? RED;
+  /** @type {[boolean, boolean]} */
   const sides = [true, true];
   if (rules.jqHers) sides[you] = false;
-  const free = [false, false];
-  if (rules.jqFree) free[you] = true;
-  return { sides, free, dark: !!rules.jqDark };
+  // 士象自由只给你（按方的花样），暗着吃整盘
+  const who = [false, false];
+  who[you] = true;
+  const ids = [rules.jqFree ? "free-guard" : "", rules.jqDark ? "dark-capture" : ""].filter(Boolean);
+  // jieqiRulesOf 按 VARIANTS 填 free、dark（按方的给 [红, 黑]）
+  return /** @type {import("./xq-level.js").XqJieqi} */ ({ sides, ...jieqiRulesOf(ids, who) });
 }
 
 /** 揭棋的值（分）：车 9、马 4、炮 4.5、士象 2、兵 1。 */
@@ -67,6 +74,7 @@ export function leadOf(game, you, dark = false) {
  * 一盘带规则卡的象棋。spec（run.js 的 levelSpec）：{ fen, you, limit?（你最多走几步要赢）, survive?（守几个回合）, engine }。
  * rules：xq-rules.js 的 xqRulesOf。
  */
+/** @typedef {import("./xq-level.js").XqLevelGame} XLG */
 export class XqLevelGame {
   constructor(spec, rules) {
     this.spec = spec;
@@ -77,6 +85,11 @@ export class XqLevelGame {
     this.jq = spec.jieqi ? jqRules(spec, rules) : null;
     this.xr = this.jq ? jieqiXr(this.jq, xrOf(rules)) : xrOf(rules);
     this.fen0 = startFen(spec, rules);
+    /** @type {XLG["game"]} */ this.game;
+    /** @type {XLG["log"]} */ this.log;
+    /** @type {number} */ this.yourMoves;
+    /** @type {number} */ this.herMoves;
+    /** @type {number} */ this.sentryId;
     this.reset();
   }
 

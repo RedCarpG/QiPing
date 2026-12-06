@@ -1,3 +1,4 @@
+// @ts-check
 // 揭棋（docs/board-games/journey-design.md §4.9、plan-done.md §9 R5）：开局摆暗子、公开局面（给她的引擎的「不偷看」视图）、被吃的暗子翻不翻、
 // 她下揭棋的引擎。规则本身（暗子按位置走、走一步翻开、士象自由）在 xiangqi-rules.js 的 Position 里（HIDDEN 那一位）。
 // 不碰 DOM：页面、插件、测试、bench 都用这一份。
@@ -17,11 +18,17 @@
 import { MATE, PST, VALUE } from "./xiangqi-engine.js";
 import { toChinese } from "./xiangqi-notation.js";
 import { ADVISOR, BISHOP, BLACK, CANNON, Game, HIDDEN, KING, KNIGHT, PAWN, Position, RED, ROOK, START_FEN, colorOf, nameOf, piece, startRole, typeOf } from "./xiangqi-rules.js";
+import { jieqiRulesOf } from "./games/xiangqi/variants.js";
+
+/** @typedef {import("./xiangqi-rules.js").XRules} XRules */
 
 export { HIDDEN };
 
-/** 揭棋的规则开关：free 士象自由（双方，或 [红, 黑]），dark 暗着吃（被吃的暗子不翻），sides 哪方扣着（游历「翻她」只扣她那一方）。 */
-export const JQ_DEFAULT = { free: false, dark: false, sides: [true, true] };
+/**
+ * 揭棋的规则开关：free 士象自由（双方，或 [红, 黑]），dark 暗着吃（被吃的暗子不翻），sides 哪方扣着（游历「翻她」只扣她那一方）。
+ * free、dark 是象棋花样表里 layer "jieqi" 的那几条（web/games/xiangqi/variants.js），一条都不开就是下面这份。
+ */
+export const JQ_DEFAULT = /** @type {Required<import("./jieqi.js").JieqiRules>} */ ({ ...jieqiRulesOf([]), sides: [true, true] });
 
 function rng32(seed) {
   let a = seed >>> 0 || 0x2545f491;
@@ -68,14 +75,20 @@ export function dealFen(seed, { base = START_FEN, sides = [true, true] } = {}) {
 const ownHalf = (s, color) => (color === RED ? s < 45 : s >= 45);
 
 /** 揭棋给 Game 的规则开关（Position.xr）：士象自由；合上游历别的卡（xr 的 c 每方一份）。 */
+/**
+ * @param {import("./jieqi.js").JieqiRules} [rules]
+ * @param {XRules | null} [xr]
+ * @returns {XRules | null}
+ */
 export function jieqiXr(rules = JQ_DEFAULT, xr = null) {
   const free = Array.isArray(rules.free) ? rules.free : [!!rules.free, !!rules.free];
   if (!free[0] && !free[1]) return xr;
   const c = [0, 1].map((k) => (free[k] ? { ...(xr?.c?.[k] ?? {}), free: true } : (xr?.c?.[k] ?? null)));
-  return { ...(xr ?? {}), c };
+  return /** @type {XRules} */ ({ ...(xr ?? {}), c });
 }
 
 /** 一盘揭棋（页面、插件都用）：Game 带上揭棋的开局和规则。 */
+/** @param {{ seed?: number, rules?: import("./jieqi.js").JieqiRules, base?: string, xr?: XRules | null }} [opts] */
 export function newJieqi({ seed, rules = JQ_DEFAULT, base, xr = null } = {}) {
   const fen = dealFen(seed ?? 1, { base, sides: rules.sides ?? [true, true] });
   return new Game({ fen, xr: jieqiXr(rules, xr) });
@@ -87,6 +100,11 @@ export const isJieqiFen = (fen) => /[*xX]/.test(String(fen ?? "").split(/\s+/)[0
 /**
  * 每一步翻出来的、被吃的（给记谱、复盘、被吃的子那一栏用）：steps[k] = { flip: 翻出来的兵种或 0, cap: 被吃的子（带 HIDDEN 的是暗子）,
  * capShown: 被吃的那个暗子翻没翻（dark 时不翻）}。
+ */
+/**
+ * @param {string} startFen
+ * @param {number[]} moves
+ * @param {import("./jieqi.js").JieqiRules} [rules]
  */
 export function jieqiSteps(startFen, moves, rules = JQ_DEFAULT) {
   const pos = new Position(startFen);
@@ -111,6 +129,7 @@ export function jieqiText(cells, m) {
  * 不偷看的视图：fen 里暗子都写 x / X，pool[color][type] 是这一方还没露面的子（暗子 + 暗着吃掉的）各有几个。
  * 只用公开的事：开局扣着的那些子一共有哪些（谁都知道），减去已经翻开的、被吃时翻开的。
  */
+/** @param {import("./jieqi.js").JieqiRules} [rules] */
 export function jieqiView(game, rules = JQ_DEFAULT) {
   const pos = new Position(game.startFen);
   const pool = [new Int8Array(8), new Int8Array(8)];
@@ -155,6 +174,8 @@ const TT_SIZE = 1 << 16;
 const TYPES = [ADVISOR, BISHOP, KNIGHT, ROOK, CANNON, PAWN];
 /** 机会节点的窗口放宽多少。 */
 const SLACK = 400;
+/** 静态搜索每走过这么多个结点让出一次（2 的幂）：一段时间片不会超出太多。 */
+export const QS_YIELD = 256;
 
 /** 一方暗子的期望子力（pool 是这一方还没露面的各兵种）。 */
 export function hiddenWorth(pool) {
@@ -190,6 +211,7 @@ export class JieqiSearch {
     this.nodes = 0;
     this.done = false;
     this.best = null;
+    /** @type {{ move: number, score: number, depth: number } | null} 算完的最深一层 */
     this.completed = null;
     this.started = this.now();
     this.deadline = this.started + this.budget;
@@ -295,12 +317,15 @@ export class JieqiSearch {
     return idx.map((k) => buf[k]);
   }
 
-  /** 静态搜索：只搜吃子（被将时搜解将）。暗子去吃子按比例翻，翻完往下不再让暗子吃子（hush），免得一层层乘下去。 */
-  qsearch(alpha, beta, ply, qd, hush = false) {
+  /**
+   * 静态搜索：只搜吃子（被将时搜解将）。暗子去吃子按比例翻，翻完往下不再让暗子吃子（hush），免得一层层乘下去。
+   * 翻子一种种乘下去，一次静态搜索能有几十万个结点（吃过子、线打开以后最多），所以这里也让出时间片（每 QS_YIELD 个结点）。
+   */
+  *qsearch(alpha, beta, ply, qd, hush = false) {
     this.nodes++;
+    if ((this.nodes & (QS_YIELD - 1)) === 0) yield;
     const pos = this.pos;
     const mover = pos.side;
-    // 时间到了：停（静态搜索里不让出时间片，按结点数看一眼钟）
     if ((this.nodes & 4095) === 0 && this.now() >= this.deadline) this.stopped = true;
     if (this.stopped) return 0;
     // 解将只在第一层算（再往下被将了按静态估值，不然翻子 × 解将一层层乘）
@@ -324,10 +349,10 @@ export class JieqiSearch {
       if (!this.legal(m)) continue;
       legal++;
       let v;
-      if (hid) v = this.flipQs(m, ply, qd);
+      if (hid) v = yield* this.flipQs(m, ply, qd);
       else {
         pos.make(m);
-        v = -this.qsearch(-beta, -alpha, ply + 1, qd + 1, hush);
+        v = -(yield* this.qsearch(-beta, -alpha, ply + 1, qd + 1, hush));
         pos.unmake(m);
       }
       if (v > best) {
@@ -343,7 +368,7 @@ export class JieqiSearch {
   }
 
   /** 静态搜索里暗子走 m：按比例翻，每种往下只看明子吃子。 */
-  flipQs(m, ply, qd) {
+  *flipQs(m, ply, qd) {
     const pos = this.pos;
     const pool = this.pool[pos.side];
     let n = 0;
@@ -355,7 +380,7 @@ export class JieqiSearch {
       if (!k) continue;
       pool[t]--;
       pos.make(m, t);
-      sum += (k / n) * -this.qsearch(-INF, INF, ply + 1, qd + 1, true);
+      sum += (k / n) * -(yield* this.qsearch(-INF, INF, ply + 1, qd + 1, true));
       pos.unmake(m);
       pool[t]++;
     }
@@ -363,7 +388,7 @@ export class JieqiSearch {
   }
 
   *pvs(depth, alpha, beta, ply) {
-    if (depth <= 0) return this.qsearch(alpha, beta, ply, 0);
+    if (depth <= 0) return yield* this.qsearch(alpha, beta, ply, 0);
     if ((++this.nodes & 63) === 0) yield;
     const pos = this.pos;
     if (ply >= 64) return this.evaluate();
@@ -448,7 +473,7 @@ export class JieqiSearch {
       if (order.length === 1) break;
       if (this.now() - this.started > this.budget * 0.4) break;
     }
-    const c = this.completed;
+    const c = /** @type {{ move: number, score: number, depth: number }} */ (this.completed); // 至少算完了一层
     this.finish(c.move, c.score, c.depth);
   }
 

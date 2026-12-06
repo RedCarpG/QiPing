@@ -1,10 +1,14 @@
+// @ts-check
 // 棋签和新局笺（docs/board-games-ui.md 方案乙，U1、U2）里不碰页面的那一半：三种棋叫什么、Alt+1/2/3、点了签换不换、
 // 难度按棋种记、新局笺上这种棋有哪些玩法、那一行小字、换棋种时棋盘的淡出淡入。main.js 用它，test/kinds.test.ts 测它。
+// 叫什么、执子、玩法、那一行小字都从棋种登记（web/games/）生，这里不按棋种写分支。
 
-export const KINDS = ["gomoku", "go", "xiangqi"];
+import { GAME, GAMES, KINDS as GAME_KINDS } from "./games/index.js";
+
+export const KINDS = GAME_KINDS;
 /** 签上的一个字、读屏和悬停写的全名。 */
-export const KIND_CHAR = { gomoku: "五", go: "围", xiangqi: "象" };
-export const KIND_NAME = { gomoku: "五子棋", go: "围棋", xiangqi: "象棋" };
+export const KIND_CHAR = Object.fromEntries(GAMES.map((g) => [g.id, g.char]));
+export const KIND_NAME = Object.fromEntries(GAMES.map((g) => [g.id, g.name]));
 export const MODE_NAME = { play: "对弈", guide: "指点", primer: "启蒙", puzzle: "残局", journey: "游历", jieqi: "揭棋" };
 const LEVELS = ["adaptive", "easy", "normal", "hard"];
 /**
@@ -14,11 +18,7 @@ const LEVELS = ["adaptive", "easy", "normal", "hard"];
  */
 export const SIDES = ["random", "first", "second"];
 /** 那一行三个按钮的字（随机 · 执黑（先下）· 执白）。 */
-export const SIDE_NAME = {
-  gomoku: { random: "随机", first: "执黑（先下）", second: "执白" },
-  go: { random: "随机", first: "执黑（先下）", second: "执白" },
-  xiangqi: { random: "随机", first: "执红（先走）", second: "执黑" },
-};
+export const SIDE_NAME = Object.fromEntries(GAMES.map((g) => [g.id, { random: "随机", ...g.sides }]));
 /** 这种棋记着的执子。 */
 export function sideOf(prefs, k) {
   const v = prefs?.sides?.[k];
@@ -44,11 +44,11 @@ export function youFirst(side, rng = Math.random) {
   return rng() < 0.5;
 }
 
-/** Alt+1/2/3 → 五子棋、围棋、象棋；按着 Ctrl、Shift、⌘ 的不算（Ctrl + Alt 是 Cirra 主线的全局快捷键）。 */
+/** Alt+1/2/3 → 签上的第 1、2、3 种棋（五子棋、围棋、象棋）；按着 Ctrl、Shift、⌘ 的不算（Ctrl + Alt 是 Cirra 主线的全局快捷键）。 */
 export function kindOfKey(e) {
   if (!e || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
-  const d = /^Digit([1-3])$/.exec(e.code ?? "")?.[1] ?? (/^[1-3]$/.test(e.key ?? "") ? e.key : null);
-  return d ? KINDS[Number(d) - 1] : null;
+  const d = /^Digit([1-9])$/.exec(e.code ?? "")?.[1] ?? (/^[1-9]$/.test(e.key ?? "") ? e.key : null);
+  return d ? (KINDS[Number(d) - 1] ?? null) : null;
 }
 
 /**
@@ -82,26 +82,40 @@ export function withLevel(prefs, level) {
   return { ...prefs, levels, level };
 }
 
-/** 新局笺上这种棋的玩法（照现在设置里的规矩：残局只有五子棋，启蒙只有围棋、象棋，游历到了「熟识」才有，揭棋到了「老对手」、她提过才有）。 */
+/**
+ * 新局笺上这种棋的玩法：对弈、启蒙那一格（残局或启蒙，看登记的 practice）、游历到了「熟识」才有、
+ * 登记里多出来的（揭棋：到了「老对手」、她提过才有）。
+ */
 export function sheetModes(k, { journeyOpen = false, jieqi = false } = {}) {
-  if (k === "gomoku") return ["play", "puzzle", ...(journeyOpen ? ["journey"] : [])];
-  if (k === "go") return ["play", "primer", ...(journeyOpen ? ["journey"] : [])];
-  return ["play", "primer", ...(journeyOpen ? ["journey"] : []), ...(jieqi ? ["jieqi"] : [])];
+  const g = GAME[k] ?? GAME.xiangqi;
+  const extra = g.extraModes.filter((m) => m !== "jieqi" || jieqi);
+  return ["play", g.practice, ...(journeyOpen && g.journey ? ["journey"] : []), ...extra];
+}
+
+/**
+ * 新局笺细则里这种棋、这种玩法出的规则花样开关（登记的 variants 里有 sheet、for 写了这种玩法的，表里的先后）。
+ * 不是棋缘解锁的那排「花样」（快棋、三局两胜……，sheetRows 的 variants）。
+ */
+export function ruleVariants(k, mode) {
+  return (GAME[k]?.variants ?? []).filter((v) => v.sheet && v.for.includes(mode));
 }
 
 /**
  * 新局页上这种棋、这种玩法要哪几样。玩法不在新局页上挑（Esc 菜单顶上那一行就是；窄窗口另说，见 style.css）。
  *   level 难度：对弈、揭棋（指点局三种棋她都不看难度：围棋、象棋固定「手下留情」那档，五子棋按指点自己的挑法）；
- *   side 执子：对弈、指点、揭棋；goSet 路数 · 让子（围棋）、xqHc 让子（象棋）：对弈、指点（指点局照用）；jq 士象自由：揭棋；
+ *   side 执子：对弈、指点、揭棋；goSet 路数 · 让子（围棋）、xqHc 让子（象棋）：对弈、指点（指点局照用）；
+ *   jq 揭棋的细则（登记里规则花样 for 写了 "jieqi" 的那几个开关，ruleVariants）：揭棋；
  *   variants 花样："all" 对弈都出，"renju" 只出连珠禁手（五子棋指点局照用），null 不出。
  *   启蒙、残局、游历什么都不选：只有一段说明和「开始」。
  */
 export function sheetRows(k, mode) {
   const none = { level: false, side: false, coach: false, goSet: false, xqHc: false, jq: false, variants: null };
-  if (mode === "play") return { ...none, level: true, side: true, coach: true, goSet: k === "go", xqHc: k === "xiangqi", variants: "all" };
-  // 指点是对弈里的开关（「她在旁边指点」），和难度各管各的：难度照选；花样照旧只有五子棋的连珠禁手
-  if (mode === "guide") return { ...none, level: true, side: true, coach: true, goSet: k === "go", xqHc: k === "xiangqi", variants: k === "gomoku" ? "renju" : null };
-  if (mode === "jieqi" && k === "xiangqi") return { ...none, level: true, side: true, jq: true };
+  const set = GAME[k]?.sheet.set;
+  const own = { goSet: set === "goSet", xqHc: set === "xqHc" };
+  if (mode === "play") return { ...none, level: true, side: true, coach: true, ...own, variants: "all" };
+  // 指点是对弈里的开关（「她在旁边指点」），和难度各管各的：难度照选；花样照旧只有登记里写了的（五子棋的连珠禁手）
+  if (mode === "guide") return { ...none, level: true, side: true, coach: true, ...own, variants: GAME[k]?.sheet.guideVariants ?? null };
+  if (mode === "jieqi" && GAME[k]?.extraModes.includes("jieqi")) return { ...none, level: true, side: true, jq: ruleVariants(k, mode).length > 0 };
   return none;
 }
 
@@ -111,21 +125,7 @@ export function sheetRows(k, mode) {
  */
 export function sheetLine(k, prefs, { first = null } = {}) {
   const side = first ? (first === "you" ? "first" : "second") : sideOf(prefs, k);
-  if (k === "go") {
-    const n = [9, 13, 19].includes(prefs.goSize) ? prefs.goSize : 9;
-    const hc = Number(prefs.goHandicap) >= 2 ? Number(prefs.goHandicap) : 0;
-    // 让子局照让子的规矩（受让的执黑），不随机
-    return `围棋 · ${n} 路 · ${hc ? `${prefs.goGiver === "you" ? "你让她" : "她让你"} ${hc} 子` : `分先 · ${side === "random" ? "先后随机" : side === "first" ? "你执黑先下" : "她执黑先下"}`}`;
-  }
-  if (k === "xiangqi") {
-    const who = side === "random" ? "先后随机" : side === "second" ? "你执黑" : "你执红先走";
-    if (prefs.mode === "jieqi") return `揭棋 · ${who}${prefs.jqFree ? " · 士象自由" : ""}`;
-    const hc = prefs.xqHandicap ?? "none";
-    if (hc === "first") return `象棋 · ${prefs.xqGiver === "you" ? "你让她先" : "她让你先"}`;
-    const name = { knight: "单马", knights: "双马", rook: "单车", rookKnight: "车马" }[hc];
-    return `象棋 · ${who}${name ? ` · ${prefs.xqGiver === "you" ? "你让她" : "她让你"}${name}` : ""}`;
-  }
-  return `五子棋 · 15 路 · ${side === "random" ? "先后随机" : side === "first" ? "你执黑先下" : "她执黑先下"}`;
+  return (GAME[k] ?? GAME.gomoku).line(prefs, side);
 }
 
 /**

@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋给她说话、指导用的分析（docs/xiangqi.md §2.4）：局势分、这一步损失多少和档、推荐着和标签、威胁、几步杀。
 // 引擎（xiangqi-engine.js）给每个局面「算出来的数」（raw：分、几步杀、根上算准了的几个候选）；buildPly 把一步前后两个局面的 raw
 // 和规则查出来的那些（xiangqi-tactics.js）拼成一步的分析——只有数和枚举，拼字在插件（src/xiangqi-talk-text.ts）。

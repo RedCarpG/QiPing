@@ -1,3 +1,4 @@
+// @ts-check
 // 声音接在效果的哪一刻（「声音」，样子见 docs/board-games-ui.md「声音」）：三个 board-view、终局大字、象棋走不了的那一下叫这里，
 // 这里按方向 E 各效果「命中」的时刻（和效果层同一套曲线：web/feel-moves.js、feel-moments.js、feel-capture.js）排声音（web/sound.js 的 cue）。
 // 不看「动效」开没开：动效「关」时命中就在当下（at 0），来势来不及就只响命中那一下；「少」时照「少」的曲线（拍得早一点）。
@@ -53,7 +54,7 @@ export function shardsOf(p) {
  * 象棋走一步：落子「啪」（拍到盘面那一刻）；吃子时换成吃子那一套（来势 + 兵刃 + 鼓 + 碎），碎块落下的细响跟着；将军时力到将身上那一刻「铮」。
  * piece：走的那颗；eaten：被吃的（0 没吃）；h0：从多高拿起（选着的 1.8）；doubt：她犹豫（先悬 0.76 秒）；dragged：拖过去的（已经在手上，压实就是现在）；
  * check：checkKind() 的结果（null 不是将军）。
- * @param {{ piece: number, eaten?: number, by?: string, h0?: number, doubt?: boolean, dragged?: boolean, check?: { kind: string, mover: boolean } | null }} o
+ * @param {{ piece: number, eaten?: number, by?: string, h0?: number, doubt?: boolean, dragged?: boolean, check?: { kind: import("./feel-moments.js").CheckKindName, mover: boolean } | null }} o
  */
 export function moveSound({ piece, eaten = 0, by = "you", h0 = 0, doubt = false, dragged = false, check = null }) {
   const m = motion();

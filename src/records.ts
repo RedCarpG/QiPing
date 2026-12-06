@@ -20,8 +20,13 @@ export interface RecordMeta {
   xqHandicap?: string;
   giver?: "her" | "you";
   reason?: string;
-  /** 揭棋（R5）：fen 是开局（扣着的子带真身份，「*」+ 字母）；这一局的规则。 */
-  jieqi?: { free: boolean; dark: boolean };
+  /**
+   * 揭棋（R5）：fen 是开局（扣着的子带真身份，「*」+ 字母）。现在写 true，这一局的规则在 variants 里；
+   * 旧记录写的是 { free, dark } 对象，读的时候走 web/games/xiangqi/variants.js 的 jieqiOfRecord，两种都认。
+   */
+  jieqi?: true | { free: boolean; dark: boolean };
+  /** 这一局开着的规则花样（象棋：web/games/xiangqi/variants.js 的 id，「free-guard」「dark-capture」……）。揭棋的记录都写（一条没开是空的）。 */
+  variants?: string[];
   /** 围棋：路数、让子、贴目（白贴；让子局另有黑还白 handicap 目）。 */
   size?: number;
   handicap?: number;
@@ -115,6 +120,12 @@ export interface IndexRow {
 const pad = (n: number, w = 2) => String(n).padStart(w, "0");
 
 /** 记录 id：本机时间 + 4 位随机（20261115-214012-a3f9）。 */
+/** 给页面的一局记录（就是文件里的那份，字都截过）。 */
+export function recordForPage(r: GameRecord) {
+  return { id: r.id, meta: r.meta, moves: r.moves, talk: r.talk, review: r.review ?? null };
+}
+export type PageRecord = ReturnType<typeof recordForPage>;
+
 export function newId(now: number, rng: () => number): string {
   const d = new Date(now);
   const hex = Math.floor(rng() * 0x10000)

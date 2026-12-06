@@ -1,3 +1,4 @@
+// @ts-check
 // 棋盘下沿那一行按钮换了一套时的动画：
 // 下完一局「悔棋 · 认负 · 求和」→「复盘 · 再来一局」、点复盘 →「‹ 上一手 · 下一手 › · 再来一局」这种时候，
 // 换下来的字淡掉，新来的字一个个错开淡出来（墨从淡到浓），两套里都有的那个（「再来一局」）从原位置滑到新位置。
@@ -38,7 +39,7 @@ export function slipsDiff(/** @type {string[]} */ before, /** @type {string[]} *
  * @param {{ motion: () => "normal" | "less" | "off" }} deps
  */
 export function slipsAnim({ motion }) {
-  /** @type {{ key: string, dir: string, texts: string[], rects: Map<string, DOMRect>[], ghost: HTMLElement, left: number, top: number } | null} */
+  /** @type {{ key: string, dir: string, texts: string[], rects: DOMRect[], ghost: HTMLElement, left: number, top: number } | null} */
   let last = null;
   /** 正在抽回去的影子 */
   const ghosts = new Set();

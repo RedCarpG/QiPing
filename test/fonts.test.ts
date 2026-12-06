@@ -36,6 +36,8 @@ describe("字体子集", () => {
     for (const f of readdirSync(join(web, "solvers")).filter((f) => f.endsWith(".js"))) for (const c of han(join(web, "solvers", f))) all.add(c);
     // 游历的卡、关主、地图的名字在 web/journey/ 里
     for (const f of readdirSync(join(web, "journey")).filter((f) => f.endsWith(".js"))) for (const c of han(join(web, "journey", f))) all.add(c);
+    // 复盘（web/review/）、菜单和新局笺（web/menu/）是从 main.js 拆出去的
+    for (const dir of ["review", "menu"]) for (const f of readdirSync(join(web, dir)).filter((f) => f.endsWith(".js"))) for (const c of han(join(web, dir, f))) all.add(c);
     expect(missing(all, UI_CHARS), HOW_TO_FIX).toBe("");
   });
   it("她的台词都在马善政的子集里", () => {

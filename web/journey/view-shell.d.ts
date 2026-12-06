@@ -2,5 +2,5 @@
 export const HER_WAIT_MAX: number;
 export const SWAP_MS: number;
 export function herLands(t0: number, land: () => void, minMs: number): () => void;
-export function runGen(gen: Generator<unknown, unknown, unknown>, done: (v: unknown) => void): () => void;
+export function runGen<T>(gen: Generator<unknown, T, unknown>, done: (v: T) => void): () => void;
 export function createJourneyShell(ctx: any, o: any): any;

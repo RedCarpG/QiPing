@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋「游历」（docs/board-games/journey-design.md §4、plan-done.md §9 R3）：象棋玩法里的「游历」，照五子棋那一页的做法（web/journey-view.js）挂进 main.js。
 // 地图、三选一、茶歇、棋摊、侧边栏共用的那一半在 web/journey/ui.js；这里是一关怎么下：杀题（连将杀）、局（占优的局面接着下赢）、
 // 守（守几个回合不被杀）、关主（较真、捉弄、急性子、护短、学你），和带着的卡（悔一手、预警、暗哨……）。
@@ -168,6 +169,7 @@ export function createXiangqiJourney(ctx) {
     const key = lv.key;
     const t0 = performance.now();
     const engine = lv.spec.engine ?? { rung: "X8" };
+    /** @param {number} m @param {number | null} [trap] @param {boolean} [resign] */
     const place = (m, trap = null, resign = false) => {
       stopThink = herLands(t0, () => {
         stopThink = null;

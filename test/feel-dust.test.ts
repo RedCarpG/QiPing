@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { createFeel, GRAINS_MAX } from "../web/feel.js";
 import { DUST, drawGrains, dustLog, grainAt, grains, landDust } from "../web/feel-dust.js";
-import { DRIFT, driftAt, driftMotes, homesOf, rainStreaks, streakAt } from "../web/feel-drift.js";
+import { DRIFT, driftAt, driftMotes, homesOf } from "../web/feel-drift.js";
 import { ASH_MAX } from "../web/feel-haze.js";
 
 /** 假的 2d：什么都不画，记 fill / stroke 了几次。 */
@@ -166,26 +166,6 @@ describe("平时的环境粒子（web/feel-drift.js）", () => {
         expect(p.a).toBeLessThanOrEqual(1);
         expect(driftAt(m, T)).toEqual(p);
       }
-    }
-  });
-
-  it("水痕一直往窗那边走（反着光的方向）、走到头从起点再来，最多 DRIFT.rain 道", () => {
-    const st = rainStreaks(homesOf(bright, 600, 400, 20), [0.6, 0.8]);
-    expect(st.length).toBeLessThanOrEqual(DRIFT.rain);
-    for (const s of st) {
-      expect(s.ux).toBeCloseTo(-0.6);
-      expect(s.uy).toBeCloseTo(-0.8);
-      // 一小步一小步往前（同一趟里离起点越来越远）
-      let last = -1;
-      let wraps = 0;
-      for (let T = 0; T < s.span * 2.5; T += 0.05) {
-        const p = streakAt(s, T);
-        const d = Math.hypot(p.x - s.x0, p.y - s.y0);
-        if (d < last - s.run * 0.5) wraps++;
-        else expect(d).toBeGreaterThanOrEqual(last - 1e-9);
-        last = d;
-      }
-      expect(wraps).toBeGreaterThanOrEqual(1);
     }
   });
 });

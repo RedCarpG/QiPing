@@ -54,6 +54,8 @@ export interface Prefs {
   music?: boolean;
   /** 光影（web/feel-lighting.js）：跟着时间和天气 · 只跟主题（一直晴天白天）· 关；没有就是跟着时间和天气。 */
   lighting?: "live" | "theme" | "off";
+  /** 打开棋枰时放大窗口（cirra.maximize）：开 · 关（false）；没有就是开。你还原、放大窗口时页面跟着记。 */
+  openMax?: boolean;
   /** 老玩家：开局时她问过一句「要不要换个下法」（adapt-offer）；看过设置里那一点了（adaptSeen）。 */
   adaptOffered: boolean;
   adaptSeen: boolean;
@@ -152,6 +154,7 @@ export function cleanPrefs(raw: Record<string, unknown>): Partial<Prefs> {
   if (typeof raw.ambient === "boolean") out.ambient = raw.ambient;
   if (typeof raw.music === "boolean") out.music = raw.music;
   if (raw.lighting === "live" || raw.lighting === "theme" || raw.lighting === "off") out.lighting = raw.lighting;
+  if (typeof raw.openMax === "boolean") out.openMax = raw.openMax;
   if (raw.levels && typeof raw.levels === "object" && !Array.isArray(raw.levels)) {
     const lv: Partial<Record<GameId, Level | "adaptive">> = {};
     for (const [k, v] of Object.entries(raw.levels as Record<string, unknown>)) if (isGame(k) && (isLevel(v) || v === "adaptive")) lv[k] = v;

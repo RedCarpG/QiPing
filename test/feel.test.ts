@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PHYS, TREMBLE_MAX, follow, simulate, springKick, springStep, tremble } from "../web/feel-physics.js";
 import { LIGHT, clearOf, liftScale, shadowOf } from "../web/feel-light.js";
-import { bindFinish, createFeel, type Effect } from "../web/feel.js";
+import { SLOW_FIRST, bindFinish, createFeel, type Effect } from "../web/feel.js";
 
 /** 假的 canvas：2d 上下文什么都不画，只记清了几次。 */
 function fakeCanvas() {
@@ -40,6 +40,10 @@ function fakeLoop() {
       const f = next;
       next = null;
       f?.();
+    },
+    /** 时间往前走、不跑帧（当场那一帧画得久）。 */
+    wait(ms: number) {
+      t += ms;
     },
     asked: () => asked,
     pending: () => next !== null,
@@ -89,6 +93,48 @@ describe("效果层（web/feel.js）", () => {
     feel.play({ dur: 50, frame: () => {} });
     feel.play({ dur: 50, frame: () => {} });
     expect(loop.asked()).toBe(1);
+  });
+
+  it("当场那一帧画得久（现做一批小图）：刚起的这几下从画完算起，下一帧从头接着播，不跳过开头", () => {
+    const { loop, feel } = setup();
+    const seen: number[] = [];
+    const dust: number[] = [];
+    let first = true;
+    // 同一段脚本里先起一下（木粉），再起一下当场那一帧画了 200 毫秒的（将军把二三十颗子拿到效果层上）
+    feel.play({ dur: 600, tail: true, frame: (_c, t) => dust.push(t) });
+    feel.play({
+      dur: 600,
+      lead: true,
+      frame: (_c, t) => {
+        seen.push(t);
+        if (first) {
+          first = false;
+          loop.wait(200);
+        }
+      },
+    });
+    loop.step(16);
+    expect(seen.slice(0, 2)).toEqual([0, 16]);
+    expect(dust.at(-1)).toBe(16);
+    expect(feel.remaining("lead")).toBe(600 - 16);
+  });
+
+  it("当场那一帧不慢（≤ SLOW_FIRST）：照常从起的那一刻算", () => {
+    const { loop, feel } = setup();
+    const seen: number[] = [];
+    let first = true;
+    feel.play({
+      dur: 600,
+      frame: (_c, t) => {
+        seen.push(t);
+        if (first) {
+          first = false;
+          loop.wait(SLOW_FIRST);
+        }
+      },
+    });
+    loop.step(16);
+    expect(seen).toEqual([0, SLOW_FIRST + 16]);
   });
 
   it("finish()：跳到最后一帧、叫 done、停掉", () => {

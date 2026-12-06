@@ -1,3 +1,4 @@
+// @ts-check
 // 3×3 模式（docs/go.md §2.2）：自带引擎模拟时，最后一手周围的空点照这些形优先下（扳、断、挡、立……）。
 // 形取自 MoGo 的论文（Gelly 等 2006，「Modification of UCT with Patterns in Monte-Carlo Go」），这里自己写成表。
 // 每个形写成 3×3（中间是要下的那一点，一定是空的）：

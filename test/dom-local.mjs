@@ -1,6 +1,6 @@
 // 只在本机跑的页面测试：开光影的（没有显卡时走软件渲染，CI 的机器上一条要 25–50 秒，一路超时）和 CI 上排版量得不一样的。
 // 公开仓库的 CI 跑其余的页面测试；这几个发版前在本机（有显卡）跑一次，npm run check 挑到它们时也说在本机跑。
-//   node test/dom-local.mjs            跑这几个（要 Playwright；有别的会话在跑浏览器时用 1 个 worker）
+//   node test/dom-local.mjs            跑这几个（要 Playwright；固定 1 个 worker，一个一个文件跑）
 //   node test/dom-local.mjs --list     只列出来
 //   node test/dom-local.mjs --others   列出其余的页面测试（CI 用）
 import { spawnSync } from "node:child_process";
@@ -34,8 +34,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   } else if (args.includes("--list")) {
     for (const f of local) console.log(`test/${f}　${LOCAL_ONLY[f]}`);
   } else {
-    const busy = spawnSync(process.platform === "win32" ? "tasklist" : "pgrep", process.platform === "win32" ? ["/FI", "IMAGENAME eq chrome-headless-shell.exe"] : ["-f", "chrome-headless-shell"], { encoding: "utf8" });
-    const workers = (process.platform === "win32" ? /chrome-headless-shell/i.test(busy.stdout ?? "") : busy.status === 0) ? 1 : 2;
+    // 一个 worker：这几个都开光影，两个文件同时跑会抢显卡，合成次数、超时都跟着抖
+    const workers = 1;
     const env = { ...process.env };
     if (process.platform === "linux" && !/utf-?8/i.test(env.LC_ALL || env.LC_CTYPE || env.LANG || "")) env.LANG = env.LC_ALL = "C.UTF-8";
     const vitest = join(root, "node_modules", "vitest", "vitest.mjs");

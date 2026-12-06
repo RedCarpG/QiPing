@@ -3,8 +3,8 @@
 // 后台发的名字拼错 typecheck 就拦（post 收 ToPage），这里管 typecheck 看不到的页面那一半。
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { TO_PAGE } from "../src/protocol.js";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { TO_PAGE, type ToPage, type ToPageOf, type ToPageType } from "../src/protocol.js";
 
 const root = join(__dirname, "..");
 
@@ -46,5 +46,33 @@ describe("后台 → 页面的消息名", () => {
     expect(cases.length).toBeGreaterThan(20);
     const known = new Set<string>(TO_PAGE);
     expect(cases.filter((c) => !known.has(c))).toEqual([]);
+  });
+});
+
+describe("后台 → 页面的字段类型（typecheck 查，这里写几条反例）", () => {
+  it("每个登记的名字都有自己的字段，type 收得窄", () => {
+    expectTypeOf<ToPage["type"]>().toEqualTypeOf<ToPageType>();
+    expectTypeOf<ToPageOf<"adapt">>().toHaveProperty("guide").toEqualTypeOf<string | null>();
+    expectTypeOf<ToPageOf<"pin-up">["game"]>().toEqualTypeOf<"gomoku" | "go" | "xiangqi">();
+  });
+
+  it("字段名、字段类型不对的发不出去", () => {
+    const ok: ToPage[] = [
+      { type: "adapt", game: "go", rung: "go-1", probe: false, guide: null },
+      { type: "her", id: "l1", kind: "moment", turn: 3, done: true, text: "嗯", via: "model" },
+      { type: "review-her", id: "r1", turn: 0, done: true, text: null, reason: "gone" },
+      { type: "deep-stop" },
+    ];
+    const bad: ToPage[] = [
+      // @ts-expect-error 字段名拼错
+      { type: "adapt", game: "go", rung: "go-1", probe: false, guid: null },
+      // @ts-expect-error 字段类型不对
+      { type: "pin-up", game: "chess" },
+      // @ts-expect-error 少了字段
+      { type: "chat", question: "这步好吗" },
+      // @ts-expect-error 复盘那一句说成了却没有 text
+      { type: "review-her", id: "r1", turn: 0, done: true, via: "model" },
+    ];
+    expect(ok.length + bad.length).toBe(8);
   });
 });

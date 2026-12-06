@@ -10,6 +10,7 @@ import { PINS, PIN_GATES as PIN_GATES_ALL } from "../web/pins.js";
 import type { BoardGame } from "./bond.js";
 import { CONFIGS, KINDS, PROBE, type KindState, type LevelData, type LevelKind } from "./level.js";
 import type { LedgerEvent } from "./ledger.js";
+import { extra } from "./style-parts.js";
 
 export { PINS };
 
@@ -115,7 +116,7 @@ export function pinTalk(n: PinNews): { event: string; style: string; fallback: P
   const p = PINS[n.rank];
   return {
     event: pinFact(n),
-    style: `这是她给主人的评语：说出品名「${p.name}」，再用你自己的话说一句为什么；这一品的意思是「${p.words}」。别报数、别说水平分，别说「段位」「等级」「升级」。`,
+    style: extra("pin", `两句：先报品名「${p.name}」，再用你自己的话说一句凭什么（这一品的意思是「${p.words}」）。别报数、别说水平分，别说「段位」「等级」「升级」。`),
     fallback: { kind: n.from === null ? "pin-first" : "pin-up", values: { name: p.name, words: p.words } },
   };
 }

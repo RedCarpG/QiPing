@@ -1,7 +1,7 @@
 // 「光照层」（「L1」，docs/board-games-ui.md「光照层」、docs/board-games-lighting.md）的静帧：录的是真页面（web/）。
 //   node test/screens/shoot-l1.mjs --out <目录> [--only gomoku-day-light,…] [--swiftshader | --nolit] [--scale 2] [--bench] [--mem] [--web <另一份 web 目录>]
 //   三种棋 × 白天 / 夜里 × 浅 / 深，一共 12 张（名字 <棋>-<day|night>-<light|dark>），1200 × 780 的窗口，裁出棋盘那一栏。
-//   白天、夜里靠假时钟（12:00、21:00）。
+//   白天、夜里靠假时钟（12:00、21:00）。日子是 11 月（冷季：夜里是一盆炭火）；--warm 换成 7 月（暖季：夜里是油灯，docs/board-games-lighting.md §2.6）。
 //   「L2」：时间那一段还认 dusk（18:00，黄昏一半）、cloudy / rain / storm / snow（12:00，页面收到那种天气），
 //   flash（雷雨闪电亮起那一下：bench 一次把画面留在那个光上）；不在默认的 12 张里，用 --only 点名，比如 gomoku-rain-light。摆好局面以后直接 finish() 跳到最后、只截一帧（不让动画逐帧合成）。
 //   两种渲染（默认显卡）：
@@ -13,7 +13,8 @@
 //   精度：默认地址带 ?litq=low（测试精度：阴影 12 步、接触影 4 个方向、半分辨率算光；软件渲染下省很多，光影粗一点，
 //   看构图、看对不对够用）；--fine 用产品精度（给人验收、要细看光影时用；--bench 一定是产品精度）。
 //   --scale 2：2 倍像素（默认 1 倍）。--bench：量一次算光（白天、夜里各量；drawArrays 后 readPixels 读 1 个像素，15 次取中位数）、
-//   合成一次多少毫秒，不装假时钟（假时钟下 performance.now() 不走或只到整毫秒），截出来的白天夜里跟着这台机器的钟。
+//   合成一次多少毫秒，再拨到夜里量一帧火光跳（benchSway：读缓存的阴影只重算明暗），不装假时钟（假时钟下 performance.now() 不走或只到整毫秒），
+//   截出来的白天夜里跟着这台机器的钟。
 //   --mem：量光照层自己拿着的画布（memory()）和这个浏览器所有进程的内存（Windows）。
 // 要 Playwright（NODE_PATH）。截图不进 git，放仓库外。
 import { createRequire } from "node:module";
@@ -41,6 +42,7 @@ const FINE = !!opt("fine") || !!opt("bench");
 const SCALE = Number(typeof opt("scale") === "string" ? opt("scale") : 1);
 const BENCH = !!opt("bench");
 const MEM = !!opt("mem");
+const MONTH = opt("warm") ? "07" : "11";
 const ALL = [];
 for (const game of ["gomoku", "go", "xiangqi"]) for (const time of ["day", "night"]) for (const theme of ["light", "dark"]) ALL.push(`${game}-${time}-${theme}`);
 const ONLY = typeof opt("only") === "string" ? opt("only").split(",") : ALL;
@@ -72,7 +74,7 @@ for (const name of ONLY) {
   const lap = (w) => process.env.L1_TRACE && console.log(`  ${w} ${Date.now() - T0} ms`);
   const page = await browser.newPage({ viewport: { width: 1200, height: 780 }, deviceScaleFactor: SCALE });
   page.on("pageerror", (e) => console.error(name, e.message));
-  const at = time === "night" ? "2026-11-22T21:00:00" : time === "dusk" ? "2026-11-22T18:00:00" : "2026-11-22T12:00:00";
+  const at = `2026-${MONTH}-22T${time === "night" ? "21" : time === "dusk" ? "18" : "12"}:00:00`;
   const weather = { cloudy: "cloudy", rain: "rain", storm: "storm", snow: "snow", flash: "storm" }[time] ?? null;
   if (!BENCH) {
     await page.clock.install({ time: new Date(at) });
@@ -120,7 +122,7 @@ for (const name of ONLY) {
   const info = await page.evaluate((b) => {
     const L = window.__boardGamesLighting;
     const f = (id) => getComputedStyle(document.getElementById(id)).filter;
-    return { mode: L.mode(), time: L.time(), ms: b ? [L.bench(15, "day"), L.bench(15, "night"), L.benchBatch(15, "day"), L.benchBatch(15, "night")] : null, stats: L.stats(), geo: L.geometry(), filters: [f("stage"), f("lit"), f("board"), document.getElementById("wrap").dataset.sheet ?? "-"].join(" / ") };
+    return { mode: L.mode(), time: L.time(), ms: b ? [L.bench(15, "day"), L.bench(15, "night"), L.benchBatch(15, "day"), L.benchBatch(15, "night"), (L.force?.({ phase: 1, weather: "clear" }), L.benchSway?.(15) ?? null)] : null, stats: L.stats(), geo: L.geometry(), filters: [f("stage"), f("lit"), f("board"), document.getElementById("wrap").dataset.sheet ?? "-"].join(" / ") };
   }, BENCH);
   lap("settled");
   const r = await (await page.$("#wrap")).boundingBox();
@@ -130,7 +132,7 @@ for (const name of ONLY) {
   lap("shot");
   const tookMs = Date.now() - T0;
   const mem = MEM ? { lit: await page.evaluate(() => window.__boardGamesLighting.memory?.()), proc: memOf(chromePids().filter((x) => !PIDS0.includes(x))) } : null;
-  console.log(`${f}  ${info.mode} ${info.time}${info.ms != null ? `  算一次光（每次读回）白天 ${info.ms[0].toFixed(2)} ms、夜里 ${info.ms[1].toFixed(2)} ms；连画 15 次平均 白天 ${info.ms[2].toFixed(2)}、夜里 ${info.ms[3].toFixed(2)} ms；合成一次 ${composeMs.toFixed(1)} ms` : ""}  合成 ${info.stats.composes} 次（上一次 ${info.stats.composeMs.toFixed(0)} ms）、算光 ${info.stats.renders} 次  光照画布 ${info.geo.W}×${info.geo.H}×${info.geo.dpr}${process.env.L1_TRACE ? `  filter ${info.filters}` : ""}  这一张 ${(tookMs / 1000).toFixed(1)} 秒${mem ? `  光照层画布 ${(mem.lit?.total / 1048576).toFixed(1)} MB（${JSON.stringify(Object.fromEntries(Object.entries(mem.lit ?? {}).map(([k, v]) => [k, k === "spriteCount" ? v : +(v / 1048576).toFixed(1)])))}）  浏览器进程树 工作集 ${mem.proc?.ws} MB、专用 ${mem.proc?.priv} MB（${mem.proc?.n} 个进程）` : ""}`);
+  console.log(`${f}  ${info.mode} ${info.time}${info.ms != null ? `  算一次光（每次读回）白天 ${info.ms[0].toFixed(2)} ms、夜里 ${info.ms[1].toFixed(2)} ms；连画 15 次平均 白天 ${info.ms[2].toFixed(2)}、夜里 ${info.ms[3].toFixed(2)} ms；合成一次 ${composeMs.toFixed(1)} ms${info.ms[4] != null ? `；夜里火光跳一帧 ${info.ms[4].toFixed(2)} ms` : ""}` : ""}  合成 ${info.stats.composes} 次（上一次 ${info.stats.composeMs.toFixed(0)} ms）、算光 ${info.stats.renders} 次  光照画布 ${info.geo.W}×${info.geo.H}×${info.geo.dpr}${process.env.L1_TRACE ? `  filter ${info.filters}` : ""}  这一张 ${(tookMs / 1000).toFixed(1)} 秒${mem ? `  光照层画布 ${(mem.lit?.total / 1048576).toFixed(1)} MB（${JSON.stringify(Object.fromEntries(Object.entries(mem.lit ?? {}).map(([k, v]) => [k, k === "spriteCount" ? v : +(v / 1048576).toFixed(1)])))}）  浏览器进程树 工作集 ${mem.proc?.ws} MB、专用 ${mem.proc?.priv} MB（${mem.proc?.n} 个进程）` : ""}`);
   await page.close();
 }
 await browser.close();

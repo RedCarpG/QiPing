@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋的规则（不碰 DOM，页面、引擎、测试、插件都用这一份）：棋盘、走法、合法性（将安全、将帅照面）、
 // 走不了的原因、将死困毙、长将长捉（docs/xiangqi.md §1.3 的简化规则）、自然限着、无进攻子力、让子、FEN。
 //
@@ -70,7 +71,7 @@ export const KNIGHT_MOVES = [];
 export const KNIGHT_ATTACKS = [];
 /** 四个方向的射线（车、炮）：RAYS[s][d] 是从 s 往 d 走一路的格子。 */
 export const RAYS = [];
-/** PAWN_MOVES[color][s] */
+/** PAWN_MOVES[color][s] @type {number[][][]} */
 export const PAWN_MOVES = [[], []];
 
 for (let s = 0; s < 90; s++) {
@@ -132,9 +133,9 @@ for (let s = 0; s < 90; s++) {
 //   free 揭棋的「士象自由」：翻开的仕斜走一格哪里都能去、翻开的相能过河 }。暗子不管这些开关（按开局位置那个子本来的走法走）。
 /** 相不管河（象眼照算）：[to, eye, …]。 */
 export const BISHOP_FREE = [];
-/** 仕出九宫：ADVISOR_FREE[color][s]，斜一格、落点在本方半盘。 */
+/** 仕出九宫：ADVISOR_FREE[color][s]，斜一格、落点在本方半盘。 @type {number[][][]} */
 export const ADVISOR_FREE = [[], []];
-/** 兵一开始就能横走：PAWN_FREE[color][s]。 */
+/** 兵一开始就能横走：PAWN_FREE[color][s]。 @type {number[][][]} */
 export const PAWN_FREE = [[], []];
 for (let s = 0; s < 90; s++) {
   const f = fileOf(s);

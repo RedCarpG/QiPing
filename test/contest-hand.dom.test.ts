@@ -36,8 +36,9 @@ describe.skipIf(!pw)("争一手 · 亲手下（页面）", () => {
   /** 转折点那几行字、点的样子、纸签上的字（没有是 null）。 */
   const rows = (page: Page) =>
     page.evaluate(() =>
-      [...document.querySelectorAll("#rv-points li")].map((li: any) => ({
-        t: li.querySelector(".t").textContent,
+      // 记谱里带点的那几手（转折点）：字是悬停的那一句（转折点整句）
+      [...document.querySelectorAll("#rv-points .cell.tp")].map((li: any) => ({
+        t: li.querySelector("button.mv").title,
         dot: li.querySelector(".dot").className.replace("dot ", ""),
         slip: li.querySelector("button.contest")?.textContent.trim() ?? null,
       })),
@@ -67,7 +68,7 @@ describe.skipIf(!pw)("争一手 · 亲手下（页面）", () => {
   /** 争第 7 手（没挡活三）、没翻案，她那一句回来了：底下出「那我下给你看」。 */
   async function upheld() {
     const page = await reviewLive();
-    await page.click("#rv-points li:nth-child(2) button.contest");
+    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
     await page.evaluate(() => window.__boardGamesContest(7, { overturned: false, reason: "bad", loss: 70, before: 10, best: 10, line: [] }));
     await page.evaluate((id: string) => window.__deliver({ type: "review-her", id, turn: 7, contest: true, done: true, text: "再算一遍也一样。", via: "model" }), REC);
     await page.clock.runFor(50);

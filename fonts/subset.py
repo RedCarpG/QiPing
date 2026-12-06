@@ -38,8 +38,9 @@ def han_in(paths):
     return chars
 
 
-# 页面、判题（web/solvers/：你下错时她说的那几句是那里拼的）、游历（web/journey/：卡、关主、地图的名字）
-page = han_in([*WEB.glob("*.js"), *WEB.glob("solvers/*.js"), *WEB.glob("journey/*.js"), *WEB.glob("*.html")])
+# 页面、判题（web/solvers/：你下错时她说的那几句是那里拼的）、游历（web/journey/：卡、关主、地图的名字）、
+# 复盘（web/review/）、菜单和新局笺（web/menu/）
+page = han_in([*WEB.glob("*.js"), *WEB.glob("solvers/*.js"), *WEB.glob("journey/*.js"), *WEB.glob("review/*.js"), *WEB.glob("menu/*.js"), *WEB.glob("*.html")])
 # 定品（0.72.0，web/pins.js）：品名和她那句白话会填进台词（pin-first / pin-up 的 {name}、{words}），也算台词
 # 她引的诗（0.75.0，web/poems.js，gufeng-refs.md §9.3）：叫不了模型时填进台词 poem 的 {poem}，也算台词
 lines = han_in([ROOT / "src" / "lines.ts", WEB / "pins.js", WEB / "poems.js"])

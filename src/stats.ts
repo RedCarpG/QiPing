@@ -125,8 +125,8 @@ export function tally(stats: Stats, end: GameEnd): Stats {
     }
     if (end.result === "you" && end.reason === "mate" && !end.undos && end.xqHandicap === "none" && end.level !== "easy" && !end.probe)
       x.fastestMate = x.fastestMate ? Math.min(x.fastestMate, end.yourMoves) : end.yourMoves;
-    // 让子她提议：同一难度、同一种让子连着的结果（「棋逢对手」不算：她自己会调力气）
-    if (!end.adaptive)
+    // 让子她提议：同一难度、同一种让子连着的结果（「棋逢对手」不算：她自己会调力气；揭棋不算：没有让子，也不断开平时象棋连着的）
+    if (!end.adaptive && !end.jieqi)
       x.hcRun = hcRunNext(x.hcRun ?? null, { mode: end.mode, level: end.level, handicap: (end.xqHandicap ?? "none") as XqHandicap, giver: end.giver ?? "her", result: end.result, probe: end.probe });
     return stats;
   }
@@ -218,7 +218,9 @@ export function endKind(end: GameEnd): string {
     if (end.result === "draw") return "draw";
     if (end.resigned) return "resign";
     if (end.herResigned) return "go-her-resign";
-    return end.result === "her" ? "go-she-won" : "go-you-won";
+    if (end.result === "her") return "go-she-won";
+    // 赢了全力以赴的她：有专门那一池（不当翻盘说，翻盘要她真的占过上风）
+    return end.level === "hard" && end.mode === "play" ? "go-you-won-hard" : "go-you-won";
   }
   if (end.result === "draw") return "draw";
   if (end.result === "her") return end.resigned ? "resign" : "she-won";

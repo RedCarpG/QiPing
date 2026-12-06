@@ -15,9 +15,12 @@ import {
   missedReason,
   moveLine,
   type GameView,
-  ADAPT_STYLE,
+  GRADE_SAID,
   LETTING,
   adaptLine,
+  leaningSaid,
+  lettingTalk,
+  whySaid,
   helpText,
 } from "./talk-text.js";
 
@@ -88,7 +91,8 @@ export function askText(
   const strict = view.mode === "play" && view.level !== "easy";
   const wantsWhere = /下哪|走哪|该下|怎么下|提示|下在哪/.test(text);
   if (preset === "hint") {
-    const next = last?.next ?? [];
+    // 和棋盘上标的 1、2 一样多：多说的那一个盘上没有，照着下会被拦
+    const next = (last?.next ?? []).slice(0, 2);
     const top = next[0];
     return {
       kind: "hint",
@@ -110,28 +114,15 @@ export function askText(
       question: text || "为什么这步不好",
       event: `主人想下第 ${h.turn} 手 ${coord(h.cell)}，还没落子：${moveLine(h)}${best.length ? `；该下 ${best.join(" 或 ")}（棋盘上标了 1、2）` : ""}。`,
       style: "说为什么这步不好、该下哪，最多两个坐标。",
-      plain: `差 ${h.diff ?? 0} 分，${missedReason(h) || "不太好"}`,
+      plain: whySaid(h),
       recommend: true,
       maxChars: 100,
     };
   }
   if (!preset && view.mode === "play" && LETTING.test(text)) {
-    // 「你是不是让我了」：照实答（§4.4）。跟着你：按主人最近的水平下的，没有故意让；让着你那一档确实在让
-    const fact =
-      view.level === "adaptive"
-        ? (adaptLine(view) ?? "")
-        : view.level === "easy"
-          ? "这盘是主人选的「手下留情」：她确实让着主人下。"
-          : `这盘是主人选的「${LEVEL_NAME[view.level]}」：她没有让。`;
-    return {
-      kind: "asked",
-      question: text,
-      event: `主人问她是不是让着他。照实说：${fact}`,
-      style: `一两句，照实说，口气是你自己的（比如「……我要是让你，你看得出来。」）。${view.level === "adaptive" ? ADAPT_STYLE : "别报数。"}`,
-      plain: view.level === "easy" ? "嗯，这盘是让着你的" : "没让，我认真下的",
-      recommend: !strict,
-      maxChars: 60,
-    };
+    // 「你是不是让我了」：照实答（§4.4），按难度分三种（talk-text.ts 的 lettingTalk）
+    const l = lettingTalk(view.level, adaptLine(view));
+    return { kind: "asked", question: text, ...l, recommend: !strict, maxChars: 60 };
   }
   if (preset === "this-move" || /这步|这手/.test(text)) {
     if (!lastYou)
@@ -150,7 +141,7 @@ export function askText(
       question: text || "这步怎么样",
       event: `主人问他第 ${lastYou.turn} 手 ${coord(lastYou.cell)} 怎么样。${moveLine(lastYou)}。`,
       style: g === "好" ? "一两句，说好在哪；最多提一个坐标。" : "一两句，照分析说问题在哪；最多提一个坐标。",
-      plain: `差 ${lastYou.diff ?? 0} 分，${g === "大错" ? "问题挺大" : g === "缓手" ? "有点缓" : "问题不大"}`,
+      plain: GRADE_SAID[g],
       recommend: !strict,
       maxChars: 60,
     };
@@ -162,7 +153,7 @@ export function askText(
       question: text || "我是不是要输了",
       event: `主人问局势：${leaning(s)}（${s > 0 ? "+" : s < 0 ? "−" : ""}${Math.abs(s)}）。`,
       style: "一两句，照局势说，别说分析里没有的胜负。",
-      plain: leaning(s).replace(/^局势/, ""),
+      plain: leaningSaid(s),
       recommend: !strict,
       maxChars: 60,
     };
@@ -183,7 +174,7 @@ export function askText(
     question: text,
     event: last ? `主人在下棋时说的话。现在：${leaning(last.score)}。` : "主人在下棋时说的话。",
     style: "一两句，口语；照【游戏给的】回答，不知道的别编。",
-    plain: last ? leaning(last.score).replace(/^局势/, "") : "我在想",
+    plain: last ? leaningSaid(last.score) : "我在想",
     recommend: !strict,
     maxChars: 80,
   };

@@ -1,3 +1,4 @@
+// @ts-check
 // 终局大字（「E4」，设计 docs/board-games-feel.md §6 E4、§9.1–§9.4、§11.5「终局」；样子见 docs/board-games-ui.md「终局大字」）。
 // 一局对弈、指点下完时，大字层（web/feel.js 的 #big，不跟着棋盘一颤）上一个智莽行的大字（web/fonts/brush-big.woff2，「BG Big」）：
 //   win     胜：四边压一层淡墨；「胜」顺着笔势写出来、从 1.3 倍砸到纸上，落定整盘一颤、身后泼一团淡墨、甩出墨点；停一下，化开；压白文朱印「你胜」。
@@ -74,6 +75,10 @@ const fontReady = () => {
 // ---------- 大字（照样片 feel/jianghu.js 的 glyph / drawGlyph） ----------
 const glyphs = new Map();
 /** 一个大字画进离屏 canvas：飞白（顺着写的方向 angle，越往后笔毛越断）+ 一圈纸色的底（压在黑子上也看得清）。缓存（字体到了才缓存）。 */
+/**
+ * @param {string} text @param {number} size @param {string} color
+ * @param {{ seed?: number, dry?: number, angle?: number, halo?: string | null }} [o]
+ */
 export function glyph(text, size, color, { seed = 1, dry = 0.5, angle = 0.3, halo = null } = {}) {
   size = Math.max(1, Math.round(size));
   const dpr = dprNow();
@@ -86,9 +91,10 @@ export function glyph(text, size, color, { seed = 1, dry = 0.5, angle = 0.3, hal
     const cv = canvas();
     cv.width = Math.round(w * dpr);
     cv.height = Math.round(h * dpr);
-    const g = cv.getContext("2d");
+    // 新建的画布，一定拿得到 2d
+    const g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d"));
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return [cv, g];
+    return /** @type {const} */ ([cv, g]);
   };
   const [cv, g] = mk();
   g.font = `${size}px ${BIG_FONT}`;

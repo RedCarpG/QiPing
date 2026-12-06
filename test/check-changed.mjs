@@ -18,10 +18,10 @@ const bi = args.indexOf("--base");
 const base = baseRef(bi >= 0 ? args[bi + 1] : null);
 const changed = changes(base);
 const live = changed.filter((c) => existsSync(join(root, c.file))); // 删掉的文件不查
-const code = live.map((c) => c.file).filter((f) => /^(src|web|test|standalone|bench)\//.test(f) || /^(plugin\.json|CHANGELOG\.md|package\.json|tsconfig\.json)$/.test(f));
+const code = live.map((c) => c.file).filter((f) => /^(src|web|test|standalone|bench)\//.test(f) || /^(plugin\.json|CHANGELOG\.md|package\.json|tsconfig(\.web)?\.json)$/.test(f));
 
 /** 不靠 import、直接读整个目录（web/、src/、test/）的检查（vitest related 顺着 import 找不到它们）：缺字、括号配对、主题、清单和 CHANGELOG、页面测试的搭建。 */
-const SCANS = ["test/fonts.test.ts", "test/style-braces.test.ts", "test/theme.test.ts", "test/ux-rest.test.ts", "test/playcheck-fixes.test.ts", "test/haze.test.ts", "test/feel-e6.test.ts", "test/release.test.ts", "test/standalone-pwa.test.ts", "test/listen-safe.test.ts"].filter((f) => existsSync(join(root, f)));
+const SCANS = ["test/fonts.test.ts", "test/style-braces.test.ts", "test/theme.test.ts", "test/ux-rest.test.ts", "test/playcheck-fixes.test.ts", "test/haze.test.ts", "test/feel-e6.test.ts", "test/release.test.ts", "test/standalone-pwa.test.ts", "test/listen-safe.test.ts", "test/web-typecheck.test.ts"].filter((f) => existsSync(join(root, f)));
 
 const vitest = join(root, "node_modules", "vitest", "vitest.mjs");
 const step = (title) => console.log(`\n── ${title}`);
@@ -53,7 +53,9 @@ if (scripts.length) {
 
 if (!args.includes("--no-types")) {
   step("类型检查");
-  run(process.execPath, [join(root, "node_modules", "typescript", "bin", "tsc"), "--noEmit", "-p", "."]);
+  const tsc = join(root, "node_modules", "typescript", "bin", "tsc");
+  run(process.execPath, [tsc, "--noEmit", "-p", "."]);
+  run(process.execPath, [tsc, "--noEmit", "-p", "tsconfig.web.json"]); // web/ 里开了 // @ts-check 的
 }
 
 if (!args.includes("--no-unit")) {

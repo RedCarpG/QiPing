@@ -1,3 +1,4 @@
+// @ts-check
 // 五子棋用哪个引擎分析（docs/board-games/rapfi.md，gufeng-refs.md §9.2 第一步）：装了 Rapfi、检查过能用时，复盘的分析和争一手的裁决
 // 问插件（插件起 Rapfi，src/rapfi.ts）；没装、出错、超时就用页面自带的（gomoku-analysis.js、contest.js）。她落子、对局里的分析照旧是自带的。
 // 页面只认插件回来的 raw（和自带分析同一个格子：{ score, ranked, depth, note }，多一个 pv），后面的 buildPly、复盘不用改。不碰 DOM。

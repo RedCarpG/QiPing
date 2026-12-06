@@ -1,3 +1,4 @@
+// @ts-check
 // 启蒙的一课怎么往下走（docs/primer.md §2.1、§2.3）：试试看 → 她讲 → 小题 → 收题 → 课末；错几次给哪一级提示；
 // 考一道、整套结业题（只给一次机会）。不碰 DOM、不管哪种棋：一道题的判法交给 makePuzzle 造出来的那个（象棋是 primer-xq.js 的 Puzzle）。
 
@@ -13,7 +14,7 @@ export const levelForErrors = (n) => Math.min(3, n);
 
 export class LessonRun {
   /**
-   * @param {{ lesson: string, puzzles: any[], mode?: "lesson" | "exam" }} o
+   * @param {{ lesson: string, puzzles: any[], mode?: "lesson" | "exam", start?: number }} o
    * mode：lesson 一课（试试看 → 讲 → 题）；exam 考一道、整套结业题（每道一次机会，不讲、不给提示）。
    */
   constructor({ lesson, puzzles, mode = "lesson", start = 0 }) {

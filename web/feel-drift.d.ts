@@ -1,14 +1,11 @@
 // feel-drift.js 的类型（平时的环境粒子）。
-export const DRIFT: Readonly<{ max: number; fps: number; rain: number; roam: number[]; period: number[]; glint: number[]; size: number[] }>;
+export const DRIFT: Readonly<{ max: number; fps: number; roam: number[]; period: number[]; glint: number[]; size: number[] }>;
 export type Home = { x: number; y: number; b: number };
 export type Mote = { hx: number; hy: number; b: number; ax: number; ay: number; w1: number; w2: number; p1: number; p2: number; tw: number; tp: number; r: number; z: number };
-export type Streak = { x0: number; y0: number; b: number; ux: number; uy: number; run: number; span: number; ph: number; jerk: number; jf: number; len: number; w: number };
 export function rng(seed: number): () => number;
 export function homesOf(bright: (x: number, y: number) => number, W: number, H: number, n?: number, seed?: number, tries?: number): Home[];
 export function driftMotes(homes: Home[], seed?: number, k?: number): Mote[];
 export function driftAt(m: Mote, T: number): { x: number; y: number; a: number };
-export function rainStreaks(homes: Home[], dir: number[], seed?: number, k?: number): Streak[];
-export function streakAt(s: Streak, T: number): { x: number; y: number; len: number; a: number };
 
 /** 窗外的树影摇（光照层 L3）。 */
 export const SWAY: Readonly<{

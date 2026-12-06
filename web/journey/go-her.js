@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋游历里她怎么下（docs/board-games/journey-design.md §4.5，R4）：一关的引擎参数（梯子上的一级 web/rungs.js 的 GO，或者关主状态）+ 卡。
 // 关主四种：较真、捉弄、急性子（照五子棋、象棋那三种的意思）+ R4 的记仇。护短、学你先只有象棋（§12d 第 7 条）。
 // 每种 = 引擎参数 + 说话的 style + 一组台词（src/lines.ts 的 journey-boss-*）+ 带的规则。
@@ -75,10 +76,13 @@ export const FAST_SIMS = 700;
 export const TRAP_DELTA = 0.03;
 
 /** 一级 → Search 的 opts（不含 rng、now、ban）。persona 的模拟次数照 9 路；7 路少一点（点少）。 */
+/** @returns {{ sims: number, persona: import("../go-engine.js").Persona | null, pick: "best" | "soft" }} */
 export function goSpec(rungId, size = 9) {
   const rung = GO.find((r) => r.id === rungId) ?? GO[12];
   const scale = size <= 7 ? 0.7 : 1;
-  if (rung.persona) return { sims: Math.round(rung.persona.sims * scale), persona: rung.persona, pick: "best" };
+  // 围棋梯子上的 persona 都写了模拟次数
+  const persona = /** @type {import("../go-engine.js").Persona | undefined} */ (rung.persona);
+  if (persona) return { sims: Math.round(persona.sims * scale), persona, pick: "best" };
   return { sims: Math.round(LEVEL_SIMS[rung.level] * scale), persona: null, pick: rung.level === "easy" ? "soft" : "best" };
 }
 

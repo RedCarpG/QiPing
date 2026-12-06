@@ -47,6 +47,9 @@ export interface JourneyDeps {
   grudge?: () => GoGrudge | null;
 }
 
+/** 给页面的游历（整份）：这一趟、局外的、刚完的那一趟。 */
+export type JourneyPageView = ReturnType<typeof journeyView> & { last: (JourneyEntry & { unlocked: string[] }) | null };
+
 export function createJourneyHost(o: JourneyDeps) {
   const store = o.store;
   const kit = kitOf(o.game ?? "gomoku");
@@ -56,7 +59,7 @@ export function createJourneyHost(o: JourneyDeps) {
   /** 这一趟里已经算过默契的关（「再来一次」再过不重复算）。 */
   const counted = new Set<string>();
 
-  const view = () => ({ ...journeyView(store.data, o.access(), kit), last });
+  const view = (): JourneyPageView => ({ ...journeyView(store.data, o.access(), kit), last });
   const send = () => o.post({ type: "journey", game: kit.game, view: view() });
   const hush = (run: Run) => run.cards.includes("hush");
   /** 这一关不是头一回打：新规矩是吃了一份干粮重来，旧一趟是「再来一次」。 */
@@ -206,9 +209,11 @@ export function createJourneyHost(o: JourneyDeps) {
             windowOnly: true,
             state: runFacts(e.run),
             event: `主人用了「复盘券」，请她讲刚过的那一关（${levelText(e.run, lb.node)}，${lb.result === "win" ? "过了" : "没过"}，主人下了 ${lb.moves} 手）。`,
-            style: "两三句，说这一关哪一手是转折、下回怎么走。",
+            // 只留着最后的棋盘、没有着法：算不出转折点，不让她点名哪一手
+            style: "一两句。只就过没过、用了几手、带的卡说说；手上没有这一关的着法，不点名哪一手、不教怎么走。",
             filler: false,
-            maxChars: 100,
+            maxChars: 60,
+            fallback: { kind: "journey-review", values: { how: lb.result === "win" ? "过了" : "没过", moves: lb.moves } },
           });
           break;
         }

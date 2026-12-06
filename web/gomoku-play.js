@@ -1,3 +1,4 @@
+// @ts-check
 // 小窗里的五子棋（从 main.js 搬出来，docs/optimization-plan.md B2）：一局的流程——落子、她下（切片跑）、每个局面的分析报给插件、
 // 指点（拦你的坏棋「确定吗？」小笺、提示、她的威胁点）、悔棋、认输、求和、快棋的表、封盘和摆回来、换一手（复盘里接着下的那一盘另起一份）。
 // 和围棋（go-play.js）、象棋（xiangqi-play.js）一个样子：createGomoku 回的那几个函数，main.js 的 alt() 是现在棋盘上那一个；
@@ -5,9 +6,10 @@
 // 规则 gomoku-rules.js、她的算法 gomoku-ai.js、多算的分析 gomoku-analysis.js（都切成小段跑，think.js）。
 // 「跟着你」（docs/adaptive-level.md §4）：她照插件推来的那一级下，赢定了把保得住的几个点交给她；试探局要换的一级在局面平静时换。
 
+import { createAdvised } from "./advised.js";
 import { herDoubts } from "./feel-moves.js";
 import { gomokuFocus, gomokuGood } from "./feel-moments.js";
-import { Q2, blitzMs, createClock, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
+import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { DELTA, gomokuFeatures } from "./mimic.js";
 import { FORBID_NAME, forbidden } from "./renju.js";
 import { Search, WON, newMemory } from "./gomoku-ai.js";
@@ -17,20 +19,15 @@ import { BLACK, SIZE, WHITE, legal, newGame, play, undo } from "./gomoku-rules.j
 import { runSliced } from "./think.js";
 import { drawAnswer } from "./draw.js";
 import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
+import GOMOKU_GAME from "./games/gomoku/index.js";
+import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, UNDOS, createPlay } from "./play/index.js";
 
-const LEVEL_NAME = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
-/** 一局能悔几次（null 不限）。指导不限。「跟着你」照认真。 */
-const UNDOS = { easy: null, normal: 3, hard: 1, adaptive: 3 };
-/** 「跟着你」（docs/adaptive-level.md §4.4）：她那边局势分 ≥ 这个时，把分析里保得住的几个点（safe）交给她的搜索。 */
-const SAFE_PCT = 90;
-/** 试探局里她换一级，局面不平静最多顺延几手（§4.7）。 */
-const SWITCH_DELAY = 6;
-/** 她最少「想」这么久再落子（算得快的时候也别啪一下就下了）。 */
-const MIN_THINK_MS = 350;
 /** 指导里拦一下的线、一局最多拦几次（和 src/moments.ts 的 THRESHOLDS 一样）。 */
 const CONFIRM_DIFF = 35;
 const INTERCEPTS = 5;
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/** 记谱的列名（同棋盘上沿的字）。 */
+const COLS = "ABCDEFGHIJKLMNO";
 const NO_VARS = { mirror: false, blitz: false, series: false, renju: false };
 
 /** 下了 k 手以后该谁。 */
@@ -43,6 +40,7 @@ export const cellsOf = (moves, k) => {
 };
 
 /**
+ * @param {{ render(): void, busy(): boolean } & Record<string, any>} ctx
  * ctx（main.js 给）：view 棋盘画布（共用）、canvas、send、render、say（上沿临时一行）、prefs、tick（快棋的表走一下）、
  * busy（在看以前的局、复盘）、paused（暂停着）、onBoard（棋盘上现在是五子棋）、ask（问她，带这一手的分析）、
  * feedStart（「本局」记录从头一行）、focusSlip、rng、gomokuAdaptPlan（插件推来的下一局用哪一级）、floatAt（光标在画布上的位置）、backToReview。
@@ -51,6 +49,7 @@ export function createGomoku(ctx) {
   const view = ctx.view;
   const send = ctx.send;
   let game = newGame();
+  /** @type {1 | 2} */
   let herColor = WHITE;
   /** 她下一手至少想这么久（她邀请开的那一盘她先，第一手前先停一停，web/kinds.js 的 openPause；用一次就回 0）。 */
   let firstWait = 0;
@@ -61,7 +60,6 @@ export function createGomoku(ctx) {
   /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、快棋的钟。 */
   let gameV = { ...NO_VARS };
   let mimicUsed = 0;
-  const clock = createClock({ onTick: () => ctx.tick?.(), onOut: () => timeUp() });
   // 开局前照新局页的默认（main.js 那时的 prefs 还没到：棋逢对手、对弈）；start、thaw 才定
   let gameLevel = "adaptive";
   let gameMode = "play";
@@ -82,12 +80,6 @@ export function createGomoku(ctx) {
   let turnAt = 0;
   /** 第几局（换了局，还在算的旧结果扔掉）。 */
   let gen = 0;
-  /** analyses[k]：下了 k 手以后那个局面的分析（该下的那一方看）。 */
-  let analyses = [];
-  let analyzing = null;
-  /** 等某个局面算完的。 */
-  let waiters = [];
-  const emitted = new Set();
   /** herNotes[k]：她下第 k 手时搜索的结论。 */
   let herNotes = [];
   /** 你下的手的分差（第 k 手）：判断「连着两手大错」。 */
@@ -95,6 +87,7 @@ export function createGomoku(ctx) {
   /** 指导：还没落的那一颗 { cell, phase: "checking" | "ask", after, ply }。 */
   let pendingMove = null;
   let hints = [];
+  const advised = createAdvised();
   let intercepts = 0;
   /**
    * 指导：这一手下之前你用了哪些帮助（docs/board-games/coaching.md §3.9；和象棋同一套名字）：hint 要了提示、why 被拦以后问了为什么、
@@ -124,71 +117,51 @@ export function createGomoku(ctx) {
     return cells;
   };
 
+  // 壳（web/play/）：每个局面的分析（an.raws[k]：下了 k 手以后那个局面，该下的那一方看；切片跑，不卡界面，算完了报给插件）、快棋的钟
+  /** @type {import("./play/index.js").Play<import("./gomoku-analysis.js").AnalysisResult>} */
+  const shell = createPlay(GOMOKU_GAME, ctx, {
+    gen: () => gen,
+    moves: () => game.moves.length,
+    // 五子棋最后一手也拿「下了以后」那个局面的分析报
+    ended: () => false,
+    // 她在想时也算（分析和她的搜索各算各的）
+    blocked: () => !ctx.onBoard() || paused() || !started || ctx.busy(),
+    next: (raws) => {
+      for (let j = 0; j <= game.moves.length; j++) if (!raws[j]) return j;
+      return -1;
+    },
+    analyze: (k, done) => runSliced(new Analysis(cellsAt(k), colorAt(k), gameV.renju ? { renju: true } : {}), done),
+    dropStale: true,
+    emit: (k, before, after) => {
+      const p = plyOf(k, game.moves[k - 1], before, after);
+      plies[k] = p;
+      send({ type: "ply", ply: p });
+    },
+    // 快棋的钟跟着局面走：轮到你走表、她走、暂停、看别的局时停
+    clockOn: () => ctx.onBoard() && gameV.blitz && started && !game.over && game.turn === youColor() && !thinking,
+    held: () => paused() || ctx.busy(),
+    blitzMs: () => blitzMs("gomoku"),
+    timeUp: () => timeUp(),
+  });
+  const an = shell.an;
+  const clock = shell.clock;
+
   // ── 分析：每个局面算一次（切片跑，不卡界面），算完了报给插件 ─────────
 
-  function scheduleAnalysis() {
-    if (!ctx.onBoard() || analyzing || paused() || !started || ctx.busy()) return;
-    let k = -1;
-    for (let j = 0; j <= game.moves.length; j++)
-      if (!analyses[j]) {
-        k = j;
-        break;
-      }
-    if (k < 0) return;
-    const g = gen;
-    const a = new Analysis(cellsAt(k), colorAt(k), gameV.renju ? { renju: true } : {});
-    analyzing = {
-      k,
-      cancel: runSliced(a, (res) => {
-        analyzing = null;
-        if (g !== gen || k > game.moves.length) return;
-        gotAnalysis(k, res);
-        scheduleAnalysis();
-      }),
-    };
-  }
-
-  function stopAnalysis() {
-    analyzing?.cancel();
-    analyzing = null;
-  }
-
-  function gotAnalysis(k, res) {
-    analyses[k] = res;
-    if (k >= 1 && analyses[k - 1]) emitPly(k);
-    if (analyses[k + 1] && k + 1 <= game.moves.length) emitPly(k + 1);
-    const ready = waiters.filter((w) => w.k === k);
-    waiters = waiters.filter((w) => w.k !== k);
-    for (const w of ready) w.fn(res);
-    ctx.render();
-  }
-
+  const scheduleAnalysis = () => an.schedule();
+  const stopAnalysis = () => an.stop();
+  const gotAnalysis = (k, res) => an.got(k, res);
   /** 等第 k 个局面算完（算完了马上叫）。 */
-  function whenAnalyzed(k, fn) {
-    if (analyses[k]) return fn(analyses[k]);
-    waiters.push({ k, fn });
-    scheduleAnalysis();
-  }
+  const whenAnalyzed = (k, fn) => an.when(k, fn);
 
   /** 第 k 手（从 1 起）的分析（gomoku-analysis.js 的 buildPly）。cell、before、after 可以是还没落的那一手（指导的「为什么？」）。 */
   const plyOf = (k, cell, before, after, moves = game.moves) => buildPly({ moves, k, cell, before, after, you: youColor(), note: herNotes[k] });
 
-  function emitPly(k) {
-    if (emitted.has(k)) return;
-    emitted.add(k);
-    const p = plyOf(k, game.moves[k - 1], analyses[k - 1], analyses[k]);
-    plies[k] = p;
-    send({ type: "ply", ply: p });
-  }
-
   // ── 一局 ─────────────────────────────
 
   function resetAnalysis() {
-    stopAnalysis();
+    an.reset();
     gen++;
-    analyses = [];
-    waiters = [];
-    emitted.clear();
     herNotes = [];
     plies = [];
   }
@@ -271,13 +244,13 @@ export function createGomoku(ctx) {
     turnAt = inh.turnAt ?? Date.now();
     mimicUsed = inh.mimicUsed ?? 0;
     // 摆好的那几手不再报给插件（不重新判断「值得说」）；算好的分析接着用
-    for (let k = 0; k <= from; k++) if (b.an[k]) analyses[k] = b.an[k];
+    for (let k = 0; k <= from; k++) if (b.an[k]) an.raws[k] = b.an[k];
     for (let k = 1; k <= from; k++) {
-      emitted.add(k);
+      an.emitted.add(k);
       if (b.plies[k]) plies[k] = b.plies[k];
     }
     herNotes = b.notes.slice(0, from + 1);
-    ctx.feedStart(hand ? `亲手下 · 从第 ${from + 1} 手接着下，最多 ${hand.total} 手` : `换一手 · 从第 ${from + 1} 手接着下`, from);
+    ctx.feedStart(hand ? `亲手下 · 从第 ${from + 1} 手接着下，最多 ${hand.total} 手` : `从第 ${from + 1} 手接着下`, from);
     send({ type: "game-start", game: "gomoku", level: gameLevel, mode: "guide", herColor: herColor === BLACK ? "black" : "white", by: "page", from: b.moves.slice(0, from), ...(hand ? { hand: true } : {}) });
     scheduleAnalysis();
     if (game.turn === herColor) herMove();
@@ -286,8 +259,8 @@ export function createGomoku(ctx) {
 
   /** 她这一手的节奏（docs/board-games-feel.md §10.6）：搜索用得久、或前两个候选差不多（分析里本来就有），就先悬在另一点上方再挪过来。 */
   function herDoubtCell(n, i, ms) {
-    const r = (analyses[n]?.ranked ?? []).filter((x) => x.i !== i && !game.cells[x.i]);
-    const top = analyses[n]?.ranked?.[0];
+    const r = (an.raws[n]?.ranked ?? []).filter((x) => x.i !== i && !game.cells[x.i]);
+    const top = an.raws[n]?.ranked?.[0];
     const best = top ? toPct(top.score) : null;
     const second = r[0] ? toPct(r[0].score) : null;
     if (!herDoubts({ ms, best, second, fast: gameV.blitz })) return null;
@@ -304,6 +277,11 @@ export function createGomoku(ctx) {
   }
 
   /** 落一手（你的或她的）：报给插件，接着算分析。after：已经算好的「下了以后」（指导拦过的那一手）。 */
+  /**
+   * @param {number} i
+   * @param {any} [after]
+   * @param {any} [doubt]
+   */
   function commit(i, after, doubt = null) {
     const by = game.turn === youColor() ? "you" : "her";
     lastDrop = { by, doubt: by === "her" ? doubt : null };
@@ -319,7 +297,7 @@ export function createGomoku(ctx) {
     else turnAt = Date.now();
     hints = [];
     const k = game.moves.length;
-    lastGood = guided && after && analyses[k - 1] && gomokuGood(plyOf(k, i, analyses[k - 1], after), used) ? i : -1;
+    lastGood = guided && after && an.raws[k - 1] && gomokuGood(plyOf(k, i, an.raws[k - 1], after), used) ? i : -1;
     send({ type: "move", turn: k, cell: i, by, ...(used.length ? { help: used } : {}) });
     if (after && !game.over) gotAnalysis(k, after);
     // 亲手下：分出胜负、下满了就停（不报终局：不算成绩，结果 main.js 比完局势报给插件）
@@ -350,7 +328,7 @@ export function createGomoku(ctx) {
       const why = forbidden(game.cells, i);
       if (why) return ctx.say(`禁手（${FORBID_NAME[why]}）：这里不能下`);
     }
-    if (gameMode !== "guide" || hand || intercepts >= INTERCEPTS) return commit(i);
+    if (gameMode !== "guide" || hand || intercepts >= INTERCEPTS || advised.has(game, i)) return commit(i);
     // 指导：先算这一手（棋子先画成半透明），差 ≥ 35 分就拦一下
     const n = game.moves.length;
     const g = gen;
@@ -393,7 +371,9 @@ export function createGomoku(ctx) {
   }
   function slipWhy() {
     if (!pendingMove || pendingMove.phase !== "ask") return;
-    hints = pendingMove.ply.best.slice(0, 2).map((s) => s.cell);
+    const { cell } = pendingMove;
+    hints = pendingMove.ply.best.filter((s) => s.cell !== cell).slice(0, 2).map((s) => s.cell);
+    advised.add(game, hints);
     help.add("why");
     ctx.ask("为什么？", "why", pendingMove.ply);
     ctx.render();
@@ -486,14 +466,16 @@ export function createGomoku(ctx) {
       whenAnalyzed(n, (res) => {
         if (off || g !== gen) return;
         applySwitch(n);
-        const rung = findRung("gomoku", gameRung) ?? findRung("gomoku", "G2");
+        // 梯子上一定有 G2
+        const rung = /** @type {import("./rungs.js").Rung} */ (findRung("gomoku", gameRung) ?? findRung("gomoku", "G2"));
         const { level, persona, safeLevel } = adaptiveSearch(rung);
         const safe = res && toPct(res.score) >= SAFE_PCT ? res.ranked.filter((x) => toPct(x.score) >= SAFE_PCT).map((x) => x.i) : undefined;
         const search = new Search(game.cells, herColor, level, { persona, memory: persona ? rungMemory : undefined, safe, safeLevel, renju: gameV.renju });
         inner = runSliced(search, (best) => landLike(best.move, best.note));
       });
     } else {
-      const search = new Search(game.cells, herColor, gameLevel, { renju: gameV.renju });
+      // 走到这里的只有三档手动的难度
+      const search = new Search(game.cells, herColor, /** @type {import("./gomoku-ai.js").Level} */ (gameLevel), { renju: gameV.renju });
       cancelSearch = runSliced(search, (best) => landLike(best.move, best.note));
     }
     thinking = () => {
@@ -559,13 +541,7 @@ export function createGomoku(ctx) {
   }
 
   /** 快棋的钟跟着局面走：轮到你走表、她走、暂停、看别的局时停（每次 render 对一遍）。 */
-  function syncClock() {
-    const on = ctx.onBoard() && gameV.blitz && started && !game.over && game.turn === youColor() && !thinking;
-    if (!on) return clock.stop();
-    if (paused() || ctx.busy()) return clock.pause();
-    if (clock.left === null) clock.start(blitzMs("gomoku"));
-    else clock.resume();
-  }
+  const syncClock = shell.syncClock;
 
   function takeBack() {
     if (!started || game.over || paused() || ctx.viewing?.() || hand) return;
@@ -575,14 +551,12 @@ export function createGomoku(ctx) {
     if (game.moves.length < back + (herColor === BLACK ? 1 : 0)) return;
     if (branchFrom !== null && game.moves.length - back < branchFrom) return;
     stopThinking();
-    stopAnalysis();
     pendingMove = null;
     hints = [];
     for (let k = 0; k < back; k++) undo(game);
     const n = game.moves.length;
-    analyses.length = Math.min(analyses.length, n + 1);
+    an.cut(n, { keepWaiters: true });
     plies.length = Math.min(plies.length, n + 1);
-    for (const k of [...emitted]) if (k > n) emitted.delete(k);
     undosUsed++;
     if (undosLeft !== null) undosLeft--;
     // 指导：悔棋不清空这一手用过的帮助，重下的那一手记 undo（§12 第 6 条）
@@ -606,6 +580,7 @@ export function createGomoku(ctx) {
     whenAnalyzed(n, (res) => {
       if (game.moves.length !== n) return;
       hints = suggest(cellsAt(n), res, youColor(), 2).map((s) => s.cell);
+      advised.add(game, hints);
       help.add("hint");
       ctx.render();
       ctx.ask("提示", "hint");
@@ -617,7 +592,7 @@ export function createGomoku(ctx) {
     if (!started || game.over || ctx.busy() || branchFrom !== null) return null;
     let her = null;
     for (let k = game.moves.length; k >= 0; k--) {
-      const a = analyses[k];
+      const a = an.raws[k];
       if (!a) continue;
       const pct = toPct(a.score);
       her = colorAt(k) === herColor ? pct : -pct;
@@ -660,7 +635,7 @@ export function createGomoku(ctx) {
     const p = ctx.prefs();
     const mode = started ? gameMode : p.mode;
     const v = started ? gameV : variantsFor("gomoku", p, { mode });
-    return `对弈 · ${LEVEL_NAME[started ? gameLevel : p.level]}${mode === "guide" ? " · 指点" : ""}` + (started && game.over ? "" : variantLine("gomoku", v, { left: clock.left, mode }));
+    return `对弈 · ${LEVEL_NAME[started ? gameLevel : p.level]}${mode === "guide" ? " · 指点" : ""}` + (started && game.over ? "" : variantLine("gomoku", v, { left: /** @type {any} */ (clock.left), mode }));
   }
 
   function canUndo() {
@@ -730,7 +705,7 @@ export function createGomoku(ctx) {
 
   /** 指导里一直画着的她的威胁点（活三成活四的点、冲四活四连五的点）；落在这些点上算「看了威胁」。 */
   function threatPoints() {
-    return gameMode === "guide" && started && !game.over && analyses[game.moves.length]
+    return gameMode === "guide" && started && !game.over && an.raws[game.moves.length]
       ? threats(game.cells)
           .filter((t) => t.color === herColor && (t.shape === "open3" || t.shape === "four" || t.shape === "open4"))
           .flatMap((t) => (t.shape === "open3" ? t.open4 : t.five))
@@ -872,9 +847,40 @@ export function createGomoku(ctx) {
     act,
     seal,
     drawBoard,
-    /** 「本局」顶上那一块：五子棋没有（围棋的形势、象棋的吃子在那里）。 */
+    /**
+     * 右边「本局」那一块：规则一行（有没有连珠禁手）+ 记谱（一行一回合，黑、白两栏写坐标，最新的在下面）。
+     * 象棋那一份是记谱 + 吃子，围棋是形势 + 提子；五子棋没有吃子，只记坐标。
+     */
     renderPanel(box) {
-      box.hidden = true;
+      box.textContent = "";
+      if (!started) {
+        box.hidden = true;
+        return;
+      }
+      box.hidden = false;
+      const el = (tag, cls, text) => {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      };
+      box.append(el("div", "go-head", gameV.renju ? "五子棋 · 连珠禁手" : "五子棋 · 无禁手"));
+      if (gameV.renju) box.append(el("div", "go-line muted", `黑不能下${FORBID_NAME["33"]}、${FORBID_NAME["44"]}、${FORBID_NAME.long}`));
+      const list = el("ol", "xq-moves gm-moves");
+      list.setAttribute("aria-label", "记谱");
+      const head = el("li", "hd");
+      head.setAttribute("aria-hidden", "true");
+      head.append(el("span", "n", ""), el("span", "r", "黑"), el("span", "b", "白"));
+      list.append(head);
+      const at = (c) => `${COLS[c % SIZE]}${SIZE - Math.floor(c / SIZE)}`;
+      for (let k = 0; k < game.moves.length; k += 2) {
+        const li = el("li", "");
+        li.append(el("span", "n", String(k / 2 + 1)), el("span", "r", at(game.moves[k])), el("span", "b", k + 1 < game.moves.length ? at(game.moves[k + 1]) : ""));
+        list.append(li);
+      }
+      box.append(list);
+      list.scrollTop = list.scrollHeight;
+      requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
     },
     click,
     move,
@@ -917,7 +923,7 @@ export function createGomoku(ctx) {
       stopThinking();
       stopAnalysis();
       gen++;
-      waiters = [];
+      an.waiters = [];
       pendingMove = null;
       hints = [];
       cursor = null;
@@ -994,7 +1000,7 @@ export function createGomoku(ctx) {
       intercepts = 0;
       help = new Set();
       // 摆回来的几手早就报过插件了：不再报「这一手」的分析
-      for (let k = 1; k <= game.moves.length; k++) emitted.add(k);
+      an.seen(game.moves.length);
       clock.stop();
       clock.hold(s.clockLeft);
     },
@@ -1008,7 +1014,7 @@ export function createGomoku(ctx) {
         you: youColor(),
         meta: { mode: gameMode, level: gameLevel, result, resigned },
         stored: game.moves.map((_, k) => ({ score: plies[k + 1]?.score ?? null, diff: plies[k + 1]?.diff ?? null })),
-        an: analyses.slice(),
+        an: an.raws.slice(),
         plies: plies.slice(),
         notes: herNotes.slice(),
       };
@@ -1077,8 +1083,9 @@ export function createGomoku(ctx) {
       thinking: !!thinking,
       level: gameLevel,
       mode: gameMode,
-      analyzed: analyses.length,
+      analyzed: an.raws.length,
       pending: pendingMove?.phase ?? null,
+      hints: [...hints],
     }),
   };
 }

@@ -1,3 +1,4 @@
+// @ts-check
 // 一套光照和高度（设计 docs/board-games-feel.md §10.2；从样片 feel/tactile.js 来）：三种棋、三份主题都用这一套。
 //   光从左上来（和子上那一点高光同一个方向）。
 //   高度 h 用「子的半径」做单位：0 = 放在盘上，1 = 抬起一个半径。拿起 1、选中（象棋）1.8、拿着走 1.5（弧顶 2）、从手里落下 3、关键一手 3.6。
@@ -8,7 +9,7 @@
 //   深色主题：影子色本来就是纯黑、更浓（主题里的 --stone-shadow、--xq-shadow）；子抬起时左上多一圈极淡的亮边（--lift-rim，
 //   盘面反上来的光；浅色主题是 transparent），靠「变大 + 亮边」也看得出高度。
 // 场景的光（光照层，web/feel-lighting.js）：setSceneLight(fn) 给一个 (x, y) → [dx, dy] 的函数（画布坐标，影子往哪边落），
-//   白天是窗光的方向（处处一样），夜里是从台灯到这一点的方向（拿起的子影子也朝灯外放）。没设时照上面的「右下」。
+//   白天是窗光的方向（处处一样），夜里是从火光到这一点的方向（拿起的子影子也朝火外放）。没设时照上面的「右下」。
 //   影子有多长照旧（LIGHT 的 0.5、0.75 合起来那么长），只是转个方向。
 // 影子用径向渐变画（不用 shadowBlur）：shadowBlur 不跟着画布的缩放走，屏幕缩放不同时影子大小不同；渐变哪里都一样、也便宜。
 
@@ -51,6 +52,7 @@ export const liftScale = (h) => 1 + LIGHT.grow * pos(h);
  * @param {number} r 子的半径（没放大的）
  * @param {number} h
  */
+/** @param {number} r @param {number} h @param {{ soft?: number, drop?: number, dir?: number[] | null }} [o] */
 export function shadowOf(r, h, { soft = 0.3, drop = 0.08, dir = null } = {}) {
   const k = pos(h);
   const R = r * (1 + soft + LIGHT.spread * k);

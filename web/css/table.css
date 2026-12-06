@@ -103,12 +103,12 @@
   opacity: 0.45;
   cursor: default;
 }
-.slips > button.primary,
+.slips > button.ink,
 .slips > button.red {
   color: #fff4ea;
   background: linear-gradient(180deg, #b8432a, #9a311f);
 }
-:root[data-theme="dark"] .slips > button.primary,
+:root[data-theme="dark"] .slips > button.ink,
 :root[data-theme="dark"] .slips > button.red {
   color: #f6e2d4;
   background: linear-gradient(180deg, #a83c26, #86291a);
@@ -747,7 +747,7 @@
   visibility: hidden;
 }
 /* 开着对话记录时，她那一句（右边竖写）先让开：笺里最后一句就是它 */
-.main:has(.chat.open) .herline {
+.main:has(#chat.open) .herline {
   visibility: hidden;
 }
 
@@ -795,14 +795,14 @@
     0 0 7px var(--halo),
     0 0 14px var(--halo);
 }
-.slips > button.primary,
+.slips > button.ink,
 .slips > button.red,
-:root[data-theme="dark"] .slips > button.primary,
+:root[data-theme="dark"] .slips > button.ink,
 :root[data-theme="dark"] .slips > button.red {
   background: none;
   color: var(--vermilion);
 }
-:root[data-theme="dark"] .slips > button.primary,
+:root[data-theme="dark"] .slips > button.ink,
 :root[data-theme="dark"] .slips > button.red {
   color: #e0583c;
 }

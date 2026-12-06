@@ -1,3 +1,4 @@
+// @ts-check
 // 游历（docs/board-games/journey-design.md §4、speech-ui-code.md §6、plan-done.md §9 R2）：五子棋玩法里的「游历」。照「残局」那一套挂进 main.js（alt() 是它），
 // 棋盘那一块：地图、三选一、茶歇、棋摊、一关（题或者一盘）、这一趟完了；侧边栏「游历」页：这一趟（关主、带的卡、过了几关、用了多久）、
 // 一关的条件、能用的卡、她的话、「放弃这一关」。一趟的状态在插件那边（src/journey.ts 存、核），这里画、下棋、把每一手报过去。
@@ -23,7 +24,7 @@ const PUZZLE_REPLY_MS = 250;
 const HURRY_AT = 10_000;
 
 /**
- * @param {{ canvas: HTMLCanvasElement, listBox: HTMLElement, view: any, send(d: unknown): void, render(): void, reduced(): boolean, showPage?(): void }} ctx
+ * @param {{ canvas: HTMLCanvasElement, listBox: HTMLElement, view: any, send(d: unknown): void, render(): void, reduced(): boolean, showPage?(): void, floatAt?(): any }} ctx
  */
 export function createGomokuJourney(ctx) {
   const view = ctx.view;
@@ -211,6 +212,7 @@ export function createGomokuJourney(ctx) {
     const t0 = performance.now();
     const rules = g.rules;
     const engine = lv.spec.engine ?? { rung: "G4" };
+    /** @param {number | null} m 没算出来是 null（下面退回随便一个合规则的） @param {number | null} [trap] */
     const place = (m, trap = null) => {
       stopThink = herLands(t0, () => {
         stopThink = null;
@@ -847,7 +849,8 @@ export function createGomokuJourney(ctx) {
         if (!lv?.g) return;
         halt();
         for (const nm of names) {
-          const m = /^([A-O])(\d{1,2})$/.exec(nm);
+          // 截图脚本给的都是认得的点名
+          const m = /** @type {RegExpExecArray} */ (/^([A-O])(\d{1,2})$/.exec(nm));
           const i = (SIZE - Number(m[2])) * SIZE + (m[1].charCodeAt(0) - 65);
           if (lv.g.turn === lv.g.you) lv.g.play(i);
           else lv.g.herPlay(i);

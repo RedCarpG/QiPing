@@ -1,3 +1,4 @@
+// @ts-check
 // 五子棋的题怎么证（docs/board-games/journey-design.md §4.3，R1）：攻方「每一手都逼」——冲四（VCF，连续冲四胜）或者冲四、活三都行（VCT，连续威胁胜）——
 // 能不能在 N 手内连五；她（守方）每一步都按最顽强的应。证三样：N 手内能赢、N − 1 手内不行、第一手只有一个。
 // 题库生成（scripts/gen-puzzles.mjs）、页面里「残局」开始时再证一次和判你每一手（web/gomoku-puzzle.js）、插件核对你做的（src/puzzle.ts）都用这一份。
@@ -235,6 +236,7 @@ export class Solver {
     const d = this.def;
     const exA = this.ex(a);
     const exD = this.ex(d);
+    /** @type {{ aFive: number[], dFive: number[], aDouble: number[], aFour: number[], aThree: { i: number, dirs: number, open: boolean }[], dFour: number[] }} */
     const S = { aFive: [], dFive: [], aDouble: [], aFour: [], aThree: [], dFour: [] };
     for (let i = 0; i < N; i++) {
       if (this.cells[i] !== EMPTY || !this.near[i]) continue;
@@ -622,10 +624,10 @@ export const nameOf = (i) => String.fromCharCode(65 + X(i)) + String(SIZE - Y(i)
 /** 题 → 棋盘（Int8Array）。题：{ b: "H8 I9 …", w: "…", turn: "b" | "w" }。 */
 export function cellsOfPuzzle(p) {
   const cells = new Int8Array(N);
-  for (const [key, color] of [
+  for (const [key, color] of /** @type {[string, number][]} */ ([
     ["b", BLACK],
     ["w", WHITE],
-  ])
+  ]))
     for (const t of String(p[key] ?? "").split(/\s+/).filter(Boolean)) {
       const i = cellOf(t);
       if (cells[i] !== EMPTY) throw new Error(`一格两个子：${t}`);
@@ -772,6 +774,8 @@ export class PuzzleRun {
     this.p = p;
     this.solver = opts.solver ?? solverOf(p, opts);
     this.start = cellsOfPuzzle(p);
+    /** @type {number[]} */ this.played;
+    /** @type {number[]} */ this.yours;
     this.reset();
   }
 

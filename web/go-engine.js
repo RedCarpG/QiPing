@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋的自带引擎（docs/go.md §2.2）：MCTS + RAVE + 3×3 模式 + 简单的战术（提子、逃叫吃、征子）。纯 JS、不碰 DOM。
 // 搜索写成 step(sliceMs)：每段算十几毫秒就让出（小窗里开不了 Worker，web/think.js 的 runSliced 跑），测试里直接一口气跑完。
 //
@@ -360,8 +361,11 @@ export class Search {
     this.best = null;
     /** 游历的卡（禁区、封边）：她这一手不能下的点（格子号；只管根上这一手，树里照常）。 */
     this.ban = opts.ban?.length ? new Set(opts.ban) : null;
-    this.tree = new Node(this.root.last, 3 - this.color);
+    // 根马上展开，kids 不会是 null
+    this.tree = /** @type {Node & { kids: Node[] }} */ (new Node(this.root.last, 3 - this.color));
     this.expand(this.tree, this.root, this.color, true);
+    /** 赢定了时看不见的块这一手重新抽过的（id → 还是看不见），blindTo 里第一次用到才建。 @type {Map<string, boolean> | undefined} */
+    this.reseen;
   }
 
   /** 展开：每个能下的点一个子节点（不填自己的眼），带先验。atRoot 时再挡掉全局同形。 */
@@ -620,7 +624,8 @@ export class Search {
     const P = this.persona;
     if (P) {
       // 赢定了（页面分析说保得住的几点）：只在那几点里挑
-      const pool = this.safe ? kids.filter((k) => this.safe.has(this.root.cell(k.move))) : [];
+      const safe = this.safe;
+      const pool = safe ? kids.filter((k) => safe.has(this.root.cell(k.move))) : [];
       const top = pool.length ? pool.slice(0, P.top ?? 1) : kids.slice(0, P.top ?? 1).filter((k) => k.n > 0);
       if (top.length) {
         const weights = top.map((k) => Math.pow(k.n, P.power ?? 1) + 1e-9);

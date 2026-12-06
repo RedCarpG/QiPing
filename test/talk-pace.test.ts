@@ -9,7 +9,7 @@ const mark = (turn: number, o: Partial<TalkMark> = {}) => {
 };
 
 describe("只留最新的一句", () => {
-  it("新的一句顶掉还没说完的旧的；说完了的清掉，不再撤", () => {
+  it("新的一句顶掉旧的；说完了的也记着（可能还排在桌面上），照样撤，只撤一次", () => {
     const p = emptyPace();
     const a = mark(3);
     begin(p, a);
@@ -17,12 +17,24 @@ describe("只留最新的一句", () => {
     begin(p, b);
     expect(a.cancelled).toBe(1);
     expect(p.pending).toBe(b);
-    finish(p, a); // 旧的 done 晚到：不清掉新的
+    finish(a); // 旧的 done 晚到：和新的不相干
     expect(p.pending).toBe(b);
-    finish(p, b);
-    expect(p.pending).toBeNull();
+    finish(b);
+    expect(p.pending).toBe(b);
     dropTalk(p);
-    expect(b.cancelled).toBe(0);
+    dropTalk(p);
+    expect(b.cancelled).toBe(1);
+    expect(p.pending).toBeNull();
+  });
+
+  it("done 之后过时了：撤", () => {
+    const p = emptyPace();
+    const m = mark(9);
+    begin(p, m);
+    finish(m);
+    expect(dropStale(p, 10)).toBe(false);
+    expect(dropStale(p, 11)).toBe(true);
+    expect(m.cancelled).toBe(1);
   });
 });
 
@@ -80,6 +92,10 @@ describe("要紧的不让不要紧的顶掉", () => {
     begin(p, mark(9, { weight: "must" }));
     expect(planMoment(p, { weight: "normal", turn: 10 }, 10)).toBe("skip");
     expect(planMoment(p, { weight: "must", turn: 10 }, 10)).toBe("model");
+    // 旧的 must 说完了（done）：不再挡着 normal
+    finish(p.pending!);
+    expect(planMoment(p, { weight: "normal", turn: 10 }, 10)).toBe("model");
+    p.pending!.done = false;
     // 旧的 must 已经过时了：normal 照叫
     expect(planMoment(p, { weight: "normal", turn: 11 }, 11)).toBe("model");
   });

@@ -1,207 +1,27 @@
 // 棋枰的 sidecar 那一半：开一局交给页面、每一手的分析 → 值得说就叫主线让她说（接口 1.25 的 games.talk；没有就说台词）、
 // 你在侧边栏问的、桌面上问到棋的问答、局面推给主线、对局记录、棋风笔记、成绩和胜负、一局的小结。
 import { PLAY_STYLE } from "../src/voice.js";
-import { tmpDir } from "./tmp-dir.js";
-import type { SaveAs } from "../src/hand-out.js";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { CirraHost, PluginDeed, PluginGameRecord, PluginGameStart, PluginPlace, PluginReaction, PluginSource, PluginWeatherNow } from "cirra-plugins-kit/api";
-import { activate } from "../src/index.js";
+import type { PluginGameStart } from "cirra-plugins-kit/api";
 import { askText } from "../src/ask-text.js";
 import { cleanText, parse } from "../src/protocol.js";
 import { emptyStats, endKind, loadStats, summary, tally } from "../src/stats.js";
 import { emptyBond } from "../src/bond.js";
 import { emptyLedger, guideEvents } from "../src/ledger.js";
 import { LINES, pickLine } from "../src/lines.js";
-import type { PluginGameChat, PluginGameContext, PluginTalkRequest, PluginTalkResult } from "../src/talk-host.js";
-import { buildPly } from "../web/gomoku-analysis.js";
 import { mv } from "../web/primer-xq.js";
 import { GO } from "../web/rungs.js";
-import { GAME, analyses } from "./helpers.js";
+import { GAME } from "./helpers.js";
 import { G9_MARGIN, G9_MOVES } from "./go-g4-game.js";
 import { Game as GoGame, cellOf as goCell } from "../web/go-rules.js";
 import { parseSgf } from "../web/go-export.js";
+import { dealFen } from "../web/jieqi.js";
+import { JIEQI_STYLE } from "../src/talk-text.js";
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+import { type Call, PLIES, end, endLineOf, fake, flush, openLine } from "./index-fake.js";
 
-/** §3.1 那一局每一手的分析（页面会发的 ply）。 */
-const RES = analyses(GAME);
-const PLIES = GAME.map((cell, j) => buildPly({ moves: GAME, k: j + 1, cell, before: RES[j], after: RES[j + 1], you: 1, note: j === 9 ? "win" : "search" }));
-
-interface Call {
-  req: PluginTalkRequest;
-  cancelled: boolean;
-  /** done 回了（说完、退回台词）。 */
-  settled?: boolean;
-  resolve(r: PluginTalkResult): void;
-}
-
-/**
- * 开局那一句（开局只说一句、叫 opening）：最近那次 opening 的退路台词。
- * 问你要不要、「欠一句」的不叫 opening，直接看 f.reacts。
- */
-function openLine(f: { calls: Call[] }) {
-  return f.calls.filter((c) => c.req.kind === "opening").at(-1)?.req.fallback as { kind: string; values?: Record<string, string | number> } | undefined;
-}
-
-/** 终局那一句（终局也只说一句、叫 ending）：最近那次 ending 的退路台词。她的表情、动作是 f.reacts 最后一条（不带台词）。 */
-function endLineOf(f: { calls: Call[] }) {
-  return f.calls.filter((c) => c.req.kind === "ending").at(-1)?.req.fallback as { kind: string; values?: Record<string, string | number> } | undefined;
-}
-
-function fake({ talk = true, files = {}, now, api = "1.32", deeds: withDeeds = false, deedProxy = false, dir: reuse, weatherOk = true, saveFile, saveAs, debug }: { debug?: boolean; talk?: boolean; files?: Record<string, string>; now?: () => number; api?: string; deeds?: boolean; deedProxy?: boolean; dir?: string; weatherOk?: boolean; saveFile?: (name: string, text: string) => void; saveAs?: SaveAs } = {}) {
-  // dir：接着用上一个的数据文件夹（Cirra 重开）
-  const dir = reuse ?? tmpDir("board-games-");
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
-  const posts: any[] = [];
-  const reacts: PluginReaction[] = [];
-  const records: PluginGameRecord[] = [];
-  const rounds: { summary: string; recordId?: string }[] = [];
-  const diary: string[] = [];
-  /** 报的事迹（接口 1.37；deeds: true 才有 cirra.deeds）。 */
-  const deeds: PluginDeed[] = [];
-  const memTouched: unknown[][] = [];
-  /** deedProxy：cirra.deeds 是一个 Proxy，碰了它的任何一样都记下来（调试模式查它一直是空的）。 */
-  const deedCalls: unknown[][] = [];
-  const sources: PluginSource[] = [];
-  const calls: Call[] = [];
-  const contexts: (PluginGameContext | null)[] = [];
-  const warns: string[] = [];
-  const problems: string[] = [];
-  /** 叫 talk、round 的先后（「ending 在 round 前面」）。 */
-  const order: string[] = [];
-  let talkError: string | null = null;
-  let level = "normal";
-  let onStart: (how: PluginGameStart) => void = () => {};
-  let onMsg: (data: unknown) => void = () => {};
-  let onChat: (e: PluginGameChat) => void = () => {};
-  let onOpen: (id: string) => void = () => {};
-  let onClose: () => void = () => {};
- // 城市、天气（光影，src/sky.ts）：weatherOk false 是没给天气权限（调了出错）
-  let place: PluginPlace | null = { name: "杭州", latitude: 30.27, longitude: 120.16, timeZone: "Asia/Shanghai" };
-  let weatherNow: PluginWeatherNow | null = { kind: "rain", code: 63, temp: 12, at: 0 };
-  const weatherFns = new Set<(w: PluginWeatherNow | null) => void>();
-  const noWeather = () => {
-    throw new Error("没有 weather 权限");
-  };
-  const games: Record<string, unknown> = {
-    onStart: (fn: (how: PluginGameStart) => void) => ((onStart = fn), () => {}),
-    onStop: () => () => {},
-    record: (r: PluginGameRecord) => (records.push(r), false),
-    round: (r: { summary: string; recordId?: string }) => (order.push("round"), void rounds.push(r)),
-    raise: () => {},
-  };
-  if (talk)
-    Object.assign(games, {
-      talk(req: PluginTalkRequest) {
-        if (talkError) throw new Error(talkError);
-        let resolve!: (r: PluginTalkResult) => void;
-        const done = new Promise<PluginTalkResult>((r) => (resolve = r));
-        const call: Call = { req, cancelled: false, resolve: (r) => ((call.settled = true), resolve(r)) };
-        calls.push(call);
-        order.push(`talk:${req.kind}`);
-        return {
-          id: `h${calls.length}`,
-          done,
-          cancel() {
-            call.cancelled = true;
-            resolve({ status: "cancelled" });
-          },
-        };
-      },
-      talkLeft: () => ({ round: 3, day: 78, dayMax: 100, low: false, ready: true, level }),
-      talkLevel: () => level,
-      setTalkLevel: (l: string) => void (level = l),
-      setContext: (c: PluginGameContext | null) => void contexts.push(c),
-      onChat: (fn: (e: PluginGameChat) => void) => ((onChat = fn), () => {}),
-      onOpenRecord: (fn: (id: string) => void) => ((onOpen = fn), () => {}),
-      showCenter: () => true,
-    });
-  const host = {
-    api,
-    data: { dir, path: (n: string) => join(dir, n) },
-    log: { info() {}, warn: (what: string) => void warns.push(what), error() {} },
-    windows: {
-      post: (_id: string, data: unknown) => (posts.push(data), true),
-      onMessage: (_id: string, fn: (d: unknown) => void) => ((onMsg = fn), () => {}),
-      onClosed: (_id: string, fn: () => void) => ((onClose = fn), () => {}),
-    },
-    games,
-    // 1.25 的主线回她实际说了什么；旧的回 undefined
-    pet: { react: (r: PluginReaction) => (reacts.push(r), talk ? { said: r.say, via: "line", shown: true, spoken: true } : undefined) },
-    notifications: { addSource: (src: PluginSource) => void sources.push(src) },
-    diary: { count: (l: string) => void diary.push(l) },
-    ...(withDeeds ? { deeds: { report: (d: PluginDeed) => (deeds.push(d), "recorded" as const) } } : {}),
-    ...(deedProxy ? { deeds: new Proxy({}, { get: (_t, k) => (...a: unknown[]) => (deedCalls.push([String(k), ...a]), "recorded") }) } : {}),
-    problems: { report: (key: string, text: string) => void problems.push(`${key}: ${text}`), clear: () => {} },
-    place: () => place,
-    weather: weatherOk
-      ? { now: () => weatherNow, onChange: (fn: (w: PluginWeatherNow | null) => void) => (weatherFns.add(fn), () => void weatherFns.delete(fn)) }
-      : { now: noWeather, onChange: noWeather },
-    // 插件不碰长期记忆：碰了就记下来（测试查它一直是空的）
-    memory: new Proxy({}, { get: (_t, k) => (...a: unknown[]) => void memTouched.push([String(k), ...a]) }),
-  } as unknown as CirraHost;
-  activate(host, { rng: () => 0, ...(now ? { now } : {}), ...(saveFile ? { saveFile } : {}), ...(saveAs ? { saveAs } : {}), ...(debug !== undefined ? { debug } : {}) });
-  const page = (m: unknown) => onMsg(m);
-  return {
-    dir,
-    sources,
-    posts,
-    reacts,
-    records,
-    rounds,
-    diary,
-    deeds,
-    deedCalls,
-    memTouched,
-    calls,
-    contexts,
-    warns,
-    problems,
-    order,
-    throwTalk: (msg: string) => void (talkError = msg),
-    level: () => level,
-    start: (how: PluginGameStart) => onStart(how),
-    page,
-    chat: (e: PluginGameChat) => onChat(e),
-    openRecord: (id: string) => onOpen(id),
-    /** 关小窗。 */
-    close: () => onClose(),
-    /** 天气（城市）变了：主线叫 weather.onChange。 */
-    setWeather(w: PluginWeatherNow | null, p: PluginPlace | null = place) {
-      weatherNow = w;
-      place = p;
-      for (const fn of weatherFns) fn(w);
-    },
-    weatherListeners: () => weatherFns.size,
-    /** 开一局（你执黑、认真）。 */
-    begin: (o: Record<string, unknown> = {}) => page({ type: "game-start", game: "gomoku", level: "normal", mode: "play", herColor: "white", by: "page", ...o }),
-    /** 下前 n 手（§3.1 那一局），每一手的分析也报上。 */
-    play: (n: number, from = 0) => {
-      for (let k = from; k < n; k++) {
-        page({ type: "move", turn: k + 1, cell: GAME[k], by: k % 2 ? "her" : "you" });
-        page({ type: "ply", ply: PLIES[k] });
-      }
-    },
-    index: () => JSON.parse(readFileSync(join(dir, "records", "index.json"), "utf8")).rows,
-  };
-}
-
-const end = (over: Partial<Record<string, unknown>> = {}) => ({
-  type: "game-end",
-  game: "gomoku",
-  level: "normal",
-  mode: "play",
-  result: "you",
-  resigned: false,
-  moves: 41,
-  yourMoves: 21,
-  undos: 0,
-  herColor: "white",
-  ...over,
-});
 
 describe("光影：城市和天气报给页面（src/sky.ts）", () => {
   it("ready 时报一次经纬度、天气种类；天气变了再报；关小窗不再听", () => {
@@ -302,7 +122,7 @@ describe("开局", () => {
 });
 
 describe("下着棋", () => {
-  it("每一手把局面推给主线（一行 + 全文）；完了给 null", () => {
+  it("每一手把局面推给主线（一行 + 全文）；完了换成「一局完了」的局面（写明结果）", () => {
     const f = fake();
     f.begin();
     f.play(3);
@@ -312,7 +132,7 @@ describe("下着棋", () => {
     expect(last.full).toContain("走子：1.H8 2.H9 3.I7");
     expect(last.full).not.toContain("棋风笔记");
     f.page(end({ moves: 3 }));
-    expect(f.contexts.at(-1)).toBeNull();
+    expect(f.contexts.at(-1)).toMatchObject({ line: expect.stringContaining("一局完了：主人连五赢了"), full: expect.stringContaining("主人赢了"), turn: 3 });
   });
 
   it("第 9 手大错：叫 moment（must），state 是 §3.1 那一段，台词 you-blunder；她说的记进对局记录", async () => {
@@ -417,6 +237,39 @@ describe("下着棋", () => {
       expect(moments.at(-1)!.cancelled).toBe(false);
     });
 
+    it("说完了、还排在桌面上：又过了两手撤回（event-drop）；小窗和对局记录里那句只记一次、不收掉", async () => {
+      const { f, step } = setup(6000);
+      for (let k = 0; k < 9; k++) step(k);
+      const m = f.calls.find((c) => c.req.kind === "moment" && c.req.turn === 9)!;
+      m.resolve({ status: "said", text: "第九手那句。" });
+      await flush();
+      const posts = () => f.posts.filter((p) => p.type === "her" && p.done && p.text === "第九手那句。");
+      step(9, false);
+      expect(m.cancelled).toBe(false);
+      step(10, false);
+      expect(m.retracted).toBe(true);
+      await flush();
+      expect(posts()).toHaveLength(1);
+      expect(posts()[0].dropped).toBeUndefined();
+      expect(f.posts.filter((p) => p.type === "her" && p.dropped && p.turn === 9)).toEqual([]);
+      f.page(end({ moves: 11 }));
+      const id = f.index()[0].id;
+      const rec = JSON.parse(readFileSync(join(f.dir, "records", `${id.slice(0, 4)}-${id.slice(4, 6)}`, `${id}.json`), "utf8"));
+      expect(rec.talk.filter((t: { text: string }) => t.text === "第九手那句。")).toHaveLength(1);
+    });
+
+    it("已经冒出来的：过时了也撤不回来", async () => {
+      const { f, step } = setup(6000);
+      for (let k = 0; k < 9; k++) step(k);
+      const m = f.calls.find((c) => c.req.kind === "moment" && c.req.turn === 9)!;
+      m.resolve({ status: "said", text: "冒出来了。" });
+      await flush();
+      m.shown = true;
+      step(9, false);
+      step(10, false);
+      expect(m.retracted).toBe(false);
+    });
+
     it("分析回来晚了（局面已经过了两手）：那一手不说", () => {
       const { f, step } = setup(6000);
       for (let k = 0; k < 8; k++) step(k);
@@ -481,10 +334,12 @@ describe("你问的", () => {
     const a = f.calls.at(-1)!;
     expect(a.req).toMatchObject({ kind: "asked", question: "这步怎么样" });
     expect(a.req.event).toContain("第 9 手 F8");
-    expect(a.req.fallback).toEqual({ kind: "ask-plain", values: { why: "差 102 分，问题挺大" } });
+    expect(a.req.fallback).toEqual({ kind: "ask-plain", values: { why: "这手亏大了" } });
     a.resolve({ status: "fallback", reason: "rate" });
     await flush();
-    expect(f.posts.at(-1)).toMatchObject({ type: "slow", text: "这步怎么样", line: "慢些，我还在想上一句。" });
+    expect(f.posts.find((p) => p.type === "slow")).toMatchObject({ text: "这步怎么样", line: "慢些，我还在想上一句。" });
+    // 已经摆出来的「她在想」跟着收掉
+    expect(f.posts.at(-1)).toMatchObject({ type: "her", done: true, dropped: true });
     f.page(end({ moves: 9 }));
     const id = f.index()[0].id;
     const rec = JSON.parse(readFileSync(join(f.dir, "records", `${id.slice(0, 4)}-${id.slice(4, 6)}`, `${id}.json`), "utf8"));
@@ -526,7 +381,7 @@ describe("你问的", () => {
   });
 
   // 点了提示后她还在想，下完一手再点提示，不能把上一问读完再读新的
-  it("再点一次提示：还没回完的上一问停掉（主线不再念），小窗里已经出的字留着；回完了的不动", async () => {
+  it("再点一次提示：上一问停掉（主线不再念），小窗里已经出的字留着；回完了的也停语音", async () => {
     const f = fake();
     f.begin({ mode: "guide" });
     f.play(8);
@@ -543,12 +398,12 @@ describe("你问的", () => {
     const done1 = f.posts.find((p) => p.type === "her" && p.done && p.id === f.posts.find((q) => q.type === "her" && q.delta === "J9 这里")!.id)!;
     expect(done1).toMatchObject({ text: null });
     expect(done1.dropped).toBeUndefined();
-    // 回完了的上一问：再问不去停它
+    // 回完了的上一问：语音可能还在念，再问也停它
     second.resolve({ status: "said", text: "挡这里。" });
     await Promise.resolve();
     await Promise.resolve();
     f.page({ type: "ask", text: "我是不是要输了", preset: "losing" });
-    expect(second.cancelled).toBe(false);
+    expect(second.retracted).toBe(true);
     expect(f.calls.at(-1)!.cancelled).toBe(false);
   });
 
@@ -778,59 +633,6 @@ describe("存档导出、导入（docs/standalone.md §16）", () => {
 });
 
 describe("结束、胜负", () => {
-  it("结束：胜负存下来、报成绩、小结交代给她、每日小结 +1、棋风笔记记一局", () => {
-    const f = fake();
-    f.page({ type: "ready" });
-    f.begin();
-    f.page(end());
-    f.begin();
-    f.page(end({ result: "you", yourMoves: 15 }));
-    expect(f.records).toEqual([
-      { name: "最长连胜", value: 1, better: "higher", unit: "局" },
-      { name: "最快赢她", value: 21, better: "lower", unit: "手" },
-      { name: "最长连胜", value: 2, better: "higher", unit: "局" },
-      { name: "最快赢她", value: 15, better: "lower", unit: "手" },
-    ]);
-    expect(f.rounds[1].summary).toContain("2 连胜");
-    expect(f.diary).toEqual(["棋枰", "棋枰"]);
-    const saved = loadStats(join(f.dir, "stats.json"));
-    expect(saved.levels.normal.you).toBe(2);
-    expect(saved.bestStreak).toBe(2);
-    expect(JSON.parse(readFileSync(join(f.dir, "style.json"), "utf8")).games).toHaveLength(2);
-  });
-
-  it("指导局不算成绩，胜负另记一栏", () => {
-    const f = fake();
-    f.begin({ mode: "guide" });
-    f.page(end({ mode: "guide" }));
-    expect(f.records).toEqual([]);
-    expect(loadStats(join(f.dir, "stats.json")).guide.you).toBe(1);
-    expect(f.rounds[0].summary).toContain("五子棋（指点）");
-  });
-
-  it("没有「棋缘的大事写进她的长期记忆」：老 prefs.json 里开着也不沿用，下几局不碰长期记忆", () => {
-    const f = fake({ files: { "prefs.json": JSON.stringify({ memory: true }) } });
-    f.page({ type: "ready" });
-    expect([...f.posts].reverse().find((p) => p.type === "prefs").prefs).not.toHaveProperty("memory");
-    f.page({ type: "prefs", prefs: { memory: true } });
-    f.page({ type: "memory-remove" });
-    for (let k = 0; k < 3; k++) {
-      f.begin();
-      f.page(end());
-    }
-    expect(existsSync(join(f.dir, "style.json"))).toBe(true);
-    expect(f.memTouched).toEqual([]);
-    expect(f.posts.some((p) => p.type === "memory")).toBe(false);
-  });
-
-  it("悔过棋的不算「最快赢她」；让着你那档不报成绩、不算连胜", () => {
-    const f = fake();
-    f.page(end({ undos: 1 }));
-    expect(f.records.map((r) => r.name)).toEqual(["最长连胜"]);
-    f.page(end({ level: "easy" }));
-    expect(f.records).toHaveLength(1);
-  });
-
   it("她赢了连胜清零；认输算她赢", () => {
     const s = emptyStats();
     tally(s, parse(end())! as never);
@@ -1009,7 +811,7 @@ describe("复盘（§3.6）", () => {
     expect(f.posts.filter((p) => p.type === "review-her").at(-1)).toMatchObject({ reason: "rate", line: "慢些，我还在想上一句。" });
   });
 
-  it("换了一步、问了新的：还没出字的那句撤掉；出了字的不撤", async () => {
+  it("换了一步、问了新的：还没出字的那句撤掉；出了字的写完再停语音；说完了的停语音", async () => {
     const { f, id } = played();
     const n = f.calls.length;
     f.page({ type: "review-say", id, turn: 9, kind: "bad", plies: [PLIES[8]], points: [] });
@@ -1023,6 +825,16 @@ describe("复盘（§3.6）", () => {
     expect(f.calls[n + 1].cancelled).toBe(false);
     expect(f.calls[n + 2].req).toMatchObject({ kind: "review", question: "为什么定了", turn: 10 });
     expect(f.calls[n + 2].req.event).toContain("转折点：她快赢了");
+    // 出了字的那句写完：存下来，语音停掉
+    f.calls[n + 1].resolve({ status: "said", text: "我快赢了。" });
+    await flush();
+    expect(f.calls[n + 1].retracted).toBe(true);
+    // 说完了的那句：再点别处时停语音
+    f.calls[n + 2].resolve({ status: "said", text: "因为这里。" });
+    await flush();
+    expect(f.calls[n + 2].cancelled).toBe(false);
+    f.page({ type: "review-stop" });
+    expect(f.calls[n + 2].retracted).toBe(true);
   });
 
   it("不对的不讲：分析和记录对不上、种类不对、记录没了", () => {
@@ -1061,142 +873,6 @@ describe("复盘（§3.6）", () => {
     expect(f.order.filter((o) => o === "talk:ending")).toHaveLength(1);
     expect(parse({ type: "game-start", game: "gomoku", level: "normal", herColor: "white", from: [1, 1] })).toBeNull();
     expect(parse({ type: "game-start", game: "gomoku", level: "normal", herColor: "white", from: [1, 2] })).toMatchObject({ mode: "guide", from: [1, 2] });
-  });
-});
-
-describe("围棋（docs/go.md G1）", () => {
-  const goStart = (o: Record<string, unknown> = {}) => ({ type: "game-start", game: "go", level: "normal", mode: "play", herColor: "white", by: "page", size: 9, handicap: 0, ...o });
-  const goEnd = (o: Record<string, unknown> = {}) =>
-    end({ game: "go", size: 9, handicap: 0, moves: 61, yourMoves: 30, result: "her", margin: -5.5, dead: [3, 4], herResigned: false, ...o });
-
-  it("开局：记录写上路数、让子、贴目；台词照难度；opening 的 state 写规则，说明还没有分析", () => {
-    const f = fake();
-    f.page(goStart());
-    expect(openLine(f)?.kind).toBe("go-open-normal");
-    expect(f.calls[0].req).toMatchObject({ kind: "opening", turn: 0 });
-    expect(f.calls[0].req.state).toContain("围棋 9 路，中国规则数子，贴 3¾ 子（7.5 目）");
-    expect(f.calls[0].req.state).toContain("别评价谁好谁坏");
-    const rows = f.index();
-    expect(rows[0]).toMatchObject({ game: "go", size: 9, you: "black", result: null });
-  });
-
-  it("让子局：谁让谁的台词；贴 0.5、黑还 N 目", () => {
-    const f = fake();
-    f.page(goStart({ size: 19, handicap: 3, herColor: "black" }));
-    expect(openLine(f)).toEqual({ kind: "go-open-hc-you", values: { stones: 3 } });
-    expect(f.calls[0].req.state).toContain("主人让她 3 子");
-    expect(f.calls[0].req.state).toContain("贴 0.5 目、黑还白 3 目");
-    const g = fake();
-    g.page(goStart({ size: 9, handicap: 9 }));
-    // 9 路最多 4 子
-    expect(openLine(g)).toEqual({ kind: "go-open-hc-her", values: { stones: 4 } });
-  });
-
-  it("开局的官话按谁先下挑（让子局白先：她执白就是她先）；让子局叫她提一嘴、分先不叫", () => {
-    const lead = (f: { posts: any[] }) => f.posts.find((p) => p.type === "her" && p.kind === "opening" && p.thinking)?.lead;
-    const style = (f: { calls: Call[] }) => f.calls.find((c) => c.req.kind === "opening")!.req.style ?? "";
-    const g = fake();
-    g.page(goStart({ size: 9, handicap: 4 }));
-    expect(["我先了。", "先行一步。"]).toContain(lead(g));
-    expect(style(g)).toContain("让子局");
-    const e = fake();
-    e.page(goStart({ size: 9 }));
-    expect(["请。", "请先。"]).toContain(lead(e));
-    expect(style(e)).not.toContain("让子局");
-  });
-
-  it("每一手：记进对局记录（停一手是 −1），局面推给主线（折算手数）；提了一块说一句，隔几手才说下一句", () => {
-    const f = fake();
-    f.page(goStart({ size: 19 }));
-    const said = () => f.reacts.map((r) => r.line?.kind);
-    f.page({ type: "go-move", turn: 1, cell: 60, by: "you", captured: 0, ko: false });
-    f.page({ type: "go-move", turn: 2, cell: -1, by: "her", captured: 0, ko: false });
-    expect(said()).toEqual(["go-pass"]);
-    const last = f.contexts.at(-1)!;
-    expect(last.turn).toBe(1);
-    expect(last.line).toContain("围棋（19 路）");
-    f.page({ type: "go-move", turn: 3, cell: 61, by: "you", captured: 4, ko: false });
-    expect(said()).toEqual(["go-pass", "go-capture-you"]);
-    expect(f.reacts.at(-1)!.line?.values).toEqual({ stones: 4 });
-    // 19 路两句之间隔 12 手：马上又提一块不说
-    f.page({ type: "go-move", turn: 4, cell: 62, by: "her", captured: 5, ko: false });
-    expect(said()).toHaveLength(2);
-    // 过时的、越界的不收
-    f.page({ type: "go-move", turn: 9, cell: 63, by: "you", captured: 0, ko: false });
-    f.page({ type: "go-move", turn: 5, cell: 361, by: "you", captured: 0, ko: false });
-    f.page(goEnd({ size: 19, moves: 4 }));
-    const rec = JSON.parse(readFileSync(join(f.dir, "records", f.index()[0].id.slice(0, 4) + "-" + f.index()[0].id.slice(4, 6), `${f.index()[0].id}.json`), "utf8"));
-    expect(rec.moves.map((m: { cell: number }) => m.cell)).toEqual([60, -1, 61, 62]);
-  });
-
-  it("开劫说一次；死活有争议说一次「接着下」；悔棋重算提子数", () => {
-    const f = fake();
-    f.page(goStart());
-    f.page({ type: "go-move", turn: 1, cell: 10, by: "you", captured: 0, ko: false });
-    f.page({ type: "go-move", turn: 2, cell: 11, by: "her", captured: 1, ko: true });
-    expect(f.reacts.at(-1)!.line?.kind).toBe("go-ko");
-    f.page({ type: "go-score", phase: "dispute" });
-    expect(f.reacts.at(-1)!.line?.kind).toBe("go-dispute");
-    f.page({ type: "undo", left: 2, turn: 1 });
-    expect(f.reacts.at(-1)!.line).toEqual({ kind: "undo", values: { left: 2 } });
-    expect(f.contexts.at(-1)!.full).toContain("提子：主人提了 0 子，她提了 0 子");
-  });
-
-  it("一局完了：胜负按路数另记、报「围棋 9 路最长连胜」、记录写数子结果和死子、小结写清", () => {
-    const f = fake();
-    f.page(goStart());
-    f.page({ type: "go-move", turn: 1, cell: 40, by: "you", captured: 0, ko: false });
-    f.page(goEnd({ result: "you", margin: 5.5 }));
-    expect(endLineOf(f)).toEqual({ kind: "go-you-won", values: { margin: "2¾ 子", moves: 61 } });
-    expect(f.records.at(-1)).toMatchObject({ name: "围棋 9 路最长连胜", value: 1, better: "higher" });
-    expect(f.rounds[0].summary).toBe("围棋 9 路（认真）：主人执黑，61 手，数子主人胜 2¾ 子（5.5 目）；她记下了：主人第一次在「认真」赢她");
-    expect(f.calls.at(-1)!.req).toMatchObject({ kind: "ending" });
-    expect(f.calls.at(-1)!.req.state).toContain("结果：数子主人胜 2¾ 子（5.5 目）");
-    const stats = JSON.parse(readFileSync(join(f.dir, "stats.json"), "utf8"));
-    expect(stats.go["9"].levels.normal).toEqual({ you: 1, her: 0, draw: 0 });
-    expect(stats.levels.normal).toEqual({ you: 0, her: 0, draw: 0 });
-    expect(f.index()[0]).toMatchObject({ game: "go", result: "you" });
-    // 五子棋的成绩、连胜不动
-    expect(f.records.some((r) => r.name === "最长连胜")).toBe(false);
-  });
-
-  it("她认输、你认输的台词；结束的种类", () => {
-    expect(endKind(parse(goEnd({ result: "you", herResigned: true, margin: null })) as never)).toBe("go-her-resign");
-    expect(endKind(parse(goEnd({ result: "her", resigned: true, margin: null })) as never)).toBe("resign");
-    expect(endKind(parse(goEnd()) as never)).toBe("go-she-won");
-  });
-
-  it("下围棋时你在侧边栏说的：kind asked，写明她看不出局势", () => {
-    const f = fake();
-    f.page(goStart({ size: 13 }));
-    for (let k = 1; k <= 6; k++) f.page({ type: "go-move", turn: k, cell: k, by: k % 2 ? "you" : "her", captured: 0, ko: false });
-    f.page({ type: "ask", text: "我下得怎么样" });
-    const req = f.calls.at(-1)!.req;
-    expect(req).toMatchObject({ kind: "asked", question: "我下得怎么样", turn: 3 });
-    expect(req.style).toContain("别编");
-  });
-
-  it("页面发来的照外来的数据查：路数不对、换一手、越界的都不要", () => {
-    expect(parse(goStart({ size: 15 }))).toBeNull();
-    // 换一手（G4 起认）：一律是指点
-    expect(parse(goStart({ from: [1, 2] }))).toMatchObject({ mode: "guide", from: [1, 2] });
-    expect(parse(goStart({ size: 13, handicap: 9 }))).toMatchObject({ handicap: 5, komi: 0.5 });
-    expect(parse(goStart({ handicap: 1 }))).toMatchObject({ handicap: 0, komi: 7.5 });
-    expect(parse({ type: "go-move", turn: 0, cell: 1, by: "you" })).toBeNull();
-    expect(parse({ type: "go-move", turn: 3, cell: -2, by: "you" })).toBeNull();
-    expect(parse({ type: "go-move", turn: 3, cell: -1, by: "her", captured: 999 })).toMatchObject({ captured: 361, ko: false });
-    expect(parse({ type: "go-score", phase: "x" })).toBeNull();
-    const e = parse(goEnd({ dead: [1, 1, -3, 500, 2.5, 7], margin: 3.3 })) as { dead: number[]; margin: number };
-    expect(e.dead).toEqual([1, 7]);
-    expect(e.margin).toBe(3.5);
-  });
-
-  it("偏好：下什么、路数、让子、谁让谁、落子方式存下来", () => {
-    const f = fake();
-    f.page({ type: "prefs", prefs: { game: "go", goSize: 19, goHandicap: 3, goGiver: "you", goPlace: "two", go19Set: true, goBad: 1 } });
-    const saved = JSON.parse(readFileSync(join(f.dir, "prefs.json"), "utf8"));
-    expect(saved).toMatchObject({ game: "go", goSize: 19, goHandicap: 3, goGiver: "you", goPlace: "two", go19Set: true });
-    expect(saved.goBad).toBeUndefined();
   });
 });
 
@@ -1581,7 +1257,7 @@ describe("棋缘（docs/board-games/plan-done.md Q1）", () => {
     const req = f.calls[0].req;
     expect(req.state).toMatch(/可以提的一件旧事：\d\d-\d\d 第 31 手翻盘，她到现在不服（她不服的事）/);
     expect(req.style).toContain("可以提，也可以不提");
-    expect(req.fallback).toMatchObject({ kind: "bond-recall", values: { what: "第 31 手翻盘，她到现在不服" } });
+    expect(req.fallback).toMatchObject({ kind: "bond-recall", values: { what: "你翻了盘，我到现在不服" } });
     f.calls[0].resolve({ status: "fallback", reason: "off", text: "那盘，第 31 手翻盘，她到现在不服。" });
     await flush();
     expect(ledgerFile(f).items[0]).toMatchObject({ told: 1, lastToldGame: 11 });
@@ -2578,76 +2254,6 @@ describe("围棋启蒙、指点局（docs/primer.md §3、docs/go.md G2）", asy
   });
 });
 
-describe("一局下完的时刻（finale.ts，接口 1.32）", () => {
-  it("五子棋她赢了：她 cheer（只做动作不说话），ending 带 happy、退路是终局那句；记下来的那一局写着是哪一行", () => {
-    const f = fake();
-    f.begin();
-    f.page(end({ result: "her", moves: 9 }));
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "happy", moment: "cheer" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("she-won");
-    expect(f.calls.find((c) => c.req.kind === "ending")!.req.emotion).toBe("happy");
-    expect(JSON.parse(readFileSync(join(f.dir, "aftermath.json"), "utf8")).last.finale).toBe("she-won");
-  });
-
-  it("你赢了全力以赴的她：you-won-hard + stunned；认真档赢了 pout；你认输照旧 annoyed", () => {
-    const f = fake();
-    f.begin({ level: "hard" });
-    f.page(end({ level: "hard" }));
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "surprised", moment: "stunned" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("you-won-hard");
-    f.begin();
-    f.page(end());
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "sad", moment: "pout" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("you-won");
-    f.begin();
-    f.page(end({ result: "her", resigned: true, moves: 6 }));
-    expect(f.reacts.at(-1)).toMatchObject({ moment: "annoyed" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("resign");
-  });
-
-  it("终局只说一句：没有 games.talk 又没有别的要说，直接说那句台词、带动作", () => {
-    const f = fake({ talk: false });
-    f.begin();
-    const n = f.reacts.length;
-    f.page(end({ result: "her", moves: 9 }));
-    expect(f.reacts.slice(n).map((r) => r.line?.kind)).toEqual(["she-won"]);
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "happy", moment: "cheer" });
-  });
-
-  it("旧主线（1.31）：cheer 退回 greet、pout 退回 annoyed", () => {
-    const f = fake({ api: "1.31" });
-    f.begin();
-    f.page(end({ result: "her", moves: 9 }));
-    expect(f.reacts.at(-1)).toMatchObject({ moment: "greet" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("she-won");
-    f.begin();
-    f.page(end());
-    expect(f.reacts.at(-1)).toMatchObject({ moment: "annoyed" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("you-won");
-  });
-
-  it("围棋数子只赢 1 目：险胜那句 + relieved；象棋她赢了 cheer", () => {
-    const f = fake();
-    f.page({ type: "game-start", game: "go", level: "normal", mode: "play", herColor: "white", by: "page", size: 13, handicap: 0 });
-    f.page({ type: "game-end", game: "go", level: "normal", mode: "play", result: "her", resigned: false, moves: 120, yourMoves: 60, undos: 0, herColor: "white", size: 13, handicap: 0, margin: 1 });
-    expect(f.reacts.at(-1)).toMatchObject({ emotion: "happy", moment: "relieved" });
-    expect(f.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(f)?.kind).toBe("she-won-close");
-    const g = fake();
-    g.page({ type: "game-start", game: "xiangqi", level: "normal", mode: "play", herColor: "black", by: "page" });
-    g.page({ type: "game-end", game: "xiangqi", level: "normal", mode: "play", result: "her", resigned: false, moves: 40, yourMoves: 20, undos: 0, herColor: "black", reason: "mate" });
-    expect(g.reacts.at(-1)).toMatchObject({ moment: "cheer" });
-    expect(g.reacts.at(-1)!.line).toBeUndefined();
-    expect(endLineOf(g)?.kind).toBe("xq-she-won");
-  });
-});
-
 describe("棋缘 Q2（docs/board-games/bond.md §3.3、§3.5）", () => {
   const DAY = 86_400_000;
   const ALL = ["recall", "mimic", "naming", "wager", "critique", "month", "blitz", "series", "renju", "mirror"];
@@ -3049,6 +2655,42 @@ describe("象棋 X3（docs/xiangqi.md §3.4、§1.4）", () => {
     // 提过一次就重新数
     const stats = JSON.parse(readFileSync(join(f.dir, "stats.json"), "utf8"));
     expect(stats.xiangqi.hcRun).toBeNull();
+  });
+
+  it("揭棋不提让子：平时象棋连输 3 局后开揭棋，她不问让不让、不给按钮；揭棋输赢不动连着的局数", () => {
+    let t = Date.UTC(2026, 10, 17, 12);
+    const run = { key: "normal|none|her", who: "her", n: 3 };
+    const f = fake({
+      now: () => (t += 60_000),
+      files: { "prefs.json": JSON.stringify({ debug: { on: true, as: null } }), "stats.json": JSON.stringify({ xiangqi: { hcRun: run } }) },
+    });
+    const fen = dealFen(1);
+    f.page(xqStart({ jieqi: { fen, free: false, dark: false } }));
+    expect(f.posts.some((p) => p.type === "xq-hc-offer")).toBe(false);
+    const op = f.calls.filter((c) => c.req.kind === "opening").at(-1)!.req;
+    // 揭棋没有「跟着你」：也不问换不换（留到下一盘平时的象棋）
+    expect(op.fallback).toEqual({ kind: "xq-open-normal", values: { what: "" } });
+    expect(op.event).toContain("开了一局揭棋");
+    expect(op.style).toContain(JIEQI_STYLE);
+    f.page(xqEnd({ result: "her", reason: "resign", resigned: true, moves: 0, yourMoves: 0 }));
+    expect(endingOf(f).style).toContain(JIEQI_STYLE);
+    expect(JSON.parse(readFileSync(join(f.dir, "stats.json"), "utf8")).xiangqi.hcRun).toEqual(run);
+    // 回到平时的象棋：先问换不换「跟着你」（只问一次），下一盘连着的 3 局还在，照常提让子
+    f.page(xqStart());
+    expect(f.reacts.at(-1)!.line).toMatchObject({ kind: "adapt-offer" });
+    expect(f.posts.some((p) => p.type === "xq-hc-offer")).toBe(false);
+    f.page(xqStart());
+    expect(f.posts).toContainEqual({ type: "xq-hc-offer", handicap: "knight", giver: "her", dir: "more" });
+  });
+
+  it("tally：揭棋那一局不进让子提议的连着几局（页面报的 jieqi 不认，插件自己补）", () => {
+    const s = emptyStats();
+    const lost = parse(xqEnd({ result: "her", reason: "resign", resigned: true, jieqi: true }))!;
+    expect("jieqi" in lost).toBe(false);
+    tally(s, { ...lost, jieqi: true } as never);
+    expect(s.xiangqi?.hcRun ?? null).toBeNull();
+    tally(s, lost as never);
+    expect(s.xiangqi!.hcRun).toEqual({ key: "normal|none|her", who: "her", n: 1 });
   });
 });
 

@@ -1,3 +1,4 @@
+// @ts-check
 // 棋风学你（docs/board-games/bond.md §3.3）：你的样子（几样落子习惯的分布）、在「和最好的差不超过 Δ」的几步里挑最像你的。
 // 页面和插件共用：插件从对局记录算「你的样子」（profileOf）推给页面；页面在她落子时照这个挑（pickLike）。
 // 只在差不多好的几步里换：她本来那一步就差得多（梯子上故意漏看的）、局面已经分出胜负的，一律不碰——学你只改样子，不让她变弱也不让她变强。
@@ -199,6 +200,7 @@ export function likeness(profile, feats) {
  * 在「和最好的差不超过 delta」的几步里挑最像你的。
  * cands：[{ move, score }]（分越大越好，同一种尺度）；engine：她本来要走的那一步；decisive(top)：局面已经分出胜负。
  * 她那一步本来就差得多（或者不在候选里）、局面分出胜负了：照她的走。回 { move, mimic }（mimic：换了一步）。
+ * @param {{ cands: { move: any, score: number }[], engine: any, delta: number, profile: any, featsOf: (m: any) => any, decisive?: (top: number) => boolean }} o
  */
 export function pickLike({ cands, engine, delta, profile, featsOf, decisive = () => false }) {
   const keep = { move: engine, mimic: false };

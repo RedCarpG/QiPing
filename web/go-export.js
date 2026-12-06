@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋导出棋谱（docs/go.md §7 G4）：一局写成 SGF（FF[4]，Sabaki、KaTrain、KataGo 都认）：路数、贴目、规则（中国规则数子）、让子（AB 摆在星位、
 // HA）、结果（RE：B+5.5、W+R……）、她讲过的复盘（C，挂在那一手上）。还有读 SGF（测试查「导出再读回来一样」，以后导入棋谱也能用）。
 // 页面和插件共用，纯函数：只认着法（格子号，−1 停一手）和开局，提子、劫照规则重算。
@@ -137,6 +138,7 @@ export function parseSgf(text) {
   const s = String(text);
   const start = s.indexOf("(");
   if (start < 0) throw new Error("不是 SGF：没有 (");
+  /** @type {Record<string, string[]>[]} */
   const nodes = [];
   let i = start + 1;
   let depth = 1;

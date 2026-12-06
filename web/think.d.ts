@@ -1,6 +1,7 @@
 // think.js 的类型。
+/** 跑 search，算完了调 done(best)（step 回 true 时 best 已经有了）。回一个函数，调了就不算了。 */
 export function runSliced<T>(
-  search: { step(sliceMs: number): boolean; best: T },
+  search: { step(sliceMs: number): boolean; best: T | null },
   done: (best: T) => void,
   opts?: { sliceMs?: number; schedule?: (fn: () => void) => void },
 ): () => void;

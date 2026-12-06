@@ -1,3 +1,4 @@
+// @ts-check
 // 窗外的鸟（docs/board-games-lighting.md §2.5）：白天晴、阴天，隔一阵有一两只麻雀飞来、落在窗外的树枝上，停几秒、转身、歪头、
 // 低头啄一下，再飞走；影子是窗影里的剪影，和树影一样糊、跟着枝一起摇（画在 web/feel-lighting.js 的窗影那一层）。
 // 刮大风时不停留，只偶尔一只掠过窗光。这里只有纯函数：什么天气来、一次来访怎么排（planVisit）、t 秒时每只鸟在哪（birdsAt）。
@@ -30,8 +31,6 @@ export const BIRDS = Object.freeze({
   pose: Object.freeze([1.4, 3.8]),
   /** 多大（× 样片坐标；麻雀身长约 33 × size，大约两片叶子）。 */
   size: 1.2,
-  /** 多糊（窗影那张图上 blur 的半径，× 样片像素；树枝是 1.6，鸟比设计图（1）再糊一点）。 */
-  blur: 1.3,
   /** 风多大（米/秒）起只掠过、不停。 */
   gale: 8,
   /** 白天到哪儿（光照层的 phase：0 白天 … 1 夜里）还来。 */
@@ -47,6 +46,7 @@ export function birdsWeather(sky) {
   return (sky.wind ?? 0) >= BIRDS.gale ? "pass" : "perch";
 }
 
+/** @param {() => number} r @param {readonly number[]} ab */
 const between = (r, [a, b]) => a + (b - a) * r();
 
 /** 下一次来访要等多久（毫秒）。first：刚开始转。 */

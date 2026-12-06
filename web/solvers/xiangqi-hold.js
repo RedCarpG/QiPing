@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋的守题（docs/board-games/journey-design.md §4.2「守」、§4.3「象棋（R3）」）：从一个残局开始，你守 N 个回合不被杀。
 // 「证」分两半（§4.3「深搜 + 子力判和」那一条的做法）：
 //   · 精确：exact 个回合以内攻方没有强制杀（全宽搜索，solvers/xiangqi.js 的 lostWithin）；

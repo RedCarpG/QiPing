@@ -10,3 +10,7 @@ export function clearOf(color: string): string;
 export function drawShadow(g: any, x: number, y: number, r: number, h: number, color: string, o?: { alpha?: number; soft?: number; drop?: number; contact?: number }): void;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function drawRim(g: any, x: number, y: number, r: number, h: number, color: string, alpha?: number): void;
+/** 斜着：圆面沿 tilt 的方向压扁一点，绕 (x, y) 变换 g（调用的人自己 save / restore）；null 不动。 */
+export function tiltAt(g: any, x: number, y: number, tilt: [number, number] | null): void;
+/** 拍到盘面那一下接触影变深：子底下再垫一层落着的影子，浓度 press（0 … 1）。 */
+export function drawPress(g: any, x: number, y: number, r: number, color: string, press: number, rest?: { soft?: number; drop?: number }): void;

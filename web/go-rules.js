@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋的规则（docs/go.md §1）：落子、提子、禁着（自杀）、劫（全局同形禁止）、停一手、数子（中国规则）、让子摆子、悔棋。
 // 不碰 DOM：页面、自带引擎（go-engine.js）、测试都直接用。
 //
@@ -278,8 +279,14 @@ export class Board {
     } while (s !== h);
   }
 
-  /** 块 h 的气（不同的空点），最多数到 max；out 给了就把气放进去。 */
+  /**
+   * 块 h 的气（不同的空点），最多数到 max；out 给了就把气放进去。
+   * @param {number} h
+   * @param {number} [max]
+   * @param {number[] | null} [out]
+   */
   liberties(h, max = 999, out = null) {
+    /** @type {number[]} */
     const seen = [];
     let s = h;
     do {
@@ -464,7 +471,7 @@ export const ILLEGAL_TEXT = {
 
 export class Game {
   /**
-   * @param {{ size?: number, handicap?: number, komi?: number, setup?: Setup }} [opts]
+   * @param {{ size?: number, handicap?: number, komi?: number, setup?: import("./go-rules.js").Setup }} [opts]
    *   handicap：让几子（黑先摆好，白先下）；komi 不写：分先 7.5，让子 0.5。
    *   setup：从摆好的局面开始（启蒙的题、以后的死活题）。和 handicap 不一起用（给了 setup 就不摆让子）。
    *     { black, white：格子号或者「E5」这种坐标的列表；turn：轮到谁（默认黑）；ko：轮到的一方不能马上提回的那一点（简单劫，可不给）；
@@ -482,6 +489,17 @@ export class Game {
     this.stonesAtStart = handicapPoints(size, this.handicap);
     /** 摆好的局面（格子号）；没有是 null。 */
     this.setup = setup ? normalizeSetup(setup, size) : null;
+    // 下面几样在 reset() 里设
+    /** @type {Board} */
+    this.board;
+    /** @type {import("./go-rules.js").GoMove[]} */
+    this.moves;
+    /** @type {number} */
+    this.passes;
+    /** @type {Set<number>} */
+    this.seen;
+    /** @type {number[]} */
+    this.keys;
     this.reset();
   }
 

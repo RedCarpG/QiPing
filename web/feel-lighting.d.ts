@@ -21,6 +21,10 @@ export type LightCfg = {
   vig: number;
   gobo: string | null;
   light2?: { pos: number[]; col: number[]; range: number; soft: number };
+  /** 夜里点的哪种火（brazier 炭火、oil 油灯）。 */
+  flame?: "brazier" | "oil";
+  /** 高光留几成（默认 1）。 */
+  spec?: number;
   W?: number;
   H?: number;
 };
@@ -41,6 +45,7 @@ export type GoboOpts = {
 export function packGobo(full: any, parts: { base?: any; tree?: any } | null, birds?: any, into?: any, o?: { over?: any; rect?: number[] | null }): any;
 /** 盘面上的树影留几成。 */
 export const TREE_ON_BOARD: number;
+export const BRANCH_BLUR: number;
 export type LightingSetting = "live" | "theme" | "off";
 export type GeoPlace = { lat: number; lon: number };
 export const LIGHTINGS: readonly LightingSetting[];
@@ -62,11 +67,11 @@ export function skyOf(o: { date: Date; place?: GeoPlace | null; kind?: string | 
 export function goboOptsOf(weather: string): GoboOpts;
 export function noGobo<T extends { gobo?: unknown } | null | undefined>(c: T): T;
 export function windowLight(weather: string, s: number, dark: boolean): LightCfg & { goboOpts: GoboOpts };
-export function lightsOf(sky: Sky | null, dark: boolean, o?: { k?: number; o?: number[]; W?: number; H?: number }): { a: LightCfg; b: LightCfg | null; mix: number };
+export function lightsOf(sky: Sky | null, dark: boolean, o?: { k?: number; o?: number[]; W?: number; H?: number; flame?: "brazier" | "oil" }): { a: LightCfg; b: LightCfg | null; mix: number };
 export function flashDelay(rnd?: number): number;
 export const NIGHT_MIX: Readonly<Record<string, number>>;
 export function nightWindow(weather: string, dark: boolean): (LightCfg & { goboOpts: GoboOpts; col: number[] }) | null;
-export function lightOf(time: string, dark: boolean, o?: { k?: number; o?: number[]; W?: number; H?: number }): LightCfg;
+export function lightOf(time: string, dark: boolean, o?: { k?: number; o?: number[]; W?: number; H?: number; flame?: "brazier" | "oil" }): LightCfg;
 export function shadowFn(cfg: LightCfg, b?: number[]): (x: number, y: number) => [number, number] | null;
 export function encoder(hmax: number): { hmax: number; hv(h: number): string; mv(gloss: number, sss?: number, unlit?: number): string };
 export function woodRect(g: any, x: number, y: number, w: number, h: number, base: string, grain: string, seed: number, o?: any): void;
@@ -110,7 +115,7 @@ export type Lighting = {
   flashNow(): void;
   dark(): boolean;
   motes(): { on: boolean; n: number };
-  /** 会动的那一层：浮尘、雨天的水痕。 */
+  /** 会动的那一层：浮尘。 */
   /** 窗上的雨滴往下滑：几颗、正在画没有、能从哪儿滑几处、重拼几次、一共重拼多少像素、多少毫秒。 */
   rainSlide(): { n: number; live: boolean; spots: number; at: { x: number; y: number; a: number }[]; repacks: number; px: number; ms: number };
   /** 窗外的鸟落下时叫。 */
@@ -123,13 +128,17 @@ export type Lighting = {
   sway(): { timer: boolean; shown: boolean; cached: boolean; ticks: number; ms: number; maxMs: number; avgMs: number; amp: number; speed: number };
   /** 量摇一帧多久（毫秒）；不走光照层、没有窗影回 null。 */
   benchSway(n?: number): number | null;
-  drift(): { on: boolean; timer: boolean; homes: number; rain: number; ticks: number; ms: number; maxMs: number; avgMs: number; n: number; streaks: number };
+  /** 「环境」的炭火噼啪响了一声：火光跟着亮一下；回记下了没有。 */
+  crackle(): boolean;
+  /** 夜里点的哪种火、跳到的亮度、亮过几次噼啪。 */
+  flame(): { kind: "brazier" | "oil" | null; flares: number; m: number; d?: number[]; t?: number };
+  drift(): { on: boolean; timer: boolean; homes: number; ticks: number; ms: number; maxMs: number; avgMs: number; n: number };
   begin(key: string, w?: number, h?: number): any;
   commit(spec?: { relief?: (hg: any, mg: any, e: any, top: number) => void; surface?: { x: number; y: number; w: number; h: number } }): void;
   resize(): void;
   refresh(): void;
   checkTime(): void;
-  stats(): { renders: number; renderMs: number; composes: number; composeMs: number; sprites: number };
+  stats(): { renders: number; renderMs: number; composes: number; composeMs: number; sprites: number; spriteReads: number };
   bench(n?: number, at?: "day" | "night" | Sky): number | null;
   benchBatch(n?: number, at?: "day" | "night" | Sky): number | null;
   quality(): "fine" | "low";
@@ -141,6 +150,8 @@ export type Lighting = {
   colorAt(x: number, y: number, r?: number): number[] | null;
   memory(): { maps: number; board: number; table: number; gobo: number; sprites: number; spriteCount: number; readback: number; total: number };
   litSprite(spec: { key: string; r: number; at: number[]; albedo(g: any, x: number, y: number, r: number): void; relief(hg: any, mg: any, e: any, top: number, x: number, y: number, r: number): void }): { cv: any; side: number } | null;
+  litSprites(specs: { key: string; r: number; at: number[]; albedo(g: any, x: number, y: number, r: number): void; relief(hg: any, mg: any, e: any, top: number, x: number, y: number, r: number): void }[]): ({ cv: any; side: number } | null)[];
+  warmSprites(specs: () => { key: string; r: number; at: number[]; albedo(g: any, x: number, y: number, r: number): void; relief(hg: any, mg: any, e: any, top: number, x: number, y: number, r: number): void }[]): void;
 };
 export function useLighting(l: Lighting | Pick<Lighting, "on" | "sky" | "dark"> | { board: any } | null): void;
 export function sceneOf(): { sky: Sky | null; dark: boolean } | null;

@@ -1,3 +1,4 @@
+// @ts-check
 // 围棋死活题的求解器（docs/board-games/journey-design.md §4.3「围棋（R4）」）：一块局部（≤ 14 个空点），证「你先走，能不能净杀 / 净活」、
 // 第一手是不是唯一、要几手才定（深度），页面里一手一手核你下的、替她挑最难缠的应。题库、插件核对、模拟、单测都用它。不碰 DOM。
 //
@@ -377,6 +378,8 @@ export class GoPuzzleRun {
   constructor(p, opts = {}) {
     this.p = p;
     this.solver = opts.solver ?? new GoLifeSolver(p, { nodeLimit: opts.nodeLimit ?? 400_000 });
+    /** @type {number[]} */ this.played;
+    /** @type {number[]} */ this.yours;
     this.reset();
   }
 
@@ -529,7 +532,7 @@ export function checkGoPuzzle(p, { nodeLimit = 4_000_000 } = {}) {
   try {
     a = analyze(p, { nodeLimit, depthMax: Math.max(DEPTH_MAX, p.n) });
   } catch (e) {
-    return { ok: false, why: `摆不出来：${e.message}` };
+    return { ok: false, why: `摆不出来：${/** @type {Error} */ (e).message}` };
   }
   if (!a) return { ok: false, why: "超了节点上限" };
   if (a.already) return { ok: false, why: "不下就定了" };

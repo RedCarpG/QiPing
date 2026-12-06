@@ -1,3 +1,4 @@
+// @ts-check
 // 调试页（docs/board-games/debug-mode.md §15.4、docs/board-games-ui.md「调试页」）：侧边栏「调试」那一页，
 // 设置里的调试开关打开以后才有的四块——跳到场景、光和天气、播一遍、看数。main.js 在调试打开时才 import 这个文件、mount；
 // 关掉时 destroy（光回到实际、停掉量帧和刷新数的计时器、清空这一块），调试关着页面上不多跑任何东西。
@@ -193,7 +194,7 @@ export function mountDebugPanel(root, ctx) {
   weatherSeg.addEventListener("click", (e) => {
     const b = /** @type {HTMLElement} */ (e.target).closest?.("[data-weather]");
     if (!b) return;
-    L.force({ phase: skyNow().phase, weather: b.dataset.weather, wind: skyNow().wind });
+    L.force({ phase: skyNow().phase, weather: /** @type {string} */ (b.dataset.weather) /* 按 [data-weather] 找到的，一定有 */, wind: skyNow().wind });
     renderLight();
   });
   lightActs.addEventListener("click", (e) => {
@@ -242,11 +243,12 @@ export function mountDebugPanel(root, ctx) {
   /** @type {HTMLElement | null} */
   let musicRow = null;
   if (ctx.music) {
-    musicRow = row(play, "曲");
+    const mr = row(play, "曲");
+    musicRow = mr;
     for (const [t, k] of MUSIC_LISTS) {
       const c = chip(t, { bgm: k });
       c.classList.add("tog");
-      musicRow.append(c);
+      mr.append(c);
     }
   }
   const playNote = el("div", "note");

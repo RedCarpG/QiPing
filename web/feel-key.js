@@ -1,3 +1,4 @@
+// @ts-check
 // 关键时刻（「E5」，设计 docs/board-games-feel.md §6 E5、§10.3、§10.4、§11.5；样子见 docs/board-games-ui.md「关键时刻」）。
 // 三个 board-view 从这里起效果（曲线和挑子在 web/feel-moments.js），画在效果层（web/feel.js 的 #fx）上；adapter 同 web/feel-hand.js：
 //   keyDrop     五子棋赢的那一手：举高、屏气、拍下、四周的子被震起来、整盘一颤，再从头到尾「敲」一遍，停在五个点上。lead：终局大字等它播完。
@@ -136,7 +137,8 @@ export function keyDrop(A, { cell, color, by = "you", line, lineBy = "you" }) {
  * 象棋将军（替掉这一步的 carryPiece）：from → to 走的那颗，king 被将的那颗（格子号）；check 是 checkKind() 的结果。回 true 表示播了。
  * @param {{ point(i: number): { x: number, y: number, step: number }, draw(g: any, x: number, y: number, v: number, o: object): void,
  *   lift(cells: number[], on: boolean): void, cells(): ArrayLike<number>, drops: any[], grid?: () => string, check?: () => string }} A
- * @param {{ from: number, to: number, piece: number, king: number, check: { kind: string, from: number, screen?: number, mover: boolean }, h0?: number, mark?: boolean }} o
+ * @param {{ from: number, to: number, piece: number, king: number, check: { kind: import("./feel-moments.js").CheckKindName, from: number, screen?: number, mover: boolean },
+ *   h0?: number, cap?: import("./feel-capture.js").CapPart | null, mark?: boolean }} o
  *   mark：棋盘正中起一个朱色的大「将」（web/feel-end.js 的 drawCheckMark；象棋对弈、指点里、不是将死的那一步才给）
  */
 export function checkMove(A, { from, to, piece, king, check, h0 = 0, cap = null, mark = false }) {
@@ -222,16 +224,17 @@ export function checkMove(A, { from, to, piece, king, check, h0 = 0, cap = null,
           }
         }
       }
+      // 被冲开的、炮架、将都按原来那一格的光（at）：只挪开几像素，光差不了多少；按挪到的地方取，每挪 6 像素光照层就得现算一张小图
       for (const o of others) {
         const Q = A.point(o.s);
         const q = pushed(t, kind, o.d, o.ox, o.oy, mo);
-        A.draw(c.g, Q.x + q.dx * step, Q.y + q.dy * step, o.p, { h: q.h, cell: o.s });
+        A.draw(c.g, Q.x + q.dx * step, Q.y + q.dy * step, o.p, { h: q.h, cell: o.s, at: [Q.x, Q.y] });
       }
       if (scr >= 0) {
         const Q = A.point(scr);
-        A.draw(c.g, Q.x, Q.y, board[scr], { h: sp(t, mo), cell: scr });
+        A.draw(c.g, Q.x, Q.y, board[scr], { h: sp(t, mo), cell: scr, at: [Q.x, Q.y] });
       }
-      A.draw(c.g, K.x + kh.dx * step, K.y + kh.dy * step, kp, { h: kh.h, cell: king });
+      A.draw(c.g, K.x + kh.dx * step, K.y + kh.dy * step, kp, { h: kh.h, cell: king, at: [K.x, K.y] });
       // 将上那一圈朱红：力到了才出来（棋盘那一圈先不画）
       const ra = seg(t, ARR + 60, 200);
       if (ra > 0) {
@@ -301,6 +304,7 @@ function bloom(g, x, y, r, a, color) {
  * 棋盘那一层（c.plate）糊开变淡，停 0.4 秒慢慢回清，约 1.1 秒。回句柄（小笺收起时 end()）或 null。
  * @param {{ point(i: number): { x: number, y: number, step: number }, draw(g: any, x: number, y: number, v: number, o: object): void,
  *   lift(cells: number[], on: boolean): void, cells(): ArrayLike<number>, drops?: any[] }} A
+ * @param {{ keys?: number[], points?: number[], mine?: { cell: number, v: number, src?: number } | null, onPieces?: boolean }} o
  */
 export function blockFocus(A, { keys = [], points = [], mine = null, onPieces = false }) {
   const feel = feelNow();
@@ -319,8 +323,10 @@ export function blockFocus(A, { keys = [], points = [], mine = null, onPieces = 
       const k = dofK(t);
       c.plate(plateStyle(k, c.motion));
       if (own.length) {
-        const Q = A.point(mine.cell);
-        A.draw(c.g, Q.x, Q.y, mine.v, { h: 1.2, alpha: 0.82, cell: mine.src ?? mine.cell });
+        // own 不空就一定有 mine
+        const my = /** @type {NonNullable<typeof mine>} */ (mine);
+        const Q = A.point(my.cell);
+        A.draw(c.g, Q.x, Q.y, my.v, { h: 1.2, alpha: 0.82, cell: my.src ?? my.cell });
       }
       for (const s of ks) {
         const Q = A.point(s);

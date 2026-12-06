@@ -1,11 +1,12 @@
-// 复盘（docs/minigames-ai.md §3.6，五子棋）：她讲总评、讲某一手、回你问的；只有模型说的才存（台词那句下次还会再叫）。
-// 同时只留一句：新的一句开讲前撤掉还没出字的那句。从 index.ts 的 activate() 里拆出来，要用的从 deps 进来。
+// 复盘里叫她讲一句（三种棋、争一手都用）：同时只留一句，新的一句开讲前撤掉还没出字的那句。
+// 还有五子棋复盘的钩子（docs/minigames-ai.md §3.6）：讲总评、讲某一手、回你问的；先后在 src/game-host.ts 的 reviewSay、reviewAsk。
+// 从 index.ts 的 activate() 里拆出来，要用的从 deps 进来。
 
 import { pickLine } from "./lines.js";
 import { withVoice } from "./voice.js";
 
 import type { Ply } from "./plies.js";
-import type { GameRecord, Records } from "./records.js";
+import type { GameRecord } from "./records.js";
 
 import {
   REVIEW_CHARS,
@@ -21,13 +22,13 @@ import type { PluginTalkRequest, TalkHost } from "./talk-host.js";
 import { stateText, type GameView } from "./talk-text.js";
 import type { ToPage } from "./protocol.js";
 
-import { type FromPage } from "./protocol.js";
+import { type FromPage, type ReviewHerPhase } from "./protocol.js";
+import type { ReviewAdapter } from "./game-host.js";
 
 import type { Access } from "./access.js";
 
 export interface ReviewDeps {
   post(m: ToPage): void;
-  records: Records;
   talk: TalkHost;
   access(): Access;
   rng(): number;
@@ -45,12 +46,17 @@ export interface ReviewDeps {
 export type ReviewTalk = ReturnType<typeof createReviewHost>["reviewTalk"];
 
 export function createReviewHost(d: ReviewDeps) {
-  const { post, records, talk, access, rng, nextSeq, sendLeft, tired, notes } = d;
-  let reviewPending: { cancel(): void; started: boolean } | null = null;
+  const { post, talk, access, rng, nextSeq, sendLeft, tired, notes } = d;
+  /** 复盘里最近叫的那一句；说完了也留着（语音可能还在念）。 */
+  let reviewPending: { cancel(): void; started: boolean; done: boolean; superseded: boolean } | null = null;
 
+  /** 不要上一句了：没出字的撤掉；说完了的停语音；出了字还没说完的让它写完（要存下来），写完再停语音。 */
   function stopReview() {
-    if (reviewPending && !reviewPending.started) reviewPending.cancel();
+    const m = reviewPending;
     reviewPending = null;
+    if (!m) return;
+    if (m.done || !m.started) m.cancel();
+    else m.superseded = true;
   }
 
   /** 复盘那一局的样子：走子照记录（不照页面的），分析是页面算好、这里查过的那几手。 */
@@ -75,9 +81,9 @@ export function createReviewHost(d: ReviewDeps) {
   ) {
     stopReview();
     const sid = `r${nextSeq()}`;
-    const out = (o: Record<string, unknown>) =>
+    const out = (o: ReviewHerPhase) =>
       post({ type: "review-her", sid, id: at.id, turn: at.turn, ...(at.ask ? { ask: at.ask } : {}), ...(at.contest ? { contest: true } : {}), ...(at.hand ? { hand: true } : {}), ...o });
-    const mark = { cancel: () => h.cancel(), started: false };
+    const mark = { cancel: () => h.cancel(), started: false, done: false, superseded: false };
     out({ thinking: true });
     const h = talk.talk({
       ...withVoice(req, access().stage),
@@ -90,7 +96,8 @@ export function createReviewHost(d: ReviewDeps) {
     reviewPending = mark;
     void h.done.then(
       (r) => {
-        if (reviewPending === mark) reviewPending = null;
+        mark.done = true;
+        if (mark.superseded) h.cancel();
         if (r.status === "said") {
           save?.(r.text);
           out({ done: true, text: r.text, via: "model" });
@@ -104,74 +111,36 @@ export function createReviewHost(d: ReviewDeps) {
     );
   }
 
-  function reviewSay(m: Extract<FromPage, { type: "review-say" }>) {
-    const r = records.load(m.id);
-    if (!r) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: null, reason: "gone" });
-    // 讲过的不再叫模型
-    const cached = m.kind === "sum" ? r.review?.summary : r.review?.points[String(m.turn)];
-    if (cached) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: cached, via: "model", cached: true });
-    const view = reviewView(r, m.plies);
-    if (m.kind === "sum") {
-      const points = m.points
-        .map((p) => ({ kind: p.kind, ply: view.plies[p.turn - 1] }))
-        .filter((p): p is { kind: PointKind; ply: Ply } => !!p.ply && pointFits(p.kind, p.ply));
-      const s = summaryText({ ...r.meta, you: view.you }, view.moves.length, points);
-      return reviewTalk(
-        {
-          kind: "review",
+  /** 五子棋复盘的钩子（流水线在 src/game-host.ts 的 reviewSay、reviewAsk）。 */
+  const gomokuReview: ReviewAdapter<GameView, Extract<FromPage, { type: "review-say" }>, Extract<FromPage, { type: "review-ask" }>> = {
+    view: (r, m) => reviewView(r, m.plies),
+    chars: REVIEW_CHARS,
+    say(view, r, m) {
+      if (m.kind === "sum") {
+        const points = m.points
+          .map((p) => ({ kind: p.kind, ply: view.plies[p.turn - 1] }))
+          .filter((p): p is { kind: PointKind; ply: Ply } => !!p.ply && pointFits(p.kind, p.ply));
+        const s = summaryText({ ...r.meta, you: view.you }, view.moves.length, points);
+        return {
+          sum: true,
           turn: view.moves.length,
           state: stateText(view, { ...(r.meta.result ? { result: r.meta.result } : {}), resigned: !!r.meta.resigned, notes: notes() }),
           event: s.event,
           style: s.style,
-          maxChars: REVIEW_CHARS,
-          fallback: { kind: "review-plain", values: { why: s.plain.slice(0, 30) } },
-        },
-        { id: m.id, turn: 0 },
-        s.plain,
-        (text) => records.saveReview(m.id, { summary: text }),
-      );
-    }
-    const ply = view.plies[m.turn - 1];
-    if (!ply || !pointFits(m.kind, ply)) return post({ type: "review-her", id: m.id, turn: m.turn, done: true, text: null, reason: "bad" });
-    const t = pointText(m.kind, ply, view);
-    const plain = pointPlain(m.kind, ply);
-    reviewTalk(
-      {
-        kind: "review",
-        turn: m.turn,
-        state: stateText(view, { at: m.turn }),
-        event: t.event,
-        style: t.style,
-        maxChars: REVIEW_CHARS,
-        fallback: { kind: "review-plain", values: { why: plain.slice(0, 30) } },
-      },
-      { id: m.id, turn: m.turn },
-      plain,
-      (text) => records.saveReview(m.id, { point: [m.turn, text] }),
-    );
-  }
+          plain: s.plain,
+        };
+      }
+      const ply = view.plies[m.turn - 1];
+      if (!ply || !pointFits(m.kind, ply)) return null;
+      const t = pointText(m.kind, ply, view);
+      return { sum: false, turn: m.turn, state: stateText(view, { at: m.turn }), event: t.event, style: t.style, plain: pointPlain(m.kind, ply) };
+    },
+    ask(view, _r, m) {
+      const ply = m.turn ? view.plies[m.turn - 1] : undefined;
+      const a = reviewAskText(ply, ply && m.kind && pointFits(m.kind, ply) ? m.kind : null);
+      return { turn: m.turn, state: stateText(view, { at: m.turn }), event: a.event, style: a.style, plain: a.plain };
+    },
+  };
 
-  function reviewAsk(m: Extract<FromPage, { type: "review-ask" }>) {
-    const r = records.load(m.id);
-    if (!r) return post({ type: "review-her", id: m.id, turn: m.turn, ask: m.text, done: true, text: null, reason: "gone" });
-    const view = reviewView(r, m.plies);
-    const ply = m.turn ? view.plies[m.turn - 1] : undefined;
-    const a = reviewAskText(ply, ply && m.kind && pointFits(m.kind, ply) ? m.kind : null);
-    reviewTalk(
-      {
-        kind: "review",
-        turn: m.turn,
-        state: stateText(view, { at: m.turn }),
-        event: a.event,
-        question: m.text,
-        style: a.style,
-        maxChars: REVIEW_CHARS,
-        fallback: { kind: "ask-plain", values: { why: a.plain.slice(0, 20) } },
-      },
-      { id: m.id, turn: m.turn, ask: m.text },
-      a.plain,
-    );
-  }
-
-  return { stopReview, reviewView, reviewTalk, reviewSay, reviewAsk };
+  return { stopReview, reviewView, reviewTalk, gomokuReview };
 }

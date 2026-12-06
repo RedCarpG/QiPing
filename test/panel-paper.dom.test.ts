@@ -1,5 +1,5 @@
-// 「本局」那张笺（毛边宣纸、实纸）在真页面上走一遍：
-// 复盘的笺宽、复盘切回对话、窄窗口复盘时笺头不被遮住。
+// 两张纸（毛边宣纸、实纸）在真页面上走一遍：左边「对话」、右边「本局」（记谱，下完了是复盘）。
+// 复盘的纸宽、复盘切回本局、窄窗口复盘时纸头不被遮住。
 // 覆盖 web/main.js（placeSlips 的笺宽、窄窗口复盘时笺的上沿，showPanel、backToPanel / backToReview、renderGamePage 笺里只当对话）、
 // web/style.css（那一节：纸、抽出来的那一下、动效「少」「关」；棋盘下面那一条「下完了 · 回车 再来一局」拿掉了，只留纸签）。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟（pauseClock）。
@@ -57,10 +57,12 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     page.evaluate(() => {
       const g = window.__boardGames();
       const chat = document.getElementById("chat");
+      const led = document.getElementById("ledger");
       return {
         open: chat.classList.contains("open"),
-        rv: chat.classList.contains("rv"),
-        head: document.getElementById("chat-head").textContent.replace(/\s+/g, ""),
+        led: led.classList.contains("open"),
+        rv: led.classList.contains("rv"),
+        head: document.getElementById("ledger-head").textContent.replace(/\s+/g, ""),
         feed: !document.getElementById("feed").hidden,
         olds: !document.getElementById("olds").hidden,
         left: document.getElementById("left").textContent,
@@ -68,6 +70,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
         branch: !!g.branch,
         moves: g.moves,
         w: Math.round(chat.getBoundingClientRect().width),
+        lw: Math.round(led.getBoundingClientRect().width),
       };
     });
   /** 认输结束，等到笺里换到复盘。 */
@@ -89,7 +92,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     }, sel);
 
   // 复盘时笺只占棋盘右边空出来的桌面（1200 宽 257），转折点那几个按钮截字
-  it("复盘那张和对话那张一样宽，转折点、手数导航、讲解的按钮不截字", async () => {
+  it("复盘那张（右边「本局」）和对话那张一样宽，转折点、手数导航、讲解的按钮不截字", async () => {
     for (const size of [
       { w: 1200, h: 900 },
       { w: 900, h: 640 },
@@ -105,9 +108,9 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       await endUntilReview(page);
       const s = await st(page);
       expect(s.rv, String(size.w)).toBe(true);
-      expect(s.w, String(size.w)).toBe(talk);
+      expect(s.lw, String(size.w)).toBe(talk);
       const clipped = await page.evaluate(() => {
-        const r = document.getElementById("chat").getBoundingClientRect();
+        const r = document.getElementById("ledger").getBoundingClientRect();
         return [...document.querySelectorAll("#p-review button")]
           .filter((b: any) => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden")
           .filter((b: any) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > r.right + 1)
@@ -119,7 +122,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
   }, 60_000);
 
   // 复现到的：复盘里「从这里接着下」→「回到复盘」，棋盘回到复盘，笺却停在对话
-  it("换一手以后「回到复盘」：笺也回到复盘；再点「‹ 对话」回到这一局（不是换一手那一盘）", async () => {
+  it("换一手以后「回到复盘」：右边那张也回到复盘；再按 Esc 回到这一局（不是换一手那一盘）", async () => {
     const page = await open({ motion: "less" });
     await playing(page);
     await endUntilReview(page);
@@ -132,14 +135,14 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     await page.click("#act3");
     await page.clock.runFor(300);
     // 以前：rv false（笺头「本局 复盘 ›」，笺里是对话）、棋盘却是复盘的局面
-    expect(await st(page)).toMatchObject({ open: true, rv: true, review: "live", branch: false, head: "‹对话复盘" });
-    await page.click('#chat-head [data-view="talk"]');
+    expect(await st(page)).toMatchObject({ led: true, rv: true, review: "live", branch: false, head: "本局" });
+    await page.keyboard.press("Escape");
     await page.clock.runFor(300);
-    expect(await st(page)).toMatchObject({ open: true, rv: false, review: null, branch: false, feed: true, olds: false, moves: 8 });
+    expect(await st(page)).toMatchObject({ led: false, rv: false, review: null, branch: false, olds: false, moves: 8 });
     await page.close();
   }, 40_000);
 
-  it("看往局的复盘：底下那一页是对话（不是棋录列表、不透出「留最近 200 局」）；「‹ 对话」回到这一局", async () => {
+  it("看往局的复盘：拉开左边「对话」是这一局的对话（不是棋录列表、不透出「留最近 200 局」）；「‹ 回到这一局」回来", async () => {
     const page = await open({ motion: "less" });
     await playing(page);
     await page.keyboard.press("Escape");
@@ -151,26 +154,29 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     await page.evaluate((r: Msg) => window.__deliver({ type: "record", record: r }), OLD);
     await page.clock.runFor(300);
     let s = await st(page);
-    expect(s).toMatchObject({ open: true, rv: true, review: "old" });
-    // 以前：feed 藏着、olds（棋录列表）在，右上「留最近 200 局」透到笺头上
-    expect(s).toMatchObject({ feed: true, olds: false });
-    expect(s.left).not.toContain("200");
-    // 收起再拉开：照旧是复盘，底下照旧是对话
+    expect(s).toMatchObject({ led: true, rv: true, review: "old" });
     await page.click("#chat-toggle");
     await page.clock.runFor(300);
-    await page.click("#chat-toggle");
+    s = await st(page);
+    // 以前：feed 藏着、olds（棋录列表）在，右上「留最近 200 局」透到纸头上
+    expect(s).toMatchObject({ open: true, feed: true, olds: false });
+    expect(s.left).not.toContain("200");
+    // 右边那张收起再拉开：照旧是复盘，左边照旧是对话
+    await page.click("#ledger-toggle");
+    await page.clock.runFor(300);
+    await page.click("#ledger-toggle");
     await page.clock.runFor(300);
     expect(await st(page)).toMatchObject({ rv: true, review: "old", feed: true, olds: false });
-    await page.click('#chat-head [data-view="talk"]');
+    await page.click('#ledger-head [data-view="game"]');
     await page.clock.runFor(300);
     s = await st(page);
     expect(s).toMatchObject({ rv: false, review: null, feed: true, olds: false, moves: 8 });
     expect((await sent(page, "view")).at(-1)).toMatchObject({ live: true });
-    // 回到这一局以后再开菜单的棋录：那一页照旧是列表
-    await page.keyboard.press("Escape");
-    await page.clock.runFor(100);
-    await page.keyboard.press("Escape");
-    await page.clock.runFor(100);
+    // 回到这一局以后再开菜单的棋录：那一页照旧是列表（Esc 先收右边记谱、再收左边对话、再开菜单）
+    for (let k = 0; k < 3; k++) {
+      await page.keyboard.press("Escape");
+      await page.clock.runFor(100);
+    }
     await page.click('#menu [data-go="old"]');
     await page.clock.runFor(200);
     expect(await st(page)).toMatchObject({ olds: true, feed: false });
@@ -178,7 +184,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
   }, 40_000);
 
   // 复现到的：窄窗口复盘时「下完了 · 回车 再来一局」那一条、纸签那一行（上一手 · 下一手 · 再来一局）压在笺头和讲解上
-  it("宽、中、窄窗口，浅色、深色：笺头「‹ 对话」「复盘 ›」都没被盖住；窄窗口复盘时笺在纸签那一行下面", async () => {
+  it("宽、中、窄窗口，浅色、深色：复盘时「本局」纸头、记谱头上那一行没被盖住；窄窗口复盘时纸在纸签那一行下面", async () => {
     for (const size of [
       { w: 1200, h: 900 },
       { w: 900, h: 640 },
@@ -189,23 +195,47 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
         const page = await open({ ...size, dark, motion: "less" });
         await playing(page);
         await endUntilReview(page);
-        expect(await hits(page, '#chat-head [data-view="talk"]'), tag).toEqual(["ok", "ok", "ok"]);
-        expect(await hits(page, "#chat-head .ch-title"), tag).toEqual(["ok", "ok", "ok"]);
+        expect(await hits(page, "#ledger-head"), tag).toEqual(["ok", "ok", "ok"]);
+        expect(await hits(page, "#rv-bar"), tag).toEqual(["ok", "ok", "ok"]);
         if (size.w < 600) {
           const g = await page.evaluate(() => {
             const r = (id: string) => document.getElementById(id).getBoundingClientRect();
-            return { chat: r("chat").top, slips: r("slips").bottom, strip: !!document.getElementById("again") };
+            return { chat: r("ledger").top, slips: r("slips").bottom, strip: !!document.getElementById("again") };
           });
           expect(g.chat, tag).toBeGreaterThanOrEqual(g.slips);
           // 以前压在笺头上的「下完了 · 回车 再来一局」那一条整个拿掉了（和纸签「再来一局」重复）
           expect(g.strip, tag).toBe(false);
         }
-        await page.click('#chat-head [data-view="talk"]');
-        await page.clock.runFor(300);
-        expect(await hits(page, '#chat-head [data-view="review"]'), tag).toEqual(["ok", "ok", "ok"]);
         await page.close();
       }
   }, 120_000);
+
+  // 不够宽的窗口（760 × 520）下完了左边「对话」、右边复盘一起开，两张 300 宽的纸盖掉大半个棋盘，「和她说」那一栏压着「‹ 上一步」
+  it("不够宽的窗口两张纸一次只开一张，下完了棋盘下面那一行纸签都点得到；够宽（1200 × 820）照旧两张一起开", async () => {
+    for (const size of [
+      { w: 760, h: 520 },
+      { w: 900, h: 640 },
+      { w: 1200, h: 820 },
+    ]) {
+      const tag = `${size.w}`;
+      const page = await open({ ...size });
+      await playing(page);
+      await endUntilReview(page);
+      await page.clock.runFor(1500);
+      await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish?.()));
+      const s = await st(page);
+      expect(s.rv, tag).toBe(true);
+      for (const id of ["#act1", "#act2", "#act3"]) expect(await hits(page, id), `${tag} ${id}`).toEqual(["ok", "ok", "ok"]);
+      // 1200：下完了两张都拉开着；小窗口只有复盘那张，再拉开左边时右边那张收起（后开的留着）
+      if (size.w < 1200) {
+        expect(s, tag).toMatchObject({ open: false, led: true });
+        await page.click("#chat-toggle");
+        await page.clock.runFor(300);
+        expect(await st(page), tag).toMatchObject({ open: true, led: false });
+      } else expect(s, tag).toMatchObject({ open: true, led: true });
+      await page.close();
+    }
+  }, 90_000);
 
   // 只留纸签那个；复盘着（下完了自动进）回车照旧是再来一局
   it("下完了只有纸签一个「再来一局」；复盘这一局时在棋盘上回车开下一局，复盘往局时回车不开", async () => {
@@ -251,7 +281,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
   }, 40_000);
 
   // 一张实的毛边宣纸，抽出来时从斜着到转正、影子落下；「少」只淡入淡出，「关」直接到位
-  it("纸：实的、左沿毛边；正常动效收着时斜着、抽出来转正、影子落下；「少」「关」不斜", async () => {
+  it("纸：实的、左沿毛边；正常动效收着时斜着（左边那张往另一边斜）、抽出来转正、影子落下；「少」「关」不斜", async () => {
     const look = (page: Page) =>
       page.evaluate(() => {
         const p = document.getElementById("chat-panel");
@@ -267,7 +297,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       const page = await open({ motion });
       await playing(page);
       let l = await look(page);
-      expect(l.rotate, String(motion)).toBe(motion ? "none" : "1.6deg");
+      expect(l.rotate, String(motion)).toBe(motion ? "none" : "-1.6deg");
       expect(l.mask).toContain("svg");
       // 实纸：底色不透明度 0.97（以前 0.5，透着看底下的棋盘）
       const alpha = Number(/\/\s*([\d.]+)\)$/.exec(l.color)?.[1] ?? /,\s*([\d.]+)\)$/.exec(l.color)?.[1] ?? 1);
@@ -282,9 +312,9 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       await page.close();
     }
   }, 60_000);
-  // 以前笺宽只看窗口（0.34 × 宽，夹在 250–380）、根字号到 14px 为止、右沿纸签写死 26px：字号「大」比「中」挤；
-  // 大屏幕上放大以后字不跟着大，笺还是 380。现在笺宽 27 个根字号（最多窗口宽的 0.4），根字号到 17px，纸签 max(26px, 1.75rem)
-  it("笺跟着字号宽：「大」比「中」宽；大屏幕放大以后字、笺、纸签跟着大，纸签里的「本局」不被裁", async () => {
+  // 以前笺宽只看窗口（0.34 × 宽，夹在 250–380）、根字号到 14px 为止、纸签写死 26px：字号「大」比「中」挤；
+  // 大屏幕上放大以后字不跟着大，笺还是 380。现在纸宽 27 个根字号（最多窗口宽的 0.4，也不超过棋盘旁边那一截，最窄 300），根字号到 17px，纸签 max(26px, 1.75rem)
+  it("笺跟着字号宽：「大」比「中」宽；大屏幕放大以后字、笺、纸签跟着大，纸签里的「对话」不被裁", async () => {
     const measure = (page: Page) =>
       page.evaluate(() => {
         const t = document.getElementById("chat-toggle").getBoundingClientRect();
@@ -307,22 +337,25 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       await page.close();
       return m;
     };
-    const mid = await at(1200, 780, "m");
-    const big = await at(1200, 780, "l");
+    // 棋盘两边空得够宽时纸按字号宽（棋盘居中，纸只在棋盘旁边那一截里）
+    const mid = await at(1800, 780, "m");
+    const big = await at(1800, 780, "l");
     expect(big.em).toBeGreaterThan(mid.em);
     expect(big.w).toBe(Math.round(big.em * 27));
     expect(big.w / big.em).toBeCloseTo(mid.w / mid.em, 1);
-    // 1920 × 1040（1080p 放大）：以前根字号停在 14 × 1.12，笺停在 380
-    const huge = await at(1920, 1040, "l");
+    // 大屏幕放大：以前根字号停在 14 × 1.12，笺停在 380
+    const huge = await at(2200, 1040, "l");
     expect(huge.em).toBeGreaterThan(14 * 1.12 + 1);
     expect(huge.w).toBeGreaterThan(450);
     expect(huge.tab).toBeGreaterThanOrEqual(huge.tabText);
-    // 默认 1200 × 780 的纸签还是 26
-    expect(big.tab).toBe(26);
+    // 中等窗口（1200 × 780）：棋盘旁边放不下按字号的宽，纸 300 宽、压住棋盘边上一两路；纸签还是 26
+    const small = await at(1200, 780, "l");
+    expect(small.w).toBe(300);
+    expect(small.tab).toBe(26);
   }, 60_000);
 
-  // 展开「本局」时点求和 / 认负：确认的小笺要在画面中间、不被右上角遮住；认了以后照常走失败 / 获胜动画
-  it("拉开「本局」时点认负：确认的小笺在画面正中、压在笺上面点得到；认了以后笺先收起让大字露出来，播完再拉开复盘", async () => {
+  // 展开「对话」时点求和 / 认负：确认的小笺要在画面中间、不被右上角遮住；认了以后照常走失败 / 获胜动画
+  it("拉开「对话」时点认负：确认的小笺在画面正中、压在笺上面点得到；认了以后笺先收起让大字露出来，播完再拉开复盘", async () => {
     for (const w of [1200, 900]) {
       const page = await open({ w, h: 780 });
       await playing(page);
@@ -347,9 +380,10 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       // 大字在播：笺收着
       expect(await page.evaluate(() => document.getElementById("seal").classList.contains("waiting"))).toBe(true);
       expect((await st(page)).open).toBe(false);
-      // 播完照旧拉开、换到复盘
+      // 播完照旧拉开、换到复盘（900 宽两张纸一次只开一张：左边对话让给复盘）
       for (let k = 0; k < 160 && !(await st(page)).rv; k++) await page.clock.runFor(100);
-      expect((await st(page)).open).toBe(true);
+      expect((await st(page)).open, `${w}`).toBe(w >= 1200);
+      expect((await st(page)).led).toBe(true);
       expect((await st(page)).rv).toBe(true);
       await page.close();
     }

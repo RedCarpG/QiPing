@@ -4,8 +4,8 @@
      --xq-grid、--xq-frame（棋盘线、外框）、--xq-river（楚河 汉界）、--xq-coord（纵线号）、
      --xq-face、--xq-face-edge（子的圆面、外圈）、--xq-red、--xq-black（红方、黑方的字和里圈）、--xq-shadow、
      --xq-back、--xq-back-mark（揭棋暗子的背面、中间的菱形花）、
-     --xq-dot（能走的点、能吃的圈）、--xq-last、--xq-last-edge（最后一步的落点底色、起点虚线框）、--xq-check（被将军、走不了闪的 ×）；
-     光标照 theme.css 的 --cursor、--cursor-glow。
+     --xq-dot（能走的点、能吃的圈）、--xq-check（被将军）；
+     记号（最后一步、提示、光标、你的选择、走不了的 ×）照 theme.css 的 --mark、--hint、--cursor（web/marks.js）。
    可用性底线（docs/minigames.md §1.6）：红黑不只靠颜色（字本来就不同：帅 / 将、仕 / 士、相 / 象、兵 / 卒），子在深色里还是浅的圆面、
    字的对比度够；子上的字最小 13 px；能走的点和最后一步看得清。 */
 
@@ -26,9 +26,6 @@
   --xq-black: #1d1712;
   --xq-shadow: var(--stone-shadow);
   --xq-dot: var(--cursor);
-  /* 最后一步：朱砂（和五子棋、围棋的最后一手一个色，；以前是蓝） */
-  --xq-last: rgb(194 59 34 / 0.12);
-  --xq-last-edge: rgb(194 59 34 / 0.62);
   --xq-check: var(--mark);
   --xq-back: #8a6a40;
   --xq-back-mark: rgb(255 246 226 / 0.6);
@@ -51,8 +48,6 @@
   --xq-face-edge: rgb(0 0 0 / 0.45);
   --xq-red: #8e2410;
   --xq-black: #15110d;
-  --xq-last: rgb(255 106 77 / 0.14);
-  --xq-last-edge: rgb(255 106 77 / 0.7);
   --xq-back: #6e5236;
   --xq-back-mark: rgb(255 240 210 / 0.5);
   --xq-grain: rgb(110 74 36);
@@ -127,6 +122,11 @@
   color: var(--muted);
   font-family: var(--font-num);
   text-align: right;
+}
+/* 五子棋记谱的列名（黑、白）那一行 */
+.gopanel .gm-moves li.hd {
+  color: var(--muted);
+  font-size: 0.9em;
 }
 .gopanel .xq-moves li:last-child .r,
 .gopanel .xq-moves li:last-child .b:not(:empty) {

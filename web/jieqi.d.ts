@@ -30,6 +30,8 @@ export interface JieqiView {
 export function jieqiView(game: Game, rules?: JieqiRules): JieqiView;
 export function publicFen(pos: Position): string;
 export function hiddenWorth(pool: ArrayLike<number>): number;
+/** 她的引擎静态搜索每走过这么多个结点让出一次时间片。 */
+export const QS_YIELD: number;
 export interface JieqiBest {
   move: number;
   score: number;

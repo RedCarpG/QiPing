@@ -1,3 +1,4 @@
+// @ts-check
 // 争一手（docs/board-games/gufeng-refs.md §4 第一步）：复盘里你不服她标的大错，她把那一手深算一遍。
 // 判翻没翻案是纯函数（contestVerdict）；五子棋的深算（GomokuContest）、象棋的两个局面（xqContestAnalysis）都切成小段跑
 // （think.js 的 runSliced，和局后深算一样不碰 DOM），页面不卡。象棋装了 Pikafish 的走插件那边（页面的 engine.analyze），
@@ -59,11 +60,16 @@ export class GomokuContest {
     const opt = now ? { now } : {};
     this.a = new GmAnalysis(this.cells, this.color, { depth: config.depth, top: config.top, vcf: config.vcf, budgetMs: config.budgetMs, include: this.move, ...opt });
     this.phase = 0;
-    this.lineCells = null;
-    this.lineColor = 0;
+    /** 摆罚手那一段的局面（深算完了才有）。 @type {Int8Array} */
+    this.lineCells = /** @type {any} */ (null);
+    /** 罚手那一段该谁下（深算完了才定）。 @type {import("./gomoku-rules.js").Color} */
+    this.lineColor = /** @type {any} */ (0);
+    /** @type {number[]} */
     this.line = [];
     this.done = false;
-    this.result = null;
+    /** 深算完了才有。 @type {{ before: number | null, loss: number | null, line: number[] }} */
+    this.result = /** @type {any} */ (null);
+    /** @type {{ before: number | null, loss: number | null, line: number[] } | null} */
     this.best = null;
   }
 

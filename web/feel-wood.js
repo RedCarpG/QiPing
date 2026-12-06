@@ -1,3 +1,4 @@
+// @ts-check
 // 木纹（docs/board-games-ui.md「0.83.0 木纹」、docs/texture-options.md）：桌面、棋墩、纸面盘、棋罐、棋盒的纹理。
 //   木头用真实扫描（Poly Haven，CC0，来源见 web/img/wood/SOURCES.md）：每种木三张灰度图——明暗（-c）、高度（-h）、光泽（-g），
 //   纹都顺着 x。浅色桌老榆木（elm）、深色桌老红木（rosewood）、棋墩榧木（kaya）、棋罐棋盒枣木（jujube）。
@@ -46,15 +47,19 @@ function canvas(w, h) {
  * 同一个局面两次合成会差几个色阶（罐子那块，测试要逐像素一样）。都是画一次就缓存的小图，不靠显卡。
  */
 const ctx = (c) => c.getContext("2d", { willReadFrequently: true });
+// 用 <img> 读，不用 fetch：Cirra 的插件页面 CSP 是 connect-src 'none'，读自己的文件也不行。页面在没有同源权限的 iframe 里，
+// 自己的文件也算跨域：要带 crossOrigin，画布才不被污染、读得到像素。
 async function bitmap(url) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status}`);
-  return createImageBitmap(await r.blob());
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.src = url;
+  await img.decode();
+  return createImageBitmap(img);
 }
 /** 读四种木的三张图（只读一次；读不到回 false，页面照程序纹理画）。 */
 export function loadWoods(base = new URL("./img/wood/", import.meta.url).href) {
   if (loading) return loading;
-  if (typeof fetch !== "function" || typeof createImageBitmap !== "function") return (loading = Promise.resolve(false));
+  if (typeof Image !== "function" || typeof createImageBitmap !== "function") return (loading = Promise.resolve(false));
   state = "loading";
   const t0 = performance.now();
   loading = Promise.all(
@@ -405,6 +410,7 @@ function wearFor(color, at, k = 1) {
  * 桌面（theme 是 feel-lighting readScene 读的那份；W、H 是光照画布的 CSS 像素）：竖纹木板拼起来，板宽约 230。
  * hand：{ x, y }（你手边，CSS 像素），磨损只在那一片。
  */
+/** @param {number} W @param {number} H @param {number} res @param {any} theme @param {{ x: number, y: number } | null} [hand] */
 export function woodTable(W, H, res, theme, hand = null) {
   if (state !== "ready") return null;
   const sp = woodOf(theme, "table");

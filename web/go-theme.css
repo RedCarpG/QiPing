@@ -2,8 +2,8 @@
    现在是中性的占位：素色的盘、黑白两色的子、不加纹理和氛围——三个棋的美术方向另有一个会话在重做，定了以后只换这个文件。
    棋盘、子的颜色都走这里的变量（web/go-board-view.js 读）：
      --stone-kind（glossy 立体 / flat 平涂）、--grid、--frame、--star、--coord（坐标）、--stone-black(-hi/-rim)、--stone-white(-hi/-rim)、
-     --stone-shadow、--mark（最后一手）、--vermilion（死子的 ×、劫的 □）、--own-black、--own-white（地的方块，「r g b」）、--own-alpha、
-     --cursor、--cursor-glow；棋盘底下那块是 --plate（CSS 的背景，可以是渐变、纹理）、--plate-radius、--plate-shadow。 */
+     --stone-shadow、--vermilion（死子的 ×、劫的 □）、--own-black、--own-white（地的方块，「r g b」）、--own-alpha；
+     记号（最后一手、提示、光标、你的选择）照 theme.css 的 --mark、--hint、--cursor（web/marks.js）；棋盘底下那块是 --plate（CSS 的背景，可以是渐变、纹理）、--plate-radius、--plate-shadow。 */
 
 :root[data-game="go"] {
   /* 光照层：围棋本来就是木盘，深浅都是木棋墩 */
@@ -48,9 +48,9 @@
   --primer-dim-near: 0.6;
   --primer-dim-fall: 0.3;
   --primer-dim-blend: source-over;
-  --primer-mark: #1f4f86;
-  --primer-area: rgb(31 79 134 / 0.13);
-  --primer-pick: #b8371f;
+  /* 标一片、数气是讲解：石青，和提示一个色（web/marks.js） */
+  --primer-mark: var(--hint);
+  --primer-area: var(--hint-glow);
   /* 形势块：黑、白两段 */
   --go-bar-black: #2a2620;
   --go-bar-white: #efe9dc;
@@ -95,9 +95,8 @@
   /* 深色里「只亮一块」也是由近到远渐暗（以前光照层开着时是深色纸色的淡罩） */
   --primer-dim: rgb(10 8 6 / 0.74);
   --primer-dim-lit: rgb(10 8 6 / 0.7);
-  --primer-mark: #a9c8ff;
-  --primer-area: rgb(169 200 255 / 0.14);
-  --primer-pick: #ff6a4d;
+  --primer-mark: var(--hint);
+  --primer-area: var(--hint-glow);
   --go-bar-black: #0f0e0c;
   --go-bar-white: #d9d2c3;
   --mat-fiber: 0.26;

@@ -2,6 +2,7 @@
 // 纯函数：只拼字，判断都是页面的算法算好的（plies.ts）。模型只照这些说，不许说这里没有的判断。
 
 import { HELP_TEXT, type HelpKind, type Label, type Ply, type Suggestion, type Threat } from "./plies.js";
+import { LONG } from "./style-parts.js";
 
 export type Mode = "play" | "guide";
 /** 五子棋多一档「跟着你」（docs/adaptive-level.md §4；象棋、围棋 9 路后来也接上了）。 */
@@ -50,8 +51,34 @@ export const LETTING = /让着?我|放水|手下留情|放我一马|故意输/;
 
 /** 「跟着你」时加在 style 后面的（§4.4）。 */
 export const ADAPT_STYLE = "别说「难度」「档」「让你」这类词，别报任何数。";
+
+/**
+ * 「你是不是让我了」的事实、口气、叫不了模型时那句：按难度分三种，照实说（三种棋一样）。
+ * 手下留情确实在让；棋逢对手照主人最近的水平下、没有故意放水；认真、全力以赴没让。口气里不放示例句（模型会照抄）。
+ */
+export function lettingTalk(level: Level, adapt: string | null): { event: string; style: string; plain: string } {
+  if (level === "easy")
+    return {
+      event: "主人问她是不是让着他。照实说：这盘是主人选的「手下留情」：她确实让着主人下。",
+      style: "一两句。大方承认这盘是让着主人下的，嘴硬一下就过。别报数。",
+      plain: "让了。这盘本来就是让着你的",
+    };
+  if (level === "adaptive")
+    return {
+      event: `主人问她是不是让着他。照实说：${adapt ?? "这盘她按主人最近的水平下，没有故意让。"}`,
+      style: `一两句。直说没有故意放水，是照主人最近的下法在下。${ADAPT_STYLE}`,
+      plain: "照你的水平下的，没放水",
+    };
+  return {
+    event: `主人问她是不是让着他。照实说：这盘是主人选的「${LEVEL_NAME[level]}」：她没有让。`,
+    style: "一两句。直说没有让，这盘是认真下的。别报数。",
+    plain: "没让。我认真下的",
+  };
+}
 /** 让子、让先的局开局她会提一嘴：谁让谁、让什么写在 event 里。 */
 export const HANDICAP_STYLE = "这盘是让子局（谁让谁、让了什么前面写了）：可以顺口提一嘴，比如让了什么、谁先走，别讲规则。";
+/** 揭棋的开局、终局：子是扣着洗过的，平时象棋的让子、开局谱都用不上。 */
+export const JIEQI_STYLE = "这盘是揭棋：别提让子、开局谱（揭棋都没有）。";
 
 /** 水平突变（docs/adaptive-level.md §6，L3）：五个阶段（初识 → 知己）的口气，给 style 用。 */
 const SHIFT_TONE: Record<"up" | "down", string[]> = {
@@ -101,7 +128,7 @@ export function shiftTalk(f: ShiftFacts): { event: string; style: string; fallba
         : `主人选的已经是「${LEVEL_NAME[f.manual.level]}」了。`;
     return {
       event: `（插件判断）主人最近这几盘下得明显比以前好：${view}${next}`,
-      style: `她惊讶、有点不服，然后认真起来，一两句；可以问他是不是偷偷练了。${SHIFT_TONE.up[stage]}别报分数，别说「升档」「难度」「档」「水平分」。`,
+      style: `${LONG}她惊讶、有点不服，然后认真起来，一两句；可以问他是不是偷偷练了。${SHIFT_TONE.up[stage]}别报分数，别说「升档」「难度」「档」「水平分」。`,
       fallback: `adapt-up-${stage}`,
     };
   }
@@ -109,7 +136,7 @@ export function shiftTalk(f: ShiftFacts): { event: string; style: string; fallba
   const next = f.manual?.offer ? `主人这几盘选的是「${LEVEL_NAME[f.manual.level]}」；可以轻轻提一句要不要先换成「${LEVEL_NAME[f.manual.offer]}」，别说成嫌他弱。` : "";
   return {
     event: `（插件判断）主人最近这几盘下得比平常差不少。${reasons.length ? `${reasons.join("；")}。` : ""}${next}`,
-    style: `温和，问一句是不是累了${reasons.length ? "（照上面的由头说，比如很晚了、连着下了很多盘）" : ""}，一两句。${SHIFT_TONE.down[stage]}${f.awaySaid ? "开局已经说过好久没下了，别再说一遍。" : ""}不要说他变差了、不要笑他、不要说你会让着他；别报分数，别说「难度」「档」「水平分」。`,
+    style: `${LONG}温和，问一句是不是累了${reasons.length ? "（照上面的由头说，比如很晚了、连着下了很多盘）" : ""}，一两句。${SHIFT_TONE.down[stage]}${f.awaySaid ? "开局已经说过好久没下了，别再说一遍。" : ""}不要说他变差了、不要笑他、不要说你会让着他；别报分数，别说「难度」「档」「水平分」。`,
     fallback: `adapt-down-${stage}`,
   };
 }
@@ -302,6 +329,26 @@ export function leaning(score: number): string {
   if (score > -20) return "局势差不多";
   if (score > -60) return "局势对她有利";
   return "局势对她很有利";
+}
+
+/** 叫不了模型时她直接说给主人听的局势（第一人称、不报分；leaning 是给模型看的）。 */
+export function leaningSaid(score: number): string {
+  if (score >= 100) return "你有必胜了";
+  if (score <= -100) return "我有必胜了";
+  if (score >= 60) return "你占大优";
+  if (score >= 20) return "你占优";
+  if (score > -20) return "差不多";
+  if (score > -60) return "我占优";
+  return "我占大优";
+}
+
+/** 叫不了模型时这一手怎么样（不报分）。 */
+export const GRADE_SAID: Record<ReturnType<typeof grade>, string> = { 大错: "这手亏大了", 缓手: "有点缓", 还行: "还行，差一点", 好: "没什么问题" };
+
+/** 叫不了模型时「为什么这手不好」：好坏 + 错过了什么（她换成「我」）。 */
+export function whySaid(ply: Ply): string {
+  const why = missedReason(ply).replace(/她/g, "我");
+  return `${GRADE_SAID[grade(ply.diff ?? 0)]}${why ? `，${why}` : ""}`;
 }
 
 /** 桌宠输入框只带一行时（最多 80 字）。 */

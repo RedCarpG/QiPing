@@ -1,3 +1,4 @@
+// @ts-check
 // 游历一关里的卡签「手牌」（docs/board-games/journey-cards-redesign.md §12）：
 //   · 你的卡在窗口下沿探出一截，只露顶上一个字；鼠标移上去（键盘 Tab 到、窄窗口点一下）整手展开，每张写名字、路数、这一关的状况。
 //   · 关主那一关她带的卡从上沿垂下来，只露底下一个字（她那一路、她背给你的规则）。
@@ -36,6 +37,13 @@ const SHORT = {
   foresee: "标出她下一手",
 };
 
+/**
+ * @template {keyof HTMLElementTagNameMap} K
+ * @param {K} tag
+ * @param {string} [cls]
+ * @param {string} [text]
+ * @returns {HTMLElementTagNameMap[K]}
+ */
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -44,7 +52,7 @@ const el = (tag, cls, text) => {
 };
 
 /**
- * @param {{ game: string, reduced(): boolean, rerender?(): void, use?(id: string): void }} env
+ * @param {{ game: import("./cards.js").JourneyGame, reduced(): boolean, rerender?(): void, use?(id: string): void }} env
  */
 export function createHand(env) {
   /** @type {HTMLElement | null} */
@@ -107,6 +115,7 @@ export function createHand(env) {
   }
 
   /** 一张卡签。 */
+  /** @param {{ ch: string, name: string, way: any, sub: string, label: string, made?: boolean, grade?: number, hotNow?: boolean, her?: boolean, seal?: boolean, use?: string | null }} o */
   function cardEl({ ch, name, way, sub, label, made, grade = 0, hotNow, her, seal = true, use = null }) {
     const b = el("button", `jr-hcard${made ? " made" : ""}${hotNow ? " hot" : ""}${use ? " use" : ""}`);
     b.type = "button";

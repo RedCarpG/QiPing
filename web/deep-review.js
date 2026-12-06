@@ -1,3 +1,4 @@
+// @ts-check
 // 局后深算（docs/adaptive-level.md「局后深算做了的」）：一局下完，把你这局算数的那几手用更深的搜索重算一遍，
 // 给水平分用（对局里那份浅分析照旧给她说话、拦棋、提示用）。她下五子棋的搜索一样切成小段跑（think.js 的 runSliced，每段 ≤ 12 ms），
 // 不碰 DOM；bench/ladder.mjs 用同一份（假的钟）。

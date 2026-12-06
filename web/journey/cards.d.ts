@@ -6,7 +6,7 @@ export interface Card {
   kind: CardKind;
   text: string;
   how: string;
-  applies: ("puzzle" | "game")[];
+  applies: ("puzzle" | "game" | "odd")[];
   rare?: boolean;
   instant?: boolean;
   later?: boolean;
@@ -71,3 +71,7 @@ export function wayCount(held: string[]): Record<string, number>;
 export function waysMade(held: string[]): string[];
 export function wouldMake(held: string[], id: string, drop?: string | null): string | null;
 export function stallOffer(o: { seed: number; node: string; pool: string[]; held: string[] }): { curse: string; choices: string[] } | null;
+export interface Card {
+  /** 象棋的卡开的花样（games/xiangqi/variants.js 的 id）。 */
+  variant?: string;
+}

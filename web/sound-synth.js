@@ -1,3 +1,4 @@
+// @ts-check
 // 声音的合成：全部用 Web Audio 程序合成（振荡器、噪声、滤波、包络），
 // 不放外部音频文件。这里只管「一声怎么响」：每种声音是一个 voice(ctx, out, t, o)，往 out 上接节点、在 ctx 的时间 t 起响；
 // 同一份代码给真的 AudioContext（web/sound.js）和渲染样音的 OfflineAudioContext（test/screens/render-sounds.mjs）用。
@@ -1384,6 +1385,7 @@ function farOf(ctx, out, t, trim, f, wet) {
 
 /** 雨点打在什么上（drip 的 o.on）；不给就按 DRIP_MIX 的比例随机。 */
 export const DRIP_ON = Object.freeze(["paper", "lattice", "tile", "stone", "water"]);
+/** @type {readonly (readonly [string, number])[]} */
 const DRIP_MIX = Object.freeze([
   ["paper", 0.35],
   ["lattice", 0.12],
@@ -1490,6 +1492,7 @@ function thunder(ctx, out, t, o) {
 }
 
 /** 一声鸟哨：音高从 f0 滑到 f1，d 秒，起落都软。h2：加一点二次泛音（嗓子粗一点的鸟）；vib：音高抖（[赫兹, 深度的比例]）。 */
+/** @param {any} ctx @param {any} out @param {number} t @param {{ f0: number, f1: number, d: number, g: number, h2?: number, vib?: [number, number] | null, a?: number }} o */
 function whistle(ctx, out, t, { f0, f1, d, g, h2 = 0, vib = null, a = 0.014 }) {
   const e = ctx.createGain();
   e.gain.value = 0;

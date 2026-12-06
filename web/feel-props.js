@@ -1,3 +1,4 @@
+// @ts-check
 // 桌上的摆件。
 //   五子棋、围棋：一黑一白两只枣木棋罐，罐里满满的子；象棋：一只扁木棋盒，吃掉的子落进去（两方的都在里面）。
 //   放在棋盘旁边的桌面上：宽窗口在棋盘左边那一条（窄了就从画面边上半露进来；侧边栏收起时整只都在），
@@ -98,6 +99,14 @@ export function rightPropTop(kind, s, H) {
   if (kind === "gomoku" || kind === "go") return H - 2 * cornerSize(kind, s).r - CORNER_PAD;
   if (kind === "xiangqi") return H - cornerSize(kind, s).h - CORNER_PAD;
   return H;
+}
+
+/** 宽、中窗口左上角她那只摆件的下沿（#wrap 里的 y；by 是棋盘上沿）：她竖写的那一句在同一边，从它底下起。 */
+export function leftPropBottom(kind, s, by) {
+  const top = Math.max(by, TOP_CLEAR);
+  if (kind === "gomoku" || kind === "go") return top + 2 * cornerSize(kind, s).r;
+  if (kind === "xiangqi") return top + cornerSize(kind, s).h;
+  return top;
 }
 
 /** 摆件的 key：变了光照层才重新合成。 */

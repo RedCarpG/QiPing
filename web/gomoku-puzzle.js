@@ -1,3 +1,4 @@
+// @ts-check
 // 五子棋「残局」（docs/board-games/journey-design.md §4.2、plan-done.md §9 R1）：限手取胜——给一个局面，你在 N 手内连五，她每一步按最顽强的挡。
 // 照启蒙那一套（web/xiangqi-primer.js）：main.js 把它当成「下五子棋时那一套」的另一种（alt()），侧边栏「残局」页是题面和她的话；
 // 错了逐级帮（primer.js 的 levelForErrors：1 说方向 + 为什么不对、2 标点、3 演示），判题、她怎么应全在 solvers/gomoku.js。
@@ -28,7 +29,7 @@ const AREA = (i) => {
 };
 
 /**
- * @param {{ canvas: HTMLCanvasElement, view: any, send(d: unknown): void, render(): void, reduced(): boolean, showPage?(): void }} ctx
+ * @param {{ canvas: HTMLCanvasElement, listBox: HTMLElement, view: any, send(d: unknown): void, render(): void, reduced(): boolean, showPage?(): void, floatAt?(): any }} ctx
  */
 export function createGomokuPuzzle(ctx) {
   const view = ctx.view;
@@ -732,7 +733,8 @@ export function createGomokuPuzzle(ctx) {
       /** 照主线做对（截图用）。 */
       solveForTest() {
         if (!inPuzzle()) return;
-        const line = mainLine(p, run.solver);
+        // 题库里的题都证得出主线
+        const line = /** @type {number[]} */ (mainLine(p, run.solver));
         for (let k = 0; k < line.length && !run.done; k += 2) choose(line[k]);
         ctx.render();
       },

@@ -1,3 +1,4 @@
+// @ts-check
 // 象棋硝烟（「L4」，设计 docs/board-games-lighting.md §3、§6；样子见 docs/board-games-ui.md「象棋硝烟」）。
 // 只在象棋、光影没关、动效没关时起来，三个时刻：
 //   将军（xqCheckHaze，feel-key.js 的 checkMove 叫）：力打到将身上那一下，硝烟从将那边贴着盘面漫开、往外卷、慢慢淡；
@@ -130,6 +131,7 @@ function rng(seed) {
  * 灰烬（纯函数）：n 片（最多 ASH_MAX），seed 定样子；span 毫秒内都落完（从开始飘算）。每片：从烟里哪儿起（角度、离心多远）、
  * 多高（z，格）、晚多久起、飘多久、往外飘多快、左右摆多大多快、转多快、多大。
  */
+/** @param {number} n @param {number} seed @param {number} [span] */
 export function ashFlakes(n, seed, span = HAZE.dur) {
   const R = rng(seed * 7919 + 13);
   const out = [];
@@ -222,7 +224,8 @@ function dimMask(W, H, S, K, step, color, dpr, box) {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(W * dpr));
   c.height = Math.max(1, Math.round(H * dpr));
-  const g = c.getContext("2d");
+  // 新建的画布，一定拿得到 2d
+  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d"));
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = `rgb(${color.map((v) => Math.round(v * 255)).join(" ")})`;
   g.filter = `blur(${(step * 0.2).toFixed(1)}px)`;

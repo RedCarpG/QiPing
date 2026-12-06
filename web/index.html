@@ -56,6 +56,11 @@
       <symbol id="wi-vol-low" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /></symbol>
       <symbol id="wi-vol-high" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /><path d="M16.6 7.8c2 2.6 2 5.8 0 8.4" /></symbol>
       <symbol id="wi-close" viewBox="0 0 24 24"><path d="M6.4 6.3c4 3.7 7.7 7.5 11.2 11.4" /><path d="M17.7 6.3c-4.1 3.7-7.8 7.5-11.3 11.4" /></symbol>
+      <!-- 复盘小笺上那几个圆钮（只有图，叫法在悬停）：该走的（一颗虚线圈着的子）、从这里接着下（三角）、问她（一个话泡）、更多（三点） -->
+      <symbol id="ri-line" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.6" stroke-dasharray="2.6 2.2" /><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" /></symbol>
+      <symbol id="ri-try" viewBox="0 0 24 24"><path d="M8.2 5.6c3.6 2 7 4.1 10 6.4-3 2.3-6.4 4.5-10 6.4-.3-4.3-.3-8.6 0-12.8z" /></symbol>
+      <symbol id="ri-ask" viewBox="0 0 24 24"><path d="M4.6 6.4c4.9-.6 9.9-.6 14.8 0 .3 3 .3 6 0 9-3 .3-6 .4-9 .3l-3.6 3v-3.2c-.7 0-1.5-.1-2.2-.1-.3-3-.3-6 0-9z" /></symbol>
+      <symbol id="ri-more" viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="17.5" cy="12" r="1.3" fill="currentColor" stroke="none" /></symbol>
     </svg>
     <!-- 布局（docs/minigames-ai.md §3.0 方案 A）：左边棋盘一栏（上沿最左边三个棋签，docs/board-games-ui.md 方案乙），右边 27.2rem 宽（默认 329、272）的侧边栏（对局 · 复盘 · 设置）；
          收起时侧边栏变成右边一条书脊；宽不到 600 时侧边栏变成底下一条 + 上拉的抽屉。 -->
@@ -137,7 +142,7 @@
         <!-- 不能反悔的事先问一句：认输、正下着点新局（认输 · 求和 · 接着下，求和是 #confirm-alt）、游历放弃这一关；焦点在「不做」那个，Esc 收起 -->
         <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-say" hidden>
           <div class="confirm-head"><span class="jr-oops-seal" aria-hidden="true">慎</span><p id="confirm-say"></p></div>
-          <div class="confirm-row"><button id="confirm-yes" class="chip warn" type="button"></button><button id="confirm-alt" class="chip" type="button" hidden></button><button id="confirm-no" class="chip primary" type="button"></button></div>
+          <div class="confirm-row"><button id="confirm-yes" class="chip warn" type="button"></button><button id="confirm-alt" class="chip" type="button" hidden></button><button id="confirm-no" class="chip ink" type="button"></button></div>
         </div>
         <p id="ktip" class="ktip" role="status" hidden><span id="ktip-say"></span><button id="ktip-back" class="link" type="button">回去</button></p>
         <!-- 启蒙、窄窗口：题面放在棋盘上面一行（抽屉里是她的话和按钮） -->
@@ -196,7 +201,7 @@
                 <div class="chips">
                   <button class="chip" type="button" data-ask="play">会，直接下</button
                   ><button class="chip" type="button" data-ask="exam">会一点，考考我</button
-                  ><button class="chip primary" type="button" data-ask="teach">不会，你教我</button>
+                  ><button class="chip ink" type="button" data-ask="teach">不会，你教我</button>
                 </div>
                 <div class="note">以后想学，玩法里还有「启蒙」。</div>
               </div>
@@ -270,10 +275,9 @@
                   </div>
                 </div>
                 <div class="note wide" id="xqhc-note"></div>
-                <!-- 揭棋（R5）的细则：翻开的士、象受不受九宫和河的限制 -->
+                <!-- 揭棋（R5）的细则：开关照象棋登记里的规则花样生（web/games/xiangqi/variants.js，main.js 的 renderRuleChips），插在说明前面 -->
                 <div id="jq-set" class="wide" hidden>
                   <div class="lbl" id="lbl-jq">揭棋</div>
-                  <button id="jq-free" class="chip" type="button" aria-pressed="false">士象自由</button>
                   <div class="note" id="jq-note"></div>
                 </div>
               </div>
@@ -290,7 +294,7 @@
             </div>
             <!-- 细则：路数、让子、执红执黑、花样、长说明先收着（docs/board-games-ui.md U2），点笺头的「细则」展开；收没收记在偏好里 -->
             <div class="sheet-go">
-              <button id="sheet-go" class="chip primary big" type="button">开始</button><span class="note" aria-hidden="true">回车</span>
+              <button id="sheet-go" class="chip ink big" type="button">开始</button><span class="note" aria-hidden="true">回车</span>
               <!--右边那两个链接拿掉了；棋录在 Esc 菜单，棋谱本在菜单「棋缘」那一页 -->
             </div>
           </div>
@@ -317,17 +321,25 @@
           <!-- 启蒙、残局做题时的题签（docs/primer.md §9.2）：这一题、她讲的、选项、下一步、这一课的小圆点摆在桌上（宽窗口棋盘右边，窄窗口棋盘下面），
                #p-primer 挪进来；Esc 菜单「启蒙 / 残局」那一页、课表时挪回侧边栏。placeSlips 摆 -->
           <section id="prdesk" class="prdesk" aria-label="这一题" hidden></section>
-          <!-- 这一局（对话记录；挪到右边，
-               又把菜单「和她说话」那一页并进来）：平常只露窗口右沿一条竖写的「这一局」（书签那样一条淡墨）；
-               点了一张笺从右边滑出来，里面就是「这一局」那一页（#p-game 挪进 #chat-body），书签跟着挪到笺的左沿，再点或 Esc 收回。
-               动效「少」只淡入淡出、「关」直接出。placeSlips 摆（上下和棋盘齐） -->
-          <section id="chat" class="chat" aria-label="对话记录">
-            <button id="chat-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="本局"><span class="chat-tab">本局</span></button>
+          <!-- 两张纸（L1）：左边「对话」（她：神色、她说的、和她说；#p-game 挪进 #chat-body），右边「本局」（这一盘：记谱、吃子、形势 #gopanel；
+               下完了复盘那一页 #p-review 压在上面）。平常只露窗沿一条竖写的纸签；悬停一会儿拉开、移开收回，点了钉住，再点纸签或 Esc 收回。
+               动效「少」只淡入淡出、「关」直接出。placeSlips 摆（上下和棋盘齐）；窄窗口两张都摆在棋盘下面，一次只开一张 -->
+          <section id="chat" class="chat her" aria-label="对话">
+            <button id="chat-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="对话"><span class="chat-tab">对话</span></button>
             <div id="chat-panel" class="chat-panel">
-              <!-- 笺头：下着时只写「本局」；下完了、看以前的局时在对话和复盘之间换（main.js renderChatHead） -->
-              <div id="chat-head" class="chat-head" aria-hidden="true">本局</div>
-              <!-- 开着时「这一局」那一页（#p-game：神色、题跋笺、赌注、提子点目 / 记谱、整段对话、提议、和她说…）挪进这里，收起时回侧边栏（菜单「棋录」那一页也用它） -->
+              <div id="chat-head" class="chat-head" aria-hidden="true">对话</div>
               <div id="chat-body" class="chat-body"></div>
+            </div>
+          </section>
+          <section id="ledger" class="chat ledger" aria-label="本局" hidden>
+            <button id="ledger-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="ledger-panel" aria-label="本局"><span class="chat-tab">本局</span></button>
+            <div id="ledger-panel" class="chat-panel">
+              <!-- 笺头：下着时只写「本局」；下完了、看以前的局时在记谱和复盘之间换（main.js renderLedgerHead） -->
+              <div id="ledger-head" class="chat-head" aria-hidden="true">本局</div>
+              <div id="ledger-body" class="chat-body">
+                <!-- 围棋：提子、贴目、停一手；点目时数子的结果和「就这样 · 接着下」。象棋：开局名、被吃的子、求和、记谱（最后几手在底）。五子棋没有 -->
+                <div id="gopanel" class="gopanel" hidden aria-live="polite"></div>
+              </div>
             </div>
           </section>
           <!-- 棋盘下沿外面那一行（placeSlips 摆）。以前下完了在这里浮出「下完了 · 回车 再来一局」；拿掉，只留纸签「再来一局」，回车照旧 -->
@@ -350,24 +362,24 @@
           </div>
           <!-- 她的神色：一个书法大字 + 一团淡墨 + 一行小字，跟着这一局的局势和她在不在想换；窄窗口挪进上面那一行右边 -->
           <div id="mood" class="mood" hidden aria-hidden="true"><span id="mood-ch" class="mood-ch"></span><span id="mood-say" class="mood-say"></span></div>
-          <!-- 一盘下完的题跋笺（web/end-card.js）：怎么完的、几手几分钟、复盘 · 收进棋谱本；大字和印播完才出 -->
-          <div id="endcard" class="endcard" role="group" aria-label="这一盘" hidden></div>
           <!-- 没开局、她还没说话时：她一句开场（写死的，不叫模型）+ 这种棋几种玩法各一句 -->
           <div id="intro" class="intro" hidden>
             <p id="intro-say" class="intro-say"></p>
             <dl id="intro-modes" class="intro-modes"></dl>
           </div>
-          <!-- 围棋：提子、贴目、停一手；点目时数子的结果和「就这样 · 接着下」。象棋：开局名、被吃的子、求和、记谱 -->
-          <div id="gopanel" class="gopanel" hidden aria-live="polite"></div>
           <!-- 第一次选象棋：她问「会下吗」（docs/primer.md §7.3） -->
           <div id="primer-ask" class="xq-offer pr-askbox" hidden role="group" aria-label="你会下象棋吗？">
             <button id="pa-play" class="chip" type="button">会，直接下</button>
             <button id="pa-exam" class="chip" type="button">会一点，考考我</button>
-            <button id="pa-teach" class="chip primary" type="button">不会，你教我</button>
+            <button id="pa-teach" class="chip ink" type="button">不会，你教我</button>
           </div>
           <!-- 赌注（docs/board-games/bond.md §3.3）：欠着的这盘兑现、这盘赌了什么、落子前挑一样 -->
           <div id="wager" class="wager" hidden role="group" aria-label="赌注" aria-live="polite"></div>
           <div id="feed" class="feed" aria-live="polite" aria-label="本局她说的、你问的"></div>
+          <!-- 下完了她的总评（复盘那一页算出来、她说的那一句）：接在对话最后（main.js renderGamePage） -->
+          <div id="sumtalk" class="sumtalk" hidden><span class="sumtag">这一局 · 她的总评</span><p id="sumtalk-say" class="sum"></p></div>
+          <!-- 复盘里你问的、她答的（问哪一手、问这一局）：她只在你问了才讲，讲在这里（review/page.js 的 renderRvTalk） -->
+          <div id="rvtalk" class="feed rvtalk" hidden aria-live="polite" aria-label="复盘里问她的"></div>
           <!-- 她的提议（从上沿挪来，她说的事在她说话的地方答；窄窗口挂到第二行 #noffer，main.js placeOffers）：
                出师了换成对弈（docs/board-games/coaching.md §3.9）、手动选档的换一档（docs/adaptive-level.md §6.1）、让子；下一局开始就不显示 -->
           <div id="soffer" class="soffer" role="group" aria-label="她提议">
@@ -389,6 +401,8 @@
           </div>
           <div id="askbox">
             <div class="quick" id="quick"></div>
+            <!-- 复盘里点了小笺上的「问她这一手 ›」：这里问的是那一手（答在右边那张小笺里），× 换回和她说 -->
+            <p id="askmove" class="askmove" hidden><span id="askmove-t"></span><button id="askmove-x" type="button" aria-label="不问这一手了" title="不问这一手了">×</button></p>
             <form id="askform" class="input" autocomplete="off">
               <input id="ask" maxlength="200" placeholder="和她说…" aria-label="和她说" enterkeyhint="send" />
               <span class="k" aria-hidden="true">回车</span>
@@ -397,42 +411,42 @@
           </div>
         </section>
 
-        <!-- 复盘：总评、局势折线（点哪一手跳到哪一手）、转折点、这一手她讲的、上一个 · 从这里换一手 · 下一个、问她这一手 -->
+        <!-- 复盘：局势折线（点哪一手跳到哪一手）、记谱（转折点标在里面）、正看着的那一手底下一张小笺（她讲的、你问的、从这里接着下、问她这一手） -->
         <section id="p-review" class="page" hidden>
           <div class="sub2" role="group" aria-label="对局里看什么">
             <button data-sub="live">对话</button>
             <button data-sub="review" class="on">复盘</button>
             <button data-sub="old">棋录</button>
           </div>
-          <p id="rv-sum" class="sum" aria-live="polite"></p>
+          <!-- 一盘下完的题跋笺（web/end-card.js）：怎么完的、几手几分钟、收进棋谱本；大字和印播完才出 -->
+          <div id="endcard" class="endcard" role="group" aria-label="这一盘" hidden></div>
+          <!-- 局势折线在题跋笺下面（下完了在「本局」里淡入；放最上面时头上那行「对你有利」被纸边裁掉）；点哪一手棋盘跳到哪一手 -->
           <div id="rv-chart" class="chart"></div>
-          <ul id="rv-points" class="tps" aria-label="转折点"></ul>
-          <!-- 这一手：她讲的、你问的和这一手能做的事收在一张小笺里；
-               停在转折点上时挂在那一行底下（main.js 的 dockCard），不是转折点时在列表下面 -->
+          <p id="rv-sum" class="sum" aria-live="polite"></p>
+          <!-- 记谱和转折点是同一张单子：转折点那一手前面一枚点，「只看转折点」只留那几行 -->
+          <div id="rv-bar" class="rv-bar" hidden><span id="rv-npts"></span><button id="rv-only" class="chip" type="button" aria-pressed="false">只看转折点</button></div>
+          <ol id="rv-points" class="tps" aria-label="转折点"></ol>
+          <!-- 这一手：一枚签（是什么转折点，整句在悬停）、一排圆钮（只有图，叫法在悬停），挂在记谱里正看着的那一行底下（review/page.js 的 dockCard）。
+               她的话不在这里：你问了她才说，说在左边对话里（#rvtalk） -->
           <div id="rv-card" class="rv-card">
             <div id="rv-talk" class="feed rv" aria-live="polite" aria-label="这一手"></div>
             <div class="rv-acts" role="group" aria-label="这一手">
-              <span id="rv-show" class="rv-show" hidden
-                ><button id="rv-line" class="chip" type="button" aria-pressed="false">摆出该走的</button
-                ><button id="rv-mate" class="chip" type="button" aria-pressed="false">摆一遍杀法</button
-                ><button id="rv-reveal" class="chip" type="button" aria-pressed="false" hidden>全部翻开</button
-                ><button id="rv-own" class="chip" type="button" aria-pressed="false" hidden>形势图</button></span
-              ><button id="rv-try" class="chip" type="button" hidden>从这里接着下</button>
+              <button id="rv-line" class="ib" type="button" aria-pressed="false" hidden><svg class="ri" aria-hidden="true"><use href="#ri-line" /></svg></button
+              ><button id="rv-try" class="ib" type="button" hidden><svg class="ri" aria-hidden="true"><use href="#ri-try" /></svg></button
+              ><button id="rv-askbtn" class="ib" type="button" hidden><svg class="ri" aria-hidden="true"><use href="#ri-ask" /></svg></button
+              ><button id="rv-more" class="ib" type="button" aria-expanded="false" aria-controls="rv-show" title="更多" aria-label="更多" hidden><svg class="ri" aria-hidden="true"><use href="#ri-more" /></svg></button>
             </div>
+            <!-- 「更多」里不常用的：摆一遍杀法（象棋）、全部翻开（揭棋）、形势图（围棋） -->
+            <div id="rv-show" class="rv-show" hidden
+              ><button id="rv-mate" class="chip" type="button" aria-pressed="false" hidden>摆一遍杀法</button
+              ><button id="rv-reveal" class="chip" type="button" aria-pressed="false" hidden>全部翻开</button
+              ><button id="rv-own" class="chip" type="button" aria-pressed="false" hidden>形势图</button></div>
           </div>
           <p class="note" id="rv-note"></p>
-          <p class="rv-go"><button id="rv-start" class="chip primary" hidden>一步步看这一局</button></p>
-          <!-- 记谱（象棋、围棋）：默认收着一行，点了展开 -->
-          <button id="rv-moves-t" class="rv-moves-t" type="button" aria-expanded="false" aria-controls="rv-moves" hidden>记谱 ›</button>
-          <ol id="rv-moves" class="xq-moves rv-moves" aria-label="记谱：点一步，棋盘跳到那一步" hidden></ol>
+          <p class="rv-go"><button id="rv-start" class="chip ink" hidden>一步步看这一局</button></p>
           <!-- 看以前的局（从棋录挪来）：收进棋谱本、象棋导出棋谱 -->
           <p id="album-keep" class="note links album-keep" hidden aria-live="polite"></p>
           <div id="xq-export" class="xq-export" hidden aria-live="polite"></div>
-          <form id="rv-askform" class="input" autocomplete="off" hidden>
-            <input id="rv-ask" maxlength="200" placeholder="问她这一手…" aria-label="问她这一手" enterkeyhint="send" />
-            <span class="k" aria-hidden="true">回车</span>
-          </form>
-          <p id="rv-slow" class="slow" hidden></p>
         </section>
 
         <!-- 启蒙（docs/primer.md §9）：这一题、她的话、这一课的小圆点、「这条规则再说一遍」「为什么？」；课表时是那一课学什么 -->
@@ -462,7 +476,7 @@
               <button data-lighting="live" role="radio">跟着时间天气</button><button data-lighting="theme" role="radio">只跟主题</button
               ><button data-lighting="off" role="radio">关</button>
             </div>
-            <div class="note fold-note">跟着时间天气：白天窗光和树影，黄昏变暖、灯慢慢亮，夜里一组灯；阴天、雨天、下雪跟着你那里的天气（要在 Cirra 里给天气权限，没给就当晴天；没设城市按电脑的钟）。只跟主题：一直是晴天白天。关：不打光。</div>
+            <div class="note fold-note">跟着时间天气：白天窗光和树影，黄昏变暖、火光慢慢亮起来，夜里只点一处火（冷天一盆炭火，别的时候一盏油灯）；阴天、雨天、下雪跟着你那里的天气（要在 Cirra 里给天气权限，没给就当晴天；没设城市按电脑的钟）。只跟主题：一直是晴天白天。关：不打光。</div>
           </div>
           <div>
             <div class="lbl" id="lbl-motion">动效</div>
@@ -470,6 +484,14 @@
               <button data-fx="normal" role="radio">正常</button><button data-fx="less" role="radio">少</button><button data-fx="off" role="radio">关</button>
             </div>
             <div class="note fold-note">子拿起来、落下去这些动的样子。少：不抬、不弹、不震；关：直接是最后的样子。没挑过就跟系统的「减少动态效果」。</div>
+          </div>
+          <!-- 这台 Cirra 放得大窗口（cirra.maximize）才有这一行 -->
+          <div id="openmax-row" hidden>
+            <div class="lbl" id="lbl-openmax">打开时放大</div>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-openmax">
+              <button data-openmax="on" role="radio">开</button><button data-openmax="off" role="radio">关</button>
+            </div>
+            <div class="note fold-note">打开棋枰时窗口铺满屏幕，两边的纸都拉开也不压棋盘。你把窗口还原了（拖下来、双击上沿、点右上的按钮），下回就按小窗打开；再放大，下回又放大。</div>
           </div>
           <h3 class="set-h">声响</h3>
           <div>
@@ -538,7 +560,7 @@
             <div class="seg" role="radiogroup" aria-labelledby="lbl-aftertalk">
               <button data-aftertalk="on" role="radio">开</button><button data-aftertalk="off" role="radio">关</button>
             </div>
-            <div class="note fold-note">关了棋盘过一会儿，她在桌面上提一句刚才那盘。全屏、打游戏、你在忙的时候不说，一天最多 3 次。</div>
+            <div class="note fold-note">开着时：你关掉棋盘窗口过一会儿，她在桌面上提一句刚才那盘。全屏、打游戏、你在忙的时候不说，一天最多 3 次。</div>
           </div>
           <!-- 邀约（docs/board-games/bond.md §3.8）：「老对手」以后才出现 -->
           <div id="invite-set" hidden>

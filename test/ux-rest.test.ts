@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SHEET_VARIANTS, accessOf, cleanSeenNew, seedSeenNew } from "../src/access.js";
 import { fitLine, turnLine } from "../web/kinds.js";
-import { SHOULD_ALPHA, drawShould, shouldGeometry } from "../web/should-mark.js";
 // @ts-expect-error 页面的 js，没有 .d.ts
 import * as V from "../web/variants.js";
 
@@ -85,68 +84,7 @@ describe("上沿第一格：只写轮到谁（旧版是「第 N 手 · 你执什
 });
 
 describe("复盘「该走的」三种棋一个画法（第 6 条）", () => {
-  /** 记下画了什么的假画布。 */
-  function fake() {
-    const ops: { op: string; args: unknown[]; fill?: unknown; stroke?: unknown; dash?: number[] }[] = [];
-    let dash: number[] = [];
-    const g = {
-      fillStyle: "" as unknown,
-      strokeStyle: "" as unknown,
-      lineWidth: 0,
-      font: "",
-      textAlign: "",
-      textBaseline: "",
-      save: () => ops.push({ op: "save", args: [] }),
-      restore: () => ops.push({ op: "restore", args: [] }),
-      beginPath: () => {},
-      setLineDash: (d: number[]) => (dash = d),
-      arc: (...args: unknown[]) => ops.push({ op: "arc", args }),
-      stroke: () => ops.push({ op: "stroke", args: [], stroke: g.strokeStyle, dash }),
-      fill: () => ops.push({ op: "fill", args: [], fill: g.fillStyle }),
-      fillText: (...args: unknown[]) => ops.push({ op: "text", args, fill: g.fillStyle }),
-    };
-    return { g, ops };
-  }
-  const base = { x: 100, y: 80, step: 40, hint: "#2f7d74", on: "#fff", font: "serif" };
-
-  it("一串几手：石青虚线圈 + 右上角石青小圆写第几手", () => {
-    const { g, ops } = fake();
-    drawShould(g, { ...base, n: 3, count: 6 });
-    const k = shouldGeometry(40);
-    const ring = ops.find((o) => o.op === "stroke")!;
-    expect(ring.stroke).toBe("#2f7d74");
-    expect(ring.dash!.length).toBe(2);
-    expect(ops.filter((o) => o.op === "arc")[0].args.slice(0, 3)).toEqual([100, 80, k.ring]);
-    expect(ops.filter((o) => o.op === "arc")[1].args.slice(0, 3)).toEqual([100 + k.dx, 80 + k.dy, k.badge]);
-    expect(ops.find((o) => o.op === "fill")!.fill).toBe("#2f7d74");
-    const text = ops.find((o) => o.op === "text")!;
-    expect(text.args[0]).toBe("3");
-    expect(text.fill).toBe("#fff");
-    expect(ops[0].op).toBe("save");
-    expect(ops.at(-1)!.op).toBe("restore");
-  });
-
-  it("只有一手（五子棋该下的那一点）：只画圈，不写号", () => {
-    const { g, ops } = fake();
-    drawShould(g, { ...base, n: 1, count: 1 });
-    expect(ops.filter((o) => o.op === "stroke")).toHaveLength(1);
-    expect(ops.some((o) => o.op === "text" || o.op === "fill")).toBe(false);
-  });
-
-  it("小棋盘上小圆不小于 7.5 像素；子半透明", () => {
-    expect(shouldGeometry(20).badge).toBe(7.5);
-    expect(shouldGeometry(60).badge).toBeCloseTo(11.4);
-    expect(SHOULD_ALPHA).toBeGreaterThan(0.4);
-    expect(SHOULD_ALPHA).toBeLessThan(0.75);
-  });
-
-  it("三种棋的棋盘都用这一份画，复盘把「该走的」交给它", () => {
-    for (const f of ["board-view.js", "go-board-view.js", "xiangqi-board-view.js"]) {
-      const src = web(f);
-      expect(src, f).toContain('import { SHOULD_ALPHA, drawShould } from "./should-mark.js"');
-      expect(src, f).toMatch(/drawShould\(g, \{[^}]*hint: colors\.hint/);
-      expect(src, f).toMatch(/alpha: (shouldAt\.has\(s\) \? )?SHOULD_ALPHA/);
-    }
+  it("复盘把「该走的」交给棋盘（棋盘的画法在 marks.js，test/marks.test.ts 查）", () => {
     expect(web("go-play.js")).toContain("should: labels");
     expect(web("xiangqi-play.js")).toContain("should: ghosts");
     expect(web("main.js")).toMatch(/should: best \? \[\{ s: best\.cell, n: 1, color: colorAt\(k - 1\) \}\]/);
@@ -155,7 +93,7 @@ describe("复盘「该走的」三种棋一个画法（第 6 条）", () => {
 
 describe("按键提示：棋盘上不浮，全的写在设置「按键」里", () => {
   it("没有悬停浮出的那一行；启蒙、残局、游历不再各给 keys()；设置里写着启蒙的键和游历的卡", () => {
-    for (const f of ["gomoku-puzzle.js", "go-primer.js", "xiangqi-primer.js", "journey/view-shell.js"]) expect(web(f), f).not.toMatch(/\n {2}function keys\(\) \{/);
+    for (const f of ["gomoku-puzzle.js", "go-primer.js", "xiangqi-primer.js", "primer/view-shell.js", "journey/view-shell.js"]) expect(web(f), f).not.toMatch(/\n {2}function keys\(\) \{/);
     for (const f of ["journey-view.js", "go-journey-view.js", "xiangqi-journey-view.js"]) expect(web(f), f).not.toMatch(/\n {4}keys: \(r, has\) =>/);
     expect(web("main.js")).not.toContain("keyTipText");
     const html = web("index.html");

@@ -37,6 +37,8 @@ export interface SheetRows {
   variants: "all" | "renju" | null;
 }
 export function sheetRows(k: Kind, mode: string): SheetRows;
+/** 新局笺细则里这种棋、这种玩法出的规则花样开关。 */
+export function ruleVariants(k: Kind, mode: string): { id: string; name: string; for: string[]; sheet?: { pref: string; id: string; on: string; off: string }; engines: string[] }[];
 export function sheetLine(k: Kind, prefs: Record<string, unknown>, o?: { first?: "you" | "her" | null }): string;
 export interface Timers {
   setTimeout(fn: () => void, ms: number): unknown;
@@ -53,3 +55,5 @@ export function turnLine(o: { count?: number; unit?: string; side: string; what:
 export function fitLine(first: { text: string; short?: string }, second: string, fits: (s: string) => boolean): string;
 export function sideShort(text: string): string | undefined;
 export function fitSide(first: { text: string; short?: string }, second: string, fits: (s: string) => boolean): string;
+/** 新局页「指点」那一行（对弈、指点局才有）。 */
+export interface SheetRows { coach: boolean }

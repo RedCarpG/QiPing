@@ -159,7 +159,8 @@ const SCENES = {
   },
   "ended-talk": async (page, d) => {
     await SCENES["ended-review"](page, d);
-    await page.evaluate(() => document.querySelector("#chat-head .ch-go.back")?.click());
+    // 不复盘了（Esc，右边那张收起），回到对话
+    await page.keyboard.press("Escape");
   },
   "go-playing": async (page, d) => {
     await d.deliver([{ type: "prefs", prefs: { ...PREFS, game: "go" }, talkLevel: "normal" }, LEFT, BOND]);

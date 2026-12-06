@@ -1,3 +1,4 @@
+// @ts-check
 // 终局大字身后的墨烟（「E4」：大字身后脚本生成、会动的水墨烟，不用贴图）。
 // 做法：一张离屏 WebGL 画布（棋盘边长的一半，烟本来就软），片元着色器算「域扭曲」的分形噪声（fBm 套 fBm），
 // 像墨滴进水里：一团连着的墨，边上撕出卷曲的丝，中间有浓有淡。形状由每种终局的包络定（JS 每帧按时间算几个数传进去）：
@@ -183,7 +184,8 @@ function rgbOf(color) {
   try {
     const c = document.createElement("canvas");
     c.width = c.height = 1;
-    const g = c.getContext("2d", { willReadFrequently: true });
+    // 拿不到 2d 上下文时下一行就抛，落进 catch 用默认色
+    const g = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d", { willReadFrequently: true }));
     g.fillStyle = color;
     g.fillRect(0, 0, 1, 1);
     const d = g.getImageData(0, 0, 1, 1).data;

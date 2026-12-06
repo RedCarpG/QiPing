@@ -22,3 +22,4 @@ export function litPainter(c?: { black: string; white: string }): {
 export function paintProps2d(g: CanvasRenderingContext2D, list: Prop[], o?: { dark?: boolean; light?: number[] }): void;
 export function boxSlots(p: Prop): (Cap & { x: number; y: number; r: number })[];
 export function rightPropTop(kind: string, s: number, H: number): number;
+export function leftPropBottom(kind: string, s: number, by: number): number;

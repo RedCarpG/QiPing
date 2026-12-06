@@ -44,6 +44,10 @@ export const ADVISOR_ANY: number[][];
 /** 开局位置上是什么兵种（揭棋的暗子按这个走）。 */
 export function startRole(s: number): number;
 export const ADVISOR_FREE: number[][][];
+/** KNIGHT_MOVES[s]：[to, leg, …]。 */
+export const KNIGHT_MOVES: number[][];
+/** PAWN_MOVES[color][s]。 */
+export const PAWN_MOVES: number[][][];
 export const PAWN_FREE: number[][][];
 export class Position {
   constructor(fen?: string);
@@ -69,6 +73,10 @@ export class Position {
   attacked(s: number, by: Color): boolean;
   kingsFacing(): boolean;
   inCheck(color?: Color): boolean;
+  /** 走了 m 以后（已经 make 过）color 的将会不会被将。 */
+  checkedAfter(m: number, color: Color, wasInCheck: boolean): boolean;
+  /** 走了 m 以后（已经 make 过）轮到的一方被将了吗。 */
+  givesCheckAfter(m: number): boolean;
   safe(m: number): boolean;
   legalMoves(capturesOnly?: boolean): number[];
   material(color: Color): number[];
@@ -119,3 +127,7 @@ export class Game {
 }
 export function iccs(m: number): string;
 export function parseIccs(text: string): number;
+export interface Position {
+  /** 改了 cells、side 以后重算哈希。 */
+  rehash(): void;
+}

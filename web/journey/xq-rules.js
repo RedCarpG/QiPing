@@ -1,11 +1,13 @@
+// @ts-check
 // 象棋游历一关的规则（docs/board-games/journey-design.md §4.4，R3）：手上的卡 + 关主带的 → 一份开关，按「哪一方」查。
-// 「你的规则」四张（马不蹩腿、飞象、出宫士、过河兵）变成 Position.xr 里你那一方的开关（web/xiangqi-rules.js），
+// 「你的规则」四张（马不蹩腿、飞象、出宫士、过河兵）是花样表里 layer "xr" 的几条（web/games/xiangqi/variants.js），变成 Position.xr 里你那一方的开关（web/xiangqi-rules.js），
 // 照面不算是双方的；她的搜索、求解器、插件核对都拿同一份 xr，所以她知道卡在场、照着下。
 // 卡和卡按固定顺序合（§4.4）：开局摆法（让她一车、暗哨、先走两步）→ 合法着（xr）→ 判胜（照象棋）→ 引擎参数（催子，在 xq-her.js）。
 // 没有卡时就是标准象棋（xiangqi.md §1：长将不许、困毙算输）。不碰 DOM；页面、插件、模拟、单测共用。
 
 import { BLACK, PAWN, RED, ROOK, colorOf, piece, typeOf } from "../xiangqi-rules.js";
-import { rng, salt } from "./cards.js";
+import { cardById, rng, salt } from "./cards.js";
+import { xrFlags } from "../games/xiangqi/variants.js";
 
 /**
  * 开关。cards：这一关起作用的卡；you：你执哪一方（RED / BLACK）；type：puzzle | game。卡只在它 applies 里写了的关里起作用。
@@ -13,11 +15,14 @@ import { rng, salt } from "./cards.js";
 export function xqRulesOf(cards, { you = RED, type = "game", seed = 0, node = "" } = {}) {
   const on = (id) => cards.includes(id);
   const isGame = type !== "puzzle";
+  // 改走法、改揭棋的卡都是花样表里的一条（cards.js 的 variant）
+  const vs = cards.map((id) => cardById(id)?.variant).filter(Boolean);
+  const has = (v) => vs.includes(v);
   return {
     you,
     her: you ^ 1,
     type,
-    mine: { legless: on("xHorse"), fly: on("xBishop"), advisor: on("xAdvisor"), pawn: on("xPawn") },
+    mine: xrFlags(vs),
     noFace: on("xFace"),
     undo: on("undo") ? 1 : 0,
     warn: isGame && on("xWarn") ? 1 : 0,
@@ -27,8 +32,8 @@ export function xqRulesOf(cards, { you = RED, type = "game", seed = 0, node = ""
     rook: isGame && on("xRook"),
     // 揭棋的三张（奇遇格，R5）：只在 spec.jieqi 的关里用（xq-level.js）
     jqHers: on("xReveal"),
-    jqFree: on("xFree"),
-    jqDark: on("xDark"),
+    jqFree: has("free-guard"),
+    jqDark: has("dark-capture"),
     seed: salt(seed >>> 0, `xq:${node}`),
   };
 }
