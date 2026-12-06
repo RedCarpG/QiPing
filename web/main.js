@@ -3634,7 +3634,10 @@ function placeSlips() {
     hl.style.maxHeight = `${Math.round(Math.max(80, bottom - top0))}px`;
   }
   // 两张纸（左「对话」、右「本局」）：纸签贴着窗沿、和棋盘竖着居中；展开的那张纸上下和棋盘齐（窄窗口在棋盘下面，往下到窗口底）。
-  const onePaper = !narrow && pw - Math.min(roomL, roomR) > b.s * ONE_PAPER_K;
+  // 没有题签时棋盘在两条纸签之间居中，只是让开最左边那一列（layout 的 lt）往右挪了一点：两张纸一起压进棋盘的量和居中时一样，
+  // 按两边的平均算（按窄的那边算，挪的那几十像素就把够宽的窗口算成一次一张）。有题签时棋盘故意偏左，按窄的那边算
+  const room = S.deskOn || S.npOn ? Math.min(roomL, roomR) : (roomL + roomR) / 2;
+  const onePaper = !narrow && pw - room > b.s * ONE_PAPER_K;
   if (onePaper !== (card.dataset.onePaper === "1")) {
     if (onePaper) card.dataset.onePaper = "1";
     else delete card.dataset.onePaper;
