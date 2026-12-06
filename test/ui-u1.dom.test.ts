@@ -408,6 +408,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
   it("签上左右键换（Tab 到签上以后）", async () => {
     const page = await open();
     // 开窗是菜单里「新局」那一页，菜单开着时左上的棋签藏起来（菜单里有大的）；左右键在菜单那三枚上换，同左上
+    // 五子棋空盘的新局页没有菜单那一列，菜单要先开
+    await page.click("#menubtn");
     await page.focus('#menu [data-mk="gomoku"]');
     await page.keyboard.press("ArrowRight");
     expect((await state(page)).kind).toBe("go");
@@ -492,6 +494,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.click('#menu [data-mm="puzzle"]');
     expect(await sent(page, "puzzle-want")).toHaveLength(0);
     expect(await page.isVisible("#sheet")).toBe(true);
+    // 菜单开着蒙层盖着天元：先收菜单
+    await page.keyboard.press("Escape");
     await page.click("#sheet-go");
     expect(await page.textContent("#menu-primer-name")).toBe("残局");
     expect(await page.isVisible("#sheet")).toBe(false);
@@ -500,15 +504,21 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
 
   it("难度按棋种记：五子棋全力以赴、围棋手下留情，换来换去各是各的", async () => {
     const page = await open();
-    await page.click('#sheet [data-level="hard"]');
+    // 五子棋新局页上难度是「值 + 换」：点「换」列出来再挑；围棋还是笺，几档摆开
+    const pick = async (lv: string) => {
+      if (await page.isVisible("#sheet-levels .row-change")) await page.click("#sheet-levels .row-change");
+      await page.click(`#sheet [data-level="${lv}"]`);
+    };
+    const now = () => page.evaluate(() => document.querySelector('#sheet [data-level][aria-checked="true"]')?.getAttribute("data-level"));
+    await pick("hard");
     await clickKind(page, "go");
-    expect(await page.evaluate(() => document.querySelector('#sheet [data-level].on')?.getAttribute("data-level"))).toBe("hard");
-    await page.click('#sheet [data-level="easy"]');
+    expect(await now()).toBe("hard");
+    await pick("easy");
     await clickKind(page, "gomoku");
-    expect(await page.evaluate(() => document.querySelector('#sheet [data-level].on')?.getAttribute("data-level"))).toBe("hard");
+    expect(await now()).toBe("hard");
     expect(await lastPrefs(page)).toMatchObject({ game: "gomoku", level: "hard", levels: { gomoku: "hard", go: "easy" } });
     await clickKind(page, "go");
-    expect(await page.evaluate(() => document.querySelector('#sheet [data-level].on')?.getAttribute("data-level"))).toBe("easy");
+    expect(await now()).toBe("easy");
     await page.close();
   }, 20_000);
 
@@ -566,6 +576,16 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
 
   // ── 字号和窗口（docs/board-games-ui.md「字号和窗口」）──
   /** 几处关键文字的计算字号（px）；看不见的写 0。 */
+  /** 五子棋空盘的新局页：菜单开着时蒙层盖着天元，要点天元先收菜单（围棋、象棋的新局笺在蒙层上面，不用）。 */
+  const closeMenuOverNew = async (page: Page) => {
+    const covered = await page.evaluate(() => {
+      const d = document as never as { getElementById(i: string): { getBoundingClientRect(): { x: number; y: number; width: number; height: number }; contains(n: unknown): boolean }; elementFromPoint(x: number, y: number): unknown };
+      const go = d.getElementById("sheet-go");
+      const r = go.getBoundingClientRect();
+      return !go.contains(d.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    if (covered) await page.keyboard.press("Escape");
+  };
   const sizes = (page: Page) =>
     page.evaluate(() => {
       const d = document as unknown as { querySelector(s: string): Element | null };
@@ -617,7 +637,10 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
 
   it("字号「中」时（1080 × 720）：几处关键文字都比 大，正文大 15–25%", async () => {
     const page = await open(MID, { size: { width: 1080, height: 720 } });
+    // 玩法在菜单里（五子棋空盘的新局页没有菜单那一列）：开了菜单量，再收
+    await page.click("#menubtn");
     const sheet = await sizes(page);
+    await page.keyboard.press("Escape");
     expect(sheet.sheetH).toBeGreaterThan(OLD.sheetH);
     expect(sheet.sheetMode).toBeGreaterThan(OLD.sheetMode);
     await playGomoku(page);
@@ -852,6 +875,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       if (c.mode === "journey") await page.evaluate((g) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "journey", game: g, view: { open: true } }), c.game);
       await openPage(page, "new");
       await page.click(`#menu [data-mm="${c.mode}"]`);
+      await closeMenuOverNew(page);
       await page.click("#sheet-go");
       expect(await page.textContent("#status"), c.mode).toBe(c.status);
       expect(await page.isVisible("#sheet")).toBe(false);
@@ -885,6 +909,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       await page.click("#modeline");
       await openPage(page, "new");
       await page.click(`#menu [data-mm="${c.mode}"]`);
+      await closeMenuOverNew(page);
       await page.click("#sheet-go");
       expect(await page.textContent("#status")).toBe(c.status);
       expect(await page.isVisible("#swap")).toBe(true);
@@ -894,8 +919,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
 
   it("窄窗口：残局里「换玩法」也在上沿，点了新局笺占满棋盘那一块", async () => {
     const page = await open({}, { narrow: true });
+    // 五子棋新局页上「换玩法」点了就进（不再有「开始」）
     await page.click('#sheet [data-mode="puzzle"]');
-    await page.click("#sheet-go");
     expect(await page.isVisible("#swap")).toBe(true);
     await page.click("#swap");
     expect(await page.isVisible("#sheet")).toBe(true);
@@ -945,7 +970,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     // 「和她说话」那一页并进了右边那张「这一局」，还没开局时没有「这一局」（那一条不出），开场那一块写着但看不见；
     // 新局页上的玩法自己带一句说明。字照旧写好（开了局、打开那张笺时是对话的地方）
     await openPage(page, "talk");
-    expect(await page.evaluate(() => { const d = document as never as { getElementById(i: string): { hidden: boolean; dataset: Record<string, string> } }; return { intro: !d.getElementById("intro").hidden, chat: d.getElementById("chat").hidden, page: d.getElementById("card").dataset.page }; })).toEqual({ intro: true, chat: true, page: "new" });
+    expect(await page.evaluate(() => { const d = document as never as { getElementById(i: string): { hidden: boolean; dataset: Record<string, string> } }; return { intro: !d.getElementById("intro").hidden, chat: d.getElementById("chat").hidden, page: d.getElementById("card").dataset.page ?? null }; })).toEqual({ intro: true, chat: true, page: null });
     expect(await page.textContent("#intro-say")).toBe("来一盘？想怎么下，在左边挑。");
     expect(await page.textContent("#intro-modes")).toContain("对弈");
     expect(await page.textContent("#intro-modes")).toContain("残局");
@@ -1021,6 +1046,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     });
     await openPage(page, "new");
     await page.click('#menu [data-mm="journey"]');
+    await page.keyboard.press("Escape");
     await page.click("#sheet-go");
     // 没有这一趟的数据时（假宿主）只验小笺接得上：页面那一层给了 confirm
     const has = await page.evaluate(() => typeof (window as never as { __boardGamesConfirm?: unknown }).__boardGamesConfirm);

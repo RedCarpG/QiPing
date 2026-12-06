@@ -245,7 +245,8 @@ window.addEventListener("resize", () => fitMenu());
 $("menubtn").addEventListener("click", () => (S.menuOpen || pageNow() ? (pageNow() === "new" && sheetIdle() ? null : closeMenu()) : openMenu()));
 $("menuback").addEventListener("click", () => menuBack());
 $("veil").addEventListener("click", () => {
-  if (sheetIdle()) return;
+  // 笺开着（围棋、象棋的新局页）菜单是它的一列、点蒙层不收；五子棋空盘的新局页没有笺，点蒙层收菜单
+  if (sheetIdle() && !npOn()) return;
   closeMenu();
 });
 $("menu").addEventListener("click", (e) => {

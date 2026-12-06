@@ -330,7 +330,7 @@
 }
 /* 玩法在 Esc 菜单顶上那一行挑，新局页不再重复（窄窗口这一页整屏、看不到菜单，留着那一行）；
    那一段说明（#mode-note）照旧在细则里；启蒙、残局、游历（data-bare，什么都不用选）说明一直露着 */
-.card:not([data-layout="narrow"]) #sheet-modes > :is(.lbl, .seg) {
+.card:not([data-layout="narrow"]) .sheet:not([data-np]) #sheet-modes > :is(.lbl, .seg) {
   display: none;
 }
 .sheet[data-bare]:not([data-more]) #mode-note {

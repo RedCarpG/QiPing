@@ -11,6 +11,17 @@ import { emptyBond } from "../src/bond.js";
 import { emptyJourney, journeyView, kitOf } from "../src/journey.js";
 
 type Msg = Record<string, unknown>;
+/**
+ * 五子棋空盘的新局页没有菜单那一列：先从菜单里的别的页退回棋桌（Esc），再开菜单看顶上的玩法。
+ */
+async function showMenuOverNew(page: Page): Promise<void> {
+  for (let k = 0; k < 3 && (await page.isVisible("#menu")); k++) {
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(300);
+  }
+  await page.click("#menubtn");
+  await page.clock.runFor(300);
+}
 // page.evaluate 里的函数在页面里跑；这里的 tsconfig 不带 DOM 的类型，只给这两个名字
 declare const window: unknown;
 declare const document: { getElementById(id: string): { hasAttribute(a: string): boolean; className: string; focus(): void } | null; activeElement: { id: string } | null };
@@ -87,8 +98,7 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
     // 菜单开着（这里是设置那一页）时上沿那枚「调试」不出，
     // 收起菜单回到棋桌才看得见（以前菜单开着也在，压着「棋枰」大字）
     expect(await page.isVisible("#debug-mark")).toBe(false);
-    // 收起菜单回到棋桌还没开局时菜单（新局那一页）就是开窗的样子，先摆一盘再点左上「枰」
-    await page.evaluate(() => (window as never as { __boardGamesSetup(m: number[], o: Msg): void }).__boardGamesSetup([112], { you: "black" }));
+    // 收起菜单回到棋桌（五子棋空盘的新局页，没有菜单那一列）
     await page.click("#menubtn");
     expect(await page.isVisible("#menu")).toBe(false);
     expect(await page.isVisible("#debug-mark")).toBe(true);
@@ -100,9 +110,11 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
     expect(await page.getAttribute("[data-debugas=real]", "aria-checked")).toBe("true");
     expect(await page.textContent("#debug-note")).toContain("实际是「初识」");
     // 新局笺（菜单里「新局」那一页）：游历、花样都出来了（玩法在菜单顶上那一行挑，新局页上不再重复）
-    await openPage(page, "new");
+    await showMenuOverNew(page);
     expect(await page.isVisible("#menu [data-mm=journey]")).toBe(true);
-    // 花样在「细则」里（默认收着）
+    // 花样在「细则」里（默认收着）；菜单开着蒙层盖着新局页，先收
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(300);
     await page.click("#sheet-more");
     expect(await page.isVisible("#variants")).toBe(true);
     for (const v of ["series", "renju", "mirror"]) expect(await page.isVisible(`#v-${v}`)).toBe(true);
@@ -323,9 +335,11 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
       ...(["gomoku", "xiangqi", "go"] as const).map((g) => ({ type: "journey", game: g, view: { ...journeyView(emptyJourney(), a, kitOf(g)), last: null } })),
       { type: "album", list: [{ id: "p1", game: "gomoku", date: "11-20", result: "你赢了", why: "第一次赢" }], counts: { gomoku: 1 }, offer: null },
     ]);
-    await openPage(page, "new");
+    await showMenuOverNew(page);
     expect(await page.isVisible('#menu [data-go="bond"]')).toBe(false);
     expect(await page.isVisible("#menu [data-mm=journey]")).toBe(true);
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(300);
     await page.click("#sheet-more");
     expect(await page.isVisible("#variants")).toBe(true);
     // 棋录：往局下面是棋谱本

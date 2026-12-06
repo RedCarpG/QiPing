@@ -142,13 +142,17 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await deliver(page, [CAN(["mirror"])]);
     expect(await page.isVisible("#sheet")).toBe(false);
     expect((await lastPrefs(page))?.seenNew ?? []).toEqual([]);
-    await page.click("#modeline");
+    // 五子棋下着时点上沿是问认负、不开笺：这一局下完（认输）再点
+    await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
+    await page.clock.runFor(1500);
+    await page.click("#menubtn");
+    await page.click('#menu [data-go="new"]');
+    await page.clock.runFor(300);
     expect(await more(page)).toBe("true");
     expect(await dots(page)).toEqual(["镜子局"]);
     expect((await lastPrefs(page))?.seenNew).toEqual(["mirror"]);
-    // Esc 收起笺：小点、自动展开都清掉
-    await page.keyboard.press("Escape");
-    await page.click("#modeline");
+    // 点「收起细则」：小点、自动展开都清掉（五子棋空盘的新局页没有可收起的笺，Esc、上沿都不起作用）
+    await page.click("#sheet-more");
     expect(await more(page)).toBe("false");
     expect(await dots(page)).toEqual([]);
     await page.close();
@@ -309,9 +313,8 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
 
   it("新局页（五子棋）：点过单选项以后焦点停在那一项上，回车只按它自己，不开局；开局是天元那一颗", async () => {
     const page = await open();
-    await page.evaluate(() => (document.querySelector("#menubtn") as any).click());
-    await page.click('#menu [data-mm="play"]');
-    await page.click('#sheet [data-level="normal"]');
+    // 执子是直接摆开的单选（难度要先点「换」，点完焦点回「换」）；新局页没有菜单那一列，不用开菜单
+    await page.click('#sheet [data-side="second"]');
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-checked"))).not.toBeNull();
     await page.keyboard.press("Enter");
     await page.clock.runFor(500);

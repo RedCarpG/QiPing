@@ -162,6 +162,8 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     expect(await page.textContent("#menu-new-sub")).toBe("残局");
     // 选好了还没开（残局一开，新局页就收起换成题）：点天元才开
     expect(s.sheet).toBe(true);
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(300);
     await page.click("#sheet-go");
     await page.clock.runFor(300);
     expect((await shown(page)).sheet).toBe(false);
@@ -200,23 +202,25 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     }
     await page.click('#menu [data-mk="gomoku"]');
     await page.clock.runFor(800);
+    // 菜单开着蒙层盖着新局页：收了菜单再点开关、天元
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(300);
     await page.click("#coach-sw");
     await page.click("#sheet-go");
     await page.clock.runFor(300);
     const start = await page.evaluate(() => window.__sent.filter((m: Msg) => m.type === "game-start").at(-1));
     expect(start).toMatchObject({ game: "gomoku", mode: "guide", level: "hard" });
     expect(await page.textContent("#modeline")).toContain("全力以赴 · 指点"); // 上沿不写打头的「对弈 · 」
-    // 关掉开关：下一局是对弈
-    await page.keyboard.press("Escape");
-    await page.clock.runFor(100);
-    await page.click('#menu [data-go="new"]');
-    await page.clock.runFor(100);
-    await page.click("#coach-sw");
-    await page.clock.runFor(100);
-    const s = await shown(page);
-    expect(s.coachOn).toBe(false);
-    expect(s.line).toBe("五子棋 · 15 路");
     await page.close();
+    // 关掉开关：下一局是对弈（开关开着的偏好重开一页，关了再点天元）
+    const page2 = await open({ mode: "guide", level: "hard" });
+    expect(await page2.getAttribute("#coach-sw", "aria-checked")).toBe("true");
+    await page2.click("#coach-sw");
+    await page2.click("#sheet-go");
+    await page2.clock.runFor(300);
+    const start2 = await page2.evaluate(() => window.__sent.filter((m: Msg) => m.type === "game-start").at(-1));
+    expect(start2).toMatchObject({ game: "gomoku", mode: "play", level: "hard" });
+    await page2.close();
   }, 60_000);
 
   it("菜单每一行配一个图标：墨线的内联 SVG，读屏不念", async () => {
@@ -357,6 +361,11 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
       await c.prep?.(page);
       await page.clock.runFor(100);
       expect((await afterStart(page)).menu, c.name).toBe(c.menu);
+      // 菜单开着时蒙层盖着盘（天元也在下面）：先收菜单（Esc），玩法还是刚挑的那个，再点天元
+      if (c.menu && c.name !== "围棋启蒙") {
+        await page.keyboard.press("Escape");
+        await page.clock.runFor(300);
+      }
       await page.click("#sheet-go");
       await page.clock.runFor(300);
       expect(await afterStart(page), c.name).toEqual({ menu: false, veil: false, sheet: false, focus: c.focus });
