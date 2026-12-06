@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { DELTA } from "../web/mimic.js";
-import { GAP, MAX_HOT, MAX_SWAPS, S_CAP, S_FLOOR, freshState, paceOf, restraintOf, situationOf, temperOf, temperPick } from "../web/temper.js";
+import { GAP, MAX_HOT, MAX_SWAPS, S_CAP, S_FLOOR, freshState, paceOf, restraintOf, situationOf, temperOf, temperPick, goSurface, xiangqiSurface } from "../web/temper.js";
+import { Game as GoGame } from "../web/go-rules.js";
+import { Position, moveOf } from "../web/xiangqi-rules.js";
 import { rng } from "./helpers.js";
 
 /** 她视角的分序列（百分），最后一个是现在。 */
@@ -194,5 +196,46 @@ describe("paceOf", () => {
     expect(paceOf("急").doubt).toBe(0);
     expect(paceOf("沉").mul).toBeGreaterThan(1);
     expect(paceOf("沉").doubt).toBeGreaterThan(1);
+  });
+});
+
+describe("xiangqiSurface", () => {
+  // 红车在 a1（格号 9），黑卒在 i1（17），黑将 e9、红帅 e0
+  const pos = new Position("4k4/9/9/9/9/9/9/9/R7p/3K5 w - - 0 1");
+  it("吃子比走闲棋凶，吃得越大越凶", () => {
+    const take = xiangqiSurface(pos, moveOf(9, 17));
+    const quiet = xiangqiSurface(pos, moveOf(9, 10));
+    expect(take.act).toBe("攻");
+    expect(take.heat).toBeGreaterThan(quiet.heat);
+    expect(quiet).toEqual({ heat: 0, act: "平" });
+    const big = new Position("4k4/9/9/9/9/9/9/9/R7r/3K5 w - - 0 1");
+    expect(xiangqiSurface(big, moveOf(9, 17)).heat).toBeGreaterThan(take.heat);
+  });
+  it("将军算攻，不改传进来的局面", () => {
+    const before = pos.fen();
+    const check = xiangqiSurface(pos, moveOf(9, 13));
+    expect(check.act).toBe("攻");
+    expect(check.heat).toBeGreaterThan(0);
+    expect(pos.fen()).toBe(before);
+  });
+});
+
+describe("goSurface", () => {
+  // 黑 40、白 0（角）、黑 1：白角子只剩一口气（9）；白再走一手远处，轮到黑
+  const g = new GoGame({ size: 9 });
+  for (const c of [40, 0, 1, 70]) g.play(c);
+  it("提子、打吃算攻，闲着的一点没有表面", () => {
+    const quietG = new GoGame({ size: 9 });
+    for (const c of [40, 0]) quietG.play(c);
+    expect(goSurface(g.board, 9, g.turn)).toMatchObject({ act: "攻" });
+    expect(goSurface(g.board, 9, g.turn).heat).toBeGreaterThan(0.4);
+    expect(goSurface(quietG.board, 1, quietG.turn)).toMatchObject({ act: "攻" });
+    expect(goSurface(g.board, 44, g.turn)).toEqual({ heat: 0, act: "平" });
+  });
+  it("不改传进来的盘，下不了的点没有表面", () => {
+    const key = g.board.key();
+    goSurface(g.board, 9, g.turn);
+    expect(g.board.key()).toBe(key);
+    expect(goSurface(g.board, 40, g.turn)).toEqual({ heat: 0, act: "平" });
   });
 });

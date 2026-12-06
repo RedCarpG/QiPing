@@ -22,6 +22,8 @@ export function temperOf(
   prev?: TemperState,
 ): { mood: string; s: number; impulse: number; state: TemperState };
 export function gomokuSurface(cells: ArrayLike<number>, color: number, i: number, SIZE?: number): { heat: number; act: string };
+export function xiangqiSurface(pos: { side: number; cells: ArrayLike<number>; copy(): any; make(m: number): void; inCheck(c?: number): boolean; attacked(s: number, by: number): boolean }, move: number): { heat: number; act: string };
+export function goSurface(board: any, cell: number, color: number): { heat: number; act: string };
 export function temperPick(
   game: string,
   o: {

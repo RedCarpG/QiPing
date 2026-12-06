@@ -5,6 +5,7 @@
 
 import { DELTA } from "./mimic.js";
 import { shapesAt } from "./gomoku-ai.js";
+import { ROUGH, typeOf } from "./xiangqi-rules.js";
 
 /** 情绪：得意、急、上头、沉；没有情绪叫「平」。 */
 export const MOODS = ["得意", "急", "上头", "沉"];
@@ -26,6 +27,8 @@ export const DELTA_MAX = { gomoku: 2, xiangqi: 2, go: 1.5 };
 /** 局势阈值（百分尺度；围棋、象棋要按各自的尺度另给）。 */
 export const LEAD = {
   gomoku: { high: 25, full: 70, swing: 50, bite: 40, drop: 10 },
+  xiangqi: { high: 25, full: 70, swing: 50, bite: 40, drop: 10 },
+  go: { high: 25, full: 70, swing: 50, bite: 40, drop: 10 },
 };
 /** 梯子最低一级、最高一级的克制度，中间按级序线性给。 */
 export const R_BASE = { gomoku: [0.2, 0.85], xiangqi: [0.2, 0.85], go: [0.2, 0.85] };
@@ -137,6 +140,53 @@ export function gomokuSurface(cells, color, i, SIZE = 15) {
   const own = Math.max(...shapes);
   const other = Math.max(...shapesAt(cells, x, y, color === 1 ? 2 : 1));
   return { heat: clamp(own / 5), act: own === 0 && other === 0 ? "平" : own >= other ? "攻" : "守" };
+}
+
+/**
+ * 象棋：这一步的表面。pos 是走之前的局面（轮到走的一方走 move）。
+ * 吃子越大越凶（兵最小、车最大），将军再加一点；吃子或将军算攻，动一个正被捉的子算守。
+ */
+export function xiangqiSurface(pos, move) {
+  const from = move & 127;
+  const to = move >> 7;
+  const side = pos.side;
+  const taken = pos.cells[to];
+  const q = pos.copy();
+  q.make(move);
+  const check = q.inCheck(q.side);
+  const heat = clamp((taken ? 0.3 + (0.7 * (ROUGH[typeOf(taken)] ?? 0)) / 90 : 0) + (check ? 0.4 : 0));
+  const hunted = !taken && !check && pos.attacked(from, side ^ 1);
+  return { heat, act: taken || check ? "攻" : hunted ? "守" : "平" };
+}
+
+/**
+ * 围棋：这一手的表面。board 是下之前的盘（go-rules 的 Board），cell 是下哪一点，color 是下的一方。
+ * 提子、打吃越多越凶；提了子或把对方的块打成一口气算攻，救自己被打吃的块算守。
+ */
+export function goSurface(board, cell, color) {
+  const p = board.pt(cell);
+  if (cell < 0 || board.c[p] !== 0 || !board.legal(p, color)) return { heat: 0, act: "平" };
+  const other = color === 1 ? 2 : 1;
+  const ownAtari = new Set();
+  for (const d of board.dirs) {
+    const q = p + d;
+    if (board.c[q] === color && board.liberties(board.head[q], 2) === 1) ownAtari.add(board.head[q]);
+  }
+  const t = board.clone();
+  const captured = t.play(p, color);
+  const seen = new Set();
+  let ataris = 0;
+  for (const d of t.dirs) {
+    const q = p + d;
+    if (t.c[q] !== other) continue;
+    const h = t.head[q];
+    if (seen.has(h)) continue;
+    seen.add(h);
+    if (t.liberties(h, 2) === 1) ataris++;
+  }
+  const saved = ownAtari.size > 0 && t.liberties(t.head[p], 2) > 1;
+  const heat = clamp(0.45 * Math.min(captured, 3) + 0.35 * Math.min(ataris, 2));
+  return { heat, act: captured || ataris ? "攻" : saved ? "守" : "平" };
 }
 
 /**

@@ -16,8 +16,9 @@ import { BLACK, Game, ILLEGAL_TEXT, MAX_HANDICAP, PASS, WHITE, coordName, margin
 import { runSliced } from "./think.js";
 import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
 import { drawAnswer } from "./draw.js";
-import { blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
+import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { goFeatures } from "./mimic.js";
+import { freshState, goSurface, restraintOf, temperOf, temperPick } from "./temper.js";
 import GO_GAME from "./games/go/index.js";
 import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, createPlay, sealOf } from "./play/index.js";
 
@@ -119,6 +120,8 @@ export function createGo(ctx) {
   /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、快棋的钟、赌注不许悔棋。 */
   let vars = { mirror: false, blitz: false, series: false, renju: false };
   let mimicUsed = 0;
+  // 性子（web/temper.js）：这一局的迟滞、换了几次
+  let temperSt = freshState();
   let lockUndo = false;
   // 壳（web/play/）：每个局面的分析（an.raws[k] 是下了 k 手以后的局面，轮到你时算，她在想时不算，不抢她的时间）、快棋的钟
   /** @type {import("./play/index.js").Play<GoRaw>} */
@@ -189,6 +192,7 @@ export function createGo(ctx) {
     vars = primer || branch || opts.herColor !== undefined ? variantsFor("go", {}, {}) : variantsFor("go", p, { mode, handicap: !!handicap });
     lockUndo = !primer && !branch && noUndo(mode, !!handicap);
     mimicUsed = 0;
+    temperSt = freshState();
     clock.stop();
     // 指点局她用「手下留情」那档下（go.md §3.2）；有水平分时比你高 2 级（插件推来的 guide，9 路）。
     const lv = play.levels(p, { mode, primer, branch });
@@ -648,10 +652,46 @@ export function createGo(ctx) {
       const most = Math.max(1, ...top.map((t) => t.visits));
       const cells = game.cells;
       const nth = game.moves.filter((m) => m.color === herColor && m.cell >= 0).length;
+      // 访问太少的胜率不准：只看访问数到最多那一点十分之一的
+      const cands = top.filter((t) => t.visits >= most / 10 && t.cell >= 0).map((t) => ({ move: t.cell, score: t.winrate }));
+      // 性子：先性子，没换再看学你（同一手只换一次）
+      if (mode === "play" && Q2.temper.on && level === "adaptive" && !vars.mirror && raw && !raw.over) {
+        const g0s = startOf(game);
+        const moverAt = [];
+        for (let j = 0; j <= k; j++) {
+          moverAt.push(g0s.turn);
+          if (j < k) g0s.play(game.moves[j].cell);
+        }
+        const pcts = [];
+        for (let j = Math.max(0, k - 4); j <= k; j++) {
+          const r = an.raws[j];
+          if (!r || r.over) {
+            pcts.length = 0;
+            continue;
+          }
+          pcts.push(toPct(r.winrate) * (moverAt[j] === herColor ? 1 : -1));
+        }
+        const idx = Math.max(0, GO.findIndex((r) => r.id === gameRung));
+        const t = temperOf({ game: "go", nth, pcts, r: restraintOf("go", idx, GO.length), temperament: Q2.temper.temperament, base: Q2.temper.base }, temperSt);
+        temperSt = t.state;
+        const tp = temperPick("go", {
+          mood: t.mood,
+          s: t.s,
+          state: temperSt,
+          nth,
+          cands,
+          engine,
+          featsOf: (c) => goSurface(game.board, c, herColor),
+          decisive: (best) => best >= 0.95 || best <= 0.05,
+        });
+        if (tp.swapped) {
+          temperSt = tp.state;
+          return done(tp.move);
+        }
+      }
       const pick = mimicPick("go", {
         mirror: vars.mirror,
-        // 访问太少的胜率不准：只看访问数到最多那一点十分之一的
-        cands: top.filter((t) => t.visits >= most / 10 && t.cell >= 0).map((t) => ({ move: t.cell, score: t.winrate })),
+        cands,
         engine,
         featsOf: (c) => goFeatures(cells, game.size, herColor, c, nth),
         decisive: (best) => best >= 0.95 || best <= 0.05,

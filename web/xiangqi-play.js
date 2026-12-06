@@ -20,7 +20,7 @@ import { paintSlot } from "./feel-capture.js";
 import { illegalSound } from "./feel-sound.js";
 import { bookMoves, openingName } from "./xiangqi-book.js";
 import { Search, clearTable, newMemory } from "./xiangqi-engine.js";
-import { adaptiveSearch, findRung } from "./rungs.js";
+import { XIANGQI as XIANGQI_RUNGS, adaptiveSearch, findRung } from "./rungs.js";
 import { threatsOf } from "./xiangqi-tactics.js";
 import { rounds, toChinese } from "./xiangqi-notation.js";
 import { lineGhosts } from "./xiangqi-review.js";
@@ -53,8 +53,9 @@ import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
 import { drawAnswer } from "./draw.js";
 import { HIDDEN, JQ_DEFAULT, JieqiSearch, dealFen, jieqiBalance, jieqiText, jieqiView, jieqiXr, newJieqi } from "./jieqi.js";
 import { jieqiRulesOf, variantsOfPrefs } from "./games/xiangqi/variants.js";
-import { blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
+import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { xiangqiFeatures } from "./mimic.js";
+import { freshState, restraintOf, temperOf, temperPick, xiangqiSurface } from "./temper.js";
 import XQ_GAME from "./games/xiangqi/index.js";
 import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, createPlay, sealOf } from "./play/index.js";
 
@@ -156,6 +157,8 @@ export function createXiangqi(ctx) {
   /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、快棋的钟、赌注不许悔棋。 */
   let vars = { mirror: false, blitz: false, series: false, renju: false };
   let mimicUsed = 0;
+  // 性子（web/temper.js）：这一局的迟滞、换了几次
+  let temperSt = freshState();
   let lockUndo = false;
 
   const youColor = () => (herColor === RED ? BLACK : RED);
@@ -238,6 +241,7 @@ export function createXiangqi(ctx) {
     vars = primer || branch ? variantsFor("xiangqi", {}, {}) : variantsFor("xiangqi", ctx.prefs(), { mode: s.mode, handicap: s.kind !== "none" });
     lockUndo = !primer && !branch && noUndo(s.mode, s.kind !== "none");
     mimicUsed = 0;
+    temperSt = freshState();
     clock.stop();
     handicap = s.kind;
     giver = s.who;
@@ -546,11 +550,44 @@ export function createXiangqi(ctx) {
     whenAnalyzed(n, (raw) => {
       if (dead || g0 !== gen || game.moves.length !== n || over) return;
       thinking = null;
-      const nth = Math.floor(n / 2);
       const pos = game.pos;
+      const cands = (raw?.best ?? []).map((e) => ({ move: e.move, score: e.score }));
+      const startTurn = new Game({ fen: game.startFen }).turn;
+      const moverAt = (k) => (k % 2 === 0 ? startTurn : startTurn ^ 1);
+      let nth = 0;
+      for (let k = 0; k < n; k++) if (moverAt(k) === herColor) nth++;
+      // 性子：先性子，没换再看学你（同一手只换一次）。最强那一级不带
+      if (mode === "play" && Q2.temper.on && level === "adaptive" && !vars.mirror && !jq && gameRung !== XIANGQI_RUNGS.at(-1)?.id) {
+        const pcts = [];
+        for (let k = Math.max(0, n - 5); k <= n; k++) {
+          const r = an.raws[k];
+          if (!r || r.over) {
+            pcts.length = 0;
+            continue;
+          }
+          pcts.push(toPct(r.score, Math.abs(r.mate) <= 9 ? r.mate : 0) * (moverAt(k) === herColor ? 1 : -1));
+        }
+        const idx = Math.max(0, XIANGQI_RUNGS.findIndex((r) => r.id === gameRung));
+        const t = temperOf({ game: "xiangqi", nth, pcts, r: restraintOf("xiangqi", idx, XIANGQI_RUNGS.length), temperament: Q2.temper.temperament, base: Q2.temper.base }, temperSt);
+        temperSt = t.state;
+        const tp = temperPick("xiangqi", {
+          mood: t.mood,
+          s: t.s,
+          state: temperSt,
+          nth,
+          cands,
+          engine,
+          featsOf: (mv) => xiangqiSurface(pos, mv),
+          decisive: (top) => Math.abs(toPct(top, raw?.mate ?? 0)) >= 90,
+        });
+        if (tp.swapped) {
+          temperSt = tp.state;
+          return done(tp.move);
+        }
+      }
       const pick = mimicPick("xiangqi", {
         mirror: vars.mirror,
-        cands: (raw?.best ?? []).map((e) => ({ move: e.move, score: e.score })),
+        cands,
         engine,
         featsOf: (mv) => xiangqiFeatures(pos, mv, nth),
         decisive: (top) => Math.abs(toPct(top, raw?.mate ?? 0)) >= 90,
