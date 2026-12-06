@@ -5,10 +5,10 @@
 import { H, S } from "./page-state.js";
 import { handsNow } from "./feel-hand.js";
 import { gomokuBest } from "./menu/pages.js";
-import { goLineAt } from "./review/page.js";
+import { goLineAt, lineStep, shownLine } from "./review/page.js";
 import { goGameAt } from "./go-review.js";
 import { BLACK as GO_BLACK, WHITE as GO_WHITE, coordName as goCoord } from "./go-rules.js";
-import { lineText, positionAt as xqPos } from "./xiangqi-review.js";
+import { lineStepAt, lineText, positionAt as xqPos } from "./xiangqi-review.js";
 import { setAt } from "./review/index.js";
 import { retryOf, retryPick, retryTry } from "./review/retry.js";
 import { contestSettle } from "./review/contest.js";
@@ -54,7 +54,8 @@ function goBoardOf(rv) {
   const g = goGameAt(rv, rv.moves, line ? rv.at - 1 : rv.at);
   const cells = Array.from(g.cells);
   const shown = [];
-  if (line) for (const c of line.slice(0, 6)) if (g.play(c)) shown.push(goCoord(c, rv.size));
+  // 一手一手摆：只算摆到的那几手
+  if (line) for (const c of (shownLine(rv) ?? []).slice(0, lineStep(rv))) if (g.play(c)) shown.push(goCoord(c, rv.size));
   return {
     at: rv.at,
     last: rv.at ? `第 ${rv.at} 手 ${rv.moves[rv.at - 1] < 0 ? "停" : goCoord(rv.moves[rv.at - 1], rv.size)}` : null,
@@ -66,12 +67,14 @@ function goBoardOf(rv) {
 }
 function xqBoardOf(rv) {
   const ply = rv.plies[rv.at];
-  const line = rv.show === "mate" && rv.mate ? { at: rv.mate.from, moves: rv.moves.slice(rv.mate.from) } : rv.show === "line" && ply?.line?.length ? { at: rv.at - 1, moves: ply.line.slice(0, 6) } : null;
+  const line = rv.show === "mate" && rv.mate ? { at: rv.mate.from, moves: rv.moves.slice(rv.mate.from) } : rv.show === "line" && ply?.line?.length ? { at: rv.at - 1, moves: (shownLine(rv) ?? []).slice(0, lineStep(rv)) } : null;
   const at = line ? line.at : rv.at;
   const pos = xqPos(rv.fen, rv.moves, at);
   const words = line ? lineText(pos, line.moves) : [];
   for (const m of line?.moves ?? []) pos.make(m);
-  return { at: rv.at, last: rv.at ? `第 ${rv.at} 步 ${rv.texts[rv.at - 1]}` : null, fen: pos.fen(), shown: words };
+  // 一步步摆「该走的」时盘上的号（同 xiangqi-play.js 的 drawReview）：[{ n, cur, gone }]
+  const stepped = rv.show === "line" && line ? lineStepAt(xqPos(rv.fen, rv.moves, rv.at - 1), shownLine(rv) ?? [], lineStep(rv)).marks.map((m) => ({ n: m.n, cur: m.cur, gone: m.gone })) : [];
+  return { at: rv.at, last: rv.at ? `第 ${rv.at} 步 ${rv.texts[rv.at - 1]}` : null, fen: pos.fen(), shown: words, marks: stepped };
 }
 // 共用场景库（web/debug-scenes.js）：摆一个场景（act 为真时接着走那一步、或结束这一局）；回那一行字、该谁走。
 // 调试窗口、截图脚本、页面测试用。场景库只在叫到时才加载
@@ -208,6 +211,9 @@ export function installTestHooks() {
       retry: S.review.retry && Object.fromEntries(Object.entries(S.review.retry).map(([t, r]) => [t, { state: r.state, tries: r.tries.map((x) => ({ move: x.move, found: x.found, loss: x.loss })) }])),
       // 走之前那个局面分析的候选（象棋 ICCS / 五子棋格子号，好的在前）：截图挑「不对的一手」用
       cands: S.review.at > 0 ? (S.review.game === "xiangqi" ? S.review.an[S.review.at - 1]?.best?.map((e) => e.move) : S.review.an[S.review.at - 1]?.ranked?.map((e) => e.i)) ?? null : null,
+      // 一步步摆的那条线：摆到第几手、一共几手（没摆是 0 / 0）
+      step: lineStep(S.review),
+      steps: shownLine(S.review)?.length ?? 0,
       best: S.review.game === "xiangqi" ? (S.review.plies[S.review.at]?.line?.[0] ?? null) : S.review.game === "go" ? null : (gomokuBest(S.review)?.cell ?? null),
     },
     branch: S.branch && { from: S.branch.from, moves: H.gmNow().moves, over: H.gmNow().game.over },
@@ -263,6 +269,14 @@ export function installTestHooks() {
   };
   // 截图、页面测试：象棋再想一手点第 s 格（选子）
   window.__boardGamesRetryPick = (s) => S.review && retryPick(S.review, S.review.at, s);
+  // 截图、页面测试：象棋正停着的那一步「该走的」直接给（ICCS 整数；复盘分析算出来的深浅随机器快慢变）
+  window.__boardGamesLine = (line) => {
+    const rv = S.review;
+    if (rv?.game !== "xiangqi" || !rv.plies[rv.at]) return false;
+    rv.plies[rv.at] = { ...rv.plies[rv.at], line };
+    H.render();
+    return true;
+  };
   window.__boardGamesContest = (turn, res) => {
     if (!S.review) return;
     // 后台还在算的那一手不要了（给了结果就当算完）

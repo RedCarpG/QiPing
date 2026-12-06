@@ -121,6 +121,7 @@
     "web/review/branch.js",
     "web/review/contest.js",
     "web/review/index.js",
+    "web/review/line-step.js",
     "web/review/page.js",
     "web/review/retry.js",
     "web/rungs.js",

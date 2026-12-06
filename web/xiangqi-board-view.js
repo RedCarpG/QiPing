@@ -14,7 +14,7 @@
 import { BLACK, HIDDEN, KING, RED, colorOf, faceOf, typeOf } from "./xiangqi-rules.js";
 
 const FLASH_MS = 500;
-import { PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawCursor, drawFlash, drawFrom, drawHint, drawHintMoves, drawLastRing, drawPath as drawMarkPath, drawPending, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
+import { LINE_STEP, PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawArrow, drawCursor, drawFlash, drawFrom, drawHint, drawHintMoves, drawLastRing, drawLineBadge, drawLineStep, drawPath as drawMarkPath, drawPending, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
 import { coordBand, coordIndices, coordPx, coordStride } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { haloOf, label, litFor, solid, reliefPiece } from "./feel-lighting.js";
@@ -541,7 +541,7 @@ export function createXiangqiBoardView(canvas) {
    *   threats?: { chased: number[], line: [number, number] | null } | null,
    *   show?: number[], marks?: number[], picked?: number[], ghosts?: { s: number, n: number }[], numbers?: { s: number, n: number }[], paths?: { from: number, to: number }[],
    *   drop?: any, good?: number | null, checkMark?: boolean, block?: { cell: number, keys?: number[], points?: number[], onPieces?: boolean } | null,
-   *   crossed?: number | null, goodMark?: number | null, should?: { s: number, n?: number }[] }} next
+   *   crossed?: number | null, goodMark?: number | null, should?: { s: number, n?: number, cur?: boolean, gone?: boolean, from?: number, total?: number }[] }} next
    * pending：指导里拦着的那一步（子停在落点、半透明）；hints：推荐着（起点虚线框、落点虚线圈 + 1、2）；
    * threats：被捉的子（朱色小角）、叫杀的线（淡朱虚线指向将）。
    * 启蒙（docs/primer.md §2.3）：show 题里「圈着的那一点」（细实线圈）；marks 第二级提示标的点（虚线圈）；picked 多选题点了的点
@@ -798,8 +798,10 @@ export function createXiangqiBoardView(canvas) {
     const pendFrom = state.pending ? state.pending.move & 127 : -1;
     const ghost = new Set((state.ghosts ?? []).map((x) => x.s));
     // 复盘里该走的（三种棋一个画法，web/marks.js）
-    const should = (state.should ?? []).filter((m) => state.cells[m.s]);
+    const should = (state.should ?? []).filter((m) => state.cells[m.s] && !m.gone);
     const shouldAt = new Set(should.map((m) => m.s));
+    // 带 cur 的是一步步摆的线：子几乎不透明
+    const stepped = should.some((m) => typeof m.cur === "boolean");
     for (let s = 0; s < 90; s++) {
       const p = state.cells[s];
       if (!p || s === state.drag?.s || s === pendFrom || lifted.has(s)) continue;
@@ -807,7 +809,7 @@ export function createXiangqiBoardView(canvas) {
       // 光照层开着：落着的子在盘面那一层；选着的（抬起来）、半透明的在记号那一层
       const off = s === state.selected || shouldAt.has(s) || ghost.has(s);
       if (off ? !M : !S) continue;
-      piece(x, y, p, { h: s === state.selected ? HEIGHT.select : 0, alpha: shouldAt.has(s) ? SHOULD_ALPHA : ghost.has(s) ? 0.55 : 1, cell: s });
+      piece(x, y, p, { h: s === state.selected ? HEIGHT.select : 0, alpha: shouldAt.has(s) ? (stepped ? LINE_STEP.alpha : SHOULD_ALPHA) : ghost.has(s) ? 0.55 : 1, cell: s });
     }
     if (!M) {
       g.restore();
@@ -839,9 +841,28 @@ export function createXiangqiBoardView(canvas) {
     // 演示：手数。摆出来的子标在子的右上角（不盖住字）；一个个标的点标在点上
     for (const { s, n } of state.ghosts ?? []) badge(s, n);
     for (const { s, n } of state.numbers ?? []) badge(s, n, true);
+    // 一步步摆的线：摆过的那一步子走开了（空点）只留淡的号；正摆的这一步画来处的空心小点和箭头，再画圈和号
+    for (const m of state.should ?? []) {
+      if (!m.gone || state.cells[m.s]) continue;
+      const [x, y] = pointOf(m.s);
+      drawLineBadge(g, x, y, step, m.n, false, colors.hint, FONT);
+    }
     for (const m of should) {
       const [x, y] = pointOf(m.s);
-      drawShould(g, { x, y, step, n: m.n, count: should.length, hint: colors.hint, on: colors.face, font: FONT });
+      if (typeof m.cur !== "boolean") {
+        drawShould(g, { x, y, step, n: m.n, count: should.length, hint: colors.hint, on: colors.face, font: FONT });
+        continue;
+      }
+      if (m.cur && m.from !== undefined && m.from >= 0) {
+        const f = pointOf(m.from);
+        drawFrom(g, f[0], f[1], step, colors.hint);
+        drawArrow(g, f, [x, y], step, colors.hint, true);
+      }
+    }
+    for (const m of should) {
+      if (typeof m.cur !== "boolean") continue;
+      const [x, y] = pointOf(m.s);
+      drawLineStep(g, { x, y, step, n: m.n, count: m.total ?? should.length, cur: m.cur, hint: colors.hint, font: FONT, xq: true });
     }
     if (state.pending) {
       // 还没落定的那一步（你的）：来处墨蓝空心小点，子在落点半透明、外面一圈墨蓝虚线

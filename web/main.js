@@ -62,7 +62,7 @@ import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
 import { ADAPT_TIP, freshDots, movedAt, movedN, npOn, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
 import { askSum, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
-import { goLineAt, renderGoReview, renderReview, renderXqReview, toggleOwn } from "./review/page.js";
+import { goLineAt, lineStep, lineSteppable, renderGoReview, renderReview, renderXqReview, setLineStep, shownLine, toggleOwn } from "./review/page.js";
 import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
 import { bondHidden, gomokuBest, modelNote, moodOf, paintBondTab, renderBondPage, renderDesk, renderSide, setNote } from "./menu/pages.js";
 import { retryClick, retryFound, retryGiveUp, retryLive, setRetryHover } from "./review/retry.js";
@@ -2159,7 +2159,8 @@ function renderBoard() {
     const rv = S.review;
     const base = { size: rv.size, handicap: rv.handicap, komi: rv.komi, moves: rv.moves };
     const line = goLineAt(rv);
-    if (rv.show === "line" && line) return go.drawReview({ ...base, at: rv.at - 1, line: line.slice(0, 6) });
+    // 摆出该下的：一手一手摆，摆到第 lineStep 手（web/review/page.js）
+    if (rv.show === "line" && line) return go.drawReview({ ...base, at: rv.at - 1, line: shownLine(rv), step: lineStep(rv) });
     return go.drawReview({ ...base, at: rv.at, own: rv.show === "own" ? (rv.an[rv.at]?.own ?? null) : null, good: pointAt(rv)?.kind === "good" });
   }
   if (S.review?.game === "xiangqi") {
@@ -2169,7 +2170,8 @@ function renderBoard() {
     const base = { fen: rv.fen, moves: rv.moves, you: rv.you, jieqi: rv.jieqi ?? null, reveal: !!rv.reveal || rv.at === rv.moves.length };
     const ply = rv.plies[rv.at];
     if (rv.show === "mate" && rv.mate) return xq.drawReview({ ...base, at: rv.mate.from, line: rv.moves.slice(rv.mate.from) });
-    if (rv.show === "line" && ply?.line?.length) return xq.drawReview({ ...base, at: rv.at - 1, line: ply.line.slice(0, 6) });
+    // 摆出该走的：一步步摆，摆到第 lineStep 步；这一步画来处和箭头
+    if (rv.show === "line" && ply?.line?.length) return xq.drawReview({ ...base, at: rv.at - 1, line: shownLine(rv), step: lineStep(rv) });
     // 再想一手：还在想时退回你走之前（选着的子、能走的点）；想对了摆你这次走的（好棋的圆相）
     const rt = retryLive(rv);
     if (rt) {
@@ -2183,7 +2185,7 @@ function renderBoard() {
     if (rf) return xq.drawReview({ ...base, moves: [...rv.moves.slice(0, rv.at - 1), rf.move], at: rv.at, good: true });
     // 争一手没翻案：罚你的那条线（从你这一手以后）
     const punish = contestLine(rv);
-    if (punish) return xq.drawReview({ ...base, at: rv.at, line: punish });
+    if (punish) return xq.drawReview({ ...base, at: rv.at, line: shownLine(rv), step: lineStep(rv) });
     return xq.drawReview({ ...base, at: rv.at, good: pointAt(rv)?.kind === "good" });
   }
   if (S.review) {
@@ -2215,19 +2217,24 @@ function renderBoard() {
     const cells = cellsOf(rv.moves, k);
     const last = rv.moves[n - 1];
     const line = k === n && rv.five ? fiveThrough(cells, last % SIZE, Math.floor(last / SIZE), colorAt(n - 1)) : null;
-    // 朱圈是正在看的那一手；你这手不好、开着「摆出该下的」时，该下的那一点摆一颗半透明的子、石青虚线圈（三种棋一个画法；只一手不带号）
+    // 朱圈是正在看的那一手；你这手不好、开着「摆出该下的」时，该下的那一点摆一颗子、加粗的石青虚线圈（只一手不带号）。
+    // 争一手罚你的那条线一手一手摆（同象棋、围棋），摆着时盘上真子的手数拿掉，免得和线上的号混在一起
     const best = rv.show === "line" ? gomokuBest(rv) : null;
+    const punish = best ? null : shownLine(rv);
+    const kp = lineStep(rv);
     return view.draw({
       cells,
       moves: -1,
       line,
       dots: true,
       lineBy: rv.meta?.result === "her" ? "her" : "you",
-      numbers: true,
+      numbers: !punish,
       moveList: rv.moves.slice(0, k),
       ring: k ? rv.moves[k - 1] : null,
       goodMark: k && pointAt(rv)?.kind === "good" ? rv.moves[k - 1] : null,
-      should: best ? [{ s: best.cell, n: 1, color: colorAt(k - 1) }] : (contestLine(rv)?.map((s, j) => ({ s, n: j + 1, color: colorAt(k + j) })) ?? []),
+      should: best
+        ? [{ s: best.cell, n: 1, color: colorAt(k - 1), cur: true, total: 1 }]
+        : (punish?.slice(0, kp).map((s, j) => ({ s, n: j + 1, color: colorAt(k + j), cur: j + 1 === kp, total: punish.length })) ?? []),
     });
   }
   if (S.viewing) {
@@ -2318,10 +2325,27 @@ function renderActs_() {
   // 没开局（新局笺在）：上沿不放灰着的悔棋、认输和第二个「开始」
   $("bar").toggleAttribute("data-idle", sheetIdle() && !primerOn());
   $("act4").hidden = true;
+  const stepEl = $("act-step");
+  stepEl.hidden = true;
   if (S.review) {
     const u = gameEntry(S.review.game).unit;
-    setBtn(a1, `‹ 上一${u}`, { disabled: S.review.at <= 0 });
-    setBtn(a2, `下一${u} ›`, { disabled: S.review.at >= S.review.moves.length });
+    // 一步步摆着那条线（该下的、罚你的）：这两个钮走这条线，中间写摆到第几手
+    const line = shownLine(S.review);
+    if (line && line.length > 1) {
+      const k = lineStep(S.review);
+      setBtn(a1, "‹", { disabled: k <= 1 });
+      setBtn(a2, "›", { disabled: k >= line.length });
+      a1.title = `退一${u}（←）`;
+      a1.setAttribute("aria-label", `退一${u}`);
+      a2.title = `摆下一${u}（→）`;
+      a2.setAttribute("aria-label", `摆下一${u}`);
+      stepEl.hidden = false;
+      stepEl.textContent = `${k} / ${line.length}`;
+      stepEl.title = `摆到第 ${k} ${u}，一共 ${line.length} ${u}`;
+    } else {
+      setBtn(a1, `‹ 上一${u}`, { disabled: S.review.at <= 0 });
+      setBtn(a2, `下一${u} ›`, { disabled: S.review.at >= S.review.moves.length });
+    }
     if (S.review.src === "old") setBtn(a3, "回到这一局 ›");
     else setBtn(a3, "再来一局", { primary: true });
     return;
@@ -3876,6 +3900,12 @@ function reviewKey(e) {
     $("act3").click();
     return true;
   }
+  // 一步步摆着那条线：左右键走这条线（摆到头了也不走对局）；收起以后照旧走对局
+  if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.ctrlKey && !e.metaKey && !e.altKey && lineSteppable(rv)) {
+    e.preventDefault();
+    setLineStep(lineStep(rv) + (e.key === "ArrowRight" ? 1 : -1));
+    return true;
+  }
   const to =
     e.key === "ArrowLeft"
       ? rv.at - 1
@@ -4005,11 +4035,13 @@ document.addEventListener("keydown", (e) => {
 });
 
 $("act1").addEventListener("click", () => {
+  if (S.review && lineSteppable(S.review)) return setLineStep(lineStep(S.review) - 1);
   if (S.review) return setAt(S.review.at - 1);
   if (S.viewing) return enterReview();
   return alt().act(1) === "review" ? enterReview() : undefined;
 });
 $("act2").addEventListener("click", () => {
+  if (S.review && lineSteppable(S.review)) return setLineStep(lineStep(S.review) + 1);
   if (S.review) return setAt(S.review.at + 1);
   if (S.viewing) return EXPORT[gameOf(S.viewing)]?.(S.viewing);
   // 认输先问一句（三种棋、游历一样）

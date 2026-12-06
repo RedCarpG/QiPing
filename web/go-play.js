@@ -9,7 +9,7 @@ import { herDoubts } from "./feel-moves.js";
 import { goFocus, goGood } from "./feel-moments.js";
 import { paintSlot } from "./feel-capture.js";
 import { Analysis, WINRATE_TRUSTED, buildPly, shouldIntercept, startOf, tactics, toPct } from "./go-analysis.js";
-import { goLineGhosts } from "./go-review.js";
+import { goLineGhosts, goLineStep } from "./go-review.js";
 import { DeadStones, LEVELS, Search, deadGroupOf, decide, newMemory, searchSpec } from "./go-engine.js";
 import { GO, findRung, rungSearch } from "./rungs.js";
 import { BLACK, Game, ILLEGAL_TEXT, MAX_HANDICAP, PASS, WHITE, coordName, marginText } from "./go-rules.js";
@@ -1118,9 +1118,10 @@ export function createGo(ctx) {
    * own：形势图（每点归属，黑为正；那个局面的分析算完了才有）；numbers：子上标手数（9、13 路）。
    */
   /**
-   * @param {{ size: number, handicap?: number, komi?: number, moves: number[], at: number, line?: number[] | null, own?: any, numbers?: boolean, good?: boolean }} o
+   * step：一手一手摆（复盘「该下的」）时摆到第几手，0 是一次摆完（半透明的旧画法）。
+   * @param {{ size: number, handicap?: number, komi?: number, moves: number[], at: number, line?: number[] | null, step?: number, own?: any, numbers?: boolean, good?: boolean }} o
    */
-  function drawReview({ size, handicap = 0, komi, moves, at, line = null, own = null, numbers = false, good = false }) {
+  function drawReview({ size, handicap = 0, komi, moves, at, line = null, step = 0, own = null, numbers = false, good = false }) {
     const g = new Game({ size, handicap, ...(typeof komi === "number" ? { komi } : {}) });
     const nums = numbers ? new Array(size * size).fill(0) : null;
     for (const c of moves.slice(0, at)) {
@@ -1132,7 +1133,12 @@ export function createGo(ctx) {
     if (nums) for (let i = 0; i < nums.length; i++) if (!cells[i]) nums[i] = 0;
     let ghostCells = null;
     let labels = [];
-    if (line?.length) {
+    if (line?.length && step > 0) {
+      // 摆到第 step 手，盘面照规则算；号写在子中间（web/marks.js 的 drawLineStep）
+      const r = goLineStep(g, line, step);
+      ghostCells = r.cells;
+      labels = r.labels.map((l) => ({ ...l, total: line.length }));
+    } else if (line?.length) {
       const r = goLineGhosts(g, line);
       ghostCells = r.cells;
       labels = r.labels;

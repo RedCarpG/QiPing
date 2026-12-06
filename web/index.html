@@ -325,6 +325,8 @@
           <div id="slips" class="slips" role="group" aria-label="本局">
             <button id="swap" class="swap" type="button" aria-haspopup="dialog" aria-controls="sheet" aria-expanded="false" title="打开新局笺，挑别的玩法（这里的进度留着）" hidden>换玩法</button>
             <button id="act1">悔棋</button>
+            <!-- 复盘里一步步摆「该下的」那条线时：摆到第几手（「‹ 2 / 6 ›」中间那个），读屏念 -->
+            <span id="act-step" class="step" role="status" data-slip-key="step" hidden></span>
             <!--围棋下着时的「停一手」（以前只在「本局」那张纸里和 P 键，收着纸时棋桌上找不到；双方停一手才点目） -->
             <button id="act4" title="停一手（P）" hidden>停一手</button>
             <button id="act2">认输</button>

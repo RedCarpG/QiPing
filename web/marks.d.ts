@@ -15,6 +15,15 @@ export function dashOf(step: number): number[];
 export function shouldGeometry(step: number): { ring: number; line: number; dash: number[]; badge: number; dx: number; dy: number; font: number };
 export function drawBadge(g: unknown, x: number, y: number, step: number, n: number, color: string, on: string, font: string): void;
 export function drawShould(g: unknown, o: { x: number; y: number; step: number; n: number; count: number; hint: string; on: string; font: string }): void;
+export const LINE_STEP: {
+  alpha: number; ring: number; ringXq: number; line: number; minLine: number; num: number; minNum: number; numDone: number; minNumDone: number;
+  badge: number; minBadge: number; doneAlpha: number; onBlack: string; onWhite: string;
+};
+export function contrast(a: string, b: string): number;
+export function inkOn(bg: string, light?: string, dark?: string): string;
+export function drawLineStep(g: unknown, o: { x: number; y: number; step: number; n: number; count: number; cur: boolean; hint: string; font: string; stone?: number; xq?: boolean }): void;
+export function drawLineBadge(g: unknown, x: number, y: number, step: number, n: number, cur: boolean, hint: string, font: string): void;
+export function drawArrow(g: unknown, from: [number, number], to: [number, number], step: number, color: string, onStone: boolean): void;
 export function drawHint(g: unknown, o: { x: number; y: number; step: number; C: MarkColors; onStone?: boolean; n?: number; count?: number; on?: string; font?: string }): void;
 export function drawHintMoves(g: unknown, moves: { from: [number, number]; to: [number, number]; onStone: boolean }[], step: number, C: MarkColors, on: string, font: string): void;
 export function drawLast(g: unknown, x: number, y: number, step: number, C: MarkColors): void;

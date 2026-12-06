@@ -87,7 +87,7 @@ describe("复盘「该走的」三种棋一个画法（第 6 条）", () => {
   it("复盘把「该走的」交给棋盘（棋盘的画法在 marks.js，test/marks.test.ts 查）", () => {
     expect(web("go-play.js")).toContain("should: labels");
     expect(web("xiangqi-play.js")).toContain("should: ghosts");
-    expect(web("main.js")).toMatch(/should: best \? \[\{ s: best\.cell, n: 1, color: colorAt\(k - 1\) \}\]/);
+    expect(web("main.js")).toMatch(/\? \[\{ s: best\.cell, n: 1, color: colorAt\(k - 1\), cur: true, total: 1 \}\]/);
   });
 });
 

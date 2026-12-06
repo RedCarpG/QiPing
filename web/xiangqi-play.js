@@ -23,7 +23,7 @@ import { Search, clearTable, newMemory } from "./xiangqi-engine.js";
 import { XIANGQI as XIANGQI_RUNGS, adaptiveSearch, findRung } from "./rungs.js";
 import { threatsOf } from "./xiangqi-tactics.js";
 import { rounds, toChinese } from "./xiangqi-notation.js";
-import { lineGhosts } from "./xiangqi-review.js";
+import { lineGhosts, lineStepAt } from "./xiangqi-review.js";
 import { engineLabel } from "./xiangqi-pika.js";
 import {
   ADVISOR,
@@ -1298,15 +1298,22 @@ export function createXiangqi(ctx) {
    * ring：标一下的那一步（正在看的那一步落点外一圈）。
    */
   /**
-   * @param {{ fen?: string, moves: number[], at: number, you?: number, line?: number[] | null, jieqi?: any, reveal?: boolean, good?: boolean, selected?: number | null, targets?: number[], noLast?: boolean, crossed?: number }} o
+   * step：一步步摆（复盘「该走的」、争一手罚你的那条）时摆到第几步，0 是一次摆完（杀法回放）。
+   * @param {{ fen?: string, moves: number[], at: number, you?: number, line?: number[] | null, step?: number, jieqi?: any, reveal?: boolean, good?: boolean, selected?: number | null, targets?: number[], noLast?: boolean, crossed?: number }} o
    */
-  function drawReview({ fen, moves, at, you, line = null, jieqi = null, reveal = false, good = false, selected = null, targets = [], noLast = false, crossed = -1 }) {
+  function drawReview({ fen, moves, at, you, line = null, step = 0, jieqi = null, reveal = false, good = false, selected = null, targets = [], noLast = false, crossed = -1 }) {
     const g = new Game({ fen, xr: jieqi ? jieqiXr(jieqi) : null });
     for (const m of moves.slice(0, at)) if (!g.play(m)) break;
     /** @type {ArrayLike<number>} */
     let cells = g.pos.cells;
+    /** @type {{ s: number, n: number, cur?: boolean, gone?: boolean, from?: number, total?: number }[]} */
     let ghosts = [];
-    if (line?.length) {
+    if (line?.length && step > 0) {
+      // 摆到第 step 步：这一步画来处和箭头；一颗子走第二步时前一步的号留在它走开的那一点上
+      const r = lineStepAt(g.pos, line, step);
+      cells = r.cells;
+      ghosts = r.marks.map((m) => ({ ...m, total: line.length, ...(m.cur ? { from: r.from } : {}) }));
+    } else if (line?.length) {
       const r = lineGhosts(g.pos, line);
       cells = r.cells;
       ghosts = r.ghosts;

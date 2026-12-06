@@ -24,6 +24,7 @@ declare global {
     __boardGamesAt: any;
     __boardGamesConfirm: any;
     __boardGamesContest: any;
+    __boardGamesLine: any;
     __boardGamesDebugPanel: any;
     __boardGamesEnd: any;
     __boardGamesFeel: any;

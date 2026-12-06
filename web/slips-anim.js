@@ -47,7 +47,8 @@ export function slipsAnim({ motion }) {
   /** 看得见的按钮（有字的）。 */
   const visible = (/** @type {HTMLElement} */ slips) =>
     /** @type {HTMLElement[]} */ ([...slips.children].filter((b) => b instanceof HTMLElement && !b.hidden && b.getClientRects().length && (b.textContent ?? "").trim()));
-  const textOf = (/** @type {HTMLElement} */ b) => (b.textContent ?? "").trim();
+  // data-slip-key：字会一直变的（摆到第几手），按这个比，不当成换了一套
+  const textOf = (/** @type {HTMLElement} */ b) => b.dataset.slipKey ?? (b.textContent ?? "").trim();
 
   /** 抄一份现在的样子（换的时候当影子用）。 */
   function snapshot(/** @type {HTMLElement} */ slips, /** @type {HTMLElement[]} */ vis) {

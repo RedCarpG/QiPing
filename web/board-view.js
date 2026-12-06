@@ -11,7 +11,7 @@
 // 光照层（web/feel-lighting.js）：开着时盘面（线、星、落着的子）画进光照层的底色画布、再交高度和材质（只在局面变了时），
 // #board 上只画记号（坐标、最后一手、连五、提示、光标、虚影……），不受光；没开（没 WebGL、软件渲染、单元测试）照老样子全画在 #board 上。
 
-import { SHOULD_ALPHA, STRUCK_ALPHA, drawHint, drawLast, drawLastRing, drawShould, drawStrike, markColors } from "./marks.js";
+import { LINE_STEP, SHOULD_ALPHA, STRUCK_ALPHA, drawHint, drawLast, drawLastRing, drawLineStep, drawShould, drawStrike, markColors } from "./marks.js";
 import { coordBand, coordMargin, coordPx } from "./coord-label.js";
 import { dropStone, feelNow } from "./feel-hand.js";
 import { drawGood, goodMark, keyDrop } from "./feel-key.js";
@@ -176,7 +176,7 @@ export function createBoardView(canvas, spec) {
   /**
    * draw(next) 收的局面（stone-board.js 的 draw 先记下、处理悬停和被拦，再叫这里）：
    * { cells, moves, last?, line?, cursor?, hover?, ghost?, pending?: { cell, color }, hints?, threats?, numbers?, dots?, lineBy?: "you" | "her",
-   *   should?: { s, n, color }[] }。should 是复盘里该下的（半透明的子 + 石青虚线圈 + 小号）；ghost 是虚影的颜色（轮到你时画在鼠标下面）；
+   *   should?: { s, n, color, cur? }[] }。should 是复盘里该下的（半透明的子 + 石青虚线圈 + 小号；带 cur 的是一步步摆的线，见 marks.js 的 drawLineStep）；ghost 是虚影的颜色（轮到你时画在鼠标下面）；
    *   pending 是指导里还没落的那颗（半透明、一圈墨蓝虚线）；hints 是推荐点（石青虚线圈 + 1、2）；threats 是她的威胁点（淡朱的点）；
    *   numbers 在子上标手数（看以前的局、复盘）。moveList 是下过的格子（标手数用）；ring 是复盘里正在讲的那一手（朱圈）；
    *   游历：cells 里 3 是石头；hidden 是淡掉不画的子（Set）；small 是 13 路（外圈盖一层）
@@ -399,8 +399,14 @@ export function createBoardView(canvas, spec) {
     });
     // 复盘里该下的（三种棋一个画法，web/marks.js）：半透明的子 + 石青虚线圈 + 右上角小号
     const should = (state.should ?? []).filter((m) => !state.cells[m.s]);
+    // 带 cur 的是一步步摆的线（复盘「该下的」、争一手罚你的那条）：子几乎不透明，号写在子中间，正摆的这一手圈加粗
     for (const m of should) {
       const [cx, cy] = xy(m.s);
+      if (typeof m.cur === "boolean") {
+        B.stone(cx, cy, m.color, { alpha: LINE_STEP.alpha, shadow: false });
+        drawLineStep(g, { x: cx, y: cy, step, n: m.n, count: m.total ?? should.length, cur: m.cur, hint: colors.hint, font: NUM_FONT, stone: m.color });
+        continue;
+      }
       B.stone(cx, cy, m.color, { alpha: SHOULD_ALPHA, shadow: false });
       drawShould(g, { x: cx, y: cy, step, n: m.n, count: should.length, hint: colors.hint, on: colors.whiteHi, font: NUM_FONT });
     }
