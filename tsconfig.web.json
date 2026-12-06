@@ -98,6 +98,7 @@
     "web/marks.js",
     "web/menu/index.js",
     "web/menu/pages.js",
+    "web/menu/row.js",
     "web/menu/sheet.js",
     "web/mimic.js",
     "web/motion.js",

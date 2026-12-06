@@ -69,12 +69,19 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
   const at = (n: string) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
   const playGomoku = (page: Page) => page.evaluate((m) => (window as never as { __boardGamesSetup(m: number[], o: Msg): void }).__boardGamesSetup(m, { you: "black" }), ["H8", "H9", "I7", "G9"].map(at));
 
-  it("开窗：没在下，五子棋的签墨底，新局笺盖在虚化的棋盘上，焦点能到「开始」", async () => {
+  it("开窗：没在下，五子棋的签墨底，新局页没有纸、不虚化，右边一列字，天元上一颗子", async () => {
     const page = await open();
     expect(await page.getAttribute("#k-gomoku", "aria-selected")).toBe("true");
     expect(await page.isVisible("#sheet")).toBe(true);
-    expect(await page.evaluate(() => document.getElementById("wrap")!.hasAttribute("data-sheet"))).toBe(true);
-    expect(await page.textContent("#sheet-line")).toBe("对弈 · 五子棋 · 15 路 · 你执黑先下");
+    expect(await page.evaluate(() => document.getElementById("wrap")!.hasAttribute("data-sheet"))).toBe(false);
+    expect(await page.evaluate(() => document.getElementById("sheet")!.hasAttribute("data-np"))).toBe(true);
+    // 不是对话框，不盖别的；菜单那一列也不跟着出来
+    expect(await page.getAttribute("#sheet", "role")).toBe("group");
+    expect(await page.isVisible("#menu")).toBe(false);
+    expect(await page.textContent("#sheet-line")).toBe("五子棋 · 15 路");
+    // 执黑：天元上一颗黑子、底下写「点天元，落下第一子」，按钮的名字报给读屏
+    expect(await page.getAttribute("#sheet-go", "aria-label")).toBe("执黑，落下第一子");
+    expect(await page.textContent("#np-hint b")).toBe("点天元，落下第一子");
     expect(await page.textContent("#status")).toBe("准备好了");
     await page.close();
   }, 20_000);
@@ -276,18 +283,15 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     }
   }, 40_000);
 
-  it("下着时新局页的主按钮是「开新局」：刚下过的，先问「现在开新局算你认输」，认输了接着开新的；隔了 30 分钟以上的直接重开（那一盘作废，不算输）", async () => {
+  it("下着时点「新局」：不盖笺，直接问「现在另开一局算你认负」（焦点在「接着下」），认负了接着开新的；隔了 30 分钟以上的直接重开（那一盘作废，不算输）", async () => {
     let page = await open();
     await playGomoku(page);
     const n = (await sent(page, "game-start")).length;
     // 快照里带着最后一手的时间（关了窗再开时照它算隔了多久）
     expect(typeof ((await sent(page, "snap")).at(-1)!.snap as Msg).movedAt).toBe("number");
     await openPage(page, "new");
-    // 用词：开新局 → 另开一局、认输 → 认负、这一盘 → 这一局
-    expect(await page.textContent("#sheet-go")).toBe("另开一局");
-    expect(await page.getAttribute("#sheet-go", "title")).toBe("这一局还没下完：现在另开一局算你认负");
-    await page.click("#sheet-go");
-    // 菜单收起，桌上问一句；「接着下」不动
+    // 没有笺、不虚化，棋盘上问一句；「接着下」不动
+    expect(await page.isVisible("#sheet")).toBe(false);
     expect(await page.isVisible("#menu")).toBe(false);
     expect(await page.textContent("#confirm-say")).toBe("这一局还没下完，现在另开一局算你认负。");
     expect(await page.textContent("#confirm-yes")).toBe("认负，另开一局");
@@ -295,9 +299,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.click("#confirm-no");
     expect((await state(page)).moves).toBe(4);
     expect(await sent(page, "game-end")).toHaveLength(0);
-    // 「认输，开新局」：照认输收尾，接着开新的
+    // 「认负，另开一局」：照认负收尾，接着开新的
     await openPage(page, "new");
-    await page.click("#sheet-go");
     await page.click("#confirm-yes");
     expect((await sent(page, "game-end")).at(-1)).toMatchObject({ game: "gomoku", result: "her", resigned: true });
     expect(await sent(page, "game-start")).toHaveLength(n + 1);
@@ -309,8 +312,6 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     const n2 = (await sent(page, "game-start")).length;
     await (page as unknown as { clock: { fastForward(ms: number): Promise<void> } }).clock.fastForward(31 * 60 * 1000);
     await openPage(page, "new");
-    expect(await page.getAttribute("#sheet-go", "title")).toBe("这一局隔了很久，直接重开（不算输）");
-    await page.click("#sheet-go");
     expect(await page.isVisible("#confirm")).toBe(false);
     expect(await sent(page, "game-end")).toHaveLength(0);
     expect(await sent(page, "game-start")).toHaveLength(n2 + 1);
@@ -326,19 +327,19 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.evaluate((s) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "seals", seals: { gomoku: s } }), old);
     expect((await state(page)).moves).toBe(4);
     await openPage(page, "new");
-    expect(await page.textContent("#sheet-go")).toBe("另开一局");
-    await page.click("#sheet-go");
     expect(await page.isVisible("#confirm")).toBe(false);
     expect(await sent(page, "game-start")).toHaveLength(1);
     await page.close();
   }, 40_000);
 
-  it("执子：新局页一行「随机 · 执黑（先下）· 执白」默认随机，挑了记下（按棋种）；随机到她先手她先走一步", async () => {
+  it("执子：新局页一行「猜先 · 执黑 · 执白」默认猜先，挑了记下（按棋种），天元上的子和底下的字跟着换；猜到她先手她先走一步", async () => {
     // 没挑过（老玩家、新装）：随机；象棋的字照象棋
     let page = await open({ sides: undefined });
     expect(await page.isVisible("#sheet-side")).toBe(true);
     expect(await page.getAttribute('#sheet [data-side="random"]', "aria-checked")).toBe("true");
-    expect(await page.textContent("#sheet-line")).toBe("对弈 · 五子棋 · 15 路 · 先后随机");
+    expect(await page.textContent('#sheet [data-side="random"]')).toBe("猜先");
+    expect(await page.getAttribute("#sheet-go", "data-side")).toBe("random");
+    expect(await page.textContent("#np-hint b")).toBe("点天元猜先");
     // 掷到她先（rng 定成 0.9）：她执黑，先下一手
     await page.evaluate(() => (window as never as { __boardGamesRng(f: () => number): void }).__boardGamesRng(() => 0.9));
     await page.click("#sheet-go");
@@ -353,7 +354,9 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     page = await open({ sides: undefined });
     await page.click('#sheet [data-side="second"]');
     expect((await lastPrefs(page)).sides).toEqual({ gomoku: "second" });
-    expect(await page.textContent("#sheet-line")).toBe("对弈 · 五子棋 · 15 路 · 她执黑先下");
+    expect(await page.getAttribute("#sheet-go", "data-side")).toBe("second");
+    expect(await page.getAttribute("#sheet-go", "aria-label")).toBe("执白，请她先落");
+    expect(await page.textContent("#np-hint b")).toBe("她执黑先落");
     await clickKind(page, "xiangqi");
     expect(await page.textContent('#sheet [data-side="first"]')).toBe("执红（先走）");
     expect(await page.getAttribute('#sheet [data-side="random"]', "aria-checked")).toBe("true");
@@ -365,6 +368,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
     // 启蒙、残局没有这一行
     page = await open({ sides: undefined });
+    await openPage(page, "new");
     await page.click('#menu [data-mm="puzzle"]');
     expect(await page.isVisible("#sheet-side")).toBe(false);
     await page.close();
@@ -484,6 +488,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     expect(await page.textContent("#menu-primer-name")).toBe("启蒙");
     await page.close();
     page = await open();
+    await openPage(page, "new");
     await page.click('#menu [data-mm="puzzle"]');
     expect(await sent(page, "puzzle-want")).toHaveLength(0);
     expect(await page.isVisible("#sheet")).toBe(true);
@@ -507,19 +512,26 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
   }, 20_000);
 
-  it("下着的时候点上沿「玩法 · 难度」：笺写「下一局起」，按钮是「开新局」，Esc 收起", async () => {
+  it("五子棋下着的时候点上沿「玩法 · 难度」：不盖笺，直接问认负，Esc = 接着下；还没下过子的回到空盘", async () => {
     const page = await open();
     await playGomoku(page);
     expect(await page.isVisible("#sheet")).toBe(false);
     await page.click("#modeline");
-    expect(await page.isVisible("#sheet")).toBe(true);
-    expect(await page.textContent("#sheet-line")).toContain("下一局起");
-    // 下着时主按钮从「收起」变成「开新局」（点了怎么样见下面「开新局」那一条），收起照旧 Esc、×
-    expect(await page.textContent("#sheet-go")).toBe("另开一局"); // 用词：开新局 → 另开一局
-    await page.keyboard.press("Escape");
     expect(await page.isVisible("#sheet")).toBe(false);
+    expect(await page.isVisible("#confirm")).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await page.isVisible("#confirm")).toBe(false);
     expect((await state(page)).moves).toBe(4);
     await page.close();
+    // 开了局、她还没落子你也没下：点「新局」直接回到空盘，不问、不算一局
+    const page2 = await open();
+    await page2.click("#sheet-go");
+    expect((await sent(page2, "game-start")).length).toBe(1);
+    await page2.click("#modeline");
+    expect(await page2.isVisible("#confirm")).toBe(false);
+    expect(await page2.getAttribute("#sheet", "data-np")).toBe("");
+    expect(await page2.textContent("#status")).toBe("准备好了");
+    await page2.close();
   }, 20_000);
 
   it("换棋种淡出淡入（假时钟）：先挂 k-out，160 ms 换上、k-in，再 220 ms 拿掉；减少动效时直接换", async () => {
@@ -838,6 +850,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     for (const c of cases) {
       const page = await open({ game: c.game }, { size: { width: 1200, height: 780 } });
       if (c.mode === "journey") await page.evaluate((g) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "journey", game: g, view: { open: true } }), c.game);
+      await openPage(page, "new");
       await page.click(`#menu [data-mm="${c.mode}"]`);
       await page.click("#sheet-go");
       expect(await page.textContent("#status"), c.mode).toBe(c.status);
@@ -870,6 +883,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       expect(bad).toEqual([]);
       // 回去：照它自己的存档接着（启蒙回到课表，游历再要一次这一趟）；还没下子，新局笺「开始」就回去
       await page.click("#modeline");
+      await openPage(page, "new");
       await page.click(`#menu [data-mm="${c.mode}"]`);
       await page.click("#sheet-go");
       expect(await page.textContent("#status")).toBe(c.status);
@@ -925,8 +939,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
   it("第一次打开：上沿只有签和「准备好了」（没有灰着的悔棋、认输、第二个「开始」）；侧边栏她一句开场 + 几种玩法各一句", async () => {
     const page = await open();
     for (const id of ["#act1", "#act2", "#act3", "#modeline"]) expect(await page.isVisible(id), id).toBe(false);
-    // 开窗是菜单里「新局」那一页（新局笺），她的开场在「和她说话」那一页
-    expect(await page.isVisible("#menu")).toBe(true);
+    // 开窗就是新局页（五子棋，不带菜单那一列），她的开场在「和她说话」那一页
+    expect(await page.isVisible("#menu")).toBe(false);
     expect(await page.isVisible("#sheet")).toBe(true);
     // 「和她说话」那一页并进了右边那张「这一局」，还没开局时没有「这一局」（那一条不出），开场那一块写着但看不见；
     // 新局页上的玩法自己带一句说明。字照旧写好（开了局、打开那张笺时是对话的地方）
@@ -1005,6 +1019,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       const w = window as never as { __deliver(m: Msg): void };
       w.__deliver({ type: "journey", game: "gomoku", view: { open: true } });
     });
+    await openPage(page, "new");
     await page.click('#menu [data-mm="journey"]');
     await page.click("#sheet-go");
     // 没有这一趟的数据时（假宿主）只验小笺接得上：页面那一层给了 confirm

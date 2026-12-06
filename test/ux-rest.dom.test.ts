@@ -307,13 +307,16 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
 
   // ── ── 
 
-  it("新局笺：鼠标点过单选项以后焦点停在那一项上，回车也开局（旁边写着「回车」）", async () => {
+  it("新局页（五子棋）：点过单选项以后焦点停在那一项上，回车只按它自己，不开局；开局是天元那一颗", async () => {
     const page = await open();
     await page.evaluate(() => (document.querySelector("#menubtn") as any).click());
     await page.click('#menu [data-mm="play"]');
     await page.click('#sheet [data-level="normal"]');
     expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-checked"))).not.toBeNull();
     await page.keyboard.press("Enter");
+    await page.clock.runFor(500);
+    expect((await page.evaluate(() => (window.__sent as Msg[]).filter((m) => m.type === "game-start"))).length).toBe(0);
+    await page.click("#sheet-go");
     await page.clock.runFor(500);
     expect((await page.evaluate(() => (window.__sent as Msg[]).filter((m) => m.type === "game-start"))).length).toBe(1);
     await page.close();

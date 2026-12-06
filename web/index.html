@@ -185,6 +185,8 @@
           </div>
           <!-- 新局笺（docs/board-games-ui.md §3.2）：没在下的时候盖在虚化的棋盘上；下着的时候点上沿「玩法 · 难度」打开，改的是下一局 -->
           <div id="sheet" class="sheet" role="dialog" aria-labelledby="sheet-h" hidden>
+            <!-- 新局页（五子棋，空盘落子）里这一栏是棋盘右边不带底的一列；别的棋、笺的样子里它不起作用（display: contents） -->
+            <div class="sheet-col">
             <!-- 笺头：标题、这一盘是什么；「细则」开关钉在右上角（笺的上沿不动、往下长，展开收起时这个按钮不挪地方） -->
             <div class="sheet-head">
               <h2 id="sheet-h"><span>新局</span><small id="sheet-line"></small></h2>
@@ -215,13 +217,14 @@
                 </div>
                 <div class="note" id="mode-note"></div>
               </div>
-              <div id="sheet-levels">
+              <div id="sheet-levels" data-row>
                 <div class="lbl" id="lbl-level">难度</div>
                 <div class="seg levels" role="radiogroup" aria-labelledby="lbl-level">
                   <button data-level="adaptive" role="radio" id="lv-adaptive">棋逢对手</button><button data-level="easy" role="radio">手下留情</button
                   ><button data-level="normal" role="radio">认真</button><button data-level="hard" role="radio">全力以赴</button
                   ><button data-level="strong" role="radio" id="lv-strong" hidden>最强</button>
                 </div>
+                <button class="row-change link" type="button" aria-expanded="false" aria-label="换难度">换</button>
                 <div class="note" id="level-note"></div>
               </div>
               <!-- 执子：随机（默认）· 执先走的那一方 · 执后走的那一方；按棋种记，字照棋种换（kinds.js 的 SIDE_NAME） -->
@@ -234,12 +237,13 @@
                 <div class="note" id="side-note"></div>
               </div>
               <!-- 限时（docs/board-games/timer-design.md）：不限时 · 快 · 中 · 慢，按棋种记；每人总时间加读秒，超时判负。她提过限时才出现（棋缘 blitz） -->
-              <div id="sheet-limit" hidden>
+              <div id="sheet-limit" data-row hidden>
                 <div class="lbl" id="lbl-limit">限时</div>
                 <div class="seg" role="radiogroup" aria-labelledby="lbl-limit">
                   <button data-limit="off" role="radio">不限时</button><button data-limit="fast" role="radio">快</button
                   ><button data-limit="mid" role="radio">中</button><button data-limit="slow" role="radio">慢</button>
                 </div>
+                <button class="row-change link" type="button" aria-expanded="false" aria-label="换限时">换</button>
                 <div class="note" id="limit-note"></div>
               </div>
               <!-- 指点（并进对弈，是对弈里一个开关，和难度各管各的——难度管她下多强，指点管她帮不帮你）：
@@ -249,6 +253,10 @@
                 <div class="seg" role="radiogroup" aria-labelledby="lbl-coach">
                   <button data-coach="off" role="radio">自己下</button><button data-coach="on" role="radio">她在旁边指点</button>
                 </div>
+                <!-- 新局页里指点是一个开关（旁边小「?」悬停、聚焦都出说明）；笺的样子里还是上面那一对单选 -->
+                <button id="coach-help" class="np-help" type="button" aria-describedby="coach-tip">?</button>
+                <button id="coach-sw" class="np-switch" type="button" role="switch" aria-checked="false" aria-labelledby="lbl-coach"><i></i></button>
+                <p id="coach-tip" class="np-tip" role="tooltip">开着：她在旁边看你下，下坏了拦一下，你要提示、问为什么都行。指点局不算成绩。</p>
                 <div class="note" id="coach-note"></div>
               </div>
               <div id="go-set" class="sheet-two" hidden>
@@ -303,9 +311,12 @@
                 </div>
               </div>
             </div>
+            </div>
             <!-- 细则：路数、让子、执红执黑、花样、长说明先收着（docs/board-games-ui.md U2），点笺头的「细则」展开；收没收记在偏好里 -->
             <div class="sheet-go">
               <button id="sheet-go" class="chip ink big" type="button">开始</button><span class="note" aria-hidden="true">回车</span>
+              <!-- 新局页：天元上的子（点它就开局）底下的两行字；读屏：选了执子以后报新的一句 -->
+              <p id="np-hint" class="np-hint" aria-live="polite" hidden><b></b><span></span></p>
               <!--右边那两个链接拿掉了；棋录在 Esc 菜单，棋谱本在菜单「棋缘」那一页 -->
             </div>
           </div>

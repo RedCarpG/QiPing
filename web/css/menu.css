@@ -314,7 +314,7 @@
   background: none;
 }
 /* 新局笺：菜单里「新局」那一页（开局前一直是这一页） */
-.card[data-page="new"] #sheet {
+.card[data-page="new"] #sheet:not([data-np]) {
   position: fixed;
   z-index: 42;
   top: 3rem;
@@ -328,14 +328,14 @@
   border: none;
   backdrop-filter: none;
 }
-.card[data-page="new"] #sheet::before,
-.card[data-page="new"] #sheet::after {
+.card[data-page="new"] #sheet:not([data-np])::before,
+.card[data-page="new"] #sheet:not([data-np])::after {
   display: none;
 }
 .card[data-layout="narrow"][data-page] .menu {
   display: none;
 }
-.card[data-layout="narrow"][data-page="new"] #sheet {
+.card[data-layout="narrow"][data-page="new"] #sheet:not([data-np]) {
   transform: none !important;
   translate: none !important;
   visibility: visible !important;

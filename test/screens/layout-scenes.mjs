@@ -109,7 +109,10 @@ export default {
         await p.waitFor('(window.__boardGamesFeel?.finish?.(), document.getElementById("ledger").classList.contains("rv"))', 12_000);
       },
     },
-    "sheet-new": { url: "?theme={theme}", steps: async (p) => (await base(p), await menuPage(p, "new")) },
+    // 五子棋的空盘落子新局页（没开菜单）：棋盘右边一列字、天元上一颗子
+    "new-page": { url: "?theme={theme}", steps: async (p) => await base(p) },
+    // 围棋的新局笺（五子棋的新局页在 new-page；围棋、象棋换成新局页以前这一张还是纸笺）
+    "sheet-new": { url: "?theme={theme}", steps: async (p) => (await base(p, { game: "go", primerAsked: { go: true, xiangqi: true } }), await menuPage(p, "new")) },
     menu: { url: "?theme={theme}", steps: async (p) => (await base(p), await p.click("#menubtn")) },
     settings: { url: "?theme={theme}", steps: async (p) => (await base(p), await menuPage(p, "settings")) },
     bond: { url: "?theme={theme}", steps: async (p) => (await base(p), await menuPage(p, "bond")) },

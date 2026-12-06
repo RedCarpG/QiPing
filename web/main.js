@@ -60,7 +60,7 @@ import { brushable, modeText, richText, thinkingNode, whenText } from "./side.js
 import { S, host } from "./page-state.js";
 import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch.js";
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
-import { ADAPT_TIP, freshDots, movedAt, movedN, playingNow, renderSheet, sheetBack, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
+import { ADAPT_TIP, freshDots, movedAt, movedN, npOn, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
 import { askSum, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
 import { goLineAt, renderGoReview, renderReview, renderXqReview, toggleOwn } from "./review/page.js";
 import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
@@ -3341,7 +3341,7 @@ function layout() {
     // 棋盘居中：两边的桌面一样宽，左边她（她的罐 / 盒、她竖写的那一句、「对话」），右边这一盘（你的罐 / 盒、「本局」）
     side = Math.floor(Math.min(W - 2 * tab - 8, H - ry) * inset);
     // 题签（启蒙、残局做题）：右边至少让出 deskMin() 宽，放不下棋盘就小一点；左边那条约占空出来的三分之一
-    const dm = S.deskOn ? deskMin() : 0;
+    const dm = S.deskOn || S.npOn ? deskMin() : 0;
     if (dm) side = Math.max(Math.min(side, 200), Math.min(side, W - 2 * tab - dm - DESK_GAP * 2 - 8));
     const free = Math.max(0, W - 2 * tab - side);
     const L = dm ? Math.max(8, Math.min(free / 2, Math.max(8, Math.round(free * 0.34)), free - dm - DESK_GAP * 2)) : free / 2;
@@ -3357,7 +3357,7 @@ function layout() {
     // 窄窗口复盘：笺在下面，棋盘缩到上面那一截（不被笺盖住）
     if (narrow && lowPaper) side = Math.min(side, Math.floor(H0 * RV_NARROW_TOP - rt - 8));
     // 窄窗口做题：题签在棋盘下面，棋盘最多到窗口高的 DESK_NARROW_TOP
-    else if (narrow && S.deskOn) side = Math.max(Math.min(side, 220), Math.min(side, Math.floor(H0 * DESK_NARROW_TOP - rt - 8)));
+    else if (narrow && (S.deskOn || S.npOn)) side = Math.max(Math.min(side, 220), Math.min(side, Math.floor(H0 * DESK_NARROW_TOP - rt - 8)));
   }
   $("slips").dataset.dir = dir;
   setSlipEdge(rootEm() * (narrow ? SLIP_EDGE_EM_NARROW : SLIP_EDGE_EM));
@@ -3504,6 +3504,8 @@ function placeSlips() {
       desk.style.maxHeight = `${Math.round(bottom - Math.max(8, b.y))}px`;
     }
   }
+  // 新局页（五子棋）：右栏和天元上的子
+  if (S.npOn) placeNewPage({ x: b.x, y: b.y, s: b.s, W, H, narrow, tab: chatTab(), gap: DESK_GAP, w: Math.min(deskMin() + 40, rootEm() * 26), bottom: Math.max(b.y + 160, rightPropTop(S.kind, b.s, H) - 12) });
   // 她那一句（宽、中窗口）：她那一边（棋盘左边那条桌面）的正中，从她的罐 / 盒底下往下到棋盘下沿
   const hl = $("herline");
   const ch = $("chat");
@@ -3512,7 +3514,7 @@ function placeSlips() {
     const say = $("herline-say");
     const other = $("herline-mood").offsetHeight + $("herline-offer").offsetHeight + 40;
     // 左上角是她那只罐 / 盒，这一句从它底下起
-    const propsOn = !$("board").hidden && !sheetShown();
+    const propsOn = !$("board").hidden && !sheetCovers();
     const bottom = b.y + b.s - 30;
     const top0 = Math.max(b.y + Math.min(24, b.s * 0.04), propsOn ? leftPropBottom(S.kind, b.s, b.y) + 16 : 0);
     const avail = Math.max(60, bottom - top0 - other);
@@ -3551,7 +3553,7 @@ function placeSlips() {
   kr.style.top = `${Math.round(b.y + b.s + 4)}px`;
   // 桌上的摆件：棋盘看得见时才放（课表、游历地图那几页不放）；象棋盒里装着吃掉的子。
   // 窄窗口题签开着时也不放：题签的字直接写在棋盘下面的桌上，两角的罐 / 盒会压住字
-  const on = !$("board").hidden && !sheetShown() && !(narrow && S.deskOn);
+  const on = !$("board").hidden && !sheetCovers() && !(narrow && (S.deskOn || S.npOn));
   const capsAll = on && S.kind === "xiangqi" ? (alt()?.caps?.() ?? []) : [];
   // 刚吃的那一颗先不画进棋盒（桌上那一颗从淡到实落进去，CAP_HOLD 毫秒后再画进光照层）
   // 只在吃子动画真的在播时扣住（摆局面、悔棋、关了再开不扣）；到点还没被 finish 放掉才补画一次
@@ -3847,6 +3849,8 @@ board.addEventListener("click", (e) => {
   if (S.viewing) return;
   // 下完了点棋盘不再开新局（用棋盘上「再来一盘」那一条、上沿按钮或回车）；启蒙、残局、游历照旧
   if (alt().started && alt().over && !primerOn()) return;
+  // 新局页：点天元那颗子才开局，点盘上别处不算
+  if (npOn()) return;
   if (!alt().started || alt().over) return startGame();
   alt().click(...local(e));
   render();
@@ -4281,6 +4285,8 @@ $("sheet-go").addEventListener("click", sheetGo);
 // 焦点在单选项上按回车也当「开始」（单选项本来就选上了，回车没有别的用处；花样那种开关不管）
 $("sheet").addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  // 新局页里回车只按焦点那一个键（开局是天元那一颗）
+  if (S.npOn) return;
   const b = /** @type {HTMLElement} */ (e.target).closest?.("button[aria-checked]");
   if (!b || b.closest("#sheet-ask")) return;
   const go = /** @type {HTMLButtonElement} */ ($("sheet-go"));

@@ -9,6 +9,7 @@ import { KIND_NAME, SIDE_NAME, sheetLine, sheetModes, sheetRows, sideOf, withSid
 import { closeMenu } from "./index.js";
 import { renderNoModel } from "./pages.js";
 import { TIERS, limitOf, tierLabel, tierNote } from "../timing.js";
+import { closeRows, initRows } from "./row.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -28,6 +29,16 @@ export function sheetIdle() {
 }
 export const sheetShown = () => sheetIdle() || (S.sheetPinned && !S.viewing && !S.review && !S.branch);
 
+/**
+ * 新局页（空盘落子）：五子棋棋盘空着的时候没有纸笺、不虚化，棋盘右边一列字，天元上的子点了就开局。
+ * 围棋、象棋还是原来的笺（等 PR B）；五子棋在启蒙、残局、游历里点「换玩法」、下完了点上沿，打开的也还是笺。
+ */
+export const npOn = () => S.kind === "gomoku" && sheetIdle() && !H.asking();
+/** 盖在棋盘上的笺（虚化、藏摆件、藏对话）开着：新局页不算。 */
+export const sheetCovers = () => sheetShown() && !npOn();
+S.npOn = false;
+initRows();
+
 /** 启蒙、残局、游历里棋盘那一块现在是哪一种（笺上挑的还是它就只是收起，挑了别的才是「开始」）。 */
 export function sideNow() {
   if (!H.sideMode()) return null;
@@ -41,6 +52,8 @@ function wagerFirst() {
   return firstBy(S.prefs.mode, GAME[S.kind].handicap(S.prefs));
 }
 
+/** 新局页上执子三个字（猜先替掉「随机」；字不带「先下」，谁先写在天元底下）。 */
+const NP_SIDE = { random: "猜先", first: "执黑", second: "执白" };
 /**
  * 新局笺「执子」那一行：随机 · 执先走的 · 执后走的，按棋种记（prefs.sides）。启蒙、残局、游历没有这一行；
  * 围棋让子局照让子（受让的执黑）、象棋让先照谁让谁，这一行点不了、底下一句说为什么。
@@ -53,8 +66,9 @@ function renderSides() {
   const fixed = GAME[S.kind].handicapNote(S.prefs, pm);
   const first = wagerFirst();
   const cur = sideOf(S.prefs, S.kind);
+  const np = npOn();
   for (const b of /** @type {NodeListOf<HTMLButtonElement>} */ (row.querySelectorAll("[data-side]"))) {
-    b.textContent = SIDE_NAME[S.kind][b.dataset.side];
+    b.textContent = np ? NP_SIDE[b.dataset.side] : SIDE_NAME[S.kind][b.dataset.side];
     H.setRadio(b, b.dataset.side === cur);
     b.disabled = !!fixed;
   }
@@ -102,7 +116,13 @@ function renderCoach() {
   const on = S.prefs.mode === "guide";
   for (const b of row.querySelectorAll("[data-coach]")) H.setRadio(b, (b.dataset.coach === "on") === on);
   $("coach-note").textContent = on ? "要提示、问为什么都行，下坏了她拦一下。指点局不算成绩。" : "";
+  $("coach-sw").setAttribute("aria-checked", String(on));
 }
+$("coach-sw").addEventListener("click", () => {
+  S.prefs.mode = S.prefs.mode === "guide" ? "play" : "guide";
+  H.savePrefs();
+  H.render();
+});
 for (const b of document.querySelectorAll("[data-coach]"))
   b.addEventListener("click", () => {
     S.prefs.mode = b.dataset.coach === "on" ? "guide" : "play";
@@ -155,6 +175,7 @@ function newOverPlaying() {
  * 焦点到棋盘（启蒙的课表那一块是 #primer-list）。菜单收起本来就是直接藏（hidden），动效「少」「关」一样。
  */
 function boardAfterStart() {
+  closeRows();
   if (S.menuOpen || S.menuPage) {
     S.menuOpen = false;
     S.menuPage = null;
@@ -184,6 +205,13 @@ export function sheetGo() {
 export function toggleSheet() {
   if (S.viewing || S.review || S.branch) return;
   if (sheetIdle()) return $("sheet-go").focus();
+  // 五子棋下着时点「新局」「玩法 · 难度」：不盖笺，直接问认负；开了局、还没下过子的就回到空盘
+  if (S.kind === "gomoku" && !H.primerOn() && !S.sheetPinned && H.alt().started && !H.alt().over) {
+    if (H.mustSettle()) return newOverPlaying();
+    H.alt().idle?.();
+    H.render();
+    return $("sheet-go").focus();
+  }
   S.sheetPinned = !S.sheetPinned;
   H.render();
   // 启蒙、残局、游历里打开：焦点在现在这个玩法上（宽窗口新局页上没有玩法那一行，是菜单顶上那一枚）
@@ -241,9 +269,16 @@ export function renderSheet() {
   const shown = sheetShown() && !(S.menuPage && S.menuPage !== "new");
   const sheet = $("sheet");
   sheet.hidden = !shown;
-  $("wrap").toggleAttribute("data-sheet", shown);
-  // 新局笺开着：虚化的盘上不画窗影、树影
-  H.lighting.setCalm(shown);
+  const np = shown && npOn();
+  if (np !== S.npOn) {
+    S.npOn = np;
+    // 右边那一列要的地方（layout 里让出），进出时重排一次
+    queueMicrotask(H.layout);
+  }
+  sheet.toggleAttribute("data-np", np);
+  $("wrap").toggleAttribute("data-sheet", shown && !np);
+  // 新局笺开着：虚化的盘上不画窗影、树影（新局页不虚化）
+  H.lighting.setCalm(shown && !np);
   if (!shown) {
     S.sheetPeek = false;
     freshDots.clear();
@@ -272,8 +307,10 @@ export function renderSheet() {
   const on = [v.blitz && (S.kind === "gomoku" ? `限时 · ${tierLabel("gomoku", limitOf(S.prefs, "gomoku"))}` : "快棋"), v.series && "三局两胜", v.renju && "连珠禁手", v.mirror && "镜子局"].filter(Boolean);
   if (!more && on.length) $("sheet-line").textContent += ` · ${on.join(" · ")}`;
   $("sheet-x").hidden = sheetIdle();
-  $("sheet-go").textContent = H.mustSettle() ? "另开一局" : sheetCloses() ? "收起" : "开始";
-  $("sheet-go").title = H.mustSettle() ? (staleGame() ? "这一局隔了很久，直接重开（不算输）" : "这一局还没下完：现在另开一局算你认负") : "";
+  if (!np) {
+    $("sheet-go").textContent = H.mustSettle() ? "另开一局" : sheetCloses() ? "收起" : "开始";
+    $("sheet-go").title = H.mustSettle() ? (staleGame() ? "这一局隔了很久，直接重开（不算输）" : "这一局还没下完：现在另开一局算你认负") : "";
+  }
   // 第一次下围棋、象棋：她问「会下吗」——答之前笺上只有这一问
   const ask = H.asking();
   $("sheet-ask").hidden = !ask;
@@ -334,4 +371,93 @@ export function renderSheet() {
   renderSides();
   renderLimit();
   renderCoach();
+  renderNewPage(np, sheet);
+}
+
+/**
+ * 新局页（五子棋）：标题底下一行、天元上的子和它底下的字、右栏里「换玩法」只留残局和游历。
+ * 笺的样子里把这些还原（role、名字、开始按钮的字）。
+ */
+function renderNewPage(np, sheet) {
+  const go = $("sheet-go");
+  if (!np) {
+    sheet.setAttribute("role", "dialog");
+    sheet.setAttribute("aria-labelledby", "sheet-h");
+    sheet.removeAttribute("aria-live");
+    if (go.dataset.np) {
+      delete go.dataset.np;
+      delete go.dataset.side;
+      go.removeAttribute("aria-label");
+      go.className = "chip ink big";
+    }
+    $("np-hint").hidden = true;
+    $("lbl-mode").textContent = "玩法";
+    return;
+  }
+  $("lbl-mode").textContent = "换玩法";
+  // 不是对话框：它不盖别的东西
+  sheet.setAttribute("role", "group");
+  sheet.removeAttribute("aria-labelledby");
+  sheet.setAttribute("aria-label", `新局 · ${KIND_NAME[S.kind]}`);
+  $("sheet-line").textContent = sheetLine(S.kind, S.prefs, { first: null }).split(" · ").slice(0, 2).join(" · ");
+
+  for (const b of sheet.querySelectorAll("#sheet-modes [data-mode]")) if (b.dataset.mode === "play" || b.dataset.mode === "guide") b.hidden = true;
+  // 天元：一黑一白叠着（猜先）、一颗黑子（执黑）、一颗淡黑子（执白，是她的）
+  const first = wagerFirst();
+  const eff = first === "you" ? "first" : first === "her" ? "second" : sideOf(S.prefs, S.kind);
+  const text = {
+    random: ["点天元猜先", "猜中你执黑先下，猜错她先", "猜先，开局：猜中你执黑先下，猜错她先"],
+    first: ["点天元，落下第一子", "", "执黑，落下第一子"],
+    second: ["她执黑先落", "点天元请她落子", "执白，请她先落"],
+  }[eff];
+  if (go.dataset.np !== "1") {
+    go.dataset.np = "1";
+    go.className = "np-center";
+    go.replaceChildren(...["b", "w"].map((c) => Object.assign(document.createElement("i"), { className: `np-stone ${c}` })));
+  }
+  go.dataset.side = eff;
+  go.setAttribute("aria-label", first ? `赌注：${first === "you" ? "你" : "她"}先下，${text[2]}` : text[2]);
+  go.title = "";
+  const hint = $("np-hint");
+  hint.hidden = false;
+  const [b, sub] = /** @type {HTMLElement[]} */ ([...hint.children]);
+  b.textContent = first ? `赌注：这一盘${first === "you" ? "你" : "她"}先下` : text[0];
+  sub.textContent = first ? "点天元开局" : text[1];
+}
+$("sheet-modes").addEventListener("click", (e) => {
+  // 新局页里「换玩法」点了就进（笺的样子里是选好、再按开始）；选好的那一下 main.js 里已经处理。
+  // 程序转发的点击（菜单顶上挑的玩法）只是选好，不算
+  if (e.isTrusted && S.npOn && /** @type {Element} */ (e.target).closest("[data-mode]")) sheetGo();
+});
+
+/**
+ * 摆新局页：天元（棋盘正中）上的子、右栏。宽窗口右栏在棋盘右边桌面上、上沿和棋盘齐、底在你那只罐上面；窄窗口在棋盘下面。
+ * g：棋盘在 #wrap 里的位置 { x, y, s }、窗口 { W, H }、纸签宽 tab、让给右栏的空隙 gap、右栏宽 w、宽窗口右栏最低到哪 bottom、narrow
+ */
+export function placeNewPage(g) {
+  if (!S.npOn) return;
+  const sheet = $("sheet");
+  sheet.style.setProperty("--np-cx", `${Math.round(g.x + g.s / 2)}px`);
+  sheet.style.setProperty("--np-cy", `${Math.round(g.y + g.s / 2)}px`);
+  sheet.style.setProperty("--np-r", `${Math.round(g.s * 0.031)}px`);
+  const col = /** @type {HTMLElement} */ (sheet.querySelector(".sheet-col"));
+  let left;
+  let top;
+  let width;
+  let maxH;
+  if (g.narrow) {
+    left = 8;
+    top = Math.round(g.y + g.s + 6);
+    width = Math.max(160, g.W - 16 - g.tab);
+    maxH = Math.max(90, g.H - top - 8);
+  } else {
+    left = Math.round(g.x + g.s + g.gap);
+    top = Math.round(Math.max(8, g.y));
+    width = Math.max(160, Math.min(g.w, g.W - left - g.tab - g.gap));
+    maxH = Math.max(120, g.bottom - top);
+  }
+  col.style.left = `${left}px`;
+  col.style.top = `${top}px`;
+  col.style.width = `${width}px`;
+  col.style.maxHeight = `${maxH}px`;
 }
