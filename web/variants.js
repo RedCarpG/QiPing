@@ -10,6 +10,7 @@ import { DELTA, pickLike } from "./mimic.js";
  * @typedef {{
  *   access: { debug: boolean, debuggable: boolean, as: string | null, stage: number, real: number, stageName: string, can: Record<string, boolean>, hidden?: boolean },
  *   mimic: Record<string, { profile: any, rate: number }>,
+ *   temper: { on: boolean, temperament: number, base: { k: string, w: number } | null },
  *   wager: { owe?: Owe | null, cur?: unknown, [more: string]: unknown } | null,
  *   series: { game: string, you: number, her: number } | null,
  * }} Q2State
@@ -24,6 +25,8 @@ export const Q2 = {
   access: { debug: false, debuggable: true, as: null, stage: 0, real: 0, stageName: "", can: {} },
   /** 每种棋：{ profile, rate }。 */
   mimic: {},
+  /** 性子（web/temper.js）：on 开不开、temperament 沉稳到跳脱（0.5 居中）、base 上一局带来的底色 { k, w }。默认关。 */
+  temper: { on: false, temperament: 0.5, base: null },
   /** 插件的 wagerView（src/bond-play.ts）。 */
   wager: null,
   /** 正在打的三局两胜：{ game, you, her }。 */
@@ -32,7 +35,8 @@ export const Q2 = {
 
 /** 插件推来的几种消息；认得的回 true。 */
 export function onQ2(m) {
-  if (m.type === "mimic") Q2.mimic[m.game] = { profile: m.profile ?? null, rate: Number(m.rate) || 0 };
+  if (m.type === "temper") Q2.temper = { on: !!m.on, temperament: Number(m.temperament ?? 0.5), base: m.base ?? null };
+  else if (m.type === "mimic") Q2.mimic[m.game] = { profile: m.profile ?? null, rate: Number(m.rate) || 0 };
   else if (m.type === "wager") Q2.wager = m.wager ?? null;
   else if (m.type === "series") Q2.series = m.series ?? null;
   else if (m.type === "access") Q2.access = { ...Q2.access, ...(m.access ?? {}), can: { ...(m.access?.can ?? {}) } };

@@ -11,10 +11,11 @@ import { herDoubts } from "./feel-moves.js";
 import { gomokuFocus, gomokuGood } from "./feel-moments.js";
 import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { DELTA, gomokuFeatures } from "./mimic.js";
+import { freshState, gomokuSurface, restraintOf, temperOf, temperPick } from "./temper.js";
 import { FORBID_NAME, forbidden } from "./renju.js";
 import { Search, WON, newMemory } from "./gomoku-ai.js";
 import { Analysis, buildPly, guidePick, reviewMove, suggest, threats, toPct } from "./gomoku-analysis.js";
-import { adaptiveSearch, findRung } from "./rungs.js";
+import { GOMOKU as GOMOKU_RUNGS, adaptiveSearch, findRung } from "./rungs.js";
 import { BLACK, SIZE, WHITE, legal, newGame, play, undo } from "./gomoku-rules.js";
 import { runSliced } from "./think.js";
 import { drawAnswer } from "./draw.js";
@@ -60,6 +61,8 @@ export function createGomoku(ctx) {
   /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、快棋的钟。 */
   let gameV = { ...NO_VARS };
   let mimicUsed = 0;
+  // 性子（web/temper.js）：这一局的迟滞、换了几次
+  let temperSt = freshState();
   // 开局前照新局页的默认（main.js 那时的 prefs 还没到：棋逢对手、对弈）；start、thaw 才定
   let gameLevel = "adaptive";
   let gameMode = "play";
@@ -190,6 +193,7 @@ export function createGomoku(ctx) {
     if (fb) herColor = fb === "you" ? WHITE : BLACK;
     gameV = variantsFor("gomoku", p, { mode: gameMode });
     mimicUsed = 0;
+    temperSt = freshState();
     clock.stop();
     const adaptPlan = ctx.gomokuAdaptPlan?.() ?? null;
     // 「跟着你」：照插件推来的那一级下（还没推来时先用让着你）；指导里她落子用插件给的那一级（没有就照旧）
@@ -392,31 +396,69 @@ export function createGomoku(ctx) {
     let dropped = false;
     // 棋风学你（docs/board-games/bond.md §3.3）：对弈里照比例（镜子局每一手）等这个局面的分析，在差不多好的几手里挑像你的
     const landLike = (i, note) => {
-      if (gameMode !== "play" || hand || !Q2.mimic.gomoku?.profile) return land(i, note);
+      const temperOn = gameMode === "play" && !hand && Q2.temper.on && gameLevel === "adaptive" && !gameV.mirror;
+      if (gameMode !== "play" || hand || (!temperOn && !Q2.mimic.gomoku?.profile)) return land(i, note);
       const n = game.moves.length;
+      // 五子棋招法紧：浅分析看着差不多的，换之前再用深一点的分析（根上带上这一步）核一次，还在 Δ 以内才换（bench/mimic-sim.mjs --verify 5）
+      const verified = (move, onSwap) => {
+        const cells = game.cells.slice();
+        inner = runSliced(new Analysis(cells, herColor, { depth: 5, include: move, budgetMs: 600, ...(gameV.renju ? { renju: true } : {}) }), (deep) => {
+          if (dropped || g !== gen || game.moves.length !== n) return;
+          const sc = (c) => deep?.ranked?.find((x) => x.i === c);
+          const a = sc(move);
+          const b = sc(i) ?? deep?.ranked?.[0];
+          const ok = a && b && toPct(b.score) - toPct(a.score) <= DELTA.gomoku;
+          if (ok) onSwap();
+          land(ok ? move : i, note);
+        });
+      };
       whenAnalyzed(n, (res) => {
         if (dropped || g !== gen || game.moves.length !== n) return;
         const nth = game.moves.filter((_, k) => colorAt(k) === herColor).length;
+        const cands = (res?.ranked ?? []).map((r) => ({ move: r.i, score: toPct(r.score) }));
+        // 性子：先性子，没换再看学你（同一手只换一次）
+        if (temperOn) {
+          const pcts = herPcts(n);
+          const idx = Math.max(0, GOMOKU_RUNGS.findIndex((r) => r.id === gameRung));
+          const t = temperOf({ game: "gomoku", nth, pcts, r: restraintOf("gomoku", idx, GOMOKU_RUNGS.length), temperament: Q2.temper.temperament, base: Q2.temper.base }, temperSt);
+          temperSt = t.state;
+          const tp = temperPick("gomoku", {
+            mood: t.mood,
+            s: t.s,
+            state: temperSt,
+            nth,
+            cands,
+            engine: i,
+            featsOf: (c) => gomokuSurface(game.cells, herColor, c),
+            decisive: (top) => Math.abs(top) >= 90,
+          });
+          if (tp.swapped) {
+            return verified(tp.move, () => (temperSt = tp.state));
+          }
+        }
         const pick = mimicPick("gomoku", {
           mirror: gameV.mirror,
-          cands: (res?.ranked ?? []).map((r) => ({ move: r.i, score: toPct(r.score) })),
+          cands,
           engine: i,
           featsOf: (c) => gomokuFeatures(game.cells, herColor, c, nth),
           decisive: (top) => Math.abs(top) >= 90,
         });
         if (!pick.mimic) return land(i, note);
-        // 五子棋招法紧：浅分析看着差不多的，换之前再用深一点的分析（根上带上这一步）核一次，还在 Δ 以内才换（bench/mimic-sim.mjs --verify 5）
-        const cells = game.cells.slice();
-        inner = runSliced(new Analysis(cells, herColor, { depth: 5, include: pick.move, budgetMs: 600, ...(gameV.renju ? { renju: true } : {}) }), (deep) => {
-          if (dropped || g !== gen || game.moves.length !== n) return;
-          const sc = (c) => deep?.ranked?.find((x) => x.i === c);
-          const a = sc(pick.move);
-          const b = sc(i) ?? deep?.ranked?.[0];
-          const ok = a && b && toPct(b.score) - toPct(a.score) <= DELTA.gomoku;
-          if (ok) mimicUsed++;
-          land(ok ? pick.move : i, note);
-        });
+        verified(pick.move, () => mimicUsed++);
       });
+    };
+    /** 她视角的分（百分尺度），第 n 手以前的几个局面，最后一个是现在；中间缺分析就从缺的后面算起。 */
+    const herPcts = (n) => {
+      const out = [];
+      for (let k = Math.max(0, n - 5); k <= n; k++) {
+        const r = an.raws[k];
+        if (!r) {
+          out.length = 0;
+          continue;
+        }
+        out.push(toPct(r.score) * (colorAt(k) === herColor ? 1 : -1));
+      }
+      return out;
     };
     let inner = null;
     const land = (i, note) => {

@@ -134,6 +134,7 @@
     "web/sound-synth.js",
     "web/sound.js",
     "web/stone-board.js",
+    "web/temper.js",
     "web/test-hooks.js",
     "web/think.js",
     "web/variants.js",
