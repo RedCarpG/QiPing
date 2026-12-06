@@ -870,6 +870,20 @@ textarea {
   border-radius: 50%;
   background: var(--accent);
 }
+/* 宽、中窗口新局页：花样收在小单子里，小点挂在那一行的「换」上 */
+.row-change.fresh {
+  position: relative;
+}
+.row-change.fresh::before {
+  content: "";
+  position: absolute;
+  top: 0.1rem;
+  right: 0.1rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
 
 /* 象棋引擎没装时收起来：只留标题、状态一行和「怎么装 ›」 */
 #xq-engine[data-folded] > :not(.lbl):not(#xqeng-state):not(#xqeng-more) {
@@ -1441,4 +1455,197 @@ textarea {
 /* 窄窗口菜单整屏盖着：底下那一列不透出来 */
 .card[data-layout="narrow"][data-menu] .sheet[data-np] .sheet-col {
   visibility: hidden;
+}
+/* 窄窗口花样还在细则里一排小签（没有值那一列、没有「换」） */
+.row-val,
+.card[data-layout="narrow"] #variants .row-change {
+  display: none;
+}
+
+/* ── 新局页一行一样（宽、中窗口）：标签 | 现在的值 | 最右一列（交换图标或开关）──
+   「换」开的小单子贴着这一行下沿、和这一行一样宽，不透明，浮在下面几行上面（不推开它们）：右栏高度不随展开变，不滚。
+   细则拿掉了：花样是一行「花样　不开　换」，单子里几枚可勾；换玩法在最左边一列的玩法签上 */
+.card:not([data-layout="narrow"]) .sheet[data-np] .sheet-col {
+  gap: 0;
+  overflow: visible;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] h2 {
+  margin-bottom: 1.2rem;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-more, #sheet-modes) {
+  display: none !important;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #variants:not([hidden]) {
+  display: grid !important;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4.4rem minmax(0, 1fr) max(2.6rem, 32px);
+  align-items: center;
+  column-gap: 0.8rem;
+  row-gap: 0.2rem;
+  min-height: 3.6rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--hair);
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants) > .lbl {
+  grid-column: 1;
+  grid-row: 1;
+  flex: none;
+  margin: 0;
+  font: 1.15rem/1.4 var(--font-song);
+  letter-spacing: 0.3em;
+  color: var(--muted);
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] .row-val {
+  display: block;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 1.5rem/1.5 var(--font-song);
+  letter-spacing: 0.12em;
+  color: var(--text);
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] .row-val.off {
+  color: var(--muted);
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] .row-change {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: max(2.6rem, 32px);
+  height: max(2.6rem, 32px);
+  border: 0;
+  border-radius: 50%;
+  color: var(--muted);
+  transition:
+    color 0.18s,
+    background 0.18s;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] .row-change:hover,
+.card:not([data-layout="narrow"]) .sheet[data-np] .row-change[aria-expanded="true"] {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+.sheet[data-np] .row-change .wi {
+  width: 1.6rem;
+  height: 1.6rem;
+  filter: none;
+  pointer-events: none;
+}
+/* 窄窗口「换」也是这个图标（旧样子：跟在值后面），不要原来的虚线下划 */
+.card[data-layout="narrow"] .sheet[data-np] .row-change {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-bottom: 0;
+}
+/* 执子：三个选项摆在值那一列（最右一列空着，选项可以伸过去） */
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-side > .seg {
+  grid-column: 2 / 4;
+  grid-row: 1;
+  gap: 0.4rem 1.5rem;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #side-note:not(:empty) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+/* 指点：值那一列一个小「?」，开关在最右一列 */
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-coach .np-help {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-coach .np-switch {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  margin: 0;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] .np-help:hover ~ .np-tip,
+.card:not([data-layout="narrow"]) .sheet[data-np] .np-help:focus-visible ~ .np-tip {
+  z-index: 6;
+  top: calc(100% + 1px);
+  background: var(--pop);
+  box-shadow: 0 0.5rem 1.2rem rgb(0 0 0 / 0.18);
+}
+/* 小单子：收着不出；展开贴着这一行下沿（data-up：窗口下沿放不下时贴着上沿往上开），左右和这一行齐 */
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row] > :is(.seg, .chips) {
+  display: none;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) {
+  position: absolute;
+  z-index: 6;
+  left: 0;
+  right: 0;
+  top: calc(100% + 1px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin: 0;
+  padding: 0.3rem 0;
+  background: var(--pop);
+  border: 1px solid var(--edge);
+  border-radius: 0.3rem;
+  box-shadow: 0 0.5rem 1.2rem rgb(0 0 0 / 0.18);
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open][data-up] > :is(.seg, .chips) {
+  top: auto;
+  bottom: calc(100% + 1px);
+}
+/* 单子里一档一行：字和上面那一行的值对齐（让过标签那一列），选着的、勾着的右边一个朱点 */
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: max(2.8rem, 32px);
+  padding: 0.2rem 1.1rem 0.2rem calc(4.4rem + 0.8rem);
+  font: 1.35rem/1.4 var(--font-song);
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  cursor: pointer;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button[hidden] {
+  display: none;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+  color: var(--text);
+  outline: none;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"]) {
+  color: var(--text);
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button::before {
+  display: none;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button::after {
+  content: "";
+  display: block;
+  flex: none;
+  position: static;
+  transform: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: transparent;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"])::after {
+  background: var(--vermilion);
+}
+/* 可多选的（花样）：没勾的那一格画一个空圈，看得出能勾 */
+.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > .chips > button[aria-pressed="false"]::after {
+  box-shadow: inset 0 0 0 1px var(--edge);
 }

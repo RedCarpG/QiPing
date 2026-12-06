@@ -98,7 +98,7 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
       };
     });
 
-  it("菜单里点进棋录，再换玩法：五子棋下着就在棋盘上问认负，棋录那一页收起，不叠着", async () => {
+  it("菜单里点进棋录：左列的玩法签不出（菜单里也没有玩法）；收起菜单点左列「残局」，下着的这一局封起来，不问认负", async () => {
     const page = await open();
     await playing(page);
     await page.click("#menubtn");
@@ -107,13 +107,18 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.clock.runFor(100);
     let s = await shown(page);
     expect(s).toMatchObject({ page: "old", sheet: false, side: true });
-    await page.click('#menu [data-mm="play"]');
-    await page.clock.runFor(100);
+    expect(await page.isVisible("#modes")).toBe(false);
+    expect(await page.isVisible('#menu [data-mm="play"]')).toBe(false);
+    for (let k = 0; k < 3 && (await page.isVisible("#menu")); k++) {
+      await page.keyboard.press("Escape");
+      await page.clock.runFor(300);
+    }
+    await page.click('#modes [data-rail="puzzle"]');
+    await page.clock.runFor(300);
     s = await shown(page);
-    // 五子棋下着：不盖笺，棋录那一页收起，棋盘上问一句认负
     expect(s).toMatchObject({ page: null, sheet: false, side: false });
-    expect(await page.isVisible("#confirm")).toBe(true);
-    expect(await page.evaluate(() => ({ moves: window.__boardGames().moves, over: window.__boardGames().over }))).toEqual({ moves: GOMOKU.length, over: false });
+    expect(await page.isVisible("#confirm")).toBe(false);
+    expect(await page.evaluate(() => window.__boardGames().sealed)).toEqual(["gomoku"]);
     await page.close();
   }, 30_000);
 
@@ -139,7 +144,8 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
   it("新局页（五子棋，宽窗口）：没有纸、没有菜单那一列；对弈有难度、执子、指点开关；残局选好以后只剩「天元」开", async () => {
     let page = await open({ mode: "play" });
     let s = await shown(page);
-    expect(s).toMatchObject({ page: null, sheet: true, modesRow: true, level: true, hand: true, coach: true, coachOn: false, more: true });
+    // 玩法在最左边一列，新局页上没有玩法那一行、没有「细则」
+    expect(s).toMatchObject({ page: null, sheet: true, modesRow: false, level: true, hand: true, coach: true, coachOn: false, more: false });
     expect(s.line).toBe("五子棋 · 15 路");
     // 指点是对弈里的开关，难度那一行照旧在（各管各的）
     await page.click("#coach-sw");
@@ -147,26 +153,17 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     s = await shown(page);
     expect(s).toMatchObject({ page: null, level: true, hand: true, coach: true, coachOn: true });
     expect(await page.getAttribute("#coach-sw", "aria-checked")).toBe("true");
-    // 菜单顶上亮的还是「对弈」；再点「对弈」不关指点
-    await menuNew(page);
-    expect(await page.evaluate(() => document.querySelector("#menu [data-mm].on")?.dataset.mm)).toBe("play");
-    await page.click('#menu [data-mm="play"]');
+    // 左列亮的还是「对弈」；再点「对弈」不关指点
+    expect(await page.evaluate(() => document.querySelector("#modes [aria-selected='true']")?.dataset.rail)).toBe("play");
+    await page.click('#modes [data-rail="play"]');
     await page.clock.runFor(100);
     expect((await shown(page)).coachOn).toBe(true);
-    // 残局：没有要选的，没有「细则」
-    await page.click('#menu [data-mm="puzzle"]');
-    await page.clock.runFor(100);
+    // 残局：点了直接开题，新局页收起
+    await page.click('#modes [data-rail="puzzle"]');
+    await page.clock.runFor(300);
     s = await shown(page);
-    expect(s).toMatchObject({ level: false, hand: false, coach: false, more: false });
-    // 菜单里「新局」后面写下一局开的玩法（以前照抄上沿，还写「对弈 · 棋逢对手」）
-    expect(await page.textContent("#menu-new-sub")).toBe("残局");
-    // 选好了还没开（残局一开，新局页就收起换成题）：点天元才开
-    expect(s.sheet).toBe(true);
-    await page.keyboard.press("Escape");
-    await page.clock.runFor(300);
-    await page.click("#sheet-go");
-    await page.clock.runFor(300);
-    expect((await shown(page)).sheet).toBe(false);
+    expect(s).toMatchObject({ sheet: false });
+    expect(await page.evaluate(() => document.querySelector("#modes [aria-selected='true']")?.dataset.rail)).toBe("puzzle");
     await page.close();
 
     // 围棋指点（旧偏好里存着玩法「指点」= 开关开着）：路数、让子、难度都在
@@ -352,7 +349,8 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     // menu：开局前菜单开没开（五子棋空盘的新局页没有菜单那一列，从菜单里进的才有）
     const cases: { name: string; prefs: Msg; prep?: (p: Page) => Promise<void>; focus: string; menu: boolean }[] = [
       { name: "开窗时的新局页", prefs: {}, focus: "board", menu: false },
-      { name: "菜单顶上挑残局", prefs: {}, prep: async (p) => (await menuNew(p), await p.click('#menu [data-mm="puzzle"]')), focus: "board", menu: true },
+      { name: "菜单里进的新局页", prefs: {}, prep: (p) => menuNew(p), focus: "board", menu: true },
+      // 围棋、象棋的新局还是旧的笺：菜单是笺的一列，玩法照旧在菜单顶上挑
       { name: "围棋启蒙", prefs: { game: "go", primerAsked: { go: true, xiangqi: true } }, prep: (p) => p.click('#menu [data-mm="primer"]'), focus: "primer-list", menu: true },
       { name: "动效「少」", prefs: { motion: "less" }, focus: "board", menu: false },
     ];
@@ -367,6 +365,18 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
         await page.clock.runFor(300);
       }
       await page.click("#sheet-go");
+      await page.clock.runFor(300);
+      expect(await afterStart(page), c.name).toEqual({ menu: false, veil: false, sheet: false, focus: c.focus });
+      await page.close();
+    }
+    // 五子棋左列的玩法签点了直接进那一页（没有「开始」），焦点在棋盘
+    for (const c of [{ name: "左列点残局", prefs: {}, rail: "puzzle", focus: "board" }]) {
+      const page = await open(c.prefs);
+      for (let k = 0; k < 3 && (await page.isVisible("#menu")); k++) {
+        await page.keyboard.press("Escape");
+        await page.clock.runFor(300);
+      }
+      await page.click(`#modes [data-rail="${c.rail}"]`);
       await page.clock.runFor(300);
       expect(await afterStart(page), c.name).toEqual({ menu: false, veil: false, sheet: false, focus: c.focus });
       await page.close();
@@ -405,8 +415,8 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
   }, 60_000);
 
   // 下面那一列每一项撑满整行、至少 32 像素高；
-  // 顶上的玩法一个挨一个（字之间没有点不到的空）；宽、中窗口都看
-  it("菜单每一项整行能点：撑满那一列、至少 32 像素高；玩法挨着排", async () => {
+  // 五子棋宽、中窗口的玩法在最左边一列，菜单顶上不列；宽、中窗口都看
+  it("菜单每一项整行能点：撑满那一列、至少 32 像素高；五子棋宽、中窗口菜单顶上没有玩法", async () => {
     for (const size of [{ width: 1200, height: 900 }, { width: 760, height: 520 }]) {
       const page = await open({}, size);
       await playing(page);
@@ -416,12 +426,11 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
         const col = document.querySelector("#menu .menu-items").getBoundingClientRect();
         const pad = parseFloat(getComputedStyle(document.querySelector("#menu .menu-items")).paddingLeft) || 0;
         const rows = [...document.querySelectorAll("#menu .menu-items button")].filter((b: any) => !b.hidden && b.getClientRects().length).map((b: any) => b.getBoundingClientRect());
-        const modes = [...document.querySelectorAll("#menu .menu-modes button")].map((b: any) => b.getBoundingClientRect());
+        const modes = [...document.querySelectorAll("#menu .menu-modes button")].filter((b: any) => b.getClientRects().length).map((b: any) => b.getBoundingClientRect());
         return {
           inner: col.width - pad,
           rows: rows.map((r: any) => ({ w: r.width, h: r.height })),
-          modeGaps: modes.slice(1).map((r: any, i: number) => Math.round(r.left - modes[i].right)),
-          modeH: Math.min(...modes.map((r: any) => r.height)),
+          modeN: modes.length,
         };
       });
       expect(m.rows.length).toBeGreaterThanOrEqual(4);
@@ -430,8 +439,8 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
         expect(r.w, JSON.stringify(size)).toBeGreaterThanOrEqual(m.inner - 2);
         expect(r.h).toBeGreaterThanOrEqual(32);
       }
-      for (const g of m.modeGaps) expect(g).toBeLessThanOrEqual(1);
-      expect(m.modeH).toBeGreaterThanOrEqual(32);
+      // 五子棋宽、中窗口的玩法在最左边一列的玩法签上，菜单顶上不列
+      expect(m.modeN).toBe(0);
       // 点「棋录」那一行最右边（字外面）也进得去
       const at = await page.evaluate(() => {
         const r = document.querySelector('#menu [data-go="old"]').getBoundingClientRect();

@@ -74,6 +74,8 @@ export function createGomoku(ctx) {
   let undosLeft = UNDOS[gameLevel];
   let undosUsed = 0;
   let started = false;
+  /** 封着收在一边（玩法签走开去了残局、游历）：盘面、手数都留着，unsealGame 时接着下。 */
+  let shelved = false;
   let thinking = null; // 取消她在想的那个函数
   let hover = null;
   let cursor = null; // 用键盘时才有
@@ -205,6 +207,7 @@ export function createGomoku(ctx) {
     undosLeft = gameMode === "guide" ? null : noUndo(gameMode, false) ? 0 : UNDOS[gameLevel];
     undosUsed = 0;
     started = true;
+    shelved = false;
     resigned = false;
     cursor = null;
     pendingMove = null;
@@ -233,6 +236,7 @@ export function createGomoku(ctx) {
     undosLeft = null;
     undosUsed = 0;
     started = true;
+    shelved = false;
     resigned = false;
     cursor = null;
     pendingMove = null;
@@ -956,8 +960,9 @@ export function createGomoku(ctx) {
       stopThinking();
       resetAnalysis();
     },
-    /** 残局、游历占着棋盘：五子棋这一局算没开（盘面留着）。 */
-    shelve() {
+    /** 残局、游历占着棋盘：五子棋这一局算没开（盘面留着）。keep：这一盘封着（玩法签走开的），unsealGame 时接着下。 */
+    shelve(keep = false) {
+      shelved = keep && started && !game.over;
       started = false;
     },
     /** 复盘里换一手的时候原来那一局停着（她不想、分析停、等着的扔掉、拦着的那颗收回）。 */
@@ -976,6 +981,7 @@ export function createGomoku(ctx) {
       stopAnalysis();
       clock.stop();
       started = false;
+      shelved = false;
       game = newGame();
     },
     /** 换棋（applyKind）：棋盘上的动画停下（画布共用），悬停、光标、拦着的那颗、提示收起。 */
@@ -993,6 +999,10 @@ export function createGomoku(ctx) {
       clock.pause();
     },
     unsealGame(stillPaused = false) {
+      if (shelved) {
+        shelved = false;
+        started = true;
+      }
       if (stillPaused) return;
       resume();
     },
@@ -1036,6 +1046,7 @@ export function createGomoku(ctx) {
       rungMemory = newMemory();
       rungSwitch = null;
       started = true;
+      shelved = false;
       resigned = false;
       pendingMove = null;
       hints = [];

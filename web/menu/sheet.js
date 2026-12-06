@@ -205,9 +205,9 @@ export function sheetGo() {
 export function toggleSheet() {
   if (S.viewing || S.review || S.branch) return;
   if (sheetIdle()) return $("sheet-go").focus();
-  // 五子棋下着时点「新局」「玩法 · 难度」：不盖笺，直接问认负；开了局、还没下过子的就回到空盘
-  if (S.kind === "gomoku" && !H.primerOn() && !S.sheetPinned && H.alt().started && !H.alt().over) {
-    if (H.mustSettle()) return newOverPlaying();
+  // 五子棋下着时点「新局」「玩法 · 难度」：不盖笺，直接问认负；开了局、还没下过子的，一局下完了的，就回到空盘（新局页）
+  if (S.kind === "gomoku" && !H.primerOn() && !S.sheetPinned && H.alt().started) {
+    if (!H.alt().over && H.mustSettle()) return newOverPlaying();
     H.alt().idle?.();
     H.render();
     return $("sheet-go").focus();
@@ -261,6 +261,11 @@ function paintFresh() {
     if (on) b.setAttribute("aria-label", `${name}，新`);
     else b.removeAttribute("aria-label");
   }
+  // 宽、中窗口的新局页花样收在小单子里：小点挂在那一行的「换」上
+  const sw = /** @type {HTMLElement} */ ($("variants").querySelector(".row-change"));
+  const any = [...freshDots].some((k) => !$(`v-${k}`).hidden);
+  sw.classList.toggle("fresh", any);
+  sw.setAttribute("aria-label", any ? "换花样，有新的" : "换花样");
 }
 
 export function renderSheet() {
@@ -371,7 +376,25 @@ export function renderSheet() {
   renderSides();
   renderLimit();
   renderCoach();
+  paintRowVals();
   renderNewPage(np, sheet);
+}
+
+/**
+ * 新局页每一行中间「值」那一列（宽、中窗口；窄窗口、笺的样子里不出）：难度、限时写选着的那一档；
+ * 花样写开着的几样，一样没开写「不开」。选项本身（单选、小签）的状态 renderSettings、renderLimit 已经摆好了。
+ */
+function paintRowVals() {
+  for (const id of ["sheet-levels", "sheet-limit"]) {
+    const row = $(id);
+    const on = row.querySelector('.seg [aria-checked="true"]');
+    /** @type {HTMLElement} */ (row.querySelector(".row-val")).textContent = on?.textContent ?? "";
+  }
+  const vr = $("variants");
+  const on = [.../** @type {NodeListOf<HTMLElement>} */ (vr.querySelectorAll(".chips button"))].filter((b) => !b.hidden && b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
+  const val = /** @type {HTMLElement} */ (vr.querySelector(".row-val"));
+  val.textContent = on.length ? on.join(" · ") : "不开";
+  val.classList.toggle("off", !on.length);
 }
 
 /**

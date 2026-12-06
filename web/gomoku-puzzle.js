@@ -710,6 +710,8 @@ export function createGomokuPuzzle(ctx) {
       stopCheck?.();
     },
     inProgress: () => false,
+    /** 手上有一道题（在做或者刚做完，不是休息提醒那种）：玩法签走开再回来接着这一道。 */
+    held: () => !!p && !brk && (state === "ready" || state === "done"),
     resize: (px) => view.resize(px),
     refreshColors: () => view.refreshColors?.(),
     pointOf: (s) => view.pointOf(s),

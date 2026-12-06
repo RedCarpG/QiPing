@@ -86,7 +86,8 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
   }
 
   it("第 1 条：刚解锁的花样——新局笺的细则自动展开一次、那个按钮带小点；当场记成看过，偏好「细则展开着」不动", async () => {
-    const page = await open({ seenNew: ["blitz"] }, { msgs: [CAN(["blitz", "series"])] });
+    // 细则只在窄窗口的新局页上有（宽、中窗口花样是一行，见下一条）
+    const page = await open({ seenNew: ["blitz"] }, { size: NARROW, msgs: [CAN(["blitz", "series"])] });
     expect(await page.isVisible("#sheet")).toBe(true);
     expect(await more(page)).toBe("true");
     expect(await page.textContent("#sheet-more")).toBe("收起细则");
@@ -114,7 +115,7 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
   }, 30_000);
 
   it("第 1 条：点了那个按钮小点就去掉；开一局再回新局笺不再自动展开", async () => {
-    const page = await open({ seenNew: [] }, { msgs: [CAN(["series"])] });
+    const page = await open({ seenNew: [] }, { size: NARROW, msgs: [CAN(["series"])] });
     expect(await dots(page)).toEqual(["三局两胜"]);
     await page.click("#v-series");
     expect(await dots(page)).toEqual([]);
@@ -132,12 +133,12 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
 
   it("第 1 条：关窗重开（偏好里记着看过）不再展开；下着的时候解锁的，下一次打开新局笺才展开", async () => {
     // 重开：插件把存着的 seenNew 发回来
-    let page = await open({ seenNew: ["blitz", "series"] }, { msgs: [CAN(["blitz", "series"])] });
+    let page = await open({ seenNew: ["blitz", "series"] }, { size: NARROW, msgs: [CAN(["blitz", "series"])] });
     expect(await more(page)).toBe("false");
     expect(await dots(page)).toEqual([]);
     await page.close();
     // 下着棋时她提了镜子局：笺没开着，不动；点上沿打开笺 → 自动展开、带小点
-    page = await open({ seenNew: [] });
+    page = await open({ seenNew: [] }, { size: NARROW });
     await playGomoku(page);
     await deliver(page, [CAN(["mirror"])]);
     expect(await page.isVisible("#sheet")).toBe(false);
@@ -155,6 +156,25 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await page.click("#sheet-more");
     expect(await more(page)).toBe("false");
     expect(await dots(page)).toEqual([]);
+    await page.close();
+  }, 30_000);
+
+  it("第 1 条（宽、中窗口）：新局页花样是一行，刚解锁的花样小点挂在那一行的「换」上（读屏「换花样，有新的」）；点开小单子那一样也带点，点了就都去掉", async () => {
+    const page = await open({ seenNew: [] }, { msgs: [CAN(["series"])] });
+    const sw = "#variants .row-change";
+    expect(await page.isVisible("#sheet-more")).toBe(false);
+    expect(await page.isVisible("#variants")).toBe(true);
+    expect(await page.textContent("#variants .row-val")).toBe("不开");
+    expect(await page.evaluate((s) => document.querySelector(s).classList.contains("fresh"), sw)).toBe(true);
+    expect(await page.getAttribute(sw, "aria-label")).toBe("换花样，有新的");
+    await page.click(sw);
+    expect(await dots(page)).toEqual(["三局两胜"]);
+    await page.click("#v-series");
+    expect(await dots(page)).toEqual([]);
+    expect(await page.evaluate((s) => document.querySelector(s).classList.contains("fresh"), sw)).toBe(false);
+    expect(await page.getAttribute(sw, "aria-label")).toBe("换花样");
+    expect(await page.textContent("#variants .row-val")).toBe("三局两胜");
+    expect((await lastPrefs(page))?.seenNew).toEqual(["series"]);
     await page.close();
   }, 30_000);
 

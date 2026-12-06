@@ -1,22 +1,30 @@
 // @ts-check
-// 新局页的「行」：右栏里每一样都是「标签 + 现在的值 + 换」，点「换」才把别的选项列出来（难度、限时，以后的「性子」「让子」）。
-// 只是一层很薄的约定，选项本身还是原来的单选按钮、原来的点击处理，这里只管展开、收起和键盘。
+// 新局页的「行」：右栏里每一样一行，三列——标签 | 现在的值 | 最右一列（交换图标「换」，或者开关）。
+// 点「换」在这一行下沿出一个贴着它的小单子（和这一行一样宽，浮在下面几行上面，不推开它们），列出别的选项。
+// 只是一层很薄的约定，选项本身还是原来的单选按钮、原来的点击处理，这里只管展开、收起、躲窗口下沿和键盘。
 //
 // 做一个新行（F4 的「性子」、限时 PR 2 的围棋象棋限时照这个做）：
 //   1. index.html 里在 #sheet-body 下放
 //        <div id="sheet-xxx" data-row>
 //          <div class="lbl" id="lbl-xxx">标签</div>
+//          <span class="row-val"></span>   <!-- 现在的值：sheet.js 的 paintRowVals 照选着的那一档写 -->
 //          <div class="seg" role="radiogroup" aria-labelledby="lbl-xxx"><button role="radio">…</button>…</div>
-//          <button class="row-change link" type="button" aria-expanded="false" aria-label="换标签">换</button>
+//          <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换标签" title="换标签">
+//            <svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
 //          <div class="note"></div>   <!-- 新局页里不出；笺的样子里才出 -->
 //        </div>
-//   2. 选项按钮的选中状态用 aria-checked（H.setRadio）；收着时 CSS 只露选中的那一个，展开时一档一行。
+//   2. 选项按钮的选中状态用 aria-checked（H.setRadio）；收着时小单子不出，值那一列写选着的；展开时一档一行，选着的带一个朱点。
+//      可以多选的（花样）用 .chips 里 aria-pressed 的小签，点了不收（一次勾几样）。
 //   3. 在 css/sheet.css「新局页」一节给它一个 order（右栏从上到下的位置），不用别的版式。
 //   4. 本行该不该出由 renderSheet 里对应的 renderXxx 管（hidden 属性），展开状态在行元素的 data-open 上，重画不丢。
 // 不在「换」里的行（执子三选一、指点开关）直接用单选或 role="switch"，不套 data-row。
+// 窄窗口（手机）还是旧样子：收着只露选着的那一档，展开在原地列成一列（css/sheet.css 窄窗口那几条）。
 
 /** @param {Element} row */
 export const isOpen = (row) => row.hasAttribute("data-open");
+
+/** 小单子里能点的那几个（单选或小签）。 @param {Element} row */
+const items = (row) => /** @type {HTMLElement[]} */ ([...row.querySelectorAll(":is(.seg, .chips) button")].filter((b) => !(/** @type {HTMLElement} */ (b).hidden)));
 
 /**
  * 展开 / 收起一行。
@@ -26,10 +34,18 @@ export const isOpen = (row) => row.hasAttribute("data-open");
  */
 export function setOpen(row, open, focus = false) {
   const btn = /** @type {HTMLElement | null} */ (row.querySelector(".row-change"));
+  if (open) for (const r of document.querySelectorAll("[data-row][data-open]")) if (r !== row) setOpen(/** @type {HTMLElement} */ (r), false);
   row.toggleAttribute("data-open", open);
+  row.removeAttribute("data-up");
   btn?.setAttribute("aria-expanded", String(open));
+  // 窗口下沿放不下：小单子改贴着这一行上沿往上开
+  if (open) {
+    const pop = /** @type {HTMLElement | null} */ (row.querySelector(":is(.seg, .chips)"));
+    const r = pop?.getBoundingClientRect();
+    if (r && r.height && r.bottom > innerHeight - 6 && row.getBoundingClientRect().top - r.height > 6) row.setAttribute("data-up", "");
+  }
   if (!focus) return;
-  if (open) /** @type {HTMLElement | null} */ (row.querySelector('[aria-checked="true"]') ?? row.querySelector("button[role=radio]"))?.focus();
+  if (open) (/** @type {HTMLElement | null} */ (row.querySelector('[aria-checked="true"]')) ?? items(row)[0])?.focus();
   else btn?.focus();
 }
 
@@ -38,7 +54,7 @@ export function closeRows() {
   for (const r of document.querySelectorAll("[data-row][data-open]")) setOpen(/** @type {HTMLElement} */ (r), false);
 }
 
-/** 接上所有 [data-row]：「换」开关、点选项收回、Esc 先收这一行（再按一次才走别的）、点别处收回。 */
+/** 接上所有 [data-row]：「换」开关、点单选收回、Esc 先收这一行（再按一次才走别的）、点别处收回、上下键在单子里走。 */
 export function initRows() {
   for (const el of document.querySelectorAll("[data-row]")) {
     const row = /** @type {HTMLElement} */ (el);
@@ -47,10 +63,23 @@ export function initRows() {
       if (isOpen(row) && /** @type {Element} */ (e.target).closest("button")) setOpen(row, false, true);
     });
     row.addEventListener("keydown", (e) => {
-      if (e.key !== "Escape" || !isOpen(row)) return;
+      if (!isOpen(row)) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(row, false, true);
+        return;
+      }
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      const list = items(row);
+      const i = list.indexOf(/** @type {HTMLElement} */ (document.activeElement));
       e.preventDefault();
-      e.stopPropagation();
-      setOpen(row, false, true);
+      list[(i + step + list.length) % list.length]?.focus();
+    });
+    // 焦点走出这一行（Tab 走了）：收起
+    row.addEventListener("focusout", (e) => {
+      if (isOpen(row) && e.relatedTarget instanceof Node && !row.contains(e.relatedTarget)) setOpen(row, false);
     });
   }
   document.addEventListener("pointerdown", (e) => {

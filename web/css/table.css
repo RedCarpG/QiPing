@@ -980,3 +980,102 @@
 :root[data-theme="dark"] .rite-qing {
   color: rgb(226 214 192);
 }
+
+/* ── 最左边一列：「枰」、棋签「五 围 象」、玩法签「对弈 残局 游历」（宽、中窗口）───────────────────────────
+   竖着从上往下排在画面最左边（不放上沿）；棋盘让开它（main.js 的 railBox、layout），她那只罐 / 盒、「对话」那一条从它底下起（placeSlips）。
+   窄窗口玩法签不出（那里还是盘边「换玩法」），棋签照旧在上沿一行 */
+.modes {
+  display: none;
+}
+.card:not([data-layout="narrow"]) #bar #kinds {
+  position: absolute;
+  left: 0;
+  top: calc(32px + 0.9rem);
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+}
+.card:not([data-layout="narrow"]) #bar .modes {
+  position: absolute;
+  left: 0;
+  top: calc(32px + 0.9rem + 3 * max(2.4rem, 32px) + 0.7rem + 1rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-top: 0.6rem;
+  min-width: max(2.4rem, 32px);
+}
+/* 棋签和玩法签之间一道淡墨短线 */
+.card:not([data-layout="narrow"]) #bar .modes::before {
+  content: "";
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  top: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--table-text) 34%, transparent);
+}
+.modes button {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 0.35rem 0.15rem 0.3rem;
+  text-align: center;
+  font: 400 1.15rem/1.3 var(--font-song);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--table-text) 62%, transparent);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 7px var(--halo);
+  cursor: pointer;
+  transition: color 0.18s;
+}
+.modes button::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 0.1rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--vermilion);
+  transform: none;
+  scale: 0 1;
+  transition: scale 0.18s ease-out;
+}
+.modes button:hover,
+.modes button.on {
+  color: var(--table-text);
+}
+.modes button.on::after,
+.modes button.on:hover::after {
+  transform: none;
+  scale: 1 1;
+}
+.modes button:focus-visible {
+  outline: 1px solid var(--cursor);
+  outline-offset: 0.1rem;
+}
+:root[data-motion="off"] .modes button::after {
+  transition: none;
+}
+/* 对弈那一盘封着（走开去了残局、游历）：右上角一枚小「封」印，同棋签 */
+.modes button.sealed::before {
+  content: "封";
+  position: absolute;
+  right: -0.6rem;
+  top: -0.3rem;
+  padding: 0 0.15rem;
+  font: 400 0.95rem/1.25 var(--font-scene);
+  color: var(--vermilion);
+  border: 1px solid var(--accent);
+  background: var(--bg-solid, #f3ecdc);
+  border-radius: 0.15rem;
+  text-shadow: none;
+  transform: rotate(-6deg);
+}
+:root[data-theme="dark"] .modes button.sealed::before {
+  background: #1e1a16;
+}

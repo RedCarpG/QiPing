@@ -56,6 +56,8 @@
       <symbol id="wi-vol-low" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /></symbol>
       <symbol id="wi-vol-high" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /><path d="M16.6 7.8c2 2.6 2 5.8 0 8.4" /></symbol>
       <symbol id="wi-close" viewBox="0 0 24 24"><path d="M6.4 6.3c4 3.7 7.7 7.5 11.2 11.4" /><path d="M17.7 6.3c-4.1 3.7-7.8 7.5-11.3 11.4" /></symbol>
+      <!-- 新局页一行最右的「换」：上下两道相反的箭头（同 wi-* 的墨线笔法） -->
+      <symbol id="wi-swap" viewBox="0 0 24 24"><path d="M5 8.4c4.5-.3 9-.3 13.5 0" /><path d="M15.3 5.2c1.2 1 2.3 2.1 3.3 3.2-1 1.1-2.1 2.2-3.3 3.2" /><path d="M19 15.6c-4.5.3-9 .3-13.5 0" /><path d="M8.7 12.4c-1.2 1-2.3 2.1-3.3 3.2 1 1.1 2.1 2.2 3.3 3.2" /></symbol>
       <!-- 复盘小笺上那几个圆钮（只有图，叫法在悬停）：该走的（一颗虚线圈着的子）、从这里接着下（三角）、问她（一个话泡）、更多（三点） -->
       <symbol id="ri-line" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.6" stroke-dasharray="2.6 2.2" /><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" /></symbol>
       <symbol id="ri-try" viewBox="0 0 24 24"><path d="M8.2 5.6c3.6 2 7 4.1 10 6.4-3 2.3-6.4 4.5-10 6.4-.3-4.3-.3-8.6 0-12.8z" /></symbol>
@@ -86,6 +88,9 @@
             ><button role="tab" id="k-go" data-k="go" aria-label="围棋" title="围棋（Alt+2）" aria-controls="wrap">围</button
             ><button role="tab" id="k-xiangqi" data-k="xiangqi" aria-label="象棋" title="象棋（Alt+3）" aria-controls="wrap">象</button>
           </span>
+          <!-- 玩法签（宽、中窗口）：和棋签一起竖在画面最左边一列；点了马上去那一页（main.js 的 goMode），走开的那一边留着。
+               按钮照这种棋有的玩法生（renderModes）；窄窗口不出，那里还是盘边「换玩法」 -->
+          <span id="modes" class="modes" role="tablist" aria-label="玩法" aria-orientation="vertical"></span>
           <!-- 调试开着（设置最底下「调试」）：上沿一个小印，免得忘了关；点了去设置 -->
           <button id="debug-mark" class="debug-mark" type="button" title="调试开着：在「设置」最底下关" hidden>调试</button>
           <!--状态和玩法 · 难度挂在上沿正中（宽窗口）；窄窗口照旧排在签后面 -->
@@ -219,12 +224,13 @@
               </div>
               <div id="sheet-levels" data-row>
                 <div class="lbl" id="lbl-level">难度</div>
+                <span class="row-val"></span>
                 <div class="seg levels" role="radiogroup" aria-labelledby="lbl-level">
                   <button data-level="adaptive" role="radio" id="lv-adaptive">棋逢对手</button><button data-level="easy" role="radio">手下留情</button
                   ><button data-level="normal" role="radio">认真</button><button data-level="hard" role="radio">全力以赴</button
                   ><button data-level="strong" role="radio" id="lv-strong" hidden>最强</button>
                 </div>
-                <button class="row-change link" type="button" aria-expanded="false" aria-label="换难度">换</button>
+                <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换难度" title="换难度"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 <div class="note" id="level-note"></div>
               </div>
               <!-- 执子：随机（默认）· 执先走的那一方 · 执后走的那一方；按棋种记，字照棋种换（kinds.js 的 SIDE_NAME） -->
@@ -239,11 +245,12 @@
               <!-- 限时（docs/board-games/timer-design.md）：不限时 · 快 · 中 · 慢，按棋种记；只限你每一手，超时判负。她提过限时才出现（棋缘 blitz） -->
               <div id="sheet-limit" data-row hidden>
                 <div class="lbl" id="lbl-limit">限时</div>
+                <span class="row-val"></span>
                 <div class="seg" role="radiogroup" aria-labelledby="lbl-limit">
                   <button data-limit="off" role="radio">不限时</button><button data-limit="fast" role="radio">快</button
                   ><button data-limit="mid" role="radio">中</button><button data-limit="slow" role="radio">慢</button>
                 </div>
-                <button class="row-change link" type="button" aria-expanded="false" aria-label="换限时">换</button>
+                <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换限时" title="换限时"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 <div class="note" id="limit-note"></div>
               </div>
               <!-- 指点（并进对弈，是对弈里一个开关，和难度各管各的——难度管她下多强，指点管她帮不帮你）：
@@ -301,8 +308,11 @@
                 </div>
               </div>
               <!-- 棋缘解锁的花样（docs/board-games/bond.md §3.5）：她提过的才出现；开着的盖朱印；各是什么、什么时候生效写在悬停上 -->
-              <div id="variants" hidden>
+              <div id="variants" data-row hidden>
                 <div class="lbl" id="lbl-variants">花样</div>
+                <span class="row-val"></span>
+                <!-- 新局页（宽、中窗口）：花样是一行「花样　不开　换」，换开的小单子里几枚可勾；笺的样子里是细则里一排小签 -->
+                <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换花样" title="换花样"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 <div class="chips" role="group" aria-labelledby="lbl-variants">
                   <button id="v-blitz" class="chip tog" type="button" aria-pressed="false" hidden>快棋</button
                   ><button id="v-series" class="chip tog" type="button" aria-pressed="false" hidden>三局两胜</button

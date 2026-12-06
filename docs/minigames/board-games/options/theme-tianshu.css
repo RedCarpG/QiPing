@@ -59,6 +59,8 @@
   /* 新局笺的纸（见 web/theme.css） */
   --sheet-bg: rgb(252 248 238 / 0.9);
   --panel: rgb(252 248 238 / 0.55);
+  /* 浮在别的字上面的小单子：不透明 */
+  --pop: #f8f3e8;
   --hint: #2f6f62;
   --hint-glow: rgb(47 111 98 / 0.16);
   --card-radius: 6px;
@@ -127,6 +129,7 @@
   --cursor-glow: rgb(255 230 180 / 0.35);
   --sheet-bg: rgb(22 17 13 / 0.9);
   --panel: rgb(22 17 13 / 0.62);
+  --pop: #221a14;
   --hint: #7fc0ad;
   --hint-glow: rgb(127 192 173 / 0.18);
   --stars-opacity: 0.5;

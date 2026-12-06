@@ -72,8 +72,11 @@ export function openPage(p) {
     if (S.branch) backToReview(false);
     if (S.viewing) H.closeRecord(true);
     if (S.review) dropReview();
-    if (!sheetShown()) toggleSheet();
-    else H.render();
+    if (!sheetShown()) {
+      toggleSheet();
+      // 五子棋一局下完回到新局页：新局页不是菜单里的一页，收起菜单看它（焦点在天元）
+      if (npOn() && !S.menuPage) return closeMenu(), $("sheet-go").focus();
+    } else H.render();
     return;
   }
   if (S.sheetPinned && !sheetIdle()) S.sheetPinned = false;
