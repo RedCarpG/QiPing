@@ -130,11 +130,11 @@ export default {
     "journey-map": { url: "?theme={theme}", steps: (p) => journeyMap(p, "gomoku") },
   },
   // 前一行同 shoot-overlap.mjs 的 IGNORE：效果层、飞行层、光影层、按键提示（鼠标停着才浮）、读屏用的字、「往下还有」。
-  // 后一行：启蒙课表折起来的那几课（clip-path 藏起来、只给读屏，脚本当成看得见）；棋盘画布上的字
+  // 后一行：棋盘画布上的字
   // （棋子字的背景取到了盘面上、不是子面上，对比度量不准；「楚河 汉界」是盘上的装饰字）。
   ignore: [
     ...["#fx", "#fly", ".lit-over", ".lit-drift", "#keytip", ".sr-only", ".vh", "#side-more"],
-    ...[".pr-list.fold .pr-row:not(.sel)", "low:canvas#board", "small:canvas#board"],
+    ...["low:canvas#board", "small:canvas#board"],
   ],
   wait: 800,
 };
