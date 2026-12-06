@@ -85,7 +85,8 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.evaluate(() => {
       window.__rafN = 0;
       const raf = window.requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = (fn: any) => (window.__rafN++, raf(fn));
+      // 记谱那张纸每次重画补一回滚到底（一次性的版面修正，不是动画）：不算
+      window.requestAnimationFrame = (fn: any) => (/renderPanel/.test(new Error().stack || "") || window.__rafN++, raf(fn));
     });
     return page;
   }

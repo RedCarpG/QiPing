@@ -308,11 +308,17 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
       expect(g.strip).toBe(false);
       expect(g.slip).toBe("再来一局");
       if (size === WIDE) {
-        // 宽窗口这时「本局」那张笺（复盘）开着、盖住棋盘右沿，印挪到棋盘左边的桌面上（不被笺挡住）
-        expect(g.left, JSON.stringify(g)).toBeLessThan(0);
-        expect(g.sealRight).toBeLessThanOrEqual(await page.evaluate(() => document.getElementById("stage").getBoundingClientRect().left) + 1);
+        // 宽窗口：对话那张笺开在左边，不挡右沿，印照旧在棋盘右边、让过最右一列的子
+        expect(g.left, JSON.stringify(g)).toBeGreaterThanOrEqual(g.col + g.step * 0.5);
+        // 拉开右边「本局」那张笺（复盘）：它盖住棋盘右沿，印挪到棋盘左边的桌面上（不被笺挡住）
+        await page.click("#ledger-toggle");
+        await page.clock.runFor(800);
+        expect(await page.evaluate(() => document.getElementById("ledger").classList.contains("open"))).toBe(true);
+        const flipped = await page.evaluate(() => ({ left: document.getElementById("seal").offsetLeft, right: document.getElementById("seal").getBoundingClientRect().right, stage: document.getElementById("stage").getBoundingClientRect().left }));
+        expect(flipped.left, JSON.stringify(flipped)).toBeLessThan(0);
+        expect(flipped.right).toBeLessThanOrEqual(flipped.stage + 1);
         // 收起笺：回到右边，让过最右一列的子
-        await page.click("#chat-toggle");
+        await page.click("#ledger-toggle");
         await page.clock.runFor(800);
         expect(await page.evaluate(() => document.getElementById("seal").offsetLeft)).toBeGreaterThanOrEqual(g.col + g.step * 0.5);
       } else {
@@ -550,7 +556,11 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
       await page.click("#chat-toggle");
       await page.clock.runFor(600);
       // 滑进来是 CSS 过渡（跟真的时间走，不跟假时钟）：等它滑完（滑不进来就超时）
-      await page.waitForFunction(() => document.getElementById("chat-panel").getBoundingClientRect().right <= window.innerWidth + 1);
+      // 对话那张纸在左沿：滑进来时先在窗口左外，要等它整张进了窗口
+      await page.waitForFunction(() => {
+        const r = document.getElementById("chat-panel").getBoundingClientRect();
+        return r.left >= -1 && r.right <= window.innerWidth + 1;
+      });
       const p = await page.evaluate(() => {
         const r = document.getElementById("chat-panel").getBoundingClientRect();
         return r.left >= -1 && r.right <= window.innerWidth + 1;
