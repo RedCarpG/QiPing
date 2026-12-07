@@ -2,7 +2,8 @@
 // 新局页开局时棋盘滑到正中：右栏收掉以后棋盘不再给它让地方，新位置照常排好（main.js 的 layout），
 // 再从开局前那个位置滑过去（#stage 连同光照层一起挪，和「本局」那张纸让棋盘时一样），盘边的纸签、提子数、2D 摆件跟着挪。
 // 光照层不用每一帧重排：只在开局那一帧按新位置算一次，滑的时候整块挪。
-// 五子棋、围棋两只罐先收到窗外再滑（delay），滑完罐再进来（web/bowl-swap.js 读 slideEnd）；她的第一手等这一整下（main.js 的 riteHold）。
+// 五子棋、围棋执子换了（猜错了）：两只罐先收到窗外再滑（delay），滑完罐换着进来（web/bowl-swap.js 读 slideEnd）；执子没换的罐画在 #props / 光照层里跟着滑。
+// 她的第一手等这一整下（main.js 的 riteHold）。
 
 /** 滑多久（毫秒）：动效照常、「少」。「关」不滑，直接到位。 */
 export const SLIDE_MS = { normal: 600, less: 200 };
@@ -44,7 +45,7 @@ export function armSlide(/** @type {number} */ ms, delay = 0) {
   );
 }
 
-/** 记下了还没滑：先停 ms 再滑（main.js：两只罐要先收到窗外）。 */
+/** 记下了还没滑：先停 ms 再滑（main.js：执子换了，两只罐要先收到窗外）。 */
 export function delaySlide(/** @type {number} */ ms) {
   if (armed) armed.delay = ms;
 }

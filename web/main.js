@@ -4018,10 +4018,13 @@ function swapBowls(/** @type {any[]} */ list, /** @type {number} */ you, narrow 
   const m = motion();
   const same = m !== "off" && prev.kind === S.kind && prev.bowls.length === bowls.length;
   const ms = SWAP_MS[m === "less" ? "less" : "normal"];
-  // 从新局页开局：两只罐先收到窗外，等棋盘滑到正中再进来（执子换了就换着进来）；棋盘等罐收走再滑
+  // 从新局页开局、执子换了（猜错了）：两只罐先收到窗外，等棋盘滑到正中再换着进来；棋盘等罐收走再滑。
+  // 执子没换：罐画在新位置，跟着棋盘一起滑（光照层、#props 随 #stage 挪）。
   if (same && prev.np && !S.npOn && sliding()) {
-    bowlSwap.start(prev.bowls, bowls, ms, { less: m === "less", narrow, cross: !!prev.you && prev.you !== you, wait: true });
-    delaySlide(ms.out);
+    if (prev.you && prev.you !== you) {
+      bowlSwap.start(prev.bowls, bowls, ms, { less: m === "less", narrow, cross: true, wait: true });
+      delaySlide(ms.out);
+    } else bowlSwap.stop();
   } else if (same && prev.you && prev.you !== you && (prev.np || S.npOn)) bowlSwap.start(prev.bowls, bowls, ms, { less: m === "less", narrow });
   // 换着的时候棋盘重排了（开局那一下）：进来的落点跟着新的位置
   else if (bowlSwap.busy()) bowlSwap.retarget(bowls);

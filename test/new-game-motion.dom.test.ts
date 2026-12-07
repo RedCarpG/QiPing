@@ -61,7 +61,7 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
 
   const flying = (page: Page) => page.evaluate(() => !document.getElementById("props-fly").hidden);
 
-  it("开局：两只罐先收到窗外，棋盘再从右栏旁边滑到正中，罐再进来；她的第一手等这一整下；动效「关」直接到位", async () => {
+  it("开局（执子没换）：棋盘从右栏旁边滑到正中，两只罐不收走、跟着一起滑；她的第一手等滑完；动效「关」直接到位", async () => {
     const left = (page: Page) => page.evaluate(() => Math.round(document.getElementById("board").getBoundingClientRect().left));
     const slides = (page: Page) => page.evaluate(() => document.getElementById("stage").getAnimations().filter((a: any) => a.id === "start-slide").length);
     const herMoves = (page: Page) => page.evaluate(() => (window.__boardGames() as { moves: number }).moves);
@@ -71,10 +71,12 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     const before = await left(page);
     await page.click("#sheet-go");
     await page.clock.runFor(200);
-    // 罐在往外走，棋盘还停着等它们
-    expect(await flying(page)).toBe(true);
+    // 罐画在 #props 上，和棋盘一起滑，不飞
+    expect(await flying(page)).toBe(false);
     expect(await slides(page)).toBe(1);
+    expect(await page.evaluate(() => document.getElementById("props").getAnimations().some((a: any) => a.id === "start-slide"))).toBe(true);
     expect(await left(page)).toBe(before);
+    expect(await herMoves(page)).toBe(0);
     const seek = (page: Page, f: number) => page.evaluate((f: number) => {
       const a = document.getElementById("stage").getAnimations().find((a: any) => a.id === "start-slide") as any;
       const t = a.effect!.getComputedTiming();
@@ -91,10 +93,6 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     expect(after).toBeGreaterThan(before + 20);
     expect(mid).toBeGreaterThan(before);
     expect(mid).toBeLessThan(after);
-    // 罐还在进来，她还没下
-    expect(await flying(page)).toBe(true);
-    expect(await herMoves(page)).toBe(0);
-    await page.clock.runFor(900);
     expect(await flying(page)).toBe(false);
     await page.clock.runFor(3000);
     expect(await herMoves(page)).toBe(1);
@@ -177,13 +175,13 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await page.close();
   }, 30_000);
 
-  it("猜先开局：罐收走再进来，猜错了换着进来（你那只白的落在右下）", async () => {
+  it("猜先开局：猜错了两只罐先收走、换着进来（你那只白的落在右下）；猜中了不收，跟着棋盘滑", async () => {
     const yours = (page: Page) => page.evaluate(() => (window.__boardGames() as { you: number }).you);
-    for (const [rng, you] of [[0.9, 2], [0.1, 1]] as const) {
+    for (const [rng, you, swap] of [[0.9, 2, true], [0.1, 1, false]] as const) {
       const page = await open({ motion: "normal", sides: { gomoku: "random" } }, rng);
       await page.click("#sheet-go");
       await page.clock.runFor(950);
-      expect(await flying(page)).toBe(true);
+      expect(await flying(page)).toBe(swap);
       await page.clock.runFor(2200);
       expect(await flying(page)).toBe(false);
       expect(await yours(page)).toBe(you);
