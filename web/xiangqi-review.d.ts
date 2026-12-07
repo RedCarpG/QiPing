@@ -14,6 +14,7 @@ export interface XqPoint {
 export function positionAt(startFen: string, moves: number[], k: number): Position;
 export function xqTurningPoints(o: { startFen: string; moves: number[]; scores: (number | null)[]; losses: (number | null)[]; you: Color }): XqPoint[];
 export function mateReplay(o: { startFen: string; moves: number[]; scores?: (number | null)[]; you?: Color }): { from: number; to: number; shape: MateShape | null; winner: Color } | null;
+export function lineStepAt(pos: Position, line: number[], k: number): { cells: Int8Array | number[]; marks: { s: number; n: number; cur: boolean; gone: boolean }[]; from: number; moves: number[] };
 export function lineGhosts(pos: Position, line: number[]): { cells: Int8Array | number[]; ghosts: { s: number; n: number }[]; moves: number[] };
 export function lineText(pos: Position, line: number[]): string[];
 export function shapeName(shape: MateShape | null | undefined): string;

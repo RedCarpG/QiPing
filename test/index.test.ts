@@ -2481,14 +2481,14 @@ describe("棋缘 Q2（docs/board-games/bond.md §3.3、§3.5）", () => {
     expect(opening(f).fallback).toEqual({ kind: "unlock-naming" });
   });
 
-  it("三局两胜：开着时上沿写比分，先赢两盘那一局终局带结果；快棋超时说台词、给她「超时」", () => {
+  it("三局两胜：开着时上沿写比分，先赢两盘那一局终局带结果；限时超时说台词、给她「超时」", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const t0 = Date.now();
     const f = fake({ files: { "bond.json": bondJson(), "prefs.json": JSON.stringify({ series: true, blitz: true, adaptOffered: true }) } });
     f.page({ type: "ready" });
     f.begin();
     expect(opening(f).state).toContain("三局两胜：现在主人 0 : 0 她");
-    expect(opening(f).state).toContain("快棋：主人每手限 20 秒，超时算输");
+    expect(opening(f).state).toContain("限时：主人每手限 20 秒，超时算输；她不限时");
     f.play(10);
     f.page(end({ moves: 10, yourMoves: 5, thinkMs: 20_000 }));
     expect(lastOf(f, "series").series).toMatchObject({ game: "gomoku", you: 1, her: 0 });
@@ -2497,7 +2497,7 @@ describe("棋缘 Q2（docs/board-games/bond.md §3.3、§3.5）", () => {
     playVar(f, 12, 2);
     f.page(end({ moves: 12, yourMoves: 6, thinkMs: 24_000, result: "her", resigned: true, timeout: true }));
     expect(endLineOf(f)?.kind).toBe("blitz-timeout");
-    expect(ending(f).req.event).toContain("快棋里主人超时了，她赢了");
+    expect(ending(f).req.event).toContain("限时里主人超时了，她赢了");
     vi.setSystemTime(t0 + 120_000);
     f.begin();
     playVar(f, 14, 3);

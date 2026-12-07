@@ -20,10 +20,10 @@ import { paintSlot } from "./feel-capture.js";
 import { illegalSound } from "./feel-sound.js";
 import { bookMoves, openingName } from "./xiangqi-book.js";
 import { Search, clearTable, newMemory } from "./xiangqi-engine.js";
-import { adaptiveSearch, findRung } from "./rungs.js";
+import { XIANGQI as XIANGQI_RUNGS, adaptiveSearch, findRung } from "./rungs.js";
 import { threatsOf } from "./xiangqi-tactics.js";
 import { rounds, toChinese } from "./xiangqi-notation.js";
-import { lineGhosts } from "./xiangqi-review.js";
+import { lineGhosts, lineStepAt } from "./xiangqi-review.js";
 import { engineLabel } from "./xiangqi-pika.js";
 import {
   ADVISOR,
@@ -53,8 +53,9 @@ import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
 import { drawAnswer } from "./draw.js";
 import { HIDDEN, JQ_DEFAULT, JieqiSearch, dealFen, jieqiBalance, jieqiText, jieqiView, jieqiXr, newJieqi } from "./jieqi.js";
 import { jieqiRulesOf, variantsOfPrefs } from "./games/xiangqi/variants.js";
-import { blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
+import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { xiangqiFeatures } from "./mimic.js";
+import { freshState, restraintOf, temperOf, temperPick, xiangqiSurface } from "./temper.js";
 import XQ_GAME from "./games/xiangqi/index.js";
 import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, createPlay, sealOf } from "./play/index.js";
 
@@ -153,15 +154,17 @@ export function createXiangqi(ctx) {
   let shownLevel = null;
   let rungMemory = null;
   let rungSwitch = null;
-  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、快棋的钟、赌注不许悔棋。 */
+  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、限时的钟、赌注不许悔棋。 */
   let vars = { mirror: false, blitz: false, series: false, renju: false };
   let mimicUsed = 0;
+  // 性子（web/temper.js）：这一局的迟滞、换了几次
+  let temperSt = freshState();
   let lockUndo = false;
 
   const youColor = () => (herColor === RED ? BLACK : RED);
   const send = ctx.send;
   const yourTurn = () => started && !over && !game.over && game.turn === youColor() && !thinking && !paused && !ctx.busy();
-  // 壳（web/play/）：每个局面的分析（轮到你的时候算还没算的，她在想时不算，不抢她的时间）、快棋的钟
+  // 壳（web/play/）：每个局面的分析（轮到你的时候算还没算的，她在想时不算，不抢她的时间）、限时的钟
   /** @type {import("./play/index.js").Play<import("./xiangqi-analysis.js").Raw & { by?: string }>} */
   const play = createPlay(XQ_GAME, ctx, {
     gen: () => gen,
@@ -184,7 +187,7 @@ export function createXiangqi(ctx) {
       const pf = before?.by === "pikafish" || after?.by === "pikafish";
       send({ type: "xq-ply", turn: k, before, after, ...(pf ? { engine: "pikafish" } : {}) });
     },
-    // 快棋：轮到你走表，别的时候停
+    // 限时：轮到你走表，别的时候停
     clockOn: () => vars.blitz && started && !over && !game.over && game.turn === youColor() && !thinking,
     held: () => paused || ctx.busy(),
     blitzMs: () => blitzMs("xiangqi"),
@@ -238,6 +241,7 @@ export function createXiangqi(ctx) {
     vars = primer || branch ? variantsFor("xiangqi", {}, {}) : variantsFor("xiangqi", ctx.prefs(), { mode: s.mode, handicap: s.kind !== "none" });
     lockUndo = !primer && !branch && noUndo(s.mode, s.kind !== "none");
     mimicUsed = 0;
+    temperSt = freshState();
     clock.stop();
     handicap = s.kind;
     giver = s.who;
@@ -546,11 +550,44 @@ export function createXiangqi(ctx) {
     whenAnalyzed(n, (raw) => {
       if (dead || g0 !== gen || game.moves.length !== n || over) return;
       thinking = null;
-      const nth = Math.floor(n / 2);
       const pos = game.pos;
+      const cands = (raw?.best ?? []).map((e) => ({ move: e.move, score: e.score }));
+      const startTurn = new Game({ fen: game.startFen }).turn;
+      const moverAt = (k) => (k % 2 === 0 ? startTurn : startTurn ^ 1);
+      let nth = 0;
+      for (let k = 0; k < n; k++) if (moverAt(k) === herColor) nth++;
+      // 性子：先性子，没换再看学你（同一手只换一次）。最强那一级不带
+      if (mode === "play" && Q2.temper.on && level === "adaptive" && !vars.mirror && !jq && gameRung !== XIANGQI_RUNGS.at(-1)?.id) {
+        const pcts = [];
+        for (let k = Math.max(0, n - 5); k <= n; k++) {
+          const r = an.raws[k];
+          if (!r || r.over) {
+            pcts.length = 0;
+            continue;
+          }
+          pcts.push(toPct(r.score, Math.abs(r.mate) <= 9 ? r.mate : 0) * (moverAt(k) === herColor ? 1 : -1));
+        }
+        const idx = Math.max(0, XIANGQI_RUNGS.findIndex((r) => r.id === gameRung));
+        const t = temperOf({ game: "xiangqi", nth, pcts, r: restraintOf("xiangqi", idx, XIANGQI_RUNGS.length), temperament: Q2.temper.temperament, base: Q2.temper.base }, temperSt);
+        temperSt = t.state;
+        const tp = temperPick("xiangqi", {
+          mood: t.mood,
+          s: t.s,
+          state: temperSt,
+          nth,
+          cands,
+          engine,
+          featsOf: (mv) => xiangqiSurface(pos, mv),
+          decisive: (top) => Math.abs(toPct(top, raw?.mate ?? 0)) >= 90,
+        });
+        if (tp.swapped) {
+          temperSt = tp.state;
+          return done(tp.move);
+        }
+      }
       const pick = mimicPick("xiangqi", {
         mirror: vars.mirror,
-        cands: (raw?.best ?? []).map((e) => ({ move: e.move, score: e.score })),
+        cands,
         engine,
         featsOf: (mv) => xiangqiFeatures(pos, mv, nth),
         decisive: (top) => Math.abs(toPct(top, raw?.mate ?? 0)) >= 90,
@@ -733,13 +770,13 @@ export function createXiangqi(ctx) {
     ctx.render();
   }
 
-  /** 快棋：你这一步超时（算认输）。 */
+  /** 限时：你这一步超时（算认输）。 */
   function timeUp() {
     if (!started || over || game.over || game.turn !== youColor()) return;
     finish({ youResigned: true, timeout: true });
   }
 
-  /** 快棋的钟（main.js 每次 render 叫）：轮到你走表，别的时候停。 */
+  /** 限时的钟（main.js 每次 render 叫）：轮到你走表，别的时候停。 */
   const syncClock = play.syncClock;
 
   /** 认输（确认在页面那一层：上沿「认输」先弹一张小笺）。 */
@@ -819,7 +856,7 @@ export function createXiangqi(ctx) {
   }
 
   function statusText() {
-    if (!started) return { text: "象棋 · 点「开始」", win: false };
+    if (!started) return { text: "象棋 · 点河界开局", win: false };
     if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (hand?.done) return ctx.handStatus?.() ?? { text: "走完了", win: false };
     if (over) return { text: resultText(), win: result?.result === "you" };
@@ -851,7 +888,7 @@ export function createXiangqi(ctx) {
     // 上沿一律「玩法 · 难度」打头（以前象棋只写难度）；下着的时候执什么在第一格，没开局才写在这里
     // 指点（是对弈里的开关）：「对弈 · 认真 · 指点」
     const lvGuide = started ? (shownLevel ?? lv) : lv;
-    return `${play.levelLine({ guide: md === "guide", level: lv, guideLevel: lvGuide, name: st ? "最强" : null })}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${hc}${engineTag(st)}${md === "guide" && started && !over && showThreats ? " · 威胁开着" : ""}${over ? "" : variantLine("xiangqi", v, { left: /** @type {any} */ (clock.left), mode: md, handicap: s.kind !== "none" })}`;
+    return `${play.levelLine({ guide: md === "guide", level: lv, guideLevel: lvGuide, name: st ? "最强" : null })}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${hc}${engineTag(st)}${md === "guide" && started && !over && showThreats ? " · 威胁开着" : ""}${over ? "" : variantLine("xiangqi", v, { mode: md, handicap: s.kind !== "none" })}`;
   }
 
   /** 「最强」这局 Pikafish 用不了（出错退回全力那档）时上沿写一句（X4）；别的时候引擎写在侧边栏形势那一行。 */
@@ -953,6 +990,8 @@ export function createXiangqi(ctx) {
       block: pending?.phase === "ask" ? (pending.focus ??= { cell: pending.move >> 7, onPieces: true, ...xiangqiFocus(game.pos.cells, pending.after) }) : null,
       // 揭棋下完了：扣着的子都翻开看（虚线外圈）
       reveal: !!jq && started && over,
+      // 还没开局是新局页：河界正中悬着帅将、河上写怎么开局
+      quietRiver: !started,
     });
   }
 
@@ -1261,15 +1300,22 @@ export function createXiangqi(ctx) {
    * ring：标一下的那一步（正在看的那一步落点外一圈）。
    */
   /**
-   * @param {{ fen?: string, moves: number[], at: number, you?: number, line?: number[] | null, jieqi?: any, reveal?: boolean, good?: boolean, selected?: number | null, targets?: number[], noLast?: boolean, crossed?: number }} o
+   * step：一步步摆（复盘「该走的」、争一手罚你的那条）时摆到第几步，0 是一次摆完（杀法回放）。
+   * @param {{ fen?: string, moves: number[], at: number, you?: number, line?: number[] | null, step?: number, jieqi?: any, reveal?: boolean, good?: boolean, selected?: number | null, targets?: number[], noLast?: boolean, crossed?: number }} o
    */
-  function drawReview({ fen, moves, at, you, line = null, jieqi = null, reveal = false, good = false, selected = null, targets = [], noLast = false, crossed = -1 }) {
+  function drawReview({ fen, moves, at, you, line = null, step = 0, jieqi = null, reveal = false, good = false, selected = null, targets = [], noLast = false, crossed = -1 }) {
     const g = new Game({ fen, xr: jieqi ? jieqiXr(jieqi) : null });
     for (const m of moves.slice(0, at)) if (!g.play(m)) break;
     /** @type {ArrayLike<number>} */
     let cells = g.pos.cells;
+    /** @type {{ s: number, n: number, cur?: boolean, gone?: boolean, from?: number, total?: number }[]} */
     let ghosts = [];
-    if (line?.length) {
+    if (line?.length && step > 0) {
+      // 摆到第 step 步：这一步画来处和箭头；一颗子走第二步时前一步的号留在它走开的那一点上
+      const r = lineStepAt(g.pos, line, step);
+      cells = r.cells;
+      ghosts = r.marks.map((m) => ({ ...m, total: line.length, ...(m.cur ? { from: r.from } : {}) }));
+    } else if (line?.length) {
       const r = lineGhosts(g.pos, line);
       cells = r.cells;
       ghosts = r.ghosts;
@@ -1343,10 +1389,24 @@ export function createXiangqi(ctx) {
     ctx.render();
   }
 
-  /** 吃掉的子（桌上的棋盒里装着）：按吃的先后，两方的都在；揭棋暗着吃的不写字。 */
+  /**
+   * 吃掉的子（桌上的棋盒里装着）：按吃的先后，两方的都在；揭棋暗着吃的不写字。
+   * 让子局让掉的子排在最前（gift: true，name 是它的名字）：新局页上就放在受让那一方的盒里，开了局也一直在。
+   */
   function caps() {
     const c = captured();
-    return game.captures.filter(Boolean).map((p) => ({ face: c.unknown(p) ? "" : faceOf(p), red: colorOf(p) === RED, dark: c.unknown(p), by: colorOf(p) === herColor ? "you" : "her" }));
+    return [...gifts(), ...game.captures.filter(Boolean).map((p) => ({ face: c.unknown(p) ? "" : faceOf(p), red: colorOf(p) === RED, dark: c.unknown(p), by: colorOf(p) === herColor ? "you" : "her" }))];
+  }
+  /** 让掉的子：没开局照新局页上挑的让子，开了局照这一局的。让先、不让、揭棋没有。 */
+  function gifts() {
+    const s = started ? { kind: handicap, who: giver, her: herColor, mode: jq ? "jieqi" : "" } : settings();
+    if (s.mode === "jieqi") return [];
+    const types = /** @type {Record<string, number[]>} */ ({ knight: [KNIGHT], knights: [KNIGHT, KNIGHT], rook: [ROOK], rookKnight: [ROOK, KNIGHT] })[s.kind] ?? [];
+    const from = s.who === "her" ? s.her : s.her === RED ? BLACK : RED;
+    return types.map((t) => {
+      const p = piece(from, t);
+      return { face: faceOf(p), name: nameOf(p), red: from === RED, dark: false, by: s.who === "her" ? "you" : "her", gift: true };
+    });
   }
 
   return {
@@ -1454,7 +1514,7 @@ export function createXiangqi(ctx) {
       if (started && !over) finish({ youResigned: true });
     },
     /**
-     * 封盘（docs/board-games-ui.md U2）：切到别的棋时这一局原样留着——她不再想（Pikafish 那一问取消、结果丢掉）、分析停、快棋的表停。
+     * 封盘（docs/board-games-ui.md U2）：切到别的棋时这一局原样留着——她不再想（Pikafish 那一问取消、结果丢掉）、分析停、限时的表停。
      * unsealGame：切回来接着下。
      */
     sealGame() {

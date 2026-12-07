@@ -419,7 +419,7 @@ export function createGoHost(d: GoDeps) {
         resigned: m.resigned ? "you" : m.herResigned ? "her" : null,
         notes: notes(),
       }),
-      head: `一局围棋完了：${m.timeout ? "快棋里主人超时了，她赢了" : goResultText(m)}，一共 ${m.moves} 手`,
+      head: `一局围棋完了：${m.timeout ? "限时里主人超时了，她赢了" : goResultText(m)}，一共 ${m.moves} 手`,
     }),
     style: (_g, { q, pn, grad, sw, ke, primerEnd }) =>
       q.style +

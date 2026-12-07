@@ -309,9 +309,16 @@ export const SWEEP = { fly: 300, gap: 18, spread: 380, less: 200 };
 const HOVER_TRIP = 360;
 /** 每个悬停的 key 上一次从罐里拈子时盘上几颗子（同一手里不再飞）。 */
 const hoverTurn = new Map();
+/** 到这个时刻（performance.now）以前落的子不从罐里飞（新局页点天元：悬着的那颗直接落下）。 */
+let noReachUntil = 0;
+/** 接下来这一手（同一刻里）不从罐里飞过来，直接在落点落下。 */
+export function dropInPlace() {
+  noReachUntil = performance.now() + 30;
+}
 /** 这一手要不要先从罐里飞过来：要的话回 REACH，不要回 0（dropStone、dropImpact、声音都照这个算，同一刻叫结果一样）。 */
 export function reachMs(by = "you") {
   if (!current || motion() !== "normal" || !bowls?.[by === "her" ? "her" : "you"]) return 0;
+  if (performance.now() < noReachUntil) return 0;
   if (by !== "her" && [...hands.keys()].some((k) => current?.holding(k))) return 0;
   return REACH;
 }

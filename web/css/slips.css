@@ -20,8 +20,8 @@
 .slips[data-dir] > button {
   isolation: isolate;
   min-width: 0;
-  min-height: 0;
-  /* 上下留白不显眼，点得着（盘边多高它就多高） */
+  min-height: 32px;
+  /* 上下留白不显眼，点得着（盘边多高它就多高，至少 32px） */
   padding: 0.3rem 0.4rem;
   border-radius: 0;
   writing-mode: horizontal-tb;
@@ -44,9 +44,6 @@
   color: var(--carve-red);
   background: none;
 }
-.slips > .swap {
-  color: color-mix(in srgb, var(--carve-ink) 75%, transparent);
-}
 /* 点不了：灰、刻得浅（只剩下沿一道淡亮） */
 .slips > button:disabled,
 :root[data-theme="dark"] .slips > button:disabled {
@@ -58,7 +55,7 @@
   --carve-ink: color-mix(in srgb, var(--text) 56%, transparent);
   --carve-hi: rgb(255 238 214 / 0.12);
   --carve-lo: rgb(0 0 0 / 0.7);
-  --carve-red: color-mix(in srgb, var(--vermilion) 72%, transparent);
+  --carve-red: color-mix(in srgb, var(--vermilion) 78%, #fff);
   --carve-off: rgb(150 142 132 / 0.34);
 }
 /* 光照层开着：字刻在光照层里，这里透明 */
@@ -139,7 +136,22 @@
   font-family: var(--font-num);
   font-size: 0.95rem;
   letter-spacing: 0;
-  opacity: 0.6;
+  opacity: 0.85;
+}
+/* 复盘一步步摆那条线时「‹ 2 / 6 ›」中间的数：刻字的墨色，数字字体 */
+.slips > .step {
+  font: 400 1.15rem/1 var(--font-num);
+  letter-spacing: 0.06em;
+  color: var(--carve-ink);
+  text-shadow:
+    0 1px 0 var(--carve-hi),
+    0 -1px 0 var(--carve-lo);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.slips.carved > .step {
+  color: transparent;
+  text-shadow: none;
 }
 /* 盘边上放不下（窄窗口、下完了印和落款挡着）：收紧一档 */
 .slips.tight {

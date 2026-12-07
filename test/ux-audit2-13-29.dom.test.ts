@@ -130,7 +130,12 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     expect(await page.textContent("#recs .empty")).toContain("还没有记录");
     await page.click("#recs .rec-new");
     await page.clock.runFor(100);
-    expect(await page.evaluate(() => document.getElementById("card").dataset.page)).toBe("new");
+    // 棋录收起：空盘时露出新局页（五子棋空盘的新局页 card 上不写 data-page），下着时问认负
+    expect(await page.evaluate(() => {
+      const d = document;
+      const open = !d.getElementById("sheet").hidden && d.getElementById("sheet").hasAttribute("data-np") || !d.getElementById("confirm").hidden;
+      return { page: d.getElementById("card").dataset.page ?? null, open };
+    })).toEqual({ page: null, open: true });
     await openPage(page, "old");
     await page.clock.runFor(100);
     expect(await page.evaluate(() => window.__sent.some((m: Msg) => m.type === "records"))).toBe(true);

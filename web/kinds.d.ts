@@ -11,6 +11,7 @@ export const SIDE_NAME: Record<Kind, Record<Side, string>>;
 export function sideOf(prefs: Record<string, unknown> | null | undefined, k: Kind): Side;
 export function withSide<T extends Record<string, unknown>>(prefs: T, k: Kind, side: string): T;
 export function youFirst(side: string, rng?: () => number): boolean;
+export function rollNext(youWin: boolean | null): void;
 /** 她邀请开的那一盘她先手时，第一手前停多久（毫秒）。 */
 export const OPEN_PAUSE_MS: number;
 /** 这一盘她第一手前至少停多久：页面自己开的 0，她邀请开的 OPEN_PAUSE_MS。 */

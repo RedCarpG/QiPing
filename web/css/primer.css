@@ -35,7 +35,7 @@
   height: 3rem;
   padding: 0;
   font: 400 1.7rem/1 var(--font-brush, var(--font-scene));
-  color: color-mix(in srgb, var(--text) 45%, transparent);
+  color: color-mix(in srgb, var(--text) 66%, transparent);
   background: transparent;
   border: 0.12rem dashed color-mix(in srgb, var(--text) 30%, transparent);
   border-radius: 0.3rem;

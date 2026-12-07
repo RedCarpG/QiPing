@@ -314,7 +314,7 @@
   background: none;
 }
 /* 新局笺：菜单里「新局」那一页（开局前一直是这一页） */
-.card[data-page="new"] #sheet {
+.card[data-page="new"] #sheet:not([data-np]) {
   position: fixed;
   z-index: 42;
   top: 3rem;
@@ -328,14 +328,14 @@
   border: none;
   backdrop-filter: none;
 }
-.card[data-page="new"] #sheet::before,
-.card[data-page="new"] #sheet::after {
+.card[data-page="new"] #sheet:not([data-np])::before,
+.card[data-page="new"] #sheet:not([data-np])::after {
   display: none;
 }
 .card[data-layout="narrow"][data-page] .menu {
   display: none;
 }
-.card[data-layout="narrow"][data-page="new"] #sheet {
+.card[data-layout="narrow"][data-page="new"] #sheet:not([data-np]) {
   transform: none !important;
   translate: none !important;
   visibility: visible !important;
@@ -410,8 +410,13 @@
 /*
    菜单从窗口上沿排到下沿：「棋枰」、换棋、玩法不动，下面那一列（接着下……设置）自己滚，没有滚动条，滚得动的那一头渐隐。
    左上那一簇只留「枰」（三枚棋签菜单里有大的）；窄窗口「枰」压着菜单左边时 fitMenu 把菜单往右挪开它 */
-.card[data-menu]:not([data-layout="narrow"][data-page]) #bar #kinds {
+.card[data-menu]:not([data-layout="narrow"][data-page]) #bar :is(#kinds, #modes) {
   visibility: hidden;
+}
+/* 宽、中窗口玩法在最左边一列的玩法签上（点了就去），五子棋的菜单顶上不再列一遍；
+   窄窗口没有那一列，留着。围棋、象棋的新局还是旧的笺（菜单是笺的一列，开着时左列藏着），玩法照旧在菜单顶上挑 */
+html[data-game="gomoku"] .card:not([data-layout="narrow"]) .menu :is(#menu-modes-h, .menu-modes) {
+  display: none;
 }
 .menu,
 .card[data-layout="narrow"] .menu {

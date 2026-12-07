@@ -3,7 +3,7 @@
 // 点进去的页怎么画在 pages.js，新局笺在 sheet.js。从 main.js 拆出来的（S、H 见 web/page-state.js）。
 
 import { H, S } from "../page-state.js";
-import { sheetBack, sheetIdle, sheetShown, toggleSheet } from "./sheet.js";
+import { npOn, sheetBack, sheetIdle, sheetShown, toggleSheet } from "./sheet.js";
 import { backToReview } from "../review/branch.js";
 import { dropReview, exitReview, reviewable } from "../review/index.js";
 import { MODE_NAME as SHEET_MODE_NAME, sheetModes } from "../kinds.js";
@@ -23,8 +23,8 @@ const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 S.menuOpen = false;
 S.menuPage = null;
 export const PANEL_PAGES = ["talk", "review"];
-/** 现在是哪一页（新局笺开着就是 new）。 */
-export const pageNow = () => S.menuPage ?? (sheetShown() ? "new" : null);
+/** 现在是哪一页（新局笺开着就是 new；五子棋的新局页不算一页，菜单不跟着出来）。 */
+export const pageNow = () => S.menuPage ?? (sheetShown() && !npOn() ? "new" : null);
 /** 点进去的页（#side）露着：有一页、又不是新局那一页（新局是 #sheet）。 */
 export const sidePageShown = () => !!pageNow() && pageNow() !== "new";
 export function openMenu() {
@@ -61,14 +61,22 @@ export function openPage(p) {
   }
   S.menuOpen = true;
   if (p === "new") {
+    // 窄窗口五子棋空盘的新局页就在菜单底下：点「新局」就是收起菜单看它
+    if (npOn() && H.card.dataset.layout === "narrow") {
+      S.menuPage = null;
+      return closeMenu(), $("sheet-go").focus();
+    }
     S.menuPage = null;
     // 一局下完在复盘（自动进）、看着以前的局、换一手时，toggleSheet 不理，点「新局」什么都不出、菜单干开着：
     // 先回到这一局（不复盘了），再开新局页
     if (S.branch) backToReview(false);
     if (S.viewing) H.closeRecord(true);
     if (S.review) dropReview();
-    if (!sheetShown()) toggleSheet();
-    else H.render();
+    if (!sheetShown()) {
+      toggleSheet();
+      // 五子棋一局下完回到新局页：新局页不是菜单里的一页，收起菜单看它（焦点在天元）
+      if (npOn() && !S.menuPage) return closeMenu(), $("sheet-go").focus();
+    } else H.render();
     return;
   }
   if (S.sheetPinned && !sheetIdle()) S.sheetPinned = false;
@@ -240,7 +248,8 @@ window.addEventListener("resize", () => fitMenu());
 $("menubtn").addEventListener("click", () => (S.menuOpen || pageNow() ? (pageNow() === "new" && sheetIdle() ? null : closeMenu()) : openMenu()));
 $("menuback").addEventListener("click", () => menuBack());
 $("veil").addEventListener("click", () => {
-  if (sheetIdle()) return;
+  // 笺开着（围棋、象棋的新局页）菜单是它的一列、点蒙层不收；五子棋空盘的新局页没有笺，点蒙层收菜单
+  if (sheetIdle() && !npOn()) return;
   closeMenu();
 });
 $("menu").addEventListener("click", (e) => {

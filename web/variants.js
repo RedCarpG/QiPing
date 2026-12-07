@@ -4,12 +4,14 @@
 // 判法在插件和 mimic.js；这里只存插件推来的、算这一局的开关。
 
 import { DELTA, pickLike } from "./mimic.js";
+import { limitOf, limitSpec } from "./timing.js";
 
 /**
  * @typedef {{ stake: string, loser: string, text: string }} Owe 欠着的赌注
  * @typedef {{
  *   access: { debug: boolean, debuggable: boolean, as: string | null, stage: number, real: number, stageName: string, can: Record<string, boolean>, hidden?: boolean },
  *   mimic: Record<string, { profile: any, rate: number }>,
+ *   temper: { on: boolean, temperament: number, base: { k: string, w: number } | null },
  *   wager: { owe?: Owe | null, cur?: unknown, [more: string]: unknown } | null,
  *   series: { game: string, you: number, her: number } | null,
  * }} Q2State
@@ -24,6 +26,8 @@ export const Q2 = {
   access: { debug: false, debuggable: true, as: null, stage: 0, real: 0, stageName: "", can: {} },
   /** 每种棋：{ profile, rate }。 */
   mimic: {},
+  /** 性子（web/temper.js）：on 开不开、temperament 沉稳到跳脱（0.5 居中）、base 上一局带来的底色 { k, w }。默认关。 */
+  temper: { on: false, temperament: 0.5, base: null },
   /** 插件的 wagerView（src/bond-play.ts）。 */
   wager: null,
   /** 正在打的三局两胜：{ game, you, her }。 */
@@ -32,7 +36,8 @@ export const Q2 = {
 
 /** 插件推来的几种消息；认得的回 true。 */
 export function onQ2(m) {
-  if (m.type === "mimic") Q2.mimic[m.game] = { profile: m.profile ?? null, rate: Number(m.rate) || 0 };
+  if (m.type === "temper") Q2.temper = { on: !!m.on, temperament: Number(m.temperament ?? 0.5), base: m.base ?? null };
+  else if (m.type === "mimic") Q2.mimic[m.game] = { profile: m.profile ?? null, rate: Number(m.rate) || 0 };
   else if (m.type === "wager") Q2.wager = m.wager ?? null;
   else if (m.type === "series") Q2.series = m.series ?? null;
   else if (m.type === "access") Q2.access = { ...Q2.access, ...(m.access ?? {}), can: { ...(m.access?.can ?? {}) } };
@@ -42,8 +47,14 @@ export function onQ2(m) {
   return true;
 }
 
-/** 快棋每手限时（毫秒），和插件的 BLITZ_MS 一样。 */
-export const blitzMs = (game, size) => (game === "xiangqi" ? 40_000 : game === "go" && size > 9 ? 30_000 : 20_000);
+/** 现在新局笺上每种棋挑的限时那一档（main.js 每次 render 记一下；钟开表时读，开了表以后再改不影响这一局）。 */
+export const limitNow = /** @type {Record<string, import("./timing.js").Tier>} */ ({ gomoku: "off", go: "off", xiangqi: "off" });
+
+/**
+ * 钟的规格：你每一手的长度（timing.js 的 LimitSpec，出印）；没挑档（调试时硬开）按「快」那一档。
+ * @returns {import("./timing.js").LimitSpec}
+ */
+export const blitzMs = (game, size) => limitSpec(game, limitNow[game] ?? "off", size) ?? /** @type {import("./timing.js").LimitSpec} */ (limitSpec(game, "fast", size));
 
 /** 这一样能不能用（插件算好的；调试模式开着时都能用）。 */
 export const canUse = (id) => !!Q2.access.can?.[id];
@@ -59,7 +70,7 @@ export function variantsFor(game, prefs, { mode, handicap = false } = {}) {
   const play = mode === "play";
   return {
     mirror: play && !!prefs.mirror && has("mirror"),
-    blitz: play && !!prefs.blitz && has("blitz"),
+    blitz: play && limitOf(prefs, game) !== "off" && has("blitz"),
     series: play && !handicap && !!prefs.series && has("series"),
     renju: game === "gomoku" && !!prefs.renju && has("renju"),
   };
@@ -98,11 +109,11 @@ export function mimicPick(game, { mirror, cands, engine, featsOf, decisive, rng 
   return pickLike({ cands, engine, delta: DELTA[game], profile: m.profile, featsOf, decisive });
 }
 
-/** 上沿那一行多带的：镜子局、快棋还剩几秒、三局两胜几比几、连珠禁手、赌注。 */
-export function variantLine(game, v, { left = null, mode = "play", handicap = false } = {}) {
+/** 上沿那一行多带的：镜子局、限时（剩几秒在盘边的印上）、三局两胜几比几、连珠禁手、赌注。 */
+export function variantLine(game, v, { mode = "play", handicap = false } = {}) {
   const out = [];
   if (v.mirror) out.push("镜子局");
-  if (v.blitz) out.push(left === null ? "快棋" : `快棋 ${Math.max(0, Math.ceil(left / 1000))} 秒`);
+  if (v.blitz) out.push("限时");
   if (v.series) {
     const s = Q2.series && Q2.series.game === game ? Q2.series : { you: 0, her: 0 };
     out.push(`三局两胜 ${s.you} : ${s.her}`);
@@ -114,75 +125,8 @@ export function variantLine(game, v, { left = null, mode = "play", handicap = fa
   return out.length ? ` · ${out.join(" · ")}` : "";
 }
 
-/**
- * 快棋的钟：轮到你时 start，你落子、悔棋、一局完了 stop；暂停时 pause / resume（停表）。到点 onOut。
- * onTick 每秒一次（只改字，不做动画）。
- */
-/** @param {{ onTick?: (left: number) => void, onOut?: () => void, now?: () => number, timers?: Pick<typeof globalThis, "setInterval" | "clearInterval"> }} [opts] */
-export function createClock({ onTick, onOut, now = () => Date.now(), timers = globalThis } = {}) {
-  let left = null;
-  let since = 0;
-  let timer = null;
-  let running = false;
-  const clear = () => {
-    if (timer) timers.clearInterval(timer);
-    timer = null;
-  };
-  const tick = () => {
-    if (!running) return;
-    const t = now();
-    left -= t - since;
-    since = t;
-    if (left <= 0) {
-      left = 0;
-      running = false;
-      clear();
-      onTick?.(0);
-      onOut?.();
-      return;
-    }
-    onTick?.(left);
-  };
-  return {
-    start(ms) {
-      clear();
-      left = ms;
-      since = now();
-      running = true;
-      timer = timers.setInterval(tick, 250);
-      onTick?.(left);
-    },
-    stop() {
-      running = false;
-      left = null;
-      clear();
-    },
-    pause() {
-      if (!running) return;
-      tick();
-      running = false;
-      clear();
-    },
-    /** 封盘（docs/board-games-ui.md U2）：停着，剩 ms（关窗再开、切回来时接着走）。 */
-    hold(ms) {
-      clear();
-      running = false;
-      left = typeof ms === "number" && ms > 0 ? ms : null;
-    },
-    resume() {
-      if (running || left === null || left <= 0) return;
-      since = now();
-      running = true;
-      timer = timers.setInterval(tick, 250);
-    },
-    get left() {
-      return left;
-    },
-    get running() {
-      return running;
-    },
-  };
-}
+/** 钟在 web/timing.js；这里转一下，各棋的页面还从这里拿。 */
+export { createClock } from "./timing.js";
 
 /** 新局笺「细则」里的花样（和插件 src/access.ts 的 SHEET_VARIANTS 一样）。 */
 export const SHEET_VARIANTS = ["blitz", "series", "renju", "mirror"];
@@ -193,7 +137,8 @@ export const SHEET_VARIANTS = ["blitz", "series", "renju", "mirror"];
  */
 export function freshVariants(prefs, kind) {
   if (Q2.access.debug || !Array.isArray(prefs?.seenNew)) return [];
-  return SHEET_VARIANTS.filter((id) => canUse(id) && !prefs.seenNew.includes(id) && (id !== "renju" || kind === "gomoku"));
+  // 「快棋」换成了笺上的「限时」一行（不在细则里），不当作细则里新的
+  return SHEET_VARIANTS.filter((id) => canUse(id) && !prefs.seenNew.includes(id) && (id !== "renju" || kind === "gomoku") && id !== "blitz");
 }
 
 /** 看过了：记进 seenNew（回新的数组，不改原来的）。 */

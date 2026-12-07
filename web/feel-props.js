@@ -24,17 +24,17 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
  * slips：纸签那一块（现在不看它：窄窗口的盒子、罐子都固定从窗口边露进来一截）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
  */
-export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], you = 1 }) {
+export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], you = 1, topClear = TOP_CLEAR }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const { x: bx, y: by, s } = board;
   const left = bx;
   const below = H - (by + s);
   const right = W - (bx + s);
   //宽、中窗口你的那只在窗口右下角，她的在左上角
-  // （左上那一簇「枰 五 围 象」下面）。左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截；右边同理（最少露出 0.45 只）
-  const leftX = (half) => (left >= 2 * half + 24 ? Math.max(left / 2, left - half - 30) : Math.min(left - half - 6, half * 0.55));
+  // （最左边那一列「枰、五 围 象、玩法签」下面，topClear）。左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截；右边同理（最少露出 0.45 只）
+  const leftX = (half) => leftCenter(left, half);
   const rightX = (half) => (right >= 2 * half + 24 ? Math.min(W - right / 2, bx + s + half + 30) : Math.min(W + half * 0.45, Math.max(W - (right - half - 6), W - half * 0.55)));
-  const topY = Math.max(by, TOP_CLEAR);
+  const topY = Math.max(by, topClear);
   const her = you === 1 ? 2 : 1;
   if (kind === "gomoku" || kind === "go") {
     if (narrow) {
@@ -82,7 +82,7 @@ export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], y
 
 /** 窄窗口象棋的扁盒从窗口边露进来多少（× 盒宽）。 */
 const BOX_SHOW = 0.55;
-/** 左上那一簇（枰、三枚棋签、状态）占多高：她那只从这下面放。窗口右下角那只离底多远。 */
+/** 左上「枰」占多高：她那只默认从这下面放（宽、中窗口 main.js 按最左边那一列的下沿给 topClear）。窗口右下角那只离底多远。 */
 const TOP_CLEAR = 56;
 const CORNER_PAD = 12;
 /** 宽、中窗口一只罐的半径 / 一只盒的宽高（按棋盘边长）。 */
@@ -94,6 +94,18 @@ function cornerSize(kind, s) {
   return { w: 0, h: 0, r: Math.round(Math.min(72, Math.max(40, s * 0.1))) };
 }
 
+/** 左边那只摆件的正中（x）：左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截。left：棋盘左沿；half：半宽。 */
+const leftCenter = (/** @type {number} */ left, /** @type {number} */ half) => (left >= 2 * half + 24 ? Math.max(left / 2, left - half - 30) : Math.min(left - half - 6, half * 0.55));
+
+/** 宽、中窗口她那只摆件左右占到哪（#wrap 里的 x；bx 是棋盘左沿）：main.js 看它压不压最左边那一列，压才放到那一列底下。 */
+export function leftPropSpan(kind, s, bx) {
+  const c = cornerSize(kind, s);
+  const half = kind === "xiangqi" ? c.w / 2 : c.r;
+  if (!half) return null;
+  const x = leftCenter(bx, half);
+  return [x - half, x + half];
+}
+
 /** 宽、中窗口窗口右下角那只摆件的上沿（#wrap 里的 y；）：她竖写的那一句在同一边，停在它上面。没有摆件回 H。 */
 export function rightPropTop(kind, s, H) {
   if (kind === "gomoku" || kind === "go") return H - 2 * cornerSize(kind, s).r - CORNER_PAD;
@@ -102,8 +114,8 @@ export function rightPropTop(kind, s, H) {
 }
 
 /** 宽、中窗口左上角她那只摆件的下沿（#wrap 里的 y；by 是棋盘上沿）：她竖写的那一句在同一边，从它底下起。 */
-export function leftPropBottom(kind, s, by) {
-  const top = Math.max(by, TOP_CLEAR);
+export function leftPropBottom(kind, s, by, topClear = TOP_CLEAR) {
+  const top = Math.max(by, topClear);
   if (kind === "gomoku" || kind === "go") return top + 2 * cornerSize(kind, s).r;
   if (kind === "xiangqi") return top + cornerSize(kind, s).h;
   return top;
@@ -271,6 +283,18 @@ export function litPainter(c = STONE) {
         else if (p.type === "box") boxRelief(hg, mg, e, p);
       }
     },
+  };
+}
+/**
+ * 一只罐单独打光（光照层的 litSprite 用；web/bowl-swap.js 换位时罐离开桌面那一下画它）：同一只罐、同样的子，画在 (x, y) 半径 r。
+ * 要给 litSprite 的 at（棋盘坐标）由叫的人补上。
+ */
+export function bowlSprite(/** @type {{ color: number, r: number }} */ p) {
+  return {
+    key: `bowl|${p.color}|${Math.round(p.r)}`,
+    r: p.r,
+    albedo: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => bowlAlbedo(g, { ...p, type: "bowl", x, y, r }, STONE),
+    relief: (/** @type {any} */ hg, /** @type {any} */ mg, /** @type {any} */ e, /** @type {number} */ _top, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => bowlRelief(hg, mg, e, { ...p, type: "bowl", x, y, r }),
   };
 }
 /** 罐的高度：罐身是个圆鼓（口沿最高），罐口往下凹，子堆在里面。 */

@@ -11,7 +11,7 @@
 // 动效「关」（web/motion.js）时直接画成最后的样子（悬停还是那颗半透明虚影）。drop、hand 两个字段同 board-view.js。
 
 const SCORE_MS = 600;
-import { SHOULD_ALPHA, STRUCK_ALPHA, drawFlash, drawHint, drawLast, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
+import { LINE_STEP, SHOULD_ALPHA, STRUCK_ALPHA, drawFlash, drawHint, drawLast, drawLineStep, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
 import { coordBand, coordMargin, coordPx } from "./coord-label.js";
 import { litFor } from "./feel-lighting.js";
 import { motion, still } from "./motion.js";
@@ -347,7 +347,7 @@ export function createGoBoardView(canvas) {
     // 子（演示摆上去的半透明）
     const ghosts = new Set(state.ghosts ?? []);
     // 复盘里该下的（三种棋一个画法，web/marks.js）
-    const should = new Map((state.should ?? []).filter((m) => state.cells[m.s]).map((m) => [m.s, m.n]));
+    const should = new Map((state.should ?? []).filter((m) => state.cells[m.s]).map((m) => [m.s, m]));
     for (let i = 0; i < state.cells.length; i++) {
       const c = state.cells[i];
       if (!c || B.lifted.has(i)) continue;
@@ -356,7 +356,8 @@ export function createGoBoardView(canvas) {
       // 光照层开着：落着的子在盘面那一层，半透明的在记号那一层
       if (off ? !M : !S) continue;
       if (should.has(i)) {
-        B.stone(cx, cy, c, { alpha: SHOULD_ALPHA, shadow: false });
+        // 带 cur 的是一步步摆的线：子几乎不透明
+        B.stone(cx, cy, c, { alpha: typeof should.get(i).cur === "boolean" ? LINE_STEP.alpha : SHOULD_ALPHA, shadow: false });
         continue;
       }
       if (ghosts.has(i)) {
@@ -517,9 +518,10 @@ export function createGoBoardView(canvas) {
     }
     // 做错的那一手：子淡下去 + 朱色斜划（同五子棋、象棋）
     if (state.strike != null && state.strike >= 0 && state.cells[state.strike]) drawStrike(g, ...xy(state.strike), step, colors);
-    for (const [i, k] of should) {
+    for (const [i, m] of should) {
       const [cx, cy] = xy(i);
-      drawShould(g, { x: cx, y: cy, step, n: k, count: should.size, hint: colors.hint, on: colors.whiteHi, font: NUM_FONT });
+      if (typeof m.cur === "boolean") drawLineStep(g, { x: cx, y: cy, step, n: m.n, count: m.total ?? should.size, cur: m.cur, hint: colors.hint, font: NUM_FONT, stone: state.cells[i] });
+      else drawShould(g, { x: cx, y: cy, step, n: m.n, count: should.size, hint: colors.hint, on: colors.whiteHi, font: NUM_FONT });
     }
     // 推荐点：石青虚线圈 + 淡底，两个以上才在右上角标 1、2
     const hints = (state.hints ?? []).filter((i) => !state.cells[i]);

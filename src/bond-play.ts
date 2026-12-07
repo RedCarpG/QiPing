@@ -5,6 +5,7 @@
 
 import type { PluginReactionLine } from "cirra-plugins-kit/api";
 import { RATE, describe, profileOf, type Profile } from "../web/mimic.js";
+import { limitOf, limitSpec } from "../web/timing.js";
 import type { Access } from "./access.js";
 import { GAME_NAME, STAGES, addWager, markUnlock, nextUnlock, type BoardGame, type BondStore } from "./bond.js";
 import { dayOf } from "./json-file.js";
@@ -82,13 +83,6 @@ export interface VariantPrefs {
 }
 export type Variants = VariantPrefs;
 
-/** 快棋：每手限时（毫秒）。超时算输。 */
-export const BLITZ_MS: Record<BoardGame, (size?: number) => number> = {
-  gomoku: () => 20_000,
-  go: (size) => (size && size > 9 ? 30_000 : 20_000),
-  xiangqi: () => 40_000,
-};
-
 /** 一个月一次评语。 */
 const CRITIQUE_DAYS = 30;
 const DAY = 86_400_000;
@@ -99,7 +93,7 @@ export interface Q2Deps {
   access(): Access;
   ledger: LedgerStore;
   records: Records;
-  prefs(): VariantPrefs;
+  prefs(): VariantPrefs & { goSize?: number };
   post(data: ToPage): void;
   /** 说一句台词（回她说的；说不了回 null）。 */
   sayLine(id: string, values?: Record<string, string | number>): string | null;
@@ -209,14 +203,15 @@ export function bondPlay(d: Q2Deps) {
 
   // ── 设置里的玩法 ──
 
-  /** 这一局开着哪几样（她提过、你打开了；镜子局、快棋只在对弈；三局两胜、赌注不让子；连珠禁手只有五子棋）。 */
+  /** 这一局开着哪几样（她提过、你打开了；镜子局、限时只在对弈；三局两胜、赌注不让子；连珠禁手只有五子棋）。 */
   function variants(game: BoardGame, mode: string, handicap: boolean): Variants {
     const p = d.prefs();
     const a = d.access();
     const play = mode === "play";
     return {
       mirror: play && p.mirror && a.can("mirror"),
-      blitz: play && p.blitz && a.can("blitz"),
+      // 限时（只限你每一手）挑了档就算开着
+      blitz: play && limitOf(p, game) !== "off" && a.can("blitz"),
       series: play && !handicap && p.series && a.can("series"),
       renju: game === "gomoku" && p.renju && a.can("renju"),
     };
@@ -349,7 +344,11 @@ export function bondPlay(d: Q2Deps) {
       const s = data.series && data.series.game === game ? data.series : null;
       out.state.push(`三局两胜：现在主人 ${s?.you ?? 0} : ${s?.her ?? 0} 她`);
     }
-    if (v.blitz) out.state.push(`快棋：主人每手限 ${Math.round(BLITZ_MS[game]() / 1000)} 秒，超时算输`);
+    if (v.blitz) {
+      const p = d.prefs();
+      const lim = limitSpec(game, limitOf(p, game), p.goSize) ?? limitSpec(game, "fast", p.goSize);
+      out.state.push(`限时：主人每手限 ${Math.round((lim?.perMs ?? 0) / 1000)} 秒，超时算输；她不限时`);
+    }
     if (v.renju) out.state.push("这局用连珠禁手：黑方三三、四四、长连不能下");
     // 学你：说得出主人的样子、她已经在学了
     if (d.access().can("mimic")) {

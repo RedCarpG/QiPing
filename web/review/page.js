@@ -7,11 +7,12 @@ import { fillAsk, pointAt, reviewMoves, reviewable, setAt, sumReady, tryFrom } f
 import { GAME, gameEntry } from "../games/index.js";
 import { brushable, coordOf, plyLine, pointLabel, renderChart, renderFeed, richText, thinkingNode, turningPoints } from "../side.js";
 import { retryEntries, retryLive, retrySlip } from "./retry.js";
-import { contestEntries, contestKind, contestLabel, contestSlip } from "./contest.js";
+import { contestEntries, contestKind, contestLabel, contestLine, contestSlip } from "./contest.js";
+import { LINE_MAX, stepOf, stepTo } from "./line-step.js";
 import { BLACK as XQ_BLACK, Game as XqGame, START_FEN as XQ_START } from "../xiangqi-rules.js";
 import { openingName as openingNameOf } from "../xiangqi-book.js";
-import { dotClass, lineText, positionAt as xqPos, shapeName, xqPlyLine, xqPointLabel } from "../xiangqi-review.js";
-import { goDotClass, goPlyLine, goPointLabel } from "../go-review.js";
+import { dotClass, lineGhosts, lineText, positionAt as xqPos, shapeName, xqPlyLine, xqPointLabel } from "../xiangqi-review.js";
+import { goDotClass, goGameAt, goLineGhosts, goPlyLine, goPointLabel } from "../go-review.js";
 import { coordName as goCoord } from "../go-rules.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
@@ -103,6 +104,106 @@ function renderCard(entries) {
 /** 「该走的」那个钮的悬停：摆出 / 收起，加上盘上标了几步、是哪几步。 */
 function lineTitle(label, note) {
   return note ? `${label}\n${note.text}${note.title ? `：${note.title}` : ""}` : label;
+}
+
+// ── 一步步摆的线：「摆出该下的 / 该走的」、争一手罚你的那条（docs/board-games/review-line-design.md 方案 A）──
+// 打开只摆第 1 手；‹ ›（盘下那一行）、左右键、点小笺里那一行记谱往下摆、往回退。收起（或换一手）以后左右键回到走对局。
+
+/** 象棋、围棋的线从哪个局面摆：「该下的」从你这一手之前，争一手罚你的从你这一手以后。 */
+const lineFrom = (rv) => (rv.show === "line" ? rv.at - 1 : rv.at);
+
+/**
+ * 现在盘上一步步摆的那条线（着法，最多 LINE_MAX 手，走不通的后面不算）；没摆是 null。
+ * 五子棋「摆出该下的」只一点，不算（不用一步步摆）。
+ */
+export function shownLine(rv) {
+  if (!rv) return null;
+  /** @type {number[] | null | undefined} */
+  let line = null;
+  if (rv.show === "punish") line = contestLine(rv);
+  else if (rv.show === "line") line = rv.game === "go" ? goLineAt(rv) : rv.game === "xiangqi" ? rv.plies[rv.at]?.line : null;
+  if (!line?.length) return null;
+  line = line.slice(0, LINE_MAX);
+  if (rv.game === "xiangqi") line = lineGhosts(xqPos(rv.fen, rv.moves, lineFrom(rv)), line).moves;
+  else if (rv.game === "go") line = goLineGhosts(goGameAt(rv, rv.moves, lineFrom(rv)), line).moves;
+  return line.length ? line : null;
+}
+
+/** 摆到了第几手（没摆线是 0）。 */
+export function lineStep(rv) {
+  return rv ? stepOf(rv.lineStep, rv.show ?? null, rv.at, shownLine(rv)?.length ?? 0) : 0;
+}
+
+/** 线不止一手（‹ ›、左右键走这条线）。 */
+export function lineSteppable(rv) {
+  return (shownLine(rv)?.length ?? 0) > 1;
+}
+
+/** 摆到第 k 手（夹在头尾之间）。没变不重画。 */
+export function setLineStep(k) {
+  const rv = S.review;
+  if (!rv) return;
+  const next = stepTo(rv.lineStep, rv.show ?? null, rv.at, shownLine(rv)?.length ?? 0, k);
+  if (!next) return;
+  rv.lineStep = next;
+  rv.lastAct = performance.now();
+  H.render();
+}
+
+/** 那条线每一手的写法（象棋中文记谱，围棋、五子棋坐标）。 */
+function lineWords(rv, line) {
+  if (rv.game === "xiangqi") return lineText(xqPos(rv.fen, rv.moves, lineFrom(rv)), line);
+  if (rv.game === "go") return line.map((c) => goCoord(c, rv.size));
+  return line.map((c) => coordOf(c));
+}
+
+/**
+ * 小笺底下那一行：整条线的记谱，正摆的那一手亮着，点哪一手摆到哪一手；后面写第几 / 几手。
+ * 窄窗口、触屏也看得见（不只在钮的悬停里）。焦点在这一行上时左右键也走这条线（重画以后焦点放回正摆的那一手）。
+ */
+function appendLineRow(rv) {
+  const line = shownLine(rv);
+  if (!line || line.length < 2) return;
+  const k = lineStep(rv);
+  const unit = rv.game === "xiangqi" ? "步" : "手";
+  const words = lineWords(rv, line);
+  const box = $("rv-talk");
+  const row = document.createElement("div");
+  row.className = "e rv-steps";
+  row.setAttribute("role", "group");
+  row.setAttribute("aria-label", `${rv.show === "punish" ? "罚你的那条线" : rv.game === "xiangqi" ? "该走的" : "该下的"}：点一${unit}摆到那一${unit}`);
+  words.forEach((w, j) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `step${j + 1 === k ? " on" : ""}${j + 1 < k ? " done" : ""}`;
+    b.setAttribute("aria-current", String(j + 1 === k));
+    const n = document.createElement("span");
+    n.className = "no";
+    n.textContent = String(j + 1);
+    b.append(n, w);
+    b.addEventListener("click", () => {
+      setLineStep(j + 1);
+      focusStep();
+    });
+    b.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLineStep(lineStep(rv) + (e.key === "ArrowRight" ? 1 : -1));
+      focusStep();
+    });
+    row.append(b);
+  });
+  const at = document.createElement("span");
+  at.className = "at";
+  at.textContent = `第 ${k} / ${line.length} ${unit}`;
+  row.append(at);
+  box.append(row);
+}
+
+/** 小笺那一行重画过：焦点放回正摆的那一手。 */
+function focusStep() {
+  /** @type {HTMLElement | null} */ (document.querySelector("#rv-talk .rv-steps button.on"))?.focus();
 }
 
 /**
@@ -370,6 +471,7 @@ function renderReviewBody() {
   entries.push(...retryEntries(rv));
   entries.push(...contestEntries(rv));
   const extra = renderCard(entries);
+  appendLineRow(rv);
   iconLabel(lineBtn, lineTitle(retryLive(rv) ? "看该下的" : rv.show === "line" ? "收起该下的" : "摆出该下的", extra.line));
   /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   const done = rv.an.filter(Boolean).length;
@@ -446,9 +548,9 @@ export function renderXqReview(rv) {
   // 摆出该走的：那几步的记谱
   const canLine = !!ply && ply.by === "you" && (ply.loss ?? 0) >= 60 && ply.line?.length > 0 && ply.line[0] !== rv.moves[k - 1];
   if (rv.show === "line" && canLine) {
-    const words = lineText(xqPos(rv.fen, rv.moves, k - 1), ply.line.slice(0, 6));
-    // 盘上已经标了 1、2、3……（web/marks.js）：这里只说一句，记谱放悬停
-    entries.push({ kind: "note", line: true, text: `该走的 ${words.length} 步，盘上标了 1–${words.length}`, title: words.map((w, j) => `${j + 1}. ${w}`).join("  ") });
+    const words = lineText(xqPos(rv.fen, rv.moves, k - 1), ply.line.slice(0, LINE_MAX));
+    // 一步步摆：整条记谱在小笺底下那一行（appendLineRow），钮的悬停里也写一遍
+    entries.push({ kind: "note", line: true, text: words.length > 1 ? `该走的 ${words.length} 步，一步步摆（‹ › 或左右键）` : "该走的 1 步", title: words.map((w, j) => `${j + 1}. ${w}`).join("  ") });
   }
   // 杀法回放：最后一步（她不自己讲：要听问她）
   if (rv.mate && (k === n || rv.show === "mate")) {
@@ -457,6 +559,7 @@ export function renderXqReview(rv) {
   }
   entries.push(...contestEntries(rv));
   const extra = renderCard(entries);
+  appendLineRow(rv);
   /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   $("rv-try").title = S.kind !== rv.game ? `要接着${rv.game === "xiangqi" ? "走" : "下"}，先点上沿的「${GAME[rv.game].char}」` : "";
   // 摆出该走的 · 摆一遍杀法
@@ -544,8 +647,8 @@ export function renderGoReview(rv) {
   // 摆出该下的：那几手的坐标
   const line = goLineAt(rv);
   if (rv.show === "line" && line) {
-    const six = line.slice(0, 6);
-    entries.push({ kind: "note", line: true, text: `该下的 ${six.length} 手，盘上标了 1–${six.length}`, title: six.map((c, j) => `${j + 1}. ${goCoord(c, rv.size)}`).join("  ") });
+    const six = line.slice(0, LINE_MAX);
+    entries.push({ kind: "note", line: true, text: six.length > 1 ? `该下的 ${six.length} 手，一手手摆（‹ › 或左右键）` : "该下的 1 手", title: six.map((c, j) => `${j + 1}. ${goCoord(c, rv.size)}`).join("  ") });
   }
   if (rv.show === "own")
     entries.push({
@@ -556,6 +659,7 @@ export function renderGoReview(rv) {
   entries.push(...retryEntries(rv));
   entries.push(...contestEntries(rv));
   const extra = renderCard(entries);
+  appendLineRow(rv);
   /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   $("rv-try").title = S.kind !== rv.game ? `要接着${rv.game === "xiangqi" ? "走" : "下"}，先点上沿的「${GAME[rv.game].char}」` : "";
   // 摆出该下的 · 形势图

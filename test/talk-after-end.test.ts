@@ -65,16 +65,16 @@ describe("下完以后问她：局面写着已经结束", () => {
     expect(f.calls.at(-1)!.req.state).toContain("主人认输，她赢了");
   });
 
-  it("五子棋超时结束：写明快棋里主人超时了，她赢了", () => {
+  it("五子棋超时结束：写明限时里主人超时了，她赢了", () => {
     const f = fake();
     f.page({ type: "ready" });
     f.begin();
     playGomoku(f, 4);
     f.page(end({ result: "her", timeout: true, moves: 4, yourMoves: 2 }));
     expect(lastContext(f)?.line).toContain("超时");
-    expect(lastContext(f)?.full).toContain("快棋里主人超时了，她赢了");
+    expect(lastContext(f)?.full).toContain("限时里主人超时了，她赢了");
     f.page({ type: "ask", text: "这局怎么结束的" });
-    expect(f.calls.at(-1)!.req.state).toContain("快棋里主人超时了，她赢了");
+    expect(f.calls.at(-1)!.req.state).toContain("限时里主人超时了，她赢了");
   });
 
   it("五子棋：开了新局，换成新局的局面", () => {
@@ -110,9 +110,9 @@ describe("下完以后问她：局面写着已经结束", () => {
     f.page(goStart());
     playGo(f, 6);
     f.page(goEnd({ timeout: true, margin: null }));
-    expect(lastContext(f)?.full).toContain("快棋里主人超时了，她赢了");
+    expect(lastContext(f)?.full).toContain("限时里主人超时了，她赢了");
     f.page({ type: "ask", text: "怎么结束的" });
-    expect(f.calls.at(-1)!.req.state).toContain("快棋里主人超时了，她赢了");
+    expect(f.calls.at(-1)!.req.state).toContain("限时里主人超时了，她赢了");
   });
 
   it("围棋：开了新局，换成新局的局面", () => {
@@ -149,7 +149,7 @@ describe("下完以后问她：局面写着已经结束", () => {
     f.page(xqStart());
     playXq(f);
     f.page(xqEnd({ result: "her", reason: "timeout", timeout: true }));
-    expect(lastContext(f)?.full).toContain("快棋里主人超时了，她赢了");
+    expect(lastContext(f)?.full).toContain("限时里主人超时了，她赢了");
     f.page({ type: "ask", text: "怎么结束的" });
     expect(f.calls.at(-1)!.req.state).toContain("一局象棋完了");
   });

@@ -149,6 +149,110 @@ export function drawShould(g, { x, y, step, n, count, hint, on, font }) {
 }
 
 /**
+ * 一步步摆的线（复盘「该下的 / 该走的」、争一手罚你的那条）的尺寸：子几乎不透明；正摆的这一手圈加粗、号大，摆过的号小一点。
+ * 五子棋、围棋的号写在子中间（黑子白字、白子墨字）；象棋子上有字，号在右上角的小圆里，摆过的淡一点。
+ */
+export const LINE_STEP = {
+  alpha: 0.94,
+  /** 正摆的这一手：圈的半径、线宽（格距的倍数）。 */
+  ring: 0.52,
+  ringXq: 0.54,
+  line: 0.06,
+  minLine: 2,
+  /** 号的字号（格距的倍数）和下限（像素）：正摆的、摆过的。 */
+  num: 0.5,
+  minNum: 13,
+  numDone: 0.38,
+  minNumDone: 11,
+  /** 象棋右上角小圆的半径、下限；摆过的淡到多少。 */
+  badge: 0.23,
+  minBadge: 10,
+  doneAlpha: 0.55,
+  /** 号的字色：黑子上、白子上。 */
+  onBlack: "#f6f1e6",
+  onWhite: "#1d1a16",
+};
+
+/** 颜色的相对亮度（#rgb、#rrggbb、rgb()；认不出回 null）。 */
+function luminance(color) {
+  const c = String(color).trim();
+  let rgb = null;
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);
+  if (hex) {
+    const h = hex[1].length === 3 ? [...hex[1]].map((x) => x + x).join("") : hex[1];
+    rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  } else {
+    const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(c);
+    if (m) rgb = [m[1], m[2], m[3]].map(Number);
+  }
+  if (!rgb) return null;
+  const [r, g, b] = rgb.map((v) => {
+    const x = v / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** 两种颜色的对比度（认不出的当 1）。 */
+export function contrast(a, b) {
+  const la = luminance(a);
+  const lb = luminance(b);
+  if (la === null || lb === null) return 1;
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** 写在 bg 底上的字用浅的还是深的（对比大的那个）。 */
+export function inkOn(bg, light = LINE_STEP.onBlack, dark = LINE_STEP.onWhite) {
+  return contrast(bg, light) >= contrast(bg, dark) ? light : dark;
+}
+
+/**
+ * 一步步摆的线里的一手（子棋盘自己画，不透明度 LINE_STEP.alpha）：cur（正摆的这一手）外面一圈加粗的石青虚线；
+ * count > 1 才写号。五子棋、围棋 stone 是那颗子的颜色（1 黑 2 白），号写在子中间；象棋 xq 为真，号在右上角的石青小圆里。
+ * @param {CanvasRenderingContext2D} g
+ * @param {{ x: number, y: number, step: number, n: number, count: number, cur: boolean, hint: string, font: string, stone?: number, xq?: boolean }} o
+ */
+export function drawLineStep(g, { x, y, step, n, count, cur, hint, font, stone = 1, xq = false }) {
+  if (cur) {
+    g.save();
+    ring(g, x, y, step * (xq ? LINE_STEP.ringXq : LINE_STEP.ring), hint, Math.max(LINE_STEP.minLine, step * LINE_STEP.line), dashOf(step));
+    g.restore();
+  }
+  if (count < 2) return;
+  if (xq) return drawLineBadge(g, x, y, step, n, cur, hint, font);
+  g.save();
+  g.fillStyle = stone === 2 ? LINE_STEP.onWhite : LINE_STEP.onBlack;
+  g.font = `700 ${Math.round(Math.max(cur ? LINE_STEP.minNum : LINE_STEP.minNumDone, step * (cur ? LINE_STEP.num : LINE_STEP.numDone)))}px ${font}`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(String(n), x, y + step * 0.03);
+  g.restore();
+}
+
+/**
+ * 象棋一步步摆的号：右上角石青小圆（比 drawBadge 大），字色照底色挑对比大的；摆过的（cur 为假）淡一点。
+ * 也用在子走开了的空点上（那一步先到过这里）。
+ * @param {CanvasRenderingContext2D} g
+ */
+export function drawLineBadge(g, x, y, step, n, cur, hint, font) {
+  const r = Math.max(LINE_STEP.minBadge, step * LINE_STEP.badge);
+  const bx = x + step * 0.38;
+  const by = y - step * 0.38;
+  g.save();
+  g.globalAlpha = cur ? 1 : LINE_STEP.doneAlpha;
+  g.fillStyle = hint;
+  g.beginPath();
+  g.arc(bx, by, r, 0, TAU);
+  g.fill();
+  g.fillStyle = inkOn(hint);
+  g.font = `700 ${Math.round(r * 1.35)}px ${font}`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(String(n), bx, by + r * 0.06);
+  g.restore();
+}
+
+/**
  * 提示、看这里：石青虚线圈 + 淡底；n、count 给了且 count > 1 才在右上角标号。onStone：圈套在子外面。
  * @param {CanvasRenderingContext2D} g
  * @param {{ x: number, y: number, step: number, C: { hint: string, hintGlow: string }, onStone?: boolean, n?: number, count?: number, on?: string, font?: string }} o
@@ -180,38 +284,12 @@ export function drawHint(g, { x, y, step, C, onStone = false, n = 0, count = 0, 
  */
 export function drawHintMoves(g, moves, step, C, on, font) {
   for (const { from, to, onStone } of moves) {
-    const len = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
-    const ux = (to[0] - from[0]) / len;
-    const uy = (to[1] - from[1]) / len;
     g.save();
     g.globalAlpha = 0.6;
     ring(g, from[0], from[1], step * MARK.ringOn, C.hint, lineOf(step), dashOf(step));
     g.restore();
     drawHint(g, { x: to[0], y: to[1], step, C, onStone });
-    const near = step * (len < step * MARK.arrowShort ? MARK.arrowFromShort : MARK.arrowFrom);
-    const stop = step * (onStone ? MARK.ringOn : MARK.ring);
-    const head = Math.max(MARK.minArrowHead, step * MARK.arrowHead);
-    const tip = [to[0] - ux * stop, to[1] - uy * stop];
-    const ang = Math.atan2(uy, ux);
-    g.save();
-    g.strokeStyle = C.hint;
-    g.fillStyle = C.hint;
-    g.globalAlpha = 0.88;
-    g.lineCap = "round";
-    g.lineWidth = Math.max(MARK.minArrow, step * MARK.arrow);
-    g.setLineDash(dashOf(step));
-    g.beginPath();
-    g.moveTo(from[0] + ux * near, from[1] + uy * near);
-    g.lineTo(tip[0] - ux * head * 0.6, tip[1] - uy * head * 0.6);
-    g.stroke();
-    g.setLineDash([]);
-    g.beginPath();
-    g.moveTo(tip[0], tip[1]);
-    g.lineTo(tip[0] - head * Math.cos(ang - 0.46), tip[1] - head * Math.sin(ang - 0.46));
-    g.lineTo(tip[0] - head * Math.cos(ang + 0.46), tip[1] - head * Math.sin(ang + 0.46));
-    g.closePath();
-    g.fill();
-    g.restore();
+    drawArrow(g, from, to, step, C.hint, onStone);
   }
   if (moves.length < 2) return;
   moves.forEach(({ from, to }, k) => {
@@ -219,6 +297,45 @@ export function drawHintMoves(g, moves, step, C, on, font) {
     const [x, y] = shared ? to : from;
     drawBadge(g, x, y, step, k + 1, C.hint, on, font);
   });
+}
+
+/**
+ * 石青虚线箭头：从 from 那颗子旁边起，到 to 那一点的圈外停（onStone：to 上有子，停在贴着子的圈外）。
+ * @param {CanvasRenderingContext2D} g
+ * @param {[number, number]} from
+ * @param {[number, number]} to
+ * @param {number} step
+ * @param {string} color
+ * @param {boolean} onStone
+ */
+export function drawArrow(g, from, to, step, color, onStone) {
+  const len = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+  const ux = (to[0] - from[0]) / len;
+  const uy = (to[1] - from[1]) / len;
+  const near = step * (len < step * MARK.arrowShort ? MARK.arrowFromShort : MARK.arrowFrom);
+  const stop = step * (onStone ? MARK.ringOn : MARK.ring);
+  const head = Math.max(MARK.minArrowHead, step * MARK.arrowHead);
+  const tip = [to[0] - ux * stop, to[1] - uy * stop];
+  const ang = Math.atan2(uy, ux);
+  g.save();
+  g.strokeStyle = color;
+  g.fillStyle = color;
+  g.globalAlpha = 0.88;
+  g.lineCap = "round";
+  g.lineWidth = Math.max(MARK.minArrow, step * MARK.arrow);
+  g.setLineDash(dashOf(step));
+  g.beginPath();
+  g.moveTo(from[0] + ux * near, from[1] + uy * near);
+  g.lineTo(tip[0] - ux * head * 0.6, tip[1] - uy * head * 0.6);
+  g.stroke();
+  g.setLineDash([]);
+  g.beginPath();
+  g.moveTo(tip[0], tip[1]);
+  g.lineTo(tip[0] - head * Math.cos(ang - 0.46), tip[1] - head * Math.sin(ang - 0.46));
+  g.lineTo(tip[0] - head * Math.cos(ang + 0.46), tip[1] - head * Math.sin(ang + 0.46));
+  g.closePath();
+  g.fill();
+  g.restore();
 }
 
 /**

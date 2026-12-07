@@ -17,7 +17,7 @@ import { blockFocus } from "./feel-key.js";
 import { blockSound } from "./feel-sound.js";
 import { BLEED_KINDS, BLEED_R, matOf, quant, paintBleed, paintStone, paintSurface, sprite, stamp } from "./feel-material.js";
 import { haloOf, label, litFor, solid, paintStoneAlbedo, reliefStone } from "./feel-lighting.js";
-import { noteSlipLine, slipEdge } from "./board-edge.js";
+import { noteReach, noteSlipLine, slipEdge } from "./board-edge.js";
 
 /** 棋盘上的坐标、手数、推荐点的 1 2：正常字体（马善政里的数字会变形）。 */
 export const NUM_FONT = '"BG Serif", "Noto Serif SC", Georgia, serif';
@@ -488,7 +488,9 @@ export function createStoneBoard(canvas, game) {
     const before = seen;
     seen = Array.from(next.cells);
     game.prepare?.(next);
-    noteSlipLine(B.px, game.slipLine(B.geometry(), B.px));
+    const geo = B.geometry();
+    noteSlipLine(B.px, game.slipLine(geo, B.px));
+    noteReach(B.px, B.px - geo.margin + geo.step * R);
     const prev = B.lastMoves;
     if (next.moves < prev) for (const d of drops.splice(0)) d.end();
     B.lastMoves = next.moves;

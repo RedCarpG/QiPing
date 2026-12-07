@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="css/menu.css" />
     <link rel="stylesheet" href="css/paper.css" />
     <link rel="stylesheet" href="css/slips.css" />
+    <link rel="stylesheet" href="css/talk.css" />
     <!-- 风格：色板、氛围、棋盘和子（换风格只换这个文件） -->
     <link rel="stylesheet" href="theme.css" />
     <!-- 围棋的主题（<html data-game="go"> 时盖掉上面那份的棋盘、子的颜色） -->
@@ -56,6 +57,8 @@
       <symbol id="wi-vol-low" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /></symbol>
       <symbol id="wi-vol-high" viewBox="0 0 24 24"><path d="M5.4 10.1h2.5l3.7-3.2c.2 3.4.2 6.8 0 10.2l-3.7-3.2H5.4c-.2-1.3-.2-2.6 0-3.8z" /><path d="M14.4 9.9c1 1.3 1 2.9 0 4.2" /><path d="M16.6 7.8c2 2.6 2 5.8 0 8.4" /></symbol>
       <symbol id="wi-close" viewBox="0 0 24 24"><path d="M6.4 6.3c4 3.7 7.7 7.5 11.2 11.4" /><path d="M17.7 6.3c-4.1 3.7-7.8 7.5-11.3 11.4" /></symbol>
+      <!-- 新局页一行最右的「换」：上下两道相反的箭头（同 wi-* 的墨线笔法） -->
+      <symbol id="wi-swap" viewBox="0 0 24 24"><path d="M5 8.4c4.5-.3 9-.3 13.5 0" /><path d="M15.3 5.2c1.2 1 2.3 2.1 3.3 3.2-1 1.1-2.1 2.2-3.3 3.2" /><path d="M19 15.6c-4.5.3-9 .3-13.5 0" /><path d="M8.7 12.4c-1.2 1-2.3 2.1-3.3 3.2 1 1.1 2.1 2.2 3.3 3.2" /></symbol>
       <!-- 复盘小笺上那几个圆钮（只有图，叫法在悬停）：该走的（一颗虚线圈着的子）、从这里接着下（三角）、问她（一个话泡）、更多（三点） -->
       <symbol id="ri-line" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.6" stroke-dasharray="2.6 2.2" /><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none" /></symbol>
       <symbol id="ri-try" viewBox="0 0 24 24"><path d="M8.2 5.6c3.6 2 7 4.1 10 6.4-3 2.3-6.4 4.5-10 6.4-.3-4.3-.3-8.6 0-12.8z" /></symbol>
@@ -86,6 +89,9 @@
             ><button role="tab" id="k-go" data-k="go" aria-label="围棋" title="围棋（Alt+2）" aria-controls="wrap">围</button
             ><button role="tab" id="k-xiangqi" data-k="xiangqi" aria-label="象棋" title="象棋（Alt+3）" aria-controls="wrap">象</button>
           </span>
+          <!-- 玩法签（宽、中窗口）：和棋签一起竖在画面最左边一列；点了马上去那一页（main.js 的 goMode），走开的那一边留着。
+               按钮照这种棋有的玩法生（renderModes）；窄窗口横排在棋签后面 -->
+          <span id="modes" class="modes" role="tablist" aria-label="玩法" aria-orientation="vertical"></span>
           <!-- 调试开着（设置最底下「调试」）：上沿一个小印，免得忘了关；点了去设置 -->
           <button id="debug-mark" class="debug-mark" type="button" title="调试开着：在「设置」最底下关" hidden>调试</button>
           <!--状态和玩法 · 难度挂在上沿正中（宽窗口）；窄窗口照旧排在签后面 -->
@@ -174,6 +180,8 @@
             <div id="greet" class="greet" hidden aria-hidden="true">请</div>
             <!-- 大字层（web/feel.js，E4 的终局大字）：不跟着棋盘一颤，化开只改 CSS -->
             <canvas id="big" aria-hidden="true"></canvas>
+            <!-- 时间印（web/timing.js）：限时的局盘边一枚，只限你每一手；读屏不念（上沿写了「限时」） -->
+            <div id="tseals" class="tseals" hidden aria-hidden="true"><div class="tseal you"><small>你</small><span></span></div></div>
             <!-- 暂停：写清为什么停了，「接着下」本地解除（主线再叫停就再停）；S 键、菜单「暂停」同一件事 -->
             <div id="paused" hidden>
               <b>暂停了</b>
@@ -181,8 +189,12 @@
               <button id="paused-go" type="button" title="接着下（S）">接着下</button>
             </div>
           </div>
+          <!-- 两只棋罐换位那一下（web/bowl-swap.js）：罐从窗口边滑出去换色再回来时画在这里，盖在光照层上；平时藏着 -->
+          <canvas id="props-fly" class="props" aria-hidden="true" hidden></canvas>
           <!-- 新局笺（docs/board-games-ui.md §3.2）：没在下的时候盖在虚化的棋盘上；下着的时候点上沿「玩法 · 难度」打开，改的是下一局 -->
           <div id="sheet" class="sheet" role="dialog" aria-labelledby="sheet-h" hidden>
+            <!-- 新局页（五子棋，空盘落子）里这一栏是棋盘右边不带底的一列；别的棋、笺的样子里它不起作用（display: contents） -->
+            <div class="sheet-col">
             <!-- 笺头：标题、这一盘是什么；「细则」开关钉在右上角（笺的上沿不动、往下长，展开收起时这个按钮不挪地方） -->
             <div class="sheet-head">
               <h2 id="sheet-h"><span>新局</span><small id="sheet-line"></small></h2>
@@ -213,13 +225,15 @@
                 </div>
                 <div class="note" id="mode-note"></div>
               </div>
-              <div id="sheet-levels">
+              <div id="sheet-levels" data-row>
                 <div class="lbl" id="lbl-level">难度</div>
+                <span class="row-val"></span>
                 <div class="seg levels" role="radiogroup" aria-labelledby="lbl-level">
                   <button data-level="adaptive" role="radio" id="lv-adaptive">棋逢对手</button><button data-level="easy" role="radio">手下留情</button
                   ><button data-level="normal" role="radio">认真</button><button data-level="hard" role="radio">全力以赴</button
                   ><button data-level="strong" role="radio" id="lv-strong" hidden>最强</button>
                 </div>
+                <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换难度" title="换难度"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 <div class="note" id="level-note"></div>
               </div>
               <!-- 执子：随机（默认）· 执先走的那一方 · 执后走的那一方；按棋种记，字照棋种换（kinds.js 的 SIDE_NAME） -->
@@ -231,6 +245,24 @@
                 </div>
                 <div class="note" id="side-note"></div>
               </div>
+              <!-- 限时（docs/board-games/timer-design.md）：不限时 · 快 · 中 · 慢，按棋种记；只限你每一手，超时判负。她提过限时才出现（棋缘 blitz） -->
+              <div id="sheet-limit" data-row hidden>
+                <div class="lbl" id="lbl-limit">限时</div>
+                <span class="row-val"></span>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-limit">
+                  <button data-limit="off" role="radio">不限时</button><button data-limit="fast" role="radio">快</button
+                  ><button data-limit="mid" role="radio">中</button><button data-limit="slow" role="radio">慢</button>
+                </div>
+                <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换限时" title="换限时"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
+                <div class="note" id="limit-note"></div>
+              </div>
+              <!-- 窄窗口（手机）：限时、花样、让子并成一行「更多」，换开的小单子里一段一样（menu/sheet.js 的 foldMore 把那几行搬进来、不窄了再搬回去） -->
+              <div id="sheet-extra" data-row hidden>
+                <div class="lbl" id="lbl-extra">更多</div>
+                <span class="row-val"></span>
+                <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换更多" title="限时、花样、让子"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
+                <div class="chips more-pop" role="group" aria-labelledby="lbl-extra" data-stay></div>
+              </div>
               <!-- 指点（并进对弈，是对弈里一个开关，和难度各管各的——难度管她下多强，指点管她帮不帮你）：
                    开着的那一局照指点局记（coaching.md：提示、拦坏棋、为什么、记「师」不记仇、出师） -->
               <div id="sheet-coach">
@@ -238,71 +270,99 @@
                 <div class="seg" role="radiogroup" aria-labelledby="lbl-coach">
                   <button data-coach="off" role="radio">自己下</button><button data-coach="on" role="radio">她在旁边指点</button>
                 </div>
+                <!-- 新局页里指点是一个开关（旁边小「?」悬停、聚焦都出说明）；笺的样子里还是上面那一对单选 -->
+                <button id="coach-help" class="np-help" type="button" aria-describedby="coach-tip">?</button>
+                <button id="coach-sw" class="np-switch" type="button" role="switch" aria-checked="false" aria-labelledby="lbl-coach"><i></i></button>
+                <p id="coach-tip" class="np-tip" role="tooltip">开着：她在旁边看你下，下坏了拦一下，你要提示、问为什么都行。指点局不算成绩。</p>
                 <div class="note" id="coach-note"></div>
               </div>
+              <!-- 围棋：路数、让子。新局页（宽、中窗口）里各是一行「值 + 换」（menu/row.js）：路数写在标题底下那一行「围棋 · 9 路」，
+                   让子一行「让子　不让　换」，换开的小单子上面谁让谁、下面几子；笺的样子里还是两排单选 -->
               <div id="go-set" class="sheet-two" hidden>
-                <div>
+                <div id="sheet-size" data-row>
                   <div class="lbl" id="lbl-size">路数</div>
+                  <span class="row-val"></span>
                   <div class="seg" role="radiogroup" aria-labelledby="lbl-size">
                     <button data-size="9" role="radio">9 路</button><button data-size="13" role="radio">13 路</button
                     ><button data-size="19" role="radio">19 路</button>
                   </div>
+                  <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换路数" title="换路数"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 </div>
-                <div>
+                <div id="sheet-hc" data-row>
                   <div class="lbl" id="lbl-hc">让子</div>
-                  <div class="seg hc" role="radiogroup" aria-labelledby="lbl-hc">
-                    <button data-hc="0" role="radio">0</button><button data-hc="2" role="radio">2</button><button data-hc="3" role="radio">3</button
-                    ><button data-hc="4" role="radio">4</button><button data-hc="5" role="radio">5</button><button data-hc="6" role="radio">6</button
-                    ><button data-hc="7" role="radio">7</button><button data-hc="8" role="radio">8</button><button data-hc="9" role="radio">9</button>
+                  <span class="row-val"></span>
+                  <div class="chips hc-pop">
+                    <div class="seg giver" role="radiogroup" aria-label="谁让谁" data-stay>
+                      <button data-giver="her" role="radio">她让你</button><button data-giver="you" role="radio">你让她</button>
+                    </div>
+                    <div class="seg hc" role="radiogroup" aria-labelledby="lbl-hc">
+                      <button data-hc="0" role="radio">不让</button><button data-hc="2" role="radio">2</button><button data-hc="3" role="radio">3</button
+                      ><button data-hc="4" role="radio">4</button><button data-hc="5" role="radio">5</button><button data-hc="6" role="radio">6</button
+                      ><button data-hc="7" role="radio">7</button><button data-hc="8" role="radio">8</button><button data-hc="9" role="radio">9</button>
+                    </div>
                   </div>
-                  <div class="seg giver" role="radiogroup" aria-label="谁让谁">
-                    <button data-giver="her" role="radio">她让你</button><button data-giver="you" role="radio">你让她</button>
-                  </div>
+                  <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换让子" title="换让子"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 </div>
                 <div class="note wide" id="hc-note"></div>
                 <div class="note wide" id="engine-note"></div>
               </div>
               <div id="xq-set" class="sheet-two" hidden>
-                <div class="wide">
+                <!-- 新局页（宽、中窗口）：让子一行「让子　不让　换」，换开的小单子上面一排谁让谁（挑了不收）、下面一排让什么；盘上照着摆 -->
+                <div id="sheet-xqhc" class="wide" data-row>
                   <div class="lbl" id="lbl-xqhc">让子</div>
-                  <div class="seg hc" role="radiogroup" aria-labelledby="lbl-xqhc">
-                    <button data-xqhc="none" role="radio">不让</button><button data-xqhc="knight" role="radio">单马</button
-                    ><button data-xqhc="knights" role="radio">双马</button><button data-xqhc="rook" role="radio">单车</button
-                    ><button data-xqhc="rookKnight" role="radio">车马</button><button data-xqhc="first" role="radio">让先</button>
+                  <span class="row-val"></span>
+                  <div class="chips hc-pop">
+                    <div class="seg giver" role="radiogroup" aria-label="谁让谁" data-stay>
+                      <button data-xqgiver="her" role="radio">她让你</button><button data-xqgiver="you" role="radio">你让她</button>
+                    </div>
+                    <div class="seg hc" role="radiogroup" aria-labelledby="lbl-xqhc">
+                      <button data-xqhc="none" role="radio">不让</button><button data-xqhc="knight" role="radio">单马</button
+                      ><button data-xqhc="knights" role="radio">双马</button><button data-xqhc="rook" role="radio">单车</button
+                      ><button data-xqhc="rookKnight" role="radio">车马</button><button data-xqhc="first" role="radio">让先</button>
+                    </div>
                   </div>
-                  <div class="seg giver" role="radiogroup" aria-label="谁让谁">
-                    <button data-xqgiver="her" role="radio">她让你</button><button data-xqgiver="you" role="radio">你让她</button>
-                  </div>
+                  <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换让子" title="换让子"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 </div>
                 <div class="note wide" id="xqhc-note"></div>
-                <!-- 揭棋（R5）的细则：开关照象棋登记里的规则花样生（web/games/xiangqi/variants.js，main.js 的 renderRuleChips），插在说明前面 -->
-                <div id="jq-set" class="wide" hidden>
+                <!-- 揭棋（R5）的规则花样：开关照象棋登记里的规则花样生（web/games/xiangqi/variants.js，main.js 的 renderRuleChips），插在说明前面。
+                     新局页上是一行「花样　不开　换」（揭棋没有棋缘那排花样，不会两行一起出） -->
+                <div id="jq-set" class="wide" data-row hidden>
                   <div class="lbl" id="lbl-jq">揭棋</div>
+                  <span class="row-val"></span>
+                  <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换花样" title="换花样"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
+                  <div class="chips" role="group" aria-labelledby="lbl-jq"></div>
                   <div class="note" id="jq-note"></div>
                 </div>
               </div>
               <!-- 棋缘解锁的花样（docs/board-games/bond.md §3.5）：她提过的才出现；开着的盖朱印；各是什么、什么时候生效写在悬停上 -->
-              <div id="variants" hidden>
+              <div id="variants" data-row hidden>
                 <div class="lbl" id="lbl-variants">花样</div>
+                <span class="row-val"></span>
+                <!-- 新局页（宽、中窗口）：花样是一行「花样　不开　换」，换开的小单子里几枚可勾；笺的样子里是细则里一排小签 -->
+                <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换花样" title="换花样"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 <div class="chips" role="group" aria-labelledby="lbl-variants">
-                  <button id="v-blitz" class="chip tog" type="button" aria-pressed="false" hidden>快棋</button
+                  <button id="v-blitz" class="chip tog" type="button" aria-pressed="false" hidden>限时</button
                   ><button id="v-series" class="chip tog" type="button" aria-pressed="false" hidden>三局两胜</button
                   ><button id="v-renju" class="chip tog" type="button" aria-pressed="false" hidden>连珠禁手</button
                   ><button id="v-mirror" class="chip tog" type="button" aria-pressed="false" hidden>镜子局</button>
                 </div>
               </div>
             </div>
+            </div>
             <!-- 细则：路数、让子、执红执黑、花样、长说明先收着（docs/board-games-ui.md U2），点笺头的「细则」展开；收没收记在偏好里 -->
             <div class="sheet-go">
               <button id="sheet-go" class="chip ink big" type="button">开始</button><span class="note" aria-hidden="true">回车</span>
+              <!-- 新局页：天元上的子（点它就开局）底下的两行字；读屏：选了执子以后报新的一句 -->
+              <p id="np-hint" class="np-hint" aria-live="polite" hidden><b></b><span></span></p>
               <!--右边那两个链接拿掉了；棋录在 Esc 菜单，棋谱本在菜单「棋缘」那一页 -->
             </div>
           </div>
           <!-- 这一局的按钮：一行字，写在棋盘外框线和画布下沿之间的盘边里（宽窗口、窄窗口一样；课表、舆图开着时在那一块底下）；
-               位置由 main.js 的 placeSlips 按棋盘算，样子在 css/slips.css。按钮还是原来那几个（act1–3、停一手、换玩法），字照场景换 -->
+               位置由 main.js 的 placeSlips 按棋盘算，样子在 css/slips.css。按钮还是原来那几个（act1–3、停一手），字照场景换 -->
           <div id="slips" class="slips" role="group" aria-label="本局">
-            <button id="swap" class="swap" type="button" aria-haspopup="dialog" aria-controls="sheet" aria-expanded="false" title="打开新局笺，挑别的玩法（这里的进度留着）" hidden>换玩法</button>
             <button id="act1">悔棋</button>
+            <!-- 复盘里一步步摆「该下的」那条线时：摆到第几手（「‹ 2 / 6 ›」中间那个），读屏念 -->
+            <span id="act-step" class="step" role="status" data-slip-key="step" hidden></span>
             <!--围棋下着时的「停一手」（以前只在「本局」那张纸里和 P 键，收着纸时棋桌上找不到；双方停一手才点目） -->
             <button id="act4" title="停一手（P）" hidden>停一手</button>
             <button id="act2">认输</button>
@@ -325,7 +385,7 @@
                下完了复盘那一页 #p-review 压在上面）。平常只露窗沿一条竖写的纸签；悬停一会儿拉开、移开收回，点了钉住，再点纸签或 Esc 收回。
                动效「少」只淡入淡出、「关」直接出。placeSlips 摆（上下和棋盘齐）；窄窗口两张都摆在棋盘下面，一次只开一张 -->
           <section id="chat" class="chat her" aria-label="对话">
-            <button id="chat-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="对话"><span class="chat-tab">对话</span></button>
+            <button id="chat-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="对话"><span class="chat-tab">对话</span><span id="chat-new" class="chat-new"></span></button>
             <div id="chat-panel" class="chat-panel">
               <div id="chat-head" class="chat-head" aria-hidden="true">对话</div>
               <div id="chat-body" class="chat-body"></div>

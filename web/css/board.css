@@ -279,6 +279,70 @@
 .card[data-layout="narrow"] #seal {
   font-size: 1.6rem;
 }
+/* 时间印（web/timing.js；docs/board-games/timer-design.md §1）：限时的局只限你每一手，盘右边外居中一枚（靠下会压着棋罐）；方印、朱框不发光，和终局那枚竖印是一家。
+   轮到你时亮（字实），轮到她时淡；剩得少了（timing.js 的 redAt）朱底纸字，只改颜色、不闪不震。
+   窄窗口盘下面是「悔棋 · 认负 · 求和」和她说的话，印挪到盘上面靠右（上沿那行和棋盘之间的空里），不压她的话。 */
+.tseals {
+  position: absolute;
+  left: 100%;
+  top: 0;
+  bottom: 0;
+  margin-left: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none;
+}
+.tseals[hidden] {
+  display: none;
+}
+.tseal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.18rem;
+  min-width: 3.6rem;
+  padding: 0.35rem 0.6rem 0.4rem;
+  border: 1.5px solid var(--text);
+  border-radius: 0.3rem;
+  color: var(--text);
+  font: 400 1.5rem/1 var(--font-brush);
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.5;
+}
+.tseal small {
+  font: 500 0.72rem/1 var(--font-ui, system-ui);
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+.tseal.on {
+  opacity: 0.95;
+}
+.tseal.low {
+  border-color: var(--vermilion);
+  background: var(--vermilion);
+  color: var(--seal-ink);
+  opacity: 1;
+}
+.card[data-layout="narrow"] .tseals {
+  left: auto;
+  right: 0;
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 0.35rem;
+}
+.card[data-layout="narrow"] .tseal {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.25rem 0.5rem;
+  font-size: 1.2rem;
+}
+#wrap[data-sheet] .tseals {
+  display: none;
+}
 /* 每天第一盘的「请」：只一个墨色书法字，不盖章、不加框，盘中央；不透明度和化开由 main.js 的 playGreet 动 */
 .greet {
   position: absolute;

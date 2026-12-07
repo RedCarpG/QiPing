@@ -168,19 +168,23 @@ describe.skipIf(!pw)("游历、残局：鼠标点棋盘下子（页面）", () =
     expect((await moves(page)).length).toBe(2);
     await page.close();
   });
-  it("舆图那一页（关主、她带什么那一块）在上沿那一行下面，不压着它；宽、中、窄窗口都一样", { timeout: 60_000 }, async () => {
+  it("舆图那一页（关主、她带什么那一块）不压着上沿那一行和最左边那一列；宽、中、窄窗口都一样", { timeout: 60_000 }, async () => {
     for (const size of [{ width: 1200, height: 780 }, { width: 900, height: 640 }, NARROW]) {
       const page: any = await open(onMap(), size);
       await page.clock.runFor(1500);
       const v = await page.evaluate(() => {
         const r = (e: any) => e.getBoundingClientRect();
-        const bar = r(document.getElementById("bar"));
         const list = r(document.getElementById("primer-list"));
-        // 左上那一簇（菜单钮、棋签、状态、玩法）最靠下的那个
+        // 上沿那一行（菜单钮、状态；窄窗口还有棋签）和宽、中窗口最左边那一列（棋签、玩法签）：
+        // 每一个要么在舆图上面，要么在舆图左边
         const kids = [...document.getElementById("bar").children].filter((c: any) => c.getClientRects().length && !c.classList.contains("acts"));
-        return { clusterBottom: Math.max(...kids.map((c: any) => r(c).bottom)), barBottom: bar.bottom, listTop: list.top, listBottom: list.bottom, h: window.innerHeight };
+        const hit = kids.filter((c: any) => {
+          const k = r(c);
+          return k.bottom - 1 > list.top && k.right - 1 > list.left && k.left < list.right;
+        });
+        return { hit: hit.map((c: any) => c.id || c.className), listBottom: list.bottom, h: window.innerHeight };
       });
-      expect(v.listTop).toBeGreaterThanOrEqual(v.clusterBottom - 1);
+      expect(v.hit).toEqual([]);
       expect(v.listBottom).toBeLessThanOrEqual(v.h + 1);
       await page.close();
     }

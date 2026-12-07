@@ -9,15 +9,16 @@ import { herDoubts } from "./feel-moves.js";
 import { goFocus, goGood } from "./feel-moments.js";
 import { paintSlot } from "./feel-capture.js";
 import { Analysis, WINRATE_TRUSTED, buildPly, shouldIntercept, startOf, tactics, toPct } from "./go-analysis.js";
-import { goLineGhosts } from "./go-review.js";
+import { goLineGhosts, goLineStep } from "./go-review.js";
 import { DeadStones, LEVELS, Search, deadGroupOf, decide, newMemory, searchSpec } from "./go-engine.js";
 import { GO, findRung, rungSearch } from "./rungs.js";
 import { BLACK, Game, ILLEGAL_TEXT, MAX_HANDICAP, PASS, WHITE, coordName, marginText } from "./go-rules.js";
 import { runSliced } from "./think.js";
 import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
 import { drawAnswer } from "./draw.js";
-import { blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
+import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { goFeatures } from "./mimic.js";
+import { freshState, goSurface, restraintOf, temperOf, temperPick } from "./temper.js";
 import GO_GAME from "./games/go/index.js";
 import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, createPlay, sealOf } from "./play/index.js";
 
@@ -116,11 +117,13 @@ export function createGo(ctx) {
   const yourTurn = () => started && phase === "play" && !game.over && game.turn === youColor() && !thinking && !paused && !ctx.busy();
 
   const herFirst = () => (game.handicap ? WHITE : BLACK) === herColor;
-  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、快棋的钟、赌注不许悔棋。 */
+  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、限时的钟、赌注不许悔棋。 */
   let vars = { mirror: false, blitz: false, series: false, renju: false };
   let mimicUsed = 0;
+  // 性子（web/temper.js）：这一局的迟滞、换了几次
+  let temperSt = freshState();
   let lockUndo = false;
-  // 壳（web/play/）：每个局面的分析（an.raws[k] 是下了 k 手以后的局面，轮到你时算，她在想时不算，不抢她的时间）、快棋的钟
+  // 壳（web/play/）：每个局面的分析（an.raws[k] 是下了 k 手以后的局面，轮到你时算，她在想时不算，不抢她的时间）、限时的钟
   /** @type {import("./play/index.js").Play<GoRaw>} */
   const play = createPlay(GO_GAME, ctx, {
     gen: () => gen,
@@ -135,7 +138,7 @@ export function createGo(ctx) {
     },
     analyze: (k, done) => runSliced(new Analysis(positionAt(k), { seed: k + 1 }), done),
     emit: (k, before, after) => send({ type: "go-ply", turn: k, before: slim(before), after: slim(after) }),
-    // 快棋：轮到你走表，别的时候停（点目时也停）
+    // 限时：轮到你走表，别的时候停（点目时也停）
     clockOn: () => vars.blitz && started && phase === "play" && !game.over && game.turn === youColor() && !thinking,
     held: () => paused || ctx.busy(),
     blitzMs: () => blitzMs("go", game.size),
@@ -189,6 +192,7 @@ export function createGo(ctx) {
     vars = primer || branch || opts.herColor !== undefined ? variantsFor("go", {}, {}) : variantsFor("go", p, { mode, handicap: !!handicap });
     lockUndo = !primer && !branch && noUndo(mode, !!handicap);
     mimicUsed = 0;
+    temperSt = freshState();
     clock.stop();
     // 指点局她用「手下留情」那档下（go.md §3.2）；有水平分时比你高 2 级（插件推来的 guide，9 路）。
     const lv = play.levels(p, { mode, primer, branch });
@@ -625,13 +629,13 @@ export function createGo(ctx) {
     ctx.render();
   }
 
-  /** 快棋：你这一手超时（算认输）。 */
+  /** 限时：你这一手超时（算认输）。 */
   function timeUp() {
     if (!started || phase !== "play" || game.over || game.turn !== youColor()) return;
     finish({ youResigned: true, timeout: true });
   }
 
-  /** 快棋的钟（main.js 每次 render 叫）：轮到你走表，别的时候停（点目时也停）。 */
+  /** 限时的钟（main.js 每次 render 叫）：轮到你走表，别的时候停（点目时也停）。 */
   const syncClock = play.syncClock;
 
   /** 棋风学你（docs/board-games/bond.md §3.3）：对弈里照比例（镜子局每一手）等这个局面的分析，在差不多好的几点里挑像你的。 */
@@ -648,10 +652,46 @@ export function createGo(ctx) {
       const most = Math.max(1, ...top.map((t) => t.visits));
       const cells = game.cells;
       const nth = game.moves.filter((m) => m.color === herColor && m.cell >= 0).length;
+      // 访问太少的胜率不准：只看访问数到最多那一点十分之一的
+      const cands = top.filter((t) => t.visits >= most / 10 && t.cell >= 0).map((t) => ({ move: t.cell, score: t.winrate }));
+      // 性子：先性子，没换再看学你（同一手只换一次）
+      if (mode === "play" && Q2.temper.on && level === "adaptive" && !vars.mirror && raw && !raw.over) {
+        const g0s = startOf(game);
+        const moverAt = [];
+        for (let j = 0; j <= k; j++) {
+          moverAt.push(g0s.turn);
+          if (j < k) g0s.play(game.moves[j].cell);
+        }
+        const pcts = [];
+        for (let j = Math.max(0, k - 4); j <= k; j++) {
+          const r = an.raws[j];
+          if (!r || r.over) {
+            pcts.length = 0;
+            continue;
+          }
+          pcts.push(toPct(r.winrate) * (moverAt[j] === herColor ? 1 : -1));
+        }
+        const idx = Math.max(0, GO.findIndex((r) => r.id === gameRung));
+        const t = temperOf({ game: "go", nth, pcts, r: restraintOf("go", idx, GO.length), temperament: Q2.temper.temperament, base: Q2.temper.base }, temperSt);
+        temperSt = t.state;
+        const tp = temperPick("go", {
+          mood: t.mood,
+          s: t.s,
+          state: temperSt,
+          nth,
+          cands,
+          engine,
+          featsOf: (c) => goSurface(game.board, c, herColor),
+          decisive: (best) => best >= 0.95 || best <= 0.05,
+        });
+        if (tp.swapped) {
+          temperSt = tp.state;
+          return done(tp.move);
+        }
+      }
       const pick = mimicPick("go", {
         mirror: vars.mirror,
-        // 访问太少的胜率不准：只看访问数到最多那一点十分之一的
-        cands: top.filter((t) => t.visits >= most / 10 && t.cell >= 0).map((t) => ({ move: t.cell, score: t.winrate })),
+        cands,
         engine,
         featsOf: (c) => goFeatures(cells, game.size, herColor, c, nth),
         decisive: (best) => best >= 0.95 || best <= 0.05,
@@ -721,7 +761,7 @@ export function createGo(ctx) {
   }
 
   function statusText() {
-    if (!started) return { text: `围棋 ${ctx.prefs().goSize ?? 9} 路 · 点「开始」`, win: false };
+    if (!started) return { text: `围棋 ${ctx.prefs().goSize ?? 9} 路 · 点天元开局`, win: false };
     if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (phase === "over") return { text: resultText(), win: result?.result === "you" };
     if (phase === "counting") return { text: "双方都停了一手 · 她在数子……", win: false };
@@ -754,7 +794,7 @@ export function createGo(ctx) {
     const what = started && primer ? "启蒙第八课 · 指点" : play.levelLine({ guide: md === "guide", level: lvShown, guideLevel: lvGuide });
     // 「棋逢对手」只有 9 路，不用再写路数（窄窗口里上沿放不下）
     const v = started ? vars : variantsFor("go", p, { mode: md, handicap: hc >= 2 });
-    const extra = phase === "over" ? "" : variantLine("go", v, { left: /** @type {any} */ (clock.left), mode: md, handicap: hc >= 2 });
+    const extra = phase === "over" ? "" : variantLine("go", v, { mode: md, handicap: hc >= 2 });
     if (lvShown === "adaptive" && md !== "guide" && !(started && primer) && hc < 2) return what + extra;
     return `${what} · ${n} 路${hc >= 2 ? ` · ${giver === "you" ? "你让她" : "她让你"} ${hc} 子` : ""}${extra}`;
   }
@@ -1078,9 +1118,10 @@ export function createGo(ctx) {
    * own：形势图（每点归属，黑为正；那个局面的分析算完了才有）；numbers：子上标手数（9、13 路）。
    */
   /**
-   * @param {{ size: number, handicap?: number, komi?: number, moves: number[], at: number, line?: number[] | null, own?: any, numbers?: boolean, good?: boolean }} o
+   * step：一手一手摆（复盘「该下的」）时摆到第几手，0 是一次摆完（半透明的旧画法）。
+   * @param {{ size: number, handicap?: number, komi?: number, moves: number[], at: number, line?: number[] | null, step?: number, own?: any, numbers?: boolean, good?: boolean }} o
    */
-  function drawReview({ size, handicap = 0, komi, moves, at, line = null, own = null, numbers = false, good = false }) {
+  function drawReview({ size, handicap = 0, komi, moves, at, line = null, step = 0, own = null, numbers = false, good = false }) {
     const g = new Game({ size, handicap, ...(typeof komi === "number" ? { komi } : {}) });
     const nums = numbers ? new Array(size * size).fill(0) : null;
     for (const c of moves.slice(0, at)) {
@@ -1092,7 +1133,12 @@ export function createGo(ctx) {
     if (nums) for (let i = 0; i < nums.length; i++) if (!cells[i]) nums[i] = 0;
     let ghostCells = null;
     let labels = [];
-    if (line?.length) {
+    if (line?.length && step > 0) {
+      // 摆到第 step 手，盘面照规则算；号写在子中间（web/marks.js 的 drawLineStep）
+      const r = goLineStep(g, line, step);
+      ghostCells = r.cells;
+      labels = r.labels.map((l) => ({ ...l, total: line.length }));
+    } else if (line?.length) {
       const r = goLineGhosts(g, line);
       ghostCells = r.cells;
       labels = r.labels;
@@ -1294,7 +1340,7 @@ export function createGo(ctx) {
       if (started && phase !== "over") finish({ youResigned: true });
     },
     /**
-     * 封盘（docs/board-games-ui.md U2）：切到别的棋时这一局原样留着——她不再想（引擎的结果丢掉）、分析停、快棋的表停。
+     * 封盘（docs/board-games-ui.md U2）：切到别的棋时这一局原样留着——她不再想（引擎的结果丢掉）、分析停、限时的表停。
      * unsealGame：切回来接着下（轮到她就接着想，表接着走）。
      */
     sealGame() {

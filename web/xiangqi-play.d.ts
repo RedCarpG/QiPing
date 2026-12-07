@@ -22,7 +22,7 @@ export interface XiangqiPlay {
   /** 插件说试探局要换一级（rung-switch）。 */
   switchRung(rung: string): void;
   /** 复盘时画棋盘：从开局摆到第 at 步，line 接着摆出来。 */
-  drawReview(o: { fen?: string; moves: number[]; at: number; you?: number; line?: number[] | null; jieqi?: unknown; reveal?: boolean; good?: boolean; selected?: number | null; targets?: number[]; noLast?: boolean; crossed?: number }): void;
+  drawReview(o: { fen?: string; moves: number[]; at: number; you?: number; line?: number[] | null; step?: number; jieqi?: unknown; reveal?: boolean; good?: boolean; selected?: number | null; targets?: number[]; noLast?: boolean; crossed?: number }): void;
 }
 export function createXiangqi(ctx: Record<string, any>): XiangqiPlay; // eslint-disable-line @typescript-eslint/no-explicit-any
 export const XQ_HANDICAPS: import("./xiangqi-rules.js").Handicap[];

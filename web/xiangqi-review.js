@@ -142,6 +142,38 @@ export function lineGhosts(pos, line) {
   return { cells: p.cells, ghosts, moves: ok };
 }
 
+/**
+ * 一步步摆一串着法（复盘「该走的」、争一手罚你的那条线）：从 pos 走前 k 步，不改 pos。
+ * 回 { cells（摆到第 k 步的样子）, marks: [{ s, n, cur, gone }], from（第 k 步的来处，没走成是 -1）, moves（走得通的那几步）}。
+ * 每一步的号标在它的落点；一颗子再走时，它前一步的号留在走开的那一点上（gone：那里空了），看得出它先到过哪；
+ * 落点上原来的号（被吃掉的子、或空点上留的号）换成这一步的。cur 是第 k 步（正摆的这一步）。
+ * @param {Position} pos
+ * @param {number[]} line
+ * @param {number} k
+ */
+export function lineStepAt(pos, line, k) {
+  const p = pos.copy();
+  /** @type {{ s: number, n: number, cur: boolean, gone: boolean }[]} */
+  const marks = [];
+  const ok = [];
+  let from = -1;
+  for (const m of line.slice(0, Math.max(0, k))) {
+    if (!p.legalMoves().includes(m)) break;
+    const f = m & 127;
+    const to = toOf(m);
+    for (let i = marks.length - 1; i >= 0; i--) {
+      if (marks[i].s === to) marks.splice(i, 1);
+      else if (marks[i].s === f) marks[i].gone = true;
+    }
+    p.make(m);
+    ok.push(m);
+    from = f;
+    marks.push({ s: to, n: ok.length, cur: false, gone: false });
+  }
+  if (marks.length) marks[marks.length - 1].cur = true;
+  return { cells: p.cells, marks, from, moves: ok };
+}
+
 /** 一串着法的中文记谱（从 pos 走，不改 pos）。 */
 export function lineText(pos, line) {
   const p = pos.copy();

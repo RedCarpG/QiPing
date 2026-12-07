@@ -291,7 +291,9 @@ describe("三块棋盘都调 marks.js，不各画各的", () => {
       expect(src, f).toContain("markColors(v)");
       expect(src, f).toMatch(/drawCursor\((B\.)?g, /);
       expect(src, f).toMatch(/drawShould\(g, \{[^}]*hint: colors\.hint/);
-      expect(src, f).toMatch(/alpha: (shouldAt\.has\(s\) \? )?SHOULD_ALPHA/);
+      expect(src, f).toMatch(/alpha: (shouldAt\.has\(s\) \? (\(stepped \? LINE_STEP\.alpha : )?|typeof should\.get\(i\)\.cur === "boolean" \? LINE_STEP\.alpha : )?SHOULD_ALPHA/);
+      // 一步步摆的线（复盘「该下的」）也交给 marks.js 画
+      expect(src, f).toMatch(/drawLineStep\(g, \{[^}]*hint: colors\.hint/);
       // 斜划、光标只在 marks.js 里有一份
       expect(src, f).not.toMatch(/Math\.sin\(t \* Math\.PI\)/);
       expect(src, f).not.toContain("cursorGlow: v(");

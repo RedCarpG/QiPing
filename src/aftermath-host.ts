@@ -154,7 +154,7 @@ export function createAftermathHost(d: AftermathDeps) {
       values: { moves: m.moves },
       turn: m.moves,
       state: stateText(game.view, { result: m.result, resigned: m.resigned, notes: notes() }),
-      head: `一局完了：${m.timeout ? "快棋里主人超时了，她赢了" : m.resigned ? "主人认输，她赢了" : m.result === "you" ? "主人连五赢了" : m.result === "her" ? "她连五赢了" : m.agreed ? "主人求和，她答应了，和棋" : "下满了，和棋"}，一共 ${m.moves} 手`,
+      head: `一局完了：${m.timeout ? "限时里主人超时了，她赢了" : m.resigned ? "主人认输，她赢了" : m.result === "you" ? "主人连五赢了" : m.result === "her" ? "她连五赢了" : m.agreed ? "主人求和，她答应了，和棋" : "下满了，和棋"}，一共 ${m.moves} 手`,
     }),
     style: (_game, { q, pn, grad, sw, ke }) => (grad?.style ?? sw?.style ?? `一两句。${ke?.style ?? ""}`) + (pn?.style ?? "") + q.style,
     lowest: (game) => after.lowest(game.view.plies.map((p) => p?.score)),

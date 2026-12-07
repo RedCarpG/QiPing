@@ -1,0 +1,14 @@
+import { createRequire } from "node:module"; import { join, dirname } from "node:path"; import { fileURLToPath } from "node:url"; import { serveWeb } from "./serve.mjs";
+const { chromium } = createRequire(import.meta.url)("playwright"); const here = dirname(fileURLToPath(import.meta.url));
+const FAKE = `window.__sent = []; window.cirra = { send: (m) => window.__sent.push(m), onMessage: (fn) => { window.__deliver = fn; }, drag() {}, close() {}, onPause() {}, onResume() {} };`;
+const { server, base } = await serveWeb(FAKE, { web: join(here, "..", "..", "web") });
+const b = await chromium.launch(); const page = await b.newPage({ viewport: { width: 380, height: 620 } });
+await page.goto(base); await page.waitForFunction(() => !!window.__deliver);
+await page.evaluate(() => [{ type: "prefs", prefs: { lighting: "off", collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", sides: { gomoku: "first" } } }, { type: "left", available: true, left: { round: 4, day: 71, dayMax: 100, low: false, ready: true, level: "normal" } }].forEach((m) => window.__deliver(m)));
+await page.evaluate(() => (window.__boardGamesSetup([112, 97, 128, 96, 126, 98, 144, 95], { you: "black", game: "gomoku" }), window.__boardGamesHush()));
+await page.waitForTimeout(400);
+const probe = () => page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.getClientRects().length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((e) => [e.tagName + "." + e.className + "#" + e.id, parseFloat(getComputedStyle(e).fontSize).toFixed(1), e.textContent.trim().slice(0, 18)]).filter((x) => x[1] < 12));
+console.log(await probe());
+await page.evaluate(() => window.__boardGamesEnd({ youResigned: true })); await page.waitForTimeout(3000);
+console.log(await probe());
+await b.close(); server.close();

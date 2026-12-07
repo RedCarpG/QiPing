@@ -129,6 +129,15 @@ export function goLineGhosts(game, line) {
   return { cells: g.cells, ghosts: labels.map((l) => l.s), labels, moves: ok };
 }
 
+/**
+ * 一步步摆（复盘「该下的」）：从 game 这个局面接着摆 line 的前 k 手，盘面照规则算（提掉的子连号一起没了）。
+ * 同 goLineGhosts，labels 多一个 cur（第 k 手，正摆的这一手）。
+ */
+export function goLineStep(game, line, k) {
+  const r = goLineGhosts(game, line.slice(0, Math.max(0, k)));
+  return { ...r, labels: r.labels.map((l) => ({ ...l, cur: l.n === r.moves.length })) };
+}
+
 /** 一串着法写成坐标：「E3 D4 E4」。 */
 export const lineCoords = (line, size) => line.map((c) => coordName(c, size)).join(" ");
 

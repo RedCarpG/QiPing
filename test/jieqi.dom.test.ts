@@ -55,13 +55,15 @@ describe.skipIf(!pw)("揭棋（页面）", () => {
 
   it("没到「老对手」没有揭棋；她提过了，玩法里多「揭棋」，开一盘：除了将帅都扣着，插件拿到带真身份的开局", async () => {
     const page = await open({ game: "xiangqi", mode: "play" });
-    // 宽窗口挑玩法在 Esc 菜单顶上那一行（新局页上不再重复）
-    expect(await page.isVisible('#menu [data-mm="jieqi"]')).toBe(true);
+    // 宽、中窗口玩法在最左一列的玩法签上
+    expect(await page.isVisible('#modes [data-rail="jieqi"]')).toBe(true);
     await page.evaluate(() => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "access", access: { can: {} } }));
-    expect(await page.isVisible('#menu [data-mm="jieqi"]')).toBe(false);
+    expect(await page.isVisible('#modes [data-rail="jieqi"]')).toBe(false);
     await page.evaluate(() => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "access", access: { can: { jieqi: true } } }));
-    await page.click('#menu [data-mm="jieqi"]');
-    expect(await page.textContent("#sheet-line")).toBe("揭棋 · 你执红先走");
+    // 点「揭棋」回到新局页：标题底下写「揭棋」，河界正中照执子
+    await page.click('#modes [data-rail="jieqi"]');
+    expect(await page.textContent("#sheet-line")).toBe("揭棋");
+    expect(await page.textContent("#np-hint b")).toBe("点河界，走第一步");
     await page.click("#sheet-go");
     const start = (await sent(page, "game-start")).at(-1)!;
     expect(start).toMatchObject({ game: "xiangqi", mode: "play", handicap: "none" });
