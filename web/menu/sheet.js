@@ -8,6 +8,7 @@ import { GAME } from "../games/index.js";
 import { KIND_NAME, SIDE_NAME, rollNext, sheetLine, sheetModes, sheetRows, sideOf, withSide } from "../kinds.js";
 import { motion } from "../motion.js";
 import { WASH_MS, washBoard } from "../board-wash.js";
+import { SLIDE_MS, armSlide } from "../board-slide.js";
 import { dropInPlace } from "../feel-hand.js";
 import { closeMenu } from "./index.js";
 import { renderNoModel } from "./pages.js";
@@ -281,6 +282,8 @@ function npBegin(after = () => {}) {
   const youFirst = kind === "gomoku" && (go.dataset.side === "first" || go.dataset.reveal === "you");
   const follow = m !== "off" ? leaveGhost(/** @type {"normal" | "less"} */ (m), youFirst) : undefined;
   after();
+  // 右栏收了棋盘挪回正中：从现在的位置滑过去（web/board-slide.js），不跳
+  if (m !== "off") armSlide(SLIDE_MS[/** @type {"normal" | "less"} */ (m)]);
   S.riteQuiet++;
   try {
     H.startGame();

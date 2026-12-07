@@ -3,9 +3,9 @@
 //   五子棋你先下：点天元就是第一子落在天元；围棋、象棋点了只是开局；
 //   这条路上不播开局的墨雾；动效「关」直接开局；回到新局页右栏淡入（data-enter）；
 //   两只罐换色时从窗口边滑出去再回来（#props-fly），象棋让子局让掉的子在受让那一方的盒里（盒边「她让的马」），
-//   一局下完回新局页旧局面洗掉（.board-wash）。
+//   一局下完回新局页旧局面洗掉（.board-wash），开局时棋盘滑到正中（start-slide）。
 // 覆盖 web/menu/sheet.js（npStart、guess、npBegin、leaveGhost）、web/kinds.js（rollNext）、web/gomoku-play.js（placeAt）、
-// web/bowl-swap.js、web/board-wash.js、web/xiangqi-play.js（gifts）。
+// web/bowl-swap.js、web/board-wash.js、web/board-slide.js、web/xiangqi-play.js（gifts）。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间一律用 Playwright 的假时钟（pauseClock）。
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -57,6 +57,31 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     expect(await mist(page)).toBe(false);
     expect(await page.isVisible("#sheet")).toBe(false);
     await page.close();
+  }, 30_000);
+
+  it("开局时棋盘从右栏旁边滑到正中（不跳）；动效「关」直接到位", async () => {
+    const left = (page: Page) => page.evaluate(() => Math.round(document.getElementById("board").getBoundingClientRect().left));
+    const slides = (page: Page) => page.evaluate(() => document.getElementById("stage").getAnimations().filter((a: any) => a.id === "start-slide").length);
+    const page = await open({ motion: "normal", sides: { gomoku: "second" } });
+    const before = await left(page);
+    await page.click("#sheet-go");
+    await page.clock.runFor(20);
+    expect(await slides(page)).toBe(1);
+    const mid = await left(page);
+    await page.clock.runFor(500);
+    const after = await left(page);
+    expect(await slides(page)).toBe(0);
+    // 往右挪回正中：滑的中途在两头之间
+    expect(after).toBeGreaterThan(before + 20);
+    expect(mid).toBeGreaterThanOrEqual(before);
+    expect(mid).toBeLessThan(after);
+    await page.close();
+    const off = await open({ motion: "off", sides: { gomoku: "second" } });
+    await off.click("#sheet-go");
+    await off.clock.runFor(20);
+    expect(await slides(off)).toBe(0);
+    expect(await left(off)).toBe(after);
+    await off.close();
   }, 30_000);
 
   it("猜先：猜错了写「她执黑先下」；揭晓时再点一下直接开局，按揭晓的那样开（她执黑）", async () => {

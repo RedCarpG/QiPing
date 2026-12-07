@@ -11,6 +11,7 @@
 // 她的话、记录、局势折线怎么画 side.js；这里把它们接起来，再和插件的 sidecar 那一半说话：每一手报落子和算好的数，
 // 她说什么、记录、棋风笔记都在那边（页面只给数，你打的话是唯一的自由文字）。
 
+import { SLIDE_ID, playSlide } from "./board-slide.js";
 import { createBoardView } from "./board-view.js";
 import { motion, onMotion, setMotionPref, still } from "./motion.js";
 import { slipsAnim } from "./slips-anim.js";
@@ -3574,6 +3575,8 @@ function layout() {
       a.addEventListener("finish", () => placeSlips());
     }
   }
+  // 新局页开局：棋盘从右栏旁边滑到正中（web/board-slide.js；开局前记下了位置才滑）
+  playSlide();
 }
 
 /** #stage 在 #wrap 里居中：右外边距 rx（负的给左外边距），棋盘就往左挪 rx / 2。 */
@@ -3602,7 +3605,7 @@ function paperShift(/** @type {number} */ bx, /** @type {number} */ s, /** @type
   return -Math.max(0, Math.min(need, room * SHIFT_MAX_K));
 }
 /** 棋盘让纸时那一下挪动（id「paper-shift」）：placeSlips 在它播着时按挪完的位置摆。 */
-const STAGE_MOVES = ["rv-flip", "paper-shift"];
+const STAGE_MOVES = ["rv-flip", "paper-shift", SLIDE_ID];
 
 /**
  * 纸签、「下完了 · 再来一盘」、桌上的摆件放哪（每次 render 完量一次，便宜）：都按棋盘（#stage）在 #wrap 里的位置算。
