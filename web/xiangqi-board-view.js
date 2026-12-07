@@ -18,7 +18,7 @@ import { LINE_STEP, PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawArrow, drawCu
 import { coordBand, coordIndices, coordPx, coordStride } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { haloOf, label, litFor, solid, reliefPiece } from "./feel-lighting.js";
-import { noteSlipLine, slipEdge } from "./board-edge.js";
+import { noteReach, noteSlipLine, slipEdge } from "./board-edge.js";
 import { motion, still } from "./motion.js";
 import { HEIGHT } from "./feel-light.js";
 import { carryPiece, feelNow, homePieces, rehearseSoon, selectHold, settleTouched } from "./feel-hand.js";
@@ -550,6 +550,7 @@ export function createXiangqiBoardView(canvas) {
   function draw(next) {
     const geo = geometry();
     noteSlipLine(px, labelBottom(geo.step, geo.fs) + 1);
+    noteReach(px, (px + geo.step * 8) / 2 + geo.step * PIECE_R);
     const prev = state;
     // 局面变了、碰到效果层拿着的子（她把被将的将走开了……）：先把那几下跳到最后，不然效果层在原处再画一颗（「两个将」）。
     // 选着的子是挂着的，走它不算

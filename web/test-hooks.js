@@ -13,6 +13,7 @@ import { setAt } from "./review/index.js";
 import { retryOf, retryPick, retryTry } from "./review/retry.js";
 import { contestSettle } from "./review/contest.js";
 import { hazeLog } from "./feel-haze.js";
+import { boardReach } from "./board-edge.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -195,6 +196,8 @@ export function installTestHooks() {
     feed: S.feed.length,
     slip: !$("slip").hidden,
     board: $("board").clientWidth,
+    // 盘上边那一路的子往右最远到哪（画布坐标，左右对称）：测纸压不压子
+    reach: boardReach($("board").clientWidth),
     review: S.review && {
       game: S.review.game ?? "gomoku",
       show: S.review.show ?? null,

@@ -7,6 +7,8 @@
 let need = 0;
 /** @type {{ px: number, y: number } | null} */
 let line = null;
+/** @type {{ px: number, r: number } | null} */
+let reach = null;
 
 /** 盘边至少多高（CSS 像素；0 = 不用留）。 */
 export function setSlipEdge(/** @type {number} */ px) {
@@ -18,6 +20,14 @@ export function slipEdge() {
 /** 棋盘画好时报：画布边长 px，空着的那一条从 y 起（外框线、下沿坐标的下面）。 */
 export function noteSlipLine(/** @type {number} */ px, /** @type {number} */ y) {
   line = { px, y };
+}
+/** 棋盘画好时报：画布边长 px，盘上的东西（边上那一路的子）往右最远到 r（画布坐标；左右对称，左边空着 px - r）。 */
+export function noteReach(/** @type {number} */ px, /** @type {number} */ r) {
+  reach = { px, r };
+}
+/** 最近画的那块棋盘的子最远到哪；画布边长对不上回 null。 */
+export function boardReach(/** @type {number} */ px) {
+  return reach && Math.abs(reach.px - px) < 1 ? reach.r : null;
 }
 /** 最近画的那块棋盘的这一条；画布边长对不上（换了大小还没重画）回 null。 */
 export function slipLine(/** @type {number} */ px) {

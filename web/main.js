@@ -14,7 +14,7 @@
 import { createBoardView } from "./board-view.js";
 import { motion, onMotion, setMotionPref, still } from "./motion.js";
 import { slipsAnim } from "./slips-anim.js";
-import { setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
+import { boardReach, setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
 import { bindFinish, createFeel } from "./feel.js";
 import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./feel-lighting.js";
 import { loadWoods } from "./feel-wood.js";
@@ -3388,6 +3388,16 @@ const DESK_NARROW_TOP = 0.6;
 const deskMin = () => Math.max(230, Math.round(rootEm() * DESK_EM));
 /** 上一次 layout 时是不是在复盘（换了才播棋盘缩放的过渡）。 */
 let rvWas = false;
+/**
+ * 只开着「本局」那张纸（宽、中窗口）时棋盘往左让开（placeSlips 的 paperShift）：layout 定的居中位置（#stage 右外边距 rx，
+ * 负的是左外边距）、这一次让了多少（px，往左是负的）、下一次让是不是直接到位（layout 刚重排过，不播挪动）。
+ */
+let stageBase = /** @type {{ rx: number, free: boolean } | null} */ (null);
+let shiftNow = 0;
+let shiftQuiet = true;
+/** 纸边离棋盘边上那一路的子至少多远；棋盘往左让，最多让掉左边桌面的这么多（她的罐 / 盒、她那一句还在那边）。 */
+const PAPER_CLEAR = 6;
+const SHIFT_MAX_K = 0.5;
 /** 上次 layout 给那一簇让的那一条（rt）和算它用的量：那一簇的字变长了（游历「过了 0 关 · 0 分钟 · 干粮 3 份」这类在 layout 之后才写上），重算一次 */
 let layoutTop = null;
 function layout() {
@@ -3450,9 +3460,10 @@ function layout() {
     const L = dm ? Math.max(8, Math.min(free / 2, Math.max(8, Math.round(free * 0.34)), free - dm - DESK_GAP * 2)) : free / 2;
     // #stage 在 #wrap 里居中：棋盘左沿要在 lt + L，左右外边距差这么多
     rx = W - side - 2 * (lt + L);
-    stage.style.marginRight = rx > 0 ? `${Math.round(rx)}px` : "";
-    stage.style.marginLeft = rx < 0 ? `${Math.round(-rx)}px` : "";
+    setStageX(rx);
+    stageBase = { rx, free: !dm };
   } else {
+    stageBase = null;
     // 窄窗口：两条纸签也贴着两边窗沿，棋盘两边各让一条
     const lx = narrow && !panel ? tab : 0;
     stage.style.marginLeft = lx ? `${lx}px` : "";
@@ -3463,6 +3474,8 @@ function layout() {
     // 窄窗口做题：题签在棋盘下面，棋盘最多到窗口高的 DESK_NARROW_TOP
     else if (narrow && (S.deskOn || S.npOn)) side = Math.max(Math.min(side, 220), Math.min(side, Math.floor(H0 * DESK_NARROW_TOP - rt - 8)));
   }
+  shiftNow = 0;
+  shiftQuiet = true;
   $("slips").dataset.dir = dir;
   setSlipEdge(rootEm() * (narrow ? SLIP_EDGE_EM_NARROW : SLIP_EDGE_EM));
   stage.style.marginTop = rt ? `${rt}px` : "";
@@ -3493,6 +3506,34 @@ function layout() {
   }
 }
 
+/** #stage 在 #wrap 里居中：右外边距 rx（负的给左外边距），棋盘就往左挪 rx / 2。 */
+function setStageX(/** @type {number} */ rx) {
+  const stage = $("stage");
+  stage.style.marginRight = rx > 0 ? `${Math.round(rx)}px` : "";
+  stage.style.marginLeft = rx < 0 ? `${Math.round(-rx)}px` : "";
+}
+/** 「本局」「对话」那张纸拉开时多宽（宽、中窗口）：按字宽，棋盘边上的桌面放得下就只铺在桌面上，放不下最窄 CHAT_MIN。 */
+const paperW = (/** @type {number} */ W, /** @type {number} */ roomL, /** @type {number} */ roomR) =>
+  Math.round(Math.max(CHAT_MIN, Math.min(rootEm() * CHAT_EM, W * CHAT_MAX_K, Math.min(roomL, roomR) - 8)));
+/**
+ * 只开着「本局」那张纸时，棋盘往左让多少（px，负的）：让到纸和挂在它外面的纸签不压最右那一路的子，最多让掉左边桌面的 SHIFT_MAX_K。
+ * 「对话」那张不让（她一说话就拉开、下完了先开它再开「本局」，棋盘不能跟着来回挪）；两张都开不让（一边压进一点是定好的，ONE_PAPER_K）；
+ * 题签和新局页（棋盘故意偏一边）、和她说话那一页不让。bx：棋盘居中（没让）时的左沿；s：棋盘边长。
+ */
+function paperShift(/** @type {number} */ bx, /** @type {number} */ s, /** @type {number} */ W) {
+  if (!stageBase?.free || card.dataset.layout === "narrow" || $("board").hidden || listShown()) return 0;
+  if (!(S.ledgerOpen && !$("ledger").hidden) || (S.chatOpen && !$("chat").hidden)) return 0;
+  const r = boardReach(s);
+  if (r === null) return 0;
+  const tabW = chatTab();
+  const pw = paperW(W, bx - tabW, W - (bx + s) - tabW);
+  const need = bx + r + PAPER_CLEAR - (W - pw - tabW);
+  const room = bx - Math.max(tabW, (railBox()?.right ?? 0) + 6);
+  return -Math.max(0, Math.min(need, room * SHIFT_MAX_K));
+}
+/** 棋盘让纸时那一下挪动（id「paper-shift」）：placeSlips 在它播着时按挪完的位置摆。 */
+const STAGE_MOVES = ["rv-flip", "paper-shift"];
+
 /**
  * 纸签、「下完了 · 再来一盘」、桌上的摆件放哪（每次 render 完量一次，便宜）：都按棋盘（#stage）在 #wrap 里的位置算。
  * 竖签：棋盘右边那条桌面的正中，底和棋盘底齐；横签：棋盘下面那条桌面的正中。「再来一盘」那一条贴在棋盘下沿外面。
@@ -3516,7 +3557,27 @@ function placeSlips() {
   // 只认那一下（id「rv-flip」）。以前有动画就走 offsetTop，新局笺收起时 #stage 的 filter、opacity 过渡也算：
   // offsetTop 取整（71）、量出来的是 70.5，过渡完下一次摆放棋盒挪 1 像素、摆件的 key 变了，光照层整盘重新合成一次，
   // 那时手上拿着的子退回 2D 画（多画一张材质小图、那一帧样子不对）
-  const b = st.getAnimations().some((a) => a.id === "rv-flip") && st.offsetParent === wrap ? { x: st.offsetLeft, y: st.offsetTop, s: st.offsetWidth } : { x: sr.left - wr.left, y: sr.top - wr.top, s: sr.width };
+  const measure = () => {
+    const r = st.getBoundingClientRect();
+    return st.getAnimations().some((a) => STAGE_MOVES.includes(a.id)) && st.offsetParent === wrap ? { x: st.offsetLeft, y: st.offsetTop, s: st.offsetWidth } : { x: r.left - wr.left, y: r.top - wr.top, s: r.width };
+  };
+  let b = measure();
+  // 只开着「本局」：棋盘往左让开，纸不压最右那一路（挪了重新量）。纸的宽、一次开几张都按没让的位置算，让了不改它们
+  const bx0 = b.x - shiftNow;
+  const shift = paperShift(bx0, b.s, W);
+  if (Math.abs(shift - shiftNow) >= 1 && stageBase) {
+    const from = sr.left;
+    st.getAnimations().find((a) => a.id === "paper-shift")?.cancel();
+    setStageX(stageBase.rx - 2 * shift);
+    shiftNow = shift;
+    const to = st.getBoundingClientRect().left;
+    if (!shiftQuiet && motion() === "normal" && Math.abs(from - to) > 1) {
+      const a = st.animate([{ transform: `translateX(${from - to}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", id: "paper-shift" });
+      a.addEventListener("finish", () => placeSlips());
+    }
+    b = measure();
+  }
+  shiftQuiet = false;
   const slips = $("slips");
   // 第一个看得见的按钮（换玩法的显隐在 renderKinds 里定，所以在这里量）
   const vis = [.../** @type {HTMLCollectionOf<HTMLElement>} */ (slips.children)].filter((b) => !b.hidden && b.getClientRects().length && b.textContent.trim());
@@ -3538,9 +3599,9 @@ function placeSlips() {
   // 两张纸的宽（下面摆纸时用）。宽：按字宽（CHAT_EM 个根字号，最多窗口宽的 CHAT_MAX_K），棋盘边上的桌面放得下就只铺在桌面上；
   // 放不下（中等窗口、方的棋盘）最窄 CHAT_MIN，压到棋盘边上一点，棋盘不动
   const tabW = chatTab();
-  const roomL = b.x - tabW;
-  const roomR = W - (b.x + b.s) - tabW;
-  const pw = Math.round(narrow ? Math.min(W - tabW - 12, 340) : Math.max(CHAT_MIN, Math.min(rootEm() * CHAT_EM, W * CHAT_MAX_K, Math.min(roomL, roomR) - 8)));
+  const roomL = bx0 - tabW;
+  const roomR = W - (bx0 + b.s) - tabW;
+  const pw = narrow ? Math.round(Math.min(W - tabW - 12, 340)) : paperW(W, roomL, roomR);
   // 中等窗口纸拉开时压着棋盘沿：这一行停在纸中间。按纸拉开后的位置算（贴窗沿、pw 宽），不量正在滑进来的纸
   if (!narrow && S.ledgerOpen && !$("ledger").hidden) R = Math.min(R, W - pw - tabW - 6);
   if (!narrow && S.chatOpen && !$("chat").hidden) L = Math.max(L, pw + tabW + 6);
