@@ -29,11 +29,13 @@ export function sheetIdle() {
 }
 export const sheetShown = () => sheetIdle() || (S.sheetPinned && !S.viewing && !S.review && !S.branch);
 
+/** 有新局页的棋种（象棋、揭棋还是原来的笺）。 */
+const NP_KINDS = ["gomoku", "go"];
 /**
- * 新局页（空盘落子）：五子棋棋盘空着的时候没有纸笺、不虚化，棋盘右边一列字，天元上的子点了就开局。
- * 围棋、象棋还是原来的笺（等 PR B）；五子棋在启蒙、残局、游历里点「换玩法」、下完了点上沿，打开的也还是笺。
+ * 新局页（空盘落子）：五子棋、围棋棋盘空着的时候没有纸笺、不虚化，棋盘右边一列字，天元上的子点了就开局。
+ * 第一次下围棋她问「会下吗」时右栏只有这一问。象棋还是原来的笺；在启蒙、残局、游历里点「换玩法」打开的也还是笺。
  */
-export const npOn = () => S.kind === "gomoku" && sheetIdle() && !H.asking();
+export const npOn = () => NP_KINDS.includes(S.kind) && sheetIdle();
 /** 盖在棋盘上的笺（虚化、藏摆件、藏对话）开着：新局页不算。 */
 export const sheetCovers = () => sheetShown() && !npOn();
 S.npOn = false;
@@ -205,8 +207,8 @@ export function sheetGo() {
 export function toggleSheet() {
   if (S.viewing || S.review || S.branch) return;
   if (sheetIdle()) return $("sheet-go").focus();
-  // 五子棋下着时点「新局」「玩法 · 难度」：不盖笺，直接问认负；开了局、还没下过子的，一局下完了的，就回到空盘（新局页）
-  if (S.kind === "gomoku" && !H.primerOn() && !S.sheetPinned && H.alt().started) {
+  // 五子棋、围棋下着时点「新局」「玩法 · 难度」：不盖笺，直接问认负；开了局、还没下过子的，一局下完了的，就回到空盘（新局页）
+  if (NP_KINDS.includes(S.kind) && !H.primerOn() && !S.sheetPinned && H.alt().started) {
     if (!H.alt().over && H.mustSettle()) return newOverPlaying();
     H.alt().idle?.();
     H.render();
@@ -395,6 +397,18 @@ function paintRowVals() {
   const val = /** @type {HTMLElement} */ (vr.querySelector(".row-val"));
   val.textContent = on.length ? on.join(" · ") : "不开";
   val.classList.toggle("off", !on.length);
+  // 围棋：路数写成标题底下那一行（「围棋 · 9 路」）；让子写谁让谁几子
+  const size = $("sheet-size").querySelector('.seg [aria-checked="true"]');
+  /** @type {HTMLElement} */ ($("sheet-size").querySelector(".row-val")).textContent = `${KIND_NAME.go} · ${size?.textContent ?? ""}`;
+  const hc = goHc();
+  const hv = /** @type {HTMLElement} */ ($("sheet-hc").querySelector(".row-val"));
+  hv.textContent = hc ? `${S.prefs.goGiver === "you" ? "你让她" : "她让你"} ${hc} 子` : "不让";
+  hv.classList.toggle("off", !hc);
+}
+/** 围棋这一盘让几子（0：不让；按路数夹过，同棋盘上摆的）。 */
+function goHc() {
+  const k = Number($("sheet-hc").querySelector('.hc [aria-checked="true"]')?.getAttribute("data-hc")) || 0;
+  return k >= 2 ? k : 0;
 }
 
 /**
@@ -425,13 +439,17 @@ function renderNewPage(np, sheet) {
   $("sheet-line").textContent = sheetLine(S.kind, S.prefs, { first: null }).split(" · ").slice(0, 2).join(" · ");
 
   for (const b of sheet.querySelectorAll("#sheet-modes [data-mode]")) if (b.dataset.mode === "play" || b.dataset.mode === "guide") b.hidden = true;
-  // 天元：一黑一白叠着（猜先）、一颗黑子（执黑）、一颗淡黑子（执白，是她的）
+  // 天元：一黑一白叠着（猜先）、一颗黑子（执黑）、一颗淡黑子（执白，是她的）。
+  // 围棋让子局（盘上星位已经摆好黑子，白先下）：她让你，天元一圈朱环、请她先下；你让她，天元悬一颗你的白子
   const first = wagerFirst();
-  const eff = first === "you" ? "first" : first === "her" ? "second" : sideOf(S.prefs, S.kind);
+  const hc = S.kind === "go" ? goHc() : 0;
+  const eff = hc ? (S.prefs.goGiver === "you" ? "youw" : "ring") : first === "you" ? "first" : first === "her" ? "second" : sideOf(S.prefs, S.kind);
   const text = {
     random: ["点天元猜先", "猜中你执黑先下，猜错她先", "猜先，开局：猜中你执黑先下，猜错她先"],
     first: ["点天元，落下第一子", "", "执黑，落下第一子"],
     second: ["她执黑先落", "点天元请她落子", "执白，请她先落"],
+    ring: [`她让你 ${hc} 子`, "点天元，请她先下", `她让你 ${hc} 子，请她先下`],
+    youw: [`你让她 ${hc} 子`, "点天元，落下第一子", `你让她 ${hc} 子，你执白先下`],
   }[eff];
   if (go.dataset.np !== "1") {
     go.dataset.np = "1";
@@ -462,7 +480,9 @@ export function placeNewPage(g) {
   const sheet = $("sheet");
   sheet.style.setProperty("--np-cx", `${Math.round(g.x + g.s / 2)}px`);
   sheet.style.setProperty("--np-cy", `${Math.round(g.y + g.s / 2)}px`);
-  sheet.style.setProperty("--np-r", `${Math.round(g.s * 0.031)}px`);
+  // 子的半径照这种棋一格的宽（五子棋 15 路约 0.031 个棋盘边长）
+  const n = GAME[S.kind].board.size?.(S.prefs) ?? 15;
+  sheet.style.setProperty("--np-r", `${Math.round((g.s / (n + 1)) * 0.47)}px`);
   const col = /** @type {HTMLElement} */ (sheet.querySelector(".sheet-col"));
   let left;
   let top;

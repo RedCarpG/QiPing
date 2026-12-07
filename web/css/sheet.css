@@ -1478,7 +1478,7 @@ textarea {
 .card:not([data-layout="narrow"]) .sheet[data-np] #variants:not([hidden]) {
   display: grid !important;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants) {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc) {
   position: relative;
   display: grid;
   grid-template-columns: 4.4rem minmax(0, 1fr) max(2.6rem, 32px);
@@ -1489,7 +1489,7 @@ textarea {
   padding: 0.35rem 0;
   border-bottom: 1px dashed var(--hair);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants) > .lbl {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc) > .lbl {
   grid-column: 1;
   grid-row: 1;
   flex: none;
@@ -1648,4 +1648,124 @@ textarea {
 /* 可多选的（花样）：没勾的那一格画一个空圈，看得出能勾 */
 .card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > .chips > button[aria-pressed="false"]::after {
   box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+/* ── 新局页：围棋（路数、让子、天元上的朱环）和第一次的「会下吗」──
+   路数是标题底下那一行「围棋 · 9 路」（标签不出，读屏照旧念「路数」），最右一个「换」；让子一行「让子　不让　换」，
+   换开的小单子上面一排谁让谁（挑了不收）、下面一排几子。让子局盘上星位的子已经摆好（go-play.js 的 drawBoard），白先下：
+   她让你，天元一圈朱环（请她先下）；你让她，天元悬一颗你的白子。 */
+.card:not([data-layout="narrow"]) .sheet[data-np] #go-set:not([hidden]) {
+  display: contents !important;
+}
+.sheet[data-np] #sheet-size {
+  order: 1;
+}
+.sheet[data-np] #sheet-hc {
+  order: 25;
+}
+.sheet[data-np]:has(#go-set:not([hidden])) #sheet-line {
+  display: none;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-size {
+  min-height: 0;
+  margin-top: -0.9rem;
+  padding: 0 0 0.6rem;
+  border-bottom: 0;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-size > .lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-size > .row-val {
+  grid-column: 1 / 3;
+  font-size: 1.2rem;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+/* 让子的小单子：两段，各自一排 */
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc[data-open] > .hc-pop {
+  gap: 0.5rem;
+  padding: 0.6rem 0.8rem 0.7rem calc(4.4rem + 0.8rem);
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.4rem;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  min-width: max(2.6rem, 32px);
+  min-height: max(2.6rem, 32px);
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  font: 1.3rem/1.2 var(--font-song);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  cursor: pointer;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button[hidden] {
+  display: none;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+  color: var(--text);
+  outline: none;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button[aria-checked="true"] {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--vermilion);
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg.giver {
+  padding-bottom: 0.4rem;
+  border-bottom: 1px dashed var(--hair);
+}
+/* 天元：她让你是一圈朱环，你让她是一颗你的白子 */
+.np-center[data-side="ring"] .np-stone.w,
+.np-center[data-side="youw"] .np-stone.b {
+  display: none;
+}
+.np-center[data-side="ring"] .np-stone.b {
+  background: none;
+  box-shadow: none;
+  border: 2px solid var(--vermilion);
+  transform: none;
+}
+.np-center[data-side="youw"] .np-stone.w {
+  transform: none;
+}
+/* 第一次下围棋：右栏只有「你会下围棋吗？」和三个答法 */
+.sheet[data-np] #sheet-body > #sheet-ask:not([hidden]) {
+  order: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+.sheet[data-np] #sheet-ask .lbl {
+  margin: 0;
+  font: 1.5rem/1.5 var(--font-song);
+  letter-spacing: 0.1em;
+  color: var(--text);
+}
+.sheet[data-np] #sheet-ask .chips {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.sheet[data-np] #sheet-ask .note {
+  display: block;
+  font-size: 1.1rem;
 }

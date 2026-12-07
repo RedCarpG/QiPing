@@ -91,10 +91,11 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await clickKind(page, "go");
     expect((await state(page)).kind).toBe("go");
     expect(await page.getAttribute("#k-go", "aria-selected")).toBe("true");
-    // 分先后面带执子（这里的偏好定成你先；以前只写「分先」，一盘一换）
-    expect(await page.textContent("#sheet-line")).toBe("对弈 · 围棋 · 9 路 · 分先 · 你执黑先下");
-    expect(await page.isVisible('#menu [data-mm="primer"]')).toBe(true);
-    expect(await page.isVisible('#menu [data-mm="puzzle"]')).toBe(false);
+    // 围棋没开局也是空盘的新局页：标题下写棋种和路数，玩法在左列
+    expect(await page.getAttribute("#sheet", "data-np")).toBe("");
+    expect(await page.textContent("#sheet-size .row-val")).toBe("围棋 · 9 路");
+    expect(await page.isVisible('#modes [data-rail="primer"]')).toBe(true);
+    expect(await page.isVisible('#modes [data-rail="puzzle"]')).toBe(false);
     expect((await lastPrefs(page)).game).toBe("go");
     await page.close();
   }, 20_000);
@@ -425,11 +426,12 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     // 围棋 13 路让 2 子、指点
     let page = await open();
     await clickKind(page, "go");
-    // 路数、让子收在细则里（U2）：先展开
-    await page.click("#sheet-more");
+    // 新局页上路数、让子各一行，点「换」出小单子
+    await page.click("#sheet-size .row-change");
     await page.click('#sheet [data-size="13"]');
+    await page.click("#sheet-hc .row-change");
     await page.click('#sheet [data-hc="2"]');
-    await page.click('#sheet [data-coach="on"]');
+    await page.click("#coach-sw");
     await page.click("#sheet-go");
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ game: "go", mode: "guide", size: 13, handicap: 2 });
     expect(await page.isVisible("#sheet")).toBe(false);
@@ -462,24 +464,30 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
   }, 30_000);
 
   it("细则：默认收着（路数、让子、花样、长说明不露），点了展开、偏好里记着，再开窗还是展开的", async () => {
-    let page = await open({ game: "go" });
-    expect(await page.isVisible("#go-set")).toBe(false);
+    let page = await open({ game: "xiangqi" });
+    expect(await page.isVisible("#xq-set")).toBe(false);
     expect(await page.isVisible("#mode-note")).toBe(false);
     expect(await page.getAttribute("#sheet-more", "aria-expanded")).toBe("false");
     await page.click("#sheet-more");
-    expect(await page.isVisible("#go-set")).toBe(true);
+    expect(await page.isVisible("#xq-set")).toBe(true);
     expect(await page.textContent("#sheet-more")).toBe("收起细则");
     expect((await lastPrefs(page)).sheetMore).toBe(true);
     await page.close();
     page = await open({ game: "xiangqi", sheetMore: true });
     expect(await page.isVisible("#xq-set")).toBe(true);
     await page.close();
+    // 围棋的新局页没有「细则」：路数、让子各占一行
+    page = await open({ game: "go" });
+    expect(await page.isVisible("#sheet-more")).toBe(false);
+    expect(await page.isVisible("#sheet-size")).toBe(true);
+    expect(await page.isVisible("#sheet-hc")).toBe(true);
+    await page.close();
   }, 20_000);
 
-  // 围棋、象棋的新局笺：启蒙点了只是选上，按「开始」才开；五子棋的玩法签点了直接进
-  it("围棋新局笺里启蒙点了只是选上，按「开始」才开；五子棋左列的残局点了直接进", async () => {
+  // 象棋的新局笺：启蒙点了只是选上，按「开始」才开；五子棋、围棋的玩法签点了直接进
+  it("象棋新局笺里启蒙点了只是选上，按「开始」才开；五子棋左列的残局点了直接进", async () => {
     let page = await open();
-    await clickKind(page, "go");
+    await clickKind(page, "xiangqi");
     await page.click('#menu [data-mm="primer"]');
     expect(await page.isVisible("#sheet")).toBe(true);
     expect(await page.getAttribute('#sheet [data-mode="primer"]', "aria-checked")).toBe("true");
@@ -742,7 +750,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
   }, 30_000);
 
   it("细则展开、收起：笺的上沿和「细则 / 收起细则」按钮一点不挪，笺不重播淡入（没有透明的一帧），棋盘的虚化不重来", async () => {
-    const page = await open({ game: "go" }, { reduced: false, size: { width: 1200, height: 780 } });
+    const page = await open({ game: "xiangqi" }, { reduced: false, size: { width: 1200, height: 780 } });
     // 笺第一次出来的淡入先放完（假时钟停着，动画不自己走）
     const settle = () =>
       page.evaluate(() => {
@@ -784,7 +792,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     // 展开的那几块淡进来，最淡也不是全透明
     const from = await page.evaluate(() => {
       const d = document as unknown as { getElementById(i: string): { getAnimations(): { effect: { getKeyframes(): { opacity?: string }[] } }[] } };
-      return d.getElementById("go-set").getAnimations().map((x) => Number(x.effect.getKeyframes()[0].opacity ?? 1));
+      return d.getElementById("xq-set").getAnimations().map((x) => Number(x.effect.getKeyframes()[0].opacity ?? 1));
     });
     expect(from.length).toBe(1);
     expect(from[0]).toBeGreaterThanOrEqual(0.3);
@@ -858,7 +866,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
   }, 40_000);
 
   // 宽、中窗口：玩法在最左边一列的玩法签上，点了直接进那一页；离开的那一页（残局的题、启蒙的课表、游历这一趟）留着，点回去接着
-  it("残局、启蒙、游历里点左列「对弈」：五子棋回新局页，围棋、象棋回新局笺（主按钮「开始」）；开一局不放弃、不结算；点回去还在那一页", async () => {
+  it("残局、启蒙、游历里点左列「对弈」：五子棋、围棋回新局页，象棋回新局笺（主按钮「开始」）；开一局不放弃、不结算；点回去还在那一页", async () => {
     const cases = [
       { game: "gomoku", mode: "puzzle", status: "残局 · 五子棋" },
       { game: "go", mode: "primer", status: "启蒙 · 围棋 · 课表" },
@@ -873,8 +881,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     for (const c of cases) {
       const page = await open({ game: c.game }, { size: { width: 1200, height: 780 } });
       if (c.mode === "journey") await page.evaluate((g) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "journey", game: g, view: { open: true } }), c.game);
-      // 围棋、象棋没开局时是新局笺（菜单是它的一列，左列藏着）：在菜单顶上挑、按「开始」；五子棋点左列
-      if (c.game === "gomoku") {
+      // 象棋没开局时是新局笺（菜单是它的一列，左列藏着）：在菜单顶上挑、按「开始」；五子棋、围棋点左列
+      if (c.game !== "xiangqi") {
         await toTable(page);
         await page.click(`#modes [data-rail="${c.mode}"]`);
       } else {
@@ -891,7 +899,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       // 点左列「对弈」：直接离开，不先问
       await page.click('#modes [data-rail="play"]');
       expect(await page.isVisible("#sheet")).toBe(true);
-      if (c.game === "gomoku") expect(await page.getAttribute("#sheet", "data-np")).toBe("");
+      if (c.game !== "xiangqi") expect(await page.getAttribute("#sheet", "data-np")).toBe("");
       else {
         await closeMenuOverNew(page);
         expect(await page.textContent("#sheet-go")).toBe("开始");

@@ -15,6 +15,7 @@
 //        </div>
 //   2. 选项按钮的选中状态用 aria-checked（H.setRadio）；收着时小单子不出，值那一列写选着的；展开时一档一行，选着的带一个朱点。
 //      可以多选的（花样）用 .chips 里 aria-pressed 的小签，点了不收（一次勾几样）。
+//      单子里要分两段的（让子：谁让谁 + 几子）把几个 .seg 包进一个 .chips；挑了不收的那一段加 data-stay。
 //   3. 在 css/sheet.css「新局页」一节给它一个 order（右栏从上到下的位置），不用别的版式。
 //   4. 本行该不该出由 renderSheet 里对应的 renderXxx 管（hidden 属性），展开状态在行元素的 data-open 上，重画不丢。
 // 不在「换」里的行（执子三选一、指点开关）直接用单选或 role="switch"，不套 data-row。
@@ -59,8 +60,10 @@ export function initRows() {
   for (const el of document.querySelectorAll("[data-row]")) {
     const row = /** @type {HTMLElement} */ (el);
     row.querySelector(".row-change")?.addEventListener("click", () => setOpen(row, !isOpen(row), true));
-    row.querySelector(".seg")?.addEventListener("click", (e) => {
-      if (isOpen(row) && /** @type {Element} */ (e.target).closest("button")) setOpen(row, false, true);
+    // 点了一档就收；[data-stay] 里的不收（让子的「谁让谁」：挑了还要挑几子）
+    row.addEventListener("click", (e) => {
+      const b = /** @type {Element} */ (e.target).closest(".seg button");
+      if (isOpen(row) && b && !b.closest("[data-stay]")) setOpen(row, false, true);
     });
     row.addEventListener("keydown", (e) => {
       if (!isOpen(row)) return;

@@ -267,24 +267,32 @@
                 <p id="coach-tip" class="np-tip" role="tooltip">开着：她在旁边看你下，下坏了拦一下，你要提示、问为什么都行。指点局不算成绩。</p>
                 <div class="note" id="coach-note"></div>
               </div>
+              <!-- 围棋：路数、让子。新局页（宽、中窗口）里各是一行「值 + 换」（menu/row.js）：路数写在标题底下那一行「围棋 · 9 路」，
+                   让子一行「让子　不让　换」，换开的小单子上面谁让谁、下面几子；笺的样子里还是两排单选 -->
               <div id="go-set" class="sheet-two" hidden>
-                <div>
+                <div id="sheet-size" data-row>
                   <div class="lbl" id="lbl-size">路数</div>
+                  <span class="row-val"></span>
                   <div class="seg" role="radiogroup" aria-labelledby="lbl-size">
                     <button data-size="9" role="radio">9 路</button><button data-size="13" role="radio">13 路</button
                     ><button data-size="19" role="radio">19 路</button>
                   </div>
+                  <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换路数" title="换路数"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 </div>
-                <div>
+                <div id="sheet-hc" data-row>
                   <div class="lbl" id="lbl-hc">让子</div>
-                  <div class="seg hc" role="radiogroup" aria-labelledby="lbl-hc">
-                    <button data-hc="0" role="radio">0</button><button data-hc="2" role="radio">2</button><button data-hc="3" role="radio">3</button
-                    ><button data-hc="4" role="radio">4</button><button data-hc="5" role="radio">5</button><button data-hc="6" role="radio">6</button
-                    ><button data-hc="7" role="radio">7</button><button data-hc="8" role="radio">8</button><button data-hc="9" role="radio">9</button>
+                  <span class="row-val"></span>
+                  <div class="chips hc-pop">
+                    <div class="seg giver" role="radiogroup" aria-label="谁让谁" data-stay>
+                      <button data-giver="her" role="radio">她让你</button><button data-giver="you" role="radio">你让她</button>
+                    </div>
+                    <div class="seg hc" role="radiogroup" aria-labelledby="lbl-hc">
+                      <button data-hc="0" role="radio">不让</button><button data-hc="2" role="radio">2</button><button data-hc="3" role="radio">3</button
+                      ><button data-hc="4" role="radio">4</button><button data-hc="5" role="radio">5</button><button data-hc="6" role="radio">6</button
+                      ><button data-hc="7" role="radio">7</button><button data-hc="8" role="radio">8</button><button data-hc="9" role="radio">9</button>
+                    </div>
                   </div>
-                  <div class="seg giver" role="radiogroup" aria-label="谁让谁">
-                    <button data-giver="her" role="radio">她让你</button><button data-giver="you" role="radio">你让她</button>
-                  </div>
+                  <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换让子" title="换让子"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 </div>
                 <div class="note wide" id="hc-note"></div>
                 <div class="note wide" id="engine-note"></div>
