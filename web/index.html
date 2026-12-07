@@ -189,6 +189,8 @@
               <button id="paused-go" type="button" title="接着下（S）">接着下</button>
             </div>
           </div>
+          <!-- 两只棋罐换位那一下（web/bowl-swap.js）：罐从窗口边滑出去换色再回来时画在这里，盖在光照层上；平时藏着 -->
+          <canvas id="props-fly" class="props" aria-hidden="true" hidden></canvas>
           <!-- 新局笺（docs/board-games-ui.md §3.2）：没在下的时候盖在虚化的棋盘上；下着的时候点上沿「玩法 · 难度」打开，改的是下一局 -->
           <div id="sheet" class="sheet" role="dialog" aria-labelledby="sheet-h" hidden>
             <!-- 新局页（五子棋，空盘落子）里这一栏是棋盘右边不带底的一列；别的棋、笺的样子里它不起作用（display: contents） -->

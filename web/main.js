@@ -20,7 +20,8 @@ import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./
 import { loadWoods } from "./feel-wood.js";
 import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
-import { boxSlots, leftPropBottom, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
+import { createBowlSwap, SWAP_MS } from "./bowl-swap.js";
+import { bowlSprite, boxSlots, leftPropBottom, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
 import { useBowls, useBoxes, useFeel, warmLayers } from "./feel-hand.js";
 import { createSound, cue, useSound } from "./sound.js";
 import { VOLUME_DEFAULT, cleanVolume, volumeIcon } from "./volume.js";
@@ -3846,12 +3847,15 @@ function placeSlips() {
   // 你执哪一色：你那只罐在右下角（五子棋、围棋）。残局、游历这些页先问它自己（以前一律问对弈那一局，残局执白时罐摆反了）
   // 新局页：照执子摆（执白、你让她是白罐在你这边；猜先按执黑摆）
   const you = S.kind === "xiangqi" ? 1 : S.npOn ? npYou() : (alt()?.youColor?.() ?? playNow().youColor?.() ?? 1);
-  const list = on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, topClear }) : [];
-  propsLast = list;
+  const placed = on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, topClear }) : [];
+  propsLast = placed;
+  // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
+  propsBoard = b;
+  const list = swapBowls(placed, you);
   const full = held && on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, topClear }) : list;
-  renderCapMarks(on ? full : [], capsAll, W);
+  renderCapMarks(on ? full : [], capsAll, W, narrow);
   // 子从棋罐里来——告诉效果层两只罐在窗口里哪儿（五子棋、围棋；你执的那一色是你的罐）
-  const bw = list.filter((p) => p.type === "bowl");
+  const bw = placed.filter((p) => p.type === "bowl");
   const at = (p) => (p ? { x: wr.left + p.x, y: wr.top + p.y, r: p.r, color: p.color } : null);
   useBowls(bw.length ? { you: at(bw.find((p) => p.color === you)), her: at(bw.find((p) => p.color !== you)) } : null);
   // 象棋的两只棋盒：再来一局归位时，吃掉的子从这里出来
@@ -3945,7 +3949,7 @@ let capHoldUntil = 0;
  * 吃子落进哪：围棋两只罐旁边各一个「提 N」（data-cap-slot go-1 黑提的、go-2 白提的，被提的子飘进来）；
  * 象棋棋盒里新进来那一颗的位置上一个 <i data-cap-new>（xq-you / xq-her 两个，同一处），web/feel-capture.js 让它从淡到实。
  */
-function renderCapMarks(list, capsAll, W) {
+function renderCapMarks(list, capsAll, W, narrow = false) {
   const box = $("capmarks");
   box.classList.toggle("held", performance.now() < capHoldUntil);
   const marks = [];
@@ -3957,9 +3961,17 @@ function renderCapMarks(list, capsAll, W) {
       const x = Math.max(8, Math.min(W - 54, p.x + p.r * 0.55));
       marks.push(`<span class="capmark${n ? "" : " zero"}" style="left:${Math.round(x)}px;top:${Math.round(p.y + p.r * 0.62)}px"><small>提</small><span data-cap-slot="go-${p.color}">${n}</span></span>`);
     }
+    // 让子局：让掉的子在受让那一方的盒里，盒边写「她让的马」（窄窗口盒子从窗口边露一截，不写）
+    const gift = p.type === "box" && !narrow ? capsAll.filter((q) => q.gift && q.by === p.who) : [];
+    if (gift.length) {
+      const names = gift.map((q) => q.name);
+      const what = names.length === 2 && names[0] === names[1] ? `双${names[0]}` : names.join("");
+      const top = p.who === "you" ? p.y - p.h / 2 - 30 : p.y + p.h / 2 + 6;
+      marks.push(`<span class="capmark gift" data-gift="${p.who}" style="left:${Math.round(Math.max(8, Math.min(W - 120, p.x - p.w / 2)))}px;top:${Math.round(top)}px">${p.who === "you" ? "她" : "你"}让的${what}</span>`);
+    }
     // 两只盒子，刚吃的那一颗落进吃它的那一方的盒子（左你、右她）
     const q0 = capsAll.at(-1);
-    if (p.type === "box" && q0 && (q0.by ?? "you") === (p.who ?? "you")) {
+    if (p.type === "box" && q0 && !q0.gift && (q0.by ?? "you") === (p.who ?? "you")) {
       const at = boxSlots(p).at(-1);
       const q = q0;
       if (at && q)
@@ -3973,6 +3985,37 @@ function renderCapMarks(list, capsAll, W) {
     box.innerHTML = html;
   }
 }
+
+/**
+ * 两只罐换位：上一次摆的和这一次你执的颜色不同，而且换的这一下和新局页有关（新局页上挑执子、从新局页开局猜错了、
+ * 下完一局回新局页）——罐从窗口边滑出去换色再回来（web/bowl-swap.js）；残局、游历这些页进出照旧直接换。回这一次画进光照层、#props 的摆件。
+ */
+let bowlsAt = { kind: "", you: 0, np: false, bowls: /** @type {any[]} */ ([]) };
+function swapBowls(/** @type {any[]} */ list, /** @type {number} */ you) {
+  const bowls = list.filter((p) => p.type === "bowl");
+  const prev = bowlsAt;
+  bowlsAt = { kind: S.kind, you, np: S.npOn, bowls };
+  if (!bowls.length) {
+    bowlSwap.stop();
+    return list;
+  }
+  const m = motion();
+  if (m !== "off" && prev.kind === S.kind && prev.you && prev.you !== you && (prev.np || S.npOn) && prev.bowls.length === bowls.length) {
+    bowlSwap.start(prev.bowls, bowls, m === "less" ? SWAP_MS.less : prev.np && !S.npOn ? SWAP_MS.start : SWAP_MS.pick, m === "less");
+  }
+  return bowlSwap.busy() ? list.filter((p) => p.type !== "bowl") : list;
+}
+const bowlSwap = createBowlSwap({
+  canvas: /** @type {HTMLCanvasElement} */ ($("props-fly")),
+  wrap: $("wrap"),
+  edges: () => edgesOf($("wrap")),
+  dark: () => darkTheme(),
+  done: () => render(),
+  // 光照层开着：罐照光照层的光单独算一张（at 是棋盘坐标）
+  sprite: (p) => (lighting.on() ? /** @type {any} */ (lighting).litSprite({ ...bowlSprite(p), at: [p.x - propsBoard.x, p.y - propsBoard.y] }) : null),
+});
+/** 摆件那一次排的棋盘（#wrap 里的位置），换位时算罐打光的样子用。 */
+let propsBoard = { x: 0, y: 0, s: 0 };
 
 /** 光照层没开（2d、关）时，摆件画在 #props 上；开着时这张藏起来。 */
 let props2dKey = "";

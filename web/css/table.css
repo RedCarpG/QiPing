@@ -868,6 +868,11 @@
 .capmark.zero {
   opacity: 0.5;
 }
+/* 让子局：盒边「她让的马」（让掉的子在这只盒里） */
+.capmark.gift {
+  font-size: 0.95rem;
+  opacity: 0.8;
+}
 .capmark small {
   font-size: 0.85em;
   opacity: 0.65;

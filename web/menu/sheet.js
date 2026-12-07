@@ -7,6 +7,7 @@ import { SHEET_VARIANTS, blitzMs, canUse, firstBy, freshVariants, variantsFor, w
 import { GAME } from "../games/index.js";
 import { KIND_NAME, SIDE_NAME, rollNext, sheetLine, sheetModes, sheetRows, sideOf, withSide } from "../kinds.js";
 import { motion } from "../motion.js";
+import { WASH_MS, washBoard } from "../board-wash.js";
 import { dropInPlace } from "../feel-hand.js";
 import { closeMenu } from "./index.js";
 import { renderNoModel } from "./pages.js";
@@ -351,6 +352,9 @@ export function toggleSheet() {
   // 下着时点「新局」「玩法 · 难度」：不盖笺，直接问认负；开了局、还没下过子的，一局下完了的，就回到空盘（新局页）
   if (NP_KINDS.includes(S.kind) && !H.primerOn() && !S.sheetPinned && H.alt().started) {
     if (!H.alt().over && H.mustSettle()) return newOverPlaying();
+    // 盘上有子：旧局面像水洗掉（照一张盖上去淡掉），底下已经是新局页
+    const m = motion();
+    if (H.alt().moves > 0 && m !== "off") washBoard(WASH_MS[m]);
     H.alt().idle?.();
     H.render();
     return $("sheet-go").focus();

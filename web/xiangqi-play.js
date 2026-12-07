@@ -1389,10 +1389,24 @@ export function createXiangqi(ctx) {
     ctx.render();
   }
 
-  /** 吃掉的子（桌上的棋盒里装着）：按吃的先后，两方的都在；揭棋暗着吃的不写字。 */
+  /**
+   * 吃掉的子（桌上的棋盒里装着）：按吃的先后，两方的都在；揭棋暗着吃的不写字。
+   * 让子局让掉的子排在最前（gift: true，name 是它的名字）：新局页上就放在受让那一方的盒里，开了局也一直在。
+   */
   function caps() {
     const c = captured();
-    return game.captures.filter(Boolean).map((p) => ({ face: c.unknown(p) ? "" : faceOf(p), red: colorOf(p) === RED, dark: c.unknown(p), by: colorOf(p) === herColor ? "you" : "her" }));
+    return [...gifts(), ...game.captures.filter(Boolean).map((p) => ({ face: c.unknown(p) ? "" : faceOf(p), red: colorOf(p) === RED, dark: c.unknown(p), by: colorOf(p) === herColor ? "you" : "her" }))];
+  }
+  /** 让掉的子：没开局照新局页上挑的让子，开了局照这一局的。让先、不让、揭棋没有。 */
+  function gifts() {
+    const s = started ? { kind: handicap, who: giver, her: herColor, mode: jq ? "jieqi" : "" } : settings();
+    if (s.mode === "jieqi") return [];
+    const types = /** @type {Record<string, number[]>} */ ({ knight: [KNIGHT], knights: [KNIGHT, KNIGHT], rook: [ROOK], rookKnight: [ROOK, KNIGHT] })[s.kind] ?? [];
+    const from = s.who === "her" ? s.her : s.her === RED ? BLACK : RED;
+    return types.map((t) => {
+      const p = piece(from, t);
+      return { face: faceOf(p), name: nameOf(p), red: from === RED, dark: false, by: s.who === "her" ? "you" : "her", gift: true };
+    });
   }
 
   return {

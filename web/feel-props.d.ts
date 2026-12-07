@@ -21,6 +21,12 @@ export function litPainter(c?: { black: string; white: string }): {
   albedo(a: CanvasRenderingContext2D, list: Prop[]): void;
   relief(hg: CanvasRenderingContext2D, mg: CanvasRenderingContext2D, e: unknown, list: Prop[]): void;
 };
+export function bowlSprite(p: { color: number; r: number }): {
+  key: string;
+  r: number;
+  albedo: (g: CanvasRenderingContext2D, x: number, y: number, r: number) => void;
+  relief: (hg: any, mg: any, e: any, top: number, x: number, y: number, r: number) => void;
+};
 export function paintProps2d(g: CanvasRenderingContext2D, list: Prop[], o?: { dark?: boolean; light?: number[] }): void;
 export function boxSlots(p: Prop): (Cap & { x: number; y: number; r: number })[];
 export function rightPropTop(kind: string, s: number, H: number): number;

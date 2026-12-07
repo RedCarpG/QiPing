@@ -273,6 +273,18 @@ export function litPainter(c = STONE) {
     },
   };
 }
+/**
+ * 一只罐单独打光（光照层的 litSprite 用；web/bowl-swap.js 换位时罐离开桌面那一下画它）：同一只罐、同样的子，画在 (x, y) 半径 r。
+ * 要给 litSprite 的 at（棋盘坐标）由叫的人补上。
+ */
+export function bowlSprite(/** @type {{ color: number, r: number }} */ p) {
+  return {
+    key: `bowl|${p.color}|${Math.round(p.r)}`,
+    r: p.r,
+    albedo: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => bowlAlbedo(g, { ...p, type: "bowl", x, y, r }, STONE),
+    relief: (/** @type {any} */ hg, /** @type {any} */ mg, /** @type {any} */ e, /** @type {number} */ _top, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => bowlRelief(hg, mg, e, { ...p, type: "bowl", x, y, r }),
+  };
+}
 /** 罐的高度：罐身是个圆鼓（口沿最高），罐口往下凹，子堆在里面。 */
 function bowlRelief(hg, mg, e, p) {
   const { x, y, r } = p;

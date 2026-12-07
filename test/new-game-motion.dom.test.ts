@@ -1,8 +1,11 @@
 // 新局页开局那一下（docs/board-games/new-game-design.md §7、§11）：
 //   猜先先揭晓（字换成「猜中了 / 猜错了」，停一下再开局；揭晓时再点一下直接开局），按揭晓的结果开；
 //   五子棋你先下：点天元就是第一子落在天元；围棋、象棋点了只是开局；
-//   这条路上不播开局的墨雾；动效「关」直接开局；回到新局页右栏淡入（data-enter）。
-// 覆盖 web/menu/sheet.js（npStart、guess、npBegin、leaveGhost）、web/kinds.js（rollNext）、web/gomoku-play.js（placeAt）。
+//   这条路上不播开局的墨雾；动效「关」直接开局；回到新局页右栏淡入（data-enter）；
+//   两只罐换色时从窗口边滑出去再回来（#props-fly），象棋让子局让掉的子在受让那一方的盒里（盒边「她让的马」），
+//   一局下完回新局页旧局面洗掉（.board-wash）。
+// 覆盖 web/menu/sheet.js（npStart、guess、npBegin、leaveGhost）、web/kinds.js（rollNext）、web/gomoku-play.js（placeAt）、
+// web/bowl-swap.js、web/board-wash.js、web/xiangqi-play.js（gifts）。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间一律用 Playwright 的假时钟（pauseClock）。
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -107,6 +110,71 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     expect(await page.evaluate(() => document.getElementById("sheet").hasAttribute("data-enter"))).toBe(true);
     await page.clock.runFor(800);
     expect(await page.evaluate(() => document.getElementById("sheet").hasAttribute("data-enter"))).toBe(false);
+    await page.close();
+  }, 30_000);
+
+  const flying = (page: Page) => page.evaluate(() => !document.getElementById("props-fly").hidden);
+
+  it("新局页挑「执白」：两只罐换位（滑出去换色再回来，画在 #props-fly 上），完了收掉；动效「关」直接换", async () => {
+    let page = await open({ motion: "normal", sides: { gomoku: "random" } });
+    expect(await flying(page)).toBe(false);
+    await page.click('#sheet [data-side="second"]');
+    expect(await flying(page)).toBe(true);
+    await page.clock.runFor(150);
+    expect(await flying(page)).toBe(true);
+    await page.clock.runFor(400);
+    expect(await flying(page)).toBe(false);
+    await page.close();
+    page = await open({ motion: "off", sides: { gomoku: "random" } });
+    await page.click('#sheet [data-side="second"]');
+    expect(await flying(page)).toBe(false);
+    await page.close();
+  }, 30_000);
+
+  it("猜错开局：罐跟着换位（你执白）；猜中不换", async () => {
+    let page = await open({ motion: "normal", sides: { gomoku: "random" } }, 0.9);
+    await page.click("#sheet-go");
+    await page.clock.runFor(950);
+    expect(await flying(page)).toBe(true);
+    await page.clock.runFor(500);
+    expect(await flying(page)).toBe(false);
+    await page.close();
+    page = await open({ motion: "normal", sides: { gomoku: "random" } }, 0.1);
+    await page.click("#sheet-go");
+    await page.clock.runFor(950);
+    expect(await flying(page)).toBe(false);
+    await page.close();
+  }, 30_000);
+
+  it("象棋让子：新局页上让掉的子就在受让那一方的盒边写着（她让你双马在你那只、你让她车马在她那只），开了局还在", async () => {
+    const gift = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".capmark.gift")].map((e: any) => [e.dataset.gift, e.textContent]));
+    let page = await open({ motion: "off", game: "xiangqi", sides: { xiangqi: "first" }, xqHandicap: "knights", xqGiver: "her" });
+    expect(await gift(page)).toEqual([["you", "她让的双马"]]);
+    await page.click("#sheet-go");
+    await page.clock.runFor(300);
+    expect(await gift(page)).toEqual([["you", "她让的双马"]]);
+    await page.close();
+    page = await open({ motion: "off", game: "xiangqi", sides: { xiangqi: "first" }, xqHandicap: "rookKnight", xqGiver: "you" });
+    expect(await gift(page)).toEqual([["her", "你让的车马"]]);
+    await page.close();
+    // 不让、让先：没有
+    page = await open({ motion: "off", game: "xiangqi", sides: { xiangqi: "first" }, xqHandicap: "first", xqGiver: "her" });
+    expect(await gift(page)).toEqual([]);
+    await page.close();
+  }, 30_000);
+
+  it("一局下完点上沿回新局页：旧局面照一张盖在棋盘上洗掉（.board-wash），过一会儿没了", async () => {
+    const page = await open({ motion: "normal", sides: { gomoku: "first" } });
+    await page.click("#sheet-go");
+    await page.clock.runFor(3000);
+    await page.click("#act2");
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((b: any) => b.textContent.trim() === "认负" && b.offsetParent).click());
+    await page.clock.runFor(1500);
+    await page.click("#modeline");
+    expect(await page.getAttribute("#sheet", "data-np")).toBe("");
+    expect(await page.evaluate(() => document.querySelectorAll(".board-wash").length)).toBe(1);
+    // 淡掉是 WAAPI（真时间），250 毫秒
+    await page.waitForFunction(() => !document.querySelector(".board-wash"), null, { timeout: 3000 });
     await page.close();
   }, 30_000);
 });
