@@ -37,10 +37,21 @@ export function withSide(prefs, k, side) {
  */
 export const OPEN_PAUSE_MS = 1500;
 export const openPause = (by) => (by === "page" ? 0 : OPEN_PAUSE_MS);
-/** 这一盘你先不先走：随机的用 rng 掷一次（测试注入）。 */
+/** 新局页猜先先掷好的结果（揭晓动画播完再开局）：下一次随机的开局照它，用一次就清掉。 */
+let rolled = /** @type {boolean | null} */ (null);
+/** @param {boolean | null} youWin */
+export function rollNext(youWin) {
+  rolled = youWin;
+}
+/** 这一盘你先不先走：随机的用 rng 掷一次（测试注入）；新局页猜先已经掷过的照那一次。 */
 export function youFirst(side, rng = Math.random) {
   if (side === "first") return true;
   if (side === "second") return false;
+  if (rolled !== null) {
+    const r = rolled;
+    rolled = null;
+    return r;
+  }
   return rng() < 0.5;
 }
 

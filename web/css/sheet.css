@@ -1916,3 +1916,32 @@ textarea {
 #sheet-extra .more-pop :is(.seg, .chips) > button::after {
   display: none;
 }
+
+/* ── 新局页：进出的动效（sheet.js 的 npStart、leaveGhost；docs/board-games/new-game-design.md §7、§11）──
+   回到新局页：右栏淡入 0.2 秒，天元的子和字在它后面淡入。开局时盖在原处淡出的那一份影子是 .np-ghost（点不到、读屏不念）。
+   「少」短一点，「关」时全局停掉动画（style.css）。 */
+.sheet[data-np][data-enter] .sheet-col {
+  animation: np-in 0.2s ease-out both;
+}
+.sheet[data-np][data-enter] .sheet-go {
+  animation: np-in 0.25s ease-out 0.2s both;
+}
+:root[data-motion="less"] .sheet[data-np][data-enter] :is(.sheet-col, .sheet-go) {
+  animation-duration: 0.15s;
+  animation-delay: 0s;
+}
+@keyframes np-in {
+  from {
+    opacity: 0;
+  }
+}
+.np-ghost {
+  pointer-events: none !important;
+}
+.np-ghost * {
+  pointer-events: none !important;
+}
+/* 猜先揭晓时子不呼吸（抬起、落下是 sheet.js 里的动画） */
+.np-center[data-reveal] .np-stone {
+  animation: none;
+}

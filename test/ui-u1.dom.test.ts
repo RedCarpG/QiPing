@@ -136,7 +136,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
   }, 20_000);
 
   it("三种棋各自独立：围棋下着切到五子棋开一局，再切回围棋，围棋那一局还是原样", async () => {
-    const page = await open();
+    // 五子棋执白：开了局她还没落子（执黑点天元就落下第一子了）
+    const page = await open({ sides: { gomoku: "second", go: "first", xiangqi: "first" } });
     await page.evaluate((m) => (window as never as { __boardGamesSetup(m: number[], o: Msg): void }).__boardGamesSetup(m, { game: "go", size: 9 }), [20, 24, 56, 60, 40]);
     const go = ((await state(page)).go ?? {}) as Msg;
     await clickKind(page, "gomoku");
@@ -551,8 +552,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     expect(await page.isVisible("#confirm")).toBe(false);
     expect((await state(page)).moves).toBe(4);
     await page.close();
-    // 开了局、她还没落子你也没下：点「新局」直接回到空盘，不问、不算一局
-    const page2 = await open();
+    // 开了局、她还没落子你也没下（执白；执黑点天元就落下第一子）：点「新局」直接回到空盘，不问、不算一局
+    const page2 = await open({ sides: { gomoku: "second", go: "first", xiangqi: "first" } });
     await page2.click("#sheet-go");
     expect((await sent(page2, "game-start")).length).toBe(1);
     await page2.click("#modeline");

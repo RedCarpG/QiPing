@@ -31,6 +31,7 @@ export function forgetWarm(): void;
 export function warmLayers(f: () => any[]): void;
 export function selectHold(A: Hand, key: string, o: { cell: number | null; piece: number; moved?: boolean }): { drawn: boolean; h: number };
 export function useBowls(b: { you: { x: number; y: number; r: number } | null; her: { x: number; y: number; r: number } | null } | null): void;
+export function dropInPlace(): void;
 export function reachMs(by?: string): number;
 export const REACH: number;
 export function homeMoves(before: ArrayLike<number>, after: ArrayLike<number>): { to: number; from: number | null; p: number }[];

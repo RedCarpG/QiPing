@@ -60,7 +60,7 @@ import { brushable, modeText, richText, thinkingNode, whenText } from "./side.js
 import { S, host } from "./page-state.js";
 import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch.js";
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
-import { ADAPT_TIP, freshDots, movedAt, movedN, npNeed, npOn, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
+import { ADAPT_TIP, freshDots, movedAt, movedN, npNeed, npOn, npYou, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
 import { askSum, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
 import { goLineAt, lineStep, lineSteppable, renderGoReview, renderReview, renderXqReview, setLineStep, shownLine, toggleOwn } from "./review/page.js";
 import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
@@ -3844,7 +3844,8 @@ function placeSlips() {
   const held = performance.now() < capHoldUntil;
   const caps = held ? capsAll.slice(0, -1) : capsAll;
   // 你执哪一色：你那只罐在右下角（五子棋、围棋）。残局、游历这些页先问它自己（以前一律问对弈那一局，残局执白时罐摆反了）
-  const you = S.kind === "xiangqi" ? 1 : (alt()?.youColor?.() ?? playNow().youColor?.() ?? 1);
+  // 新局页：照执子摆（执白、你让她是白罐在你这边；猜先按执黑摆）
+  const you = S.kind === "xiangqi" ? 1 : S.npOn ? npYou() : (alt()?.youColor?.() ?? playNow().youColor?.() ?? 1);
   const list = on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, topClear }) : [];
   propsLast = list;
   const full = held && on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, topClear }) : list;

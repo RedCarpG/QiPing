@@ -5,7 +5,9 @@
 import { H, S } from "../page-state.js";
 import { SHEET_VARIANTS, blitzMs, canUse, firstBy, freshVariants, variantsFor, withSeen } from "../variants.js";
 import { GAME } from "../games/index.js";
-import { KIND_NAME, SIDE_NAME, sheetLine, sheetModes, sheetRows, sideOf, withSide } from "../kinds.js";
+import { KIND_NAME, SIDE_NAME, rollNext, sheetLine, sheetModes, sheetRows, sideOf, withSide } from "../kinds.js";
+import { motion } from "../motion.js";
+import { dropInPlace } from "../feel-hand.js";
 import { closeMenu } from "./index.js";
 import { renderNoModel } from "./pages.js";
 import { TIERS, limitOf, tierLabel, tierNote } from "../timing.js";
@@ -199,9 +201,147 @@ export function sheetGo() {
     sheetBack();
     return;
   }
+  if (S.npOn) return npStart();
   H.startGame();
   boardAfterStart();
   // 以前每天第一盘盘中浮一枚「请」（greetToday）；现在每开一局整窗墨雾里都有「请」（startGame 里播）
+}
+
+// ── 新局页开局那一下（docs/board-games/new-game-design.md §7、§11.1）──
+// 点天元（象棋点河界）：右栏和天元上的子、字淡出（0.25 秒），同时开局——五子棋你先下时第一子就落在天元（落子本来的那一下），
+// 她先下时她的第一手照常从她那边来。猜先先揭晓：两颗子抬一下，先走的那一色落下、另一颗淡掉，字换成「猜中了 / 猜错了」，停一下再开局；
+// 揭晓时再点一下直接开局。这条路上不播开局的墨雾（天元落子就是开场）。动效「少」：不抬，淡进淡出；「关」：直接开局。
+
+/** 新局页上你那只罐是哪一色（1 黑 2 白）：执白、围棋你让她（你执白）是白，别的（猜先、执黑、她让你）按执黑摆。 */
+export function npYou() {
+  const side = $("sheet-go").dataset.side;
+  return side === "second" || side === "youw" ? 2 : 1;
+}
+
+/** 新局页收起来时是哪种棋（回来时还是它才淡入；换了棋种走换盘的淡出淡入）。 */
+let npLeftKind = /** @type {string | null} */ (null);
+/** 猜先揭晓在播：{ skip }（再点一下天元直接开局）。 */
+let reveal = /** @type {{ skip: () => void } | null} */ (null);
+/** 揭晓的几段时长（毫秒）：抬起、落下、停。 */
+const GUESS_MS = { normal: [150, 250, 500], less: [0, 150, 400] };
+/** 右栏、天元的影子淡出多久。 */
+const LEAVE_MS = { normal: 250, less: 150 };
+
+function npStart() {
+  if (reveal) return reveal.skip();
+  const go = $("sheet-go");
+  const m = motion();
+  if (go.dataset.side === "random") {
+    const won = S.rng() < 0.5;
+    rollNext(won);
+    if (m !== "off") return guess(go, won, /** @type {"normal" | "less"} */ (m));
+  }
+  npBegin();
+}
+
+/** 猜先揭晓：先走的那一色（黑子 / 帅）落在天元，另一颗淡掉，字写猜中没有。 */
+function guess(/** @type {HTMLElement} */ go, /** @type {boolean} */ won, /** @type {"normal" | "less"} */ m) {
+  const [lift, land, hold] = GUESS_MS[m];
+  const xq = S.kind === "xiangqi";
+  const [b, sub] = /** @type {HTMLElement[]} */ ([...$("np-hint").children]);
+  b.textContent = won ? "猜中了" : "猜错了";
+  sub.textContent = won ? (xq ? "你执红先走" : "你执黑先下") : xq ? "她执红先走" : "她执黑先下";
+  go.dataset.reveal = won ? "you" : "her";
+  const [sb, sw] = /** @type {HTMLElement[]} */ ([...go.querySelectorAll(".np-stone")]);
+  const r = parseFloat(getComputedStyle(go).getPropertyValue("--np-r")) || 16;
+  const anims = [];
+  const opt = (/** @type {number} */ delay, /** @type {number} */ dur) => ({ delay, duration: dur, fill: /** @type {const} */ ("forwards"), easing: "cubic-bezier(.2,.7,.2,1)" });
+  if (lift) for (const s of [sb, sw]) anims.push(s.animate([{ translate: "0 0" }, { translate: `0 ${-r * 0.4}px` }], opt(0, lift)));
+  // 先走的那一色（黑子、帅）落到正中，另一颗淡掉
+  anims.push(sb.animate([{ translate: lift ? `0 ${-r * 0.4}px` : "0 0", transform: getComputedStyle(sb).transform }, { translate: "0 0", transform: "none" }], opt(lift, land)));
+  anims.push(sw.animate([{ opacity: 1 }, { opacity: 0 }], opt(lift, land)));
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    clearTimeout(t);
+    reveal = null;
+    npBegin(() => {
+      anims.forEach((a) => a.cancel());
+      delete go.dataset.reveal;
+    });
+  };
+  const t = setTimeout(finish, lift + land + hold);
+  reveal = { skip: finish };
+}
+
+/** 开局：右栏和天元的影子淡出，同时开这一局；五子棋你先下，第一子落在天元。after：影子立起来以后（收掉揭晓的动画）。 */
+function npBegin(after = () => {}) {
+  const m = motion();
+  const kind = S.kind;
+  // 五子棋你先下：第一子真的落在天元，影子里就不留那颗子（不然叠着两颗）
+  const go = $("sheet-go");
+  const youFirst = kind === "gomoku" && (go.dataset.side === "first" || go.dataset.reveal === "you");
+  const follow = m !== "off" ? leaveGhost(/** @type {"normal" | "less"} */ (m), youFirst) : undefined;
+  after();
+  S.riteQuiet++;
+  try {
+    H.startGame();
+  } finally {
+    S.riteQuiet--;
+  }
+  boardAfterStart();
+  // 影子开局这一帧就对上棋盘挪到的地方，往后每帧跟着
+  follow?.();
+  // 五子棋你先下：点天元就是落下第一子（读屏、键盘同这一下）
+  const a = H.alt();
+  if (kind === "gomoku" && a.started && !a.over && a.moves === 0 && a.youColor?.() === 1) {
+    dropInPlace();
+    a.placeAt?.(7, 7);
+    H.render();
+  }
+}
+
+/** 新局页的一份影子（右栏、天元上的子和字）盖在原处淡出，真的那一份已经收了（开局了）。 */
+function leaveGhost(/** @type {"normal" | "less"} */ m, /** @type {boolean} */ noStones) {
+  const sheet = $("sheet");
+  if (!sheet.hasAttribute("data-np") || sheet.hidden) return;
+  document.querySelectorAll(".np-ghost").forEach((g) => g.remove());
+  const ghost = /** @type {HTMLElement} */ (sheet.cloneNode(true));
+  ghost.classList.add("np-ghost");
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.inert = true;
+  ghost.removeAttribute("aria-live");
+  for (const el of ghost.querySelectorAll("[id], [aria-live], [role=status]")) {
+    el.removeAttribute("aria-live");
+    if (el.getAttribute("role") === "status") el.removeAttribute("role");
+  }
+  // 揭晓那一下停在哪就从哪淡：抄下动画末了的样子
+  const src = [...sheet.querySelectorAll(".np-stone")];
+  [...ghost.querySelectorAll(".np-stone")].forEach((g, i) => {
+    const cs = getComputedStyle(src[i]);
+    Object.assign(/** @type {HTMLElement} */ (g).style, { opacity: cs.opacity, translate: cs.translate, transform: cs.transform, animation: "none" });
+  });
+  if (noStones) ghost.querySelectorAll(".np-stone").forEach((s) => s.remove());
+  sheet.after(ghost);
+  // 开局时棋盘挪回正中（不再给右栏让地方）：影子跟着棋盘挪，天元上的子还在天元上
+  // 棋盘重排在开局后的 ResizeObserver 里（main.js 的 layout），之后还可能滑：影子在那之后、每一帧都对上它的正中，淡完为止
+  const before = $("board").getBoundingClientRect();
+  const place = () => {
+    const now = $("board").getBoundingClientRect();
+    const dx = now.left + now.width / 2 - (before.left + before.width / 2);
+    const dy = now.top + now.height / 2 - (before.top + before.height / 2);
+    if (now.width > 0) ghost.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
+  };
+  const ro = new ResizeObserver(place);
+  ro.observe($("card"));
+  const follow = () => {
+    if (!ghost.isConnected) return;
+    place();
+    requestAnimationFrame(follow);
+  };
+  const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LEAVE_MS[m], easing: "ease-out", fill: "forwards" });
+  const drop = () => {
+    ro.disconnect();
+    ghost.remove();
+  };
+  fade.finished.then(drop, drop);
+  return follow;
 }
 
 /** 上沿「玩法 · 难度」：打开 / 收起新局笺。 */
@@ -284,6 +424,12 @@ export function renderSheet() {
   sheet.hidden = !shown;
   const np = shown && npOn();
   if (np !== S.npOn) {
+    // 回到新局页（下完、认负另开、从残局游历回来）：右栏淡入，天元的子最后出来；第一次打开、换棋种不加
+    if (np && npLeftKind === S.kind) {
+      sheet.setAttribute("data-enter", "");
+      setTimeout(() => sheet.removeAttribute("data-enter"), 700);
+    }
+    npLeftKind = np ? null : S.kind;
     S.npOn = np;
     // 右边那一列要的地方（layout 里让出），进出时重排一次
     queueMicrotask(H.layout);
@@ -559,6 +705,9 @@ function renderNewPage(np, sheet) {
     ring: [`她让你 ${hc} 子`, "点天元，请她先下", `她让你 ${hc} 子，请她先下`],
     youw: [`你让她 ${hc} 子`, "点天元，落下第一子", `你让她 ${hc} 子，你执白先下`],
   }[eff];
+  // 围棋：点天元只是开局，第一子你自己挑地方下（五子棋的第一子就落在天元）
+  if (S.kind === "go" && eff === "first") text = ["点天元开局", "你执黑先下", "执黑，你先下"];
+  if (S.kind === "go" && eff === "youw") text = [`你让她 ${hc} 子`, "点天元开局，你执白先下", `你让她 ${hc} 子，你执白先下`];
   let side = eff;
   if (xq) [side, text] = xqCenter(first);
   if (go.dataset.np !== "1") {

@@ -205,7 +205,7 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.click('#sheet [data-hc="3"]');
     await page.clock.runFor(100);
     c = await center(page);
-    expect(c).toMatchObject({ side: "youw", hint: ["你让她 3 子", "点天元，落下第一子"], hc: "你让她 3 子" });
+    expect(c).toMatchObject({ side: "youw", hint: ["你让她 3 子", "点天元开局，你执白先下"], hc: "你让她 3 子" });
     await page.click("#sheet-go");
     await page.clock.runFor(100);
     expect(await startOf(page)).toMatchObject({ game: "go", handicap: 3, herColor: "black" });

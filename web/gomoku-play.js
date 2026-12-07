@@ -849,6 +849,10 @@ export function createGomoku(ctx) {
 
   return {
     start,
+    /** 新局页点天元（你执黑先下）：第一子落在这一点，同你点棋盘。 */
+    placeAt(x, y) {
+      place(x, y);
+    },
     get started() {
       return started;
     },
