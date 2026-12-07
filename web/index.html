@@ -298,21 +298,30 @@
                 <div class="note wide" id="engine-note"></div>
               </div>
               <div id="xq-set" class="sheet-two" hidden>
-                <div class="wide">
+                <!-- 新局页（宽、中窗口）：让子一行「让子　不让　换」，换开的小单子上面一排谁让谁（挑了不收）、下面一排让什么；盘上照着摆 -->
+                <div id="sheet-xqhc" class="wide" data-row>
                   <div class="lbl" id="lbl-xqhc">让子</div>
-                  <div class="seg hc" role="radiogroup" aria-labelledby="lbl-xqhc">
-                    <button data-xqhc="none" role="radio">不让</button><button data-xqhc="knight" role="radio">单马</button
-                    ><button data-xqhc="knights" role="radio">双马</button><button data-xqhc="rook" role="radio">单车</button
-                    ><button data-xqhc="rookKnight" role="radio">车马</button><button data-xqhc="first" role="radio">让先</button>
+                  <span class="row-val"></span>
+                  <div class="chips hc-pop">
+                    <div class="seg giver" role="radiogroup" aria-label="谁让谁" data-stay>
+                      <button data-xqgiver="her" role="radio">她让你</button><button data-xqgiver="you" role="radio">你让她</button>
+                    </div>
+                    <div class="seg hc" role="radiogroup" aria-labelledby="lbl-xqhc">
+                      <button data-xqhc="none" role="radio">不让</button><button data-xqhc="knight" role="radio">单马</button
+                      ><button data-xqhc="knights" role="radio">双马</button><button data-xqhc="rook" role="radio">单车</button
+                      ><button data-xqhc="rookKnight" role="radio">车马</button><button data-xqhc="first" role="radio">让先</button>
+                    </div>
                   </div>
-                  <div class="seg giver" role="radiogroup" aria-label="谁让谁">
-                    <button data-xqgiver="her" role="radio">她让你</button><button data-xqgiver="you" role="radio">你让她</button>
-                  </div>
+                  <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换让子" title="换让子"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 </div>
                 <div class="note wide" id="xqhc-note"></div>
-                <!-- 揭棋（R5）的细则：开关照象棋登记里的规则花样生（web/games/xiangqi/variants.js，main.js 的 renderRuleChips），插在说明前面 -->
-                <div id="jq-set" class="wide" hidden>
+                <!-- 揭棋（R5）的规则花样：开关照象棋登记里的规则花样生（web/games/xiangqi/variants.js，main.js 的 renderRuleChips），插在说明前面。
+                     新局页上是一行「花样　不开　换」（揭棋没有棋缘那排花样，不会两行一起出） -->
+                <div id="jq-set" class="wide" data-row hidden>
                   <div class="lbl" id="lbl-jq">揭棋</div>
+                  <span class="row-val"></span>
+                  <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换花样" title="换花样"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
+                  <div class="chips" role="group" aria-labelledby="lbl-jq"></div>
                   <div class="note" id="jq-note"></div>
                 </div>
               </div>

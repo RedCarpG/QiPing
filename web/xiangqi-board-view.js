@@ -284,8 +284,11 @@ export function createXiangqiBoardView(canvas) {
     g.textBaseline = "middle";
     const ry = y0 + 4.5 * step;
     const [left, right] = state?.flip ? ["汉 界", "楚 河"] : ["楚 河", "汉 界"];
-    g.fillText(left, x0 + 2 * step, ry);
-    g.fillText(right, x0 + 6 * step, ry);
+    // 新局页（还没开局）：河上写的是「点河界……」，楚河汉界先不写
+    if (!state?.quietRiver) {
+      g.fillText(left, x0 + 2 * step, ry);
+      g.fillText(right, x0 + 6 * step, ry);
+    }
     if (coords) drawCoords();
   }
 
@@ -537,7 +540,7 @@ export function createXiangqiBoardView(canvas) {
   /**
    * @param {{ cells: ArrayLike<number>, flip?: boolean, reveal?: boolean, coords?: "files" | "letters", last?: number, selected?: number | null,
    *   targets?: number[], check?: number | null, cursor?: number | null, drag?: { s: number, x: number, y: number } | null,
-   *   moves?: number, dim?: boolean, pending?: { move: number } | null, hints?: number[],
+   *   moves?: number, dim?: boolean, quietRiver?: boolean, pending?: { move: number } | null, hints?: number[],
    *   threats?: { chased: number[], line: [number, number] | null } | null,
    *   show?: number[], marks?: number[], picked?: number[], ghosts?: { s: number, n: number }[], numbers?: { s: number, n: number }[], paths?: { from: number, to: number }[],
    *   drop?: any, good?: number | null, checkMark?: boolean, block?: { cell: number, keys?: number[], points?: number[], onPieces?: boolean } | null,
@@ -714,7 +717,7 @@ export function createXiangqiBoardView(canvas) {
   function sceneKey() {
     const lift = [...lifted.keys()].sort((a, b) => a - b).join(",");
     const off = [state.selected ?? -1, state.drag?.s ?? -1, state.pending ? state.pending.move & 127 : -1, ...(state.ghosts ?? []).map((x) => x.s), ...(state.should ?? []).map((m) => m.s)].join(",");
-    const marks = [state.last ?? -1, state.check ?? -1, (state.picked ?? []).join(","), state.flip ? 1 : 0, state.dim ? 1 : 0, state.reveal ? 1 : 0].join(";");
+    const marks = [state.last ?? -1, state.check ?? -1, (state.picked ?? []).join(","), state.flip ? 1 : 0, state.dim ? 1 : 0, state.reveal ? 1 : 0, state.quietRiver ? 1 : 0].join(";");
     const gr = grains.map((a) => (a === null ? "" : a.toFixed(3))).join(",");
     return ["xq", px, dpr(), themeKey(), colors.grid, colors.frame, colors.river, colors.check, fontKey() ? 1 : 0, Array.prototype.join.call(state.cells, ","), gr, lift, off, marks].join("|");
   }

@@ -2952,8 +2952,7 @@ function modeShown() {
  * 底下那句说明照每条开着关着拼起来。设置存在各条的 sheet.pref 里。
  */
 function renderRuleChips(vs) {
-  const box = $("jq-set");
-  const note = $("jq-note");
+  const box = /** @type {HTMLElement} */ ($("jq-set").querySelector(".chips"));
   for (const v of vs) {
     let b = /** @type {HTMLButtonElement | null} */ (box.querySelector(`[data-variant="${v.id}"]`));
     if (!b) {
@@ -2963,13 +2962,13 @@ function renderRuleChips(vs) {
       b.type = "button";
       b.dataset.variant = v.id;
       b.textContent = v.name;
-      box.insertBefore(b, note);
+      box.append(b);
     }
     const on = !!S.prefs[v.sheet.pref];
     b.setAttribute("aria-pressed", String(on));
     b.classList.toggle("on", on);
   }
-  note.textContent = `${vs.map((v) => (S.prefs[v.sheet.pref] ? v.sheet.on : v.sheet.off)).join("")}下一局起用。`;
+  $("jq-note").textContent = `${vs.map((v) => (S.prefs[v.sheet.pref] ? v.sheet.on : v.sheet.off)).join("")}下一局起用。`;
 }
 
 function renderSettings() {

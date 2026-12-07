@@ -1478,7 +1478,7 @@ textarea {
 .card:not([data-layout="narrow"]) .sheet[data-np] #variants:not([hidden]) {
   display: grid !important;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc) {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc, #sheet-xqhc, #jq-set) {
   position: relative;
   display: grid;
   grid-template-columns: 4.4rem minmax(0, 1fr) max(2.6rem, 32px);
@@ -1489,7 +1489,7 @@ textarea {
   padding: 0.35rem 0;
   border-bottom: 1px dashed var(--hair);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc) > .lbl {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc, #sheet-xqhc, #jq-set) > .lbl {
   grid-column: 1;
   grid-row: 1;
   flex: none;
@@ -1686,18 +1686,18 @@ textarea {
   color: var(--muted);
 }
 /* 让子的小单子：两段，各自一排 */
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc[data-open] > .hc-pop {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc)[data-open] > .hc-pop {
   gap: 0.5rem;
   padding: 0.6rem 0.8rem 0.7rem calc(4.4rem + 0.8rem);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg {
   display: flex;
   flex-direction: row;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.3rem 0.4rem;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button {
   all: unset;
   box-sizing: border-box;
   display: inline-grid;
@@ -1711,23 +1711,23 @@ textarea {
   color: var(--muted);
   cursor: pointer;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button[hidden] {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button[hidden] {
   display: none;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button:is(:hover, :focus-visible) {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button:is(:hover, :focus-visible) {
   background: var(--accent-soft);
   color: var(--text);
   outline: none;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button[aria-checked="true"] {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button[aria-checked="true"] {
   color: var(--text);
   box-shadow: inset 0 -2px 0 var(--vermilion);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg > button:disabled {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-hc .hc-pop > .seg.giver {
+.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg.giver {
   padding-bottom: 0.4rem;
   border-bottom: 1px dashed var(--hair);
 }
@@ -1768,4 +1768,88 @@ textarea {
 .sheet[data-np] #sheet-ask .note {
   display: block;
   font-size: 1.1rem;
+}
+
+/* ── 新局页：象棋、揭棋 ──
+   盘上摆着开局的子（让子局少了让掉的、揭棋除帅将都扣着；xiangqi-play.js 的 drawBoard），点的地方是河界正中：
+   猜先帅将叠着，执红一枚帅，执黑一枚淡帅（她的）；让先受让的执黑先走，悬的是将。
+   底下的字放在河界那条带上、分在子的左右两边（压不到兵）。让子一行同围棋（两排的小单子），揭棋的规则开关成「花样」一行。 */
+.card:not([data-layout="narrow"]) .sheet[data-np] #xq-set:not([hidden]) {
+  display: contents !important;
+}
+.sheet[data-np] #sheet-xqhc {
+  order: 25;
+}
+.sheet[data-np] #jq-set {
+  order: 60;
+}
+.np-center[data-kind="xiangqi"] .np-stone {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 38% 32%, #fbf4e4, var(--xq-face, #f3ead6) 60%, #ddcba6);
+  box-shadow:
+    inset 0 0 0 calc(var(--np-r, 1.6rem) * 0.12) var(--xq-face, #f3ead6),
+    inset 0 0 0 calc(var(--np-r, 1.6rem) * 0.16) currentColor,
+    0 0 0 1px var(--xq-face-edge, rgb(60 45 30 / 0.55)),
+    0 0.2rem 0.5rem rgb(0 0 0 / 0.3);
+  font: 600 calc(var(--np-r, 1.6rem) * 1.1) / 1 var(--font-song);
+}
+.np-center[data-kind="xiangqi"] .np-stone.b {
+  color: var(--xq-red, #b8371f);
+  transform: translateX(calc(var(--np-r, 1.6rem) * -0.7));
+}
+.np-center[data-kind="xiangqi"] .np-stone.w {
+  color: var(--xq-black, #231c16);
+  transform: translateX(calc(var(--np-r, 1.6rem) * 0.7));
+}
+.np-center[data-kind="xiangqi"]:is([data-side="first"], [data-side="second"]) .np-stone.b {
+  transform: none;
+}
+/* 让先：受让的执黑先走，悬一枚将（她先走的淡一点） */
+.np-center:is([data-side="bfirst"], [data-side="bsecond"]) .np-stone.b {
+  display: none;
+}
+.np-center:is([data-side="bfirst"], [data-side="bsecond"]) .np-stone.w {
+  transform: none;
+}
+.np-center[data-side="bsecond"] .np-stone.w {
+  opacity: 0.42;
+}
+/* 字在河界上：大字在子左边、小字在子右边，各占半条河 */
+.sheet[data-np]:has(.np-center[data-kind="xiangqi"]) .np-hint {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--np-r, 1.6rem) * 3.6) minmax(0, 1fr);
+  align-items: center;
+  gap: 0;
+  /* 高同一条河（约 2.3 个半径），上下居中在河界正中 */
+  margin: 0;
+  top: calc(var(--np-r, 1.6rem) * -1.15);
+  height: calc(var(--np-r, 1.6rem) * 2.3);
+  left: calc(var(--np-r, 1.6rem) * -9);
+  width: calc(var(--np-r, 1.6rem) * 18);
+  max-width: none;
+  padding: 0;
+  transform: none;
+  background: none;
+}
+.sheet[data-np]:has(.np-center[data-kind="xiangqi"]) .np-hint > * {
+  padding: 0.1rem calc(var(--np-r, 1.6rem) * 0.25);
+  background: radial-gradient(ellipse at center, var(--plate) 55%, transparent 100%);
+}
+/* 字跟着一格的大小（窄窗口棋盘小，河也窄） */
+.sheet[data-np]:has(.np-center[data-kind="xiangqi"]) .np-hint b {
+  font-size: min(1.4rem, calc(var(--np-r, 1.6rem) * 0.95));
+  line-height: 1.25;
+  white-space: nowrap;
+  grid-column: 1;
+  justify-self: end;
+  text-align: right;
+}
+.sheet[data-np]:has(.np-center[data-kind="xiangqi"]) .np-hint span {
+  font-size: min(1rem, calc(var(--np-r, 1.6rem) * 0.72));
+  line-height: 1.25;
+  letter-spacing: 0;
+  grid-column: 3;
+  justify-self: start;
+  text-align: left;
 }

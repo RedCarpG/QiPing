@@ -856,7 +856,7 @@ export function createXiangqi(ctx) {
   }
 
   function statusText() {
-    if (!started) return { text: "象棋 · 点「开始」", win: false };
+    if (!started) return { text: "象棋 · 点河界开局", win: false };
     if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
     if (hand?.done) return ctx.handStatus?.() ?? { text: "走完了", win: false };
     if (over) return { text: resultText(), win: result?.result === "you" };
@@ -990,6 +990,8 @@ export function createXiangqi(ctx) {
       block: pending?.phase === "ask" ? (pending.focus ??= { cell: pending.move >> 7, onPieces: true, ...xiangqiFocus(game.pos.cells, pending.after) }) : null,
       // 揭棋下完了：扣着的子都翻开看（虚线外圈）
       reveal: !!jq && started && over,
+      // 还没开局是新局页：河界正中悬着帅将、河上写怎么开局
+      quietRiver: !started,
     });
   }
 

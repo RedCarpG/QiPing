@@ -49,6 +49,8 @@ for (const theme of ["light", "dark"])
     for (const [what, sc] of Object.entries(SCENES)) {
       const name = `go-${what}-${size}-${theme}`;
       if (only && !name.includes(only)) continue;
+      // 窄窗口没有「换」的小单子
+      if (size === "narrow" && sc.click) continue;
       if (theme === "dark" && !["guess", "her4", "hcpop"].includes(what)) continue;
       const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
       page.on("pageerror", (e) => console.error(name, "页面出错：", e.message));
@@ -65,7 +67,8 @@ for (const theme of ["light", "dark"])
       if (sc.click) await page.click(sc.click);
       await page.mouse.move(w / 2, 4);
       await page.clock.runFor(400);
-      await page.evaluate(() => document.getAnimations().forEach((a) => a.pause()));
+      // 换签那些过渡走的是真时钟：有头有尾的放完，呼吸这种一直转的停住
+      await page.evaluate(() => document.getAnimations().forEach((a) => (a.effect?.getComputedTiming().iterations === Infinity ? a.pause() : a.finish())));
       const m = await page.evaluate(() => {
         const col = document.querySelector("#sheet .sheet-col");
         return { np: document.getElementById("sheet").hasAttribute("data-np"), scroll: col ? col.scrollHeight - col.clientHeight : null };
