@@ -230,9 +230,11 @@ describe.skipIf(!pw)("粒子（页面）", () => {
     await page.close();
     const off = await open({ prefs: { game: "go" } });
     await scene(off, "go-drop");
+    // 偏好送到之前页面按产品默认（光影开）起：光照层先起来的话会画上一回，所以从偏好送到以后算
+    const o0 = await off.evaluate(() => window.__boardGamesLighting.drift());
     await off.clock.runFor(1000);
     const o = await off.evaluate(() => window.__boardGamesLighting.drift());
-    expect([o.on, o.timer, o.ticks]).toEqual([false, false, 0]);
+    expect([o.on, o.timer, o.ticks - o0.ticks]).toEqual([false, false, 0]);
     await off.close();
   });
   it("窗外的树影摇（光影开，L3）：白天有窗影时用定时器摇（每秒约 12 回，不排 rAF）；暂停、藏起来、动效「少」「关」、晴天夜里不摇，回来再摇", { timeout: 180_000 }, async () => {

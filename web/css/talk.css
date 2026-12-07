@@ -97,8 +97,10 @@
 .chat.stack .chat-body {
   overflow: hidden;
 }
+/* 平常对话那一格自己滚、别的放得下；矮窗口（赌注那一块、和她说……加起来比这一列高）整列滚，不裁掉一截 */
 .chat.stack .chat-body > #p-game {
-  overflow: hidden;
+  overflow: hidden auto;
+  scrollbar-width: none;
   gap: 0.45rem;
 }
 .chat.stack .chat-body > #p-game[data-more-below]::after {

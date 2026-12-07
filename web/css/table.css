@@ -535,6 +535,13 @@
 .herline-offer:not(:has(> button:not([hidden]))) {
   display: none;
 }
+/* 那一句竖着放不下（最左一列把她的罐 / 盒压低了）：横着排（竖写从右往左读）——神色小印在最右、那一句用整段高、提议在它左边。
+   main.js 的 layout 加 .beside、给定高（竖写的字要量得到列高） */
+.herline.beside {
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
 .herline-offer .grad {
   writing-mode: vertical-rl;
   min-width: 32px;

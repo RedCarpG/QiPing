@@ -76,16 +76,34 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     throw new Error("残局没摆好");
   }
 
-  it("第 5 条：新局笺开着时光照层静着（不画窗影），开局收起笺就不静了", async () => {
+  it("第 5 条：盖在棋盘上的新局笺开着时光照层静着（不画窗影），收起笺就不静了；空盘的新局页不盖笺、不静", async () => {
     // 测的是光照层：开着（页面测试默认关，NO_LIGHT）
+    const calm = (p: Page) => p.evaluate(() => window.__boardGamesLighting.calm());
     const page = await open({ lighting: "live" });
-    expect(await page.isVisible("#sheet")).toBe(true);
-    expect(await page.evaluate(() => window.__boardGamesLighting.calm())).toBe(true);
+    // 五子棋还没开局是新局页（空盘、不虚化）：光照照常
+    expect(await page.evaluate(() => document.getElementById("sheet").hasAttribute("data-np"))).toBe(true);
+    expect(await calm(page)).toBe(false);
     await page.evaluate((m) => window.__boardGamesSetup(m, { you: "black" }), ["H8", "H9"].map(at));
     expect(await page.isVisible("#sheet")).toBe(false);
-    expect(await page.evaluate(() => window.__boardGamesLighting.calm())).toBe(false);
+    expect(await calm(page)).toBe(false);
     await page.close();
-  }, 30_000);
+    // 残局里从菜单点「新局」：笺盖在题上（虚化），光照层静着；Esc 收起就不静了
+    const p2 = await open({ lighting: "live", mode: "puzzle", tab: "primer" });
+    await puzzle(p2);
+    expect(await calm(p2)).toBe(false);
+    await p2.click("#menubtn");
+    await p2.click('#menu [data-go="new"]');
+    await p2.clock.runFor(100);
+    expect(await p2.evaluate(() => ({ shown: !document.getElementById("sheet").hidden, np: document.getElementById("sheet").hasAttribute("data-np") }))).toEqual({ shown: true, np: false });
+    expect(await calm(p2)).toBe(true);
+    for (let k = 0; k < 4 && !(await p2.evaluate(() => document.getElementById("sheet").hidden)); k++) {
+      await p2.keyboard.press("Escape");
+      await p2.clock.runFor(100);
+    }
+    expect(await p2.evaluate(() => document.getElementById("sheet").hidden)).toBe(true);
+    expect(await calm(p2)).toBe(false);
+    await p2.close();
+  }, 60_000);
 
   it("第 8 条：宽窗口残局、启蒙上沿不截半个词（挤时第一格先退到短的）；窄窗口第二格并进第二行", async () => {
     const page = await open({ mode: "puzzle", tab: "primer" });
@@ -283,7 +301,8 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
       // 字已经写了（读屏马上念），只是看不见
       expect(await text(page, "#status")).toContain("你赢了");
       if (size === WIDE) expect(await page.evaluate(() => document.getElementById("status").classList.contains("hold"))).toBe(true);
-      const done = () => page.evaluate(() => document.getElementById("chat").classList.contains("open"));
+      // 播完：宽窗口先拉开对话；一次只开一张纸的窗口（窄窗口）不拉对话，直接拉开「本局」进复盘
+      const done = () => page.evaluate(() => document.getElementById("chat").classList.contains("open") || document.getElementById("ledger").classList.contains("open"));
       for (let k = 0; k < 100 && !(await done()); k++) await page.clock.runFor(200);
       expect(await done()).toBe(true);
       expect(await page.evaluate(() => document.getElementById("status").classList.contains("hold"))).toBe(false);
@@ -360,7 +379,7 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     await page.close();
   }, 30_000);
 
-  it("整窗一张棋桌第二步：她最新那一句竖写在棋盘左边（神色小印、提议跟在下面），不压棋盘；对话（窗口左沿）竖写一条，点了展开、Esc 收起", async () => {
+  it("整窗一张棋桌第二步：她最新那一句竖写在棋盘左边（神色小印、提议跟着），整句放得下、不压棋盘；对话在左下角横写一行，点了展开、Esc 收起", async () => {
     const page = await open({ level: "normal" });
     await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black" }), window.__boardGamesHush()), ["H8", "H9", "I7", "G9", "G7", "I9"].map(at));
     await deliver(page, [
@@ -378,15 +397,15 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
         right: r("herline").right <= r("board").left,
         inWin: r("herline").left >= 0,
         offer: document.getElementById("shift").parentElement.id,
-        // 对话收在窗口左沿（竖写的一条），她那一句在它右边
-        chatSide: r("chat-toggle").left <= 1 && r("chat-toggle").right <= r("herline").left + 1 && r("chat-toggle").right <= r("board").left,
-        tabVertical: window.getComputedStyle(document.querySelector(".chat-tab")).writingMode,
+        // 对话收在左下角横写的一行（和棋盘下沿齐、在棋盘左边），她那一句在它上面、不压它
+        chatSide: Math.abs(r("chat-toggle").bottom - r("board").bottom) < 2 && r("chat-toggle").right <= r("board").left && r("herline").bottom <= r("chat-toggle").top + 1,
+        tabVertical: window.getComputedStyle(document.querySelector("#chat-toggle .chat-tab")).writingMode,
         // 笺收着（里面是「这一局」那一页，收着时那一页回侧边栏，不在笺里）
         logHidden: document.getElementById("chat-panel").inert && document.getElementById("p-game").parentElement.id === "side",
         oneline: window.getComputedStyle(document.getElementById("oneline")).display,
       };
     });
-    expect(g).toEqual({ text: "这一手有点意思。", vertical: "vertical-rl", right: true, inWin: true, offer: "herline-offer", chatSide: true, tabVertical: "vertical-rl", logHidden: true, oneline: "none" });
+    expect(g).toEqual({ text: "这一手有点意思。", vertical: "vertical-rl", right: true, inWin: true, offer: "herline-offer", chatSide: true, tabVertical: "horizontal-tb", logHidden: true, oneline: "none" });
     // 点开：笺里是「这一局」那一页（菜单「和她说话」并进来了）——整段对话（她两句）、和她说那一块都在；Esc 收起，焦点回那个按钮
     await page.click("#chat-toggle");
     const o = await page.evaluate(() => ({
@@ -539,8 +558,8 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     }
   }, 30_000);
 
-  it("对话记录在侧边：动效正常时滑出来（translate 过渡），「少」只淡入淡出不滑，「关」没有过渡；窄窗口那一条也在左沿、不压棋盘、纸在窗口里", async () => {
-    const trans = async (motion: string, size = WIDE) => {
+  it("对话记录（窄窗口是纸）：动效正常时滑出来（translate 过渡），「少」只淡入淡出不滑，「关」没有过渡；纸签在左沿、不压棋盘、纸在窗口里；宽窗口是左下一列，不滑", async () => {
+    const trans = async (motion: string, size = NARROW) => {
       const page = await open({ motion }, { size });
       await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black" }), window.__boardGamesHush()), ["H8", "H9", "I7", "G9"].map(at));
       await deliver(page, [{ type: "her", id: "b", kind: "moment", text: "这一手有点意思。", via: "model", done: true, turn: 4 }]);
@@ -551,7 +570,14 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
         const t = document.getElementById("chat-toggle").getBoundingClientRect();
         const b = document.getElementById("board").getBoundingClientRect();
         // edge：贴着桌子的左沿（窄窗口桌子两边各有一点留白，不是窗口边）
-        return { slide: cs.transitionProperty.includes("translate") && parseFloat(cs.transitionDuration) > 0, fade: ps.transitionProperty.includes("opacity") && parseFloat(ps.transitionDuration) > 0, edge: t.left <= document.getElementById("wrap").getBoundingClientRect().left + 1, clearOfBoard: t.right <= b.left + 1 };
+        return {
+          stack: document.getElementById("chat").classList.contains("stack"),
+          slide: cs.transitionProperty.includes("translate") && parseFloat(cs.transitionDuration) > 0,
+          fade: ps.transitionProperty.includes("opacity") && parseFloat(ps.transitionDuration) > 0,
+          edge: t.left <= document.getElementById("wrap").getBoundingClientRect().left + 1,
+          // 看得见的纸签不压棋盘（右边的透明边只用来把点得到的范围凑到 32px，不算）
+          clearOfBoard: t.right - parseFloat(window.getComputedStyle(document.getElementById("chat-toggle")).borderRightWidth) <= b.left + 1,
+        };
       });
       await page.click("#chat-toggle");
       await page.clock.runFor(600);
@@ -569,9 +595,11 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
       return { ...g, panelInWin: p };
     };
     // 页面测试开的是「减少动态效果」，没挑过就跟系统（「少」）：这里挑明
-    expect(await trans("normal")).toEqual({ slide: true, fade: true, edge: true, clearOfBoard: true, panelInWin: true });
-    expect(await trans("less")).toEqual({ slide: false, fade: true, edge: true, clearOfBoard: true, panelInWin: true });
-    expect(await trans("off")).toEqual({ slide: false, fade: false, edge: true, clearOfBoard: true, panelInWin: true });
-    expect(await trans("normal", NARROW)).toEqual({ slide: true, fade: true, edge: true, clearOfBoard: true, panelInWin: true });
-  }, 40_000);
+    expect(await trans("normal")).toEqual({ stack: false, slide: true, fade: true, edge: true, clearOfBoard: true, panelInWin: true });
+    expect(await trans("less")).toEqual({ stack: false, slide: false, fade: true, edge: true, clearOfBoard: true, panelInWin: true });
+    expect(await trans("off")).toEqual({ stack: false, slide: false, fade: false, edge: true, clearOfBoard: true, panelInWin: true });
+    // 宽窗口：左下一列（test/talk-stack.dom.test.ts 管它的位置），不从窗沿滑进来，收着那一行不压棋盘、拉开的那一列在窗口里
+    const w = await trans("normal", WIDE);
+    expect({ stack: w.stack, slide: w.slide, clearOfBoard: w.clearOfBoard, panelInWin: w.panelInWin }).toEqual({ stack: true, slide: false, clearOfBoard: true, panelInWin: true });
+  }, 60_000);
 });

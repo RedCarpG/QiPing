@@ -3780,14 +3780,23 @@ function placeSlips() {
   const ld = $("ledger");
   if (!hl.hidden) {
     const say = $("herline-say");
-    const other = $("herline-mood").offsetHeight + $("herline-offer").offsetHeight + 40;
     // 左上角是她那只罐 / 盒，这一句从它底下起
     const propsOn = !$("board").hidden && !sheetCovers();
     // 左下那一行「对话」在棋盘下沿那一截：让开它
     const bottom = b.y + b.s - (talk ? TALK_TAB + 8 : 30);
     const top0 = Math.max(b.y + Math.min(24, b.s * 0.04), propsOn ? leftPropBottom(S.kind, b.s, b.y, topClear) + 16 : 0);
-    const avail = Math.max(60, bottom - top0 - other);
-    fitHerline(say, avail, H >= 640 ? HERLINE_MIN : HERLINE_MIN_LOW);
+    const minFs = H >= 640 ? HERLINE_MIN : HERLINE_MIN_LOW;
+    // 提议照常跟在那一句下面；最左一列把罐 / 盒压低以后竖着放不下（那一句要截断）时，神色、那一句、提议横着排，那一句用整段高
+    hl.classList.remove("beside");
+    hl.style.height = "";
+    const mood = $("herline-mood").offsetHeight;
+    const offer = $("herline-offer").offsetHeight;
+    fitHerline(say, Math.max(60, bottom - top0 - mood - offer - 40), minFs);
+    if (offer && say.classList.contains("cut")) {
+      hl.classList.add("beside");
+      hl.style.height = `${Math.round(Math.max(80, bottom - top0))}px`;
+      fitHerline(say, Math.max(60, bottom - top0 - 8), minFs);
+    }
     // 左沿让出那一条竖写的「对话」
     const lx = ch.hidden || talk ? 0 : chatTab();
     const room = b.x - lx;

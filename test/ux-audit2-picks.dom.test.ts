@@ -281,11 +281,22 @@ describe.skipIf(!pw)("选定的几处（页面）", () => {
     await p3.close();
   }, 40_000);
 
-  // 以前每天第一盘盘中浮一枚「请」（#greet）；现在每开一局整窗墨雾里浮「请」（#open-rite，web/feel-open.js），盘中那一枚不再出
-  it("第 4 条丙：每开一局整窗墨雾、中间浮「请」，第二局照样有；1.5 秒散完收起；点一下就收；少只淡、关不出；盘中那枚「请」不再出", async () => {
+  // 以前每天第一盘盘中浮一枚「请」（#greet）；现在开一局整窗墨雾里浮「请」（#open-rite，web/feel-open.js），盘中那一枚不再出。
+  // 新局页点天元开局那一下本身就是开场，不播墨雾；别的路（聊天里叫她下一盘这类外面开的）照播
+  it("第 4 条丙：外面开的一局整窗墨雾、中间浮「请」，第二局照样有；1.5 秒散完收起；点一下就收；少只淡、关不出；新局页点天元不播；盘中那枚「请」不再出", async () => {
     const rite = (page: Page) => page.evaluate(() => { const r = document.getElementById("open-rite"); return { shown: !r.hidden, mode: r.dataset.rite || null, text: r.textContent.trim(), greet: !document.getElementById("greet").hidden }; });
+    const start = async (page: Page) => {
+      await deliver(page, [{ type: "start", by: "chat", game: "gomoku" }]);
+      await page.clock.runFor(20);
+    };
+    // 新局页点天元：不播
+    const p0 = await open({ motion: "normal" });
+    await p0.click("#sheet-go");
+    expect(await rite(p0)).toMatchObject({ shown: false, greet: false });
+    await p0.close();
+
     const page = await open({ motion: "normal" });
-    await page.click("#sheet-go");
+    await start(page);
     let r = await rite(page);
     // 有显卡是墨雾（mist），软件渲染退成「少」那一版（less）
     expect(r.shown).toBe(true);
@@ -294,18 +305,13 @@ describe.skipIf(!pw)("选定的几处（页面）", () => {
     expect(r.greet).toBe(false);
     await page.clock.runFor(1700);
     expect((await rite(page)).shown).toBe(false);
-    // 第二局：照样有（认负了再开）
+    // 第二局：照样有（认负了再叫一盘）
     await page.click("#act2");
     await page.click("#confirm-yes");
     await page.clock.runFor(100);
     await page.evaluate(() => window.__boardGamesFeel?.finish?.());
-    await page.keyboard.press("Enter");
+    await start(page);
     r = await rite(page);
-    if (!r.shown) {
-      // 下完了回车没开（复盘之类挡着）：走纸签「再来一局」
-      await page.click("#act3");
-      r = await rite(page);
-    }
     expect(r.shown).toBe(true);
     // 点一下就收
     await page.mouse.click(5, 5);
@@ -314,7 +320,7 @@ describe.skipIf(!pw)("选定的几处（页面）", () => {
 
     // 少：一层纸色淡出（没有雾），0.6 秒
     const p3 = await open({ motion: "less" });
-    await p3.click("#sheet-go");
+    await start(p3);
     expect(await rite(p3)).toMatchObject({ shown: true, mode: "less", greet: false });
     await p3.clock.runFor(700);
     expect((await rite(p3)).shown).toBe(false);
@@ -322,10 +328,10 @@ describe.skipIf(!pw)("选定的几处（页面）", () => {
 
     // 关：不出
     const p4 = await open({ motion: "off" });
-    await p4.click("#sheet-go");
+    await start(p4);
     expect(await rite(p4)).toMatchObject({ shown: false, greet: false });
     await p4.close();
-  }, 60_000);
+  }, 90_000);
 
   it("第 6 条甲：棋盘把盘面那一块交给光照层；树影只在那一块留一半，桌面、盘边照旧", async () => {
     const page = await open({ lighting: "live" });
