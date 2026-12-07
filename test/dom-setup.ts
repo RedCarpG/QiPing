@@ -18,6 +18,16 @@ export async function pauseClock(page: Clocked, at: Date): Promise<void> {
 }
 
 /**
+ * 假时钟管不到动画（WAAPI、CSS 动画）的时间轴，慢机器上它照真时间走、测到哪一刻说不准。
+ * 停住整页的动画时间轴，要看哪一刻就自己拨 currentTime 或 finish()。只有 Chromium 能用。
+ */
+export async function freezeAnimations(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
+}
+
+/**
  * 页面测试默认关光影（开发、测试、截图时和光影无关的一律关掉，只有测光影或截光影效果时才开；产品默认值 live 不改）。
  * 各文件发给页面的偏好里打头展开它（{ ...NO_LIGHT, ... }），测光影的那几条自己写 lighting: "live" 盖过去。
  * lighting.dom、feel-e6 整个文件测光影，不用它。
@@ -55,6 +65,7 @@ export type Page = {
   setViewportSize(o: { width: number; height: number }): Promise<void>;
   on(ev: "pageerror", fn: (e: Error) => void): void;
   close(o?: { runBeforeUnload?: boolean }): Promise<void>;
+  context(): { newCDPSession(p: Page): Promise<{ send(m: string, a?: unknown): Promise<unknown> }> };
 };
 export type Context = { newPage(): Promise<Page>; setOffline(b: boolean): Promise<void>; close(): Promise<void> };
 export type Browser = { newPage(o?: unknown): Promise<Page>; newContext(o?: unknown): Promise<Context>; close(): Promise<void> };

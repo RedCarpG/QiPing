@@ -10,7 +10,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { freezeAnimations, pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 declare const window: any;
@@ -66,6 +66,8 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     const slides = (page: Page) => page.evaluate(() => document.getElementById("stage").getAnimations().filter((a: any) => a.id === "start-slide").length);
     const herMoves = (page: Page) => page.evaluate(() => (window.__boardGames() as { moves: number }).moves);
     const page = await open({ motion: "normal", sides: { gomoku: "second" } });
+    // 滑的那一下由下面自己拨（seek）
+    await freezeAnimations(page);
     const before = await left(page);
     await page.click("#sheet-go");
     await page.clock.runFor(200);
@@ -73,9 +75,16 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     expect(await flying(page)).toBe(true);
     expect(await slides(page)).toBe(1);
     expect(await left(page)).toBe(before);
-    await page.clock.runFor(500);
+    const seek = (page: Page, f: number) => page.evaluate((f: number) => {
+      const a = document.getElementById("stage").getAnimations().find((a: any) => a.id === "start-slide") as any;
+      const t = a.effect!.getComputedTiming();
+      a.pause();
+      if (f >= 1) a.finish(); else a.currentTime = (t.delay ?? 0) + (Number(t.duration) * f);
+    }, f);
+    await seek(page, 0.5);
     const mid = await left(page);
-    await page.clock.runFor(500);
+    await seek(page, 1);
+    await page.clock.runFor(1000);
     const after = await left(page);
     expect(await slides(page)).toBe(0);
     // 往右挪回正中：滑的中途在两头之间
