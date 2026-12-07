@@ -30,4 +30,5 @@ export function bowlSprite(p: { color: number; r: number }): {
 export function paintProps2d(g: CanvasRenderingContext2D, list: Prop[], o?: { dark?: boolean; light?: number[] }): void;
 export function boxSlots(p: Prop): (Cap & { x: number; y: number; r: number })[];
 export function rightPropTop(kind: string, s: number, H: number): number;
+export function leftPropSpan(kind: string, s: number, bx: number): [number, number] | null;
 export function leftPropBottom(kind: string, s: number, by: number, topClear?: number): number;

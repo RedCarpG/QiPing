@@ -32,7 +32,7 @@ export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], y
   const right = W - (bx + s);
   //宽、中窗口你的那只在窗口右下角，她的在左上角
   // （最左边那一列「枰、五 围 象、玩法签」下面，topClear）。左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截；右边同理（最少露出 0.45 只）
-  const leftX = (half) => (left >= 2 * half + 24 ? Math.max(left / 2, left - half - 30) : Math.min(left - half - 6, half * 0.55));
+  const leftX = (half) => leftCenter(left, half);
   const rightX = (half) => (right >= 2 * half + 24 ? Math.min(W - right / 2, bx + s + half + 30) : Math.min(W + half * 0.45, Math.max(W - (right - half - 6), W - half * 0.55)));
   const topY = Math.max(by, topClear);
   const her = you === 1 ? 2 : 1;
@@ -92,6 +92,18 @@ function cornerSize(kind, s) {
     return { w, h: Math.round(w * 1.5), r: 0 };
   }
   return { w: 0, h: 0, r: Math.round(Math.min(72, Math.max(40, s * 0.1))) };
+}
+
+/** 左边那只摆件的正中（x）：左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截。left：棋盘左沿；half：半宽。 */
+const leftCenter = (/** @type {number} */ left, /** @type {number} */ half) => (left >= 2 * half + 24 ? Math.max(left / 2, left - half - 30) : Math.min(left - half - 6, half * 0.55));
+
+/** 宽、中窗口她那只摆件左右占到哪（#wrap 里的 x；bx 是棋盘左沿）：main.js 看它压不压最左边那一列，压才放到那一列底下。 */
+export function leftPropSpan(kind, s, bx) {
+  const c = cornerSize(kind, s);
+  const half = kind === "xiangqi" ? c.w / 2 : c.r;
+  if (!half) return null;
+  const x = leftCenter(bx, half);
+  return [x - half, x + half];
 }
 
 /** 宽、中窗口窗口右下角那只摆件的上沿（#wrap 里的 y；）：她竖写的那一句在同一边，停在它上面。没有摆件回 H。 */

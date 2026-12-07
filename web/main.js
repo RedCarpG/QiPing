@@ -11,7 +11,7 @@
 // 她的话、记录、局势折线怎么画 side.js；这里把它们接起来，再和插件的 sidecar 那一半说话：每一手报落子和算好的数，
 // 她说什么、记录、棋风笔记都在那边（页面只给数，你打的话是唯一的自由文字）。
 
-import { SLIDE_ID, playSlide } from "./board-slide.js";
+import { SLIDE_ID, delaySlide, onSlideEnd, playSlide, slideEnd, sliding } from "./board-slide.js";
 import { createBoardView } from "./board-view.js";
 import { motion, onMotion, setMotionPref, still } from "./motion.js";
 import { slipsAnim } from "./slips-anim.js";
@@ -22,7 +22,7 @@ import { loadWoods } from "./feel-wood.js";
 import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
 import { createBowlSwap, SWAP_MS } from "./bowl-swap.js";
-import { bowlSprite, boxSlots, leftPropBottom, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
+import { bowlSprite, boxSlots, leftPropBottom, leftPropSpan, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
 import { useBowls, useBoxes, useFeel, warmLayers } from "./feel-hand.js";
 import { createSound, cue, useSound } from "./sound.js";
 import { VOLUME_DEFAULT, cleanVolume, volumeIcon } from "./volume.js";
@@ -355,7 +355,8 @@ const opening = createOpening({
 });
 /** 这一局要播墨雾（startGame 开局前先立起来：开局时她的第一手就排上，不等 play 开始） */
 let ritePending = false;
-const riteHold = () => ritePending || opening.mode() === "mist";
+// 开局时罐收走、棋盘滑到正中、罐再进来（web/bowl-swap.js、web/board-slide.js）：她的第一手也等这一整下
+const riteHold = () => ritePending || opening.mode() === "mist" || sliding() || bowlSwap.busy();
 /** 排着的里面能走的走掉（坐好了、墨雾散了） */
 function flushSeat() {
   if (!seatQueue.length || riteHold()) return;
@@ -365,6 +366,8 @@ function flushSeat() {
   for (const x of go) x.cb();
   render();
 }
+// 棋盘滑完（或不用滑）：等着的第一手接着走
+onSlideEnd(() => flushSeat());
 /** 她要落第一手前问一句：要等（你还没坐好、墨雾还在）就排上、回 true；不用等回 false。 */
 function waitSeat(need, cb) {
   if (!(need && !seated()) && !riteHold()) return false;
@@ -3673,9 +3676,10 @@ function placeSlips() {
   const vis = [.../** @type {HTMLCollectionOf<HTMLElement>} */ (slips.children)].filter((b) => !b.hidden && b.getClientRects().length && b.textContent.trim());
   for (const b of slips.children) b.classList.toggle("first", b === vis[0]);
   const narrow = card.dataset.layout === "narrow";
-  // 最左边那一列（棋签、玩法签）：她那只罐 / 盒、「对话」那一条都从它底下起
+  // 最左边那一列（棋签、玩法签）：她那只罐 / 盒左右压到这一列才放到它底下，不压就和棋盘上沿齐（和右下角你那只对着）；「对话」那一条从罐底下起
   const rail = railBox();
-  const topClear = rail ? Math.round(rail.bottom + 12) : undefined;
+  const herSpan = leftPropSpan(S.kind, b.s, b.x);
+  const topClear = rail && (!herSpan || herSpan[0] < rail.right + 8) ? Math.round(rail.bottom + 12) : undefined;
   // 这一行按钮写在棋盘外框线和画布下沿之间那一条盘边里（web/board-edge.js：layout 让棋盘留够这一条，棋盘画的时候报它从哪儿起）
   const lineY = slipLine(b.s) ?? b.s - slipEdge();
   const band = Math.max(0, b.s - lineY);
@@ -4003,9 +4007,15 @@ function swapBowls(/** @type {any[]} */ list, /** @type {number} */ you, narrow 
     return list;
   }
   const m = motion();
-  if (m !== "off" && prev.kind === S.kind && prev.you && prev.you !== you && (prev.np || S.npOn) && prev.bowls.length === bowls.length) {
-    bowlSwap.start(prev.bowls, bowls, m === "less" ? SWAP_MS.less : prev.np && !S.npOn ? SWAP_MS.start : SWAP_MS.pick, m === "less", narrow);
-  }
+  const same = m !== "off" && prev.kind === S.kind && prev.bowls.length === bowls.length;
+  const ms = SWAP_MS[m === "less" ? "less" : "normal"];
+  // 从新局页开局：两只罐先收到窗外，等棋盘滑到正中再进来（执子换了就换着进来）；棋盘等罐收走再滑
+  if (same && prev.np && !S.npOn && sliding()) {
+    bowlSwap.start(prev.bowls, bowls, ms, { less: m === "less", narrow, cross: !!prev.you && prev.you !== you, wait: true });
+    delaySlide(ms.out);
+  } else if (same && prev.you && prev.you !== you && (prev.np || S.npOn)) bowlSwap.start(prev.bowls, bowls, ms, { less: m === "less", narrow });
+  // 换着的时候棋盘重排了（开局那一下）：进来的落点跟着新的位置
+  else if (bowlSwap.busy()) bowlSwap.retarget(bowls);
   return bowlSwap.busy() ? list.filter((p) => p.type !== "bowl") : list;
 }
 const bowlSwap = createBowlSwap({
@@ -4013,7 +4023,11 @@ const bowlSwap = createBowlSwap({
   wrap: $("wrap"),
   edges: () => edgesOf($("wrap")),
   dark: () => darkTheme(),
-  done: () => render(),
+  done: () => {
+    render();
+    flushSeat();
+  },
+  until: slideEnd,
   // 光照层开着：罐照光照层的光单独算一张（at 是棋盘坐标）
   sprite: (p) => (lighting.on() ? /** @type {any} */ (lighting).litSprite({ ...bowlSprite(p), at: [p.x - propsBoard.x, p.y - propsBoard.y] }) : null),
 });

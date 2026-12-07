@@ -2,7 +2,7 @@
 //   猜先先揭晓（字换成「猜中了 / 猜错了」，停一下再开局；揭晓时再点一下直接开局），按揭晓的结果开；
 //   五子棋你先下：点天元就是第一子落在天元；围棋、象棋点了只是开局；
 //   这条路上不播开局的墨雾；动效「关」直接开局；回到新局页右栏淡入（data-enter）；
-//   两只罐换色时从窗口边滑出去再回来（#props-fly），象棋让子局让掉的子在受让那一方的盒里（盒边「她让的马」），
+//   两只罐换色时从窗口边滑出去再回来（#props-fly），开局时罐先收走、棋盘滑到正中、罐再进来，她的第一手等这一下，象棋让子局让掉的子在受让那一方的盒里（盒边「她让的马」），
 //   一局下完回新局页旧局面洗掉（.board-wash），开局时棋盘滑到正中（start-slide）。
 // 覆盖 web/menu/sheet.js（npStart、guess、npBegin、leaveGhost）、web/kinds.js（rollNext）、web/gomoku-play.js（placeAt）、
 // web/bowl-swap.js、web/board-wash.js、web/board-slide.js、web/xiangqi-play.js（gifts）。
@@ -59,22 +59,36 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await page.close();
   }, 30_000);
 
-  it("开局时棋盘从右栏旁边滑到正中（不跳）；动效「关」直接到位", async () => {
+  const flying = (page: Page) => page.evaluate(() => !document.getElementById("props-fly").hidden);
+
+  it("开局：两只罐先收到窗外，棋盘再从右栏旁边滑到正中，罐再进来；她的第一手等这一整下；动效「关」直接到位", async () => {
     const left = (page: Page) => page.evaluate(() => Math.round(document.getElementById("board").getBoundingClientRect().left));
     const slides = (page: Page) => page.evaluate(() => document.getElementById("stage").getAnimations().filter((a: any) => a.id === "start-slide").length);
+    const herMoves = (page: Page) => page.evaluate(() => (window.__boardGames() as { moves: number }).moves);
     const page = await open({ motion: "normal", sides: { gomoku: "second" } });
     const before = await left(page);
     await page.click("#sheet-go");
-    await page.clock.runFor(20);
+    await page.clock.runFor(200);
+    // 罐在往外走，棋盘还停着等它们
+    expect(await flying(page)).toBe(true);
     expect(await slides(page)).toBe(1);
+    expect(await left(page)).toBe(before);
+    await page.clock.runFor(500);
     const mid = await left(page);
     await page.clock.runFor(500);
     const after = await left(page);
     expect(await slides(page)).toBe(0);
     // 往右挪回正中：滑的中途在两头之间
     expect(after).toBeGreaterThan(before + 20);
-    expect(mid).toBeGreaterThanOrEqual(before);
+    expect(mid).toBeGreaterThan(before);
     expect(mid).toBeLessThan(after);
+    // 罐还在进来，她还没下
+    expect(await flying(page)).toBe(true);
+    expect(await herMoves(page)).toBe(0);
+    await page.clock.runFor(900);
+    expect(await flying(page)).toBe(false);
+    await page.clock.runFor(3000);
+    expect(await herMoves(page)).toBe(1);
     await page.close();
     const off = await open({ motion: "off", sides: { gomoku: "second" } });
     await off.click("#sheet-go");
@@ -138,16 +152,14 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await page.close();
   }, 30_000);
 
-  const flying = (page: Page) => page.evaluate(() => !document.getElementById("props-fly").hidden);
-
   it("新局页挑「执白」：两只罐换位（竖着从窗外对调，画在 #props-fly 上），完了收掉；动效「关」直接换", async () => {
     let page = await open({ motion: "normal", sides: { gomoku: "random" } });
     expect(await flying(page)).toBe(false);
     await page.click('#sheet [data-side="second"]');
     expect(await flying(page)).toBe(true);
-    await page.clock.runFor(400);
+    await page.clock.runFor(800);
     expect(await flying(page)).toBe(true);
-    await page.clock.runFor(500);
+    await page.clock.runFor(600);
     expect(await flying(page)).toBe(false);
     await page.close();
     page = await open({ motion: "off", sides: { gomoku: "random" } });
@@ -156,19 +168,18 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await page.close();
   }, 30_000);
 
-  it("猜错开局：罐跟着换位（你执白）；猜中不换", async () => {
-    let page = await open({ motion: "normal", sides: { gomoku: "random" } }, 0.9);
-    await page.click("#sheet-go");
-    await page.clock.runFor(950);
-    expect(await flying(page)).toBe(true);
-    await page.clock.runFor(900);
-    expect(await flying(page)).toBe(false);
-    await page.close();
-    page = await open({ motion: "normal", sides: { gomoku: "random" } }, 0.1);
-    await page.click("#sheet-go");
-    await page.clock.runFor(950);
-    expect(await flying(page)).toBe(false);
-    await page.close();
+  it("猜先开局：罐收走再进来，猜错了换着进来（你那只白的落在右下）", async () => {
+    const yours = (page: Page) => page.evaluate(() => (window.__boardGames() as { you: number }).you);
+    for (const [rng, you] of [[0.9, 2], [0.1, 1]] as const) {
+      const page = await open({ motion: "normal", sides: { gomoku: "random" } }, rng);
+      await page.click("#sheet-go");
+      await page.clock.runFor(950);
+      expect(await flying(page)).toBe(true);
+      await page.clock.runFor(2200);
+      expect(await flying(page)).toBe(false);
+      expect(await yours(page)).toBe(you);
+      await page.close();
+    }
   }, 30_000);
 
   it("象棋让子：新局页上让掉的子就在受让那一方的盒边写着（她让你双马在你那只、你让她车马在她那只），开了局还在", async () => {
