@@ -3708,8 +3708,10 @@ function placeSlips() {
     if (paper.hidden) continue;
     // 窄窗口纸开着时在棋盘下面，接在纸签那一行下面
     const low = narrow && open;
-    const top = low ? Math.round(Math.max(b.y + b.s + 8, sy + sh + 6)) : Math.max(8, b.y);
-    const ht = Math.max(low ? 160 : 220, narrow ? H - top - 8 : Math.min(H - top - 8, b.s));
+    // 左边「对话」那张（宽、中窗口）：从最左那一列（枰、棋签、玩法签）底下起，不压它们；下沿照旧和棋盘齐
+    const belowRail = paper === ch && rail && !narrow;
+    const top = low ? Math.round(Math.max(b.y + b.s + 8, sy + sh + 6)) : belowRail ? Math.max(8, b.y, rail.bottom + 8) : Math.max(8, b.y);
+    const ht = Math.max(low ? 160 : 220, narrow ? H - top - 8 : Math.min(H - top - 8, belowRail ? b.y + b.s - top : b.s));
     paper.style.top = `${Math.round(top)}px`;
     paper.style.height = `${Math.round(ht)}px`;
     paper.style.setProperty("--chat-w", `${pw}px`);
