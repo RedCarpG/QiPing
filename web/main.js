@@ -1267,6 +1267,8 @@ const sideMode = () => !S.viewing && !S.review && !S.branch && primerOn();
 S.chatOpen = false;
 /** 下完了一次只开一张纸的窗口没自动拉开对话：她那一句还没看（autoReview）。 */
 S.chatUnseen = false;
+/** 左下那一列收着时她新说了几句的起点（她说过的句数）；-1：还没画过。 */
+let chatSeenN = -1;
 const AUTO_REVIEW_MS = 520;
 /** 下完一局、大字和印播完以后，停多久再拉开笺去复盘（动效「少」「关」不停）。 */
 const AUTO_REVIEW_WAIT = 900;
@@ -1428,14 +1430,23 @@ function renderChat() {
     if (S.lastPaper === "ledger") S.chatOpen = false;
     else S.ledgerOpen = false;
   }
+  // 宽、中窗口：左下角一列（css/talk.css）；窄窗口照旧是那张纸
+  const stack = card.dataset.layout !== "narrow";
+  chat.classList.toggle("stack", stack);
+  const opened = stack && S.chatOpen && show && !chat.classList.contains("open");
   chat.classList.toggle("open", S.chatOpen);
   chat.classList.toggle("peek", S.chatOpen && peek.chat);
+  // 收着时她新说了几句：开着、头一次画、换了一局（句数变少）时记下看到哪儿
+  const herN = S.feed.filter((e) => e.kind === "her" && e.text).length;
+  if (chatSeenN < 0 || S.chatOpen || herN < chatSeenN) chatSeenN = herN;
+  const fresh = stack && !S.chatOpen ? herN - chatSeenN : 0;
+  $("chat-new").textContent = fresh > 0 ? String(fresh) : "";
   // 窄窗口：纸开着时棋盘缩到上面、纸在下面（layout 里的 lowPaper），开、收了要重排
   const low = (S.chatOpen && show) || (S.ledgerOpen && !$("ledger").hidden);
   if (card.dataset.layout === "narrow" && low !== rvWas) queueMicrotask(layout);
   $("chat-toggle").setAttribute("aria-expanded", String(S.chatOpen));
   // 左沿那一条竖写的「对话」一直是这两个字（开着时挪到纸的右沿，再点收回）
-  $("chat-toggle").setAttribute("aria-label", S.chatOpen ? "收起对话" : S.chatUnseen ? "对话（她有一句新的）" : "对话");
+  $("chat-toggle").setAttribute("aria-label", S.chatOpen ? "收起对话" : fresh > 0 ? `对话（她新说了 ${fresh} 句）` : S.chatUnseen ? "对话（她有一句新的）" : "对话");
   $("chat-toggle").title = S.chatOpen ? "收起（Esc）" : "对话：她说的、和她说";
   $("chat-panel").inert = !S.chatOpen;
   // 「这一局」那一页（#p-game：她的神色、对话、和她说）：开着时挪进左边那张纸（一直看得见），收起时回侧边栏（菜单「棋录」那一页也是它）
@@ -1445,8 +1456,66 @@ function renderChat() {
   if (!S.chatOpen && pg.parentNode !== $("side")) $("side").insertBefore(pg, $("p-primer"));
   if (S.chatOpen) pg.hidden = false;
   pg.inert = false;
+  if (stack && S.chatOpen) ageFeed();
+  if (opened) queueMicrotask(riseTalk);
   renderLedger();
 }
+/** 左下那一列里旧话一层比一层淡、糊：从最新那条（0）往上数第几条，取这一档（再往上都是最后一档）。 */
+const TALK_FADE = [1, 0.82, 0.64, 0.48, 0.34, 0.24, 0.16];
+const TALK_BLUR = [0, 0.3, 0.7, 1.1, 1.6, 2.1, 2.6];
+/** 指上去、滚、在里面打字时整列清楚；移开这么久再淡回去。 */
+const TALK_CLEAR_MS = 2000;
+function ageFeed() {
+  const rows = [.../** @type {HTMLCollectionOf<HTMLElement>} */ ($("feed").children)];
+  rows.forEach((r, k) => {
+    const age = Math.min(rows.length - 1 - k, TALK_FADE.length - 1);
+    r.style.setProperty("--o", String(TALK_FADE[age]));
+    r.style.setProperty("--bl", `${TALK_BLUR[age]}px`);
+  });
+}
+/** 拉开那一下：最下面几条（和她说、她的神色、最新几句）一条条升上来，0.3 秒内到齐；动效「少」只淡入，「关」直接在。 */
+function riseTalk() {
+  const m = motion();
+  if (m === "off") return;
+  const rows = [.../** @type {HTMLCollectionOf<HTMLElement>} */ ($("feed").children)].slice(-5).reverse();
+  const items = [$("askbox"), $("mood"), ...rows].filter((e) => e && !e.hidden && e.getClientRects().length);
+  items.forEach((e, k) =>
+    e.animate(m === "normal" ? [{ opacity: 0, translate: "0 10px" }, {}] : [{ opacity: 0 }, {}], {
+      duration: 180,
+      delay: Math.min(k, 6) * 20,
+      easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      fill: "backwards",
+    }),
+  );
+}
+let talkClearT = 0;
+function clearTalk(on) {
+  const c = $("chat");
+  clearTimeout(talkClearT);
+  if (on) c.classList.add("clear");
+  else
+    talkClearT = window.setTimeout(() => {
+      if (!$("chat-panel").matches(":hover") && !talkFocus()) c.classList.remove("clear");
+    }, TALK_CLEAR_MS);
+}
+/** 键盘在这一列里（输入框不算：拉开时焦点本来就在那儿，算了整列就一直清楚）。 */
+const talkFocus = () => {
+  const a = document.activeElement;
+  return !!a && a !== $("ask") && $("chat-panel").contains(a);
+};
+$("chat-panel").addEventListener("pointerenter", () => clearTalk(true));
+$("chat-panel").addEventListener("focusin", () => talkFocus() && clearTalk(true));
+for (const ev of ["pointerleave", "focusout"]) $("chat-panel").addEventListener(ev, () => clearTalk(false));
+// 往上滚（滚轮、手指）：拉开时代码滚到底那一下不算
+for (const ev of ["wheel", "touchmove"])
+  $("chat-panel").addEventListener(
+    ev,
+    () => {
+      clearTalk(true);
+      clearTalk(false);
+    },
+    { passive: true },
+  );
 /** 右边「本局」那张纸有没有东西：象棋的记谱、围棋的形势（#gopanel 看得见），或者有得复盘。五子棋下着时没有，纸签也不出。 */
 function renderLedgerShown(show) {
   const led = $("ledger");
@@ -3545,6 +3614,23 @@ const ONE_FADE = 6000;
 let oneSeen = "";
 let oneT = 0;
 const slipsMotion = slipsAnim({ motion });
+/** 左下那一列「对话」：离窗口左沿多远；收着那一行（和棋盘下沿齐）连上下空多高；
+ * 左边桌面够宽（TALK_DESK）就只铺在桌面上、压进棋盘边一点；不够（中等窗口）至少 TALK_MIN 宽、压到棋盘上（底下糊开），最多窗口宽的 TALK_MAX_K。 */
+const TALK_LEFT = 10;
+const TALK_TAB = 40;
+const TALK_DESK = 240;
+const TALK_MIN = 340;
+const TALK_MAX_K = 0.42;
+/** 左下那一列摆在哪（#wrap 里）：上沿在最左那一列和她的罐 / 盒底下，下沿和棋盘下沿齐（收着那一行在最底下）。 */
+function talkBox(b, W, H, rail, topClear) {
+  const propsOn = !$("board").hidden && !sheetCovers();
+  const bottom = Math.round(Math.min(H - 6, b.y + b.s));
+  const top0 = Math.max(8, rail ? rail.bottom + 8 : 0, propsOn ? leftPropBottom(S.kind, b.s, b.y, topClear) + 8 : 0);
+  const top = Math.round(Math.min(top0, bottom - TALK_TAB - 120));
+  const desk = b.x - TALK_LEFT;
+  const w = Math.round(desk >= TALK_DESK ? desk + 14 : Math.min(W * TALK_MAX_K, Math.max(TALK_MIN, desk + 150)));
+  return { left: TALK_LEFT, top, bottom, w };
+}
 function placeSlips() {
   const wrap = $("wrap");
   const W = wrap.clientWidth;
@@ -3604,7 +3690,14 @@ function placeSlips() {
   const pw = narrow ? Math.round(Math.min(W - tabW - 12, 340)) : paperW(W, roomL, roomR);
   // 中等窗口纸拉开时压着棋盘沿：这一行停在纸中间。按纸拉开后的位置算（贴窗沿、pw 宽），不量正在滑进来的纸
   if (!narrow && S.ledgerOpen && !$("ledger").hidden) R = Math.min(R, W - pw - tabW - 6);
-  if (!narrow && S.chatOpen && !$("chat").hidden) L = Math.max(L, pw + tabW + 6);
+  // 「对话」在左下一列（宽、中窗口）：收着那一行、开着那一列压到棋盘时，这一行从它们右边起
+  const ch = $("chat");
+  const talk = !narrow && !ch.hidden && ch.classList.contains("stack") ? talkBox(b, W, H, rail, topClear) : null;
+  if (talk) {
+    const tog = $("chat-toggle");
+    L = Math.max(L, talk.left + tog.offsetLeft + tog.offsetWidth + 6);
+    if (S.chatOpen && talk.bottom - TALK_TAB > rowY) L = Math.max(L, talk.left + talk.w + 6);
+  } else if (!narrow && S.chatOpen && !ch.hidden) L = Math.max(L, pw + tabW + 6);
   for (const id of ["seal", "colophon"]) {
     const e = $(id);
     if (e.hidden) continue;
@@ -3676,19 +3769,19 @@ function placeSlips() {
   if (S.npOn) placeNewPage({ x: b.x, y: b.y, s: b.s, W, H, narrow, tab: chatTab(), gap: DESK_GAP, w: Math.min(deskMin() + 40, rootEm() * 26), bottom: Math.max(b.y + 160, rightPropTop(S.kind, b.s, H) - 12) });
   // 她那一句（宽、中窗口）：她那一边（棋盘左边那条桌面）的正中，从她的罐 / 盒底下往下到棋盘下沿
   const hl = $("herline");
-  const ch = $("chat");
   const ld = $("ledger");
   if (!hl.hidden) {
     const say = $("herline-say");
     const other = $("herline-mood").offsetHeight + $("herline-offer").offsetHeight + 40;
     // 左上角是她那只罐 / 盒，这一句从它底下起
     const propsOn = !$("board").hidden && !sheetCovers();
-    const bottom = b.y + b.s - 30;
+    // 左下那一行「对话」在棋盘下沿那一截：让开它
+    const bottom = b.y + b.s - (talk ? TALK_TAB + 8 : 30);
     const top0 = Math.max(b.y + Math.min(24, b.s * 0.04), propsOn ? leftPropBottom(S.kind, b.s, b.y, topClear) + 16 : 0);
     const avail = Math.max(60, bottom - top0 - other);
     fitHerline(say, avail, H >= 640 ? HERLINE_MIN : HERLINE_MIN_LOW);
     // 左沿让出那一条竖写的「对话」
-    const lx = ch.hidden ? 0 : chatTab();
+    const lx = ch.hidden || talk ? 0 : chatTab();
     const room = b.x - lx;
     hl.style.left = `${Math.round(lx + Math.max(8, (room - hl.offsetWidth) / 2))}px`;
     hl.style.top = `${Math.round(top0)}px`;
@@ -3704,8 +3797,14 @@ function placeSlips() {
     else delete card.dataset.onePaper;
     if (onePaper && S.chatOpen && S.ledgerOpen) queueMicrotask(render);
   }
+  if (talk) {
+    ch.style.left = `${talk.left}px`;
+    ch.style.top = `${talk.top}px`;
+    ch.style.height = `${talk.bottom - talk.top}px`;
+    ch.style.setProperty("--chat-w", `${talk.w}px`);
+  } else ch.style.left = "";
   for (const [paper, open] of [[ch, S.chatOpen], [ld, S.ledgerOpen]]) {
-    if (paper.hidden) continue;
+    if (paper.hidden || (paper === ch && talk)) continue;
     // 窄窗口纸开着时在棋盘下面，接在纸签那一行下面
     const low = narrow && open;
     // 左边「对话」那张（宽、中窗口）：从最左那一列（枰、棋签、玩法签）底下起，不压它们；下沿照旧和棋盘齐

@@ -2,7 +2,7 @@
 // （web/main.js 的 paperShift，子最远到哪由三块棋盘画的时候报：web/board-edge.js 的 noteReach）。
 // 只开「对话」、两张一起开时棋盘不挪（下完了先开对话再开本局，棋盘不能来回挪）。
 // 两张一起开、一次只开一张（onePaper）的判断不跟着变：1200×780、1440×900 两张能一起开，900×640 一次一张。
-// 左边「对话」那张纸从最左那一列（枰、棋签、玩法签）底下起，不压它们，下沿和棋盘齐。
+// 左边「对话」（宽、中窗口是左下一列）从最左那一列（枰、棋签、玩法签）底下起，不压它们；收着那一行和棋盘下沿齐，拉开的那一列在它上面。
 // 要无头 Chromium（Playwright）：装了才跑。时间一律用假时钟（pauseClock）。
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -150,7 +150,7 @@ describe.skipIf(!pw)("只开「本局」时棋盘让开（页面）", () => {
     [1200, 780],
     [900, 640],
   ] as const) {
-    it(`${w}×${h} 复盘时拉开「对话」：纸不压最左那一列（棋签、玩法签），下沿和棋盘齐`, async () => {
+    it(`${w}×${h} 复盘时拉开「对话」：不压最左那一列（棋签、玩法签），收着那一行和棋盘下沿齐、那一列在它上面`, async () => {
       const page = await openReview(w, h);
       await page.click("#chat .chat-toggle");
       await page.clock.runFor(1000);
@@ -163,13 +163,15 @@ describe.skipIf(!pw)("只开「本局」时棋盘让开（页面）", () => {
           open: document.getElementById("chat").classList.contains("open"),
           top: paper.top,
           bottom: paper.bottom,
+          tog: box(document.getElementById("chat-toggle")),
           railBottom: Math.max(...rail.map((b: any) => b.bottom)),
           boardBottom: box(document.getElementById("board")).bottom,
         };
       });
       expect(r.open).toBe(true);
       expect(r.top).toBeGreaterThanOrEqual(r.railBottom);
-      expect(Math.abs(r.bottom - r.boardBottom)).toBeLessThan(2);
+      expect(Math.abs(r.tog.bottom - r.boardBottom)).toBeLessThan(2);
+      expect(r.bottom).toBeLessThanOrEqual(r.tog.top);
       await page.close();
     }, 60_000);
   }

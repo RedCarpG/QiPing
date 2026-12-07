@@ -108,7 +108,8 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       await endUntilReview(page);
       const s = await st(page);
       expect(s.rv, String(size.w)).toBe(true);
-      expect(s.lw, String(size.w)).toBe(talk);
+      // 窄窗口两张都是纸、一样宽；宽、中窗口「对话」是左下一列（test/talk-stack.dom.test.ts），不比
+      if (size.w < 600) expect(s.lw, String(size.w)).toBe(talk);
       const clipped = await page.evaluate(() => {
         const r = document.getElementById("ledger").getBoundingClientRect();
         return [...document.querySelectorAll("#p-review button")]
@@ -314,16 +315,16 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
   }, 60_000);
   // 以前笺宽只看窗口（0.34 × 宽，夹在 250–380）、根字号到 14px 为止、纸签写死 26px：字号「大」比「中」挤；
   // 大屏幕上放大以后字不跟着大，笺还是 380。现在纸宽 27 个根字号（最多窗口宽的 0.4，也不超过棋盘旁边那一截，最窄 300），根字号到 17px，纸签 max(26px, 1.75rem)
-  it("笺跟着字号宽：「大」比「中」宽；大屏幕放大以后字、笺、纸签跟着大，纸签里的「对话」不被裁", async () => {
+  it("笺跟着字号宽：「大」比「中」宽；大屏幕放大以后字、笺、纸签跟着大，纸签里的「本局」不被裁", async () => {
     const measure = (page: Page) =>
       page.evaluate(() => {
-        const t = document.getElementById("chat-toggle").getBoundingClientRect();
-        const s = document.querySelector("#chat-toggle .chat-tab").getBoundingClientRect();
+        const t = document.getElementById("ledger-toggle").getBoundingClientRect();
+        const s = document.querySelector("#ledger-toggle .chat-tab").getBoundingClientRect();
         return {
           em: parseFloat(getComputedStyle(document.documentElement).fontSize),
-          w: Math.round(document.getElementById("chat").getBoundingClientRect().width),
+          w: Math.round(document.getElementById("ledger").getBoundingClientRect().width),
           // 看得见的纸签宽：盒子减去透明边（透明边只用来把点得到的范围凑到 32px）
-          tab: t.width - parseFloat(getComputedStyle(document.getElementById("chat-toggle")).borderLeftWidth) - parseFloat(getComputedStyle(document.getElementById("chat-toggle")).borderRightWidth),
+          tab: t.width - parseFloat(getComputedStyle(document.getElementById("ledger-toggle")).borderLeftWidth) - parseFloat(getComputedStyle(document.getElementById("ledger-toggle")).borderRightWidth),
           hit: t.width,
           tabText: s.width,
         };
@@ -333,8 +334,8 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       await page.evaluate((p: Msg) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, textSize, textV: 2, motion: "off" });
       await page.clock.runFor(50);
       await playing(page);
-      await page.click("#chat-toggle");
-      await page.clock.runFor(300);
+      // 「本局」那张纸（复盘）：下完了自己拉开
+      await endUntilReview(page);
       const m = await measure(page);
       await page.close();
       return m;

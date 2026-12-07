@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="css/menu.css" />
     <link rel="stylesheet" href="css/paper.css" />
     <link rel="stylesheet" href="css/slips.css" />
+    <link rel="stylesheet" href="css/talk.css" />
     <!-- 风格：色板、氛围、棋盘和子（换风格只换这个文件） -->
     <link rel="stylesheet" href="theme.css" />
     <!-- 围棋的主题（<html data-game="go"> 时盖掉上面那份的棋盘、子的颜色） -->
@@ -359,7 +360,7 @@
                下完了复盘那一页 #p-review 压在上面）。平常只露窗沿一条竖写的纸签；悬停一会儿拉开、移开收回，点了钉住，再点纸签或 Esc 收回。
                动效「少」只淡入淡出、「关」直接出。placeSlips 摆（上下和棋盘齐）；窄窗口两张都摆在棋盘下面，一次只开一张 -->
           <section id="chat" class="chat her" aria-label="对话">
-            <button id="chat-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="对话"><span class="chat-tab">对话</span></button>
+            <button id="chat-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="对话"><span class="chat-tab">对话</span><span id="chat-new" class="chat-new"></span></button>
             <div id="chat-panel" class="chat-panel">
               <div id="chat-head" class="chat-head" aria-hidden="true">对话</div>
               <div id="chat-body" class="chat-body"></div>

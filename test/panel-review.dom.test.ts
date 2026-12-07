@@ -44,7 +44,6 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
       const head = document.getElementById("ledger-head");
       return {
         talk: document.getElementById("chat").classList.contains("open"),
-        talkW: Math.round(document.getElementById("chat").getBoundingClientRect().width),
         hidden: chat.hidden,
         open: chat.classList.contains("open"),
         rv: chat.classList.contains("rv"),
@@ -136,8 +135,7 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     expect(p.panelW).toBe(0);
     expect(p.board).toEqual(before);
     expect(p.chat.w).toBeGreaterThanOrEqual(250);
-    // 和左边对话那张一样宽，贴着窗口右沿；棋盘照旧不动，纸压住棋盘右沿一点。详细的在 test/panel-paper.dom.test.ts
-    expect(p.chat.w).toBe(p.talkW);
+    // 贴着窗口右沿；棋盘照旧不动，纸压住棋盘右沿一点。详细的在 test/panel-paper.dom.test.ts
     expect(p.chat.x + p.chat.w).toBe(1200);
     // Esc：不复盘了、纸收起；再拉开「本局」照旧是复盘
     await page.keyboard.press("Escape");
