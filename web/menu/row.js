@@ -19,7 +19,7 @@
 //   3. 在 css/sheet.css「新局页」一节给它一个 order（右栏从上到下的位置），不用别的版式。
 //   4. 本行该不该出由 renderSheet 里对应的 renderXxx 管（hidden 属性），展开状态在行元素的 data-open 上，重画不丢。
 // 不在「换」里的行（执子三选一、指点开关）直接用单选或 role="switch"，不套 data-row。
-// 窄窗口（手机）还是旧样子：收着只露选着的那一档，展开在原地列成一列（css/sheet.css 窄窗口那几条）。
+// 窄窗口（手机）同样三列；限时、花样、让子那几行整行搬进「更多」一行的小单子（sheet.js 的 foldMore），在里面一段一样、选项摊开。
 
 /** @param {Element} row */
 export const isOpen = (row) => row.hasAttribute("data-open");

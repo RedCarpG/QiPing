@@ -263,12 +263,14 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.close();
   }, 30_000);
 
-  it("窄窗口：新局页在棋盘下面，玩法那一行留着（没有「指点」，指点局亮「对弈」）", async () => {
+  it("窄窗口：新局页在棋盘下面，玩法在上沿的玩法签上（没有「指点」，指点局亮「对弈」）", async () => {
     const page = await open({ mode: "guide" }, { width: 380, height: 600 });
     const s = await shown(page);
-    expect(s).toMatchObject({ page: null, sheet: true, modesRow: true, level: true, hand: true, coach: true, coachOn: true });
-    expect(await page.evaluate(() => document.querySelector('#sheet [data-mode="guide"]').getClientRects().length)).toBe(0);
-    expect(await page.evaluate(() => document.querySelector('#sheet [data-mode="play"]').getAttribute("aria-checked"))).toBe("true");
+    expect(s).toMatchObject({ page: null, sheet: true, modesRow: false, level: true, hand: true, coach: true, coachOn: true, more: false });
+    expect(await page.evaluate(() => document.querySelector('#modes [data-rail="guide"]'))).toBeNull();
+    expect(await page.getAttribute('#modes [data-rail="play"]', "aria-selected")).toBe("true");
+    // 一栏摊开放得下：不滚
+    expect(await page.evaluate(() => { const c = document.querySelector("#sheet .sheet-col"); return c.scrollHeight - c.clientHeight; })).toBeLessThanOrEqual(1);
     await page.close();
   }, 30_000);
 

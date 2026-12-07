@@ -74,22 +74,6 @@
 .strip .modeline:empty {
   display: none;
 }
-/* 启蒙、残局、游历里的「换玩法」：和「换成对弈」那几个一样的小框，墨色，一直在 */
-.strip .swap {
-  flex: none;
-  font-size: 1.15rem;
-  line-height: 1.9rem;
-  padding: 0 0.8rem;
-  border-color: var(--accent);
-  color: var(--accent);
-  letter-spacing: 0.08em;
-}
-.strip .swap[aria-expanded="true"] {
-  background: var(--accent-soft);
-}
-.strip .swap[hidden] {
-  display: none;
-}
 
 .main {
   position: relative;
@@ -1436,49 +1420,31 @@ textarea {
 .np-hint span:empty {
   display: none;
 }
-/* 窄窗口：右栏在棋盘下面，每一行压成「标签　值　换」一行 */
-.card[data-layout="narrow"] .sheet[data-np] .sheet-col {
-  gap: 0.9rem;
-}
-.card[data-layout="narrow"] .sheet[data-np] h2 {
-  font-size: 2.2rem;
-}
-.card[data-layout="narrow"] .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-modes) {
-  row-gap: 0.3rem;
-}
-.card[data-layout="narrow"] .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-modes) .lbl {
-  flex: 0 0 4.8rem;
-}
-.card[data-layout="narrow"] .sheet[data-np] .seg button {
-  font-size: 1.4rem;
-}
 /* 窄窗口菜单整屏盖着：底下那一列不透出来 */
 .card[data-layout="narrow"][data-menu] .sheet[data-np] .sheet-col {
   visibility: hidden;
 }
-/* 窄窗口花样还在细则里一排小签（没有值那一列、没有「换」） */
-.row-val,
-.card[data-layout="narrow"] #variants .row-change {
+.row-val {
   display: none;
 }
 
-/* ── 新局页一行一样（宽、中窗口）：标签 | 现在的值 | 最右一列（交换图标或开关）──
+/* ── 新局页一行一样（三种窗口）：标签 | 现在的值 | 最右一列（交换图标或开关）──
    「换」开的小单子贴着这一行下沿、和这一行一样宽，不透明，浮在下面几行上面（不推开它们）：右栏高度不随展开变，不滚。
    细则拿掉了：花样是一行「花样　不开　换」，单子里几枚可勾；换玩法在最左边一列的玩法签上 */
-.card:not([data-layout="narrow"]) .sheet[data-np] .sheet-col {
+.card[data-layout] .sheet[data-np] .sheet-col {
   gap: 0;
   overflow: visible;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] h2 {
+.card[data-layout] .sheet[data-np] h2 {
   margin-bottom: 1.2rem;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-more, #sheet-modes) {
+.card[data-layout] .sheet[data-np] :is(#sheet-more, #sheet-modes) {
   display: none !important;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #variants:not([hidden]) {
+.card[data-layout] .sheet[data-np] #variants:not([hidden]) {
   display: grid !important;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc, #sheet-xqhc, #jq-set) {
+.card[data-layout] .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc, #sheet-xqhc, #jq-set, #sheet-extra) {
   position: relative;
   display: grid;
   grid-template-columns: 4.4rem minmax(0, 1fr) max(2.6rem, 32px);
@@ -1489,7 +1455,7 @@ textarea {
   padding: 0.35rem 0;
   border-bottom: 1px dashed var(--hair);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc, #sheet-xqhc, #jq-set) > .lbl {
+.card[data-layout] .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc, #sheet-xqhc, #jq-set, #sheet-extra) > .lbl {
   grid-column: 1;
   grid-row: 1;
   flex: none;
@@ -1498,7 +1464,7 @@ textarea {
   letter-spacing: 0.3em;
   color: var(--muted);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] .row-val {
+.card[data-layout] .sheet[data-np] .row-val {
   display: block;
   grid-column: 2;
   grid-row: 1;
@@ -1510,10 +1476,10 @@ textarea {
   letter-spacing: 0.12em;
   color: var(--text);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] .row-val.off {
+.card[data-layout] .sheet[data-np] .row-val.off {
   color: var(--muted);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] .row-change {
+.card[data-layout] .sheet[data-np] .row-change {
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
@@ -1528,8 +1494,8 @@ textarea {
     color 0.18s,
     background 0.18s;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] .row-change:hover,
-.card:not([data-layout="narrow"]) .sheet[data-np] .row-change[aria-expanded="true"] {
+.card[data-layout] .sheet[data-np] .row-change:hover,
+.card[data-layout] .sheet[data-np] .row-change[aria-expanded="true"] {
   color: var(--text);
   background: var(--accent-soft);
 }
@@ -1539,49 +1505,40 @@ textarea {
   filter: none;
   pointer-events: none;
 }
-/* 窄窗口「换」也是这个图标（旧样子：跟在值后面），不要原来的虚线下划 */
-.card[data-layout="narrow"] .sheet[data-np] .row-change {
-  display: inline-grid;
-  place-items: center;
-  align-self: center;
-  min-width: 32px;
-  min-height: 32px;
-  border-bottom: 0;
-}
 /* 执子：三个选项摆在值那一列（最右一列空着，选项可以伸过去） */
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-side > .seg {
+.card[data-layout] .sheet[data-np] #sheet-side > .seg {
   grid-column: 2 / 4;
   grid-row: 1;
   gap: 0.4rem 1.5rem;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #side-note:not(:empty) {
+.card[data-layout] .sheet[data-np] #side-note:not(:empty) {
   grid-column: 1 / -1;
   grid-row: 2;
 }
 /* 指点：值那一列一个小「?」，开关在最右一列 */
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-coach .np-help {
+.card[data-layout] .sheet[data-np] #sheet-coach .np-help {
   grid-column: 2;
   grid-row: 1;
   justify-self: start;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-coach .np-switch {
+.card[data-layout] .sheet[data-np] #sheet-coach .np-switch {
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
   margin: 0;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] .np-help:hover ~ .np-tip,
-.card:not([data-layout="narrow"]) .sheet[data-np] .np-help:focus-visible ~ .np-tip {
+.card[data-layout] .sheet[data-np] .np-help:hover ~ .np-tip,
+.card[data-layout] .sheet[data-np] .np-help:focus-visible ~ .np-tip {
   z-index: 6;
   top: calc(100% + 1px);
   background: var(--pop);
   box-shadow: 0 0.5rem 1.2rem rgb(0 0 0 / 0.18);
 }
 /* 小单子：收着不出；展开贴着这一行下沿（data-up：窗口下沿放不下时贴着上沿往上开），左右和这一行齐 */
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row] > :is(.seg, .chips) {
+.card[data-layout] .sheet[data-np] [data-row] > :is(.seg, .chips) {
   display: none;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) {
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) {
   position: absolute;
   z-index: 6;
   left: 0;
@@ -1598,12 +1555,12 @@ textarea {
   border-radius: 0.3rem;
   box-shadow: 0 0.5rem 1.2rem rgb(0 0 0 / 0.18);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open][data-up] > :is(.seg, .chips) {
+.card[data-layout] .sheet[data-np] [data-row][data-open][data-up] > :is(.seg, .chips) {
   top: auto;
   bottom: calc(100% + 1px);
 }
 /* 单子里一档一行：字和上面那一行的值对齐（让过标签那一列），选着的、勾着的右边一个朱点 */
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button {
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button {
   all: unset;
   position: relative;
   box-sizing: border-box;
@@ -1617,21 +1574,21 @@ textarea {
   color: var(--muted);
   cursor: pointer;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button[hidden] {
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button[hidden] {
   display: none;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is(:hover, :focus-visible) {
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is(:hover, :focus-visible) {
   background: var(--accent-soft);
   color: var(--text);
   outline: none;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"]) {
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"]) {
   color: var(--text);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button::before {
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button::before {
   display: none;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button::after {
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button::after {
   content: "";
   display: block;
   flex: none;
@@ -1642,11 +1599,11 @@ textarea {
   border-radius: 50%;
   background: transparent;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"])::after {
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"])::after {
   background: var(--vermilion);
 }
 /* 可多选的（花样）：没勾的那一格画一个空圈，看得出能勾 */
-.card:not([data-layout="narrow"]) .sheet[data-np] [data-row][data-open] > .chips > button[aria-pressed="false"]::after {
+.card[data-layout] .sheet[data-np] [data-row][data-open] > .chips > button[aria-pressed="false"]::after {
   box-shadow: inset 0 0 0 1px var(--edge);
 }
 
@@ -1654,7 +1611,7 @@ textarea {
    路数是标题底下那一行「围棋 · 9 路」（标签不出，读屏照旧念「路数」），最右一个「换」；让子一行「让子　不让　换」，
    换开的小单子上面一排谁让谁（挑了不收）、下面一排几子。让子局盘上星位的子已经摆好（go-play.js 的 drawBoard），白先下：
    她让你，天元一圈朱环（请她先下）；你让她，天元悬一颗你的白子。 */
-.card:not([data-layout="narrow"]) .sheet[data-np] #go-set:not([hidden]) {
+.card[data-layout] .sheet[data-np] #go-set:not([hidden]) {
   display: contents !important;
 }
 .sheet[data-np] #sheet-size {
@@ -1666,38 +1623,38 @@ textarea {
 .sheet[data-np]:has(#go-set:not([hidden])) #sheet-line {
   display: none;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-size {
+.card[data-layout] .sheet[data-np] #sheet-size {
   min-height: 0;
   margin-top: -0.9rem;
   padding: 0 0 0.6rem;
   border-bottom: 0;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-size > .lbl {
+.card[data-layout] .sheet[data-np] #sheet-size > .lbl {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] #sheet-size > .row-val {
+.card[data-layout] .sheet[data-np] #sheet-size > .row-val {
   grid-column: 1 / 3;
   font-size: 1.2rem;
   letter-spacing: 0.1em;
   color: var(--muted);
 }
 /* 让子的小单子：两段，各自一排 */
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc)[data-open] > .hc-pop {
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc)[data-open] > .hc-pop {
   gap: 0.5rem;
   padding: 0.6rem 0.8rem 0.7rem calc(4.4rem + 0.8rem);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg {
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg {
   display: flex;
   flex-direction: row;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.3rem 0.4rem;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button {
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button {
   all: unset;
   box-sizing: border-box;
   display: inline-grid;
@@ -1711,23 +1668,23 @@ textarea {
   color: var(--muted);
   cursor: pointer;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button[hidden] {
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button[hidden] {
   display: none;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button:is(:hover, :focus-visible) {
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button:is(:hover, :focus-visible) {
   background: var(--accent-soft);
   color: var(--text);
   outline: none;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button[aria-checked="true"] {
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button[aria-checked="true"] {
   color: var(--text);
   box-shadow: inset 0 -2px 0 var(--vermilion);
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button:disabled {
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-.card:not([data-layout="narrow"]) .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg.giver {
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg.giver {
   padding-bottom: 0.4rem;
   border-bottom: 1px dashed var(--hair);
 }
@@ -1774,7 +1731,7 @@ textarea {
    盘上摆着开局的子（让子局少了让掉的、揭棋除帅将都扣着；xiangqi-play.js 的 drawBoard），点的地方是河界正中：
    猜先帅将叠着，执红一枚帅，执黑一枚淡帅（她的）；让先受让的执黑先走，悬的是将。
    底下的字放在河界那条带上、分在子的左右两边（压不到兵）。让子一行同围棋（两排的小单子），揭棋的规则开关成「花样」一行。 */
-.card:not([data-layout="narrow"]) .sheet[data-np] #xq-set:not([hidden]) {
+.card[data-layout] .sheet[data-np] #xq-set:not([hidden]) {
   display: contents !important;
 }
 .sheet[data-np] #sheet-xqhc {
@@ -1852,4 +1809,110 @@ textarea {
   grid-column: 3;
   justify-self: start;
   text-align: left;
+}
+
+/* ── 新局页：窄窗口（手机）──
+   右栏在棋盘下面，同样三列、行矮一点；「新局」和那一行小字并在一行。限时、花样、让子并成一行「更多」
+   （sheet.js 的 foldMore 把那几行搬进它的小单子）：单子里一段一样，上面小标签、下面选项摊开，点了不收。 */
+.card[data-layout="narrow"] .sheet[data-np] h2 {
+  display: flex;
+  align-items: baseline;
+  flex-shrink: 0;
+  gap: 1rem;
+  margin-bottom: 0.4rem;
+  font-size: 2.2rem;
+}
+.card[data-layout="narrow"] .sheet[data-np] h2 small {
+  margin: 0;
+}
+.card[data-layout="narrow"] .sheet[data-np] [data-row],
+.card[data-layout="narrow"] .sheet[data-np] :is(#sheet-side, #sheet-coach) {
+  flex-shrink: 0;
+  min-height: 3rem;
+  padding: 0.15rem 0;
+}
+.sheet[data-np] #sheet-extra {
+  order: 40;
+}
+.card[data-layout] .sheet[data-np] #sheet-extra[data-open] > .more-pop {
+  gap: 0;
+  padding: 0.2rem 0.8rem;
+}
+/* 单子里的一段：左边小标签，右边选项摊开（收着时只露选着那档、值和「换」都不要）；段和段之间一道虚线 */
+.card[data-layout] .sheet[data-np] #sheet-extra .more-pop > [data-row] {
+  position: static;
+  align-items: start;
+  min-height: 0;
+  padding: 0.4rem 0;
+  border: 0;
+}
+.card[data-layout] .sheet[data-np] #sheet-extra .more-pop > [data-row]:not([data-gone]) ~ [data-row] {
+  border-top: 1px dashed var(--hair);
+}
+.card[data-layout] .sheet[data-np] #sheet-extra .more-pop > [data-gone] {
+  display: none !important;
+}
+.card[data-layout] .sheet[data-np] #sheet-extra .more-pop > [data-row] > .lbl {
+  padding-top: 0.6rem;
+}
+#sheet-extra .more-pop > [data-row] > :is(.row-val, .row-change, .note) {
+  display: none !important;
+}
+#sheet-extra .more-pop > [data-row] > :is(.seg, .chips),
+#sheet-extra .more-pop .hc-pop > .seg {
+  grid-column: 2 / 4;
+  grid-row: 1;
+  position: static;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0.2rem 0.3rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+#sheet-extra .more-pop .hc-pop {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.3rem;
+}
+#sheet-extra .more-pop :is(.seg, .chips) > button {
+  all: unset;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  font: 1.3rem/1.2 var(--font-song);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  cursor: pointer;
+}
+#sheet-extra .more-pop :is(.seg, .chips) > button[hidden] {
+  display: none;
+}
+#sheet-extra .more-pop :is(.seg, .chips) > button:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+  color: var(--text);
+  outline: none;
+}
+#sheet-extra .more-pop :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"]) {
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--vermilion);
+}
+#sheet-extra .more-pop .chips > button[aria-pressed="false"] {
+  box-shadow: inset 0 0 0 1px var(--hair);
+}
+#sheet-extra .more-pop :is(.seg, .chips) > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#sheet-extra .more-pop :is(.seg, .chips) > button:not(.fresh)::before,
+#sheet-extra .more-pop :is(.seg, .chips) > button::after {
+  display: none;
 }

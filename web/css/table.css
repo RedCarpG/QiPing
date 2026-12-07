@@ -133,13 +133,6 @@
 .slips .cnt i {
   display: none;
 }
-/* 换玩法：淡一点的签（不是这一局的事） */
-.slips > .swap {
-  color: var(--muted);
-}
-.slips > .swap[aria-expanded="true"] {
-  color: var(--text);
-}
 /* 竖着一列（宽窗口，立在棋盘右边）：字竖写 */
 .slips[data-dir="v"] {
   flex-direction: column;
@@ -854,9 +847,6 @@
 .slips > button.first::before {
   display: none;
 }
-.slips > .swap {
-  color: color-mix(in srgb, var(--table-text) 70%, transparent);
-}
 
 /* 吃子落进哪 */
 .capmarks {
@@ -983,9 +973,31 @@
 
 /* ── 最左边一列：「枰」、棋签「五 围 象」、玩法签「对弈 残局 游历」（宽、中窗口）───────────────────────────
    竖着从上往下排在画面最左边（不放上沿）；棋盘让开它（main.js 的 railBox、layout），她那只罐 / 盒、「对话」那一条从它底下起（placeSlips）。
-   窄窗口玩法签不出（那里还是盘边「换玩法」），棋签照旧在上沿一行 */
+   窄窗口（手机）：棋签照旧在上沿一行，玩法签横排跟在棋签后面（隔一道竖线，字小一档） */
 .modes {
   display: none;
+}
+.card[data-layout="narrow"] #bar .modes {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 0.1rem;
+  margin-left: 0.1rem;
+  padding-left: 0.5rem;
+}
+.card[data-layout="narrow"] #bar .modes::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 22%;
+  bottom: 22%;
+  width: 1px;
+  background: color-mix(in srgb, var(--table-text) 34%, transparent);
+}
+.card[data-layout="narrow"] #bar .modes button {
+  padding: 0.3rem 0.25rem;
+  font-size: 1.1rem;
+  letter-spacing: 0;
 }
 .card:not([data-layout="narrow"]) #bar #kinds {
   position: absolute;

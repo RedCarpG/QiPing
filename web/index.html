@@ -90,7 +90,7 @@
             ><button role="tab" id="k-xiangqi" data-k="xiangqi" aria-label="象棋" title="象棋（Alt+3）" aria-controls="wrap">象</button>
           </span>
           <!-- 玩法签（宽、中窗口）：和棋签一起竖在画面最左边一列；点了马上去那一页（main.js 的 goMode），走开的那一边留着。
-               按钮照这种棋有的玩法生（renderModes）；窄窗口不出，那里还是盘边「换玩法」 -->
+               按钮照这种棋有的玩法生（renderModes）；窄窗口横排在棋签后面 -->
           <span id="modes" class="modes" role="tablist" aria-label="玩法" aria-orientation="vertical"></span>
           <!-- 调试开着（设置最底下「调试」）：上沿一个小印，免得忘了关；点了去设置 -->
           <button id="debug-mark" class="debug-mark" type="button" title="调试开着：在「设置」最底下关" hidden>调试</button>
@@ -254,6 +254,13 @@
                 <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换限时" title="换限时"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 <div class="note" id="limit-note"></div>
               </div>
+              <!-- 窄窗口（手机）：限时、花样、让子并成一行「更多」，换开的小单子里一段一样（menu/sheet.js 的 foldMore 把那几行搬进来、不窄了再搬回去） -->
+              <div id="sheet-extra" data-row hidden>
+                <div class="lbl" id="lbl-extra">更多</div>
+                <span class="row-val"></span>
+                <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换更多" title="限时、花样、让子"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
+                <div class="chips more-pop" role="group" aria-labelledby="lbl-extra" data-stay></div>
+              </div>
               <!-- 指点（并进对弈，是对弈里一个开关，和难度各管各的——难度管她下多强，指点管她帮不帮你）：
                    开着的那一局照指点局记（coaching.md：提示、拦坏棋、为什么、记「师」不记仇、出师） -->
               <div id="sheet-coach">
@@ -349,9 +356,8 @@
             </div>
           </div>
           <!-- 这一局的按钮：一行字，写在棋盘外框线和画布下沿之间的盘边里（宽窗口、窄窗口一样；课表、舆图开着时在那一块底下）；
-               位置由 main.js 的 placeSlips 按棋盘算，样子在 css/slips.css。按钮还是原来那几个（act1–3、停一手、换玩法），字照场景换 -->
+               位置由 main.js 的 placeSlips 按棋盘算，样子在 css/slips.css。按钮还是原来那几个（act1–3、停一手），字照场景换 -->
           <div id="slips" class="slips" role="group" aria-label="本局">
-            <button id="swap" class="swap" type="button" aria-haspopup="dialog" aria-controls="sheet" aria-expanded="false" title="打开新局笺，挑别的玩法（这里的进度留着）" hidden>换玩法</button>
             <button id="act1">悔棋</button>
             <!-- 复盘里一步步摆「该下的」那条线时：摆到第几手（「‹ 2 / 6 ›」中间那个），读屏念 -->
             <span id="act-step" class="step" role="status" data-slip-key="step" hidden></span>

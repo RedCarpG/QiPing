@@ -468,18 +468,26 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
   }, 30_000);
 
-  it("细则（窄窗口）：默认收着（路数、让子、花样、长说明不露），点了展开、偏好里记着，再开窗还是展开的", async () => {
+  it("窄窗口：让子、限时、花样并成一行「更多」，换开的小单子里一段一样、点了不收；不窄了搬回原处", async () => {
     let page = await open({ game: "xiangqi" }, { narrow: true });
-    expect(await page.isVisible("#xq-set")).toBe(false);
-    expect(await page.isVisible("#mode-note")).toBe(false);
-    expect(await page.getAttribute("#sheet-more", "aria-expanded")).toBe("false");
-    await page.click("#sheet-more");
-    expect(await page.isVisible("#xq-set")).toBe(true);
-    expect(await page.textContent("#sheet-more")).toBe("收起细则");
-    expect((await lastPrefs(page)).sheetMore).toBe(true);
-    await page.close();
-    page = await open({ game: "xiangqi", sheetMore: true }, { narrow: true });
-    expect(await page.isVisible("#xq-set")).toBe(true);
+    expect(await page.isVisible("#sheet-more")).toBe(false);
+    expect(await page.isVisible("#sheet-extra")).toBe(true);
+    expect(await page.isVisible("#sheet-xqhc")).toBe(false);
+    expect(await page.textContent("#sheet-extra > .row-val")).toMatch(/^不让子/);
+    await page.click("#sheet-extra .row-change");
+    expect(await page.isVisible("#sheet-xqhc")).toBe(true);
+    await page.click('#sheet-xqhc [data-xqhc="knight"]');
+    // 点了一档单子不收，行上跟着写
+    expect(await page.isVisible("#sheet-xqhc")).toBe(true);
+    expect(await page.textContent("#sheet-extra > .row-val")).toMatch(/^她让你单马/);
+    await page.keyboard.press("Escape");
+    expect(await page.isVisible("#sheet-xqhc")).toBe(false);
+    // 拉宽窗口：让子回到自己那一行
+    await page.setViewportSize({ width: 760, height: 520 });
+    await page.clock.runFor(300);
+    expect(await page.isVisible("#sheet-extra")).toBe(false);
+    expect(await page.isVisible("#sheet-xqhc")).toBe(true);
+    expect(await page.evaluate(() => (document.getElementById("sheet-xqhc") as unknown as { parentElement: { id: string } }).parentElement.id)).toBe("xq-set");
     await page.close();
     // 宽、中窗口的新局页没有「细则」：围棋路数、让子，象棋让子各占一行
     page = await open({ game: "go" });
@@ -821,8 +829,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       await page.click(`#modes [data-rail="${c.mode}"]`);
       expect(await page.textContent("#status"), c.mode).toBe(c.status);
       expect(await page.isVisible("#sheet")).toBe(false);
-      // 宽窗口没有「换玩法」：左列亮着现在这个玩法
-      expect(await page.isVisible("#swap")).toBe(false);
+      // 左列亮着现在这个玩法（盘边没有「换玩法」）
+      expect(await page.$("#swap")).toBeNull();
       expect(await page.getAttribute(`#modes [data-rail="${c.mode}"]`, "aria-selected")).toBe("true");
       // 点左列「对弈」：直接离开，不先问
       await page.click('#modes [data-rail="play"]');
@@ -839,14 +847,20 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       await page.close();
     }
   }, 60_000);
-  it("窄窗口：残局里「换玩法」也在上沿，点了新局笺占满棋盘那一块", async () => {
+  it("窄窗口：玩法签横在上沿棋签后面，点了直接进；新局页上没有「换玩法」那一行", async () => {
     const page = await open({}, { narrow: true });
-    // 五子棋新局页上「换玩法」点了就进（不再有「开始」）
-    await page.click('#sheet [data-mode="puzzle"]');
-    expect(await page.isVisible("#swap")).toBe(true);
-    await page.click("#swap");
+    expect(await page.isVisible("#modes")).toBe(true);
+    expect(await page.getAttribute("#modes", "aria-orientation")).toBe("horizontal");
+    expect(await page.isVisible("#sheet-modes")).toBe(false);
+    // 和棋签同一行
+    const [k, m] = await Promise.all(["#kinds", "#modes"].map((s) => page.evaluate((q) => (document.querySelector(q) as unknown as { getBoundingClientRect(): { top: number } }).getBoundingClientRect().top, s)));
+    expect(Math.abs(k - m)).toBeLessThan(8);
+    await page.click('#modes [data-rail="puzzle"]');
+    expect(await page.getAttribute('#modes [data-rail="puzzle"]', "aria-selected")).toBe("true");
+    expect(await page.isVisible("#sheet")).toBe(false);
+    await page.click('#modes [data-rail="play"]');
     expect(await page.isVisible("#sheet")).toBe(true);
-    expect(await page.isVisible("#sheet-go")).toBe(true);
+    expect(await page.getAttribute("#sheet", "data-np")).toBe("");
     await page.close();
   }, 20_000);
 

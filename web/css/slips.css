@@ -44,9 +44,6 @@
   color: var(--carve-red);
   background: none;
 }
-.slips > .swap {
-  color: color-mix(in srgb, var(--carve-ink) 75%, transparent);
-}
 /* 点不了：灰、刻得浅（只剩下沿一道淡亮） */
 .slips > button:disabled,
 :root[data-theme="dark"] .slips > button:disabled {

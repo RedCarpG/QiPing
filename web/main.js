@@ -60,7 +60,7 @@ import { brushable, modeText, richText, thinkingNode, whenText } from "./side.js
 import { S, host } from "./page-state.js";
 import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch.js";
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
-import { ADAPT_TIP, freshDots, movedAt, movedN, npOn, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
+import { ADAPT_TIP, freshDots, movedAt, movedN, npNeed, npOn, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
 import { askSum, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
 import { goLineAt, lineStep, lineSteppable, renderGoReview, renderReview, renderXqReview, setLineStep, shownLine, toggleOwn } from "./review/page.js";
 import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
@@ -1253,7 +1253,7 @@ function syncJourneySky() {
   lighting.journey(j && sideMode() && seen ? skyOfRun(j.data?.active) : null);
 }
 
-/** 在启蒙、残局、游历里（棋盘那一块是它们的，没有「开始」）：上沿一直有「换玩法」，笺上的主按钮是「收起」。 */
+/** 在启蒙、残局、游历里（棋盘那一块是它们的，没有「开始」）：换玩法在玩法签上，笺上的主按钮是「收起」。 */
 const sideMode = () => !S.viewing && !S.review && !S.branch && primerOn();
 
 
@@ -1757,14 +1757,13 @@ function renderKinds() {
   // 上沿「玩法 · 难度」：看记录、复盘、换一手时只是一行字
   const mb = $("modeline");
   const side = sideMode();
-  // 启蒙、残局、游历里上沿那一格写的是进度（「第 2 / 5 题」），只是一行字；换玩法走旁边的「换玩法」
+  // 启蒙、残局、游历里上沿那一格写的是进度（「第 2 / 5 题」），只是一行字；换玩法走玩法签
   const plain = !!(S.viewing || S.review || S.branch) || side;
   mb.classList.toggle("plain", plain);
   mb.setAttribute("aria-disabled", String(plain));
   mb.setAttribute("aria-expanded", String(sheetShown()));
-  // 宽、中窗口换玩法在左边一列的玩法签上；盘边「换玩法」只留给窄窗口
-  $("swap").hidden = !side || card.dataset.layout !== "narrow";
-  $("swap").setAttribute("aria-expanded", String(side && sheetShown()));
+  // 换玩法在玩法签上（宽、中窗口竖在最左一列，窄窗口横在棋签后面）
+  $("modes").setAttribute("aria-orientation", card.dataset.layout === "narrow" ? "horizontal" : "vertical");
   renderModes();
 }
 
@@ -3541,6 +3540,8 @@ function layout() {
     if (narrow && lowPaper) side = Math.min(side, Math.floor(H0 * RV_NARROW_TOP - rt - 8));
     // 窄窗口做题：题签在棋盘下面，棋盘最多到窗口高的 DESK_NARROW_TOP
     else if (narrow && (S.deskOn || S.npOn)) side = Math.max(Math.min(side, 220), Math.min(side, Math.floor(H0 * DESK_NARROW_TOP - rt - 8)));
+    // 窄窗口新局页：底下那一栏摊开放得下（不滚），棋盘再小一点也行
+    if (narrow && S.npOn && !lowPaper) side = Math.max(Math.min(side, 200), Math.min(side, Math.floor(H0 - rt - npNeed() - 20)));
   }
   shiftNow = 0;
   shiftQuiet = true;
@@ -3664,7 +3665,7 @@ function placeSlips() {
   }
   shiftQuiet = false;
   const slips = $("slips");
-  // 第一个看得见的按钮（换玩法的显隐在 renderKinds 里定，所以在这里量）
+  // 第一个看得见的按钮（显隐在 renderKinds 里定，所以在这里量）
   const vis = [.../** @type {HTMLCollectionOf<HTMLElement>} */ (slips.children)].filter((b) => !b.hidden && b.getClientRects().length && b.textContent.trim());
   for (const b of slips.children) b.classList.toggle("first", b === vis[0]);
   const narrow = card.dataset.layout === "narrow";
@@ -4628,7 +4629,6 @@ $("ktip-back").addEventListener("click", () => {
 $("modeline").addEventListener("click", () => {
   if (!sideMode()) toggleSheet();
 });
-$("swap").addEventListener("click", toggleSheet);
 $("sheet-x").addEventListener("click", () => {
   S.sheetPinned = false;
   render();

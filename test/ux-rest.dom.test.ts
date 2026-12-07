@@ -85,77 +85,55 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     throw new Error("残局没摆好");
   }
 
-  it("第 1 条：刚解锁的花样——新局笺的细则自动展开一次、那个按钮带小点；当场记成看过，偏好「细则展开着」不动", async () => {
-    // 细则只在窄窗口的新局页上有（宽、中窗口花样是一行，见下一条）
+  it("第 1 条（窄窗口）：刚解锁的花样，小点挂在「更多」那一行的「换」上；点开小单子那一样也带点，当场记成看过", async () => {
     const page = await open({ seenNew: ["blitz"] }, { size: NARROW, msgs: [CAN(["blitz", "series"])] });
+    const sw = "#sheet-extra .row-change";
     expect(await page.isVisible("#sheet")).toBe(true);
-    expect(await more(page)).toBe("true");
-    expect(await page.textContent("#sheet-more")).toBe("收起细则");
+    expect(await page.isVisible("#sheet-more")).toBe(false);
+    expect(await page.evaluate((s) => document.querySelector(s).classList.contains("fresh"), sw)).toBe(true);
+    expect(await page.getAttribute(sw, "aria-label")).toBe("换更多，有新的");
+    await page.click(sw);
     expect(await dots(page)).toEqual(["三局两胜"]);
     // 不只靠小点：读屏、悬停都说「新」
     expect(await page.getAttribute("#v-series", "aria-label")).toBe("三局两胜，新");
     expect(await page.getAttribute("#v-blitz", "aria-label")).toBeNull();
-    // 花样各是什么写在悬停上（笺上不摆一段说明）；难度那一档的意思也在悬停上，对弈底下不再摆「照选的难度下……」
+    // 花样各是什么写在悬停上；难度那一档的意思也在悬停上
     expect(await page.getAttribute("#v-series", "title")).toMatch(/^新 · 三局两胜\n三局两胜：.*只在对弈里用，下一局起生效。$/);
     expect(await page.getAttribute("#v-blitz", "title")).toMatch(/^快棋：/);
     expect(await page.$("#variants-note")).toBeNull();
     expect(await page.getAttribute("#lv-adaptive", "title")).toMatch(/^棋逢对手：/);
-    expect(await page.textContent("#level-note")).toBe("");
-    expect(await page.textContent("#mode-note")).toBe("");
-    expect(await page.getAttribute("#sheet-line", "title")).toMatch(/^照选的难度下/);
     const saved = await lastPrefs(page);
     expect(saved?.seenNew).toEqual(["blitz", "series"]);
     expect(saved?.sheetMore).toBeFalsy();
-    // 点「收起细则」：收起、小点去掉；偏好还是「收着」
-    await page.click("#sheet-more");
-    expect(await more(page)).toBe("false");
+    // 点了那一样：小点去掉，单子不收（一次勾几样）
+    await page.click("#v-series");
     expect(await dots(page)).toEqual([]);
-    expect((await lastPrefs(page))?.sheetMore).toBeFalsy();
+    expect(await page.isVisible("#v-series")).toBe(true);
+    expect(await page.evaluate((s) => document.querySelector(s).classList.contains("fresh"), sw)).toBe(false);
+    expect(await page.getAttribute(sw, "aria-label")).toBe("换更多");
+    expect(await page.textContent("#sheet-extra > .row-val")).toBe("不限时 · 三局两胜");
     await page.close();
   }, 30_000);
 
-  it("第 1 条：点了那个按钮小点就去掉；开一局再回新局笺不再自动展开", async () => {
-    const page = await open({ seenNew: [] }, { size: NARROW, msgs: [CAN(["series"])] });
-    expect(await dots(page)).toEqual(["三局两胜"]);
-    await page.click("#v-series");
-    expect(await dots(page)).toEqual([]);
-    expect(await page.getAttribute("#v-series", "aria-pressed")).toBe("true");
-    await page.click("#v-series");
-    // 开一局（笺收起），再点上沿打开新局笺：细则收着
-    await page.click("#sheet-go");
-    expect(await page.isVisible("#sheet")).toBe(false);
-    await page.click("#modeline");
-    expect(await page.isVisible("#sheet")).toBe(true);
-    expect(await more(page)).toBe("false");
-    expect(await dots(page)).toEqual([]);
-    await page.close();
-  }, 30_000);
-
-  it("第 1 条：关窗重开（偏好里记着看过）不再展开；下着的时候解锁的，下一次打开新局笺才展开", async () => {
-    // 重开：插件把存着的 seenNew 发回来
+  it("第 1 条（窄窗口）：关窗重开（偏好里记着看过）不带点；下着的时候解锁的，下一次回新局页才带点", async () => {
     let page = await open({ seenNew: ["blitz", "series"] }, { size: NARROW, msgs: [CAN(["blitz", "series"])] });
-    expect(await more(page)).toBe("false");
+    expect(await page.evaluate(() => document.querySelector("#sheet-extra .row-change").classList.contains("fresh"))).toBe(false);
     expect(await dots(page)).toEqual([]);
     await page.close();
-    // 下着棋时她提了镜子局：笺没开着，不动；点上沿打开笺 → 自动展开、带小点
+    // 下着棋时她提了镜子局：笺没开着，不动；下完回新局页 → 带小点
     page = await open({ seenNew: [] }, { size: NARROW });
     await playGomoku(page);
     await deliver(page, [CAN(["mirror"])]);
     expect(await page.isVisible("#sheet")).toBe(false);
     expect((await lastPrefs(page))?.seenNew ?? []).toEqual([]);
-    // 五子棋下着时点上沿是问认负、不开笺：这一局下完（认输）再点
     await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
     await page.clock.runFor(1500);
     await page.click("#menubtn");
     await page.click('#menu [data-go="new"]');
     await page.clock.runFor(300);
-    expect(await more(page)).toBe("true");
+    expect(await page.isVisible("#sheet-extra")).toBe(true);
     expect(await dots(page)).toEqual(["镜子局"]);
     expect((await lastPrefs(page))?.seenNew).toEqual(["mirror"]);
-    // 点「收起细则」：小点、自动展开都清掉（五子棋空盘的新局页没有可收起的笺，Esc、上沿都不起作用）
-    await page.click("#sheet-more");
-    expect(await more(page)).toBe("false");
-    expect(await dots(page)).toEqual([]);
     await page.close();
   }, 30_000);
 
