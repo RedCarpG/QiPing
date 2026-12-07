@@ -157,6 +157,7 @@
     "web/xiangqi-primer.js",
     "web/xiangqi-review.js",
     "web/xiangqi-rules.js",
-    "web/xiangqi-tactics.js"
+    "web/xiangqi-tactics.js",
+    "web/xq-geometry.js"
   ]
 }

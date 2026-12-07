@@ -15,7 +15,7 @@ import { SLIDE_ID, delaySlide, onSlideEnd, playSlide, slideEnd, sliding } from "
 import { createBoardView } from "./board-view.js";
 import { motion, onMotion, setMotionPref, still } from "./motion.js";
 import { slipsAnim } from "./slips-anim.js";
-import { boardReach, setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
+import { boardReach, setBoardTight, setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
 import { bindFinish, createFeel } from "./feel.js";
 import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./feel-lighting.js";
 import { loadWoods } from "./feel-wood.js";
@@ -3552,6 +3552,8 @@ function layout() {
   shiftQuiet = true;
   $("slips").dataset.dir = dir;
   setSlipEdge(rootEm() * (narrow ? SLIP_EDGE_EM_NARROW : SLIP_EDGE_EM));
+  // 窄窗口象棋盘贴着画布上沿排（方画布里竖的盘，上面不对称留盘边），宽、中窗口照旧上下居中
+  setBoardTight(narrow);
   stage.style.marginTop = rt ? `${rt}px` : "";
   stage.style.marginBottom = (ry && !narrow) || rb ? `${(narrow ? 0 : ry) + rb}px` : "";
   view.resize(side);

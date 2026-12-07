@@ -5,6 +5,7 @@
 // 画布是几种棋共用的一张，最后画的那一块就是看得见的那一块。
 
 let need = 0;
+let tight = false;
 /** @type {{ px: number, y: number } | null} */
 let line = null;
 /** @type {{ px: number, r: number } | null} */
@@ -16,6 +17,13 @@ export function setSlipEdge(/** @type {number} */ px) {
 }
 export function slipEdge() {
   return need;
+}
+/** 窄窗口：竖的棋盘（象棋）在方画布里贴着上沿排，上面不再对称留一条盘边，省下来的高给格距（web/xq-geometry.js）。 */
+export function setBoardTight(/** @type {boolean} */ on) {
+  tight = !!on;
+}
+export function boardTight() {
+  return tight;
 }
 /** 棋盘画好时报：画布边长 px，空着的那一条从 y 起（外框线、下沿坐标的下面）。 */
 export function noteSlipLine(/** @type {number} */ px, /** @type {number} */ y) {

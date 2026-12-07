@@ -5,6 +5,8 @@
 import { H, S } from "../page-state.js";
 import { SHEET_VARIANTS, canUse, firstBy, freshVariants, variantsFor, withSeen } from "../variants.js";
 import { GAME } from "../games/index.js";
+import { boardTight, slipEdge } from "../board-edge.js";
+import { PIECE_R, xqGeometry } from "../xq-geometry.js";
 import { KIND_NAME, SIDE_NAME, rollNext, sheetLine, sheetModes, sheetRows, sideOf, withSide } from "../kinds.js";
 import { motion } from "../motion.js";
 import { WASH_MS, washBoard } from "../board-wash.js";
@@ -778,12 +780,15 @@ export function placeNewPage(g) {
   if (!S.npOn) return;
   foldMore(g.narrow);
   const sheet = $("sheet");
+  // 点的地方：五子棋、围棋是天元，象棋是河界正中，都在画布正中；窄窗口象棋盘贴着上沿排（web/xq-geometry.js），
+  // 河界照格距算，子的半径照格距和 PIECE_R
+  const xq = S.kind === "xiangqi" && boardTight() ? xqGeometry(g.s, slipEdge(), true) : null;
   sheet.style.setProperty("--np-cx", `${Math.round(g.x + g.s / 2)}px`);
-  sheet.style.setProperty("--np-cy", `${Math.round(g.y + g.s / 2)}px`);
+  sheet.style.setProperty("--np-cy", `${Math.round(g.y + (xq ? xq.y0 + 4.5 * xq.step : g.s / 2))}px`);
   // 子的半径照这种棋一格的宽（五子棋 15 路约 0.031 个棋盘边长）
-  // 象棋盘上下各留一条纵线号的带，一格约是画布边长的 1/12.8，子的半径 0.44 格（xiangqi-board-view.js 的 geometry、PIECE_R）
+  // 象棋盘上下各留一条纵线号的带，一格约是画布边长的 1/12.8，子的半径 0.44 格（xq-geometry.js 的 PIECE_R）
   const n = GAME[S.kind].board.size?.(S.prefs) ?? 15;
-  const r = S.kind === "xiangqi" ? (g.s / 12.8) * 0.44 : (g.s / (n + 1)) * 0.47;
+  const r = xq ? xq.step * PIECE_R : S.kind === "xiangqi" ? (g.s / 12.8) * PIECE_R : (g.s / (n + 1)) * 0.47;
   sheet.style.setProperty("--np-r", `${Math.round(r)}px`);
   const col = /** @type {HTMLElement} */ (sheet.querySelector(".sheet-col"));
   let left;

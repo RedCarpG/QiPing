@@ -15,10 +15,11 @@ import { BLACK, HIDDEN, KING, RED, colorOf, faceOf, typeOf } from "./xiangqi-rul
 
 const FLASH_MS = 500;
 import { LINE_STEP, PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawArrow, drawCursor, drawFlash, drawFrom, drawHint, drawHintMoves, drawLastRing, drawLineBadge, drawLineStep, drawPath as drawMarkPath, drawPending, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
-import { coordBand, coordIndices, coordPx, coordStride } from "./coord-label.js";
+import { coordIndices, coordStride } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { haloOf, label, litFor, solid, reliefPiece } from "./feel-lighting.js";
-import { noteReach, noteSlipLine, slipEdge } from "./board-edge.js";
+import { boardTight, noteReach, noteSlipLine, slipEdge } from "./board-edge.js";
+import { PIECE_R, xqGeometry } from "./xq-geometry.js";
 import { motion, still } from "./motion.js";
 import { HEIGHT } from "./feel-light.js";
 import { carryPiece, feelNow, homePieces, rehearseSoon, selectHold, settleTouched } from "./feel-hand.js";
@@ -34,8 +35,6 @@ let viewSeq = 0;
 const REST = { soft: 0.2, drop: 0.08 };
 
 const FONT = '"BG Serif", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif';
-/** 子的半径（× 格距），留坐标带时算进去。 */
-const PIECE_R = 0.44;
 /**
  * 揭棋扣着的子翻开：一局下完（或复盘按「全部翻开」）时背面一颗接一颗淡掉，露出底下的真身份。
  * 每颗淡 fade 毫秒、横着收一点（像翻过来），从盘中间往外一颗接一颗隔 gap 毫秒，整盘最多拖 spread 毫秒。「少」一起淡、不收；「关」直接翻开。
@@ -150,30 +149,9 @@ export function createXiangqiBoardView(canvas) {
     };
   }
 
-  /** 格距、左上角的点。棋盘竖着放：高度管着，宽窗口里左右留空。 */
+  /** 格距、左上角的点。棋盘竖着放：高度管着，宽窗口里左右留空；窄窗口贴着上沿排（web/xq-geometry.js）。 */
   function geometry() {
-    // 竖着 9 格 + 上下各一排纵线号（离子远一点，不压在子上）。纵线号 ≥ 12 像素：上下各留一条坐标带 + 边上那颗子，
-    // 小棋盘上放不下就把格距缩一点（web/coord-label.js）
-    let step = Math.min(px / 9.2, px / 11);
-    const fs = coordPx(step, 0.33, 99);
-    const band = coordBand(fs, 1.6);
-    step = Math.min(step, (px - 2 * (band + 1)) / (9 + 2 * PIECE_R));
-    // 下沿纵线号底下留够写按钮的高（web/board-edge.js）：放不下就把格距再缩一点
-    const edge = slipEdge();
-    for (let k = 0; edge && k < 12 && px - labelBottom(step, fs) < edge; k++) step *= 0.97;
-    const w = step * 8;
-    const h = step * 9;
-    return { step, x0: (px - w) / 2, y0: (px - h) / 2, fs };
-  }
-  /** 纵线号离上下那条线多远（写在坐标带正中：原来离线 0.78 格，带子窄了就往外挪，不压边上的子）。 */
-  function labelOff(/** @type {number} */ step, /** @type {number} */ y0) {
-    return Math.min(step * 0.78, (y0 + step * PIECE_R + 1) / 2);
-  }
-  /** 下沿那一排纵线号的下边（画布坐标）。 */
-  function labelBottom(/** @type {number} */ step, /** @type {number} */ fs) {
-    const h = step * 9;
-    const y0 = (px - h) / 2;
-    return y0 + h + labelOff(step, y0) + fs * 0.6;
+    return xqGeometry(px, slipEdge(), boardTight());
   }
 
   /** 盘面那一块（光照层的树影在这里淡一半）：九路十线外再半格。 */
@@ -296,7 +274,7 @@ export function createXiangqiBoardView(canvas) {
   function drawCoords() {
     // 光照层开着时（记号那一层）垫一圈晕：底下的光会变
     const halo = haloOn ? haloOf(colors.coord) : null;
-    const { step, x0, y0, fs } = geometry();
+    const { step, x0, y0, fs, off } = geometry();
     const h = step * 9;
     g.fillStyle = halo ? solid(colors.coord) : colors.coord;
     g.textAlign = "center";
@@ -305,7 +283,6 @@ export function createXiangqiBoardView(canvas) {
     const bottom = state?.flip ? BLACK_FILES.split("").reverse().join("") : RED_FILES;
     const top = state?.flip ? RED_FILES.split("").reverse().join("") : BLACK_FILES;
     const letters = state?.coords === "letters";
-    const off = labelOff(step, y0);
     for (const f of coordIndices(9, coordStride(step, fs * 1.05 + 2))) {
       const x = x0 + f * step;
       const file = state?.flip ? 8 - f : f;
@@ -552,7 +529,7 @@ export function createXiangqiBoardView(canvas) {
    */
   function draw(next) {
     const geo = geometry();
-    noteSlipLine(px, labelBottom(geo.step, geo.fs) + 1);
+    noteSlipLine(px, geo.bottom + 1);
     noteReach(px, (px + geo.step * 8) / 2 + geo.step * PIECE_R);
     const prev = state;
     // 局面变了、碰到效果层拿着的子（她把被将的将走开了……）：先把那几下跳到最后，不然效果层在原处再画一颗（「两个将」）。
