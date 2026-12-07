@@ -115,14 +115,14 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
 
   const flying = (page: Page) => page.evaluate(() => !document.getElementById("props-fly").hidden);
 
-  it("新局页挑「执白」：两只罐换位（滑出去换色再回来，画在 #props-fly 上），完了收掉；动效「关」直接换", async () => {
+  it("新局页挑「执白」：两只罐换位（竖着从窗外对调，画在 #props-fly 上），完了收掉；动效「关」直接换", async () => {
     let page = await open({ motion: "normal", sides: { gomoku: "random" } });
     expect(await flying(page)).toBe(false);
     await page.click('#sheet [data-side="second"]');
     expect(await flying(page)).toBe(true);
-    await page.clock.runFor(150);
-    expect(await flying(page)).toBe(true);
     await page.clock.runFor(400);
+    expect(await flying(page)).toBe(true);
+    await page.clock.runFor(500);
     expect(await flying(page)).toBe(false);
     await page.close();
     page = await open({ motion: "off", sides: { gomoku: "random" } });
@@ -136,7 +136,7 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await page.click("#sheet-go");
     await page.clock.runFor(950);
     expect(await flying(page)).toBe(true);
-    await page.clock.runFor(500);
+    await page.clock.runFor(900);
     expect(await flying(page)).toBe(false);
     await page.close();
     page = await open({ motion: "normal", sides: { gomoku: "random" } }, 0.1);

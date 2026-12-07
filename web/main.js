@@ -3851,7 +3851,7 @@ function placeSlips() {
   propsLast = placed;
   // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   propsBoard = b;
-  const list = swapBowls(placed, you);
+  const list = swapBowls(placed, you, narrow);
   const full = held && on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, topClear }) : list;
   renderCapMarks(on ? full : [], capsAll, W, narrow);
   // 子从棋罐里来——告诉效果层两只罐在窗口里哪儿（五子棋、围棋；你执的那一色是你的罐）
@@ -3988,10 +3988,10 @@ function renderCapMarks(list, capsAll, W, narrow = false) {
 
 /**
  * 两只罐换位：上一次摆的和这一次你执的颜色不同，而且换的这一下和新局页有关（新局页上挑执子、从新局页开局猜错了、
- * 下完一局回新局页）——罐从窗口边滑出去换色再回来（web/bowl-swap.js）；残局、游历这些页进出照旧直接换。回这一次画进光照层、#props 的摆件。
+ * 下完一局回新局页）——两只罐竖着从窗外对调（web/bowl-swap.js）；残局、游历这些页进出照旧直接换。回这一次画进光照层、#props 的摆件。
  */
 let bowlsAt = { kind: "", you: 0, np: false, bowls: /** @type {any[]} */ ([]) };
-function swapBowls(/** @type {any[]} */ list, /** @type {number} */ you) {
+function swapBowls(/** @type {any[]} */ list, /** @type {number} */ you, narrow = false) {
   const bowls = list.filter((p) => p.type === "bowl");
   const prev = bowlsAt;
   bowlsAt = { kind: S.kind, you, np: S.npOn, bowls };
@@ -4001,7 +4001,7 @@ function swapBowls(/** @type {any[]} */ list, /** @type {number} */ you) {
   }
   const m = motion();
   if (m !== "off" && prev.kind === S.kind && prev.you && prev.you !== you && (prev.np || S.npOn) && prev.bowls.length === bowls.length) {
-    bowlSwap.start(prev.bowls, bowls, m === "less" ? SWAP_MS.less : prev.np && !S.npOn ? SWAP_MS.start : SWAP_MS.pick, m === "less");
+    bowlSwap.start(prev.bowls, bowls, m === "less" ? SWAP_MS.less : prev.np && !S.npOn ? SWAP_MS.start : SWAP_MS.pick, m === "less", narrow);
   }
   return bowlSwap.busy() ? list.filter((p) => p.type !== "bowl") : list;
 }
