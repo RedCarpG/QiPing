@@ -154,7 +154,7 @@ export function createXiangqi(ctx) {
   let shownLevel = null;
   let rungMemory = null;
   let rungSwitch = null;
-  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、快棋的钟、赌注不许悔棋。 */
+  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、限时的钟、赌注不许悔棋。 */
   let vars = { mirror: false, blitz: false, series: false, renju: false };
   let mimicUsed = 0;
   // 性子（web/temper.js）：这一局的迟滞、换了几次
@@ -164,7 +164,7 @@ export function createXiangqi(ctx) {
   const youColor = () => (herColor === RED ? BLACK : RED);
   const send = ctx.send;
   const yourTurn = () => started && !over && !game.over && game.turn === youColor() && !thinking && !paused && !ctx.busy();
-  // 壳（web/play/）：每个局面的分析（轮到你的时候算还没算的，她在想时不算，不抢她的时间）、快棋的钟
+  // 壳（web/play/）：每个局面的分析（轮到你的时候算还没算的，她在想时不算，不抢她的时间）、限时的钟
   /** @type {import("./play/index.js").Play<import("./xiangqi-analysis.js").Raw & { by?: string }>} */
   const play = createPlay(XQ_GAME, ctx, {
     gen: () => gen,
@@ -187,7 +187,7 @@ export function createXiangqi(ctx) {
       const pf = before?.by === "pikafish" || after?.by === "pikafish";
       send({ type: "xq-ply", turn: k, before, after, ...(pf ? { engine: "pikafish" } : {}) });
     },
-    // 快棋：轮到你走表，别的时候停
+    // 限时：轮到你走表，别的时候停
     clockOn: () => vars.blitz && started && !over && !game.over && game.turn === youColor() && !thinking,
     held: () => paused || ctx.busy(),
     blitzMs: () => blitzMs("xiangqi"),
@@ -770,13 +770,13 @@ export function createXiangqi(ctx) {
     ctx.render();
   }
 
-  /** 快棋：你这一步超时（算认输）。 */
+  /** 限时：你这一步超时（算认输）。 */
   function timeUp() {
     if (!started || over || game.over || game.turn !== youColor()) return;
     finish({ youResigned: true, timeout: true });
   }
 
-  /** 快棋的钟（main.js 每次 render 叫）：轮到你走表，别的时候停。 */
+  /** 限时的钟（main.js 每次 render 叫）：轮到你走表，别的时候停。 */
   const syncClock = play.syncClock;
 
   /** 认输（确认在页面那一层：上沿「认输」先弹一张小笺）。 */
@@ -888,7 +888,7 @@ export function createXiangqi(ctx) {
     // 上沿一律「玩法 · 难度」打头（以前象棋只写难度）；下着的时候执什么在第一格，没开局才写在这里
     // 指点（是对弈里的开关）：「对弈 · 认真 · 指点」
     const lvGuide = started ? (shownLevel ?? lv) : lv;
-    return `${play.levelLine({ guide: md === "guide", level: lv, guideLevel: lvGuide, name: st ? "最强" : null })}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${hc}${engineTag(st)}${md === "guide" && started && !over && showThreats ? " · 威胁开着" : ""}${over ? "" : variantLine("xiangqi", v, { left: /** @type {any} */ (clock.left), mode: md, handicap: s.kind !== "none" })}`;
+    return `${play.levelLine({ guide: md === "guide", level: lv, guideLevel: lvGuide, name: st ? "最强" : null })}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${hc}${engineTag(st)}${md === "guide" && started && !over && showThreats ? " · 威胁开着" : ""}${over ? "" : variantLine("xiangqi", v, { mode: md, handicap: s.kind !== "none" })}`;
   }
 
   /** 「最强」这局 Pikafish 用不了（出错退回全力那档）时上沿写一句（X4）；别的时候引擎写在侧边栏形势那一行。 */
@@ -1514,7 +1514,7 @@ export function createXiangqi(ctx) {
       if (started && !over) finish({ youResigned: true });
     },
     /**
-     * 封盘（docs/board-games-ui.md U2）：切到别的棋时这一局原样留着——她不再想（Pikafish 那一问取消、结果丢掉）、分析停、快棋的表停。
+     * 封盘（docs/board-games-ui.md U2）：切到别的棋时这一局原样留着——她不再想（Pikafish 那一问取消、结果丢掉）、分析停、限时的表停。
      * unsealGame：切回来接着下。
      */
     sealGame() {

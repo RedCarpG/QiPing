@@ -117,13 +117,13 @@ export function createGo(ctx) {
   const yourTurn = () => started && phase === "play" && !game.over && game.turn === youColor() && !thinking && !paused && !ctx.busy();
 
   const herFirst = () => (game.handicap ? WHITE : BLACK) === herColor;
-  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、快棋的钟、赌注不许悔棋。 */
+  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、限时的钟、赌注不许悔棋。 */
   let vars = { mirror: false, blitz: false, series: false, renju: false };
   let mimicUsed = 0;
   // 性子（web/temper.js）：这一局的迟滞、换了几次
   let temperSt = freshState();
   let lockUndo = false;
-  // 壳（web/play/）：每个局面的分析（an.raws[k] 是下了 k 手以后的局面，轮到你时算，她在想时不算，不抢她的时间）、快棋的钟
+  // 壳（web/play/）：每个局面的分析（an.raws[k] 是下了 k 手以后的局面，轮到你时算，她在想时不算，不抢她的时间）、限时的钟
   /** @type {import("./play/index.js").Play<GoRaw>} */
   const play = createPlay(GO_GAME, ctx, {
     gen: () => gen,
@@ -138,7 +138,7 @@ export function createGo(ctx) {
     },
     analyze: (k, done) => runSliced(new Analysis(positionAt(k), { seed: k + 1 }), done),
     emit: (k, before, after) => send({ type: "go-ply", turn: k, before: slim(before), after: slim(after) }),
-    // 快棋：轮到你走表，别的时候停（点目时也停）
+    // 限时：轮到你走表，别的时候停（点目时也停）
     clockOn: () => vars.blitz && started && phase === "play" && !game.over && game.turn === youColor() && !thinking,
     held: () => paused || ctx.busy(),
     blitzMs: () => blitzMs("go", game.size),
@@ -629,13 +629,13 @@ export function createGo(ctx) {
     ctx.render();
   }
 
-  /** 快棋：你这一手超时（算认输）。 */
+  /** 限时：你这一手超时（算认输）。 */
   function timeUp() {
     if (!started || phase !== "play" || game.over || game.turn !== youColor()) return;
     finish({ youResigned: true, timeout: true });
   }
 
-  /** 快棋的钟（main.js 每次 render 叫）：轮到你走表，别的时候停（点目时也停）。 */
+  /** 限时的钟（main.js 每次 render 叫）：轮到你走表，别的时候停（点目时也停）。 */
   const syncClock = play.syncClock;
 
   /** 棋风学你（docs/board-games/bond.md §3.3）：对弈里照比例（镜子局每一手）等这个局面的分析，在差不多好的几点里挑像你的。 */
@@ -794,7 +794,7 @@ export function createGo(ctx) {
     const what = started && primer ? "启蒙第八课 · 指点" : play.levelLine({ guide: md === "guide", level: lvShown, guideLevel: lvGuide });
     // 「棋逢对手」只有 9 路，不用再写路数（窄窗口里上沿放不下）
     const v = started ? vars : variantsFor("go", p, { mode: md, handicap: hc >= 2 });
-    const extra = phase === "over" ? "" : variantLine("go", v, { left: /** @type {any} */ (clock.left), mode: md, handicap: hc >= 2 });
+    const extra = phase === "over" ? "" : variantLine("go", v, { mode: md, handicap: hc >= 2 });
     if (lvShown === "adaptive" && md !== "guide" && !(started && primer) && hc < 2) return what + extra;
     return `${what} · ${n} 路${hc >= 2 ? ` · ${giver === "you" ? "你让她" : "她让你"} ${hc} 子` : ""}${extra}`;
   }
@@ -1340,7 +1340,7 @@ export function createGo(ctx) {
       if (started && phase !== "over") finish({ youResigned: true });
     },
     /**
-     * 封盘（docs/board-games-ui.md U2）：切到别的棋时这一局原样留着——她不再想（引擎的结果丢掉）、分析停、快棋的表停。
+     * 封盘（docs/board-games-ui.md U2）：切到别的棋时这一局原样留着——她不再想（引擎的结果丢掉）、分析停、限时的表停。
      * unsealGame：切回来接着下（轮到她就接着想，表接着走）。
      */
     sealGame() {

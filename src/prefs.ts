@@ -89,7 +89,7 @@ export interface Prefs {
   xqStrong: boolean;
   /** 「局后她提一句」：关了小窗过一会儿她在桌面上提一句刚才那盘（src/aftermath.ts）。 */
   afterTalk: boolean;
-  /** 棋缘解锁的玩法（docs/board-games/bond.md §3.5；她提过才在设置里出现）：镜子局、快棋、三局两胜、连珠禁手（五子棋）。 */
+  /** 棋缘解锁的玩法（docs/board-games/bond.md §3.5；她提过才在设置里出现）：镜子局、限时（blitz；档位在 limit）、三局两胜、连珠禁手（五子棋）。 */
   mirror: boolean;
   blitz: boolean;
   series: boolean;

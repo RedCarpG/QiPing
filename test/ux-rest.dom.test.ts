@@ -99,7 +99,7 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     expect(await page.getAttribute("#v-blitz", "aria-label")).toBeNull();
     // 花样各是什么写在悬停上；难度那一档的意思也在悬停上
     expect(await page.getAttribute("#v-series", "title")).toMatch(/^新 · 三局两胜\n三局两胜：.*只在对弈里用，下一局起生效。$/);
-    expect(await page.getAttribute("#v-blitz", "title")).toMatch(/^快棋：/);
+    expect(await page.getAttribute("#v-blitz", "title")).toMatch(/^限时：/);
     expect(await page.$("#variants-note")).toBeNull();
     expect(await page.getAttribute("#lv-adaptive", "title")).toMatch(/^棋逢对手：/);
     const saved = await lastPrefs(page);

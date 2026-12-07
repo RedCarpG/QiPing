@@ -47,15 +47,14 @@ export function onQ2(m) {
   return true;
 }
 
-/** 现在新局笺上五子棋挑的限时那一档（main.js 每次 render 记一下；钟开表时读，开了表以后再改不影响这一局）。 */
-export const limitNow = { tier: /** @type {import("./timing.js").Tier} */ ("off") };
+/** 现在新局笺上每种棋挑的限时那一档（main.js 每次 render 记一下；钟开表时读，开了表以后再改不影响这一局）。 */
+export const limitNow = /** @type {Record<string, import("./timing.js").Tier>} */ ({ gomoku: "off", go: "off", xiangqi: "off" });
 
 /**
- * 钟的规格：五子棋开了限时是你每一手的长度（timing.js 的 LimitSpec，出印）；围棋、象棋还是快棋每手限时（毫秒），和插件的 BLITZ_MS 一样。
- * @returns {number | import("./timing.js").LimitSpec}
+ * 钟的规格：你每一手的长度（timing.js 的 LimitSpec，出印）；没挑档（调试时硬开）按「快」那一档。
+ * @returns {import("./timing.js").LimitSpec}
  */
-export const blitzMs = (game, size) =>
-  game === "gomoku" ? (limitSpec("gomoku", limitNow.tier) ?? 20_000) : game === "xiangqi" ? 40_000 : game === "go" && size > 9 ? 30_000 : 20_000;
+export const blitzMs = (game, size) => limitSpec(game, limitNow[game] ?? "off", size) ?? /** @type {import("./timing.js").LimitSpec} */ (limitSpec(game, "fast", size));
 
 /** 这一样能不能用（插件算好的；调试模式开着时都能用）。 */
 export const canUse = (id) => !!Q2.access.can?.[id];
@@ -71,7 +70,7 @@ export function variantsFor(game, prefs, { mode, handicap = false } = {}) {
   const play = mode === "play";
   return {
     mirror: play && !!prefs.mirror && has("mirror"),
-    blitz: play && (game === "gomoku" ? limitOf(prefs, game) !== "off" : !!prefs.blitz) && has("blitz"),
+    blitz: play && limitOf(prefs, game) !== "off" && has("blitz"),
     series: play && !handicap && !!prefs.series && has("series"),
     renju: game === "gomoku" && !!prefs.renju && has("renju"),
   };
@@ -110,11 +109,11 @@ export function mimicPick(game, { mirror, cands, engine, featsOf, decisive, rng 
   return pickLike({ cands, engine, delta: DELTA[game], profile: m.profile, featsOf, decisive });
 }
 
-/** 上沿那一行多带的：镜子局、快棋还剩几秒、三局两胜几比几、连珠禁手、赌注。 */
-export function variantLine(game, v, { left = null, mode = "play", handicap = false } = {}) {
+/** 上沿那一行多带的：镜子局、限时（剩几秒在盘边的印上）、三局两胜几比几、连珠禁手、赌注。 */
+export function variantLine(game, v, { mode = "play", handicap = false } = {}) {
   const out = [];
   if (v.mirror) out.push("镜子局");
-  if (v.blitz) out.push(game === "gomoku" ? "限时" : left === null ? "快棋" : `快棋 ${Math.max(0, Math.ceil(left / 1000))} 秒`);
+  if (v.blitz) out.push("限时");
   if (v.series) {
     const s = Q2.series && Q2.series.game === game ? Q2.series : { you: 0, her: 0 };
     out.push(`三局两胜 ${s.you} : ${s.her}`);
@@ -138,8 +137,8 @@ export const SHEET_VARIANTS = ["blitz", "series", "renju", "mirror"];
  */
 export function freshVariants(prefs, kind) {
   if (Q2.access.debug || !Array.isArray(prefs?.seenNew)) return [];
-  // 五子棋的「快棋」换成了笺上的「限时」一行（不在细则里），不当作细则里新的
-  return SHEET_VARIANTS.filter((id) => canUse(id) && !prefs.seenNew.includes(id) && (id !== "renju" || kind === "gomoku") && !(id === "blitz" && kind === "gomoku"));
+  // 「快棋」换成了笺上的「限时」一行（不在细则里），不当作细则里新的
+  return SHEET_VARIANTS.filter((id) => canUse(id) && !prefs.seenNew.includes(id) && (id !== "renju" || kind === "gomoku") && id !== "blitz");
 }
 
 /** 看过了：记进 seenNew（回新的数组，不改原来的）。 */

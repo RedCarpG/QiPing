@@ -20,13 +20,25 @@ describe("档位表", () => {
     expect(tierNote("gomoku", "off")).toBe("");
   });
 
-  it("limitOf：记过的照记（以前存的档名读成同名的每手档）；老存档五子棋的 blitz 当「快」", () => {
+  it("limitOf：记过的照记（以前存的档名读成同名的每手档）；老存档的 blitz（细则里的快棋）三种棋都当「快」", () => {
     expect(limitOf({ limit: { gomoku: "slow" }, blitz: true }, "gomoku")).toBe("slow");
     expect(limitOf({ limit: { gomoku: "mid" } }, "gomoku")).toBe("mid");
     expect(limitOf({ blitz: true }, "gomoku")).toBe("fast");
-    expect(limitOf({ blitz: true }, "go")).toBe("off");
+    expect(limitOf({ blitz: true }, "go")).toBe("fast");
+    expect(limitOf({ blitz: true }, "xiangqi")).toBe("fast");
+    expect(limitOf({ limit: { go: "off" }, blitz: true }, "go")).toBe("off");
     expect(limitOf({ limit: { gomoku: "bogus" } }, "gomoku")).toBe("off");
     expect(limitOf({}, "gomoku")).toBe("off");
+  });
+
+  it("围棋按路数分档，象棋一行：快档和以前的快棋一样长", () => {
+    expect(limitSpec("go", "fast", 9)?.perMs).toBe(20_000);
+    expect(limitSpec("go", "fast", 13)?.perMs).toBe(30_000);
+    expect(limitSpec("go", "slow", 19)?.perMs).toBe(90_000);
+    expect(limitSpec("xiangqi", "fast")?.perMs).toBe(40_000);
+    expect(limitSpec("xiangqi", "off")).toBeNull();
+    expect(tierLabel("go", "mid", 19)).toBe("中 60 秒");
+    expect(tierNote("xiangqi", "slow")).toBe("你每一手限 120 秒，超时判负。她不限时。");
   });
 });
 

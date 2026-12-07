@@ -1,5 +1,5 @@
 // @ts-check
-// 对弈页的壳（docs/shared-layer-plan.md §3、S7）：一盘棋里各棋一样的那一套——每个局面的分析排队算、快棋的钟、
+// 对弈页的壳（docs/shared-layer-plan.md §3、S7）：一盘棋里各棋一样的那一套——每个局面的分析排队算、限时的钟、
 // 难度和「棋逢对手」的梯子怎么挑、还能悔几次、上沿第二行的「对弈 · 难度 · 指点」、下沿三个按钮在下完 / 下着 / 换一手时
 // 怎么摆、存下来再摆回来时共有的那几样。各棋的 *-play.js 只留自己的输入、画法和特例（围棋点目、象棋求和和揭棋、
 // 五子棋禁手），从登记（web/games/<棋种>/index.js）拿 id 和引擎，叫 createPlay 拿这些。
@@ -112,13 +112,13 @@ export function createPlay(game, ctx, hooks) {
     },
   };
 
-  // ── 快棋的钟：轮到你走表，暂停、看别的局时停住，别的时候停 ──────
+  // ── 限时的钟：轮到你走表，暂停、看别的局时停住，别的时候停 ──────
   const limitOn = () => {
     const v = h.blitzMs();
     return typeof v === "object" ? v : null;
   };
   const clock = createClock({ onTick: () => ctx.tick?.(), onOut: () => h.timeUp?.(), kind, limit: limitOn });
-  /** 限时的钟整局挂着（出印）：轮到她只停表，你走了一手、悔了棋下一手给满；快棋的钟（围棋、象棋）一停就清。 */
+  /** 限时的钟整局挂着（出印）：轮到她只停表，你走了一手、悔了棋下一手给满；blitzMs 回数字的（旧的每手快棋）一停就清。 */
   let runMoves = -1;
   // 摆回封着的局：剩的就是这一手的，别当成又走了一手给满
   const holdRaw = clock.hold;

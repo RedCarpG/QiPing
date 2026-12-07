@@ -413,7 +413,7 @@ export function createXiangqiHost(d: XiangqiDeps) {
         values: { moves: m.moves, rounds: Math.ceil(m.moves / 2) },
         turn: xqRound(v, m.moves),
         state: xqStateText(v, { result: { text: res }, notes: xqNotes() }),
-        head: `一局${x.jieqi ? "揭棋" : "象棋"}完了：${m.timeout ? "快棋里主人超时了，她赢了" : res}，一共 ${m.moves} 步（${Math.ceil(m.moves / 2)} 回合）`,
+        head: `一局${x.jieqi ? "揭棋" : "象棋"}完了：${m.timeout ? "限时里主人超时了，她赢了" : res}，一共 ${m.moves} 步（${Math.ceil(m.moves / 2)} 回合）`,
       };
     },
     // 点评时只说那一步的记谱

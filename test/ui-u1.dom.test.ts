@@ -198,6 +198,31 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
   }, 20_000);
 
+  it("限时：象棋、围棋也在笺上挑档，开局后盘边出你那一枚印，上沿写「限时」", async () => {
+    const page = await open({ game: "xiangqi", limit: { xiangqi: "fast", go: "mid" } });
+    await page.evaluate(() => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "access", access: { debug: false, as: null, stage: 3, real: 3, stageName: "老对手", can: { blitz: true, series: true } } }));
+    expect(await page.isVisible("#sheet-limit")).toBe(true);
+    expect(await page.textContent('[data-limit="fast"]')).toBe("快 40 秒");
+    expect(await page.getAttribute('[data-limit="fast"]', "aria-checked")).toBe("true");
+    expect(await page.textContent("#limit-note")).toBe("你每一手限 40 秒，超时判负。她不限时。");
+    // 右栏摊开六行（难度、让子、执子、限时、指点、花样）：行矮一点
+    expect(await page.getAttribute("#sheet", "data-dense")).toBe("");
+    await page.click("#sheet-go");
+    expect((await sent(page, "game-start")).at(-1)).toMatchObject({ game: "xiangqi" });
+    await page.clock.runFor(5000);
+    expect(await page.textContent("#tseals .you")).toMatch(/^你0:3[5-6]$/);
+    expect(await page.textContent("#modeline")).toContain("限时");
+    expect(await page.textContent("#modeline")).not.toContain("快棋");
+    // 围棋 9 路：中档 30 秒
+    await clickKind(page, "go");
+    expect(await page.textContent('[data-limit="mid"]')).toBe("中 30 秒");
+    await page.click("#sheet-go");
+    await page.clock.runFor(3000);
+    expect(await page.textContent("#tseals .you")).toMatch(/^你0:2[7-8]$/);
+    expect(await sent(page, "game-end")).toHaveLength(0);
+    await page.close();
+  }, 20_000);
+
   it("关了窗再开：插件给回封着的局，摆回去接着下（不报新的 game-start）", async () => {
     let page = await open();
     await playGomoku(page);

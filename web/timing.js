@@ -13,7 +13,7 @@
 export const TIERS = /** @type {readonly Tier[]} */ (["off", "fast", "mid", "slow"]);
 export const TIER_NAME = { off: "不限时", fast: "快", mid: "中", slow: "慢" };
 
-/** 每种棋每一档：[快, 中, 慢] 每手几秒（围棋按路数分档；现在只有五子棋接上，别的是计划里的数）。 */
+/** 每种棋每一档：[快, 中, 慢] 每手几秒（围棋按路数分档：9 路一行，13、19 路一行）。 */
 const TABLE = {
   gomoku: [20, 30, 60],
   go9: [20, 30, 60],
@@ -41,14 +41,14 @@ export function tierNote(game, tier, size = 0) {
 
 /**
  * 这一种棋用哪一档：prefs.limit 里记着的（以前总时间的「快 · 中 · 慢」也存成这三个字，照同名的每手档读）；
- * 没记过、老存档里 blitz 开着的当「快」（只五子棋；围棋、象棋的快棋还在细则里）。
+ * 没记过、老存档里 blitz（以前细则里的「快棋」）开着的当「快」。
  * @param {{ limit?: Record<string, unknown>, blitz?: unknown }} prefs
  * @returns {Tier}
  */
 export function limitOf(prefs, game) {
   const t = prefs?.limit?.[game];
   if (t === "off" || t === "fast" || t === "mid" || t === "slow") return t;
-  return game === "gomoku" && prefs?.blitz === true ? "fast" : "off";
+  return prefs?.blitz === true ? "fast" : "off";
 }
 
 // ── 状态机（纯函数）──────

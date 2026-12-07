@@ -12049,7 +12049,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
   "talk": [
     {
       "emotion": "happy",
-      "event": "一局完了：快棋里主人超时了，她赢了，一共 4 手。",
+      "event": "一局完了：限时里主人超时了，她赢了，一共 4 手。",
       "fallback": {
         "kind": "blitz-timeout",
         "values": {

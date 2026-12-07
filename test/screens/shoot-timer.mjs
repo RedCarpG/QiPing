@@ -1,4 +1,5 @@
-// 限时（docs/board-games/timer-design.md）的截图：五子棋开了限时、轮到你，盘边你那一枚时间印；剩得少了变朱；窄窗口她说着话时印不压她的话。
+// 限时（docs/board-games/timer-design.md）的截图：五子棋开了限时、轮到你，盘边你那一枚时间印；剩得少了变朱；窄窗口她说着话时印不压她的话；
+// 围棋、象棋的新局页「限时」一行和开了局的印（go-*、xq-*）。
 // node test/screens/shoot-timer.mjs [--out <目录>] [--only <名字>]（要 Playwright）。图默认存在 test/screens/（不进 git）。
 // 做法照 shoot-q2.mjs：假宿主、直接喂插件会发的消息；钟用 Playwright 的假时钟拨。
 import { mkdirSync } from "node:fs";
@@ -32,7 +33,7 @@ const { server, base } = await serveWeb(FAKE);
 
 const C15 = "ABCDEFGHIJKLMNO";
 const at = (n) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
-const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal", afterTalk: true, lighting: "off", limit: { gomoku: "fast" } };
+const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal", afterTalk: true, lighting: "off", limit: { gomoku: "fast", go: "mid", xiangqi: "fast" }, goSize: 9, xqSide: "red", xqHandicap: "none", sides: { gomoku: "first", go: "first", xiangqi: "first" } };
 const LEFT = { type: "left", available: true, left: { round: 4, day: 71, dayMax: 100, low: false, ready: true, level: "normal" } };
 const ACCESS = { type: "access", access: { debug: false, as: null, stage: 2, real: 2, stageName: "棋友", can: { blitz: true, series: true } } };
 const her = (id, text, turn, kind = "moment") => ({ type: "her", id, kind, text, via: "line", done: true, turn });
@@ -49,6 +50,11 @@ const SCENES = {
   "narrow-short": { w: 375, h: 600, says: SAYS },
   "narrow-sheet": { w: 375, h: 667, sheet: true },
   "wide-sheet": { w: 760, h: 520, sheet: true },
+  "go-sheet": { w: 760, h: 520, sheet: true, game: "go", prefs: { goSize: 13 } },
+  "go-play": { w: 760, h: 520, game: "go", run: 6000 },
+  "xq-sheet": { w: 760, h: 520, sheet: true, game: "xiangqi" },
+  "xq-play": { w: 760, h: 520, game: "xiangqi", run: 6000 },
+  "xq-narrow": { w: 375, h: 667, game: "xiangqi", run: 33_000 },
 };
 
 lowerPriority();
@@ -61,8 +67,12 @@ for (const [name, s] of Object.entries(SCENES)) {
   await page.goto(`${base}?theme=${s.theme ?? "light"}`);
   await page.evaluate(() => document.fonts.ready);
   const deliver = (msgs) => page.evaluate((ms) => ms.forEach((m) => window.__deliver(m)), msgs);
-  await deliver([{ type: "prefs", prefs: PREFS, talkLevel: "normal" }, LEFT, ACCESS]);
-  if (!s.sheet) {
+  await deliver([{ type: "prefs", prefs: { ...PREFS, ...(s.prefs ?? {}), game: s.game ?? "gomoku" }, talkLevel: "normal" }, LEFT, ACCESS]);
+  if (s.game && !s.sheet) {
+    await page.clock.runFor(500);
+    await page.click("#sheet-go");
+    await page.clock.runFor(1000 + (s.run ?? 0));
+  } else if (!s.sheet) {
     await page.evaluate(([mv]) => window.__boardGamesSetup(mv, { you: "black" }), [MOVES]);
     await deliver([{ type: "record-id", id: "20261206-201500-a1b2" }, ...(s.says ?? [])]);
     await page.clock.runFor(1000 + (s.run ?? 0));

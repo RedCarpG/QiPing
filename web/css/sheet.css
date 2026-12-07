@@ -1455,6 +1455,11 @@ textarea {
   padding: 0.35rem 0;
   border-bottom: 1px dashed var(--hair);
 }
+/* 摊开六行以上（围棋、象棋开了限时）：行矮一点，六行占的和平时五行一样高 */
+.card[data-layout] .sheet[data-np][data-dense] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-hc, #sheet-xqhc, #jq-set) {
+  min-height: 3rem;
+  padding: 0.3rem 0;
+}
 .card[data-layout] .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #sheet-size, #sheet-hc, #sheet-xqhc, #jq-set, #sheet-extra) > .lbl {
   grid-column: 1;
   grid-row: 1;

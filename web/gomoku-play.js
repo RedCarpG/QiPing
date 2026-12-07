@@ -1,6 +1,6 @@
 // @ts-check
 // 小窗里的五子棋（从 main.js 搬出来，docs/optimization-plan.md B2）：一局的流程——落子、她下（切片跑）、每个局面的分析报给插件、
-// 指点（拦你的坏棋「确定吗？」小笺、提示、她的威胁点）、悔棋、认输、求和、快棋的表、封盘和摆回来、换一手（复盘里接着下的那一盘另起一份）。
+// 指点（拦你的坏棋「确定吗？」小笺、提示、她的威胁点）、悔棋、认输、求和、限时的表、封盘和摆回来、换一手（复盘里接着下的那一盘另起一份）。
 // 和围棋（go-play.js）、象棋（xiangqi-play.js）一个样子：createGomoku 回的那几个函数，main.js 的 alt() 是现在棋盘上那一个；
 // 菜单里的页、记录、复盘、和插件说话还是 main.js。棋盘那张画布（board-view.js）和残局、游历、复盘共用，main.js 建好传进来（ctx.view）。
 // 规则 gomoku-rules.js、她的算法 gomoku-ai.js、多算的分析 gomoku-analysis.js（都切成小段跑，think.js）。
@@ -42,7 +42,7 @@ export const cellsOf = (moves, k) => {
 
 /**
  * @param {{ render(): void, busy(): boolean } & Record<string, any>} ctx
- * ctx（main.js 给）：view 棋盘画布（共用）、canvas、send、render、say（上沿临时一行）、prefs、tick（快棋的表走一下）、
+ * ctx（main.js 给）：view 棋盘画布（共用）、canvas、send、render、say（上沿临时一行）、prefs、tick（限时的表走一下）、
  * busy（在看以前的局、复盘）、paused（暂停着）、onBoard（棋盘上现在是五子棋）、ask（问她，带这一手的分析）、
  * feedStart（「本局」记录从头一行）、focusSlip、rng、gomokuAdaptPlan（插件推来的下一局用哪一级）、floatAt（光标在画布上的位置）、backToReview。
  */
@@ -58,7 +58,7 @@ export function createGomoku(ctx) {
   let youFirstNext = null;
   /** 这一盘是求和和的：上沿、印写「求和 · 和棋」。 */
   let agreedDraw = false;
-  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、快棋的钟。 */
+  /** 棋缘 Q2（web/variants.js）：这一局开着哪几样、她照你的习惯挑了几手、限时的钟。 */
   let gameV = { ...NO_VARS };
   let mimicUsed = 0;
   // 性子（web/temper.js）：这一局的迟滞、换了几次
@@ -122,7 +122,7 @@ export function createGomoku(ctx) {
     return cells;
   };
 
-  // 壳（web/play/）：每个局面的分析（an.raws[k]：下了 k 手以后那个局面，该下的那一方看；切片跑，不卡界面，算完了报给插件）、快棋的钟
+  // 壳（web/play/）：每个局面的分析（an.raws[k]：下了 k 手以后那个局面，该下的那一方看；切片跑，不卡界面，算完了报给插件）、限时的钟
   /** @type {import("./play/index.js").Play<import("./gomoku-analysis.js").AnalysisResult>} */
   const shell = createPlay(GOMOKU_GAME, ctx, {
     gen: () => gen,
@@ -142,7 +142,7 @@ export function createGomoku(ctx) {
       plies[k] = p;
       send({ type: "ply", ply: p });
     },
-    // 快棋的钟跟着局面走：轮到你走表、她走、暂停、看别的局时停
+    // 限时的钟跟着局面走：轮到你走表、她走、暂停、看别的局时停
     clockOn: () => ctx.onBoard() && gameV.blitz && started && !game.over && game.turn === youColor() && !thinking,
     held: () => paused() || ctx.busy(),
     blitzMs: () => blitzMs("gomoku"),
@@ -243,7 +243,7 @@ export function createGomoku(ctx) {
     hints = [];
     intercepts = 0;
     help = new Set();
-    //换一手和原来那一局共用一份变量：花样（连珠禁手、快棋……）、用时照原来那一局接着算，原样留着
+    //换一手和原来那一局共用一份变量：花样（连珠禁手、限时……）、用时照原来那一局接着算，原样留着
     const inh = b.inherit ?? {};
     gameV = inh.vars ? { ...inh.vars } : { ...NO_VARS };
     // 亲手下不走钟（禁手照原来那一局）
@@ -580,13 +580,13 @@ export function createGomoku(ctx) {
     ctx.render();
   }
 
-  /** 快棋：你这一手超时了（算认输）。 */
+  /** 限时：你这一手超时了（算认输）。 */
   function timeUp() {
     if (!started || game.over || game.turn !== youColor()) return;
     finish(true, true);
   }
 
-  /** 快棋的钟跟着局面走：轮到你走表、她走、暂停、看别的局时停（每次 render 对一遍）。 */
+  /** 限时的钟跟着局面走：轮到你走表、她走、暂停、看别的局时停（每次 render 对一遍）。 */
   const syncClock = shell.syncClock;
 
   function takeBack() {
@@ -681,7 +681,7 @@ export function createGomoku(ctx) {
     const p = ctx.prefs();
     const mode = started ? gameMode : p.mode;
     const v = started ? gameV : variantsFor("gomoku", p, { mode });
-    return `对弈 · ${LEVEL_NAME[started ? gameLevel : p.level]}${mode === "guide" ? " · 指点" : ""}` + (started && game.over ? "" : variantLine("gomoku", v, { left: /** @type {any} */ (clock.left), mode }));
+    return `对弈 · ${LEVEL_NAME[started ? gameLevel : p.level]}${mode === "guide" ? " · 指点" : ""}` + (started && game.over ? "" : variantLine("gomoku", v, { mode }));
   }
 
   function canUndo() {
@@ -996,7 +996,7 @@ export function createGomoku(ctx) {
       hover = null;
       view.stop();
     },
-    /** 封盘（docs/board-games-ui.md U2）：她不再想、分析停、快棋的表停。unsealGame：切回来接着下。 */
+    /** 封盘（docs/board-games-ui.md U2）：她不再想、分析停、限时的表停。unsealGame：切回来接着下。 */
     sealGame() {
       stopThinking();
       stopAnalysis();

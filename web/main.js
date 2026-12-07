@@ -2189,7 +2189,7 @@ function renderBoss(s) {
 
 function render() {
   syncMenuPause();
-  limitNow.tier = limitOf(S.prefs, "gomoku");
+  for (const g of /** @type {const} */ (["gomoku", "go", "xiangqi"])) limitNow[g] = limitOf(S.prefs, g);
   syncClock();
   renderTimeSeals();
   syncJourneySky();
@@ -3147,8 +3147,8 @@ function renderSettings() {
   // 「棋伴」底下两项（局后她提一句、她约你下棋）都不出时，标题也不出（单独运行时只剩一个空标题）
   $("set-h-companion").hidden = /** @type {HTMLElement} */ ($("lbl-aftertalk").parentElement).hidden && $("invite-set").hidden;
   renderDebug();
-  // 花样：她提过才出现；连珠禁手只给五子棋
-  const vshow = { mirror: canUse("mirror"), blitz: canUse("blitz") && S.prefs.game !== "gomoku", series: canUse("series"), renju: canUse("renju") && S.prefs.game === "gomoku" };
+  // 花样：她提过才出现；连珠禁手只给五子棋；限时在笺上自己那一行（这枚不出）
+  const vshow = { mirror: canUse("mirror"), blitz: false, series: canUse("series"), renju: canUse("renju") && S.prefs.game === "gomoku" };
   $("variants").hidden = !Object.values(vshow).some(Boolean);
   for (const k of Object.keys(vshow)) {
     const b = $(`v-${k}`);
