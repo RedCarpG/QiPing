@@ -23,9 +23,8 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
 /**
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
  * slips：纸签那一块（现在不看它：窄窗口的盒子、罐子都固定从窗口边露进来一截）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
- * desk：宽、中窗口新局页的右栏占到哪（{ left, right, top, bottom }）：你那只照常放会压到它时，改成从窗口右沿露进来一截。
  */
-export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], you = 1, topClear = TOP_CLEAR, desk = null }) {
+export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], you = 1, topClear = TOP_CLEAR }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const { x: bx, y: by, s } = board;
   const left = bx;
@@ -49,11 +48,9 @@ export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], y
       ];
     }
     const r = cornerSize(kind, s).r;
-    const y = H - r - CORNER_PAD;
-    const x = clearDesk(desk, rightX(r), y, r, r, W + r * EDGE_PEEK);
     return [
       { type: "bowl", color: her, x: leftX(r), y: topY + r, r },
-      { type: "bowl", color: you, x, y, r },
+      { type: "bowl", color: you, x: rightX(r), y: H - r - CORNER_PAD, r },
     ];
   }
   if (kind === "xiangqi") {
@@ -75,30 +72,14 @@ export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], y
       ];
     }
     const { w, h } = cornerSize(kind, s);
-    const y = H - h / 2 - CORNER_PAD;
-    const x = clearDesk(desk, rightX(w / 2), y, w / 2, h / 2, W - w * BOX_SHOW + w / 2);
     return [
       { type: "box", who: "her", x: leftX(w / 2), y: topY + h / 2, w, h, pieces: hers },
-      { type: "box", who: "you", x, y, w, h, pieces: mine },
+      { type: "box", who: "you", x: rightX(w / 2), y: H - h / 2 - CORNER_PAD, w, h, pieces: mine },
     ];
   }
   return [];
 }
 
-/** 罐从窗口边露进来时正中在窗口外多远（× 半径；同窄窗口）。 */
-const EDGE_PEEK = 0.12;
-/** 摆件上沿压进右栏最下面一行不到这么多（px）算贴着，不挪。 */
-const DESK_TOUCH = 8;
-/**
- * 你那只摆件（正中 x、y，半宽 hw、半高 hh）照常放会压到新局页的右栏（desk）时，挪到 edgeX（从窗口右沿露进来一截）；
- * 不压、没有右栏照旧。
- */
-function clearDesk(desk, x, y, hw, hh, edgeX) {
-  if (!desk) return x;
-  // 只是贴着最后一行的下沿（那条虚线）不算压
-  const hit = x + hw > desk.left && x - hw < desk.right && y + hh > desk.top && y - hh < desk.bottom - DESK_TOUCH;
-  return hit ? Math.max(x, edgeX) : x;
-}
 /** 窄窗口象棋的扁盒从窗口边露进来多少（× 盒宽）。 */
 const BOX_SHOW = 0.55;
 /** 左上「枰」占多高：她那只默认从这下面放（宽、中窗口 main.js 按最左边那一列的下沿给 topClear）。窗口右下角那只离底多远。 */

@@ -591,6 +591,8 @@ export function renderSheet() {
   sheet.toggleAttribute("data-dense", np && !narrow && npRows() >= 6);
   // 窄窗口：底下那一栏变高变矮了（让子局多一行小字、开了限时……），棋盘跟着重排
   if (narrow && Math.abs(colNeed() - needAt) > 2) queueMicrotask(H.layout);
+  // 宽、中窗口：多了、少了一行，压不压到罐跟着变
+  else if (np) veilCol();
 }
 
 /** 新局页右栏摊开着的几行（路数那一行在标题底下，不算）。 */
@@ -796,7 +798,8 @@ $("sheet-modes").addEventListener("click", (e) => {
 
 /**
  * 摆新局页：天元（棋盘正中）上的子、右栏。宽窗口右栏在棋盘右边桌面上、上沿和棋盘齐、底在你那只罐上面；窄窗口在棋盘下面。
- * g：棋盘在 #wrap 里的位置 { x, y, s }、窗口 { W, H }、纸签宽 tab、让给右栏的空隙 gap、右栏宽 w、宽窗口右栏最低到哪 bottom、narrow
+ * g：棋盘在 #wrap 里的位置 { x, y, s }、窗口 { W, H }、纸签宽 tab、让给右栏的空隙 gap、右栏宽 w、宽窗口右栏最低到哪 bottom、
+ * 宽窗口你那只罐（盒）的上沿 propTop、narrow
  */
 /** 窄窗口新局页：棋盘下面那一栏整个摊开要多高（layout 照它让棋盘小一点，不滚、行不挤在一起）；不在新局页是 0。 */
 export function npNeed() {
@@ -816,17 +819,6 @@ const colNeed = () => {
   }
   return Math.ceil(bottom - top + parseFloat(getComputedStyle(col).paddingBottom));
 };
-/**
- * 宽、中窗口新局页的右栏实际占到哪（视口坐标，下沿是排着的那几样最下面那一行的下沿，不按 max-height：右栏不滚，装不下的行照样露在下面）。
- * 摆你那只罐 / 盒时让开它；不在新局页、窄窗口回 null。
- */
-export function npDesk() {
-  const col = /** @type {HTMLElement | null} */ (document.querySelector("#sheet[data-np] .sheet-col"));
-  if (!S.npOn || !col || $("card").dataset.layout === "narrow") return null;
-  const r = col.getBoundingClientRect();
-  if (!r.width) return null;
-  return { left: r.left, right: r.right, top: r.top, bottom: r.top - col.scrollTop + colNeed() - parseFloat(getComputedStyle(col).paddingBottom) };
-}
 /** 上次 layout 照着让棋盘的那个高（npNeed 量的）。 */
 let needAt = 0;
 
@@ -867,4 +859,33 @@ export function placeNewPage(g) {
   col.style.top = `${top}px`;
   col.style.width = `${width}px`;
   col.style.maxHeight = `${maxH}px`;
+  propTopAt = g.narrow ? null : (g.propTop ?? null);
+  veilCol();
+}
+
+/** 宽、中窗口你那只罐（盒）的上沿（#wrap 里的 y）；窄窗口 null（罐从窗口边露进来，压不到栏）。 */
+let propTopAt = /** @type {number | null} */ (null);
+/** 最后一行压进罐（盒）不到这么多（px）算贴着，不垫纸：只是那条虚线碰到罐边，字压不到。 */
+const VEIL_TOUCH = 8;
+/**
+ * 宽、中窗口右栏不滚，矮窗口放不下的那几行就排在你的罐（盒）上面，深色木纹上字看不清：
+ * 这时栏底下从罐上沿起垫一层糊开的纸（.sheet-col[data-veil]），罐照旧在原处、开局照旧从原处走。
+ */
+function veilCol() {
+  const col = /** @type {HTMLElement | null} */ (document.querySelector("#sheet[data-np] .sheet-col"));
+  if (!col) return;
+  const narrow = document.getElementById("card")?.dataset.layout === "narrow";
+  const top = col.getBoundingClientRect().top - ($("wrap").getBoundingClientRect().top);
+  const need = colNeed();
+  const pad = parseFloat(getComputedStyle(col).paddingBottom);
+  const at = propTopAt;
+  const over = !S.npOn || narrow || at == null ? 0 : top + need - pad - at;
+  col.toggleAttribute("data-veil", over > VEIL_TOUCH);
+  if (at != null && over > VEIL_TOUCH) {
+    col.style.setProperty("--np-veil-top", `${Math.round(at - top)}px`);
+    col.style.setProperty("--np-veil-bottom", `${Math.round(need - pad)}px`);
+  } else {
+    col.style.removeProperty("--np-veil-top");
+    col.style.removeProperty("--np-veil-bottom");
+  }
 }
