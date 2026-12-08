@@ -93,9 +93,9 @@ function runSw(src: string, net: { online: boolean; files: Record<string, string
 }
 
 describe("单独运行版的 PWA", () => {
-  it("manifest：名字、整窗打开、图标（位图两张 + svg）、宣纸底色", () => {
+  it("manifest：名字、整窗打开、横屏、图标（位图两张 + svg）、宣纸底色", () => {
     const m = manifest("0.9.0");
-    expect(m).toMatchObject({ name: "棋枰", short_name: "棋枰", display: "standalone", start_url: "./", scope: "./", background_color: PAPER, theme_color: PAPER, lang: "zh-CN" });
+    expect(m).toMatchObject({ name: "棋枰", short_name: "棋枰", display: "standalone", orientation: "landscape", start_url: "./", scope: "./", background_color: PAPER, theme_color: PAPER, lang: "zh-CN" });
     expect(m.icons.map((i: { sizes: string }) => i.sizes)).toEqual(["192x192", "512x512", "any"]);
   });
 
@@ -156,6 +156,7 @@ describe("单独运行版的 PWA", () => {
     expect(channelOf("main")).toBe("main");
     expect(manifest("1.0.0", "dev").name).toBe("棋枰（预览）");
     expect(manifest("1.0.0").name).toBe("棋枰");
+    expect(manifest("1.0.0", "dev").orientation).toBe("landscape");
     const out = fakeOut();
     const r = addPwa(out, "0.9.0", { channel: "dev", rev: "abc1234<x>" });
     expect(r.cache.startsWith(cachePrefix("dev"))).toBe(true);

@@ -1,5 +1,5 @@
 // 单独运行的网页版做成 PWA（docs/standalone.md §6 第 5 步、§17）：能「安装」到桌面、断了网也能开。build.mjs 打完以后叫 addPwa(out, version)：
-//   manifest.webmanifest  名字「棋枰」、图标（standalone/icons/ 的 192、512 位图 + web/icon.svg）、整窗打开（standalone）
+//   manifest.webmanifest  名字「棋枰」、图标（standalone/icons/ 的 192、512 位图 + web/icon.svg）、整窗打开（standalone）、横屏（landscape）
 //   sw.js                 离线缓存：装的时候把打出来的文件（不含 .map、README）整个缓存一份；
 //                         平时先上网拿（拿到了顺手更新缓存），拿不到才用缓存——所以有网时总是最新的，没网时用上次装好的那一套
 //   index.html            <head> 里加 viewport（手机上按屏幕宽排版，不当桌面页缩小）、manifest、theme-color（web/index.html 本身不改）
@@ -47,6 +47,8 @@ export function manifest(version, channel = "main") {
     start_url: "./",
     scope: "./",
     display: "standalone",
+    // 只做横着的版式：装成应用的安卓照这个锁横屏（iOS 不认，竖着时页面上请人横过来，standalone/rotate.ts）
+    orientation: "landscape",
     background_color: PAPER,
     theme_color: PAPER,
     version,

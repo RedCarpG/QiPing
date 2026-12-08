@@ -1,6 +1,7 @@
 // 单独运行的桌面版（docs/standalone.md §19）：存档进文件夹（standalone/persist.ts 的 tauriStore）和 Saver 配合；
 // 拖窗、关窗（standalone/window.ts 的 desktopWindow）。壳那边（standalone/tauri/src/saves.rs）的读写、路径检查是 cargo test 测的；
 // 这里用一个假的 invoke 顶替 Tauri（照 saves.rs 的规矩：相对路径、text / bytes / 都没有是删掉）。
+import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MemFs } from "../standalone/memfs.js";
 import { isTauri, Saver, tauriSaveAs, tauriStore, TAURI_ROOT, type Invoke } from "../standalone/persist.js";
@@ -296,5 +297,15 @@ describe("拖窗、关窗（desktopWindow）", () => {
     const d = desktopWindow(win, {});
     d.close();
     await vi.waitFor(() => expect(win.closes).toBe(1));
+  });
+});
+
+describe("桌面版的窗口（tauri.conf.json）", () => {
+  it("最小 900×560：窄窗口的排法不再做，拉不到那么窄", () => {
+    const conf = JSON.parse(readFileSync(new URL("../standalone/tauri/tauri.conf.json", import.meta.url), "utf8"));
+    const w = conf.app.windows[0];
+    expect([w.minWidth, w.minHeight]).toEqual([900, 560]);
+    expect(w.width).toBeGreaterThanOrEqual(w.minWidth);
+    expect(w.height).toBeGreaterThanOrEqual(w.minHeight);
   });
 });
