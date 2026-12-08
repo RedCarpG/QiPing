@@ -515,11 +515,11 @@ export const TREE_ON_BOARD = 0.5;
 export const BRANCH_BLUR = 1.6;
 
 /**
- * 落在枝上的鸟（feel-birds.js）多糊、盘面上留几成。和树枝一样的糊、不淡时，盘面上的树影淡了一半而鸟不淡，鸟比枝清楚一截；
- * 和树影一样淡到一半又认不出是鸟。所以鸟糊得比枝多一点、盘面上只淡四分之一。飞着的也一样。
+ * 落在枝上的鸟（feel-birds.js）多糊、盘面上留几成。和树枝一样糊（1.6）时，盘面上的树影淡了一半、鸟边缘锐利，比枝清楚一截；
+ * 鸟本身只有一小块，再淡一点（照实际大小看）就认不出了。所以只让它糊得比枝多一点，盘面上不淡（1：birdFadeOf 不算遮罩）。飞着的也一样。
  */
-export const BIRD_BLUR = 2.4;
-export const BIRD_ON_BOARD = 0.75;
+export const BIRD_BLUR = 2.0;
+export const BIRD_ON_BOARD = 1;
 
 /**
  * 窗外一棵树（白天的窗影，白 = 照到）：样片的 goboTree，按「样片坐标 → 光照画布」换算（S = 每样片像素多少画布像素，

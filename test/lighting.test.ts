@@ -413,11 +413,11 @@ describe("光照层：窗外的树枝从画面外伸进来", () => {
   });
 });
 
-describe("窗外的鸟：比树枝糊一点、盘面上淡得比树影少", () => {
-  it("鸟比枝糊，盘面上留的比树影多、但不是不淡", () => {
+describe("窗外的鸟：比树枝糊一点、盘面上不比树影淡", () => {
+  it("鸟比枝糊，盘面上留的比树影多", () => {
     expect(BIRD_BLUR).toBeGreaterThan(BRANCH_BLUR);
     expect(BIRD_ON_BOARD).toBeGreaterThan(TREE_ON_BOARD);
-    expect(BIRD_ON_BOARD).toBeLessThan(1);
+    expect(BIRD_ON_BOARD).toBeLessThanOrEqual(1);
   });
   it("没有盘面那一块、或者不淡时，不算挖掉的那张", () => {
     expect(birdFadeOf(40, 30, null)).toBeNull();
