@@ -42,10 +42,13 @@ export type GoboOpts = {
   parts?: { base?: any; tree?: any } | null;
 };
 /** 摇树影用的窗影：r 平时的窗影、g 只有窗格、b 树那一层的不透明度。 */
-export function packGobo(full: any, parts: { base?: any; tree?: any } | null, birds?: any, into?: any, o?: { over?: any; rect?: number[] | null }): any;
+export function packGobo(full: any, parts: { base?: any; tree?: any; birdFade?: Uint8ClampedArray | null } | null, birds?: any, into?: any, o?: { over?: any; rect?: number[] | null }): any;
 /** 盘面上的树影留几成。 */
 export const TREE_ON_BOARD: number;
 export const BRANCH_BLUR: number;
+export const BIRD_BLUR: number;
+export const BIRD_ON_BOARD: number;
+export function birdFadeOf(w: number, h: number, calm: { x: number; y: number; w: number; h: number; feather?: number } | null, keep?: number): Uint8ClampedArray | null;
 export type LightingSetting = "live" | "theme" | "off";
 export type GeoPlace = { lat: number; lon: number };
 export const LIGHTINGS: readonly LightingSetting[];

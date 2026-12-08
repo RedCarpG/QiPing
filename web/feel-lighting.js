@@ -510,10 +510,16 @@ export function trunkRoot(x, y, a, right = REF.W, margin = 40) {
 export const TREE_ON_BOARD = 0.5;
 
 /**
- * 窗外的树枝在窗影里多糊（blur 的半径，× 样片像素）。落在枝上的鸟（feel-birds.js）离窗一样远，也照这个糊，
- * 飞着的也一样（离窗远近没变；它动得慢，一帧里挪不了几个像素，不另加拖影）。
+ * 窗外的树枝在窗影里多糊（blur 的半径，× 样片像素）。鸟另有 BIRD_BLUR（飞着的也照那个糊：它动得慢，一帧里挪不了几个像素，不另加拖影）。
  */
 export const BRANCH_BLUR = 1.6;
+
+/**
+ * 落在枝上的鸟（feel-birds.js）多糊、盘面上留几成。和树枝一样的糊、不淡时，盘面上的树影淡了一半而鸟不淡，鸟比枝清楚一截；
+ * 和树影一样淡到一半又认不出是鸟。所以鸟糊得比枝多一点、盘面上只淡四分之一。飞着的也一样。
+ */
+export const BIRD_BLUR = 2.4;
+export const BIRD_ON_BOARD = 0.75;
 
 /**
  * 窗外一棵树（白天的窗影，白 = 照到）：样片的 goboTree，按「样片坐标 → 光照画布」换算（S = 每样片像素多少画布像素，
@@ -646,6 +652,25 @@ export function paintGoboTree(g, cw, ch, S, ox, oy, { soft = 1, floor = 70, leaf
  * 着色器摇的时候按位移重取 b，r 加上 (g − leaf) × (b − b')，不摇（位移 0）时就是 r 原样。
  * full：paintGoboTree 画好的画布；parts：它的 parts（base、tree）。回一张新画布（不透明）。
  */
+/**
+ * 盘面那一块要把鸟挖掉多少（一张 w × h 的 0–255，和 paintGoboTree 挖树影一样糊边）。窗影换了才算一次，
+ * 鸟每动一下拼窗影时（packGobo）直接乘，不再画。calm 是 paintGoboTree 的那个；不在盘面、没有 calm 回 null。
+ */
+export function birdFadeOf(w, h, calm, keep = BIRD_ON_BOARD) {
+  if (!calm || keep >= 1 || typeof document === "undefined") return null;
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const g = cv.getContext("2d", { willReadFrequently: true });
+  g.filter = `blur(${Math.max(1, calm.feather ?? 2)}px)`;
+  g.fillStyle = `rgba(0,0,0,${1 - keep})`;
+  g.fillRect(calm.x, calm.y, calm.w, calm.h);
+  const d = g.getImageData(0, 0, w, h).data;
+  const out = new Uint8ClampedArray(w * h);
+  for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3];
+  return out;
+}
+
 export function packGobo(full, parts, birds = null, into = null, { over = null, rect = null } = {}) {
   const w = full.width;
   const h = full.height;
@@ -655,7 +680,9 @@ export function packGobo(full, parts, birds = null, into = null, { over = null, 
   const F = cache.F;
   const B = cache.B ?? F;
   const T = cache.T;
-  // 鸟（birds：一张同样大的画布，只看不透明度）：盖在树和窗格上面，算进「树那一层」（摇的时候跟着枝动），r 照「一个灰盖上去」算
+  // 鸟（birds：一张同样大的画布，只看不透明度）：盖在树和窗格上面，算进「树那一层」（摇的时候跟着枝动），r 照「一个灰盖上去」算。
+  // parts.birdFade（每个像素挖掉多少，0–255；盘面那一块，birdFadeOf 算好留着）：鸟的不透明度再乘上剩下的
+  const fade = birds ? parts?.birdFade : null;
   const leaf = parts?.leaf ?? 60;
   const out = into ?? document.createElement("canvas");
   // rect：只重拼这一块（[x, y, w, h]，画布像素；雨滴滑那一小块）。out 得是上一次拼好的、一样大的那张
@@ -683,7 +710,7 @@ export function packGobo(full, parts, birds = null, into = null, { over = null, 
       const f = O ? O[i] : F[j];
       const t = T ? T[j + 3] : 0;
       if (A && A[i + 3]) {
-        const a = A[i + 3] / 255;
+        const a = (A[i + 3] / 255) * (fade ? 1 - fade[(ry + yy) * w + rx + xx] / 255 : 1);
         D[i] = f * (1 - a) + leaf * a;
         D[i + 2] = 255 - (255 - t) * (1 - a);
       } else {
@@ -1905,8 +1932,8 @@ export function createLighting(o) {
     g.clearRect(0, 0, birdCv.width, birdCv.height);
     if (list.length) {
       g.setTransform(S, 0, 0, S, ox, oy);
-      // 和树枝一样糊（离窗一样远）
-      g.filter = `blur(${BRANCH_BLUR * soft * S}px)`;
+      // 比树枝糊一点（BIRD_BLUR）；盘面上淡的那一点在 packGobo 里乘（parts.birdFade）
+      g.filter = `blur(${BIRD_BLUR * soft * S}px)`;
       g.fillStyle = g.strokeStyle = "rgba(0,0,0,.9)";
       paintBirds(g, list);
       g.filter = "none";
@@ -2230,6 +2257,7 @@ export function createLighting(o) {
     const parts = {};
     paintGoboTree(cv.getContext("2d"), cv.width, cv.height, S, q * (bx - REF.x * kk), q * (by - REF.y * kk), { ...c.goboOpts, calm, parts });
     const out = parts.tree ? packGobo(cv, parts) : cv;
+    if (parts.tree) parts.birdFade = birdFadeOf(cv.width, cv.height, calm);
     if (parts.tree) {
       // 鸟要的：画的时候怎么换算、能落在哪（窗格那一张照得到的地方、画面里），画布在样片坐标里的边
       const ox = q * (bx - REF.x * kk);

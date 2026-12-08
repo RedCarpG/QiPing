@@ -2,7 +2,7 @@
 // 没 WebGL、软件渲染（failIfMajorPerformanceCaveat 建不出来）时走「2d」，board-view 照老样子画；不排 rAF，钟只用一个 setTimeout。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterEach, describe, expect, it } from "vitest";
-import { DAY, QUALITY, createLighting, encoder, haloOf, inkOn, isSoftware, lightOf, litFor, shadowFn, solid, timeOf, trunkRoot, untilChange, untilSwitch, useLighting, windowRightAt } from "../web/feel-lighting.js";
+import { BIRD_BLUR, BIRD_ON_BOARD, BRANCH_BLUR, DAY, QUALITY, TREE_ON_BOARD, birdFadeOf, createLighting, encoder, haloOf, inkOn, isSoftware, lightOf, litFor, shadowFn, solid, timeOf, trunkRoot, untilChange, untilSwitch, useLighting, windowRightAt } from "../web/feel-lighting.js";
 import { setSceneLight, shadowDirAt, shadowOf } from "../web/feel-light.js";
 
 const at = (h: number, m = 0) => new Date(2026, 10, 22, h, m, 0);
@@ -410,5 +410,17 @@ describe("光照层：窗外的树枝从画面外伸进来", () => {
   });
   it("画布越宽，根退得越远", () => {
     expect(trunkRoot(500, 240, 2.95, 1400)[0]).toBeGreaterThan(trunkRoot(500, 240, 2.95, 480)[0]);
+  });
+});
+
+describe("窗外的鸟：比树枝糊一点、盘面上淡得比树影少", () => {
+  it("鸟比枝糊，盘面上留的比树影多、但不是不淡", () => {
+    expect(BIRD_BLUR).toBeGreaterThan(BRANCH_BLUR);
+    expect(BIRD_ON_BOARD).toBeGreaterThan(TREE_ON_BOARD);
+    expect(BIRD_ON_BOARD).toBeLessThan(1);
+  });
+  it("没有盘面那一块、或者不淡时，不算挖掉的那张", () => {
+    expect(birdFadeOf(40, 30, null)).toBeNull();
+    expect(birdFadeOf(40, 30, { x: 0, y: 0, w: 10, h: 10 }, 1)).toBeNull();
   });
 });
