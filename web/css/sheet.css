@@ -1800,12 +1800,12 @@ textarea {
   background: none;
 }
 .sheet[data-np]:has(.np-center[data-kind="xiangqi"]) .np-hint > * {
-  padding: 0.1rem calc(var(--np-r, 1.6rem) * 0.25);
+  padding: 0.1rem calc(var(--np-t, var(--np-r, 1.6rem)) * 0.25);
   background: radial-gradient(ellipse at center, var(--plate) 55%, transparent 100%);
 }
-/* 字跟着一格的大小（窄窗口棋盘小，河也窄） */
+/* 字跟着棋盘的大小（窄窗口棋盘小，河也窄）：按 --np-t（画布边长的比例），不按子的半径，矮的中窗口字不再缩小 */
 .sheet[data-np]:has(.np-center[data-kind="xiangqi"]) .np-hint b {
-  font-size: min(1.4rem, calc(var(--np-r, 1.6rem) * 0.95));
+  font-size: min(1.4rem, calc(var(--np-t, var(--np-r, 1.6rem)) * 0.95));
   line-height: 1.25;
   white-space: nowrap;
   grid-column: 1;
@@ -1813,7 +1813,7 @@ textarea {
   text-align: right;
 }
 .sheet[data-np]:has(.np-center[data-kind="xiangqi"]) .np-hint span {
-  font-size: min(1rem, calc(var(--np-r, 1.6rem) * 0.72));
+  font-size: min(1rem, calc(var(--np-t, var(--np-r, 1.6rem)) * 0.72));
   line-height: 1.25;
   letter-spacing: 0;
   grid-column: 3;

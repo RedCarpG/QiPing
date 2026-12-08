@@ -824,15 +824,18 @@ export function placeNewPage(g) {
   foldMore(g.narrow);
   const sheet = $("sheet");
   // 点的地方：五子棋、围棋是天元，象棋是河界正中，都在画布正中；窄窗口象棋盘贴着上沿排（web/xq-geometry.js），
-  // 河界照格距算，子的半径照格距和 PIECE_R
-  const xq = S.kind === "xiangqi" && boardTight() ? xqGeometry(g.s, slipEdge(), true) : null;
+  // 河界照格距算。象棋那两枚子的半径照格距和 PIECE_R，和盘上的子一样大
+  const tight = boardTight();
+  const xq = S.kind === "xiangqi" ? xqGeometry(g.s, slipEdge(), tight) : null;
   sheet.style.setProperty("--np-cx", `${Math.round(g.x + g.s / 2)}px`);
-  sheet.style.setProperty("--np-cy", `${Math.round(g.y + (xq ? xq.y0 + 4.5 * xq.step : g.s / 2))}px`);
-  // 子的半径照这种棋一格的宽（五子棋 15 路约 0.031 个棋盘边长）
-  // 象棋盘上下各留一条纵线号的带，一格约是画布边长的 1/12.8，子的半径 0.44 格（xq-geometry.js 的 PIECE_R）
+  sheet.style.setProperty("--np-cy", `${Math.round(g.y + (xq && tight ? xq.y0 + 4.5 * xq.step : g.s / 2))}px`);
+  // 五子棋、围棋：子的半径照这种棋一格的宽（15 路约 0.031 个棋盘边长）
   const n = GAME[S.kind].board.size?.(S.prefs) ?? 15;
-  const r = xq ? xq.step * PIECE_R : S.kind === "xiangqi" ? (g.s / 12.8) * PIECE_R : (g.s / (n + 1)) * 0.47;
+  const r = xq ? xq.step * PIECE_R : (g.s / (n + 1)) * 0.47;
   sheet.style.setProperty("--np-r", `${Math.round(r)}px`);
+  // 象棋河上那两段字的字号按画布边长（约 1/12.8 格 × PIECE_R），不跟着子缩：矮的中窗口格距小、字照旧看得清
+  if (xq) sheet.style.setProperty("--np-t", `${Math.round(tight ? r : (g.s / 12.8) * PIECE_R)}px`);
+  else sheet.style.removeProperty("--np-t");
   const col = /** @type {HTMLElement} */ (sheet.querySelector(".sheet-col"));
   let left;
   let top;
