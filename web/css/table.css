@@ -891,6 +891,10 @@
 .capmark.who[data-who="her"] {
   transform: translateX(-50%);
 }
+/* 你那只从窗口右沿露进来一截时，字在它正上方 */
+.capmark.who[data-at="above"] {
+  transform: translate(-50%, -100%);
+}
 .whomarks {
   transition: opacity 0.25s;
 }

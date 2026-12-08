@@ -816,6 +816,17 @@ const colNeed = () => {
   }
   return Math.ceil(bottom - top + parseFloat(getComputedStyle(col).paddingBottom));
 };
+/**
+ * 宽、中窗口新局页的右栏实际占到哪（视口坐标，下沿是排着的那几样最下面那一行的下沿，不按 max-height：右栏不滚，装不下的行照样露在下面）。
+ * 摆你那只罐 / 盒时让开它；不在新局页、窄窗口回 null。
+ */
+export function npDesk() {
+  const col = /** @type {HTMLElement | null} */ (document.querySelector("#sheet[data-np] .sheet-col"));
+  if (!S.npOn || !col || $("card").dataset.layout === "narrow") return null;
+  const r = col.getBoundingClientRect();
+  if (!r.width) return null;
+  return { left: r.left, right: r.right, top: r.top, bottom: r.top - col.scrollTop + colNeed() - parseFloat(getComputedStyle(col).paddingBottom) };
+}
 /** 上次 layout 照着让棋盘的那个高（npNeed 量的）。 */
 let needAt = 0;
 

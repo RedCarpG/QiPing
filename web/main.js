@@ -62,7 +62,7 @@ import { brushable, modeText, richText, thinkingNode, whenText } from "./side.js
 import { S, host } from "./page-state.js";
 import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch.js";
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
-import { ADAPT_TIP, freshDots, liveDoneReview, movedAt, movedN, npNeed, npOn, npYou, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
+import { ADAPT_TIP, freshDots, liveDoneReview, movedAt, movedN, npDesk, npNeed, npOn, npYou, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
 import { askSum, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
 import { goLineAt, lineStep, lineSteppable, renderGoReview, renderReview, renderXqReview, setLineStep, shownLine, toggleOwn } from "./review/page.js";
 import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
@@ -3868,12 +3868,15 @@ function placeSlips() {
   // 你执哪一色：你那只罐在右下角（五子棋、围棋）。残局、游历这些页先问它自己（以前一律问对弈那一局，残局执白时罐摆反了）
   // 新局页：照执子摆（执白、你让她是白罐在你这边；猜先按执黑摆）
   const you = S.kind === "xiangqi" ? 1 : S.npOn ? npYou() : (alt()?.youColor?.() ?? playNow().youColor?.() ?? 1);
-  const placed = on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, topClear }) : [];
+  // 宽、中窗口新局页：右栏占着棋盘右边那片桌面，你那只罐 / 盒让开它（#wrap 坐标）
+  const dk = npDesk();
+  const deskBox = dk ? { left: dk.left - wr.left, right: dk.right - wr.left, top: dk.top - wr.top, bottom: dk.bottom - wr.top } : null;
+  const placed = on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, topClear, desk: deskBox }) : [];
   propsLast = placed;
   // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   propsBoard = b;
   const list = swapBowls(placed, you, narrow);
-  const full = held && on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, topClear }) : list;
+  const full = held && on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, topClear, desk: deskBox }) : list;
   renderCapMarks(on ? full : [], capsAll, W, narrow);
   renderWho(on ? full : [], you, W);
   // 子从棋罐里来——告诉效果层两只罐在窗口里哪儿（五子棋、围棋；你执的那一色是你的罐）
@@ -4024,8 +4027,14 @@ function renderWho(/** @type {any[]} */ list, /** @type {number} */ you, /** @ty
           const mine = p.type === "box" ? p.who === "you" : p.color === you;
           const half = p.type === "box" ? p.w / 2 : p.r;
           const tall = p.type === "box" ? p.h / 2 : p.r;
-          const at = mine ? `right:${Math.round(W - (p.x - half - 8))}px;top:${Math.round(p.y)}px` : `left:${Math.round(Math.max(18, p.x))}px;top:${Math.round(p.y + tall + 6)}px`;
-          return `<span class="capmark who" data-who="${mine ? "you" : "her"}" style="${at}">${mine ? "你" : "她"}</span>`;
+          // 你那只从窗口右沿露进来一截时（新局页右栏占着右边桌面）：字写在露出来那一截的正上方，不写进右栏
+          const above = mine && p.x + half > W + 1;
+          const at = above
+            ? `left:${Math.round((p.x - half + W) / 2)}px;top:${Math.round(p.y - tall - 6)}px`
+            : mine
+              ? `right:${Math.round(W - (p.x - half - 8))}px;top:${Math.round(p.y)}px`
+              : `left:${Math.round(Math.max(18, p.x))}px;top:${Math.round(p.y + tall + 6)}px`;
+          return `<span class="capmark who" data-who="${mine ? "you" : "her"}"${above ? ' data-at="above"' : ""} style="${at}">${mine ? "你" : "她"}</span>`;
         })
     : [];
   const html = marks.join("");

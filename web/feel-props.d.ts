@@ -15,6 +15,8 @@ export function propsFor(o: {
   caps?: Cap[];
   /** 左上她那只摆件最高到哪（#wrap 里的 y）：上面是最左边那一列（棋签、玩法签）。默认 TOP_CLEAR。 */
   topClear?: number;
+  /** 宽、中窗口新局页的右栏占到哪（#wrap 坐标）：你那只照常放会压到它时从窗口右沿露进来一截。 */
+  desk?: { left: number; right: number; top: number; bottom: number } | null;
 }): Prop[];
 export function propsKey(list: Prop[]): string;
 export function litPainter(c?: { black: string; white: string }): {
