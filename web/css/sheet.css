@@ -1525,6 +1525,25 @@ textarea {
   color: var(--text);
   background: var(--accent-soft);
 }
+/* 整行都点得开小单子（web/menu/row.js）：行上是手形，焦点框画在整行上（键盘停在「换」上） */
+.card[data-layout] .sheet[data-np] [data-row]:has(> .row-change) {
+  cursor: pointer;
+}
+.card[data-layout] .sheet[data-np] [data-row] > :is(.seg, .chips) {
+  cursor: default;
+}
+.card[data-layout] .sheet[data-np] [data-row]:has(> .row-change:hover) > .row-change,
+.card[data-layout] .sheet[data-np] [data-row]:has(> .row-change):hover:not(:has(> :is(.seg, .chips):hover)) > .row-change {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+.card[data-layout] .sheet[data-np] [data-row] > .row-change:focus-visible {
+  outline: none;
+}
+.card[data-layout] .sheet[data-np] [data-row]:has(> .row-change:focus-visible) {
+  outline: 1px solid var(--cursor);
+  outline-offset: 0.15rem;
+}
 .sheet[data-np] .row-change .wi {
   width: 1.6rem;
   height: 1.6rem;
@@ -1557,12 +1576,23 @@ textarea {
 .card[data-layout] .sheet[data-np] .np-help:focus-visible ~ .np-tip {
   z-index: 6;
   top: calc(100% + 1px);
-  background: var(--pop);
-  box-shadow: 0 0.5rem 1.2rem rgb(0 0 0 / 0.18);
+  background: var(--np-pop-bg);
+  border: 0;
+  border-radius: var(--np-pop-radius);
+  box-shadow: var(--np-pop-shadow);
 }
 /* 小单子：收着不出；展开贴着这一行下沿（data-up：窗口下沿放不下时贴着上沿往上开），左右和这一行齐 */
 .card[data-layout] .sheet[data-np] [data-row] > :is(.seg, .chips) {
   display: none;
+}
+/* 新局页所有小单子（每一行「换」开的、让子两段的、指点的「?」）一个样子：一张和「本局」同一种的宣纸小条
+   （--paper 那几样，web/css/paper.css），纸边一线、落在右栏上一道暖色软影子，角几乎是方的；和这一行一样宽。
+   一档一行，悬停、键盘停着是一层很淡的墨，选着的、勾着的右边一个朱点（让子那种一排几个的，朱点在字底下） */
+.card[data-layout] .sheet[data-np] {
+  --np-pop-bg: var(--paper-fiber) 0 0 / 260px 260px, var(--paper-dots) 0 0 / 180px 180px, rgb(from var(--paper) r g b / 1);
+  --np-pop-radius: 2px;
+  --np-pop-shadow: 0 0 0 1px rgb(from var(--paper-edge) r g b / 0.9), 0 2px 0 rgb(from var(--paper-edge) r g b / 0.9), 0 0.9rem 1.6rem -0.5rem var(--paper-shadow);
+  --np-pop-hover: rgb(from var(--text) r g b / 0.07);
 }
 .card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) {
   position: absolute;
@@ -1575,11 +1605,11 @@ textarea {
   align-items: stretch;
   gap: 0;
   margin: 0;
-  padding: 0.3rem 0;
-  background: var(--pop);
-  border: 1px solid var(--edge);
-  border-radius: 0.3rem;
-  box-shadow: 0 0.5rem 1.2rem rgb(0 0 0 / 0.18);
+  padding: 0.4rem 0;
+  background: var(--np-pop-bg);
+  border: 0;
+  border-radius: var(--np-pop-radius);
+  box-shadow: var(--np-pop-shadow);
 }
 .card[data-layout] .sheet[data-np] [data-row][data-open][data-up] > :is(.seg, .chips) {
   top: auto;
@@ -1604,7 +1634,7 @@ textarea {
   display: none;
 }
 .card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is(:hover, :focus-visible) {
-  background: var(--accent-soft);
+  background: var(--np-pop-hover);
   color: var(--text);
   outline: none;
 }
@@ -1671,7 +1701,7 @@ textarea {
 /* 让子的小单子：两段，各自一排 */
 .card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc)[data-open] > .hc-pop {
   gap: 0.5rem;
-  padding: 0.6rem 0.8rem 0.7rem calc(4.4rem + 0.8rem);
+  padding: 0.4rem 1.1rem 0.4rem calc(4.4rem + 0.8rem - 0.5rem);
 }
 .card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg {
   display: flex;
@@ -1682,14 +1712,15 @@ textarea {
 }
 .card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button {
   all: unset;
+  position: relative;
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
   min-width: max(2.6rem, 32px);
-  min-height: max(2.6rem, 32px);
+  min-height: max(2.8rem, 32px);
   padding: 0 0.5rem;
-  border-radius: 0.25rem;
-  font: 1.3rem/1.2 var(--font-song);
+  border-radius: 2px;
+  font: 1.35rem/1.4 var(--font-song);
   letter-spacing: 0.06em;
   color: var(--muted);
   cursor: pointer;
@@ -1698,13 +1729,24 @@ textarea {
   display: none;
 }
 .card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button:is(:hover, :focus-visible) {
-  background: var(--accent-soft);
+  background: var(--np-pop-hover);
   color: var(--text);
   outline: none;
 }
 .card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button[aria-checked="true"] {
   color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--vermilion);
+}
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button[aria-checked="true"]::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: auto 0 0.1rem;
+  width: 0.4rem;
+  height: 0.4rem;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--vermilion);
+  transform: none;
 }
 .card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc) .hc-pop > .seg > button:disabled {
   opacity: 0.45;
@@ -1956,10 +1998,36 @@ textarea {
   animation-duration: 0.15s;
   animation-delay: 0s;
 }
+/* 回新局页时棋盘滑过去给右栏让地方（web/board-slide.js 的 SLIDE_MS：0.6 秒，「少」0.2 秒）：
+   右栏跟着棋盘慢一点淡进来，天元上的子等棋盘停稳了再出来（不然悬在棋盘还没到的地方） */
+.sheet[data-np][data-enter="slide"] .sheet-col {
+  animation: np-in 0.35s ease-out 0.15s both;
+}
+.sheet[data-np][data-enter="slide"] .sheet-go {
+  animation: np-in 0.3s ease-out 0.55s both;
+}
+:root[data-motion="less"] .sheet[data-np][data-enter="slide"] .sheet-col {
+  animation-duration: 0.15s;
+  animation-delay: 0s;
+}
+:root[data-motion="less"] .sheet[data-np][data-enter="slide"] .sheet-go {
+  animation-duration: 0.15s;
+  animation-delay: 0.2s;
+}
 @keyframes np-in {
   from {
     opacity: 0;
   }
+}
+/* 光照层开着：天元上的子是光照层按那一点的光算好的一张（sheet.js 的 paintNpLit），和盘上落着的子一个样；
+   小图比子大一圈，按子的半径放大、居中，圆边之外裁掉。影子照旧是底下那一道 box-shadow */
+.np-center .np-stone[data-lit] {
+  background: var(--np-lit, none) center / var(--np-lit-size, 100%) no-repeat;
+}
+/* 象棋：帅、将的字、刻的那一圈已经在小图里 */
+.np-center[data-kind="xiangqi"] .np-stone[data-lit] {
+  color: transparent;
+  box-shadow: 0 0.2rem 0.5rem rgb(0 0 0 / 0.3);
 }
 .np-ghost {
   pointer-events: none !important;

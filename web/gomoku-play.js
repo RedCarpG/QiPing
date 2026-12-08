@@ -1097,6 +1097,8 @@ export function createGomoku(ctx) {
     },
     /** 下完收子：现在盘上的子、让它们飞回各自的罐里。 */
     boardCells: () => view.cells(),
+    /** 新局页天元上悬着的子：光照层按 at 那一点的光算好的样子（没开光照层回 null）。 */
+    litStone: (color, at) => view.litStone(color, at),
     sweep: (cells) => view.sweep(cells),
     /** 再来一局：新局盘上本来就有的子（让子）从罐里一颗颗摆上来（等收子播完）。 */
     lay: (cells) => view.lay(cells),

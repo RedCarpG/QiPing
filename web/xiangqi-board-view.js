@@ -987,6 +987,17 @@ export function createXiangqiBoardView(canvas) {
     home: (before, youColor) => homePieces(A, { before, after: state?.cells ?? [], colorOf, isKing: (p) => typeOf(p) === KING, youColor }),
     /** 在别的画布上按这块棋盘的格距画一个子（效果层画抬起的子用）：x、y 是画布坐标，h 是高度。 */
     drawPiece: drawOn,
+    /**
+     * 光照层按棋盘上 at 那一点（画布 CSS 像素）的光算好的帅（color 0）、将（1）：新局页河界正中悬着的那两枚用。
+     * 回 { cv, side, r }（side 是小图的 CSS 边长，子的半径是 r）；光照层没开、还没算过光回 null。
+     */
+    litKing(/** @type {number} */ color, /** @type {[number, number]} */ at) {
+      if (!px) return null;
+      const p = (color << 3) | KING;
+      const base = quant(geometry().step * PIECE_R);
+      const ls = litPiece(at[0], at[1], p, false, grainOf(0, p), base, at);
+      return ls ? { ...ls, r: base } : null;
+    },
     refreshColors: () => {
       colors = readColors();
       if (state) paint();

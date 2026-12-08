@@ -3,7 +3,7 @@
 // 点进去的页怎么画在 pages.js，新局笺在 sheet.js。从 main.js 拆出来的（S、H 见 web/page-state.js）。
 
 import { H, S } from "../page-state.js";
-import { npOn, sheetBack, sheetIdle, sheetShown, toggleSheet } from "./sheet.js";
+import { npHome, npOn, sheetBack, sheetIdle, sheetShown, toggleSheet } from "./sheet.js";
 import { backToReview } from "../review/branch.js";
 import { dropReview, exitReview, reviewable } from "../review/index.js";
 import { MODE_NAME as SHEET_MODE_NAME, sheetModes } from "../kinds.js";
@@ -61,10 +61,11 @@ export function openPage(p) {
   }
   S.menuOpen = true;
   if (p === "new") {
-    // 窄窗口五子棋空盘的新局页就在菜单底下：点「新局」就是收起菜单看它
-    if (npOn() && H.card.dataset.layout === "narrow") {
+    // 已经在新局页上（宽、中、窄窗口都是，新局页就在菜单底下）：点「新局」就是收起菜单、回到这一页刚进来的样子
+    if (npOn()) {
       S.menuPage = null;
-      return closeMenu(), $("sheet-go").focus();
+      closeMenu();
+      return npHome();
     }
     S.menuPage = null;
     // 一局下完在复盘（自动进）、看着以前的局、换一手时，toggleSheet 不理，点「新局」什么都不出、菜单干开着：

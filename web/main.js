@@ -62,7 +62,7 @@ import { brushable, modeText, richText, thinkingNode, whenText } from "./side.js
 import { S, host } from "./page-state.js";
 import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch.js";
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
-import { ADAPT_TIP, freshDots, liveDoneReview, movedAt, movedN, npNeed, npOn, npYou, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
+import { ADAPT_TIP, freshDots, liveDoneReview, movedAt, movedN, npNeed, npOn, npYou, paintNpLit, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
 import { askSum, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
 import { goLineAt, lineStep, lineSteppable, renderGoReview, renderReview, renderXqReview, setLineStep, shownLine, toggleOwn } from "./review/page.js";
 import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
@@ -256,7 +256,11 @@ const lighting = createLighting({
   // 动效「关」时换光不淡变、雷雨不闪
   motion,
   // 算过光以后记号那一层重画（坐标字按新的亮度挑深墨、浅墨）：只重画棋盘，盘面的 key 没变，不会再算光
-  onLight: () => alt().refreshColors(),
+  // 新局页天元上悬着的子也照新的光换一张
+  onLight: () => {
+    alt().refreshColors();
+    paintNpLit();
+  },
   // 闲时预热子的小图：效果层在播时让开
   busy: () => feel.busy(),
 });

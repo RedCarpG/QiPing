@@ -1593,6 +1593,8 @@ export function createXiangqi(ctx) {
     refreshColors: () => view.refreshColors(),
     /** 再来一局：现在盘上的局面；新局摆好以后从它归位（盘上的滑回去、吃掉的从棋盒里出来）。 */
     boardCells: () => view.cells(),
+    /** 新局页河界正中悬着的帅、将：光照层按 at 那一点的光算好的样子（color 0 红 1 黑；没开光照层回 null）。 */
+    litKing: (color, at) => view.litKing(color, at),
     home(before) {
       if (!view.home(before, youColor())) return false;
       // 新局一开就排上的开局分析、她的第一手已经起头了：先停下，归位播完再算（一片片在主线程上跑，会抢动画的帧）

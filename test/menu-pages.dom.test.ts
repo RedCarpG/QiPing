@@ -276,7 +276,9 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
 
   it("指点并进对弈：菜单玩法里没有「指点」；开着开关开的一局照指点局开（mode guide），难度照选", async () => {
     const page = await open({ mode: "play", level: "hard" });
-    await menuNew(page);
+    // 已经在新局页上：菜单「新局」只收起菜单，棋签、玩法在菜单里，开着菜单挑
+    await page.click("#menubtn");
+    await page.clock.runFor(100);
     for (const k of ["gomoku", "go", "xiangqi"]) {
       await page.click(`#menu [data-mk="${k}"]`);
       await page.clock.runFor(800);
@@ -433,10 +435,10 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
       focus: document.activeElement?.id ?? "",
     }));
   it("按「开始」开局：菜单、蒙层收起，焦点在棋盘（开窗那一页、菜单里进的、残局、启蒙、动效「少」）", async () => {
-    // menu：开局前菜单开没开（五子棋空盘的新局页没有菜单那一列，从菜单里进的才有）
+    // menu：开局前菜单开没开（已经在新局页上点菜单「新局」是收起菜单、回到这一页，菜单不留着）
     const cases: { name: string; prefs: Msg; prep?: (p: Page) => Promise<void>; focus: string; menu: boolean }[] = [
       { name: "开窗时的新局页", prefs: {}, focus: "board", menu: false },
-      { name: "菜单里进的新局页", prefs: {}, prep: (p) => menuNew(p), focus: "board", menu: true },
+      { name: "菜单里进的新局页", prefs: {}, prep: (p) => menuNew(p), focus: "board", menu: false },
       { name: "动效「少」", prefs: { motion: "less" }, focus: "board", menu: false },
     ];
     for (const c of cases) {

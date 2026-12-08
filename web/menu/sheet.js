@@ -243,6 +243,8 @@ export function npYou() {
 
 /** 新局页收起来时是哪种棋（回来时还是它才淡入；换了棋种走换盘的淡出淡入）。 */
 let npLeftKind = /** @type {string | null} */ (null);
+/** 回新局页那一下的淡入播完、收掉 data-enter 的计时。 */
+let enterT = 0;
 /** 猜先揭晓在播：{ skip }（再点一下天元直接开局）。 */
 let reveal = /** @type {{ skip: () => void } | null} */ (null);
 /** 揭晓的几段时长（毫秒）：抬起、落下、停。 */
@@ -369,6 +371,17 @@ function leaveGhost(/** @type {"normal" | "less"} */ m, /** @type {boolean} */ n
   return follow;
 }
 
+/**
+ * 已经在新局页上又点了菜单「新局」：回到这一页刚进来的样子——展开着的「换」小单子收起、右栏滚回顶上、焦点回天元。
+ * 挑好的难度、执子这些偏好不动（进这一页本来也不重置它们）。菜单由叫的人收。
+ */
+export function npHome() {
+  closeRows();
+  const col = /** @type {HTMLElement | null} */ (document.querySelector("#sheet[data-np] .sheet-col"));
+  if (col) col.scrollTop = 0;
+  if (!H.asking()) $("sheet-go").focus({ preventScroll: true });
+}
+
 /** 上沿「玩法 · 难度」：打开 / 收起新局笺。 */
 export function toggleSheet() {
   // 刚下完的这一局自动进了复盘（或在复盘里换一手）：上沿照样回新局页，先收起复盘
@@ -459,10 +472,15 @@ export function renderSheet() {
   sheet.hidden = !shown;
   const np = shown && npOn();
   if (np !== S.npOn) {
-    // 回到新局页（下完、认负另开、从残局游历回来）：右栏淡入，天元的子最后出来；第一次打开、换棋种不加
+    // 回到新局页（下完、认负另开、从残局游历回来）：右栏淡入，天元的子最后出来；第一次打开、换棋种不加。
+    // 棋盘要给右栏让地方：从现在的位置滑过去（和开局时滑回正中是同一下，web/board-slide.js），天元的子等棋盘到了再出来
     if (np && npLeftKind === S.kind) {
-      sheet.setAttribute("data-enter", "");
-      setTimeout(() => sheet.removeAttribute("data-enter"), 700);
+      const m = motion();
+      const slide = m !== "off" && !!$("board").offsetWidth;
+      if (slide) armSlide(SLIDE_MS[/** @type {"normal" | "less"} */ (m)]);
+      sheet.setAttribute("data-enter", slide ? "slide" : "");
+      clearTimeout(enterT);
+      enterT = setTimeout(() => sheet.removeAttribute("data-enter"), slide ? 1100 : 700);
     }
     npLeftKind = np ? null : S.kind;
     S.npOn = np;
@@ -789,6 +807,48 @@ function renderNewPage(np, sheet) {
   const [b, sub] = /** @type {HTMLElement[]} */ ([...hint.children]);
   b.textContent = first ? `赌注：这一盘${first === "you" ? "你" : "她"}先下` : text[0];
   sub.textContent = first ? "点天元开局" : text[1];
+  paintNpLit();
+}
+
+/** 天元（象棋河界正中）在棋盘画布上的哪一点（CSS 像素）：placeNewPage 摆的时候记下。 */
+let npBoardAt = /** @type {[number, number] | null} */ (null);
+/** 光照层算好的小图 → 它的 data URL（同一张图不重复转）。 */
+const litUrls = new WeakMap();
+/**
+ * 光照层开着：天元上悬着的子换成光照层按那一点的光算好的样子（和盘上落着的子一个样），CSS 画的渐变只在光照层没开、
+ * 还没算过光时用。renderNewPage、placeNewPage 之后叫；光变了（main.js 的 onLight）再叫一次。
+ */
+export function paintNpLit() {
+  const go = $("sheet-go");
+  const stones = /** @type {HTMLElement[]} */ ([...go.querySelectorAll(".np-stone")]);
+  if (!stones.length) return;
+  const a = /** @type {any} */ (H.alt());
+  const xq = S.kind === "xiangqi";
+  const c = npBoardAt;
+  const on = S.npOn && c && go.dataset.np === "1" && go.dataset.side !== "ring";
+  const r = parseFloat(getComputedStyle(go).getPropertyValue("--np-r")) || 0;
+  stones.forEach((el, i) => {
+    let ls = null;
+    if (on && c && r > 0 && getComputedStyle(el).display !== "none") {
+      // 猜先时两颗左右错开（CSS 的 transform）：照错开以后那一点的光
+      const t = getComputedStyle(el).transform;
+      const dx = t && t !== "none" ? new DOMMatrixReadOnly(t).e : 0;
+      const at = /** @type {[number, number]} */ ([c[0] + dx, c[1]]);
+      // 黑子 / 帅是第一颗，白子 / 将是第二颗
+      ls = xq ? a.litKing?.(i, at) : a.litStone?.(i + 1, at);
+    }
+    if (!ls) {
+      el.removeAttribute("data-lit");
+      el.style.removeProperty("--np-lit");
+      el.style.removeProperty("--np-lit-size");
+      return;
+    }
+    let url = litUrls.get(ls.cv);
+    if (!url) litUrls.set(ls.cv, (url = ls.cv.toDataURL()));
+    el.setAttribute("data-lit", "");
+    el.style.setProperty("--np-lit", `url("${url}")`);
+    el.style.setProperty("--np-lit-size", `${((ls.side * r) / ls.r).toFixed(2)}px`);
+  });
 }
 $("sheet-modes").addEventListener("click", (e) => {
   // 新局页里「换玩法」点了就进（笺的样子里是选好、再按开始）；选好的那一下 main.js 里已经处理。
@@ -830,8 +890,10 @@ export function placeNewPage(g) {
   // 河界照格距算。象棋那两枚子的半径照格距和 PIECE_R，和盘上的子一样大
   const tight = boardTight();
   const xq = S.kind === "xiangqi" ? xqGeometry(g.s, slipEdge(), tight) : null;
+  const cy = xq && tight ? xq.y0 + 4.5 * xq.step : g.s / 2;
   sheet.style.setProperty("--np-cx", `${Math.round(g.x + g.s / 2)}px`);
-  sheet.style.setProperty("--np-cy", `${Math.round(g.y + (xq && tight ? xq.y0 + 4.5 * xq.step : g.s / 2))}px`);
+  sheet.style.setProperty("--np-cy", `${Math.round(g.y + cy)}px`);
+  npBoardAt = [g.s / 2, cy];
   // 五子棋、围棋：子的半径照这种棋一格的宽（15 路约 0.031 个棋盘边长）
   const n = GAME[S.kind].board.size?.(S.prefs) ?? 15;
   const r = xq ? xq.step * PIECE_R : (g.s / (n + 1)) * 0.47;
@@ -861,6 +923,7 @@ export function placeNewPage(g) {
   col.style.maxHeight = `${maxH}px`;
   propTopAt = g.narrow ? null : (g.propTop ?? null);
   veilCol();
+  paintNpLit();
 }
 
 /** 宽、中窗口你那只罐（盒）的上沿（#wrap 里的 y）；窄窗口 null（罐从窗口边露进来，压不到栏）。 */

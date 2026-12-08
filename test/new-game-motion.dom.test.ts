@@ -154,7 +154,8 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await page.click("#modeline");
     expect(await page.getAttribute("#sheet", "data-np")).toBe("");
     expect(await page.evaluate(() => document.getElementById("sheet").hasAttribute("data-enter"))).toBe(true);
-    await page.clock.runFor(800);
+    // 棋盘滑过去（0.6 秒）、天元的子等它停稳再淡入：一共不过 1.1 秒
+    await page.clock.runFor(1200);
     expect(await page.evaluate(() => document.getElementById("sheet").hasAttribute("data-enter"))).toBe(false);
     await page.close();
   }, 30_000);
@@ -216,8 +217,62 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await page.click("#modeline");
     expect(await page.getAttribute("#sheet", "data-np")).toBe("");
     expect(await page.evaluate(() => document.querySelectorAll(".board-wash").length)).toBe(1);
-    // 淡掉是 WAAPI（真时间），250 毫秒
+    // 棋盘给右栏让地方：从原来的位置滑过去（和开局滑回正中是同一下），天元的子等棋盘到了再出来
+    expect(await page.getAttribute("#sheet", "data-enter")).toBe("slide");
+    await page.clock.runFor(100);
+    expect(await page.evaluate(() => document.getElementById("stage").getAnimations().filter((a: any) => a.id === "start-slide").length)).toBe(1);
+    // 淡掉是 WAAPI（真时间），450 毫秒
     await page.waitForFunction(() => !document.querySelector(".board-wash"), null, { timeout: 3000 });
+    await page.close();
+  }, 30_000);
+
+  it("认负另开（菜单「新局」→「认负，另开一局」）：同样洗掉旧局面、棋盘滑过去；动效「关」不洗不滑", async () => {
+    for (const motion of ["normal", "off"]) {
+      const page = await open({ motion, sides: { gomoku: "first" } });
+      await page.click("#sheet-go");
+      await page.clock.runFor(3000);
+      await page.click("#menubtn");
+      await page.click('#menu [data-go="new"]');
+      await page.evaluate(() => [...document.querySelectorAll("button")].find((b: any) => b.textContent.trim() === "认负，另开一局" && b.offsetParent).click());
+      expect(await page.getAttribute("#sheet", "data-np")).toBe("");
+      await page.clock.runFor(100);
+      const got = await page.evaluate(() => ({
+        wash: document.querySelectorAll(".board-wash").length,
+        slide: document.getElementById("stage").getAnimations().filter((a: any) => a.id === "start-slide").length,
+      }));
+      expect(got).toEqual(motion === "off" ? { wash: 0, slide: 0 } : { wash: 1, slide: 1 });
+      await page.close();
+    }
+  }, 30_000);
+
+  it("右栏一行整行都点得开小单子（标签、值），小单子里点的不算这一行的点击；焦点停在「换」上", async () => {
+    const page = await open({ motion: "off", sides: { gomoku: "random" } });
+    const isOpen = () => page.evaluate(() => document.getElementById("sheet-levels").hasAttribute("data-open"));
+    await page.click("#sheet-levels > .lbl");
+    expect(await isOpen()).toBe(true);
+    // 单子里挑一档：照旧挑了就收（不是行的点击再开一次）
+    await page.click('#sheet-levels .seg [aria-checked="false"]');
+    expect(await isOpen()).toBe(false);
+    await page.click("#sheet-levels > .row-val");
+    expect(await isOpen()).toBe(true);
+    await page.click("#sheet-levels > .row-val");
+    expect(await isOpen()).toBe(false);
+    expect(await page.evaluate(() => document.activeElement?.classList.contains("row-change"))).toBe(true);
+    await page.close();
+  }, 30_000);
+
+  it("已经在新局页上点菜单「新局」：菜单收起、展开着的小单子收起、焦点回天元", async () => {
+    const page = await open({ motion: "off", sides: { gomoku: "random" } });
+    await page.click("#sheet-levels .row-change");
+    expect(await page.evaluate(() => document.getElementById("sheet-levels").hasAttribute("data-open"))).toBe(true);
+    await page.click("#menubtn");
+    expect(await page.isVisible("#menu")).toBe(true);
+    await page.click('#menu [data-go="new"]');
+    await page.clock.runFor(50);
+    expect(await page.isVisible("#menu")).toBe(false);
+    expect(await page.evaluate(() => document.getElementById("sheet-levels").hasAttribute("data-open"))).toBe(false);
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("sheet-go");
+    expect(await page.getAttribute("#sheet", "data-np")).toBe("");
     await page.close();
   }, 30_000);
 });

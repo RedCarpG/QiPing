@@ -557,6 +557,16 @@ export function createStoneBoard(canvas, game) {
     lifted: () => [...lifted.keys()],
     /** 在别的画布上按这块棋盘的格距画一颗子（效果层画抬起的子用）：x、y 是画布坐标，h 是高度。 */
     drawStone: drawOn,
+    /**
+     * 光照层按棋盘上 at 那一点（画布 CSS 像素）的光算好的一颗子（新局页天元上悬着的那两颗用）：
+     * 回 { cv, side, r }（side 是小图的 CSS 边长，子的半径是 r）；光照层没开、还没算过光回 null。
+     */
+    litStone(/** @type {number} */ color, /** @type {[number, number]} */ at) {
+      if (!B.px) return null;
+      const base = quant(B.geometry().step * R);
+      const ls = litStone(color, base, at);
+      return ls ? { ...ls, r: base } : null;
+    },
     refreshColors: () => {
       B.colors = readColors();
       B.repaint();

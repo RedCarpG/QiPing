@@ -59,7 +59,16 @@ export function closeRows() {
 export function initRows() {
   for (const el of document.querySelectorAll("[data-row]")) {
     const row = /** @type {HTMLElement} */ (el);
-    row.querySelector(".row-change")?.addEventListener("click", () => setOpen(row, !isOpen(row), true));
+    const change = /** @type {HTMLElement | null} */ (row.querySelector(":scope > .row-change"));
+    change?.addEventListener("click", () => setOpen(row, !isOpen(row), true));
+    // 整行都点得开（标签、值、空白处）：「换」那个图标只是看得出能换。小单子里点的、行里别的按钮（开关、「?」）不算；
+    // 键盘照旧停在「换」上（焦点框画在整行上，css/sheet.css），回车、空格开关
+    row.addEventListener("click", (e) => {
+      const t = /** @type {Element} */ (e.target);
+      if (!change?.offsetParent || t.closest("[data-row]") !== row) return;
+      if ([...row.querySelectorAll(":scope > :is(.seg, .chips, .more-pop)")].some((p) => p.contains(t)) || t.closest("button, a, input, [role=switch]")) return;
+      setOpen(row, !isOpen(row), true);
+    });
     // 点了一档就收；[data-stay] 里的不收（让子的「谁让谁」：挑了还要挑几子）
     row.addEventListener("click", (e) => {
       const b = /** @type {Element} */ (e.target).closest(".seg button");

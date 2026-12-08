@@ -4,8 +4,8 @@
 
 const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
-/** 洗多久（毫秒）：动效「正常」「少」。 */
-export const WASH_MS = { normal: 250, less: 150 };
+/** 洗多久（毫秒）：动效「正常」「少」。「正常」和棋盘滑去给右栏让地方（web/board-slide.js，0.6 秒）叠着，滑到一大半时洗干净。 */
+export const WASH_MS = { normal: 450, less: 150 };
 
 /** 照下现在的棋盘、盖上去淡掉；ms 是多久。棋盘没在显示就什么都不做。 */
 export function washBoard(/** @type {number} */ ms) {
@@ -51,9 +51,9 @@ export function washBoard(/** @type {number} */ ms) {
   const a = cv.animate(
     [
       { opacity: 1, filter: "blur(0px)" },
-      { opacity: 0, filter: "blur(1.5px)" },
+      { opacity: 0, filter: "blur(2px)" },
     ],
-    { duration: ms, easing: "ease-in", fill: "forwards" },
+    { duration: ms, easing: "cubic-bezier(0.4, 0, 0.6, 1)", fill: "forwards" },
   );
   const drop = () => {
     ro.disconnect();

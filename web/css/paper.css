@@ -141,7 +141,8 @@
    新局笺（菜单「新局」那一页）用同一张纸，变量一起给它。 */
 .chat,
 .open-rite,
-.card[data-page="new"] #sheet:not([data-np]) {
+.card[data-page="new"] #sheet:not([data-np]),
+.sheet[data-np] {
   --paper: rgb(244 235 216);
   --paper-a: 0.97;
   --paper-edge: rgb(214 198 168);
@@ -152,7 +153,8 @@
 }
 :root[data-theme="dark"] .chat,
 :root[data-theme="dark"] .open-rite,
-:root[data-theme="dark"] .card[data-page="new"] #sheet:not([data-np]) {
+:root[data-theme="dark"] .card[data-page="new"] #sheet:not([data-np]),
+:root[data-theme="dark"] .sheet[data-np] {
   --paper-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.11' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 0.86 0 0 0 0 0.8 0 0 0 0 0.7 0.4 0 0 0 -0.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
   --paper-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.8 0 0 0 0 0.74 0 0 0 0 0.64 1.6 0 0 0 -1.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
   --paper: rgb(38 29 21);

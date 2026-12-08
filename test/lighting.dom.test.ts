@@ -511,6 +511,26 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await off.close();
   });
 
+  it("新局页天元上悬着的两颗子用光照层打过光的小图（data-lit）；没有 WebGL 时照旧是 CSS 画的", { timeout: 120_000 }, async () => {
+    const lit = (page: Page) =>
+      page.evaluate(() => [...document.querySelectorAll("#sheet-go .np-stone")].map((e: any) => [e.hasAttribute("data-lit"), /^url\("data:image\/png/.test(e.style.getPropertyValue("--np-lit"))]));
+    const page = await open({ prefs: { sides: { gomoku: "random" }, motion: "off" } });
+    await page.clock.runFor(300);
+    expect(await page.evaluate(() => document.getElementById("sheet").hasAttribute("data-np"))).toBe(true);
+    expect(await lit(page)).toEqual([
+      [true, true],
+      [true, true],
+    ]);
+    await page.close();
+    const flat = await open({ noGl: true, prefs: { sides: { gomoku: "random" }, motion: "off" } });
+    await flat.clock.runFor(300);
+    expect(await lit(flat)).toEqual([
+      [false, false],
+      [false, false],
+    ]);
+    await flat.close();
+  });
+
   it("退路：没有 WebGL 走 2d（带 ?litsoft 也一样）", { timeout: 60_000 }, async () => {
     const page = await open({ noGl: true });
     await setup(page, "gomoku");
