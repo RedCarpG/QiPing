@@ -305,7 +305,7 @@ export class GoPuzzleLevel {
   /** 快手：这一手超时，算错一次。 */
   timeout() {
     if (this.over) return null;
-    return this.wrong(PASS_CODE, { ok: false, why: "超时了。", key: "timeout" });
+    return this.wrong(PASS_CODE, { ok: false, why: "香尽了。", key: "timeout" });
   }
 
   /** 透视（卡）：你下 cell 的话她怎么应（不改局面，用一次记一个事件）。生成器，回 { reply, ok, done? } 或 null。 */

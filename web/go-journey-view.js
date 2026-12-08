@@ -388,11 +388,11 @@ export function createGoJourney(ctx) {
     if (r.refute !== undefined && r.refute !== null && r.refute >= 0) marks = [r.refute];
     report();
     const ko = cell >= 0 && pz.p.ko?.includes(cell) && pz.run.played.length === 0 ? "（这样是劫，劫不算）" : "";
-    const why = `${r.key === "timeout" ? "超时了。" : `${r.why}${ko}${r.refute !== null && r.refute !== undefined && r.refute >= 0 ? `她下 ${name(r.refute)}。` : ""}`}`;
+    const why = `${r.key === "timeout" ? "香尽了。" : `${r.why}${ko}${r.refute !== null && r.refute !== undefined && r.refute >= 0 ? `她下 ${name(r.refute)}。` : ""}`}`;
     if (r.failed) {
       lv.state = "over";
       sayOops({ why, used: pz.errors, total: pz.tries, forgiven: false, failed: true }, `${why}这一关没过。`);
-      finish("lose", r.key === "timeout" ? "超时" : `错了 ${pz.tries} 次`);
+      finish("lose", r.key === "timeout" ? "香尽" : `错了 ${pz.tries} 次`);
     } else {
       const b = lv.before;
       if (b && cell >= 0) showOops(b.cells, cell, r.refute, b.base);
@@ -465,7 +465,7 @@ export function createGoJourney(ctx) {
   function timeout() {
     send({ type: "journey-moment", key: "timeout" });
     if (lv.kind === "game") {
-      sayIt("超时了：算你停一手。", "no");
+      sayIt("香尽了：算你停一手。", "no");
       gameMove(-1);
     } else {
       const r = lv.pz.timeout();
@@ -511,11 +511,9 @@ export function createGoJourney(ctx) {
     const bits = [];
     if (lv.kind === "puzzle" && lv.pz) {
       bits.push(`还有 ${lv.pz.run.left} 手`, `还能错 ${lv.pz.tries - lv.pz.errors} 次`);
-      if (lv.clockMs && lv.state === "ready") bits.push(`这手还剩 ${Math.ceil(lv.clockLeft / 1000)} 秒`);
     }
     if (lv.kind === "game" && lv.g) {
       bits.push(`第 ${lv.g.game.moves.length + 1} 手`);
-      if (lv.clockMs && lv.g.yourTurn && lv.state === "ready") bits.push(`这手还剩 ${Math.ceil(lv.clockLeft / 1000)} 秒`);
       if (lv.g.need > 0.5) bits.push(`要赢 ${lv.g.need} 目以上`);
       if (lv.g.twiceArmed) bits.push("连下");
     }

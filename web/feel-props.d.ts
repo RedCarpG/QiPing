@@ -2,7 +2,8 @@
 export type Cap = { face: string; red: boolean; dark: boolean; by?: "you" | "her" };
 export type Prop =
   | { type: "bowl"; color: 1 | 2; x: number; y: number; r: number }
-  | { type: "box"; who: "you" | "her"; x: number; y: number; w: number; h: number; pieces: Cap[] };
+  | { type: "box"; who: "you" | "her"; x: number; y: number; w: number; h: number; pieces: Cap[] }
+  | { type: "incense"; x: number; y: number; w: number; h: number };
 export function propsFor(o: {
   kind: string;
   narrow: boolean;
@@ -15,6 +16,8 @@ export function propsFor(o: {
   caps?: Cap[];
   /** 左上她那只摆件最高到哪（#wrap 里的 y）：上面是最左边那一列（棋签、玩法签）。默认 TOP_CLEAR。 */
   topClear?: number;
+  /** 限时的局在下：宽、中窗口棋盘右边加一只香盒（web/incense.js）。 */
+  incense?: boolean;
 }): Prop[];
 export function propsKey(list: Prop[]): string;
 export function litPainter(c?: { black: string; white: string }): {

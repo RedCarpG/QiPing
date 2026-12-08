@@ -28,7 +28,7 @@ describe("题跋笺的字", () => {
     expect(endHead({ ...gomoku, result: "you", moves: 9 })).toBe("第 9 手 · 连五");
     expect(endHead({ ...gomoku, result: "her", moves: 30 })).toBe("第 30 手 · 她连五");
     expect(endHead({ ...gomoku, result: "her", resigned: true, moves: 12 })).toBe("认输 · 第 12 手");
-    expect(endHead({ ...gomoku, result: "her", timeout: true, resigned: true, moves: 12 })).toBe("超时 · 第 12 手");
+    expect(endHead({ ...gomoku, result: "her", timeout: true, resigned: true, moves: 12 })).toBe("香尽 · 第 12 手");
     expect(endHead({ ...xq, result: "you", reason: "mate", moves: 33 })).toBe("第 33 步 · 将死");
     expect(endHead({ ...xq, result: "her", reason: "stalemate", moves: 50 })).toBe("第 50 步 · 被困毙");
     expect(endHead({ ...xq, result: "you", herResigned: true, reason: "resign", moves: 5 })).toBe("她认输 · 第 5 步");

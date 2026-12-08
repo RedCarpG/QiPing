@@ -574,6 +574,15 @@ export function createJourneyShell(ctx, o) {
       },
       statusText,
       modeLine,
+      /** 这一关限你每手几秒（快手卡、限时的关主）：盘右边那一炷香照它烧（main.js 的 incenseNow）。没限时、没在下回 null。 */
+      incense() {
+        const l = lv();
+        if (!l || l.state !== "ready" || !o.ticks(l)) return null;
+        const per = l.clockMs || l.spec?.clockMs || 0;
+        if (!(per > 0)) return null;
+        const on = !!o.clockOn(l);
+        return { left: on ? l.clockLeft : per, per, on };
+      },
       renderActs,
       act,
       /** 终局留着时棋盘下沿那一行（main.js 的 renderGoHint，大字播完才出）：点哪儿往下走。 */

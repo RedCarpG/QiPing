@@ -78,7 +78,7 @@ export const CARDS = [
   { id: "gTries", game: "go", name: "试错", kind: "count", text: "死活题多一次错的机会（错三次才输）。", how: "错一次退回题面；和「悔一手」能叠。", applies: ["puzzle"] },
   { id: "gSmall", game: "go", name: "小盘", kind: "both", text: "「局」从 9 路变 7 路。", how: "地方小，几手就分输赢；要赢的目数照比例减。从摆好的局面接着下的不起作用。", applies: ["game"] },
   { id: "gStone", game: "go", name: "再让一子", kind: "yours", rare: true, text: "「局」从分先变成让先：你执黑先下，她不贴目。", how: "围棋的让一子就是让先（不贴目）；算进贴目里，她算的时候也照这个数。从摆好的局面接着下的不起作用。", applies: ["game"] },
-  { id: "gFast", game: "go", name: "快手", kind: "curse", text: "你每手 15 秒：局里超时算你停一手，死活题里超时算错一次。", how: "暂停（全屏、关小窗）时停表。", applies: ["puzzle", "game"] },
+  { id: "gFast", game: "go", name: "快手", kind: "curse", text: "你每手一炷 15 秒的香：局里香尽算你停一手，死活题里香尽算错一次。", how: "香在盘右边烧；暂停（全屏、关小窗）时香也停。", applies: ["puzzle", "game"] },
   // 通用
   { id: "retry", name: "再来一次", kind: "general", text: "这一趟多一次「再来一次」。", how: "拿了就加上，不占位置。", applies: [], instant: true },
   // 退役：「她话少」和过关一点关系没有；「复盘券」是教学，不合「卡只帮过关」。不再进卡池、三选一、棋摊；

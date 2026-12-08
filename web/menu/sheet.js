@@ -92,7 +92,7 @@ for (const b of document.querySelectorAll("[data-side]"))
     H.render();
   });
 /**
- * 新局笺「限时」那一行（执子下面）：不限时 · 快 · 中 · 慢，按棋种记（prefs.limit）；只限你每一手，超时判负，她不限时。
+ * 新局笺「限时」那一行（执子下面）：不限时 · 短香 · 中香 · 长香，按棋种记（prefs.limit）；只限你每一手（一炷香），香尽判负，她不限时。
  * 对弈里出；她提过才有（棋缘 blitz）；围棋的秒数照新局页上挑的路数。
  */
 function renderLimit() {
@@ -428,7 +428,7 @@ export const freshDots = new Set();
 function variantTip(k) {
   const what = {
     mirror: "镜子局：她整盘照你的习惯下，只在差不多好的几手里挑，不放水。",
-    blitz: "限时：在「限时」那一行挑，只限你每一手，超时判负。",
+    blitz: "限时：在「限时」那一行挑，你每一手点一炷香，香尽判负。",
     series: "三局两胜：先赢两盘的算赢这一场，和棋不算；让子局不算。",
     renju: "连珠禁手：黑方三三、四四、长连不能下（谁执黑都一样）。",
   }[k];

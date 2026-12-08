@@ -11,6 +11,7 @@
 import { paintStoneAlbedo, reliefStone, reliefPiece } from "./feel-lighting.js";
 import { rand } from "./feel-material.js";
 import { woodBowlAlbedo, woodBowlRelief, woodBoxAlbedo, woodBoxRelief } from "./feel-wood.js";
+import { incenseAlbedo, incenseRelief, incenseSpot } from "./incense.js";
 
 /** 枣木的颜色（罐身、盒子）：外沿深、中间亮一点。 */
 const WOOD = { hi: "#b07a4a", mid: "#8a5530", lo: "#4d2c14", grain: "rgba(40,20,6,0.2)", mouth: "#24160c" };
@@ -23,8 +24,15 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
 /**
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
  * slips：纸签那一块（现在不看它：窄窗口的盒子、罐子都固定从窗口边露进来一截）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
+ * incense：限时的局在下（宽、中窗口棋盘右边加一只香盒，web/incense.js；放不下就不加）。
  */
-export function propsFor({ kind, narrow, W, H, board, slips = null, caps = [], you = 1, topClear = TOP_CLEAR }) {
+export function propsFor(o) {
+  const list = basicProps(o);
+  if (!o.incense || o.narrow || !list.length) return list;
+  const q = incenseSpot({ W: o.W, H: o.H, board: o.board, bottom: rightPropTop(o.kind, o.board.s, o.H) });
+  return q ? [...list, q] : list;
+}
+function basicProps({ kind, narrow, W, H, board, slips = null, caps = [], you = 1, topClear = TOP_CLEAR }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const { x: bx, y: by, s } = board;
   const left = bx;
@@ -123,7 +131,7 @@ export function leftPropBottom(kind, s, by, topClear = TOP_CLEAR) {
 
 /** 摆件的 key：变了光照层才重新合成。 */
 export function propsKey(list) {
-  return list.map((p) => (p.type === "bowl" ? `b${p.color}:${Math.round(p.x)},${Math.round(p.y)},${p.r}` : `x:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.pieces.map((q) => `${q.face}${q.red ? "r" : "b"}${q.dark ? "d" : ""}`).join("")}`)).join("|");
+  return list.map((p) => (p.type === "incense" ? `i:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}` : p.type === "bowl" ? `b${p.color}:${Math.round(p.x)},${Math.round(p.y)},${p.r}` : `x:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.pieces.map((q) => `${q.face}${q.red ? "r" : "b"}${q.dark ? "d" : ""}`).join("")}`)).join("|");
 }
 
 /** 罐里、盒里子摆在哪（同一只每次一样）。 */
@@ -275,12 +283,14 @@ export function litPainter(c = STONE) {
       for (const p of list) {
         if (p.type === "bowl") bowlAlbedo(a, p, c);
         else if (p.type === "box") boxAlbedo(a, p);
+        else if (p.type === "incense") incenseAlbedo(a, p);
       }
     },
     relief(hg, mg, e, list) {
       for (const p of list) {
         if (p.type === "bowl") bowlRelief(hg, mg, e, p);
         else if (p.type === "box") boxRelief(hg, mg, e, p);
+        else if (p.type === "incense") incenseRelief(hg, mg, e, p);
       }
     },
   };
@@ -356,7 +366,7 @@ export function paintProps2d(g, list, { dark = false, light = [-0.5, -0.7] } = {
     g.fillStyle = dark ? "rgba(0,0,0,0.55)" : "rgba(40,24,10,0.35)";
     g.beginPath();
     if (p.type === "bowl") g.arc(p.x + sx, p.y + sy, p.r, 0, Math.PI * 2);
-    else roundRect(g, p.x - p.w / 2 + sx, p.y - p.h / 2 + sy, p.w, p.h, 6);
+    else roundRect(g, p.x - p.w / 2 + sx, p.y - p.h / 2 + sy, p.w, p.h, p.type === "incense" ? Math.min(p.w, p.h) * 0.16 : 6);
     g.fill();
     g.restore();
     if (p.type === "bowl") {
@@ -375,6 +385,7 @@ export function paintProps2d(g, list, { dark = false, light = [-0.5, -0.7] } = {
       g.beginPath();
       g.arc(p.x, p.y, ri + 1, Math.PI * 0.9, Math.PI * 1.7);
       g.stroke();
-    } else boxAlbedo(g, p);
+    } else if (p.type === "incense") incenseAlbedo(g, p);
+    else boxAlbedo(g, p);
   }
 }

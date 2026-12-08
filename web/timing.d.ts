@@ -26,7 +26,7 @@ export function redAt(st: TimeState): number;
 export function isRed(st: TimeState): boolean;
 export function fmt(ms: number): string;
 export function sealView(st: TimeState, youTurn: boolean): SealSide;
-export const timeSeals: { view: null | { kind: string; you: SealSide } };
+export const timeSeals: { view: null | { kind: string; you: SealSide; left: number; per: number } };
 export interface Clock {
   start(v: number | LimitSpec): void;
   stop(): void;

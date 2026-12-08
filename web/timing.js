@@ -11,7 +11,7 @@
  */
 
 export const TIERS = /** @type {readonly Tier[]} */ (["off", "fast", "mid", "slow"]);
-export const TIER_NAME = { off: "不限时", fast: "快", mid: "中", slow: "慢" };
+export const TIER_NAME = { off: "不限时", fast: "短香", mid: "中香", slow: "长香" };
 
 /** 每种棋每一档：[快, 中, 慢] 每手几秒（围棋按路数分档：9 路一行，13、19 路一行）。 */
 const TABLE = {
@@ -30,13 +30,13 @@ export function limitSpec(game, tier, size = 0) {
   return i < 0 ? null : { perMs: rowOf(game, size)[i] * 1000 };
 }
 
-/** 新局页上按钮的字：「快 20 秒」。 */
+/** 新局页上按钮的字：「短香 20 秒」。 */
 export const tierLabel = (game, tier, size = 0) => (idx(tier) < 0 ? TIER_NAME.off : `${TIER_NAME[tier]} ${rowOf(game, size)[idx(tier)]} 秒`);
 
 /** 新局页「限时」下面那行小字。 */
 export function tierNote(game, tier, size = 0) {
   const s = limitSpec(game, tier, size);
-  return s ? `你每一手限 ${s.perMs / 1000} 秒，超时判负。她不限时。` : "";
+  return s ? `你每一手点一炷香，${s.perMs / 1000} 秒燃尽，香尽判负。她不限时。` : "";
 }
 
 /**
@@ -87,8 +87,8 @@ export const sealView = (st, youTurn) => ({ text: fmt(shown(st)), red: !!youTurn
 
 // ── 钟 ──────
 
-/** 页面显示用：现在在走的那个钟的印（没有是 null），main.js 每次 render 和钟跳一下时读。 */
-/** @type {{ view: null | { kind: string, you: SealSide } }} */
+/** 页面显示用：现在在走的那个钟（没有是 null；left、per 是这一手还剩、每手多长，毫秒），main.js 每次 render 和钟跳一下时读，画盘边的香。 */
+/** @type {{ view: null | { kind: string, you: SealSide, left: number, per: number } }} */
 export const timeSeals = { view: null };
 
 /**
@@ -111,7 +111,7 @@ export function createClock({ onTick, onOut, now = () => Date.now(), timers = gl
     timer = null;
   };
   const publish = () => {
-    timeSeals.view = persistent && st ? { kind, you: sealView(st, youTurn) } : null;
+    timeSeals.view = persistent && st ? { kind, you: sealView(st, youTurn), left: shown(st), per: st.per } : null;
   };
   const tick = () => {
     if (!running || !st) return;

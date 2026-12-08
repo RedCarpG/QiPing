@@ -180,8 +180,8 @@
             <div id="greet" class="greet" hidden aria-hidden="true">请</div>
             <!-- 大字层（web/feel.js，E4 的终局大字）：不跟着棋盘一颤，化开只改 CSS -->
             <canvas id="big" aria-hidden="true"></canvas>
-            <!-- 时间印（web/timing.js）：限时的局盘边一枚，只限你每一手；读屏不念（上沿写了「限时」） -->
-            <div id="tseals" class="tseals" hidden aria-hidden="true"><div class="tseal you"><small>你</small><span></span></div></div>
+            <!-- 卧香（web/incense.js）：限时的局盘右边一炷香，只限你每一手；盒子画在桌上（摆件），这里是香、火头、刻度（SVG，main.js 插进来）。窄窗口是一枚写秒数的小印。读屏念「这一炷香还剩几秒」 -->
+            <div id="tseals" class="tseals" role="img" aria-label="" hidden><div class="tseal you" aria-hidden="true"><small>你</small><span></span></div></div>
             <!-- 暂停：写清为什么停了，「接着下」本地解除（主线再叫停就再停）；S 键、菜单「暂停」同一件事 -->
             <div id="paused" hidden>
               <b>暂停了</b>
@@ -245,13 +245,13 @@
                 </div>
                 <div class="note" id="side-note"></div>
               </div>
-              <!-- 限时（docs/board-games/timer-design.md）：不限时 · 快 · 中 · 慢，按棋种记；只限你每一手，超时判负。她提过限时才出现（棋缘 blitz） -->
+              <!-- 限时（docs/board-games/timer-design.md）：不限时 · 短香 · 中香 · 长香，按棋种记；只限你每一手（一炷香），香尽判负。她提过限时才出现（棋缘 blitz） -->
               <div id="sheet-limit" data-row hidden>
                 <div class="lbl" id="lbl-limit">限时</div>
                 <span class="row-val"></span>
                 <div class="seg" role="radiogroup" aria-labelledby="lbl-limit">
-                  <button data-limit="off" role="radio">不限时</button><button data-limit="fast" role="radio">快</button
-                  ><button data-limit="mid" role="radio">中</button><button data-limit="slow" role="radio">慢</button>
+                  <button data-limit="off" role="radio">不限时</button><button data-limit="fast" role="radio">短香</button
+                  ><button data-limit="mid" role="radio">中香</button><button data-limit="slow" role="radio">长香</button>
                 </div>
                 <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换限时" title="换限时"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 <div class="note" id="limit-note"></div>

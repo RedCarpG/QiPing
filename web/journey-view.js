@@ -75,8 +75,8 @@ export function createGomokuJourney(ctx) {
     ticks: (l) => l.kind === "game" && l.spec.clockMs,
     timeout: () => {
       lv.state = "over";
-      sayIt("超时了。", "no");
-      finish("lose", "超时");
+      sayIt("香尽了。", "no");
+      finish("lose", "香尽");
     },
     levelBits,
     acts: renderActs,
@@ -607,12 +607,11 @@ export function createGomokuJourney(ctx) {
 
   // ── 上沿、按钮 ─────────────────────────────
 
-  /** 上沿第二行（一关里）：还有几手、这手还剩几秒、下一块石头。 */
+  /** 上沿第二行（一关里）：还有几手、下一块石头（这手还剩几秒看盘右边那一炷香）。 */
   function levelBits() {
     const bits = [];
     if (lv.kind === "puzzle" && lv.pz) bits.push(`还有 ${lv.pz.run.left} 手`);
     if (lv.kind === "game" && lv.g) {
-      if (lv.spec.clockMs && lv.g.yourTurn && lv.state === "ready") bits.push(`这手还剩 ${Math.ceil(lv.clockLeft / 1000)} 秒`);
       bits.push(lv.g.survive ? `还要守 ${Math.max(0, lv.g.survive - lv.g.yourMoves)} 手` : `还有 ${Math.max(0, lv.g.limit - lv.g.yourMoves)} 手`);
       const nr = lv.g.nextRock();
       if (nr && nr.cell !== null) bits.push(`第 ${nr.at} 手后落石 ${nameOf(nr.cell)}`);

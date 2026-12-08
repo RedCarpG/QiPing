@@ -32,7 +32,8 @@ import { pinSound } from "./feel-sound.js";
 import { playEnd, sealStyleOf, warmEnd, playBossMark } from "./feel-end.js";
 import { exportFull, exportWhere, NOT_SAVED, renameError, showFull } from "./bond-view.js";
 import { Q2, canUse, limitNow, onQ2 } from "./variants.js";
-import { limitOf, timeSeals } from "./timing.js";
+import { fmt, limitOf, redAt, timeSeals } from "./timing.js";
+import { incenseLabel, incenseSvg, incenseUpdate } from "./incense.js";
 import { SIZE, fiveThrough } from "./gomoku-rules.js";
 import { runSliced } from "./think.js";
 import { cellsOf, colorAt, createGomoku } from "./gomoku-play.js";
@@ -577,17 +578,52 @@ S.modelAvailable = false;
 const noModel = () => S.leftKnown && !S.modelAvailable;
 /** 插件报过能不能说话没有（没报之前不说「她现在只说台词」，免得一打开先闪一下）。 */
 S.leftKnown = false;
-/** 限时的局盘边你那一枚时间印（web/timing.js 的 timeSeals）：只在这种棋的这一局在棋盘上时出，轮到你才亮，剩得少了变朱。 */
-function renderTimeSeals() {
+/**
+ * 限时的这一手（没有是 null）：对弈里是这种棋这一局的钟（web/timing.js 的 timeSeals，看别的局、复盘时不出）；
+ * 游历里是那一关的「每手几秒」（快手卡、限时的关主）。{ left, per（毫秒）, on（轮到你）, red（剩得少了）, text }。
+ */
+function incenseNow() {
   const v = timeSeals.view;
+  if (v && v.kind === S.kind && !S.viewing && !S.review) return { left: v.left, per: v.per, on: v.you.on, red: v.you.red, text: v.you.text };
+  const j = sideMode() ? journeyNow() : null;
+  const c = j?.incense?.();
+  if (!c || !(c.per > 0)) return null;
+  return { left: c.left, per: c.per, on: !!c.on, red: !!c.on && c.left <= redAt({ left: c.left, per: c.per }), text: fmt(c.on ? c.left : c.per) };
+}
+/** 上一次摆的香盒（#wrap 里的坐标；placeSlips 摆，钟跳一下时照着改香）。 */
+let incenseLast = null;
+/**
+ * 限时的局盘右边那一炷香（web/incense.js）：盒子是桌上的摆件（placeSlips 摆、光照层画），这里只改香烧到哪、火头、变朱。
+ * 窄窗口、右边放不下香盒时照旧是一枚写秒数的小印（.tseal）。
+ */
+function renderTimeSeals() {
+  const v = incenseNow();
   const box = $("tseals");
-  const show = !!v && v.kind === S.kind && !S.viewing && !S.review;
-  box.hidden = !show;
-  if (!show) return;
+  box.hidden = !v;
+  if (!v) return;
+  const p = incenseLast;
+  box.dataset.mode = p ? "incense" : "seal";
+  box.setAttribute("aria-label", incenseLabel(v));
+  if (p) {
+    const b = propsBoard;
+    box.style.left = `${Math.round(p.x - p.w / 2 - b.x)}px`;
+    box.style.top = `${Math.round(p.y - p.h / 2 - b.y)}px`;
+    const perSec = Math.round(v.per / 1000);
+    const k = `${p.w}x${p.h}:${perSec}`;
+    if (box.dataset.k !== k) {
+      box.dataset.k = k;
+      box.querySelector("svg.incense")?.remove();
+      box.insertAdjacentHTML("beforeend", incenseSvg(p, perSec));
+    }
+    incenseUpdate(/** @type {SVGSVGElement} */ (box.querySelector("svg.incense")), p, v);
+    return;
+  }
+  box.style.left = "";
+  box.style.top = "";
   const el = /** @type {HTMLElement} */ (box.querySelector(".you"));
-  el.classList.toggle("on", v.you.on);
-  el.classList.toggle("low", v.you.red);
-  el.children[1].textContent = v.you.text;
+  el.classList.toggle("on", v.on);
+  el.classList.toggle("low", v.red);
+  el.children[1].textContent = v.text;
 }
 /** 快棋的表走一下：宽窗口改上沿那一格；窄窗口那一格只写「玩法」，改第二行。 */
 function tickModeline() {
@@ -2553,7 +2589,7 @@ function placeSeal() {
         const wr = $("wrap").getBoundingClientRect();
         const sealX = sr.left - wr.left + flip;
         const y0 = sr.top - wr.top + Math.max(2, top - step * 0.5);
-        const her = propsLast.reduce((a, p) => (!a || p.y < a.y ? p : a), null);
+        const her = propsLast.filter((p) => p.type !== "incense").reduce((a, p) => (!a || p.y < a.y ? p : a), null);
         const hRight = her ? (her.type === "bowl" ? her.x + her.r : her.x + her.w / 2) : -Infinity;
         const hBottom = her ? (her.type === "bowl" ? her.y + her.r : her.y + her.h / 2) : -Infinity;
         // 落款的高：藏着时用上一次量的（不然藏了量出 0、下一回又放得下，来回闪）
@@ -3872,12 +3908,16 @@ function placeSlips() {
   // 你执哪一色：你那只罐在右下角（五子棋、围棋）。残局、游历这些页先问它自己（以前一律问对弈那一局，残局执白时罐摆反了）
   // 新局页：照执子摆（执白、你让她是白罐在你这边；猜先按执黑摆）
   const you = S.kind === "xiangqi" ? 1 : S.npOn ? npYou() : (alt()?.youColor?.() ?? playNow().youColor?.() ?? 1);
-  const placed = on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, topClear }) : [];
+  // 限时的局：棋盘右边一只香盒（web/incense.js），放不下（或窄窗口）就只出写秒数的小印
+  const incense = on && !!incenseNow();
+  const placed = on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, topClear, incense }) : [];
   propsLast = placed;
-  // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   propsBoard = b;
+  incenseLast = placed.find((p) => p.type === "incense") ?? null;
+  renderTimeSeals();
+  // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   const list = swapBowls(placed, you, narrow);
-  const full = held && on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, topClear }) : list;
+  const full = held && on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, topClear, incense }) : list;
   renderCapMarks(on ? full : [], capsAll, W, narrow);
   renderWho(on ? full : [], you, W);
   // 子从棋罐里来——告诉效果层两只罐在窗口里哪儿（五子棋、围棋；你执的那一色是你的罐）

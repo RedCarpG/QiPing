@@ -54,7 +54,7 @@ const unitOf = (d) => (d.game === "xiangqi" ? "步" : "手");
 export function endHead(d) {
   const n = d.moves ?? 0;
   const u = unitOf(d);
-  if (d.timeout) return `超时 · 第 ${n} ${u}`;
+  if (d.timeout) return `香尽 · 第 ${n} ${u}`;
   if (d.resigned) return `认输 · 第 ${n} ${u}`;
   if (d.herResigned) return `她认输 · 第 ${n} ${u}`;
   // 你求和、她接了（五子棋、围棋带 agreed；象棋一直是 reason）

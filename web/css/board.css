@@ -279,9 +279,68 @@
 .card[data-layout="narrow"] #seal {
   font-size: 1.6rem;
 }
-/* 时间印（web/timing.js；docs/board-games/timer-design.md §1）：限时的局只限你每一手，盘右边外居中一枚（靠下会压着棋罐）；方印、朱框不发光，和终局那枚竖印是一家。
-   轮到你时亮（字实），轮到她时淡；剩得少了（timing.js 的 redAt）朱底纸字，只改颜色、不闪不震。
-   窄窗口盘下面是「悔棋 · 认负 · 求和」和她说的话，印挪到盘上面靠右（上沿那行和棋盘之间的空里），不压她的话。 */
+/* 限时（web/timing.js、web/incense.js；docs/board-games/timer-design.md §1）：只限你每一手。
+   宽、中窗口（data-mode="incense"）：盘右边一只香盒，盒子画在桌上（摆件），这里只叠香、火头、烟、刻度和盒外的数字；main.js 按香盒摆 left、top。
+   剩得少了（timing.js 的 redAt）没烧的那一截变朱，只改颜色、不闪不震；轮到她时香不点（没有火头和烟）。
+   窄窗口、右边放不下香盒（data-mode="seal"）：一枚写秒数的小印，盘右边外居中；窄窗口挪到盘上面靠右，不压她的话。 */
+.tseals[data-mode="incense"] {
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  display: block;
+}
+.tseals[data-mode="incense"] .tseal,
+.tseals:not([data-mode="incense"]) svg.incense {
+  display: none;
+}
+svg.incense {
+  display: block;
+  overflow: visible;
+}
+svg.incense .tick {
+  stroke: rgba(236, 206, 150, 0.85);
+  stroke-width: 1.2;
+}
+svg.incense .num {
+  font: 500 0.8rem/1 var(--font-num, serif);
+  fill: var(--text);
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+svg.incense .num.hot {
+  fill: var(--vermilion);
+}
+svg.incense .num.past {
+  opacity: 0.32;
+}
+svg.incense .stick {
+  stroke: #5a3a22;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+svg.incense.red .stick {
+  stroke: var(--vermilion);
+}
+svg.incense .ash {
+  stroke: #e4dfd4;
+  stroke-width: 2.2;
+}
+svg.incense .ember {
+  fill: #ff9a5a;
+  stroke: #e0502a;
+  stroke-width: 0.8;
+}
+svg.incense .smoke {
+  fill: none;
+  stroke: rgba(246, 244, 238, 0.42);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+svg.incense:not(.lit) .ember,
+svg.incense:not(.lit) .glow,
+svg.incense:not(.lit) .smoke {
+  display: none;
+}
 .tseals {
   position: absolute;
   left: 100%;

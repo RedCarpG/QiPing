@@ -76,6 +76,7 @@
     "web/gomoku-rapfi.js",
     "web/gomoku-rules.js",
     "web/her-lands.js",
+    "web/incense.js",
     "web/ink.js",
     "web/jieqi.js",
     "web/journey-view.js",

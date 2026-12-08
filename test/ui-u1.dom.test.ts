@@ -179,9 +179,10 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     const left = (await state(page)).clockLeft as number;
     expect(left).toBeGreaterThan(12_000);
     expect(left).toBeLessThanOrEqual(15_250);
-    // 盘边只有你那一枚时间印（她不限时）
-    expect(await page.evaluate(() => (globalThis as never as { document: { querySelectorAll(s: string): { length: number } } }).document.querySelectorAll("#tseals .tseal").length)).toBe(1);
-    expect(await page.textContent("#tseals .you")).toMatch(/^你0:1[2-5]$/);
+    // 盘边只有你那一炷香（她不限时）；读屏念还剩几秒
+    // 760 × 520：右边放得下香盒就是香（incense），放不下退回写秒数的小印（seal）
+    expect(await page.getAttribute("#tseals", "data-mode")).toMatch(/^(incense|seal)$/);
+    expect(await page.getAttribute("#tseals", "aria-label")).toMatch(/^这一炷香还剩 1[2-5] 秒$/);
     await clickKind(page, "xiangqi");
     // 停的那一刻把上一跳以后走掉的零头算进去（表 250 ms 跳一次），之后一分钟不动
     const held = (await state(page)).clockLeft as number;
@@ -198,27 +199,27 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
   }, 20_000);
 
-  it("限时：象棋、围棋也在笺上挑档，开局后盘边出你那一枚印，上沿写「限时」", async () => {
+  it("限时：象棋、围棋也在笺上挑档，开局后盘边出你那一炷香，上沿写「限时」", async () => {
     const page = await open({ game: "xiangqi", limit: { xiangqi: "fast", go: "mid" } });
     await page.evaluate(() => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "access", access: { debug: false, as: null, stage: 3, real: 3, stageName: "老对手", can: { blitz: true, series: true } } }));
     expect(await page.isVisible("#sheet-limit")).toBe(true);
-    expect(await page.textContent('[data-limit="fast"]')).toBe("快 40 秒");
+    expect(await page.textContent('[data-limit="fast"]')).toBe("短香 40 秒");
     expect(await page.getAttribute('[data-limit="fast"]', "aria-checked")).toBe("true");
-    expect(await page.textContent("#limit-note")).toBe("你每一手限 40 秒，超时判负。她不限时。");
+    expect(await page.textContent("#limit-note")).toBe("你每一手点一炷香，40 秒燃尽，香尽判负。她不限时。");
     // 右栏摊开六行（难度、让子、执子、限时、指点、花样）：行矮一点
     expect(await page.getAttribute("#sheet", "data-dense")).toBe("");
     await page.click("#sheet-go");
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ game: "xiangqi" });
     await page.clock.runFor(5000);
-    expect(await page.textContent("#tseals .you")).toMatch(/^你0:3[5-6]$/);
+    expect(await page.getAttribute("#tseals", "aria-label")).toMatch(/^这一炷香还剩 3[5-6] 秒$/);
     expect(await page.textContent("#modeline")).toContain("限时");
     expect(await page.textContent("#modeline")).not.toContain("快棋");
     // 围棋 9 路：中档 30 秒
     await clickKind(page, "go");
-    expect(await page.textContent('[data-limit="mid"]')).toBe("中 30 秒");
+    expect(await page.textContent('[data-limit="mid"]')).toBe("中香 30 秒");
     await page.click("#sheet-go");
     await page.clock.runFor(3000);
-    expect(await page.textContent("#tseals .you")).toMatch(/^你0:2[7-8]$/);
+    expect(await page.getAttribute("#tseals", "aria-label")).toMatch(/^这一炷香还剩 2[7-8] 秒$/);
     expect(await sent(page, "game-end")).toHaveLength(0);
     await page.close();
   }, 20_000);

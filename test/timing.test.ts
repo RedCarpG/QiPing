@@ -13,10 +13,10 @@ describe("档位表", () => {
     expect(limitSpec("go", "fast", 19)?.perMs).toBe(30_000);
     expect(limitSpec("xiangqi", "fast")?.perMs).toBe(40_000);
     expect(limitSpec("gomoku", "off")).toBeNull();
-    expect(tierLabel("gomoku", "fast")).toBe("快 20 秒");
-    expect(tierLabel("gomoku", "slow")).toBe("慢 60 秒");
+    expect(tierLabel("gomoku", "fast")).toBe("短香 20 秒");
+    expect(tierLabel("gomoku", "slow")).toBe("长香 60 秒");
     expect(tierLabel("gomoku", "off")).toBe("不限时");
-    expect(tierNote("gomoku", "mid")).toBe("你每一手限 30 秒，超时判负。她不限时。");
+    expect(tierNote("gomoku", "mid")).toBe("你每一手点一炷香，30 秒燃尽，香尽判负。她不限时。");
     expect(tierNote("gomoku", "off")).toBe("");
   });
 
@@ -37,8 +37,8 @@ describe("档位表", () => {
     expect(limitSpec("go", "slow", 19)?.perMs).toBe(90_000);
     expect(limitSpec("xiangqi", "fast")?.perMs).toBe(40_000);
     expect(limitSpec("xiangqi", "off")).toBeNull();
-    expect(tierLabel("go", "mid", 19)).toBe("中 60 秒");
-    expect(tierNote("xiangqi", "slow")).toBe("你每一手限 120 秒，超时判负。她不限时。");
+    expect(tierLabel("go", "mid", 19)).toBe("中香 60 秒");
+    expect(tierNote("xiangqi", "slow")).toBe("你每一手点一炷香，120 秒燃尽，香尽判负。她不限时。");
   });
 });
 
@@ -138,6 +138,9 @@ describe("钟（假时钟）", () => {
     const { clock, run } = make();
     clock.start(limitSpec("gomoku", "fast")!);
     expect(timeSeals.view?.you).toEqual({ text: "0:20", red: false, on: true });
+    // 盘边的香照 left / per 烧
+    expect(timeSeals.view?.per).toBe(20 * SEC);
+    expect(timeSeals.view?.left).toBe(20 * SEC);
     clock.turn(false);
     expect(timeSeals.view?.you.on).toBe(false);
     run(250);

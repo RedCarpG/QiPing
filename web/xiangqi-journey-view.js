@@ -505,7 +505,6 @@ export function createXiangqiJourney(ctx) {
     const bits = [];
     if (lv.kind === "puzzle" && lv.pz) bits.push(`还有 ${lv.pz.run.left} 步`);
     if (lv.kind === "game" && lv.g) {
-      if (lv.spec.clockMs && lv.g.yourTurn && lv.state === "ready") bits.push(`这步还剩 ${Math.ceil(lv.clockLeft / 1000)} 秒`);
       bits.push(lv.spec.survive ? `还要守 ${Math.max(0, lv.spec.survive - lv.g.rounds())} 个回合` : `还有 ${Math.max(0, lv.spec.limit - lv.g.yourMoves)} 步`);
       if (lv.g.jq) bits.push(leadText(lv.g.lead()));
       if (lv.g.twoLeft) bits.push("她先走两步");
