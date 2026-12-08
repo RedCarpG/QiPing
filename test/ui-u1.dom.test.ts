@@ -313,7 +313,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     }
   }, 40_000);
 
-  it("下着时点「新局」：不盖笺，直接问「现在另开一局算你认负」（焦点在「接着下」），认负了接着开新的；隔了 30 分钟以上的直接重开（那一盘作废，不算输）", async () => {
+  it("下着时点「新局」：不盖笺，直接问「现在另开一局算你认负」（焦点在「接着下」），认负了回到新局页（「上一局认负了 · 看看」）；隔了 30 分钟以上的直接清盘回新局页（那一盘作废，不算输）", async () => {
     let page = await open();
     await playGomoku(page);
     const n = (await sent(page, "game-start")).length;
@@ -329,14 +329,16 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.click("#confirm-no");
     expect((await state(page)).moves).toBe(4);
     expect(await sent(page, "game-end")).toHaveLength(0);
-    // 「认负，另开一局」：照认负收尾，接着开新的
+    // 「认负，另开一局」：照认负收尾，回到新局页挑下一盘（不直接开），标题底下一行「上一局认负了」
     await openPage(page, "new");
     await page.click("#confirm-yes");
     expect((await sent(page, "game-end")).at(-1)).toMatchObject({ game: "gomoku", result: "her", resigned: true });
-    expect(await sent(page, "game-start")).toHaveLength(n + 1);
+    expect(await sent(page, "game-start")).toHaveLength(n);
     expect((await state(page)).moves).toBe(0);
+    expect(await page.getAttribute("#sheet", "data-np")).toBe("");
+    expect(await page.textContent("#sheet-sealed .np-resigned")).toContain("上一局认负了");
     await page.close();
-    // 隔了很久：直接重开，不问、不算输
+    // 隔了很久：直接清盘回新局页，不问、不算输，也没有「上一局认负了」
     page = await open();
     await playGomoku(page);
     const n2 = (await sent(page, "game-start")).length;
@@ -344,8 +346,10 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await openPage(page, "new");
     expect(await page.isVisible("#confirm")).toBe(false);
     expect(await sent(page, "game-end")).toHaveLength(0);
-    expect(await sent(page, "game-start")).toHaveLength(n2 + 1);
+    expect(await sent(page, "game-start")).toHaveLength(n2);
     expect((await state(page)).moves).toBe(0);
+    expect(await page.getAttribute("#sheet", "data-np")).toBe("");
+    expect(await page.$("#sheet-sealed .np-resigned")).toBe(null);
     await page.close();
     // 关了窗再开的那一盘：照快照里最后一手的时间算（两小时前），直接重开
     page = await open();
@@ -358,7 +362,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     expect((await state(page)).moves).toBe(4);
     await openPage(page, "new");
     expect(await page.isVisible("#confirm")).toBe(false);
-    expect(await sent(page, "game-start")).toHaveLength(1);
+    expect(await sent(page, "game-start")).toHaveLength(0);
+    expect(await page.getAttribute("#sheet", "data-np")).toBe("");
     await page.close();
   }, 40_000);
 

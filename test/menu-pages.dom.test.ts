@@ -468,17 +468,17 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     }
   }, 60_000);
 
-  it("下着时菜单「新局」→ 问认负（认负，另开一局）、下完了复盘着点菜单「新局」→「开始」：都收起菜单、焦点在棋盘", async () => {
+  it("下着时菜单「新局」→ 问认负（认负，另开一局）回到新局页、下完了复盘着点菜单「新局」→「开始」：都收起菜单", async () => {
     let page = await open();
     await playing(page);
     await page.click("#menubtn");
     await page.clock.runFor(100);
     await page.click('#menu [data-go="new"]');
     await page.clock.runFor(100);
-    // 不盖笺，直接问（菜单已经收了）；问的那张小笺在桌上
+    // 不盖笺，直接问（菜单已经收了）；问的那张小笺在桌上。认负以后回到新局页，焦点在天元
     await page.click("#confirm-yes");
     await page.clock.runFor(300);
-    expect(await afterStart(page)).toEqual({ menu: false, veil: false, sheet: false, focus: "board" });
+    expect(await afterStart(page)).toEqual({ menu: false, veil: false, sheet: true, focus: "sheet-go" });
     await page.close();
 
     page = await open();

@@ -16,6 +16,8 @@ import { closeMenu } from "./index.js";
 import { renderNoModel } from "./pages.js";
 import { TIERS, limitOf, tierLabel, tierNote } from "../timing.js";
 import { closeRows, initRows } from "./row.js";
+import { backToReview } from "../review/branch.js";
+import { dropReview } from "../review/index.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -162,22 +164,38 @@ function newOverPlaying() {
   S.sheetPinned = false;
   if (S.menuOpen || S.menuPage) closeMenu();
   else H.render();
-  if (staleGame()) {
-    H.startGame();
-    boardAfterStart();
-    return;
-  }
+  // 隔了很久的那一盘作废（不进记录），清盘回到新局页
+  if (staleGame()) return backToNewPage();
   H.confirmAsk({
     say: "这一局还没下完，现在另开一局算你认负。",
     yes: "认负，另开一局",
     no: "接着下",
     from: $("act3"),
     onYes: () => {
+      const id = S.recordId;
       H.resignNow();
-      H.startGame();
-      boardAfterStart();
+      // 认负的那一局照常收尾进了棋录；回到新局页挑下一盘，标题底下留一行「上一局认负了 · 看看」，点错了一步回得去
+      S.npResigned = { kind: S.kind, recordId: id };
+      // 这一局不再是「刚下完的那一局」：棋录里点开它照以前的局看（openRecord 不当成回到这一盘）
+      S.recordId = null;
+      backToNewPage();
     },
   });
+}
+
+/**
+ * 认负另开、清盘以后新局页上那一行「上一局认负了 · 看看」：哪种棋、那一局的记录 id（record-id 来之前是 null，只写字不给「看看」）。
+ * 下一次开局（startGame）就收掉。
+ */
+S.npResigned = null;
+
+/** 回到新局页（空盘）：盘上有子的旧局面先洗掉（照一张盖上去淡掉，board-wash.js），这种棋回到「还没开局」，焦点在天元。 */
+function backToNewPage() {
+  const m = motion();
+  if (H.alt().moves > 0 && m !== "off") washBoard(WASH_MS[m]);
+  H.alt().idle?.();
+  H.render();
+  if (!H.asking()) $("sheet-go").focus({ preventScroll: true });
 }
 
 /**
@@ -353,17 +371,17 @@ function leaveGhost(/** @type {"normal" | "less"} */ m, /** @type {boolean} */ n
 
 /** 上沿「玩法 · 难度」：打开 / 收起新局笺。 */
 export function toggleSheet() {
+  // 刚下完的这一局自动进了复盘（或在复盘里换一手）：上沿照样回新局页，先收起复盘
+  if (liveDoneReview()) {
+    if (S.branch) backToReview(false);
+    dropReview();
+  }
   if (S.viewing || S.review || S.branch) return;
   if (sheetIdle()) return $("sheet-go").focus();
   // 下着时点「新局」「玩法 · 难度」：不盖笺，直接问认负；开了局、还没下过子的，一局下完了的，就回到空盘（新局页）
   if (NP_KINDS.includes(S.kind) && !H.primerOn() && !S.sheetPinned && H.alt().started) {
     if (!H.alt().over && H.mustSettle()) return newOverPlaying();
-    // 盘上有子：旧局面像水洗掉（照一张盖上去淡掉），底下已经是新局页
-    const m = motion();
-    if (H.alt().moves > 0 && m !== "off") washBoard(WASH_MS[m]);
-    H.alt().idle?.();
-    H.render();
-    return $("sheet-go").focus();
+    return backToNewPage();
   }
   S.sheetPinned = !S.sheetPinned;
   H.render();
@@ -371,6 +389,13 @@ export function toggleSheet() {
   const curMode = () => [...document.querySelectorAll('#sheet [data-mode][aria-checked="true"]:not([hidden]), #menu [data-mm].on')].find((x) => x.offsetParent);
   if (S.sheetPinned) ((H.primerOn() ? curMode() : null) ?? $("sheet-go")).focus();
   else sheetBack();
+}
+
+/** 复盘着的是刚下完的这一局（三种棋的对弈、指点，不是棋录里点开的以前的局、不在启蒙残局游历里）：上沿「玩法 · 难度」点得动，点了回新局页。 */
+export function liveDoneReview() {
+  if (!(S.review || S.branch) || S.viewing || !NP_KINDS.includes(S.kind) || H.primerOn() || S.primerGame) return false;
+  const a = H.alt();
+  return !!(a.started && a.over);
 }
 
 /** 笺收起以后焦点回哪：启蒙、残局、游历里回亮着的那枚玩法签，别的回棋盘。 */
@@ -494,8 +519,26 @@ export function renderSheet() {
   // 别的棋还封着一盘：笺上一行「五子棋那一局还封着 · 回去」
   const others = ["gomoku", "go", "xiangqi"].filter((k) => k !== S.kind && H.sealed[k]);
   const box = $("sheet-sealed");
-  box.hidden = !others.length;
+  const gave = np && S.npResigned?.kind === S.kind ? S.npResigned : null;
+  box.hidden = !others.length && !gave;
   box.replaceChildren();
+  // 认负另开以后：一行很淡的「上一局认负了 · 看看」，点了进那一局的复盘（点错了「认负，另开一局」一步回得去）
+  if (gave) {
+    const row = document.createElement("span");
+    row.className = "np-resigned";
+    row.textContent = gave.recordId ? "上一局认负了 · " : "上一局认负了";
+    if (gave.recordId) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "link";
+      b.textContent = "看看";
+      b.title = "进上一局的复盘";
+      b.setAttribute("aria-label", "看看上一局（进复盘）");
+      b.addEventListener("click", () => H.send({ type: "record", id: gave.recordId }));
+      row.append(b);
+    }
+    box.append(row);
+  }
   for (const k of others) {
     const row = document.createElement("span");
     row.textContent = `${KIND_NAME[k]}那一局还封着（第 ${H.sealed[k].turn} ${GAME[k].unit}）· `;

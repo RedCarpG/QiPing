@@ -371,6 +371,8 @@
           <!-- 吃子落进哪（整窗一张棋桌第三步）：围棋棋罐旁边那个「提 N」（被提的子飘进这里，web/feel-capture.js 找 data-cap-slot），
                象棋棋盒里新进来的那一颗（从淡到实落进盒子；落定以后由光照层的棋盒画）。placeSlips 摆 -->
           <div id="capmarks" class="capmarks" aria-hidden="true"></div>
+          <!-- 新局页上两只罐（象棋两只盒）边上的「你」「她」：main.js 的 renderWho -->
+          <div id="whomarks" class="capmarks whomarks" aria-hidden="true"></div>
           <!-- 她最新那一句（整窗一张棋桌第二步）：宽、中窗口竖写在棋盘右边（纸签外面那一条），上面一枚神色小印，下面跟她的提议；
                窄窗口右边没地方，那一句在棋盘下面那一抹墨上（#oneline）。读屏：这一句念出来（侧边栏的记录这时藏着） -->
           <div id="herline" class="herline" hidden>

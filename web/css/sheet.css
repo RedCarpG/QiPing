@@ -1122,6 +1122,11 @@ textarea {
 .sheet[data-np] #sheet-sealed {
   order: 1;
 }
+/* 认负另开以后标题底下那一行「上一局认负了 · 看看」：比封着那一行再淡一档，「看看」照样是朱字链接 */
+.sheet[data-np] .np-resigned {
+  opacity: 0.72;
+  font-size: 1.05rem;
+}
 .sheet[data-np] #sheet-levels {
   order: 10;
 }

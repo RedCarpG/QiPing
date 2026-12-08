@@ -62,7 +62,7 @@ import { brushable, modeText, richText, thinkingNode, whenText } from "./side.js
 import { S, host } from "./page-state.js";
 import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch.js";
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
-import { ADAPT_TIP, freshDots, movedAt, movedN, npNeed, npOn, npYou, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
+import { ADAPT_TIP, freshDots, liveDoneReview, movedAt, movedN, npNeed, npOn, npYou, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
 import { askSum, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
 import { goLineAt, lineStep, lineSteppable, renderGoReview, renderReview, renderXqReview, setLineStep, shownLine, toggleOwn } from "./review/page.js";
 import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
@@ -822,6 +822,8 @@ function startGame_(by = "page") {
   startSeq++;
   autoReviewArm = false;
   S.chatUnseen = false;
+  // 新局页上「上一局认负了 · 看看」只留到下一次开局
+  S.npResigned = null;
   // 她在问「会下吗」：先答（「开始」、棋盘上回车、上沿「开始」都不跳过这一问）
   if (by === "page" && asking()) {
     render();
@@ -1763,7 +1765,8 @@ function renderKinds() {
   const mb = $("modeline");
   const side = sideMode();
   // 启蒙、残局、游历里上沿那一格写的是进度（「第 2 / 5 题」），只是一行字；换玩法走玩法签
-  const plain = !!(S.viewing || S.review || S.branch) || side;
+  // 刚下完的这一局在复盘：点得动，点了收起复盘回新局页（liveDoneReview）
+  const plain = (!!(S.viewing || S.review || S.branch) && !liveDoneReview()) || side;
   mb.classList.toggle("plain", plain);
   mb.setAttribute("aria-disabled", String(plain));
   mb.setAttribute("aria-expanded", String(sheetShown()));
@@ -3872,6 +3875,7 @@ function placeSlips() {
   const list = swapBowls(placed, you, narrow);
   const full = held && on ? propsFor({ kind: S.kind, narrow, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, topClear }) : list;
   renderCapMarks(on ? full : [], capsAll, W, narrow);
+  renderWho(on ? full : [], you, W);
   // 子从棋罐里来——告诉效果层两只罐在窗口里哪儿（五子棋、围棋；你执的那一色是你的罐）
   const bw = placed.filter((p) => p.type === "bowl");
   const at = (p) => (p ? { x: wr.left + p.x, y: wr.top + p.y, r: p.r, color: p.color } : null);
@@ -4003,6 +4007,48 @@ function renderCapMarks(list, capsAll, W, narrow = false) {
     box.innerHTML = html;
   }
 }
+
+/**
+ * 新局页上两只罐（象棋两只盒）边上一个小字「你」「她」（docs/board-games/new-game-design.md §6、§11.1）：
+ * 罐的颜色照执子摆，定了执子才写（猜先时罐只是按执黑摆着，不代表你执黑）；象棋两只盒谁的不随执子变，一直写。
+ * 她那只（左上）字在罐底下（罐半露在窗口边时字收进窗口里），你那只（右下）字在罐左边。离开新局页（开局）时淡去，「关」直接没。窄窗口新局页不放摆件，也不写。
+ */
+function renderWho(/** @type {any[]} */ list, /** @type {number} */ you, /** @type {number} */ W) {
+  const box = $("whomarks");
+  const side = $("sheet-go").dataset.side;
+  const known = S.kind === "xiangqi" || (!!side && side !== "random");
+  const marks = S.npOn && known && !asking()
+    ? list
+        .filter((p) => p.type === "bowl" || p.type === "box")
+        .map((p) => {
+          const mine = p.type === "box" ? p.who === "you" : p.color === you;
+          const half = p.type === "box" ? p.w / 2 : p.r;
+          const tall = p.type === "box" ? p.h / 2 : p.r;
+          const at = mine ? `right:${Math.round(W - (p.x - half - 8))}px;top:${Math.round(p.y)}px` : `left:${Math.round(Math.max(18, p.x))}px;top:${Math.round(p.y + tall + 6)}px`;
+          return `<span class="capmark who" data-who="${mine ? "you" : "her"}" style="${at}">${mine ? "你" : "她"}</span>`;
+        })
+    : [];
+  const html = marks.join("");
+  if (html) {
+    clearTimeout(whoFade);
+    box.classList.remove("gone");
+    if (box.dataset.k !== html) {
+      box.dataset.k = html;
+      box.innerHTML = html;
+    }
+    return;
+  }
+  if (!box.dataset.k || box.classList.contains("gone")) return;
+  const clear = () => {
+    box.dataset.k = "";
+    box.textContent = "";
+    box.classList.remove("gone");
+  };
+  if (motion() === "off") return clear();
+  box.classList.add("gone");
+  whoFade = setTimeout(clear, 300);
+}
+let whoFade = 0;
 
 /**
  * 两只罐换位：上一次摆的和这一次你执的颜色不同，而且换的这一下和新局页有关（新局页上挑执子、从新局页开局猜错了、

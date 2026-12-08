@@ -880,6 +880,26 @@
   font-size: 0.95rem;
   opacity: 0.8;
 }
+/* 新局页罐 / 盒边的「你」「她」：淡淡一个字，开局时淡去（.gone） */
+.capmark.who {
+  font-size: 1.05rem;
+  opacity: 0.7;
+}
+.capmark.who[data-who="you"] {
+  transform: translateY(-50%);
+}
+.capmark.who[data-who="her"] {
+  transform: translateX(-50%);
+}
+.whomarks {
+  transition: opacity 0.25s;
+}
+.whomarks.gone {
+  opacity: 0;
+}
+:root[data-motion="less"] .whomarks {
+  transition-duration: 0.15s;
+}
 .capmark small {
   font-size: 0.85em;
   opacity: 0.65;
