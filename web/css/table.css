@@ -1018,6 +1018,37 @@
 .modes button.on {
   color: var(--table-text);
 }
+/* 平常只写一个字（和棋签「五 围 象」一样大）；停上去、键盘挑到时在原处展开一张小签写全名，盖在桌面上，不挤开别的签 */
+.modes button {
+  font-size: 1.25rem;
+  letter-spacing: 0;
+}
+.modes button .full {
+  display: none;
+}
+.modes button:is(:hover, :focus-visible) .full {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 3;
+  padding: 0.3rem 0.6rem 0.3rem 0.5rem;
+  white-space: nowrap;
+  letter-spacing: 0.08em;
+  color: var(--table-text);
+  background: var(--bg-solid, #f6f0e3);
+  border: 1px solid color-mix(in srgb, var(--table-text) 22%, transparent);
+  border-radius: 0.2rem;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  text-shadow: none;
+}
+:root[data-theme="dark"] .modes button:is(:hover, :focus-visible) .full {
+  background: #221d18;
+}
+.modes button:is(:hover, :focus-visible) .one {
+  visibility: hidden;
+}
 .modes button.on::after,
 .modes button.on:hover::after {
   transform: none;

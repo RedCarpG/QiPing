@@ -1831,7 +1831,13 @@ function renderModes() {
         b.type = "button";
         b.setAttribute("role", "tab");
         b.dataset.rail = m;
-        b.textContent = MODE_NAME[m] ?? m;
+        const one = document.createElement("span");
+        one.className = "one";
+        one.textContent = MODE_CHAR[m] ?? (MODE_NAME[m] ?? m)[0];
+        const full = document.createElement("span");
+        full.className = "full";
+        full.textContent = MODE_NAME[m] ?? m;
+        b.append(one, full);
         b.setAttribute("aria-controls", "wrap");
         return b;
       }),
@@ -2431,6 +2437,8 @@ const MODE_SAY = {
   jieqi: "除了将帅都扣着，走一步翻一个",
 };
 const MODE_NAME = { play: "对弈", guide: "指点", puzzle: "残局", primer: "启蒙", journey: "游历", jieqi: "揭棋" };
+/** 左列玩法签平常只写的那一个字（最认得出是什么的字），停上去展开成全名。 */
+const MODE_CHAR = { play: "弈", guide: "指", puzzle: "残", primer: "启", journey: "游", jieqi: "揭" };
 const INTRO_SAY = { gomoku: "来一盘？想怎么下，在左边挑。", go: "下围棋？左边挑路数、让几子，挑好了就开始。", xiangqi: "来盘象棋？左边挑执红执黑，挑好了就开始。" };
 
 /** 侧边栏开场：没开局、这一局还没话的时候。 */
