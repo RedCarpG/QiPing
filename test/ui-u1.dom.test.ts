@@ -668,6 +668,25 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
   }, 20_000);
 
+  // 拖窗口以后版式是 #card 的 ResizeObserver 排的（渲染那一帧才调），量之前等它排完：
+  // 同一元素上后注册的观察者在它之后调，等到自己这个调过就行
+  async function resizeTo(page: Page, size: { width: number; height: number }) {
+    const first = await page.evaluate(() => {
+      const w = window as unknown as { __roSeen: number; __roTest?: boolean; ResizeObserver: new (f: () => void) => { observe(e: unknown): void } };
+      if (w.__roTest) return false;
+      w.__roTest = true;
+      w.__roSeen = 0;
+      new w.ResizeObserver(() => (w.__roSeen += 1)).observe((document as unknown as { getElementById(i: string): unknown }).getElementById("card"));
+      return true;
+    });
+    // 刚挂上时它先调一次，等过了再清零
+    if (first) await page.waitForFunction(() => (window as unknown as { __roSeen: number }).__roSeen > 0);
+    await page.evaluate(() => ((window as unknown as { __roSeen: number }).__roSeen = 0));
+    await page.setViewportSize(size);
+    // #card 没变大小（只改了它不管的那一边）就不会再排，等一下就算了
+    await page.waitForFunction(() => (window as unknown as { __roSeen: number }).__roSeen > 0, null, { timeout: 2000 }).catch(() => {});
+  }
+
   it("拖窗口（字号「中」）：字跟着变（拖大变大、拖小变小），小到 那一套就不再小；侧边栏跟着宽", async () => {
     const page = await open(MID, { size: { width: 1080, height: 720 } });
     await playGomoku(page);
@@ -678,20 +697,23 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     // 「和她说话」那一页并进了右边那张「这一局」：量那张笺的宽
     const sideW = () => page.evaluate(() => (document as unknown as { getElementById(i: string): { offsetWidth: number } }).getElementById("chat-panel").offsetWidth);
     const midSide = await sideW();
-    await page.setViewportSize({ width: 1200, height: 900 });
+    await resizeTo(page, { width: 1200, height: 900 });
     const big = await sizes(page);
     expect(big.body).toBeGreaterThan(mid.body);
     expect(big.her).toBeGreaterThan(mid.her);
-    // 「和她说话」那一页最宽 420（棋盘往左让），拖大时不再跟着宽（那张笺最宽 380）
-    expect(await sideW()).toBeGreaterThanOrEqual(midSide - 8);
+    // 笺宽按棋盘两边桌面里窄的那边给（不压棋盘）：拖高了棋盘变大、两边桌面变窄，笺可以比原来窄一点，
+    // 但不窄过最窄（300），也不宽过窗口的四成
+    const bigSide = await sideW();
+    expect(bigSide).toBeGreaterThanOrEqual(292);
+    expect(bigSide).toBeLessThanOrEqual(Math.max(midSide, 1200 * 0.4));
     // 只拖矮：高先不够，照高算
-    await page.setViewportSize({ width: 1080, height: 640 });
+    await resizeTo(page, { width: 1080, height: 640 });
     expect((await sizes(page)).body).toBeLessThan(mid.body);
-    await page.setViewportSize({ width: 760, height: 520 });
+    await resizeTo(page, { width: 760, height: 520 });
     const small = await sizes(page);
     expect(small.body).toBe(OLD.body);
     expect(small.her).toBe(OLD.her);
-    // 那一页按窗口宽给（菜单让出左边一列），760 宽时 250 多（那张笺最窄 250）
+    // 窗口窄了笺跟着窄，还看得见
     expect(await sideW()).toBeGreaterThan(220);
     await page.close();
   }, 20_000);
