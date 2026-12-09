@@ -164,9 +164,13 @@ export default {
   // 前一行同 shoot-overlap.mjs 的 IGNORE：效果层、飞行层、光影层、按键提示（鼠标停着才浮）、读屏用的字、「往下还有」。
   // 后一行：棋盘画布上的字
   // （棋子字的背景取到了盘面上、不是子面上，对比度量不准；「楚河 汉界」是盘上的装饰字）。
+  // 第三行，可点区域：看得见的比 32px 小、透明的 ::after 把点得到的范围扩到了 32px 的（layout-check 只量元素自己的盒子，
+  // 看不到扩出去的那一圈；点得到多大由 test/hit-area.dom.test.ts 守着）：设置的「?」、残局和启蒙课表的签；
+  // 还有棋缘页的节名（summary 一直开着、点了不动，不是按钮）。
   ignore: [
     ...["#fx", "#fly", ".lit-over", ".lit-drift", "#keytip", ".sr-only", ".vh", "#side-more"],
     ...["low:canvas#board", "small:canvas#board"],
+    ...["target:.set-hint", "target:#prdesk .pr-acts .chip", "target:#primer-list :is(.pr-acts, .pr-foot) .chip", "target:.bond-sec > summary"],
   ],
   wait: 800,
 };

@@ -1114,7 +1114,7 @@ span.dot {
   content: "";
   display: block;
   position: absolute;
-  inset: min(0px, calc((1.6rem - 32px) / 2));
+  inset: min(0px, calc((100% - 32px) / 2));
 }
 .set-hint:hover,
 .set-hint[aria-expanded="true"] {
@@ -1267,12 +1267,46 @@ button.link:hover {
 .jr-chip::after,
 .chat-head .ch-go::after,
 #p-review .rv-bar .chip::after,
-.tps.rec li.gap button::after {
+.tps.rec li.gap button::after,
+.set-hint::after,
+#prdesk :is(.pr-opts, .pr-acts, .pr-foot) .chip::after {
   height: auto;
   transform: none;
   background: none;
   transition: none;
   pointer-events: auto;
+}
+/* 残局、启蒙题页里的小签（「提示」等）：笔刷在 ::before，::after 拿来扩点击范围，上下凑到 32px */
+#prdesk :is(.pr-opts, .pr-acts, .pr-foot) .chip::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: min(0px, calc((100% - 32px) / 2)) 0;
+}
+/* 下面几样 ::after 另有用处（悬停下划线、箭头），点击范围放在 ::before 上：
+   复盘这一手的一排圆钮、新局页「指点」的开关只往上下扩到 32px；「指点」的「?」（左右都空着）四边都扩；
+   游历舆图上能去的那一格（上下本来够高）只往左右扩到 32px */
+.rv-acts .ib::before,
+.sheet[data-np] .np-switch::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - 32px) / 2)) 0;
+}
+/* 「往下还有」只往下扩：上面是滚动区渐隐那一截里的字 */
+.side-more::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 min(0px, calc(100% - 32px));
+}
+.sheet[data-np] .np-help::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - 32px) / 2));
+}
+button.jr-node.open::before {
+  content: "";
+  position: absolute;
+  inset: 0 min(0px, calc((100% - 32px) / 2));
 }
 /* 终局那句旁边「看那一手」 */
 .e.her button.see {
