@@ -1,8 +1,9 @@
 // @ts-check
 // 桌上的摆件。
 //   五子棋、围棋：一黑一白两只枣木棋罐，罐里满满的子；象棋：一只扁木棋盒，吃掉的子落进去（两方的都在里面）。
-//   放在棋盘旁边的桌面上：宽窗口在棋盘左边那一条（窄了就从画面边上半露进来；侧边栏收起时整只都在），
-//   窄窗口在棋盘下面两角（中间是纸签）。
+//   她那只在棋盘左边那一条的上头，你那只在窗口右下角；桌面窄了就从画面边上半露进来。
+//   另有几样小摆件（web/table-props.js）：棋盘右边那一条靠下一卷竹简、一只茶杯，桌子右上角一把紫砂壶（extrasFor）。
+//   摆件的位置只看棋盘和窗口，不给字让路：字压到摆件上时，main.js 在字底下垫一层雾（renderMists）。
 // 怎么画：
 //   - 光照层开着（gl）：web/feel-lighting.js 合成底色、高度、材质三张图时用 litPainter 画，和桌子、棋盘、子一起算光和影子。
 //   - 光照层没开（2d / 关）：main.js 在 #props（#wrap 底下一张画布）上叫 paintProps2d，自己画一道软影子。
@@ -12,6 +13,7 @@ import { paintStoneAlbedo, reliefStone, reliefPiece } from "./feel-lighting.js";
 import { rand } from "./feel-material.js";
 import { woodBowlAlbedo, woodBowlRelief, woodBoxAlbedo, woodBoxRelief } from "./feel-wood.js";
 import { incenseAlbedo, incenseRelief, incenseShade2d, incenseSpot } from "./incense.js";
+import { slipsSize, tablePropAlbedo, tablePropBox, tablePropKey, tablePropRelief } from "./table-props.js";
 
 /** 枣木的颜色（罐身、盒子）：外沿深、中间亮一点。 */
 const WOOD = { hi: "#b07a4a", mid: "#8a5530", lo: "#4d2c14", grain: "rgba(40,20,6,0.2)", mouth: "#24160c" };
@@ -25,25 +27,29 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
  * slips：纸签那一块（现在不看它）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
  * incense：限时的局在下（棋盘右边加一只香盒，web/incense.js；放不下就不加）。
+ * extras：放不放竹简、茶杯、茶壶（题签、新局页占着棋盘右边那一条时 main.js 给 false）。
+ * 位置只按棋盘和窗口算，不看左上那一列、她那一句这些字：字压上来由字那边垫雾。
  */
 const INCENSE_SEED = /** @type {Record<string, number>} */ ({ gomoku: 3, go: 7, xiangqi: 11 });
 export function propsFor(o) {
   const list = basicProps(o);
-  if (!o.incense || !list.length) return list;
-  const q = incenseSpot({ W: o.W, H: o.H, board: o.board, bottom: rightPropTop(o.kind, o.board.s, o.H) });
+  if (!list.length) return list;
+  const q = o.incense ? incenseSpot({ W: o.W, H: o.H, board: o.board, bottom: rightPropTop(o.kind, o.board.s, o.H) }) : null;
   // 每种棋一炷样子略不同的香（seed）：同一局里不变
-  return q ? [...list, { ...q, seed: INCENSE_SEED[o.kind] ?? 1 }] : list;
+  const inc = q ? { ...q, seed: INCENSE_SEED[o.kind] ?? 1 } : null;
+  const extra = o.extras === false ? [] : extrasFor({ kind: o.kind, W: o.W, H: o.H, board: o.board, incense: inc });
+  return [...list, ...(inc ? [inc] : []), ...extra];
 }
-function basicProps({ kind, W, H, board, slips = null, caps = [], you = 1, topClear = TOP_CLEAR }) {
+function basicProps({ kind, W, H, board, caps = [], you = 1 }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const { x: bx, y: by, s } = board;
   const left = bx;
   const right = W - (bx + s);
-  // 你的那只在窗口右下角，她的在左上角
-  // （最左边那一列「枰、五 围 象、玩法签」下面，topClear）。左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截；右边同理（最少露出 0.45 只）
+  // 你的那只在窗口右下角，她的在左上角（上沿和棋盘上沿齐，最高到左上「枰」下面 TOP_CLEAR；不给最左那一列的字让路）。
+  // 左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截；右边同理（最少露出 0.45 只）
   const leftX = (half) => leftCenter(left, half);
   const rightX = (half) => (right >= 2 * half + 24 ? Math.min(W - right / 2, bx + s + half + 30) : Math.min(W + half * 0.45, Math.max(W - (right - half - 6), W - half * 0.55)));
-  const topY = Math.max(by, topClear);
+  const topY = Math.max(by, TOP_CLEAR);
   const her = you === 1 ? 2 : 1;
   if (kind === "gomoku" || kind === "go") {
     const r = cornerSize(kind, s).r;
@@ -65,7 +71,7 @@ function basicProps({ kind, W, H, board, slips = null, caps = [], you = 1, topCl
   return [];
 }
 
-/** 左上「枰」占多高：她那只默认从这下面放（main.js 按最左边那一列的下沿给 topClear）。窗口右下角那只离底多远。 */
+/** 左上「枰」占多高：她那只最高放到这下面。窗口右下角那只离底多远。 */
 export const TOP_CLEAR = 56;
 const CORNER_PAD = 12;
 /** 一只罐的半径 / 一只盒的宽高（按棋盘边长）。 */
@@ -80,7 +86,7 @@ function cornerSize(kind, s) {
 /** 左边那只摆件的正中（x）：左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截。left：棋盘左沿；half：半宽。 */
 const leftCenter = (/** @type {number} */ left, /** @type {number} */ half) => (left >= 2 * half + 24 ? Math.max(left / 2, left - half - 30) : Math.min(left - half - 6, half * 0.55));
 
-/** 她那只摆件左右占到哪（#wrap 里的 x；bx 是棋盘左沿）：main.js 看它压不压最左边那一列，压才放到那一列底下。 */
+/** 她那只摆件左右占到哪（#wrap 里的 x；bx 是棋盘左沿）：矮窗口 main.js 的 layout 看它压不压最左边那一列，压就把棋盘往右让一点。 */
 export function leftPropSpan(kind, s, bx) {
   const c = cornerSize(kind, s);
   const half = kind === "xiangqi" ? c.w / 2 : c.r;
@@ -97,16 +103,83 @@ export function rightPropTop(kind, s, H) {
 }
 
 /** 左上角她那只摆件的下沿（#wrap 里的 y；by 是棋盘上沿）：她竖写的那一句在同一边，从它底下起。 */
-export function leftPropBottom(kind, s, by, topClear = TOP_CLEAR) {
-  const top = Math.max(by, topClear);
+export function leftPropBottom(kind, s, by) {
+  const top = Math.max(by, TOP_CLEAR);
   if (kind === "gomoku" || kind === "go") return top + 2 * cornerSize(kind, s).r;
   if (kind === "xiangqi") return top + cornerSize(kind, s).h;
   return top;
 }
 
+/** 罐的半径（竹简、茶杯、茶壶按它定大小，和罐成比例）。 */
+const unitOf = (/** @type {number} */ s) => Math.min(72, Math.max(40, s * 0.1));
+/** 棋盘右边那一条：离棋盘多远、右边让出「本局」那一条、离你那只罐多远；茶壶往右最多到离窗口边多远。 */
+const STRIP_GAP = 10;
+const STRIP_EDGE = 34;
+const STRIP_BOWL = 14;
+const POT_EDGE = 10;
+/** 茶杯、茶壶的大小（罐的半径的几倍）。 */
+const CUP_K = 0.42;
+const POT_K = 0.66;
+/** 每种棋一套略不同的样子（竹简歪的角度、纹、墨）：同一局里不变。 */
+const EXTRA_SEED = /** @type {Record<string, number>} */ ({ gomoku: 5, go: 9, xiangqi: 13 });
+
+/**
+ * 竹简、茶杯、茶壶放哪（#wrap 里的 CSS 像素）。只按棋盘和窗口算：
+ *   - 棋盘右边那一条（棋盘右沿外 → 窗口右边让出「本局」那一条；下到你那只罐 / 盒上面）：
+ *     放得下竹简（宽、高都够）就靠下放竹简、竹简下面一只杯，挨着你那只罐；放不下竹简只放杯（中等窗口）。
+ *   - 限时的局（incense 给了香盒）：香盒占着这一条的中间，竹简让开不放；杯照旧，挪到香盒（连刻度数字）右边，那边放不下就不放。
+ *   - 茶壶在桌子右上角（右边那一条的上头，壶嘴朝棋盘那边）：和竹简、杯、香盒碰上就不放。
+ * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null }} o
+ */
+export function extrasFor({ kind, W, H, board, incense = null }) {
+  if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
+  const u = unitOf(board.s);
+  const seed = EXTRA_SEED[kind] ?? 1;
+  const left = board.x + board.s + STRIP_GAP;
+  const right = W - STRIP_EDGE;
+  const top = Math.max(board.y + STRIP_GAP, TOP_CLEAR);
+  const bottom = rightPropTop(kind, board.s, H) - STRIP_BOWL;
+  const cw = right - left;
+  const ch = bottom - top;
+  const out = [];
+  const r = Math.round(u * CUP_K);
+  const sz = slipsSize(u);
+  if (!incense && cw >= sz.w + u * 0.3 && ch >= sz.h + u * 1.2) {
+    const cx = left + cw / 2;
+    const y = Math.max(top + sz.h / 2 + u * 0.12, bottom - u * 1.1 - sz.h / 2);
+    // 竹简略歪一点（每种棋不一样）
+    out.push({ type: "bamboo", x: cx + u * 0.08, y, u, n: 7, rot: -0.04 - ((seed * 7) % 5) * 0.012, seed });
+    out.push({ type: "cup", x: cx + u * 0.15, y: y + sz.h / 2 + u * 0.62, r, seed });
+  } else if (incense) {
+    // 香盒连右边写刻度数字的那一截（incense.js 的 NUM_ROOM）
+    const ix = incense.x + incense.w / 2 + 30;
+    const x = Math.max(ix + r + 8, right - r - 4);
+    if (x + r <= right && ch >= 2 * r + 8) out.push({ type: "cup", x, y: bottom - r - u * 0.2, r, seed });
+  } else if (cw >= 2 * r + 12 && ch >= 2 * r + 8) out.push({ type: "cup", x: left + cw / 2, y: bottom - r - u * 0.2, r, seed });
+  // 茶壶：右上角，壶把朝窗口边、壶嘴朝左下（棋盘那边）
+  const R = Math.round(u * POT_K);
+  const ang = Math.PI * 0.84;
+  const x = W - POT_EDGE - R * 1.56;
+  const pot = { type: "teapot", x, y: top + R * 1.05, R, ang, seed };
+  const pb = /** @type {{ x0: number, y0: number, x1: number, y1: number }} */ (tablePropBox(pot));
+  const clear = (/** @type {{ x0: number, y0: number, x1: number, y1: number } | null} */ b) => !b || pb.x1 + 6 < b.x0 || pb.x0 > b.x1 + 6 || pb.y1 + 6 < b.y0 || pb.y0 > b.y1 + 6;
+  const others = [...out.map((p) => tablePropBox(p)), incense ? { x0: incense.x - incense.w / 2, y0: incense.y - incense.h / 2, x1: incense.x + incense.w / 2 + 30, y1: incense.y + incense.h / 2 } : null];
+  if (pb.x0 >= left && pb.y1 <= bottom && others.every(clear)) out.unshift(pot);
+  return out;
+}
+
+/** 摆件的外框（#wrap 里的 CSS 像素）：罐、盒、香盒、竹简、茶杯、茶壶都行。main.js 看字压不压它。 */
+export function propBox(/** @type {any} */ p) {
+  if (p.type === "bowl") return { x0: p.x - p.r, y0: p.y - p.r, x1: p.x + p.r, y1: p.y + p.r };
+  if (p.type === "box" || p.type === "incense") return { x0: p.x - p.w / 2, y0: p.y - p.h / 2, x1: p.x + p.w / 2, y1: p.y + p.h / 2 };
+  return tablePropBox(p);
+}
+
+const EXTRA = new Set(["bamboo", "cup", "teapot"]);
+
 /** 摆件的 key：变了光照层才重新合成。 */
 export function propsKey(list) {
-  return list.map((p) => (p.type === "incense" ? `i:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.seed ?? 1}` : p.type === "bowl" ? `b${p.color}:${Math.round(p.x)},${Math.round(p.y)},${p.r}` : `x:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.pieces.map((q) => `${q.face}${q.red ? "r" : "b"}${q.dark ? "d" : ""}`).join("")}`)).join("|");
+  return list.map((p) => (EXTRA.has(p.type) ? tablePropKey(p) : p.type === "incense" ? `i:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.seed ?? 1}` : p.type === "bowl" ? `b${p.color}:${Math.round(p.x)},${Math.round(p.y)},${p.r}` : `x:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.pieces.map((q) => `${q.face}${q.red ? "r" : "b"}${q.dark ? "d" : ""}`).join("")}`)).join("|");
 }
 
 /** 罐里、盒里子摆在哪（同一只每次一样）。 */
@@ -259,6 +332,7 @@ export function litPainter(c = STONE) {
         if (p.type === "bowl") bowlAlbedo(a, p, c);
         else if (p.type === "box") boxAlbedo(a, p);
         else if (p.type === "incense") incenseAlbedo(a, p);
+        else if (EXTRA.has(p.type)) tablePropAlbedo(a, p, "lit");
       }
     },
     relief(hg, mg, e, list) {
@@ -266,6 +340,7 @@ export function litPainter(c = STONE) {
         if (p.type === "bowl") bowlRelief(hg, mg, e, p);
         else if (p.type === "box") boxRelief(hg, mg, e, p);
         else if (p.type === "incense") incenseRelief(hg, mg, e, p);
+        else if (EXTRA.has(p.type)) tablePropRelief(hg, mg, e, p);
       }
     },
   };
@@ -334,6 +409,11 @@ function boxRelief(hg, mg, e, p) {
 /** 光照层没开时：在 #props 上画（只有底色 + 一道软影子 + 一点上沿的亮），dark 是深色主题。 */
 export function paintProps2d(g, list, { dark = false, light = [-0.5, -0.7] } = {}) {
   for (const p of list) {
+    // 竹简、茶杯、茶壶自己带影子（web/table-props.js）
+    if (EXTRA.has(p.type)) {
+      tablePropAlbedo(g, p, dark ? "dark" : "light");
+      continue;
+    }
     const sx = -light[0] * 6;
     const sy = -light[1] * 6;
     g.save();

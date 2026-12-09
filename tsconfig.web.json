@@ -140,6 +140,7 @@
     "web/sound-synth.js",
     "web/sound.js",
     "web/stone-board.js",
+    "web/table-props.js",
     "web/temper.js",
     "web/test-hooks.js",
     "web/think.js",

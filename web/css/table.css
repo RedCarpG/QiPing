@@ -811,6 +811,29 @@
   display: none;
 }
 
+/* ── 字压在摆件上：字底下一层雾 ──
+   摆件（罐、盒、竹简、茶具）不给字让路；最左那一列、她那一句这些桌上的字压到摆件上时，main.js 的 renderHazes 在压着的那一块垫一层雾：
+   把底下的摆件糊开、淡淡一层桌色，四边渐隐（不是一块框）。雾在摆件（#props、光照层）上面、字底下。 */
+.prop-hazes {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.prop-haze {
+  position: absolute;
+  background: color-mix(in srgb, var(--halo) 24%, transparent);
+  -webkit-backdrop-filter: blur(3.5px) saturate(0.85);
+  backdrop-filter: blur(3.5px) saturate(0.85);
+  /* 一团椭圆的雾：中间实、往四边慢慢淡掉 */
+  -webkit-mask-image: radial-gradient(closest-side, #000 45%, rgb(0 0 0 / 0.55) 72%, transparent);
+  mask-image: radial-gradient(closest-side, #000 45%, rgb(0 0 0 / 0.55) 72%, transparent);
+}
+/* 最左那一列压在她的罐 / 盒上时，字在罐 / 盒上面（雾在两者中间） */
+.card #bar :is(#kinds, .modes) {
+  z-index: 2;
+}
+
 /* 吃子落进哪 */
 .capmarks {
   position: absolute;
