@@ -609,7 +609,7 @@ function renderTimeSeals() {
     box.style.left = `${Math.round(p.x - p.w / 2 - b.x)}px`;
     box.style.top = `${Math.round(p.y - p.h / 2 - b.y)}px`;
     const perSec = Math.round(v.per / 1000);
-    const k = `${p.w}x${p.h}:${perSec}`;
+    const k = `${p.w}x${p.h}:${perSec}:${p.seed ?? 1}`;
     if (box.dataset.k !== k) {
       box.dataset.k = k;
       box.querySelector("svg.incense")?.remove();

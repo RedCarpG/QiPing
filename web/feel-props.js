@@ -11,7 +11,7 @@
 import { paintStoneAlbedo, reliefStone, reliefPiece } from "./feel-lighting.js";
 import { rand } from "./feel-material.js";
 import { woodBowlAlbedo, woodBowlRelief, woodBoxAlbedo, woodBoxRelief } from "./feel-wood.js";
-import { incenseAlbedo, incenseRelief, incenseSpot } from "./incense.js";
+import { incenseAlbedo, incenseRelief, incenseShade2d, incenseSpot } from "./incense.js";
 
 /** 枣木的颜色（罐身、盒子）：外沿深、中间亮一点。 */
 const WOOD = { hi: "#b07a4a", mid: "#8a5530", lo: "#4d2c14", grain: "rgba(40,20,6,0.2)", mouth: "#24160c" };
@@ -26,11 +26,13 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
  * slips：纸签那一块（现在不看它：窄窗口的盒子、罐子都固定从窗口边露进来一截）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
  * incense：限时的局在下（宽、中窗口棋盘右边加一只香盒，web/incense.js；放不下就不加）。
  */
+const INCENSE_SEED = /** @type {Record<string, number>} */ ({ gomoku: 3, go: 7, xiangqi: 11 });
 export function propsFor(o) {
   const list = basicProps(o);
   if (!o.incense || o.narrow || !list.length) return list;
   const q = incenseSpot({ W: o.W, H: o.H, board: o.board, bottom: rightPropTop(o.kind, o.board.s, o.H) });
-  return q ? [...list, q] : list;
+  // 每种棋一炷样子略不同的香（seed）：同一局里不变
+  return q ? [...list, { ...q, seed: INCENSE_SEED[o.kind] ?? 1 }] : list;
 }
 function basicProps({ kind, narrow, W, H, board, slips = null, caps = [], you = 1, topClear = TOP_CLEAR }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
@@ -131,7 +133,7 @@ export function leftPropBottom(kind, s, by, topClear = TOP_CLEAR) {
 
 /** 摆件的 key：变了光照层才重新合成。 */
 export function propsKey(list) {
-  return list.map((p) => (p.type === "incense" ? `i:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}` : p.type === "bowl" ? `b${p.color}:${Math.round(p.x)},${Math.round(p.y)},${p.r}` : `x:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.pieces.map((q) => `${q.face}${q.red ? "r" : "b"}${q.dark ? "d" : ""}`).join("")}`)).join("|");
+  return list.map((p) => (p.type === "incense" ? `i:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.seed ?? 1}` : p.type === "bowl" ? `b${p.color}:${Math.round(p.x)},${Math.round(p.y)},${p.r}` : `x:${Math.round(p.x)},${Math.round(p.y)},${p.w}x${p.h}:${p.pieces.map((q) => `${q.face}${q.red ? "r" : "b"}${q.dark ? "d" : ""}`).join("")}`)).join("|");
 }
 
 /** 罐里、盒里子摆在哪（同一只每次一样）。 */
@@ -385,7 +387,10 @@ export function paintProps2d(g, list, { dark = false, light = [-0.5, -0.7] } = {
       g.beginPath();
       g.arc(p.x, p.y, ri + 1, Math.PI * 0.9, Math.PI * 1.7);
       g.stroke();
-    } else if (p.type === "incense") incenseAlbedo(g, p);
+    } else if (p.type === "incense") {
+      incenseAlbedo(g, p, dark ? "dark" : "light");
+      incenseShade2d(g, p, dark);
+    }
     else boxAlbedo(g, p);
   }
 }

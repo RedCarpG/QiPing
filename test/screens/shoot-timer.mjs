@@ -1,5 +1,5 @@
 // 限时（docs/board-games/timer-design.md）的截图：五子棋开了限时，盘右边那一炷香（web/incense.js）。
-//   states-*：同一局的四个样子（她那一手香没点、刚轮到你、烧到一半、剩得少了变朱），宽窗口浅色、光影关。
+//   states-*：同一局的四个样子（她那一手香没点、刚轮到你、烧到一半、剩得少了变朱），宽窗口浅色、光影关；states-lit-*：同样四个，光影开。
 //   <尺寸>-<浅深>-<光影>：烧到一半，宽 1200×780、中 900×640，浅深，光影关 / 开（开的要显卡，拿不到走 swiftshader，慢）。
 //   sheet-*：新局页「限时」那一行点开；go-play、xq-play：围棋、象棋开了局。
 // node test/screens/shoot-timer.mjs [--out <目录>] [--only <名字的一部分>]（要 Playwright）。图默认存在 test/screens/（不进 git）。
@@ -47,6 +47,10 @@ const SCENES = {
   "states-2-start": { w: 1200, h: 780, run: 0 },
   "states-3-half": { w: 1200, h: 780, run: 10_000 },
   "states-4-low": { w: 1200, h: 780, run: 19_000 },
+  "states-lit-1-her": { w: 1200, h: 780, moves: MOVES.slice(0, 3), run: 100, lit: true },
+  "states-lit-2-start": { w: 1200, h: 780, run: 0, lit: true },
+  "states-lit-3-half": { w: 1200, h: 780, run: 10_000, lit: true },
+  "states-lit-4-low": { w: 1200, h: 780, run: 19_000, lit: true },
   "sheet-open": { w: 1200, h: 780, sheet: true },
   "go-play": { w: 1200, h: 780, game: "go", run: 6000 },
   "xq-play": { w: 1200, h: 780, game: "xiangqi", run: 6000 },

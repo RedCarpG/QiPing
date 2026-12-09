@@ -3,7 +3,7 @@ export type Cap = { face: string; red: boolean; dark: boolean; by?: "you" | "her
 export type Prop =
   | { type: "bowl"; color: 1 | 2; x: number; y: number; r: number }
   | { type: "box"; who: "you" | "her"; x: number; y: number; w: number; h: number; pieces: Cap[] }
-  | { type: "incense"; x: number; y: number; w: number; h: number };
+  | { type: "incense"; x: number; y: number; w: number; h: number; seed?: number };
 export function propsFor(o: {
   kind: string;
   narrow: boolean;

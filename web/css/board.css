@@ -297,9 +297,18 @@ svg.incense {
   display: block;
   overflow: visible;
 }
+/* 刻度刻进木框：深的刻痕、嵌的淡金、朝光那面一线亮 */
+svg.incense .tick-cut {
+  stroke: rgba(34, 16, 4, 0.62);
+  stroke-width: 1.5;
+}
 svg.incense .tick {
-  stroke: rgba(236, 206, 150, 0.85);
-  stroke-width: 1.2;
+  stroke: rgba(212, 176, 112, 0.8);
+  stroke-width: 0.7;
+}
+svg.incense .tick-lip {
+  stroke: rgba(255, 234, 200, 0.26);
+  stroke-width: 0.6;
 }
 svg.incense .num {
   font: 500 0.8rem/1 var(--font-num, serif);
@@ -313,32 +322,88 @@ svg.incense .num.hot {
 svg.incense .num.past {
   opacity: 0.32;
 }
+/* 香：手搓的圆棍（形在 incense.js：略弯、粗细不一），底色上叠一段深一段浅、背光一侧暗、迎光一线亮、几丝纤维，往右下的软影 */
 svg.incense .stick {
-  stroke: #5a3a22;
-  stroke-width: 2.6;
-  stroke-linecap: round;
+  fill: #694528;
 }
 svg.incense.red .stick {
-  stroke: var(--vermilion);
+  fill: #a03c28;
 }
+svg.incense .stick-mottle {
+  fill: url(#inc-mottle);
+}
+svg.incense .stick-dk {
+  fill: none;
+  stroke: rgba(30, 14, 4, 0.5);
+  stroke-linecap: round;
+}
+svg.incense .stick-hi {
+  fill: none;
+  stroke: rgba(255, 214, 170, 0.24);
+  stroke-linecap: round;
+}
+svg.incense.red .stick-hi {
+  stroke: rgba(255, 200, 170, 0.3);
+}
+svg.incense .stick-shadow {
+  fill: rgba(36, 22, 10, 0.42);
+}
+svg.incense .ash-shadow {
+  fill: rgba(36, 22, 10, 0.3);
+}
+svg.incense .fiber {
+  fill: none;
+  stroke: rgba(22, 10, 4, 0.4);
+  stroke-width: 0.45;
+}
+svg.incense .fiber.hi {
+  stroke: rgba(255, 222, 184, 0.18);
+  stroke-width: 0.4;
+}
+/* 烧过的：一节节哑的灰，节里细裂；旁边撒的碎灰 */
 svg.incense .ash {
-  stroke: #e4dfd4;
-  stroke-width: 2.2;
+  fill: url(#inc-ash);
 }
-svg.incense .ember {
-  fill: #ff9a5a;
-  stroke: #e0502a;
-  stroke-width: 0.8;
+svg.incense .ash.a2 {
+  fill: url(#inc-ash2);
+}
+svg.incense .ash.a3 {
+  fill: url(#inc-ash3);
+}
+svg.incense .ash-crack {
+  fill: none;
+  stroke: rgba(78, 68, 58, 0.3);
+  stroke-width: 0.35;
+}
+svg.incense .ashcol {
+  opacity: 0.88;
+}
+svg.incense .deb {
+  fill: rgba(214, 206, 192, 0.9);
+}
+svg.incense .deb.dk {
+  fill: rgba(120, 110, 98, 0.7);
+}
+/* 深色主题光照关着时灰床压暗了，灰柱跟着哑一点，不在夜里发白 */
+:root[data-theme="dark"] svg.incense .ashcol {
+  opacity: 0.76;
+}
+/* 火头自己发光：不齐的一截，里面一两处更亮 */
+svg.incense .hot {
+  fill: #fff0bc;
+  opacity: 0.88;
+}
+svg.incense .hot.dim {
+  fill: #ffc070;
+  opacity: 0.6;
 }
 svg.incense .smoke {
   fill: none;
-  stroke: rgba(246, 244, 238, 0.42);
-  stroke-width: 2.4;
+  stroke: rgba(246, 244, 238, 0.3);
+  stroke-width: 1.8;
   stroke-linecap: round;
 }
-svg.incense:not(.lit) .ember,
-svg.incense:not(.lit) .glow,
-svg.incense:not(.lit) .smoke {
+svg.incense:not(.lit) .tip {
   display: none;
 }
 .tseals {
