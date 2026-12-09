@@ -821,9 +821,6 @@ textarea {
 .fold > .fold-btn[hidden] {
   display: none;
 }
-.fold > .fold-btn::after {
-  display: none;
-}
 
 /* 刚解锁的花样：按钮右上角一个小点（--accent）（悬停、读屏另写「新」，不只靠颜色） */
 .chip.tog.fresh {

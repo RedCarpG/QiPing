@@ -1227,6 +1227,45 @@ button.link::after {
 button.link:hover {
   color: var(--vermilion);
 }
+/* 别的字小的按钮（展开、旧事「×」、启蒙的「整套考一下」、游历的签）：看起来不变，点击范围扩到 32px 上下 */
+.fold > .fold-btn,
+.memo-x,
+#primer-list .chip,
+.jr-chip {
+  position: relative;
+}
+.fold > .fold-btn::after,
+.memo-x::after,
+#primer-list .chip::after,
+.jr-chip::after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: -6px -4px;
+}
+/* 折叠标题（「快捷键」等）、和她说的输入框：真的长到 32px 高，字照旧居中 */
+.set-fold > summary {
+  min-height: 32px;
+}
+#ask {
+  min-height: 32px;
+  box-sizing: border-box;
+}
+/* 上面这些扩点击范围的 ::after 不是 button::after 那道悬停下划线：高、缩放、底色、能不能点都另写，不然扩不出去 */
+button.link::after,
+.fold > .fold-btn::after,
+.memo-x::after,
+#primer-list .chip::after,
+.jr-chip::after,
+.chat-head .ch-go::after,
+#p-review .rv-bar .chip::after,
+.tps.rec li.gap button::after {
+  height: auto;
+  transform: none;
+  background: none;
+  transition: none;
+  pointer-events: auto;
+}
 /* 终局那句旁边「看那一手」 */
 .e.her button.see {
   margin-top: 0.2rem;
@@ -1847,9 +1886,6 @@ button.memo-t:hover {
   padding: 0.3rem 0.4rem;
   font: 1.3rem/1.4 var(--font-song);
   color: var(--muted);
-}
-.memo-x::after {
-  display: none;
 }
 .memo-x:hover,
 .memo-x.sure {
