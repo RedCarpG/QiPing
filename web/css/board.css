@@ -38,13 +38,11 @@
   text-shadow: 0 0 1.2rem var(--edge);
 }
 /* 终局：等大字砸下再亮出结果（main.js 的 holdStatus） */
-#status.hold,
-#nstatus.hold {
+#status.hold {
   opacity: 0;
   transition: none;
 }
-#status,
-#nstatus {
+#status {
   transition: opacity 0.35s ease-out;
 }
 #status.thinking {
@@ -63,8 +61,7 @@
   text-overflow: ellipsis;
   min-width: 0;
 }
-.strip .grad,
-.noffer .grad {
+.strip .grad {
   flex: none;
   font-size: 1.1rem;
   line-height: 1.8rem;
@@ -92,22 +89,9 @@
   opacity: 1;
   color: var(--accent);
 }
-.ntitle,
-.nstatus,
-.nline,
 #nclose {
   display: none;
 }
-/* 窄窗口第二行：状态占剩下的宽，她的提议靠右 */
-.noffer {
-  display: flex;
-  gap: 0.4rem;
-  flex: none;
-}
-.noffer [hidden] {
-  display: none;
-}
-
 #wrap {
   position: relative;
   flex: 1;
@@ -275,14 +259,10 @@
   pointer-events: none;
   opacity: 0.92;
 }
-/* 窄窗口小一号 */
-.card[data-layout="narrow"] #seal {
-  font-size: 1.6rem;
-}
 /* 限时（web/timing.js、web/incense.js；docs/board-games/timer-design.md §1）：只限你每一手。
-   宽、中窗口（data-mode="incense"）：盘右边一只香盒，盒子画在桌上（摆件），这里只叠香、火头、烟、刻度和盒外的数字；main.js 按香盒摆 left、top。
+   data-mode="incense"：盘右边一只香盒，盒子画在桌上（摆件），这里只叠香、火头、烟、刻度和盒外的数字；main.js 按香盒摆 left、top。
    剩得少了（timing.js 的 redAt）没烧的那一截变朱，只改颜色、不闪不震；轮到她时香不点（没有火头和烟）。
-   窄窗口、右边放不下香盒（data-mode="seal"）：一枚写秒数的小印，盘右边外居中；窄窗口挪到盘上面靠右，不压她的话。 */
+   右边放不下香盒（data-mode="seal"）：一枚写秒数的小印，盘右边外居中。 */
 .tseals[data-mode="incense"] {
   right: auto;
   bottom: auto;
@@ -449,21 +429,6 @@ svg.incense:not(.lit) .tip {
   color: var(--seal-ink);
   opacity: 1;
 }
-.card[data-layout="narrow"] .tseals {
-  left: auto;
-  right: 0;
-  top: auto;
-  bottom: 100%;
-  margin: 0 0 0.35rem;
-}
-.card[data-layout="narrow"] .tseal {
-  flex-direction: row;
-  align-items: baseline;
-  gap: 0.35rem;
-  min-width: 0;
-  padding: 0.25rem 0.5rem;
-  font-size: 1.2rem;
-}
 #wrap[data-sheet] .tseals {
   display: none;
 }
@@ -510,9 +475,6 @@ svg.incense:not(.lit) .tip {
   pointer-events: none;
   white-space: nowrap;
 }
-.card[data-layout="narrow"] .colophon {
-  font-size: 1rem;
-}
 /* 题跋笺：右边「本局」复盘那一页头上一张纸笺 */
 .endcard {
   margin: 0.6rem 0 0.4rem;
@@ -555,24 +517,6 @@ svg.incense:not(.lit) .tip {
 /* 大字还没化开：印先不出来 */
 #seal.waiting {
   opacity: 0;
-}
-
-/* 收起侧边栏时：棋盘下一行她最新的话 */
-.oneline {
-  display: none;
-  margin: 0;
-  padding-top: 0.6rem;
-  text-align: center;
-  font: 1.7rem/1.4 var(--font-brush);
-  color: var(--ink-brown);
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-height: 1.4em;
-}
-.oneline.plain {
-  font-family: "STKaiti", "KaiTi", var(--font-song);
 }
 
 /* 「确定吗？」小笺：贴在那颗半透明的子旁边 */

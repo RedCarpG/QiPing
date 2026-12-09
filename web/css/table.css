@@ -19,9 +19,6 @@
   pointer-events: none;
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 30%, transparent) 8%, color-mix(in srgb, var(--text) 16%, transparent) 75%, transparent);
 }
-.card[data-layout="narrow"] .strip::after {
-  display: none;
-}
 /* 棋签、关掉：可点的不小于 32 像素 */
 .kinds button {
   width: max(2.4rem, 32px);
@@ -237,12 +234,12 @@
 #bar.strip > * {
   pointer-events: auto;
 }
-/* 状态和玩法 · 难度：默认照旧排在签后面（窄窗口）；宽窗口挂在上沿正中。
+/* 状态和玩法 · 难度：挂在上沿正中。
    #bar 左 0.8rem、右 4.4rem，条的正中比窗口正中偏左 1.8rem，所以 left 加回来；两边各让出左上那一簇的宽，挤了状态截「……」 */
 #bar .mid {
   display: contents;
 }
-.card:not([data-layout="narrow"]) #bar .mid {
+.card #bar .mid {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -426,35 +423,8 @@
   animation: none;
 }
 /* 关掉也是一枚墨线图标（三个按钮风格不统一；以前是字「×」，2.2rem） */
-/* 窄窗口第二行（状态、提议）浮在桌面上 */
-.card[data-layout="narrow"] .nline {
-  position: absolute;
-  z-index: 6;
-  left: 0.8rem;
-  right: 0.8rem;
-  top: calc(0.6rem + 38px);
-}
-/* 她最新的一句：棋盘下面一行（第二步换成一抹淡墨的对话记录）；top 由 placeSlips 给 */
-.oneline {
-  display: block;
-  position: absolute;
-  z-index: 4;
-  left: 0;
-  right: 0;
-  padding: 0 1rem;
-  color: var(--table-text);
-  text-shadow:
-    0 0 3px var(--halo),
-    0 0 7px var(--halo),
-    0 0 14px var(--halo);
-  pointer-events: none;
-}
 
 /* ══ 整窗一张棋桌第二步：她最新那一句竖写在棋盘右边；棋盘下面一抹淡墨放对话记录 ══ */
-/* 宽、中窗口：棋盘下面那一行不再写她那一句（挪到右边竖写），那一行是对话记录那一抹墨 */
-.card:not([data-layout="narrow"]) .oneline {
-  display: none !important;
-}
 .herline {
   position: absolute;
   z-index: 4;
@@ -741,16 +711,6 @@
   --chat-t: 0.16s;
   transition: none;
 }
-/* 窄窗口：她那一句浮在棋盘下面（#oneline，几秒后淡掉）；一圈桌色的晕托住字 */
-.card[data-layout="narrow"] .oneline {
-  z-index: 6;
-  text-shadow:
-    0 0 3px var(--halo),
-    0 0 8px var(--halo);
-}
-.card[data-layout="narrow"] .main:has(.chat.open) .oneline {
-  visibility: hidden;
-}
 /* 开着对话记录时，她那一句（右边竖写）先让开：笺里最后一句就是它 */
 .main:has(#chat.open) .herline {
   visibility: hidden;
@@ -781,12 +741,8 @@
   scrollbar-width: thin;
   scrollbar-color: var(--edge) transparent;
 }
-/* 题签开着：窄窗口棋盘下面那一句（她的话在题签里）不再重复 */
-.card.desk .oneline {
-  display: none !important;
-}
 
-/* ══ 整窗一张棋桌第三步：纸签只剩字；吃子落进棋罐、棋盒；窄窗口她那一句浮几秒淡掉 ══ */
+/* ══ 整窗一张棋桌第三步：纸签只剩字；吃子落进棋罐、棋盒 ══ */
 /* 这一局的按钮：没有纸，只有墨字（一圈桌色的晕），新局、开始、再来一盘朱色；竖着时字之间一个小点 */
 .slips > button,
 :root[data-theme="dark"] .slips > button {
@@ -934,14 +890,6 @@
   opacity: 1;
 }
 
-/* 窄窗口：她那一句浮在那一抹墨上，几秒后淡掉（墨还在，点开看记录） */
-.card[data-layout="narrow"] .oneline {
-  transition: opacity 1.2s ease;
-}
-.card[data-layout="narrow"] .oneline.faded {
-  opacity: 0;
-}
-
 /* ══ 她那一句逐字写出（main.js 的 writeIn）：一道软边的遮罩从头走到尾，写完拿掉 ══ */
 .writein-v {
   -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 60%);
@@ -1004,34 +952,11 @@
 }
 
 /* ── 最左边一列：「枰」、棋签「五 围 象」、玩法签「对弈 残局 游历」（宽、中窗口）───────────────────────────
-   竖着从上往下排在画面最左边（不放上沿）；棋盘让开它（main.js 的 railBox、layout），她那只罐 / 盒、「对话」那一条从它底下起（placeSlips）。
-   窄窗口（手机）：棋签照旧在上沿一行，玩法签横排跟在棋签后面（隔一道竖线，字小一档） */
+   竖着从上往下排在画面最左边（不放上沿）；棋盘让开它（main.js 的 railBox、layout），她那只罐 / 盒、「对话」那一条从它底下起（placeSlips） */
 .modes {
   display: none;
 }
-.card[data-layout="narrow"] #bar .modes {
-  position: relative;
-  display: flex;
-  flex: none;
-  gap: 0.1rem;
-  margin-left: 0.1rem;
-  padding-left: 0.5rem;
-}
-.card[data-layout="narrow"] #bar .modes::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 22%;
-  bottom: 22%;
-  width: 1px;
-  background: color-mix(in srgb, var(--table-text) 34%, transparent);
-}
-.card[data-layout="narrow"] #bar .modes button {
-  padding: 0.3rem 0.25rem;
-  font-size: 1.1rem;
-  letter-spacing: 0;
-}
-.card:not([data-layout="narrow"]) #bar #kinds {
+.card #bar #kinds {
   position: absolute;
   left: 0;
   top: calc(32px + 0.9rem);
@@ -1039,7 +964,7 @@
   gap: 0.35rem;
   margin: 0;
 }
-.card:not([data-layout="narrow"]) #bar .modes {
+.card #bar .modes {
   position: absolute;
   left: 0;
   top: calc(32px + 0.9rem + 3 * max(2.4rem, 32px) + 0.7rem + 1rem);
@@ -1050,7 +975,7 @@
   min-width: max(2.4rem, 32px);
 }
 /* 棋签和玩法签之间一道淡墨短线 */
-.card:not([data-layout="narrow"]) #bar .modes::before {
+.card #bar .modes::before {
   content: "";
   position: absolute;
   left: 15%;

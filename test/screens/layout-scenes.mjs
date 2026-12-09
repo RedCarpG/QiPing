@@ -1,7 +1,7 @@
 // 场景表：给 frontend-verification 技能的 layout-check.mjs 用（不要 Playwright，只要 Node 22+ 和本机 Chrome / Edge）。
 //   node <frontend-verification>/scripts/layout-check.mjs --config test/screens/layout-scenes.mjs [--only <场景名的一段>] [--out <目录>]
 // 在仓库根目录跑。主要的页各摆一遍（本局、下完复盘、新局笺、菜单、设置、棋缘、旧事、启蒙、残局、游历舆图），
-// 宽 1200×780、中 900×640、窄 380×620 × 浅、深；光影关着，动效照产品默认（脚本量之前 finish() 所有动画）。
+// 宽 1200×780、中 900×640、手机横屏 844×390 × 浅、深；光影关着，动效照产品默认（脚本量之前 finish() 所有动画）。
 // 假数据照 shoot-overlap.mjs（那边还多几样：象棋赌注、围棋、对手页、游历的一关），两边对照着跑。
 // 有意的、量出来不算问题的写在下面 ignore，为什么写在 DESIGN.md「截图检查」。
 import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";

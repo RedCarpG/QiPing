@@ -479,20 +479,6 @@
     inset 0 1px 0 rgb(255 255 255 / 0.1),
     2px 5px 9px rgb(0 0 0 / 0.55);
 }
-/* 窄窗口：整屏那一页也是一张纸（四边留一点桌面）；名目窄一点 */
-.card[data-layout="narrow"][data-page="new"] #sheet:not([data-np]) {
-  padding: 1.2rem 1.1rem 1.1rem 1.7rem !important;
-  left: 0.6rem;
-  right: 0.6rem;
-}
-.card[data-layout="narrow"][data-page="new"] #sheet:not([data-np]) :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) {
-  grid-template-columns: 3.6rem minmax(0, 1fr);
-  column-gap: 0.4rem;
-}
-.card[data-layout="narrow"][data-page="new"] #sheet:not([data-np]) .seg button {
-  padding-inline: 0.55rem;
-  font-size: 1.3rem;
-}
 
 /* ── 笺里的字不出纸、不压字 ───────────────────────────
    （test/screens/shoot-overlap.mjs 量得出来）。

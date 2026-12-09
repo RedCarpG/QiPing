@@ -451,10 +451,6 @@ button.jr-card:not([disabled]):hover,
 .note.warn {
   color: var(--vermilion);
 }
-/* 窄窗口：三张卡竖着排 */
-#card[data-layout="narrow"] .jr-cards {
-  flex-direction: column;
-}
 /* 游历的卡、格是按钮：不用「安静控件」那一套（不换行、悬停墨线） */
 .jr-card {
   white-space: normal;
@@ -1227,20 +1223,6 @@ button.jr-card:not([disabled]):hover,
 .jr-tea-keys {
   margin: 0.2rem 0.6rem 0;
 }
-#card[data-layout="narrow"] .jr-tea {
-  grid-template-columns: minmax(0, 1fr);
-}
-/* 窄窗口：只留圆窗那一滴，摆在标题右边；题下那句让出位置 */
-#card[data-layout="narrow"] .jr-tea-art {
-  top: 0.2rem;
-  right: 0.2rem;
-  width: 10rem;
-  height: 10rem;
-}
-#card[data-layout="narrow"] .jr-tea-head {
-  min-height: 9.4rem;
-  padding-right: 10rem;
-}
 /* 赌注：那张诅咒 + 三行说明 */
 .jr-wager {
   display: flex;
@@ -1263,12 +1245,6 @@ button.jr-card:not([disabled]):hover,
 .jr-wager b {
   font-weight: 400;
   color: var(--vermilion);
-}
-#card[data-layout="narrow"] .jr-wager {
-  flex-direction: column;
-}
-#card[data-layout="narrow"] .jr-wager .jr-card {
-  flex: none;
 }
 .jr-row {
   display: flex;
@@ -1393,13 +1369,6 @@ button.jr-card:not([disabled]):hover,
   --dpaper: #3a332a;
   --dedge: #5a4f40;
 }
-.card[data-layout="narrow"] .jr-deck {
-  --cw: 3rem;
-  --ch: 8.4rem;
-  --peek: 2.1rem;
-  --rise: 4.6rem;
-  gap: 0.7rem;
-}
 .jr-deck[hidden] {
   display: none;
 }
@@ -1469,9 +1438,6 @@ button.jr-card:not([disabled]):hover,
 .jr-hch {
   font: 400 1.8rem/1 var(--font-brush);
 }
-.card[data-layout="narrow"] .jr-hch {
-  font-size: 1.5rem;
-}
 .jr-hname {
   font: 400 1rem/1.2 var(--font-song);
   letter-spacing: 0.1em;
@@ -1525,13 +1491,6 @@ button.jr-card:not([disabled]):hover,
   font: 0.85rem/1.35 var(--font-song);
   color: var(--muted);
   text-align: center;
-}
-.card[data-layout="narrow"] .jr-hname {
-  font-size: 0.85rem;
-}
-.card[data-layout="narrow"] .jr-hway,
-.card[data-layout="narrow"] .jr-hsub {
-  font-size: 0.7rem;
 }
 /* 展开：鼠标移上去、Tab 到、点开（.open）——整手升起来，一束里微微散开 */
 .jr-deck:not(.her):hover .jr-hcard,
@@ -1604,9 +1563,6 @@ button.jr-card:not([disabled]):hover,
   filter: drop-shadow(0 0 0.6rem rgb(184 50 42 / 0.35));
   pointer-events: none;
   opacity: 0;
-}
-.card[data-layout="narrow"] .jr-madeseal {
-  font-size: 2.6rem;
 }
 .jr-madeseal[hidden] {
   display: none;
@@ -1805,20 +1761,6 @@ button.jr-card:not([disabled]):hover,
 .jr-pick .jr-fold {
   margin: 0;
 }
-#card[data-layout="narrow"] .jr-pick .jr-card {
-  flex: none;
-  min-height: 0;
-  padding: 0.8rem 1rem;
-  font-size: 1.3rem;
-}
-#card[data-layout="narrow"] .jr-pick .jr-name {
-  font-size: 1.5rem;
-}
-#card[data-layout="narrow"] .jr-stage {
-  justify-content: flex-start;
-  gap: 0.6rem;
-  padding-bottom: 1rem;
-}
 /* 赌注：诅咒卡摆中间（正常颜色，不像「不能选」），左右两枚签：过了 / 输了 */
 .jr-bet-ask {
   margin: 0;
@@ -1938,31 +1880,6 @@ button.jr-card:not([disabled]):hover,
 .jr-stage .jr-bet-acts {
   justify-content: center;
   margin: 0.2rem 0 0;
-}
-/* 窄窗口：诅咒卡在上，两枚签并排在下 */
-#card[data-layout="narrow"] .jr-stage .jr-wager {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "card card" "win lose";
-  gap: 0.8rem;
-}
-#card[data-layout="narrow"] .jr-stage .jr-wager .jr-card {
-  min-height: 0;
-  padding: 0.8rem 1rem;
-  font-size: 1.3rem;
-}
-#card[data-layout="narrow"] .jr-stage .jr-wager .jr-name {
-  font-size: 1.55rem;
-}
-#card[data-layout="narrow"] .jr-slip {
-  min-height: 0;
-  padding: 0.8rem 0.4rem;
-  gap: 0.3rem;
-}
-#card[data-layout="narrow"] .jr-slip-icon {
-  height: 2.6rem;
-}
-#card[data-layout="narrow"] .jr-slip b {
-  font-size: 1.35rem;
 }
 
 /* ── 游历换页的过渡（web/journey/view-shell.js 的 swapTo）：棋盘那一块从中间晕开，像一滴墨在纸上化开；0.42 秒，不挡操作 ── */

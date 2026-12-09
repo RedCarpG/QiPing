@@ -151,8 +151,7 @@ button.icon::after {
   font-variant-numeric: lining-nums;
   letter-spacing: 0;
 }
-.e.her.brush .num,
-.oneline .num {
+.e.her.brush .num {
   font-size: 0.86em;
 }
 .think {
@@ -1304,23 +1303,12 @@ button,
   font-variant-numeric: lining-nums;
 }
 
-/* 难度四档（docs/adaptive-level.md §4.6）：一排四个；窄窗口折成两排 */
+/* 难度四档（docs/adaptive-level.md §4.6）：一排四个；放不下折成两排 */
 .seg.levels {
   flex-wrap: wrap;
 }
 .seg.levels button {
   flex: 1 0 auto;
-}
-[data-layout="narrow"] .seg.levels button {
-  flex-basis: 50%;
-}
-[data-layout="narrow"] .seg.levels button:nth-child(3) {
-  box-shadow: inset 0 1px 0 var(--hair);
-}
-[data-layout="narrow"] .seg.levels button:nth-child(4) {
-  box-shadow:
-    inset 0 1px 0 var(--hair),
-    inset 1px 0 0 var(--hair);
 }
 /* 老玩家：她问过一句以后，「跟着你」右上角一个小点，亮两下（减少动效时只有点） */
 #lv-adaptive.offer {
@@ -1867,8 +1855,7 @@ button.memo-t:hover {
 .memo-x.sure {
   color: var(--vermilion);
 }
-/* 棋缘页下面的几节（web/bond-view.js 的 bondSection）：节名一行、后面淡淡的数，说明在节名的悬停上；
-   窄窗口点节名收起、展开（前面一个 ›），宽窗口一直开着 */
+/* 棋缘页下面的几节（web/bond-view.js 的 bondSection）：节名一行、后面淡淡的数，说明在节名的悬停上；一直开着 */
 .bond-sec > summary {
   display: flex;
   align-items: baseline;
@@ -1884,23 +1871,6 @@ button.memo-t:hover {
   color: var(--muted);
   opacity: 0.8;
   font-variant-numeric: lining-nums tabular-nums;
-}
-.card[data-layout="narrow"] .bond-sec > summary {
-  cursor: pointer;
-  padding: 0.3rem 0;
-  border-bottom: 1px solid var(--hair);
-}
-.card[data-layout="narrow"] .bond-sec > summary::before {
-  content: "›";
-  display: inline-block;
-  width: 0.8rem;
-  transition: transform 0.15s;
-}
-.card[data-layout="narrow"] .bond-sec[open] > summary::before {
-  transform: rotate(90deg);
-}
-.card[data-layout="narrow"] .bond-sec[open] > summary {
-  margin-bottom: 0.3rem;
 }
 /* 旧事按棋种分组时的组名 */
 .memo-g {
@@ -2121,7 +2091,6 @@ button.memo-t:hover {
 .rv-card > .feed.rv {
   min-height: 0;
 }
-
 
 /* ── 复盘「本局」的字分档（docs/board-games-ui.md「界面字的分档」）────────────
    总评切成一行大字（一档）+ 一两行淡小字（三档）；折线的刻度、「对你有利」是点缀（四档）；

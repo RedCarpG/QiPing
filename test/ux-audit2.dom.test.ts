@@ -349,10 +349,9 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
         tabVertical: window.getComputedStyle(document.querySelector("#chat-toggle .chat-tab")).writingMode,
         // 笺收着（里面是「这一局」那一页，收着时那一页回侧边栏，不在笺里）
         logHidden: document.getElementById("chat-panel").inert && document.getElementById("p-game").parentElement.id === "side",
-        oneline: window.getComputedStyle(document.getElementById("oneline")).display,
       };
     });
-    expect(g).toEqual({ text: "这一手有点意思。", vertical: "vertical-rl", right: true, inWin: true, offer: "herline-offer", chatSide: true, tabVertical: "horizontal-tb", logHidden: true, oneline: "none" });
+    expect(g).toEqual({ text: "这一手有点意思。", vertical: "vertical-rl", right: true, inWin: true, offer: "herline-offer", chatSide: true, tabVertical: "horizontal-tb", logHidden: true });
     // 点开：笺里是「这一局」那一页（菜单「和她说话」并进来了）——整段对话（她两句）、和她说那一块都在；Esc 收起，焦点回那个按钮
     await page.click("#chat-toggle");
     const o = await page.evaluate(() => ({

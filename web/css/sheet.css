@@ -312,9 +312,9 @@
 .sheet:not([data-more]) #variants {
   display: none !important;
 }
-/* 玩法在 Esc 菜单顶上那一行挑，新局页不再重复（窄窗口这一页整屏、看不到菜单，留着那一行）；
+/* 玩法在 Esc 菜单顶上那一行挑，新局页不再重复；
    那一段说明（#mode-note）照旧在细则里；启蒙、残局、游历（data-bare，什么都不用选）说明一直露着 */
-.card:not([data-layout="narrow"]) .sheet:not([data-np]) #sheet-modes > :is(.lbl, .seg) {
+.card .sheet:not([data-np]) #sheet-modes > :is(.lbl, .seg) {
   display: none;
 }
 .sheet[data-bare]:not([data-more]) #mode-note {
@@ -391,20 +391,6 @@
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* 窄窗口：签照样在上沿最左边；新局笺占满棋盘那一块，一项一行 */
-.card[data-layout="narrow"] .sheet {
-  --sheet-top: 0.2rem;
-  width: calc(100% - 0.4rem);
-  padding: 1rem 1.2rem 1rem;
-  gap: 0.8rem;
-}
-.card[data-layout="narrow"] .sheet-two {
-  grid-template-columns: minmax(0, 1fr);
-}
-.card[data-layout="narrow"] .ktip {
-  top: 5.4rem;
 }
 
 /* 调试（docs/board-games/debug-mode.md「调试模式」）：上沿一方朱色小印，开着的时候一直在，免得忘了关；点了去设置最底下 */
@@ -802,7 +788,6 @@ textarea {
 
 /* 她的话的换行：不把最后一个字甩到下一行 */
 .e.her p,
-.oneline,
 .pr-say,
 .intro-say {
   text-wrap: pretty;
@@ -882,7 +867,7 @@ textarea {
   font-size: 1.15rem;
 }
 
-/* 窄窗口游历地图：提示、图例在地图上面，挨紧一点、字小一号 */
+/* 游历地图：提示、图例在地图上面，挨紧一点、字小一号 */
 .primer-list.jr > .pr-note + .jr-legend {
   margin: 0 0.6rem 0.4rem;
   font-size: 1.1rem;
@@ -949,28 +934,9 @@ textarea {
 }
 /* 矮窗口不放大字（让给她的话） */
 @media (max-height: 600px) {
-  .card:not([data-layout="narrow"]) .mood {
+  .card .mood {
     display: none;
   }
-}
-/* 窄窗口：挪进那一行右边，小一号，「今天还能说」让出来 */
-.card[data-layout="narrow"] .mood {
-  flex-direction: row;
-  gap: 0.4rem;
-  margin: -0.6rem 0 -0.6rem auto;
-}
-.card[data-layout="narrow"] .mood-ch {
-  width: 2.6rem;
-  height: 2.6rem;
-  font-size: 2.2rem;
-}
-.card[data-layout="narrow"] .mood-ch::before {
-  inset: 0.15rem;
-}
-.card[data-layout="narrow"] .mood-say {
-  margin: 0;
-  font-size: 1rem;
-  letter-spacing: 0.08em;
 }
 #left.yield {
   display: none;
@@ -1046,9 +1012,6 @@ textarea {
   left: 4%;
   top: 4%;
   font-size: 1.5rem;
-}
-.card[data-layout="narrow"] .bossseal[data-at="corner"] {
-  font-size: 1.2rem;
 }
 @keyframes bossseal-in {
   from {
@@ -1424,10 +1387,6 @@ textarea {
 }
 .np-hint span:empty {
   display: none;
-}
-/* 窄窗口菜单整屏盖着：底下那一列不透出来 */
-.card[data-layout="narrow"][data-menu] .sheet[data-np] .sheet-col {
-  visibility: hidden;
 }
 .row-val {
   display: none;
@@ -1877,27 +1836,6 @@ textarea {
   grid-column: 3;
   justify-self: start;
   text-align: left;
-}
-
-/* ── 新局页：窄窗口（手机）──
-   右栏在棋盘下面，同样三列、行矮一点；「新局」和那一行小字并在一行。限时、花样、让子并成一行「更多」
-   （sheet.js 的 foldMore 把那几行搬进它的小单子）：单子里一段一样，上面小标签、下面选项摊开，点了不收。 */
-.card[data-layout="narrow"] .sheet[data-np] h2 {
-  display: flex;
-  align-items: baseline;
-  flex-shrink: 0;
-  gap: 1rem;
-  margin-bottom: 0.4rem;
-  font-size: 2.2rem;
-}
-.card[data-layout="narrow"] .sheet[data-np] h2 small {
-  margin: 0;
-}
-.card[data-layout="narrow"] .sheet[data-np] [data-row],
-.card[data-layout="narrow"] .sheet[data-np] :is(#sheet-side, #sheet-coach) {
-  flex-shrink: 0;
-  min-height: 3rem;
-  padding: 0.15rem 0;
 }
 .sheet[data-np] #sheet-extra {
   order: 40;

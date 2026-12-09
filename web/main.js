@@ -1305,7 +1305,6 @@ const sideMode = () => !S.viewing && !S.review && !S.branch && primerOn();
 /**
  * 整窗一张棋桌第二步：她最新那一句、对话记录都在桌上。
  *   #herline：宽、中窗口竖写在棋盘右边（纸签外面那一条），上面一枚神色小印（moodOf），下面跟她的提议（placeOffers 挂进来）；
- *     窄窗口右边没地方，那一句照旧在棋盘下面（#oneline，浮在那一抹墨上）。
  *   #chat：棋盘下面一抹淡墨，平常空着写「▴ 对话记录」；点了往上展开最近几句（越早越淡）、「和她说…」（#askbox 挪进来）；Esc 收起。
  *   菜单「和她说话」那一页照旧是整页（#askbox 回到那一页）。
  */
@@ -3754,14 +3753,6 @@ function placeSlips() {
   }
   let sx = Math.max(L, (L + R) / 2 - sw / 2);
   let sy = b.y + lineY + Math.max(0, (band - sh) / 2);
-  // 她最新那一句：棋盘下面让出来的那一行
-  const one = $("oneline");
-  // 高只量一次、在改 top 之前（改了 top 再读 offsetHeight 要多排一次版）
-  const oneH = one.offsetHeight;
-  // 它不在 #wrap 里：按它自己的容器换算
-  const oneP = one.offsetParent?.getBoundingClientRect();
-  const oneDy = oneP ? wr.top - oneP.top : 0;
-  one.style.top = `${Math.round(oneDy + Math.min(H - oneH - 2, b.y + b.s + 4))}px`;
   // 课表、游历舆图、选卡（#primer-list，不是方的）：没有盘边，按钮在这一块底下正中（layout 给 --list-h 时在底下让出了 SLIP_ROW）
   if (listShown()) {
     slips.classList.remove("tight");

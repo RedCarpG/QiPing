@@ -249,21 +249,6 @@
 .pr-dot.cur {
   box-shadow: 0 0.3rem 0 -1.5px var(--accent);
 }
-.pq {
-  display: none;
-}
-.card[data-layout="narrow"] .pq:not([hidden]) {
-  display: block;
-  margin: 0.2rem 1.2rem 0.4rem;
-  font: 1.3rem/1.5 var(--font-song);
-  color: var(--text);
-  /*（test/screens/shoot-overlap.mjs 量出来的）：左上那一簇（枰、三枚棋签）和第二行（状态）浮在桌面上、不占地方，
-     这一行题面还排在最上面，压在「五 · 围 · 象」底下看不见。流里的位置不动（棋盘照旧让出它的高），画的时候往下挪到第二行下面：
-     挪的量 = 第二行的底（table.css .nline 的 top + narrow.css .nstatus 的高）− 这一行原来的顶（.main 上边距 + 自己的上边距），
-     比棋盘上面给那一簇让的 84 像素（main.js CLUSTER_N）小，挪下去也碰不到棋盘 */
-  position: relative;
-  top: calc(38px + 1.6rem);
-}
 .pr-askbox {
   display: flex;
   align-items: center;

@@ -162,19 +162,6 @@
   letter-spacing: 0.02em;
   padding: 0.3rem 0.25rem;
 }
-.card[data-layout="narrow"] .slips:not(.tight) {
-  gap: 0.6rem;
-}
-.card[data-layout="narrow"] .slips > button {
-  font-size: 1.4rem;
-  letter-spacing: 0.1em;
-  padding: 0.4rem 0.35rem;
-}
-.card[data-layout="narrow"] .slips.tight > button {
-  font-size: 1.2rem;
-  letter-spacing: 0.02em;
-  padding: 0.4rem 0.25rem;
-}
 /* 换下来的那一套（web/slips-anim.js 摆的影子，淡掉时看得见、点不着） */
 .slips.slips-ghost {
   pointer-events: none;

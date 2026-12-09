@@ -1,5 +1,5 @@
-/* talk.css：宽、中窗口的「对话」——左下角一列（main.js renderChat 给 #chat 加 .stack，placeSlips 摆位置）。
-   窄窗口不加 .stack，照旧是 paper.css 里那张纸。排在 paper.css、slips.css 后面，盖掉纸的那一套；分区注释以「── 名字 ──」开头。 */
+/* talk.css：「对话」——左下角一列（main.js renderChat 给 #chat 加 .stack，placeSlips 摆位置）。
+   排在 paper.css、slips.css 后面，盖掉纸的那一套；分区注释以「── 名字 ──」开头。 */
 
 /* ── 收着：左下一行「︿ 对话」 ───────────────────────────
    没有竖着的纸签：左下角、和棋盘下沿齐的一行字，后面一个小数是她收着时新说了几句；开着时箭头朝下，点了收回。 */

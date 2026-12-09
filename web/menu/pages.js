@@ -4,7 +4,7 @@
 
 import { H, S } from "../page-state.js";
 import { Q2 } from "../variants.js";
-import { brushable, pointLabel, renderFeed, renderRecords, richText, thinkingNode } from "../side.js";
+import { pointLabel, renderFeed, renderRecords } from "../side.js";
 import { moveName, renderReview, rvTalkEntries } from "../review/page.js";
 import { askingMove } from "../review/index.js";
 import { foldFocusKey, foldLong, measureFolds } from "../fold.js";
@@ -41,16 +41,6 @@ export function renderSide() {
   $("p-settings").hidden = tabNow !== "settings";
   $("p-ai").hidden = tabNow !== "ai";
   $("p-debug").hidden = tabNow !== "debug";
-  // 她最新的一句：窄窗口棋盘下一行（启蒙里是那一课她说的，写死的提示也算）
-  const her = pr ? H.pp().sayText() : H.latestHer();
-  const node = $("oneline");
-  node.textContent = "";
-  if (her?.thinking && !her.text) node.append(thinkingNode());
-  else if (her) {
-    richText(node, her.text);
-    node.classList.toggle("plain", !brushable(her.text));
-  }
-  H.writeIn(node, her?.text ?? "", false);
   renderGamePage();
   renderReview();
   // 总评照搬复盘页刚画好的那一段（renderReview 之后）
@@ -63,11 +53,6 @@ export function renderSide() {
     H.pp().renderPage(page);
     foldLong(page, { onToggle: H.markOverflow, focusKey });
   }
-  // 窄窗口：题面放在棋盘上面一行（抽屉里是她的话和按钮）
-  const pq = $("pq");
-  const snap = pr ? H.pp().snapshot() : null;
-  pq.hidden = !(pr && snap.mode !== "list" && (snap.phase === "try" || snap.phase === "puzzle" || snap.phase === "level") && snap.ask);
-  pq.textContent = pq.hidden ? "" : snap.ask;
   if (S.prefs.tab === "bond") renderBondPage();
   H.renderSettings();
 }
@@ -101,11 +86,6 @@ export function renderDesk() {
   if (on) pg.hidden = false;
   desk.hidden = !on;
   H.card.classList.toggle("desk", on);
-  if (on) {
-    // 题面、她的话都在题签里：窄窗口棋盘上面那一行、下面那一句不再重复
-    $("pq").hidden = true;
-    $("pq").textContent = "";
-  }
   if (on !== S.deskOn) {
     S.deskOn = on;
     queueMicrotask(H.layout);

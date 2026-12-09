@@ -35,10 +35,6 @@
   width: calc(min(47rem, 100% - 34rem - 9vw - 4rem) + max(2rem, 5vw) + 8rem);
   background: linear-gradient(270deg, var(--veil-pad) calc(100% - 14rem), transparent);
 }
-.card[data-layout="narrow"] .veil::before {
-  width: 100%;
-  background: var(--veil-pad);
-}
 /* 点进去的页浮在蒙层上，蒙层淡了以后浅色时淡字、朱字深一档（量过：对比度到 4.5） */
 :root:not([data-theme="dark"]) .card[data-page]:not([data-page="new"]) > .side {
   --muted: rgb(35 28 22 / 0.8);
@@ -287,36 +283,6 @@
 .card[data-short-win="1"][data-page]:not([data-page="new"]):not([data-page="talk"]):not([data-page="review"]) > .side {
   bottom: var(--side-bottom, 2rem);
 }
-/* 窄窗口：整屏，四边留一点 */
-.card[data-layout="narrow"][data-page] > .side {
-  left: 1.2rem;
-  right: 1.2rem;
-  top: 4.6rem;
-  bottom: 1.2rem;
-  width: auto;
-}
-/* 窄窗口：和她说话、复盘从下面拉起半屏（上半露着棋盘），底下一层桌色 */
-.card[data-layout="narrow"][data-page="talk"] > .side,
-.card[data-layout="narrow"][data-page="review"] > .side {
-  top: 50%;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 0.8rem 1.4rem 1rem;
-  background: linear-gradient(180deg, transparent, var(--halo) 1.6rem);
-}
-.card[data-layout="narrow"][data-page="talk"] .menu-back,
-.card[data-layout="narrow"][data-page="review"] .menu-back {
-  display: flex;
-  top: calc(50% - 2.8rem);
-  text-shadow:
-    0 0 3px var(--halo),
-    0 0 7px var(--halo);
-}
-.card[data-layout="narrow"][data-page="talk"] .veil,
-.card[data-layout="narrow"][data-page="review"] .veil {
-  background: none;
-}
 /* 新局笺：菜单里「新局」那一页（开局前一直是这一页） */
 .card[data-page="new"] #sheet:not([data-np]) {
   position: fixed;
@@ -335,55 +301,6 @@
 .card[data-page="new"] #sheet:not([data-np])::before,
 .card[data-page="new"] #sheet:not([data-np])::after {
   display: none;
-}
-.card[data-layout="narrow"][data-page] .menu {
-  display: none;
-}
-.card[data-layout="narrow"][data-page="new"] #sheet:not([data-np]) {
-  transform: none !important;
-  translate: none !important;
-  visibility: visible !important;
-  height: auto !important;
-  bottom: 1.2rem;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
-  background: none;
-  left: 1.2rem;
-  right: 1.2rem;
-  top: 4.6rem;
-  width: auto;
-}
-.card[data-layout="narrow"] .menu {
-  left: 2.4rem;
-  right: 1.6rem;
-  width: auto;
-  top: 1.4rem;
-  translate: none;
-}
-.menu-back {
-  position: fixed;
-  z-index: 43;
-  left: 1.2rem;
-  top: 1.2rem;
-  display: none;
-  align-items: baseline;
-  gap: 1.2rem;
-  color: var(--table-text);
-  font: 400 1.3rem/1 var(--font-song);
-  letter-spacing: 0.1em;
-}
-.card[data-back] .menu-back {
-  display: flex;
-}
-.menu-back b {
-  font: 400 2.2rem/1 var(--font-scene);
-  letter-spacing: 0.1em;
-}
-/* 窄窗口整屏那一页：左上是「‹ 菜单」，那一簇（除了 ×）先藏起来 */
-.card[data-back] #bar.strip > :not(.acts) {
-  visibility: hidden;
 }
 /* 棋缘有新的：菜单那一项右上一个小朱点（同以前的页签） */
 .menu-items button.fresh > span {
@@ -413,17 +330,16 @@
 /* ══ 菜单一屏放下；长页面滚过了上沿也渐隐 ══ */
 /*
    菜单从窗口上沿排到下沿：「棋枰」、换棋、玩法不动，下面那一列（接着下……设置）自己滚，没有滚动条，滚得动的那一头渐隐。
-   左上那一簇只留「枰」（三枚棋签菜单里有大的）；窄窗口「枰」压着菜单左边时 fitMenu 把菜单往右挪开它 */
-.card[data-menu]:not([data-layout="narrow"][data-page]) #bar :is(#kinds, #modes) {
+   左上那一簇只留「枰」（三枚棋签菜单里有大的） */
+.card[data-menu] #bar :is(#kinds, #modes) {
   visibility: hidden;
 }
-/* 宽、中窗口玩法在最左边一列的玩法签上（点了就去），五子棋的菜单顶上不再列一遍；
-   窄窗口没有那一列，留着。围棋、象棋的新局还是旧的笺（菜单是笺的一列，开着时左列藏着），玩法照旧在菜单顶上挑 */
-html[data-game="gomoku"] .card:not([data-layout="narrow"]) .menu :is(#menu-modes-h, .menu-modes) {
+/* 玩法在最左边一列的玩法签上（点了就去），五子棋的菜单顶上不再列一遍。
+   围棋、象棋的新局还是旧的笺（菜单是笺的一列，开着时左列藏着），玩法照旧在菜单顶上挑 */
+html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
   display: none;
 }
-.menu,
-.card[data-layout="narrow"] .menu {
+.menu {
   top: 0.8rem;
   bottom: 0.8rem;
   translate: none;
@@ -488,10 +404,6 @@ html[data-game="gomoku"] .card:not([data-layout="narrow"]) .menu :is(#menu-modes
 .side [data-more-above][data-more-below] {
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 2.4rem, #000 calc(100% - 3rem), transparent);
   mask-image: linear-gradient(to bottom, transparent, #000 2.4rem, #000 calc(100% - 3rem), transparent);
-}
-/* 窄窗口整屏那一页：上沿离「‹ 菜单」那一行再远一点 */
-.card[data-layout="narrow"][data-back] > .side {
-  top: 5.2rem;
 }
 /* 菜单顶到上沿以后左上那枚「枰」就在大字「棋枰」旁边：大字后面那一枚不再写（两枚挨着） */
 .menu-seal {

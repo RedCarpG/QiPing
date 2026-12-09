@@ -9,7 +9,6 @@
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/board.css" />
     <link rel="stylesheet" href="css/pages.css" />
-    <link rel="stylesheet" href="css/narrow.css" />
     <link rel="stylesheet" href="css/primer.css" />
     <link rel="stylesheet" href="css/journey.css" />
     <link rel="stylesheet" href="css/sheet.css" />
@@ -90,11 +89,11 @@
             ><button role="tab" id="k-xiangqi" data-k="xiangqi" aria-label="象棋" title="象棋（Alt+3）" aria-controls="wrap">象</button>
           </span>
           <!-- 玩法签（宽、中窗口）：和棋签一起竖在画面最左边一列；点了马上去那一页（main.js 的 goMode），走开的那一边留着。
-               按钮照这种棋有的玩法生（renderModes）；窄窗口横排在棋签后面 -->
+               按钮照这种棋有的玩法生（renderModes） -->
           <span id="modes" class="modes" role="tablist" aria-label="玩法" aria-orientation="vertical"></span>
           <!-- 调试开着（设置最底下「调试」）：上沿一个小印，免得忘了关；点了去设置 -->
           <button id="debug-mark" class="debug-mark" type="button" title="调试开着：在「设置」最底下关" hidden>调试</button>
-          <!--状态和玩法 · 难度挂在上沿正中（宽窗口）；窄窗口照旧排在签后面 -->
+          <!--状态和玩法 · 难度挂在上沿正中 -->
           <span id="mid" class="mid">
             <b id="status" role="status" aria-live="polite">准备好了</b>
             <!-- 玩法 · 难度：点了打开新局笺（下着的时候改的是下一局） -->
@@ -102,9 +101,9 @@
           </span>
           <!--：上沿只留棋签、状态、玩法 · 难度，像一条题签，整条能拖窗口；
                这一局的按钮（悔棋 · 认输 · 新局、复盘的上一手 · 下一手、启蒙残局游历的那几个）写成纸签放在棋盘边的桌面上（#slips），
-               她的提议（换一档、换成对弈、让子）在侧边栏她的话底下（#soffer）、窄窗口在第二行（#noffer） -->
+               她的提议（换一档、换成对弈、让子）挂在她那一句底下（#herline-offer） -->
           <span class="acts">
-            <!-- 音量：点开一块小板（音量滑块、静音、音效、环境、曲）；点板外面、Esc 收起。宽窄窗口、网页版都在 -->
+            <!-- 音量：点开一块小板（音量滑块、静音、音效、环境、曲）；点板外面、Esc 收起。网页版也在 -->
             <button id="vol-btn" class="icon vbtn" type="button" aria-label="音量" aria-haspopup="dialog" aria-expanded="false" aria-controls="vol-panel" title="音量"><svg class="wi" aria-hidden="true"><use href="#wi-vol-off" /></svg></button
             ><button id="nmin" class="icon wbtn" type="button" title="收起（窗口收到任务栏，这一局停着等你回来）" aria-label="收起窗口" hidden><svg class="wi" aria-hidden="true"><use href="#wi-min" /></svg></button
             ><button id="nmax" class="icon wbtn" type="button" title="放大（铺满屏幕；双击上沿也行）" aria-label="放大窗口" hidden><svg class="wi" aria-hidden="true"><use href="#wi-max" /></svg></button
@@ -142,7 +141,6 @@
             </div>
           </span>
         </header>
-        <!-- 窄窗口第二行：状态 + 她的提议（换一档、换成对弈、让子；窄窗口放这里，上沿放不下，会把「新局」「×」挤出窗口） -->
         <!-- 封盘（docs/board-games-ui.md U2）：切走时那一局原样留着，上沿下面一行说一声，3 秒后淡掉 -->
         <!-- 不能反悔的事先问一句：认输、正下着点新局（认输 · 求和 · 接着下，求和是 #confirm-alt）、游历放弃这一关；焦点在「不做」那个，Esc 收起 -->
         <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-say" hidden>
@@ -150,8 +148,6 @@
           <div class="confirm-row"><button id="confirm-yes" class="chip warn" type="button"></button><button id="confirm-alt" class="chip" type="button" hidden></button><button id="confirm-no" class="chip ink" type="button"></button></div>
         </div>
         <p id="ktip" class="ktip" role="status" hidden><span id="ktip-say"></span><button id="ktip-back" class="link" type="button">回去</button></p>
-        <!-- 启蒙、窄窗口：题面放在棋盘上面一行（抽屉里是她的话和按钮） -->
-        <p id="pq" class="pq" hidden></p>
         <div id="wrap">
           <!-- 桌上的摆件（web/feel-props.js）：光照层没开时画在这里（开着时画进光照层）；点得穿、读屏不念 -->
           <canvas id="props" class="props" aria-hidden="true"></canvas>
@@ -179,7 +175,7 @@
             <div id="greet" class="greet" hidden aria-hidden="true">请</div>
             <!-- 大字层（web/feel.js，E4 的终局大字）：不跟着棋盘一颤，化开只改 CSS -->
             <canvas id="big" aria-hidden="true"></canvas>
-            <!-- 卧香（web/incense.js）：限时的局盘右边一炷香，只限你每一手；盒子画在桌上（摆件），这里是香、火头、刻度（SVG，main.js 插进来）。窄窗口是一枚写秒数的小印。读屏念「这一炷香还剩几秒」 -->
+            <!-- 卧香（web/incense.js）：限时的局盘右边一炷香，只限你每一手；盒子画在桌上（摆件），这里是香、火头、刻度（SVG，main.js 插进来）。读屏念「这一炷香还剩几秒」 -->
             <div id="tseals" class="tseals" role="img" aria-label="" hidden><div class="tseal you" aria-hidden="true"><small>你</small><span></span></div></div>
             <!-- 暂停：写清为什么停了，「接着下」本地解除（主线再叫停就再停）；S 键、菜单「暂停」同一件事 -->
             <div id="paused" hidden>
@@ -349,7 +345,7 @@
               <!--右边那两个链接拿掉了；棋录在 Esc 菜单，棋谱本在菜单「棋缘」那一页 -->
             </div>
           </div>
-          <!-- 这一局的按钮：一行字，写在棋盘外框线和画布下沿之间的盘边里（宽窗口、窄窗口一样；课表、舆图开着时在那一块底下）；
+          <!-- 这一局的按钮：一行字，写在棋盘外框线和画布下沿之间的盘边里（课表、舆图开着时在那一块底下）；
                位置由 main.js 的 placeSlips 按棋盘算，样子在 css/slips.css。按钮还是原来那几个（act1–3、停一手），字照场景换 -->
           <div id="slips" class="slips" role="group" aria-label="本局">
             <button id="act1">悔棋</button>
@@ -365,19 +361,18 @@
           <div id="capmarks" class="capmarks" aria-hidden="true"></div>
           <!-- 新局页上两只罐（象棋两只盒）边上的「你」「她」：main.js 的 renderWho -->
           <div id="whomarks" class="capmarks whomarks" aria-hidden="true"></div>
-          <!-- 她最新那一句（整窗一张棋桌第二步）：宽、中窗口竖写在棋盘右边（纸签外面那一条），上面一枚神色小印，下面跟她的提议；
-               窄窗口右边没地方，那一句在棋盘下面那一抹墨上（#oneline）。读屏：这一句念出来（侧边栏的记录这时藏着） -->
+          <!-- 她最新那一句（整窗一张棋桌第二步）：竖写在棋盘边的桌面上，上面一枚神色小印，下面跟她的提议。读屏：这一句念出来（侧边栏的记录这时藏着） -->
           <div id="herline" class="herline" hidden>
             <span id="herline-mood" class="herline-mood" aria-hidden="true"></span>
             <p id="herline-say" class="herline-say" role="status" aria-live="polite"></p>
             <div id="herline-offer" class="herline-offer" role="group" aria-label="她提议"></div>
           </div>
-          <!-- 启蒙、残局做题时的题签（docs/primer.md §9.2）：这一题、她讲的、选项、下一步、这一课的小圆点摆在桌上（宽窗口棋盘右边，窄窗口棋盘下面），
+          <!-- 启蒙、残局做题时的题签（docs/primer.md §9.2）：这一题、她讲的、选项、下一步、这一课的小圆点摆在桌上（棋盘右边），
                #p-primer 挪进来；Esc 菜单「启蒙 / 残局」那一页、课表时挪回侧边栏。placeSlips 摆 -->
           <section id="prdesk" class="prdesk" aria-label="这一题" hidden></section>
           <!-- 两张纸（L1）：左边「对话」（她：神色、她说的、和她说；#p-game 挪进 #chat-body），右边「本局」（这一盘：记谱、吃子、形势 #gopanel；
                下完了复盘那一页 #p-review 压在上面）。平常只露窗沿一条竖写的纸签；悬停一会儿拉开、移开收回，点了钉住，再点纸签或 Esc 收回。
-               动效「少」只淡入淡出、「关」直接出。placeSlips 摆（上下和棋盘齐）；窄窗口两张都摆在棋盘下面，一次只开一张 -->
+               动效「少」只淡入淡出、「关」直接出。placeSlips 摆（上下和棋盘齐） -->
           <section id="chat" class="chat her" aria-label="对话">
             <button id="chat-toggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat-panel" aria-label="对话"><span class="chat-tab">对话</span><span id="chat-new" class="chat-new"></span></button>
             <div id="chat-panel" class="chat-panel">
@@ -399,8 +394,6 @@
           <!-- 棋盘下沿外面那一行（placeSlips 摆）。以前下完了在这里浮出「下完了 · 回车 再来一局」；拿掉，只留纸签「再来一局」，回车照旧 -->
           <div id="keyrow" class="keyrow"></div>
         </div>
-        <!-- 窄窗口：棋盘下一行她最新说的那句（宽窗口她那一句竖写在棋盘右边，#herline） -->
-        <p id="oneline" class="oneline" aria-hidden="true"></p>
       </section>
 
       <aside id="side" class="side" aria-label="侧边栏">
@@ -414,7 +407,7 @@
             <button data-sub="old">棋录</button>
             <span id="left" class="r"></span>
           </div>
-          <!-- 她的神色：一个书法大字 + 一团淡墨 + 一行小字，跟着这一局的局势和她在不在想换；窄窗口挪进上面那一行右边 -->
+          <!-- 她的神色：一个书法大字 + 一团淡墨 + 一行小字，跟着这一局的局势和她在不在想换 -->
           <div id="mood" class="mood" hidden aria-hidden="true"><span id="mood-ch" class="mood-ch"></span><span id="mood-say" class="mood-say"></span></div>
           <!-- 没开局、她还没说话时：她一句开场（写死的，不叫模型）+ 这种棋几种玩法各一句 -->
           <div id="intro" class="intro" hidden>
@@ -434,7 +427,7 @@
           <div id="sumtalk" class="sumtalk" hidden><span class="sumtag">这一局 · 她的总评</span><p id="sumtalk-say" class="sum"></p></div>
           <!-- 复盘里你问的、她答的（问哪一手、问这一局）：她只在你问了才讲，讲在这里（review/page.js 的 renderRvTalk） -->
           <div id="rvtalk" class="feed rvtalk" hidden aria-live="polite" aria-label="复盘里问她的"></div>
-          <!-- 她的提议（从上沿挪来，她说的事在她说话的地方答；窄窗口挂到第二行 #noffer，main.js placeOffers）：
+          <!-- 她的提议（从上沿挪来，她说的事在她说话的地方答；main.js placeOffers 挂到她那一句底下）：
                出师了换成对弈（docs/board-games/coaching.md §3.9）、手动选档的换一档（docs/adaptive-level.md §6.1）、让子；下一局开始就不显示 -->
           <div id="soffer" class="soffer" role="group" aria-label="她提议">
             <span class="soffer-h">她提议</span>
@@ -784,7 +777,6 @@
            窗口矮时 main.js 的 fitMenu 一档档收（字小、两列），一屏放下不滚。点进去的页是侧边栏原来那几页（#side 挪到蒙层右边）。
            main.js 的 openMenu / openPage / closeMenu；上下键挑、回车进、Esc 一层层退 -->
       <div id="veil" class="veil" hidden></div>
-      <!-- 窄窗口点进去的页：菜单收起来，左上「‹ 菜单」和页名 -->
       <div id="menu" class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-h" hidden>
         <div class="menu-head"><h2 id="menu-h" class="menu-h">棋枰</h2><span class="menu-seal" aria-hidden="true">枰</span></div>
         <div class="menu-lbl" id="menu-kinds-h">换棋</div>
