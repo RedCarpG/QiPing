@@ -9,7 +9,7 @@
   "author": "RedCarpG",
   "source": "https://github.com/RedCarpG/QiPing",
   "official": true,
-  "cirra": { "api": "1.50" },
+  "cirra": { "api": "1.51" },
   "migrate": { "ids": ["board-games"] },
   "permissions": {
     "reads": ["weather"],
@@ -22,7 +22,7 @@
   },
   "contributes": {
     "sources": ["board-games"],
-    "windows": [{ "id": "board", "title": "棋枰", "page": "web/index.html", "width": 1440, "height": 900, "resizable": true, "maximizable": true, "alwaysOnTop": false }]
+    "windows": [{ "id": "board", "title": "棋枰", "page": "web/index.html", "width": 1440, "height": 900, "resizable": true, "maximizable": true, "alwaysOnTop": false, "minWidth": 900, "minHeight": 560 }]
   },
   "game": {
     "stage": "window",

@@ -23,7 +23,7 @@
   "devDependencies": {
     "@tauri-apps/cli": "2.12.4",
     "@types/node": "^22.20.5",
-    "cirra-plugins-kit": "github:RedCarpG/cirra-plugins-kit#v0.13.0",
+    "cirra-plugins-kit": "github:RedCarpG/cirra-plugins-kit#d00bf3e1406b2c948e5c12e7694c22a0abe2771f",
     "typescript": "~6.0.3",
     "vitest": "^5.0.5"
   },
