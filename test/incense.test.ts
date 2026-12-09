@@ -44,7 +44,7 @@ describe("香盒放哪", () => {
   const board = { x: 330, y: 50, s: 640 };
 
   it("宽窗口：棋盘右边外、和棋盘中线齐，不压右下角的罐，比温度计粗", () => {
-    const list = propsFor({ kind: "gomoku", narrow: false, W: 1200, H: 780, board, incense: true });
+    const list = propsFor({ kind: "gomoku", W: 1200, H: 780, board, incense: true });
     const q = list.find((p) => p.type === "incense");
     expect(q).toBeTruthy();
     if (!q || q.type !== "incense") return;
@@ -55,14 +55,13 @@ describe("香盒放哪", () => {
     expect(propsKey(list)).toContain("i:");
   });
 
-  it("不限时、窄窗口不放；右边放不下回 null", () => {
-    expect(propsFor({ kind: "gomoku", narrow: false, W: 1200, H: 780, board }).some((p) => p.type === "incense")).toBe(false);
-    expect(propsFor({ kind: "go", narrow: true, W: 380, H: 620, board: { x: 10, y: 60, s: 360 }, incense: true }).some((p) => p.type === "incense")).toBe(false);
+  it("不限时不放；右边放不下回 null", () => {
+    expect(propsFor({ kind: "gomoku", W: 1200, H: 780, board }).some((p) => p.type === "incense")).toBe(false);
     expect(incenseSpot({ W: 1000, H: 780, board })).toBeNull();
   });
 
   it("象棋也放（右下是棋盒）", () => {
-    const list = propsFor({ kind: "xiangqi", narrow: false, W: 900, H: 640, board: { x: 230, y: 50, s: 500 }, incense: true });
+    const list = propsFor({ kind: "xiangqi", W: 900, H: 640, board: { x: 230, y: 50, s: 500 }, incense: true });
     const q = list.find((p) => p.type === "incense");
     expect(q).toBeTruthy();
     if (q?.type === "incense") expect(q.y + q.h / 2).toBeLessThan(rightPropTop("xiangqi", 500, 640));

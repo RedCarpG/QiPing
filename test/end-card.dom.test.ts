@@ -18,7 +18,6 @@ const web = join(__dirname, "..", "web");
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "adaptive", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", seenNew: [] as string[] };
 const BANK = JSON.parse(readFileSync(join(web, "puzzles", "gomoku-win.json"), "utf8")) as Msg[];
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 560 };
 const CAN = (ids: string[], debug = false) => ({ type: "access", access: { debug, as: null, stage: 2, real: 2, stageName: "棋友", can: Object.fromEntries(ids.map((id) => [id, true])) } });
 const C15 = "ABCDEFGHIJKLMNO";
 const at = (n: string) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);

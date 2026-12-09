@@ -53,8 +53,6 @@ export function createFader(o: {
   inMs?: number;
 }): { run(swap: () => void): void; readonly busy: boolean };
 export function turnLine(o: { count?: number; unit?: string; side: string; what: string }): { text: string; short: string };
-export function fitLine(first: { text: string; short?: string }, second: string, fits: (s: string) => boolean): string;
 export function sideShort(text: string): string | undefined;
-export function fitSide(first: { text: string; short?: string }, second: string, fits: (s: string) => boolean): string;
 /** 新局页「指点」那一行（对弈、指点局才有）。 */
 export interface SheetRows { coach: boolean }

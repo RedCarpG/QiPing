@@ -1,6 +1,6 @@
 // 宽、中窗口的「对话」是左下角一列（css/talk.css；web/main.js 的 talkBox、renderChat、ageFeed、clearTalk）：
 // 收着是和棋盘下沿齐的一行「︿ 对话」，后面是收着时她新说了几句；拉开从那一行往上长，上沿在左列和她的罐底下，
-// 宽窗口只铺左边桌面（多压进棋盘 14px），中窗口至少 340 宽；旧话一层比一层淡，指上去整列清楚、移开 2 秒淡回去。窄窗口照旧是纸。
+// 宽窗口只铺左边桌面（多压进棋盘 14px），中窗口至少 340 宽；旧话一层比一层淡，指上去整列清楚、移开 2 秒淡回去。
 // 要无头 Chromium（Playwright）：装了才跑。时间一律用假时钟（pauseClock）。
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -143,12 +143,6 @@ describe.skipIf(!pw)("「对话」在左下一列（页面）", () => {
     expect(o.panel.width + 10).toBeGreaterThanOrEqual(340);
     expect(o.panel.top).toBeGreaterThanOrEqual(o.railBottom);
     expect(o.panel.bottom).toBeLessThanOrEqual(o.tog.top);
-    await page.close();
-  }, 60_000);
-
-  it("窄窗口照旧是纸（不是左下一列）", async () => {
-    const page = await open(420, 820);
-    expect((await geo(page)).chat).not.toContain("stack");
     await page.close();
   }, 60_000);
 });

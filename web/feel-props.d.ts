@@ -6,7 +6,6 @@ export type Prop =
   | { type: "incense"; x: number; y: number; w: number; h: number; seed?: number };
 export function propsFor(o: {
   kind: string;
-  narrow: boolean;
   W: number;
   H: number;
   board: { x: number; y: number; s: number } | null;
@@ -16,7 +15,7 @@ export function propsFor(o: {
   caps?: Cap[];
   /** 左上她那只摆件最高到哪（#wrap 里的 y）：上面是最左边那一列（棋签、玩法签）。默认 TOP_CLEAR。 */
   topClear?: number;
-  /** 限时的局在下：宽、中窗口棋盘右边加一只香盒（web/incense.js）。 */
+  /** 限时的局在下：棋盘右边加一只香盒（web/incense.js）。 */
   incense?: boolean;
 }): Prop[];
 export function propsKey(list: Prop[]): string;

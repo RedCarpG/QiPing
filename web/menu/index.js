@@ -150,7 +150,6 @@ export function renderMenu() {
     S.sub = "old";
   }
   const pg = pageNow();
-  const narrow = H.card.dataset.layout === "narrow";
   const show = S.menuOpen || !!pg;
   if (pg) H.card.dataset.page = pg;
   else delete H.card.dataset.page;
@@ -159,12 +158,6 @@ export function renderMenu() {
   $("menu").hidden = !show;
   $("menubtn").setAttribute("aria-expanded", String(show));
   $("side").inert = !sidePageShown();
-  // 窄窗口整屏那一页：左上「‹ 菜单」（开局前的新局笺那一页回不去，不放；左上那一簇照旧能换棋）
-  const back = narrow && !!pg && !PANEL_PAGES.includes(pg) && !(pg === "new" && sheetIdle());
-  H.card.toggleAttribute("data-back", back);
-  $("menuback").hidden = !(back || (narrow && PANEL_PAGES.includes(pg)));
-  const names = { new: "新局", talk: "和她说话", review: "复盘", old: "棋录", bond: bondHidden() ? "棋谱本" : "棋缘", ai: "对手", settings: "设置", primer: primerName(), debug: "调试" };
-  $("menuback-name").textContent = pg ? names[pg] ?? "" : "";
   for (const b of document.querySelectorAll("#menu [data-mk]")) {
     const on = b.dataset.mk === S.kind;
     b.classList.toggle("on", on);
@@ -247,7 +240,6 @@ function markMenuScroll() {
 // 拖窗口时菜单开着：马上再收一次（不等 layout）
 window.addEventListener("resize", () => fitMenu());
 $("menubtn").addEventListener("click", () => (S.menuOpen || pageNow() ? (pageNow() === "new" && sheetIdle() ? null : closeMenu()) : openMenu()));
-$("menuback").addEventListener("click", () => menuBack());
 $("veil").addEventListener("click", () => {
   // 笺开着（围棋、象棋的新局页）菜单是它的一列、点蒙层不收；五子棋空盘的新局页没有笺，点蒙层收菜单
   if (sheetIdle() && !npOn()) return;

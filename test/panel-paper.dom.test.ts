@@ -1,6 +1,6 @@
 // 两张纸（毛边宣纸、实纸）在真页面上走一遍：左边「对话」、右边「本局」（记谱，下完了是复盘）。
-// 复盘的纸宽、复盘切回本局、窄窗口复盘时纸头不被遮住。
-// 覆盖 web/main.js（placeSlips 的笺宽、窄窗口复盘时笺的上沿，showPanel、backToPanel / backToReview、renderGamePage 笺里只当对话）、
+// 复盘的纸宽、复盘切回本局、复盘时纸头不被遮住。
+// 覆盖 web/main.js（placeSlips 的笺宽，showPanel、backToPanel / backToReview、renderGamePage 笺里只当对话）、
 // web/style.css（那一节：纸、抽出来的那一下、动效「少」「关」；棋盘下面那一条「下完了 · 回车 再来一局」拿掉了，只留纸签）。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟（pauseClock）。
 import type { Server } from "node:http";
@@ -92,24 +92,20 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     }, sel);
 
   // 复盘时笺只占棋盘右边空出来的桌面（1200 宽 257），转折点那几个按钮截字
-  it("复盘那张（右边「本局」）和对话那张一样宽，转折点、手数导航、讲解的按钮不截字", async () => {
+  it("复盘那张（右边「本局」）里转折点、手数导航、讲解的按钮不截字", async () => {
     for (const size of [
       { w: 1200, h: 900 },
       { w: 900, h: 640 },
-      { w: 380, h: 600 },
     ]) {
       const page = await open({ ...size, motion: "less" });
       await playing(page);
       await page.click("#chat-toggle");
       await page.clock.runFor(300);
-      const talk = (await st(page)).w;
       await page.keyboard.press("Escape");
       await page.clock.runFor(200);
       await endUntilReview(page);
       const s = await st(page);
       expect(s.rv, String(size.w)).toBe(true);
-      // 窄窗口两张都是纸、一样宽；宽、中窗口「对话」是左下一列（test/talk-stack.dom.test.ts），不比
-      if (size.w < 600) expect(s.lw, String(size.w)).toBe(talk);
       const clipped = await page.evaluate(() => {
         const r = document.getElementById("ledger").getBoundingClientRect();
         return [...document.querySelectorAll("#p-review button")]
@@ -184,12 +180,10 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     await page.close();
   }, 40_000);
 
-  // 复现到的：窄窗口复盘时「下完了 · 回车 再来一局」那一条、纸签那一行（上一手 · 下一手 · 再来一局）压在笺头和讲解上
-  it("宽、中、窄窗口，浅色、深色：复盘时「本局」纸头、记谱头上那一行没被盖住；窄窗口复盘时纸在纸签那一行下面", async () => {
+  it("宽、中窗口，浅色、深色：复盘时「本局」纸头、记谱头上那一行没被盖住", async () => {
     for (const size of [
       { w: 1200, h: 900 },
       { w: 900, h: 640 },
-      { w: 380, h: 600 },
     ])
       for (const dark of [false, true]) {
         const tag = `${size.w} ${dark ? "dark" : "light"}`;
@@ -198,15 +192,6 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
         await endUntilReview(page);
         expect(await hits(page, "#ledger-head"), tag).toEqual(["ok", "ok", "ok"]);
         expect(await hits(page, "#rv-bar"), tag).toEqual(["ok", "ok", "ok"]);
-        if (size.w < 600) {
-          const g = await page.evaluate(() => {
-            const r = (id: string) => document.getElementById(id).getBoundingClientRect();
-            return { chat: r("ledger").top, slips: r("slips").bottom, strip: !!document.getElementById("again") };
-          });
-          expect(g.chat, tag).toBeGreaterThanOrEqual(g.slips);
-          // 以前压在笺头上的「下完了 · 回车 再来一局」那一条整个拿掉了（和纸签「再来一局」重复）
-          expect(g.strip, tag).toBe(false);
-        }
         await page.close();
       }
   }, 120_000);

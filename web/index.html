@@ -143,7 +143,6 @@
           </span>
         </header>
         <!-- 窄窗口第二行：状态 + 她的提议（换一档、换成对弈、让子；窄窗口放这里，上沿放不下，会把「新局」「×」挤出窗口） -->
-        <div class="nline"><p id="nstatus" class="nstatus" aria-hidden="true"></p><span id="noffer" class="noffer"></span></div>
         <!-- 封盘（docs/board-games-ui.md U2）：切走时那一局原样留着，上沿下面一行说一声，3 秒后淡掉 -->
         <!-- 不能反悔的事先问一句：认输、正下着点新局（认输 · 求和 · 接着下，求和是 #confirm-alt）、游历放弃这一关；焦点在「不做」那个，Esc 收起 -->
         <div id="confirm" class="confirm" role="alertdialog" aria-labelledby="confirm-say" hidden>
@@ -255,13 +254,6 @@
                 </div>
                 <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换限时" title="换限时"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
                 <div class="note" id="limit-note"></div>
-              </div>
-              <!-- 窄窗口（手机）：限时、花样、让子并成一行「更多」，换开的小单子里一段一样（menu/sheet.js 的 foldMore 把那几行搬进来、不窄了再搬回去） -->
-              <div id="sheet-extra" data-row hidden>
-                <div class="lbl" id="lbl-extra">更多</div>
-                <span class="row-val"></span>
-                <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换更多" title="限时、花样、让子"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
-                <div class="chips more-pop" role="group" aria-labelledby="lbl-extra" data-stay></div>
               </div>
               <!-- 指点（并进对弈，是对弈里一个开关，和难度各管各的——难度管她下多强，指点管她帮不帮你）：
                    开着的那一局照指点局记（coaching.md：提示、拦坏棋、为什么、记「师」不记仇、出师） -->
@@ -793,7 +785,6 @@
            main.js 的 openMenu / openPage / closeMenu；上下键挑、回车进、Esc 一层层退 -->
       <div id="veil" class="veil" hidden></div>
       <!-- 窄窗口点进去的页：菜单收起来，左上「‹ 菜单」和页名 -->
-      <button id="menuback" class="menu-back" type="button"><span>‹ 菜单</span><b id="menuback-name"></b></button>
       <div id="menu" class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-h" hidden>
         <div class="menu-head"><h2 id="menu-h" class="menu-h">棋枰</h2><span class="menu-seal" aria-hidden="true">枰</span></div>
         <div class="menu-lbl" id="menu-kinds-h">换棋</div>

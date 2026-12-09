@@ -173,8 +173,7 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
   renderPins(head, data.pins);
   box.append(head);
 
-  // 下面几节：棋谱本、旧事、开局名、新得。窄窗口里每节能收起（默认只开旧事）；说明句挂在节名的悬停上
-  const narrow = !!box.closest('[data-layout="narrow"]');
+  // 下面几节：棋谱本、旧事、开局名、新得；说明句挂在节名的悬停上
   const albumList = album?.list ?? [];
   const empty = [album && !albumList.length && "棋谱本", !items.length && "旧事", !bond.unlocked.length && "新得"].filter(Boolean);
   if (empty.length === 3 && !(data.openings ?? []).length) {
@@ -184,12 +183,12 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
 
   // 棋谱本（Q3）：在旧事上面
   if (album && albumList.length) {
-    const sec = bondSection(box, "album", "棋谱本", { narrow, count: `${albumList.length} 页`, tip: albumTip(album) });
+    const sec = bondSection(box, "album", "棋谱本", { count: `${albumList.length} 页`, tip: albumTip(album) });
     renderAlbumList(sec, album, { onPick: onAlbumPick, onExportAll: onAlbumExportAll, exported: albumExported, bare: true });
   }
 
   if (items.length) {
-    const sec = bondSection(box, "memo", "旧事", { narrow, count: `${items.length} 件`, tip: "每件能点开看那一局；不想让她记的能删。" });
+    const sec = bondSection(box, "memo", "旧事", { count: `${items.length} 件`, tip: "每件能点开看那一局；不想让她记的能删。" });
     // 按棋种分组（只有一种棋时不写组名）；每件前一枚小印写是哪一种（恩 / 仇 / 趣 / 师）
     const games = ["gomoku", "go", "xiangqi"].filter((g) => items.some((x) => (x.game ?? "gomoku") === g));
     for (const g of games) {
@@ -205,7 +204,7 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
   // 开局名（docs/board-games/bond.md §3.3）：她起的（或者模板的、你改的），能改、能删
   const names = data.openings ?? [];
   if (names.length) {
-    const sec = bondSection(box, "names", "开局名", { narrow, count: `${names.length} 路`, tip: "你常下的那几路开局，她起的名字；开局时她会叫它。能改、能删。" });
+    const sec = bondSection(box, "names", "开局名", { count: `${names.length} 路`, tip: "你常下的那几路开局，她起的名字；开局时她会叫它。能改、能删。" });
     const ul = el("ul", "memo names");
     ul.setAttribute("aria-label", "开局名");
     for (const o of names) {
@@ -275,7 +274,7 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
   }
 
   if (bond.unlocked.length) {
-    const sec = bondSection(box, "new", "新得", { narrow, count: `${bond.unlocked.length} 样`, tip: bond.more ? "还有几样她没提，等她自己说。" : "" });
+    const sec = bondSection(box, "new", "新得", { count: `${bond.unlocked.length} 样`, tip: bond.more ? "还有几样她没提，等她自己说。" : "" });
     const gained = el("div", "bond-new");
     for (const t of bond.unlocked) gained.append(el("p", "bond-u", t));
     if (bond.more) gained.append(el("p", "note", "还有几样她没提，等她自己说。"));
@@ -286,28 +285,20 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
   if (empty.length) box.append(el("p", "note bond-none", `还没有${empty.join("、")}。`));
 }
 
-/** 窄窗口里各节收没收（按节记在这次打开小窗的内存里；页面常整页重画）。默认只开旧事。 */
-const secOpen = new Map();
-
 /**
  * 棋缘页下面的一节：节名一行（后面淡淡的数），说明句挂在节名的悬停上。
- * 窄窗口里点节名收起、展开；宽窗口一直开着（节名不能点）。返回装内容的那一块。
+ * 一直开着（节名不能点）。返回装内容的那一块。
  */
-function bondSection(box, key, title, { narrow, count = "", tip = "" }) {
+function bondSection(box, key, title, { count = "", tip = "" }) {
   const d = el("details", `bond-sec sec-${key}`);
-  d.open = narrow ? (secOpen.get(key) ?? key === "memo") : true;
+  d.open = true;
   const s = el("summary", "lbl");
   s.append(el("span", "sec-t", title));
   if (count) s.append(el("small", "sec-n", count));
   if (tip) s.title = tip;
-  if (!narrow) {
-    s.tabIndex = -1;
-    s.addEventListener("click", (e) => e.preventDefault());
-  }
+  s.tabIndex = -1;
+  s.addEventListener("click", (e) => e.preventDefault());
   d.append(s);
-  d.addEventListener("toggle", () => {
-    if (narrow) secOpen.set(key, d.open);
-  });
   box.append(d);
   return d;
 }

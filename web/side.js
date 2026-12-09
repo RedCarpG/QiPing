@@ -282,9 +282,8 @@ const svg = (tag, attrs) => {
 export function renderChart(box, moves, points, { width = 0, height = 0, at = null, onPick = null } = {}) {
   box.textContent = "";
   if (!width) width = Math.round(box.clientWidth) || 242;
-  // 窄窗口的抽屉里矮一点（抽屉本来就小）
   // 复盘那张纸上（有 at）矮一点（给转折点、她讲的那张小笺让地方）
-  const cap = box.closest?.('.card[data-layout="narrow"]') ? 96 : at !== null ? 104 : 150;
+  const cap = at !== null ? 104 : 150;
   if (!height) height = Math.max(84, Math.min(cap, Math.round(width * 0.4)));
   const scores = moves.map((m) => m.score ?? null);
   if (!scores.some((s) => s !== null)) return;

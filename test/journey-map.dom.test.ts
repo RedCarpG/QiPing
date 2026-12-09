@@ -1,6 +1,6 @@
 // 游历地图换成舆图（web/journey/sheet.js + ui.js 的 renderMap）在真页面上走一遍
 // 没有方框和层号了，纸上是一张 SVG（远山、路），格子是小印；能去的格是按钮、读屏照旧念「几层 什么（能走）」；
-// 方向键挑、回车定照旧；三种棋都画得出来；窄窗口放不下在里面滚、挑着的那格在视野里、格子互相不压。纯算的在 journey-sheet.test.ts。
+// 方向键挑、回车定照旧；三种棋都画得出来。纯算的在 journey-sheet.test.ts。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间用 Playwright 的假时钟。
 import { journeySkies, markOf, skyLabel, skyOfRun } from "../web/journey/weather.js";
 import type { Server } from "node:http";
@@ -18,7 +18,6 @@ declare const window: any;
 declare const document: any;
 
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 620 };
 const STAGE = 2;
 const KIT = { gomoku: J.GOMOKU_KIT, xiangqi: J.XIANGQI_KIT, go: J.GO_KIT } as const;
 type Game = keyof typeof KIT;
@@ -55,9 +54,7 @@ describe.skipIf(!pw)("游历地图：舆图（页面）", () => {
   });
 
   const deliver = (page: Page, ms: Msg[]) => page.evaluate((list) => list.forEach((m: Msg) => window.__deliver(m)), ms);
-  // hush：拨钟前让她停下（不想、不分析）。象棋那边分析在假时钟下一段段切着算，拨 300 ms 要真算约 7 秒；
-  // 只量版式的窄窗口那条用它，下面三种棋那条不用（它守着「时钟停着时切片照样让出来、页面不卡死」）
-  async function openMap(game: Game, size = WIDE, seed = 11, { hush = false } = {}) {
+  async function openMap(game: Game, size = WIDE, seed = 11) {
     const d = runAt3(game, seed);
     const page = await browser.newPage({ viewport: size });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -69,7 +66,6 @@ describe.skipIf(!pw)("游历地图：舆图（页面）", () => {
     await deliver(page, [{ type: "journey", game, view: { ...J.journeyView(d, STAGE, KIT[game]), last: null } }]);
     await page.evaluate((g) => window.__boardGamesPrimer.journey(g), game);
     // 不等 document.fonts.ready：象棋那边时钟停着时它不回来；量的都是印的框（rem 定死的），和字形无关
-    if (hush) await page.evaluate(() => window.__boardGamesHush());
     await page.clock.runFor(300);
     return { page, run: d.active! };
   }
@@ -179,29 +175,5 @@ describe.skipIf(!pw)("游历地图：舆图（页面）", () => {
     const sent = await page.evaluate(() => window.__sent.filter((m: any) => m.type === "journey-choose"));
     expect(sent.at(-1)).toMatchObject({ type: "journey-choose", node: can[1] });
     await page.close();
-  }, 60_000);
-
-  it("窄窗口：格子都在纸里、互相不压；放不下在里面滚，挑着的那格在视野里", async () => {
-    for (const game of ["gomoku", "xiangqi", "go"] as const) {
-      const { page } = await openMap(game, NARROW, 11, { hush: true });
-      const got = await page.evaluate(() => {
-        const box = document.getElementById("primer-list");
-        const map = box.querySelector(".jr-map").getBoundingClientRect();
-        const rs = [...box.querySelectorAll(".jr-node")].map((n: any) => n.getBoundingClientRect());
-        let hits = 0;
-        for (let a = 0; a < rs.length; a++) for (let b = a + 1; b < rs.length; b++) if (rs[a].left < rs[b].right && rs[b].left < rs[a].right && rs[a].top < rs[b].bottom && rs[b].top < rs[a].bottom) hits++;
-        const sel = box.querySelector("button.jr-node.sel").getBoundingClientRect();
-        const bb = box.getBoundingClientRect();
-        return {
-          hits,
-          out: rs.filter((r: any) => r.left < map.left - 1 || r.right > map.right + 1).length,
-          selIn: sel.top >= bb.top - 1 && sel.bottom <= bb.bottom + 1,
-        };
-      });
-      expect(got.hits).toBe(0);
-      expect(got.out).toBe(0);
-      expect(got.selIn).toBe(true);
-      await page.close();
-    }
   }, 60_000);
 });

@@ -16,7 +16,6 @@ declare const document: any;
 
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", seenNew: [] as string[] };
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 640 };
 const COLS = "ABCDEFGHIJKLMNO";
 const at = (s: string) => (15 - Number(s.slice(1))) * 15 + COLS.indexOf(s[0]);
 const MOVES = ["H8", "H9", "I7", "G9", "G7", "I9", "J6", "F9"].map(at);
@@ -146,16 +145,6 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     expect(await shown(page, "#mood")).toBe(true);
     await page.close();
   }, 40_000);
-
-  it("第 13 条：窄窗口底下那一行没有「复盘」；神色挪进对局那一行右边，不另占一行（底下那一行换成菜单，和她说话那一页）", async () => {
-    const page = await open(NARROW);
-    await inGame(page);
-    await openPage(page, "talk");
-    await page.clock.runFor(300);
-    const m = await page.evaluate(() => ({ inRow: document.getElementById("mood").parentElement.classList.contains("sub2"), shown: document.getElementById("mood").getClientRects().length > 0 }));
-    expect(m).toEqual({ inRow: true, shown: true });
-    await page.close();
-  }, 30_000);
 
   // —— 第 29 条：五子棋游历第 6 层关主 ——
   async function bossLevel(page: Page) {

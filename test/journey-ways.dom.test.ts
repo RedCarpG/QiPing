@@ -16,7 +16,6 @@ declare const window: any;
 declare const document: any;
 
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 620 };
 const STAGE = 2;
 const KIT = { gomoku: J.GOMOKU_KIT, xiangqi: J.XIANGQI_KIT, go: J.GO_KIT } as const;
 type Game = keyof typeof KIT;
@@ -151,11 +150,6 @@ describe.skipIf(!pw)("游历的路数：路数印、侧边栏按路数排、会�
     // 侧边栏：按路数排，写凑到几张、差一张的写成路叫什么
     expect(v.heads).toEqual(["石石阵2 / 3　再一张成路「石墙」", "先先声1 / 3"]);
     expect(v.hand).toEqual(["落石 精", "小盘", "先手 初"]);
-    await page.close();
-    // 窄窗口：三张卡不横着溢出
-    page = await open(d, NARROW);
-    v = await look(page);
-    expect([v.wide, v.seals.length, v.combo.length]).toEqual([false, 3, 1]);
     await page.close();
     // 出发那一次：手上没有卡，印都是墨框，没有成路的那一行
     page = await open(fresh());

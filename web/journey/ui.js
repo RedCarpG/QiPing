@@ -4,7 +4,7 @@
 // 五子棋（web/journey-view.js，R2）和象棋（web/xiangqi-journey-view.js，R3）共用；一关里怎么下、棋盘怎么画在各自的文件里。
 //
 // env：ctx（页面那一套：send、render、listBox）、game、title（「五子棋」「象棋」）、homeRules（首页那一行规矩）、
-// data()（插件推来的那一份）、boss(id)（关主）、levelName(node)、dropLevel()（放弃 / 再来一次前把这一关收起来）、narrow()。
+// data()（插件推来的那一份）、boss(id)（关主）、levelName(node)、dropLevel()（放弃 / 再来一次前把这一关收起来）。
 
 import { CHARGE_MAX, GRADES, KIND_NAME, gradeText, maxGrade, WAYS, WAY_NEED, cardById, wayCount, wayOf, waysOf, wouldMake } from "./cards.js";
 import { TYPE_NAME, nodeById } from "./map.js";
@@ -124,20 +124,15 @@ function spillCircles([cx, cy], r, away, rnd) {
  * 外圈一道更淡的墨晕。进场（只在头一次画这一处茶歇时放，CSS 的 .intro）：三滴从小到大先后落下（--d），落下就从中心晕开，
  * 晕开时是浓墨，墨色淡下去画面才透出来。
  */
-function teaArtSvg(room, narrow, hash) {
+function teaArtSvg(room, hash) {
   const rnd = teaRng(hash);
   const all = placeBlots(room.blots, rnd).map((b, k) => ({ ...b, k, circles: blotCircles(b.at, b.r, rnd) }));
-  const blots = narrow ? all.slice(-1) : all;
+  const blots = all;
   // 噪声也每处不一样（墨边和遮罩要同一片噪声，才对得上）
   const [nA, nB, nH, nS] = [1, 2, 3, 4].map(() => 1 + Math.floor(rnd() * 997));
   // 三滴的中间：泼出去的淡墨都往离开这里的方向漫
   const mid = [all.reduce((a, b) => a + b.at[0], 0) / all.length, all.reduce((a, b) => a + b.at[1], 0) / all.length];
-  let box = "0 0 600 700";
-  if (narrow) {
-    const { at, r } = blots[0];
-    const side = 2 * (r * 1.25 + 24);
-    box = `${Math.round(at[0] - side / 2)} ${Math.round(at[1] - side / 2)} ${Math.round(side)} ${Math.round(side)}`;
-  }
+  const box = "0 0 600 700";
   const defs =
     '<radialGradient id="jr-fade"><stop offset="0" stop-color="#fff"/><stop offset="0.4" stop-color="#fff"/>' +
     '<stop offset="0.62" stop-color="#fff" stop-opacity="0.7"/><stop offset="0.78" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.92" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
@@ -204,7 +199,7 @@ function teaArtSvg(room, narrow, hash) {
     .join("");
   const falls = blots.map((b) => `<ellipse class="jr-fall" style="--d:${b.k * TEA_GAP_MS}ms" cx="${b.at[0]}" cy="${b.at[1]}" rx="${Math.round(6 + b.r / 30)}" ry="${Math.round(8 + b.r / 22)}"/>`).join("");
   return (
-    `<svg viewBox="${box}" preserveAspectRatio="${narrow ? "xMaxYMid meet" : "xMidYMid meet"}" width="100%" height="100%">` +
+    `<svg viewBox="${box}" preserveAspectRatio="xMidYMid meet" width="100%" height="100%">` +
     `<defs>${defs}</defs><g class="jr-tea-halo" filter="url(#jr-halo)">${halo}</g>${drops}${falls}</svg>`
   );
 }
@@ -675,9 +670,7 @@ export function createJourneyUi(env) {
     top.append(chips, more);
     box.append(top);
     const can = choices(r);
-    const thin = env.narrow();
     const map = el("div", "jr-map skies");
-    map.classList.toggle("thin", thin);
     map.setAttribute("role", "group");
     map.setAttribute("aria-label", `游历地图：${r.map.layers.length} 层，顶上是关主「${bossName}」${can.length ? "。挑一格往上走：方向键挑、回车定" : ""}`);
     box.append(map);
@@ -687,7 +680,7 @@ export function createJourneyUi(env) {
     const H = sheetHeights(rem, bossName);
     const bb = box.getBoundingClientRect();
     const mapTop = map.getBoundingClientRect().top - bb.top + box.scrollTop;
-    const tail = thin ? 0.6 * rem : 1.6 * rem;
+    const tail = 1.6 * rem;
     const room = (box.clientHeight || H.best) - mapTop - tail;
     let h = Math.max(H.min, Math.min(H.max, room));
     map.style.height = `${h}px`;
@@ -1048,7 +1041,7 @@ export function createJourneyUi(env) {
     art.setAttribute("aria-hidden", "true");
     art.dataset.room = room.src;
     const r0 = run();
-    art.innerHTML = teaArtSvg(room, env.narrow(), teaHash(r0?.seed, `${r0?.at ?? ""}~ink`));
+    art.innerHTML = teaArtSvg(room, teaHash(r0?.seed, `${r0?.at ?? ""}~ink`));
     // 进场动画只放一次：这一页（这一处茶歇）头一次画时起算；放的中途重画（挑签、插件推来新的一份）接着放，不从头来
     const r = run();
     const key = `${r?.seed}|${r?.at}`;

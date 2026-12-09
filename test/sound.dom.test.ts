@@ -231,15 +231,14 @@ describe.skipIf(!pw)("声音（页面）", () => {
     await page.close();
   });
 
-  it("旧存档的音量（小 · 中 · 大）直接到页面也认成对应的数；窄窗口音量按钮照样在、板不出窗口", { timeout: 30_000 }, async () => {
-    const page = await browser.newPage({ viewport: { width: 380, height: 700 } });
+  it("旧存档的音量（小 · 中 · 大）直接到页面也认成对应的数；中窗口音量按钮照样在、板不出窗口", { timeout: 30_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 900, height: 640 } });
     await page.addInitScript(COUNT);
     await pauseClock(page, new Date("2026-11-22T12:00:01+08:00"));
     await page.goto(base);
     await page.waitForFunction(() => !!window.__deliver);
     await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, sound: true, volume: "m" });
     await page.clock.runFor(50);
-    expect(await page.evaluate(() => document.getElementById("card").dataset.layout)).toBe("narrow");
     expect((await st(page)).volume).toBe(88);
     await page.click("#vol-btn");
     const box = await page.evaluate(() => {
@@ -247,8 +246,8 @@ describe.skipIf(!pw)("声音（页面）", () => {
       return { left: r.left, right: r.right, bottom: r.bottom };
     });
     expect(box.left).toBeGreaterThanOrEqual(0);
-    expect(box.right).toBeLessThanOrEqual(380);
-    expect(box.bottom).toBeLessThanOrEqual(700);
+    expect(box.right).toBeLessThanOrEqual(900);
+    expect(box.bottom).toBeLessThanOrEqual(640);
     expect(await page.evaluate(() => document.getElementById("vol-range").value)).toBe("88");
     await page.close();
   });

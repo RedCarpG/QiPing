@@ -54,7 +54,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
   });
 
   async function open({ prefs = {}, soft: soft_ = true, noGl = false, at = "2026-11-22T12:00:00", reduce = false }: { prefs?: Record<string, unknown>; soft?: boolean; noGl?: boolean; at?: string; reduce?: boolean } = {}) {
-    // 能测到要测的东西的最小窗口（720 × 480 还是宽版式，600 以下变窄版）、1 倍像素：软件渲染算一次光、合成都便宜。
+    // 能测到要测的东西的最小窗口（720 × 480 也是宽版式）、1 倍像素：软件渲染算一次光、合成都便宜。
     // 本机跑这一组用 --maxWorkers=1：每个 swiftshader 的浏览器约 1 GB
     // soft: false 是测退路：另起一个 swiftshader 的浏览器，地址不带 litsoft
     if (!soft_ && !soft) soft = await launchSoft(pw!.chromium);

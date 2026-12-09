@@ -20,23 +20,23 @@ const FADE_MS = 160;
  *   until：出去以后等到这一刻（performance.now 的毫秒，棋盘滑完）再进来，0 不等。
  */
 export function createBowlSwap(o) {
-  /** @type {{ from: any[], to: any[], t0: number, out: number, inn: number, inAt: number, wait: boolean, cross: boolean, less: boolean, narrow: boolean, raf: number, lit: Map<any, { cv: HTMLCanvasElement, side: number } | null> } | null} */
+  /** @type {{ from: any[], to: any[], t0: number, out: number, inn: number, inAt: number, wait: boolean, cross: boolean, less: boolean, raf: number, lit: Map<any, { cv: HTMLCanvasElement, side: number } | null> } | null} */
   let run = null;
   let clearAt = 0;
   let fadeRaf = 0;
 
   /**
    * 开始一次：from、to 是换之前、之后的两只罐（propsFor 给的，[她的, 你的]，同一个位置一一对应）。
-   * cross：执子换了（你那只落到她那边）；不换就各自原路出去、原路回来。wait：出去以后等棋盘滑完再进来（o.until）。narrow：窄窗口（两只都在下沿）。
+   * cross：执子换了（你那只落到她那边）；不换就各自原路出去、原路回来。wait：出去以后等棋盘滑完再进来（o.until）。
    */
-  function start(/** @type {any[]} */ from, /** @type {any[]} */ to, /** @type {{ out: number, inn: number }} */ ms, /** @type {{ less?: boolean, narrow?: boolean, cross?: boolean, wait?: boolean }} */ opt = {}) {
+  function start(/** @type {any[]} */ from, /** @type {any[]} */ to, /** @type {{ out: number, inn: number }} */ ms, /** @type {{ less?: boolean, cross?: boolean, wait?: boolean }} */ opt = {}) {
     if (run) cancelAnimationFrame(run.raf);
     stopFade();
     // 光照层开着：先把四只（换前、换后）打过光的样子算好，动着时不再算
     const lit = new Map();
     for (const p of [...from, ...to]) lit.set(p, o.sprite?.(p) ?? null);
     const t0 = performance.now();
-    run = { from, to, t0, out: ms.out, inn: ms.inn, inAt: t0 + ms.out, wait: !!opt.wait, cross: opt.cross !== false, less: !!opt.less, narrow: !!opt.narrow, raf: 0, lit };
+    run = { from, to, t0, out: ms.out, inn: ms.inn, inAt: t0 + ms.out, wait: !!opt.wait, cross: opt.cross !== false, less: !!opt.less, raf: 0, lit };
     frame();
   }
 
@@ -139,8 +139,8 @@ export function createBowlSwap(o) {
     const top = -w.top;
     const bottom = ch - w.top;
     const moved = list.map((p, i) => {
-      // 出去时：你那只（第二只，右边）往上、她那只往下；窄窗口都往下。进来时：换了执子的，落到对面的那只是从对面那只出去的方向来的；没换的原路回来
-      const up = !run?.narrow && (out || !run?.cross ? i === 1 : i === 0);
+      // 出去时：你那只（第二只，右边）往上、她那只往下。进来时：换了执子的，落到对面的那只是从对面那只出去的方向来的；没换的原路回来
+      const up = out || !run?.cross ? i === 1 : i === 0;
       const off = up ? top - p.r - 6 : bottom + p.r + 6;
       const y = out ? p.y + (off - p.y) * k : off + (p.y - off) * k;
       return { ...p, y };

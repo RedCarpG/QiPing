@@ -1,7 +1,7 @@
 // 「本局」笺里不出纸、不压字。
 // 游戏结束时「复盘」过一会再展开，展开、合上都有动画。
 // 用 test/screens/overlap.mjs 的 scanLayout 量（全软件那一遍在 test/screens/shoot-overlap.mjs）。
-// 覆盖 web/css/paper.css「笺里的字不出纸、不压字」、web/css/primer.css 窄窗口题面、web/main.js autoReview / slideReviewOut。
+// 覆盖 web/css/paper.css「笺里的字不出纸、不压字」、web/main.js autoReview / slideReviewOut。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（pauseClock）。
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -73,7 +73,6 @@ describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会�
     for (const [w, h] of [
       [640, 440],
       [1200, 780],
-      [380, 620],
     ]) {
       const page = await open(w, h);
       await page.evaluate(() => (window.__boardGamesSetup([], { you: "red", game: "xiangqi" }), window.__boardGamesHush()));
@@ -94,7 +93,6 @@ describe.skipIf(!pw)("「本局」笺里不出纸、不压字；复盘过一会�
     for (const [w, h] of [
       [1200, 780],
       [900, 640],
-      [380, 620],
     ]) {
       const page = await open(w, h, "less");
       await lose(page);

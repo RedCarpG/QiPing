@@ -62,8 +62,6 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
           const r = document.getElementById("ledger").getBoundingClientRect();
           return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) };
         })(),
-        // 窄窗口进出复盘时棋盘缩放的那一下（layout 的 flip，id「rv-flip」）
-        stageAnims: document.getElementById("stage").getAnimations().filter((a: any) => a.id === "rv-flip").length,
       };
     });
   async function open(o: { motion?: "less" | "off"; reduced?: boolean } = {}) {
@@ -261,74 +259,6 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     expect(p).toMatchObject({ rv: false, reviewing: false });
     expect(await page.evaluate(() => window.__boardGames().moves)).toBe(8);
     expect((await sent(page, "view")).at(-1)).toMatchObject({ live: true });
-    await page.close();
-  }, 40_000);
-
-  // 窄窗口复盘时棋盘缩到上面那一截，笺在下面不盖棋盘（以前笺从棋盘一半往下盖住下半盘）；缩的那一下有过渡，「少」直接到位
-  it("窄窗口复盘：棋盘缩到上面、笺在棋盘下面不盖住它；正常动效有缩放过渡，「少」直接到位", async () => {
-    for (const motion of [undefined, "less"] as const) {
-      const page = await browser.newPage({ viewport: { width: 380, height: 600 } });
-      await pauseClock(page, new Date("2026-11-17T12:00:01+08:00"));
-      await page.goto(base);
-      await page.waitForFunction(() => !!window.__deliver);
-      await page.evaluate((p: Msg) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...(motion ? { motion } : {}) });
-      await page.clock.runFor(50);
-      await playing(page);
-      const playingBoard = (await panel(page)).board;
-      await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
-      let p = await panel(page);
-      let sawAnim = false;
-      for (let k = 0; k < 200 && !p.rv; k++) {
-        await page.clock.runFor(50);
-        p = await panel(page);
-        if (p.stageAnims) sawAnim = true;
-      }
-      expect(p.rv, String(motion)).toBe(true);
-      // 棋盘换大小在下一帧画好：再走几帧
-      for (let k = 0; k < 8; k++) {
-        await page.clock.runFor(50);
-        p = await panel(page);
-        if (p.stageAnims) sawAnim = true;
-      }
-      // 缩放过渡（WAAPI）走完再量棋盘
-      await page.waitForFunction(() => !document.getElementById("stage").getAnimations().some((a: any) => a.id === "rv-flip"));
-      p = await panel(page);
-      expect(p.board.w).toBeLessThan(playingBoard.w);
-      expect(p.chat.y).toBeGreaterThanOrEqual(p.board.y + p.board.h);
-      expect(sawAnim, String(motion)).toBe(motion !== "less");
-      await page.close();
-    }
-  }, 40_000);
-
-  it("窄窗口下完了：不先拉开左边「对话」，直接进复盘（两张纸不先后弹）；「对话」纸签的字变朱色，拉开看过就复原", async () => {
-    const page = await browser.newPage({ viewport: { width: 375, height: 667 } });
-    await pauseClock(page, new Date("2026-11-17T12:00:01+08:00"));
-    await page.goto(base);
-    await page.waitForFunction(() => !!window.__deliver);
-    await page.evaluate((p: Msg) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), PREFS);
-    await page.clock.runFor(50);
-    await playing(page);
-    await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
-    const unseen = () => page.evaluate(() => document.getElementById("chat").classList.contains("unseen"));
-    let p = await panel(page);
-    let talked = false;
-    for (let k = 0; k < 200 && !p.rv; k++) {
-      await page.clock.runFor(50);
-      p = await panel(page);
-      if (p.talk) talked = true;
-    }
-    expect(p).toMatchObject({ rv: true, open: true, reviewing: true, talk: false });
-    expect(talked).toBe(false);
-    // 复盘停稳以后也不再拉开对话
-    await page.clock.runFor(2000);
-    expect(await panel(page)).toMatchObject({ talk: false, open: true, rv: true });
-    expect(await unseen()).toBe(true);
-    expect(await page.getAttribute("#chat-toggle", "aria-label")).toBe("对话（她有一句新的）");
-    // 拉开对话：复盘那张收起（窄窗口一次只开一张），纸签复原
-    await page.click("#chat-toggle");
-    await page.clock.runFor(100);
-    expect(await panel(page)).toMatchObject({ talk: true, open: false });
-    expect(await unseen()).toBe(false);
     await page.close();
   }, 40_000);
 });

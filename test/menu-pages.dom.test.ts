@@ -263,17 +263,6 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.close();
   }, 30_000);
 
-  it("窄窗口：新局页在棋盘下面，玩法在上沿的玩法签上（没有「指点」，指点局亮「对弈」）", async () => {
-    const page = await open({ mode: "guide" }, { width: 380, height: 600 });
-    const s = await shown(page);
-    expect(s).toMatchObject({ page: null, sheet: true, modesRow: false, level: true, hand: true, coach: true, coachOn: true, more: false });
-    expect(await page.evaluate(() => document.querySelector('#modes [data-rail="guide"]'))).toBeNull();
-    expect(await page.getAttribute('#modes [data-rail="play"]', "aria-selected")).toBe("true");
-    // 一栏摊开放得下：不滚
-    expect(await page.evaluate(() => { const c = document.querySelector("#sheet .sheet-col"); return c.scrollHeight - c.clientHeight; })).toBeLessThanOrEqual(1);
-    await page.close();
-  }, 30_000);
-
   it("指点并进对弈：菜单玩法里没有「指点」；开着开关开的一局照指点局开（mode guide），难度照选", async () => {
     const page = await open({ mode: "play", level: "hard" });
     // 已经在新局页上：菜单「新局」只收起菜单，棋签、玩法在菜单里，开着菜单挑
@@ -544,7 +533,7 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
   // 滚到底这一条收回去，滚动区一下子高 30–40 像素。现在滚动区高度、滚动位置在滚到底前后都不变（差不超过 1 像素），「往下还有」只淡掉
   it("棋录、设置滚到底：滚动区不变高、滚动位置不跳；「往下还有」只淡掉", async () => {
     const ROWS = Array.from({ length: 30 }, (_, k) => ({ id: `r${k}`, game: "gomoku", startedAt: Date.parse("2026-11-20T20:00:00") - k * 3600e3, mode: "play", level: "normal", you: "black", result: k % 2 ? "her" : "you", turns: 20 + k, herSaid: 5, youAsked: 1, reviewed: false }));
-    for (const size of [{ width: 1200, height: 900 }, { width: 760, height: 520 }, { width: 380, height: 600 }])
+    for (const size of [{ width: 1200, height: 900 }, { width: 760, height: 520 }])
       for (const [go, sel] of [["old", "#p-game .recs"], ["settings", "#p-settings"]] as const) {
         const page = await open({}, size);
         await playing(page);

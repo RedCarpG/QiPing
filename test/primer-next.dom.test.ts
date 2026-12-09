@@ -37,8 +37,8 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
   });
 
   /** 开一页（假时钟、停着），给偏好和这种棋的启蒙进度。 */
-  async function open(game = "go", { narrow = false } = {}) {
-    const page = await browser.newPage({ viewport: narrow ? { width: 380, height: 560 } : { width: 1080, height: 720 } });
+  async function open(game = "go") {
+    const page = await browser.newPage({ viewport: { width: 1080, height: 720 } });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await pauseClock(page, new Date("2026-11-17T12:00:01+08:00"));
     await page.goto(base);
@@ -209,14 +209,4 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     expect((await snap(page)).state).toBe("wait");
     await page.close();
   }, 30_000);
-
-  it("窄窗口：题签在棋盘下面，里面的朱签就是入口（棋盘上不另挂一条）", async () => {
-    const page = await open("go", { narrow: true });
-    await P(page, "open", 0, "go");
-    await P(page, "solveForTest");
-    expect(await pill(page)).toBeNull();
-    await page.click("#prdesk .nx-go");
-    expect((await snap(page)).phase).toBe("talk");
-    await page.close();
-  }, 20_000);
 });

@@ -1,5 +1,5 @@
 // 选定的几处在真页面上走一遍
-// 第 4 条乙棋缘页头的手卷（五处落款、走过的盖印、旧事挂在那一段下面、窄窗口横着滚）、升阶后第一次看时落款盖印一次、页签小朱点；
+// 第 4 条乙棋缘页头的手卷（五处落款、走过的盖印、旧事挂在那一段下面）、升阶后第一次看时落款盖印一次、页签小朱点；
 // 第 4 条丙每天第一盘盘中浮「请」（换成每开一局整窗墨雾里的「请」；动效正常 · 少 · 关）；第 6 条甲盘面上的树影淡一半；第 12 条乙最新一句的书法头。
 // 纯逻辑在 ux-audit2-picks.test.ts。要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟。
 import type { Server } from "node:http";
@@ -17,7 +17,6 @@ declare const getComputedStyle: any;
 // 执子定成你先（默认随机）：这里测的不是先后手，开局要和以前一样轮到你
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", seenNew: [] as string[], sides: { gomoku: "first", go: "first", xiangqi: "first" } };
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 640 };
 const NAMES = ["初识", "熟识", "棋友", "老对手", "知己"];
 const BOND = {
   type: "bond",
@@ -204,36 +203,6 @@ describe.skipIf(!pw)("选定的几处（页面）", () => {
     expect((await look()).say).toBe("象棋「守拙」：不跟人斗巧，守住自己的棋。");
     await page.click("#bond .pin:nth-child(2)");
     expect((await look()).say).toBeNull();
-    await page.close();
-  }, 30_000);
-
-  it("第 4 条乙：窄窗口抽屉里放得下就整卷摆开；放不下五段时纸在两轴之间横着滚，打开时滚到现在那一段，整页不被撑宽", async () => {
-    const page = await open({ tab: "game", bondSeen: 3 }, { size: NARROW });
-    await deliver(page, [BOND]);
-    await openPage(page, "bond"); // 底下那一行页名换成菜单
-    await page.clock.runFor(100);
-    const look = () =>
-      page.evaluate(() => {
-        const p = document.querySelector("#bond .scroll-paper");
-        const now = document.querySelector("#bond .st.now").getBoundingClientRect();
-        const pr = p.getBoundingClientRect();
-        const pg = document.querySelector("#p-bond");
-        return { over: p.scrollWidth > p.clientWidth + 1, left: p.scrollLeft, tab: p.tabIndex, nowIn: now.left >= pr.left - 1 && now.right <= pr.right + 1, page: pg.scrollWidth <= pg.clientWidth + 1 };
-      });
-    const fit = await look();
-    expect(fit.nowIn).toBe(true);
-    expect(fit.page).toBe(true);
-    if (!fit.over) expect(fit.tab).toBe(-1);
-    // 放不下五段（侧边栏再窄一截，比如大字号的 355 宽）：手卷自己横着滚，滚到「老对手」
-    await page.evaluate(() => (document.getElementById("bond").style.width = "230px"));
-    await deliver(page, [BOND]);
-    await page.clock.runFor(100);
-    const r = await look();
-    expect(r.over).toBe(true);
-    expect(r.left).toBeGreaterThan(0);
-    expect(r.tab).toBe(0);
-    expect(r.nowIn).toBe(true);
-    expect(r.page).toBe(true);
     await page.close();
   }, 30_000);
 

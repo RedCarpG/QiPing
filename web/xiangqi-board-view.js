@@ -18,7 +18,7 @@ import { LINE_STEP, PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawArrow, drawCu
 import { coordIndices, coordStride } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { haloOf, label, litFor, solid, reliefPiece } from "./feel-lighting.js";
-import { boardTight, noteReach, noteSlipLine, slipEdge } from "./board-edge.js";
+import { noteReach, noteSlipLine, slipEdge } from "./board-edge.js";
 import { PIECE_R, xqGeometry } from "./xq-geometry.js";
 import { motion, still } from "./motion.js";
 import { HEIGHT } from "./feel-light.js";
@@ -151,7 +151,7 @@ export function createXiangqiBoardView(canvas) {
 
   /** 格距、左上角的点。棋盘竖着放：高度管着，宽窗口里左右留空；窄窗口贴着上沿排（web/xq-geometry.js）。 */
   function geometry() {
-    return xqGeometry(px, slipEdge(), boardTight());
+    return xqGeometry(px, slipEdge());
   }
 
   /** 盘面那一块（光照层的树影在这里淡一半）：九路十线外再半格。 */

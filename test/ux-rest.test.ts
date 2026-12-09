@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SHEET_VARIANTS, accessOf, cleanSeenNew, seedSeenNew } from "../src/access.js";
-import { fitLine, turnLine } from "../web/kinds.js";
+import { turnLine } from "../web/kinds.js";
 // @ts-expect-error 页面的 js，没有 .d.ts
 import * as V from "../web/variants.js";
 
@@ -62,17 +62,6 @@ describe("上沿第一格：只写轮到谁（旧版是「第 N 手 · 你执什
     expect(turnLine({ count: 9, side: "白", what: "轮到你" })).toEqual({ text: "轮到你", short: "轮到你" });
     expect(turnLine({ count: 5, unit: "步", side: "红", what: "被将军" }).text).toBe("被将军");
     expect(turnLine({ count: 0, side: "黑", what: "她在想……" })).toEqual({ text: "她在想……", short: "她在想……" });
-  });
-
-  it("窄窗口的退路：第二格的条件从后往前去掉，第一格不动", () => {
-    const first = turnLine({ count: 8, side: "黑", what: "轮到你" });
-    const second = "棋逢对手 · 快棋 19 秒 · 三局两胜 0 : 0";
-    const upTo = (n: number) => (s: string) => s.length <= n;
-    expect(fitLine(first, second, () => true)).toBe(`轮到你 · ${second}`);
-    expect(fitLine(first, second, upTo(20))).toBe("轮到你 · 棋逢对手 · 快棋 19 秒");
-    expect(fitLine(first, second, upTo(12))).toBe("轮到你 · 棋逢对手");
-    expect(fitLine(first, second, () => false)).toBe("轮到你");
-    expect(fitLine(first, "", () => true)).toBe("轮到你");
   });
 
   it("下着的时候象棋第二格不再写「你执红」（挪到第一格了）", () => {

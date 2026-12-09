@@ -67,8 +67,8 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     return [r.x + x, r.y + y] as [number, number];
   };
 
-  async function open(d: J.JourneyData, o: { moving?: boolean; width?: number; height?: number } = {}) {
-    const page = await browser.newPage({ viewport: { width: o.width ?? 1200, height: o.height ?? 780 } });
+  async function open(d: J.JourneyData, o: { moving?: boolean } = {}) {
+    const page = await browser.newPage({ viewport: { width: 1200, height: 780 } });
     // 动效：默认「关」（系统减少动态效果）；moving 照产品默认（正常）
     await page.emulateMedia({ reducedMotion: o.moving ? "no-preference" : "reduce" });
     await pauseClock(page, new Date("2026-11-24T12:00:01"));
@@ -151,22 +151,15 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     await page.close();
   });
 
-  it("动效照默认（正常）：点「下一关」换到三选一时棋盘那一块墨晕开（过渡），过一会儿收掉；窄窗口题签在棋盘下面、不压子", { timeout: 60_000 }, async () => {
+  it("动效照默认（正常）：点「下一关」换到三选一时棋盘那一块墨晕开（过渡），过一会儿收掉", { timeout: 60_000 }, async () => {
     const d = inPuzzle();
-    const page = await open(d, { moving: true, width: 390, height: 780 });
+    const page = await open(d, { moving: true });
     await page.evaluate(() => window.__boardGamesPrimer.test().solve());
     await page.clock.runFor(100);
     await answer(page, d);
     // 大字播着时盘边那个纸签不晕（不和大字抢）
     expect(await page.evaluate(() => document.getElementById("act3").classList.contains("beckon"))).toBe(false);
     await page.clock.runFor(3500);
-    const hint = await page.evaluate(() => {
-      const h = document.getElementById("prdesk").getBoundingClientRect();
-      const b = document.getElementById("stage").getBoundingClientRect();
-      // 题签不压棋盘（在棋盘下面），在窗口里；棋盘下面不另挂引导
-      return { clear: h.width > 0 && h.top >= b.bottom - 1 && h.left >= 0 && h.right <= window.innerWidth };
-    });
-    expect(hint).toEqual({ clear: true });
     // 点棋盘也往下走
     const b = (await (await page.$("#board"))!.boundingBox())!;
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);

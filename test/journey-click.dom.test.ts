@@ -15,7 +15,6 @@ declare const window: any;
 declare const document: any;
 
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 620 };
 const STAGE = 2;
 
 const O = { at: 0, stage: STAGE, seed: () => 11 };
@@ -168,14 +167,14 @@ describe.skipIf(!pw)("游历、残局：鼠标点棋盘下子（页面）", () =
     expect((await moves(page)).length).toBe(2);
     await page.close();
   });
-  it("舆图那一页（关主、她带什么那一块）不压着上沿那一行和最左边那一列；宽、中、窄窗口都一样", { timeout: 60_000 }, async () => {
-    for (const size of [{ width: 1200, height: 780 }, { width: 900, height: 640 }, NARROW]) {
+  it("舆图那一页（关主、她带什么那一块）不压着上沿那一行和最左边那一列；宽、中窗口都一样", { timeout: 60_000 }, async () => {
+    for (const size of [{ width: 1200, height: 780 }, { width: 900, height: 640 }]) {
       const page: any = await open(onMap(), size);
       await page.clock.runFor(1500);
       const v = await page.evaluate(() => {
         const r = (e: any) => e.getBoundingClientRect();
         const list = r(document.getElementById("primer-list"));
-        // 上沿那一行（菜单钮、状态；窄窗口还有棋签）和宽、中窗口最左边那一列（棋签、玩法签）：
+        // 上沿那一行（菜单钮、状态）和最左边那一列（棋签、玩法签）：
         // 每一个要么在舆图上面，要么在舆图左边
         const kids = [...document.getElementById("bar").children].filter((c: any) => c.getClientRects().length && !c.classList.contains("acts"));
         const hit = kids.filter((c: any) => {

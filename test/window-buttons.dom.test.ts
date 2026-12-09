@@ -1,5 +1,5 @@
 // 右上的收起、放大（主线接口 1.41：cirra.minimize / maximize / maximized / onMaximize，cirra-deskpet docs/plugin-windows.md §7）：
-// 这台 Cirra 有才出按钮；点了叫主线；放大着时换成「还原」，双击上沿放大（主线发 onMaximize）按钮也跟着换。宽、窄窗口都在 × 左边。
+// 这台 Cirra 有才出按钮；点了叫主线；放大着时换成「还原」，双击上沿放大（主线发 onMaximize）按钮也跟着换。宽、中窗口都在 × 左边。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间用 Playwright 的假时钟。光影关着。
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -59,7 +59,7 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
         const r = b.getBoundingClientRect();
         return { shown: !b.hidden && r.width > 0, icon: b.querySelector("use")?.getAttribute("href") ?? null, label: b.getAttribute("aria-label"), left: r.left, right: r.right, top: r.top, w: r.width };
       };
-      // 左上那一簇里最靠右的（窄窗口是「玩法」），量音量按钮和它叠不叠
+      // 左上那一簇里最靠右的，量音量按钮和它叠不叠
       const cluster = Math.max(...["menubtn", "kinds", "modeline"].map((id) => document.getElementById(id)).filter((e: any) => e.getClientRects().length).map((e: any) => e.getBoundingClientRect().right));
       return { vol: one("vol-btn"), min: one("nmin"), max: one("nmax"), close: one("nclose"), w: window.innerWidth, cluster };
     });
@@ -96,8 +96,8 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     await page.close();
   });
 
-  it("开的时候已经放大着（maximized() 是 true）：一开始就是「还原」；窄窗口也在 × 左边、不出窗口，音量按钮不压左上那一簇", { timeout: 30_000 }, async () => {
-    const page = await open(NEW.replace("window.__max = false", "window.__max = true"), { width: 380, height: 620 });
+  it("开的时候已经放大着（maximized() 是 true）：一开始就是「还原」；中窗口也在 × 左边、不出窗口，音量按钮不压左上那一簇", { timeout: 30_000 }, async () => {
+    const page = await open(NEW.replace("window.__max = false", "window.__max = true"), { width: 900, height: 640 });
     const b = await btns(page);
     expect(b.max).toMatchObject({ shown: true, icon: "#wi-restore" });
     expect(b.min.shown).toBe(true);

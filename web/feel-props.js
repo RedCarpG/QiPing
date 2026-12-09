@@ -23,40 +23,29 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
 
 /**
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
- * slips：纸签那一块（现在不看它：窄窗口的盒子、罐子都固定从窗口边露进来一截）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
- * incense：限时的局在下（宽、中窗口棋盘右边加一只香盒，web/incense.js；放不下就不加）。
+ * slips：纸签那一块（现在不看它）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
+ * incense：限时的局在下（棋盘右边加一只香盒，web/incense.js；放不下就不加）。
  */
 const INCENSE_SEED = /** @type {Record<string, number>} */ ({ gomoku: 3, go: 7, xiangqi: 11 });
 export function propsFor(o) {
   const list = basicProps(o);
-  if (!o.incense || o.narrow || !list.length) return list;
+  if (!o.incense || !list.length) return list;
   const q = incenseSpot({ W: o.W, H: o.H, board: o.board, bottom: rightPropTop(o.kind, o.board.s, o.H) });
   // 每种棋一炷样子略不同的香（seed）：同一局里不变
   return q ? [...list, { ...q, seed: INCENSE_SEED[o.kind] ?? 1 }] : list;
 }
-function basicProps({ kind, narrow, W, H, board, slips = null, caps = [], you = 1, topClear = TOP_CLEAR }) {
+function basicProps({ kind, W, H, board, slips = null, caps = [], you = 1, topClear = TOP_CLEAR }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const { x: bx, y: by, s } = board;
   const left = bx;
-  const below = H - (by + s);
   const right = W - (bx + s);
-  //宽、中窗口你的那只在窗口右下角，她的在左上角
+  // 你的那只在窗口右下角，她的在左上角
   // （最左边那一列「枰、五 围 象、玩法签」下面，topClear）。左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截；右边同理（最少露出 0.45 只）
   const leftX = (half) => leftCenter(left, half);
   const rightX = (half) => (right >= 2 * half + 24 ? Math.min(W - right / 2, bx + s + half + 30) : Math.min(W + half * 0.45, Math.max(W - (right - half - 6), W - half * 0.55)));
   const topY = Math.max(by, topClear);
   const her = you === 1 ? 2 : 1;
   if (kind === "gomoku" || kind === "go") {
-    if (narrow) {
-      // 窄窗口：棋盘下面两角，各露出大半只（中间是纸签），你的在右
-      if (below < 40) return [];
-      const r = Math.round(Math.min(46, Math.max(30, below * 0.42)));
-      const y = by + s + below / 2 + 2;
-      return [
-        { type: "bowl", color: her, x: -r * 0.12, y, r },
-        { type: "bowl", color: you, x: W + r * 0.12, y, r },
-      ];
-    }
     const r = cornerSize(kind, s).r;
     return [
       { type: "bowl", color: her, x: leftX(r), y: topY + r, r },
@@ -67,20 +56,6 @@ function basicProps({ kind, narrow, W, H, board, slips = null, caps = [], you = 
     // 你那只装你吃的（她的子），她那只装她吃的（你的子）
     const mine = caps.filter((q) => (q.by ?? "you") === "you").slice(0, 16);
     const hers = caps.filter((q) => q.by === "her").slice(0, 16);
-    if (narrow) {
-      if (below < 44) return [];
-      // 窄窗口：棋盘下面两角各一只横放的扁盒（中间是纸签），你的在右；各从窗口边露进来 BOX_SHOW。
-      // 位置不看纸签（以前让着纸签，下棋时「悔棋 · 认负 · 求和」和复盘时「上一手 · 下一手 · 再来一局」宽窄不一样，一进复盘盒子就挪一下）；
-      // 纸签宽了压在盒子上面，和五子棋、围棋的罐子一样
-      const h = Math.round(Math.min(64, below * 0.62));
-      const w = Math.round(h * 1.7);
-      const y = by + s + below / 2 + 2;
-      const show = w * BOX_SHOW;
-      return [
-        { type: "box", who: "her", x: show - w / 2, y, w, h, pieces: hers },
-        { type: "box", who: "you", x: W - show + w / 2, y, w, h, pieces: mine },
-      ];
-    }
     const { w, h } = cornerSize(kind, s);
     return [
       { type: "box", who: "her", x: leftX(w / 2), y: topY + h / 2, w, h, pieces: hers },
@@ -90,12 +65,10 @@ function basicProps({ kind, narrow, W, H, board, slips = null, caps = [], you = 
   return [];
 }
 
-/** 窄窗口象棋的扁盒从窗口边露进来多少（× 盒宽）。 */
-const BOX_SHOW = 0.55;
-/** 左上「枰」占多高：她那只默认从这下面放（宽、中窗口 main.js 按最左边那一列的下沿给 topClear）。窗口右下角那只离底多远。 */
+/** 左上「枰」占多高：她那只默认从这下面放（main.js 按最左边那一列的下沿给 topClear）。窗口右下角那只离底多远。 */
 export const TOP_CLEAR = 56;
 const CORNER_PAD = 12;
-/** 宽、中窗口一只罐的半径 / 一只盒的宽高（按棋盘边长）。 */
+/** 一只罐的半径 / 一只盒的宽高（按棋盘边长）。 */
 function cornerSize(kind, s) {
   if (kind === "xiangqi") {
     const w = Math.round(Math.min(150, Math.max(70, s * 0.19)));
@@ -107,7 +80,7 @@ function cornerSize(kind, s) {
 /** 左边那只摆件的正中（x）：左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截。left：棋盘左沿；half：半宽。 */
 const leftCenter = (/** @type {number} */ left, /** @type {number} */ half) => (left >= 2 * half + 24 ? Math.max(left / 2, left - half - 30) : Math.min(left - half - 6, half * 0.55));
 
-/** 宽、中窗口她那只摆件左右占到哪（#wrap 里的 x；bx 是棋盘左沿）：main.js 看它压不压最左边那一列，压才放到那一列底下。 */
+/** 她那只摆件左右占到哪（#wrap 里的 x；bx 是棋盘左沿）：main.js 看它压不压最左边那一列，压才放到那一列底下。 */
 export function leftPropSpan(kind, s, bx) {
   const c = cornerSize(kind, s);
   const half = kind === "xiangqi" ? c.w / 2 : c.r;
@@ -116,14 +89,14 @@ export function leftPropSpan(kind, s, bx) {
   return [x - half, x + half];
 }
 
-/** 宽、中窗口窗口右下角那只摆件的上沿（#wrap 里的 y；）：她竖写的那一句在同一边，停在它上面。没有摆件回 H。 */
+/** 窗口右下角那只摆件的上沿（#wrap 里的 y；）：她竖写的那一句在同一边，停在它上面。没有摆件回 H。 */
 export function rightPropTop(kind, s, H) {
   if (kind === "gomoku" || kind === "go") return H - 2 * cornerSize(kind, s).r - CORNER_PAD;
   if (kind === "xiangqi") return H - cornerSize(kind, s).h - CORNER_PAD;
   return H;
 }
 
-/** 宽、中窗口左上角她那只摆件的下沿（#wrap 里的 y；by 是棋盘上沿）：她竖写的那一句在同一边，从它底下起。 */
+/** 左上角她那只摆件的下沿（#wrap 里的 y；by 是棋盘上沿）：她竖写的那一句在同一边，从它底下起。 */
 export function leftPropBottom(kind, s, by, topClear = TOP_CLEAR) {
   const top = Math.max(by, topClear);
   if (kind === "gomoku" || kind === "go") return top + 2 * cornerSize(kind, s).r;

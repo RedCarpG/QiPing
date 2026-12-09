@@ -190,8 +190,7 @@ export function createFader({ el, reduced = () => false, timers = globalThis, ou
 
 /**
  * 上沿第一格（「第 9 手 · 你执白 · 轮到你」，只写「轮到你」）。
- * count 是 0（还没下）就不写第几手。回 { text, short }：short 不带「你执什么」，
- * 窄窗口连第一格都放不下时退到它（见 fitLine）。
+ * count 是 0（还没下）就不写第几手。回 { text, short }：short 不带「你执什么」，上沿挤的时候退到它（main.js 的 fitStrip）。
  * @param {{ count?: number, unit?: string, side: string, what: string }} o side 是「黑」「白」「红」
  */
 export function turnLine({ count: _count = 0, unit: _unit = "手", side: _side, what }) {
@@ -200,13 +199,6 @@ export function turnLine({ count: _count = 0, unit: _unit = "手", side: _side, 
   return { text: what, short: what };
 }
 
-/**
- * 窄窗口第二行放不下时的退路：整句是「第一格 · 第二格」，第二格的条件（让子、花样……）从后往前一项项去掉，
- * 直到放得下；第二格去光了还放不下，第一格退到不带「你执什么」的那一份。不截半个词、不折行。
- * @param {{ text: string, short?: string }} first 第一格（turnLine 回的那一份）
- * @param {string} second 第二格（「对弈 · 棋逢对手 · 她让你 2 子」）
- * @param {(s: string) => boolean} fits 这一句放不放得下
- */
 /**
  * 启蒙、残局、游历上沿第一格的短说法：挤的时候先退到它。
  * 签上看得出是哪种棋、你执什么，第一格就不再写：「启蒙 · 象棋 · 第一课 · 盘」→「启蒙 · 第一课 · 盘」，
@@ -221,29 +213,3 @@ export function sideShort(text) {
   return undefined;
 }
 
-/**
- * 窄窗口启蒙、残局、游历的第二行：「第一格 · 第二格」一行写完。先保住第二格（第几题、还有几手），
- * 第一格放不下就换短的（sideShort）；还放不下，第二格从后往前去掉；最后只剩第一格的短说法。
- * @param {{ text: string, short?: string }} first
- * @param {string} second
- * @param {(s: string) => boolean} fits
- */
-export function fitSide(first, second, fits) {
-  const heads = [first.text, first.short].filter((h, i, a) => h && a.indexOf(h) === i);
-  const tail = second ? second.split(" · ") : [];
-  for (let n = tail.length; n >= 0; n--)
-    for (const h of heads) {
-      const s = [h, ...tail.slice(0, n)].join(" · ");
-      if (fits(s)) return s;
-    }
-  return heads.at(-1) ?? "";
-}
-
-export function fitLine(first, second, fits) {
-  const tail = second ? second.split(" · ") : [];
-  for (let n = tail.length; n >= 0; n--) {
-    const s = [first.text, ...tail.slice(0, n)].join(" · ");
-    if (fits(s)) return s;
-  }
-  return first.short ?? first.text;
-}

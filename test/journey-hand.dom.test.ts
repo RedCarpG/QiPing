@@ -1,5 +1,5 @@
 // 游历一关里的卡签「手牌」（docs/board-games/journey-cards-redesign.md §12，第 3 步）在真页面上走一遍：你的卡在下沿只露一个字、
-// 展开（点开）、卡起作用时那一张探出来按印、成路「先机」盘中按大印、关主带石阵（她的卡在上沿、落点她挑、她说一句）、窄窗口。
+// 展开（点开）、卡起作用时那一张探出来按印、成路「先机」盘中按大印、关主带石阵（她的卡在上沿、落点她挑、她说一句）。
 // 覆盖 web/journey/hand.js、web/journey-view.js、web/css/journey.css 里手牌那一块。规则本身在 journey-boss-ways.test.ts。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间用 Playwright 的假时钟。光影关着。
 import type { Server } from "node:http";
@@ -16,7 +16,6 @@ declare const window: any;
 declare const document: any;
 
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 620 };
 const STAGE = 2;
 
 const O = { at: 0, stage: STAGE, seed: () => 11 };
@@ -209,20 +208,6 @@ describe.skipIf(!pw)("游历的手牌卡签、按印、成路的大印、关主�
     expect(s.say).toBe(`第 10 手，这一块我挑：${s.level.rocks[1]}。`);
     v = await deck(page);
     expect([v.hers!.cards[1].hot, v.hers!.cards[1].seal]).toEqual([true, true]);
-    await page.close();
-  });
-
-  it("窄窗口：手牌整个在窗口里，点开整张露出来", { timeout: 90_000 }, async () => {
-    const page = await openLevel(inGame({ cards: HAND }), NARROW);
-    await page.evaluate(() => window.__boardGamesDrawer?.(false));
-    await page.clock.runFor(3000);
-    let v = await deck(page);
-    expect(v.mine!.cards.length).toBe(5);
-    for (const c of v.mine!.cards) expect([c.left >= 0, c.right <= v.w]).toEqual([true, true]);
-    await clickSel(page, ".jr-deck .jr-hcard");
-    await page.clock.runFor(400);
-    v = await deck(page);
-    for (const c of v.mine!.cards) expect(c.bottom).toBeLessThanOrEqual(v.h + 12);
     await page.close();
   });
 });

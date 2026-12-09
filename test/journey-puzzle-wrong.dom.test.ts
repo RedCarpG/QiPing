@@ -19,7 +19,6 @@ declare const window: any;
 declare const document: any;
 
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 620 };
 const STAGE = 2;
 
 const O = { at: 0, stage: STAGE, seed: () => 11 };

@@ -67,7 +67,7 @@ describe.skipIf(!pw)("「对话」里的输入框能打字、回车发出去（�
           await page.clock.runFor(600);
           expect(await page.isVisible("#ask")).toBe(true);
           await typeAndSend(page, "su yi shou");
-          // 收起，再悬停拉开（窄窗口没有悬停拉开，只点）
+          // 收起，再悬停拉开（1000 宽以下没有悬停拉开，只点）
           await page.keyboard.press("Escape");
           await page.clock.runFor(600);
           if (size.width >= 1000) {

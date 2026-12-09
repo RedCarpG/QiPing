@@ -347,21 +347,13 @@ export function modelNote() {
       : "「让她用模型说话」在「扩展 ▸ 小游戏」里开关。";
 }
 
-/** 对话页她的神色（moodOf）：宽窗口在那一行下面、中间一个大字；窄窗口挪进那一行右边（「今天还能说」让出来），不另占一行。 */
+/** 对话页她的神色（moodOf）：在那一行下面、中间一个大字。 */
 function renderMood() {
   const box = $("mood");
-  const narrow = H.card.dataset.layout === "narrow";
   const row = /** @type {HTMLElement} */ ($("p-game").querySelector(".sub2"));
-  const want = narrow ? row : row.parentNode;
-  if (box.parentNode !== want || (!narrow && box.previousElementSibling !== row)) {
-    if (narrow) row.insertBefore(box, $("left"));
-    else row.after(box);
-  }
+  if (box.previousElementSibling !== row) row.after(box);
   const m = S.sub === "live" && S.prefs.tab === "game" ? moodOf() : null;
-  // 叫不了模型时那一格要说「她现在只说台词」：窄窗口里让给它
-  const warn = !!$("left").title;
-  box.hidden = !m || (narrow && warn);
-  $("left").classList.toggle("yield", narrow && !box.hidden);
+  box.hidden = !m;
   if (!m || box.hidden) return;
   if ($("mood-ch").textContent !== m.ch) {
     $("mood-ch").textContent = m.ch;

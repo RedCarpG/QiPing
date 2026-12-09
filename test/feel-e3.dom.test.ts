@@ -1,5 +1,5 @@
 // 吃子、提子在真页面里象棋你吃她、她吃你都碎（lead，拉长到碎完），侧边栏那一格里新进来的那颗从淡到实浮现；
-// 吃子同时将军是同一下；围棋提子飘进侧边栏（飞行层上有东西），数字一颗颗加、播完是提完的数；窄窗口、侧边栏收起时退回原地、数字照常加；
+// 吃子同时将军是同一下；围棋提子飘进侧边栏（飞行层上有东西），数字一颗颗加、播完是提完的数；侧边栏收起时退回原地、数字照常加；
 // 「少」不飘、「关」不播；悔棋直接放回（不倒放）；看以前的局（moves -1）、换一手试试（drop: false）不播。播完 rAF 归零。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用 Playwright 的假时钟（install 后 pauseAt）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -194,9 +194,8 @@ describe.skipIf(!pw)("吃子、提子（页面）", () => {
     await page.close();
   });
 
-  it("窄窗口（抽屉收着）、侧边栏收起：被提的子飘进桌上棋罐旁边的「提 N」（那一格一直在桌上），播完数字是提完的", { timeout: 60_000 }, async () => {
+  it("侧边栏收起：被提的子飘进桌上棋罐旁边的「提 N」（那一格一直在桌上），播完数字是提完的", { timeout: 60_000 }, async () => {
     for (const [prefs, width] of [
-      [{ game: "go" }, 560],
       [{ game: "go", collapsed: true }, 1200],
     ] as const) {
       const page = await open(prefs, width);

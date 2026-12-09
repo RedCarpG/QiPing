@@ -15,7 +15,7 @@ function setup(withConfirm: boolean, phase = "level") {
     render: () => {},
     ...(withConfirm ? { confirm: (o: Msg) => asked.push(o) } : {}),
   };
-  const ui = createJourneyUi({ ctx, game: "gomoku", data: () => ({ active: { phase, cards: [] } }), dropLevel: () => dropped++, boss: () => null, narrow: () => false } as never);
+  const ui = createJourneyUi({ ctx, game: "gomoku", data: () => ({ active: { phase, cards: [] } }), dropLevel: () => dropped++, boss: () => null } as never);
   return { ui, sent, asked, dropped: () => dropped };
 }
 

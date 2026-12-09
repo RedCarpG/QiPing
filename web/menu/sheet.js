@@ -5,7 +5,7 @@
 import { H, S } from "../page-state.js";
 import { SHEET_VARIANTS, canUse, firstBy, freshVariants, variantsFor, withSeen } from "../variants.js";
 import { GAME } from "../games/index.js";
-import { boardTight, slipEdge } from "../board-edge.js";
+import { slipEdge } from "../board-edge.js";
 import { PIECE_R, xqGeometry } from "../xq-geometry.js";
 import { KIND_NAME, SIDE_NAME, rollNext, sheetLine, sheetModes, sheetRows, sideOf, withSide } from "../kinds.js";
 import { motion } from "../motion.js";
@@ -453,15 +453,11 @@ function paintFresh() {
     if (on) b.setAttribute("aria-label", `${name}，新`);
     else b.removeAttribute("aria-label");
   }
-  // 宽、中窗口的新局页花样收在小单子里：小点挂在那一行的「换」上
+  // 新局页花样收在小单子里：小点挂在那一行的「换」上
   const sw = /** @type {HTMLElement} */ ($("variants").querySelector(".row-change"));
   const any = [...freshDots].some((k) => !$(`v-${k}`).hidden);
   sw.classList.toggle("fresh", any);
   sw.setAttribute("aria-label", any ? "换花样，有新的" : "换花样");
-  // 窄窗口花样并在「更多」里：小点挂在「更多」的「换」上
-  const ex = /** @type {HTMLElement} */ ($("sheet-extra").querySelector(".row-change"));
-  ex.classList.toggle("fresh", any);
-  ex.setAttribute("aria-label", any ? "换更多，有新的" : "换更多");
 }
 
 export function renderSheet() {
@@ -603,79 +599,18 @@ export function renderSheet() {
   renderCoach();
   paintRowVals();
   renderNewPage(np, sheet);
-  const narrow = np && document.getElementById("card")?.dataset.layout === "narrow";
-  foldMore(narrow);
-  // 宽、中窗口：右栏摊开六行以上（围棋、象棋开了限时）放不下，行矮一点，免得压到底下的罐、盒
-  sheet.toggleAttribute("data-dense", np && !narrow && npRows() >= 6);
-  // 窄窗口：底下那一栏变高变矮了（让子局多一行小字、开了限时……），棋盘跟着重排
-  if (narrow && Math.abs(colNeed() - needAt) > 2) queueMicrotask(H.layout);
-  // 宽、中窗口：多了、少了一行，压不压到罐跟着变
-  else if (np) veilCol();
+  // 右栏摊开六行以上（围棋、象棋开了限时）放不下，行矮一点，免得压到底下的罐、盒
+  sheet.toggleAttribute("data-dense", np && npRows() >= 6);
+  // 多了、少了一行，压不压到罐跟着变
+  if (np) veilCol();
 }
 
 /** 新局页右栏摊开着的几行（路数那一行在标题底下，不算）。 */
 const NP_ROWS = ["sheet-levels", "sheet-side", "sheet-limit", "sheet-coach", "variants", "sheet-hc", "sheet-xqhc", "jq-set"];
 const npRows = () => NP_ROWS.filter((id) => !!document.getElementById(id)?.getClientRects().length).length;
 
-/** 窄窗口并进「更多」的几行：行的 id → 它原来在哪个外框里（外框藏着这一行也不出）。 */
-const MORE_ROWS = /** @type {const} */ ([
-  ["sheet-hc", "go-set"],
-  ["sheet-xqhc", "xq-set"],
-  ["sheet-limit", null],
-  ["variants", null],
-  ["jq-set", "xq-set"],
-]);
-/** 搬走的行原来的位置（一个空注释占着，搬回去插在它前面）。 */
-const moreHome = new Map();
-
 /**
- * 窄窗口（手机）新局页：限时、花样、让子并成一行「更多」——把那几行搬进「更多」的小单子，一段一样；
- * 不窄了、不在新局页了就搬回原处。行上写看得见的那几样现在是什么（「不限时 · 不开花样」）。
- * @param {boolean} on
- */
-export function foldMore(on) {
-  const extra = $("sheet-extra");
-  const pop = /** @type {HTMLElement} */ (extra.querySelector(".more-pop"));
-  const shownNow = (/** @type {string} */ id, /** @type {string | null} */ wrap) => !$(id).hidden && !(wrap && $(wrap).hidden);
-  const parts = [];
-  for (const [id, wrap] of MORE_ROWS) {
-    const row = $(id);
-    if (on) {
-      if (!moreHome.has(id)) {
-        const mark = document.createComment(id);
-        row.before(mark);
-        moreHome.set(id, mark);
-      }
-      if (row.parentElement !== pop) pop.append(row);
-      const vis = shownNow(id, wrap);
-      row.toggleAttribute("data-gone", !vis);
-      if (vis) parts.push(moreVal(id, row));
-    } else {
-      const mark = moreHome.get(id);
-      if (mark) {
-        mark.before(row);
-        mark.remove();
-        moreHome.delete(id);
-      }
-      row.removeAttribute("data-gone");
-    }
-  }
-  extra.hidden = !on || !parts.length;
-  if (extra.hidden && extra.hasAttribute("data-open")) closeRows();
-  /** @type {HTMLElement} */ (extra.querySelector(".row-val")).textContent = parts.join(" · ");
-}
-
-/** 「更多」那一行上这一样怎么写：关着的写「不限时」「不让子」「不开花样」，开着的写值（限时只写档，「限时中」）。 */
-function moreVal(/** @type {string} */ id, /** @type {HTMLElement} */ row) {
-  const val = /** @type {HTMLElement} */ (row.querySelector(".row-val"));
-  const v = val.textContent ?? "";
-  if (id === "sheet-limit") return v === "不限时" || !v ? "不限时" : `限时${v.split(" ")[0]}`;
-  if (!val.classList.contains("off")) return v;
-  return id === "sheet-hc" || id === "sheet-xqhc" ? "不让子" : "不开花样";
-}
-
-/**
- * 新局页每一行中间「值」那一列（宽、中窗口；窄窗口、笺的样子里不出）：难度、限时写选着的那一档；
+ * 新局页每一行中间「值」那一列（笺的样子里不出）：难度、限时写选着的那一档；
  * 花样写开着的几样，一样没开写「不开」。选项本身（单选、小签）的状态 renderSettings、renderLimit 已经摆好了。
  */
 function paintRowVals() {
@@ -857,15 +792,10 @@ $("sheet-modes").addEventListener("click", (e) => {
 });
 
 /**
- * 摆新局页：天元（棋盘正中）上的子、右栏。宽窗口右栏在棋盘右边桌面上、上沿和棋盘齐、底在你那只罐上面；窄窗口在棋盘下面。
- * g：棋盘在 #wrap 里的位置 { x, y, s }、窗口 { W, H }、纸签宽 tab、让给右栏的空隙 gap、右栏宽 w、宽窗口右栏最低到哪 bottom、
- * 宽窗口你那只罐（盒）的上沿 propTop、narrow
+ * 摆新局页：天元（棋盘正中）上的子、右栏。右栏在棋盘右边桌面上、上沿和棋盘齐、底在你那只罐上面。
+ * g：棋盘在 #wrap 里的位置 { x, y, s }、窗口 { W, H }、纸签宽 tab、让给右栏的空隙 gap、右栏宽 w、右栏最低到哪 bottom、
+ * 你那只罐（盒）的上沿 propTop
  */
-/** 窄窗口新局页：棋盘下面那一栏整个摊开要多高（layout 照它让棋盘小一点，不滚、行不挤在一起）；不在新局页是 0。 */
-export function npNeed() {
-  needAt = colNeed();
-  return needAt;
-}
 /** 栏里排着的那几样（不算浮着的小单子、悬停说明）最下沿到栏顶多高，加上栏的下边距。 */
 const colNeed = () => {
   const col = /** @type {HTMLElement | null} */ (document.querySelector("#sheet[data-np] .sheet-col"));
@@ -873,24 +803,18 @@ const colNeed = () => {
   const top = col.getBoundingClientRect().top - col.scrollTop;
   let bottom = top;
   for (const el of col.querySelectorAll("h2, #sheet-sealed, #sheet-nomodel, #sheet-ask, #sheet-side, #sheet-coach, [data-row]")) {
-    if (el.closest(".more-pop")) continue;
     const r = el.getBoundingClientRect();
     if (r.height) bottom = Math.max(bottom, r.bottom);
   }
   return Math.ceil(bottom - top + parseFloat(getComputedStyle(col).paddingBottom));
 };
-/** 上次 layout 照着让棋盘的那个高（npNeed 量的）。 */
-let needAt = 0;
 
 export function placeNewPage(g) {
   if (!S.npOn) return;
-  foldMore(g.narrow);
   const sheet = $("sheet");
-  // 点的地方：五子棋、围棋是天元，象棋是河界正中，都在画布正中；窄窗口象棋盘贴着上沿排（web/xq-geometry.js），
-  // 河界照格距算。象棋那两枚子的半径照格距和 PIECE_R，和盘上的子一样大
-  const tight = boardTight();
-  const xq = S.kind === "xiangqi" ? xqGeometry(g.s, slipEdge(), tight) : null;
-  const cy = xq && tight ? xq.y0 + 4.5 * xq.step : g.s / 2;
+  // 点的地方：五子棋、围棋是天元，象棋是河界正中，都在画布正中。象棋那两枚子的半径照格距和 PIECE_R，和盘上的子一样大
+  const xq = S.kind === "xiangqi" ? xqGeometry(g.s, slipEdge()) : null;
+  const cy = g.s / 2;
   sheet.style.setProperty("--np-cx", `${Math.round(g.x + g.s / 2)}px`);
   sheet.style.setProperty("--np-cy", `${Math.round(g.y + cy)}px`);
   npBoardAt = [g.s / 2, cy];
@@ -899,50 +823,38 @@ export function placeNewPage(g) {
   const r = xq ? xq.step * PIECE_R : (g.s / (n + 1)) * 0.47;
   sheet.style.setProperty("--np-r", `${Math.round(r)}px`);
   // 象棋河上那两段字的字号按画布边长（约 1/12.8 格 × PIECE_R），不跟着子缩：矮的中窗口格距小、字照旧看得清
-  if (xq) sheet.style.setProperty("--np-t", `${Math.round(tight ? r : (g.s / 12.8) * PIECE_R)}px`);
+  if (xq) sheet.style.setProperty("--np-t", `${Math.round((g.s / 12.8) * PIECE_R)}px`);
   else sheet.style.removeProperty("--np-t");
   const col = /** @type {HTMLElement} */ (sheet.querySelector(".sheet-col"));
-  let left;
-  let top;
-  let width;
-  let maxH;
-  if (g.narrow) {
-    left = 8;
-    top = Math.round(g.y + g.s + 6);
-    width = Math.max(160, g.W - 16 - g.tab);
-    maxH = Math.max(90, g.H - top - 8);
-  } else {
-    left = Math.round(g.x + g.s + g.gap);
-    top = Math.round(Math.max(8, g.y, g.top ?? 0));
-    width = Math.max(160, Math.min(g.w, g.W - left - g.tab - g.gap));
-    maxH = Math.max(120, g.bottom - top);
-  }
+  const left = Math.round(g.x + g.s + g.gap);
+  const top = Math.round(Math.max(8, g.y, g.top ?? 0));
+  const width = Math.max(160, Math.min(g.w, g.W - left - g.tab - g.gap));
+  const maxH = Math.max(120, g.bottom - top);
   col.style.left = `${left}px`;
   col.style.top = `${top}px`;
   col.style.width = `${width}px`;
   col.style.maxHeight = `${maxH}px`;
-  propTopAt = g.narrow ? null : (g.propTop ?? null);
+  propTopAt = g.propTop ?? null;
   veilCol();
   paintNpLit();
 }
 
-/** 宽、中窗口你那只罐（盒）的上沿（#wrap 里的 y）；窄窗口 null（罐从窗口边露进来，压不到栏）。 */
+/** 你那只罐（盒）的上沿（#wrap 里的 y）。 */
 let propTopAt = /** @type {number | null} */ (null);
 /** 最后一行压进罐（盒）不到这么多（px）算贴着，不垫纸：只是那条虚线碰到罐边，字压不到。 */
 const VEIL_TOUCH = 8;
 /**
- * 宽、中窗口右栏不滚，矮窗口放不下的那几行就排在你的罐（盒）上面，深色木纹上字看不清：
+ * 右栏不滚，矮窗口放不下的那几行就排在你的罐（盒）上面，深色木纹上字看不清：
  * 这时栏底下从罐上沿起垫一层糊开的纸（.sheet-col[data-veil]），罐照旧在原处、开局照旧从原处走。
  */
 function veilCol() {
   const col = /** @type {HTMLElement | null} */ (document.querySelector("#sheet[data-np] .sheet-col"));
   if (!col) return;
-  const narrow = document.getElementById("card")?.dataset.layout === "narrow";
   const top = col.getBoundingClientRect().top - ($("wrap").getBoundingClientRect().top);
   const need = colNeed();
   const pad = parseFloat(getComputedStyle(col).paddingBottom);
   const at = propTopAt;
-  const over = !S.npOn || narrow || at == null ? 0 : top + need - pad - at;
+  const over = !S.npOn || at == null ? 0 : top + need - pad - at;
   col.toggleAttribute("data-veil", over > VEIL_TOUCH);
   if (at != null && over > VEIL_TOUCH) {
     col.style.setProperty("--np-veil-top", `${Math.round(at - top)}px`);

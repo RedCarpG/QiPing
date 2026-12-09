@@ -16,7 +16,6 @@ declare const window: any;
 declare const document: any;
 
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 620 };
 const STAGE = 2;
 const KIT = { gomoku: J.GOMOKU_KIT, xiangqi: J.XIANGQI_KIT, go: J.GO_KIT } as const;
 type Game = keyof typeof KIT;
@@ -174,12 +173,6 @@ describe.skipIf(!pw)("游历的底子：出发先挑一张、茶歇三样、赌�
     expect(v.all).toContain("手上没有能磨的卡。");
     await clickSel(page, "section[aria-label=去一张卡] button");
     expect((await look(page)).fineGrades).toEqual(["精"]);
-    await page.close();
-    // 窄窗口：四枚签竖着排，不横着溢出
-    page = await open(tea({}), NARROW);
-    expect((await look(page)).wide).toBe(false);
-    const lefts = await page.evaluate(() => [...document.querySelectorAll(".jr-tea section")].map((x: any) => Math.round(x.getBoundingClientRect().left)));
-    expect(new Set(lefts).size).toBe(1);
     await page.close();
   });
 

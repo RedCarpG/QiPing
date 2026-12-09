@@ -35,8 +35,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
   });
 
   /** 开一页（假时钟），给偏好；reduced：减少动效（换签不等淡出）。 */
-  async function open(prefs: Msg = {}, { reduced = true, narrow = false, size = null as { width: number; height: number } | null } = {}) {
-    const page = await browser.newPage({ viewport: size ?? (narrow ? { width: 380, height: 560 } : { width: 760, height: 520 }) });
+  async function open(prefs: Msg = {}, { reduced = true, size = null as { width: number; height: number } | null } = {}) {
+    const page = await browser.newPage({ viewport: size ?? { width: 760, height: 520 } });
     // 记下画布上用过的字（坐标的字号）
     await page.addInitScript(() => {
       const w = window as unknown as { __fonts: string[]; CanvasRenderingContext2D: { prototype: object } };
@@ -500,29 +500,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
   }, 30_000);
 
-  it("窄窗口：让子、限时、花样并成一行「更多」，换开的小单子里一段一样、点了不收；不窄了搬回原处", async () => {
-    let page = await open({ game: "xiangqi" }, { narrow: true });
-    expect(await page.isVisible("#sheet-more")).toBe(false);
-    expect(await page.isVisible("#sheet-extra")).toBe(true);
-    expect(await page.isVisible("#sheet-xqhc")).toBe(false);
-    expect(await page.textContent("#sheet-extra > .row-val")).toMatch(/^不让子/);
-    await page.click("#sheet-extra .row-change");
-    expect(await page.isVisible("#sheet-xqhc")).toBe(true);
-    await page.click('#sheet-xqhc [data-xqhc="knight"]');
-    // 点了一档单子不收，行上跟着写
-    expect(await page.isVisible("#sheet-xqhc")).toBe(true);
-    expect(await page.textContent("#sheet-extra > .row-val")).toMatch(/^她让你单马/);
-    await page.keyboard.press("Escape");
-    expect(await page.isVisible("#sheet-xqhc")).toBe(false);
-    // 拉宽窗口：让子回到自己那一行
-    await page.setViewportSize({ width: 760, height: 520 });
-    await page.clock.runFor(300);
-    expect(await page.isVisible("#sheet-extra")).toBe(false);
-    expect(await page.isVisible("#sheet-xqhc")).toBe(true);
-    expect(await page.evaluate(() => (document.getElementById("sheet-xqhc") as unknown as { parentElement: { id: string } }).parentElement.id)).toBe("xq-set");
-    await page.close();
-    // 宽、中窗口的新局页没有「细则」：围棋路数、让子，象棋让子各占一行
-    page = await open({ game: "go" });
+  it("宽、中窗口的新局页没有「细则」：围棋路数、让子，象棋让子各占一行", async () => {
+    let page = await open({ game: "go" });
     expect(await page.isVisible("#sheet-more")).toBe(false);
     expect(await page.isVisible("#sheet-size")).toBe(true);
     expect(await page.isVisible("#sheet-hc")).toBe(true);
@@ -612,15 +591,6 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await clickKind(page, "go");
     expect((await state(page)).kind).toBe("go");
     expect(await page.evaluate(() => document.getElementById("wrap")!.className)).toBe("");
-    await page.close();
-  }, 20_000);
-
-  it("窄窗口：签照样在上沿，换棋种不用拉抽屉", async () => {
-    const page = await open({}, { narrow: true });
-    expect(await page.isVisible("#k-xiangqi")).toBe(true);
-    await clickKind(page, "xiangqi");
-    expect((await state(page)).kind).toBe("xiangqi");
-    expect(await page.isVisible("#sheet")).toBe(true);
     await page.close();
   }, 20_000);
 
@@ -726,18 +696,6 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
   }, 20_000);
 
-  it("窄布局的切换点照旧：宽 600 是宽布局，599 是窄的（底下一条 + 抽屉）；窄的字是 那一套", async () => {
-    // 两个宽度各开一页（拖窗口时是 ResizeObserver 报的，它跟着渲染帧走，假时钟停着时不报）
-    const layout = (page: Page) => page.evaluate(() => (document as unknown as { getElementById(i: string): { dataset: { layout: string } } }).getElementById("card").dataset.layout);
-    const wide = await open(MID, { size: { width: 600, height: 620 } });
-    expect(await layout(wide)).toBe("wide");
-    await wide.close();
-    const narrow = await open(MID, { size: { width: 599, height: 620 } });
-    expect(await layout(narrow)).toBe("narrow");
-    expect((await sizes(narrow)).body).toBe(OLD.body);
-    await narrow.close();
-  }, 20_000);
-
   it("设置「字号」小 · 中 · 大：挂在 <html data-text>，记进偏好，再开窗照记的", async () => {
     const page = await open({ tab: "settings", ...MID }, { size: { width: 1080, height: 720 } });
     const mid = (await sizes(page)).body;
@@ -784,12 +742,11 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     expect(r.sent).toEqual([]);
   }, 30_000);
 
-  it("细则展开、字号大：默认窗口、窄窗口里笺都放得下（「开始」在窗口里，笺不出棋盘那一块），中间那块放不下时自己滚", async () => {
+  it("细则展开、字号大：默认窗口、760 × 520 里笺都放得下（「开始」在窗口里，笺不出棋盘那一块），中间那块放不下时自己滚", async () => {
     for (const [game, size] of [
       ["go", { width: 1200, height: 780 }],
       ["xiangqi", { width: 1200, height: 780 }],
       ["gomoku", { width: 1200, height: 780 }],
-      ["go", { width: 380, height: 560 }],
       ["xiangqi", { width: 760, height: 520 }],
     ] as const) {
       const page = await open({ game, sheetMore: true }, { size });
@@ -879,22 +836,6 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       await page.close();
     }
   }, 60_000);
-  it("窄窗口：玩法签横在上沿棋签后面，点了直接进；新局页上没有「换玩法」那一行", async () => {
-    const page = await open({}, { narrow: true });
-    expect(await page.isVisible("#modes")).toBe(true);
-    expect(await page.getAttribute("#modes", "aria-orientation")).toBe("horizontal");
-    expect(await page.isVisible("#sheet-modes")).toBe(false);
-    // 和棋签同一行
-    const [k, m] = await Promise.all(["#kinds", "#modes"].map((s) => page.evaluate((q) => (document.querySelector(q) as unknown as { getBoundingClientRect(): { top: number } }).getBoundingClientRect().top, s)));
-    expect(Math.abs(k - m)).toBeLessThan(8);
-    await page.click('#modes [data-rail="puzzle"]');
-    expect(await page.getAttribute('#modes [data-rail="puzzle"]', "aria-selected")).toBe("true");
-    expect(await page.isVisible("#sheet")).toBe(false);
-    await page.click('#modes [data-rail="play"]');
-    expect(await page.isVisible("#sheet")).toBe(true);
-    expect(await page.getAttribute("#sheet", "data-np")).toBe("");
-    await page.close();
-  }, 20_000);
 
   // ── 界面问题全修──────────────────────────────
 
@@ -995,14 +936,6 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     const b = await st();
     expect(b.more).toBe(false);
     expect(b.fade).toBe(false);
-    await page.close();
-  }, 20_000);
-
-  it("窄窗口：玩法难度写在第二行状态后面，上沿那一格只写「玩法」", async () => {
-    const page = await open({}, { narrow: true });
-    await playGomoku(page);
-    expect(await page.textContent("#nstatus")).toBe("轮到你 · 棋逢对手"); // 上沿只写轮到谁、不写「对弈 · 」
-    expect(await page.textContent("#modeline")).toBe("玩法");
     await page.close();
   }, 20_000);
 

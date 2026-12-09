@@ -16,7 +16,6 @@ import { BIG_TEXT } from "../feel-end.js";
 import { motion } from "../motion.js";
 
 const SLICE_MS = 10;
-const NARROW = 600;
 const OK_KEYS = new Set(["Escape", "Enter", " "]);
 /** 换页的过渡多长（毫秒；CSS 的 jr-swap 同一个数）。 */
 export const SWAP_MS = 420;
@@ -89,7 +88,6 @@ export function createJourneyShell(ctx, o) {
    * slip：{ why, used, total, forgiven, failed }；text 是整句（读屏念的、换成别的一句以前留着）。
    */
   const sayOops = (slip, text) => (say = { text, tone: slip.failed ? "no" : "hint", at: Date.now(), slip });
-  const narrow = () => document.getElementById("card")?.dataset.layout === "narrow" || window.innerWidth < NARROW;
   const levelName = (node) => `第 ${node.layer + 1} 层 · ${TYPE_NAME[node.type]}`;
   const ui = createJourneyUi({
     ctx,
@@ -101,7 +99,6 @@ export function createJourneyShell(ctx, o) {
     boss: (id) => o.boss(id),
     levelName,
     dropLevel: () => dropLevel(),
-    narrow,
   });
   const send = o.plainSend ? (m) => ctx.send(m) : ui.send;
   const levelKey = (r) => `${r.seed}:${r.level.node}:${r.level.attempt}`;
@@ -704,7 +701,6 @@ export function createJourneyShell(ctx, o) {
     sayIt,
     sayOops,
     levelName,
-    narrow,
     newLevel,
     settle,
     checkPuzzle,

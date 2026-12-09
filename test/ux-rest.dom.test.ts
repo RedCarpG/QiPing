@@ -1,5 +1,5 @@
 // 剩下的 6 处在真页面上走一遍
-// 刚解锁的花样自动展开细则一次、带小点；侧边栏长说明默认收起；窄窗口底下四个页名；上沿第一格带「你执什么」不截断；
+// 刚解锁的花样自动展开细则一次、带小点；侧边栏长说明默认收起；菜单那一项跟着玩法改名；上沿第一格带「你执什么」不截断；
 // 键盘提示在棋盘下沿、和「下一步」并存。复盘画法的纯逻辑在 ux-rest.test.ts。
 // 要无头 Chromium（Playwright）：装了才跑，没装（比如 CI）整组跳过。时间一律用 Playwright 的假时钟。
 import type { Server } from "node:http";
@@ -21,7 +21,6 @@ const web = join(__dirname, "..", "web");
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "adaptive", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", seenNew: [] as string[], sides: { gomoku: "first", go: "first", xiangqi: "first" } };
 const BANK = JSON.parse(readFileSync(join(web, "puzzles", "gomoku-win.json"), "utf8")) as Msg[];
 const WIDE = { width: 1200, height: 780 };
-const NARROW = { width: 380, height: 560 };
 const CAN = (ids: string[], debug = false) => ({ type: "access", access: { debug, as: null, stage: 2, real: 2, stageName: "棋友", can: Object.fromEntries(ids.map((id) => [id, true])) } });
 const C15 = "ABCDEFGHIJKLMNO";
 const at = (n: string) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
@@ -85,58 +84,6 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     throw new Error("残局没摆好");
   }
 
-  it("第 1 条（窄窗口）：刚解锁的花样，小点挂在「更多」那一行的「换」上；点开小单子那一样也带点，当场记成看过", async () => {
-    const page = await open({ seenNew: ["blitz"] }, { size: NARROW, msgs: [CAN(["blitz", "series"])] });
-    const sw = "#sheet-extra .row-change";
-    expect(await page.isVisible("#sheet")).toBe(true);
-    expect(await page.isVisible("#sheet-more")).toBe(false);
-    expect(await page.evaluate((s) => document.querySelector(s).classList.contains("fresh"), sw)).toBe(true);
-    expect(await page.getAttribute(sw, "aria-label")).toBe("换更多，有新的");
-    await page.click(sw);
-    expect(await dots(page)).toEqual(["三局两胜"]);
-    // 不只靠小点：读屏、悬停都说「新」
-    expect(await page.getAttribute("#v-series", "aria-label")).toBe("三局两胜，新");
-    expect(await page.getAttribute("#v-blitz", "aria-label")).toBeNull();
-    // 花样各是什么写在悬停上；难度那一档的意思也在悬停上
-    expect(await page.getAttribute("#v-series", "title")).toMatch(/^新 · 三局两胜\n三局两胜：.*只在对弈里用，下一局起生效。$/);
-    expect(await page.getAttribute("#v-blitz", "title")).toMatch(/^限时：/);
-    expect(await page.$("#variants-note")).toBeNull();
-    expect(await page.getAttribute("#lv-adaptive", "title")).toMatch(/^棋逢对手：/);
-    const saved = await lastPrefs(page);
-    expect(saved?.seenNew).toEqual(["blitz", "series"]);
-    expect(saved?.sheetMore).toBeFalsy();
-    // 点了那一样：小点去掉，单子不收（一次勾几样）
-    await page.click("#v-series");
-    expect(await dots(page)).toEqual([]);
-    expect(await page.isVisible("#v-series")).toBe(true);
-    expect(await page.evaluate((s) => document.querySelector(s).classList.contains("fresh"), sw)).toBe(false);
-    expect(await page.getAttribute(sw, "aria-label")).toBe("换更多");
-    expect(await page.textContent("#sheet-extra > .row-val")).toBe("不限时 · 三局两胜");
-    await page.close();
-  }, 30_000);
-
-  it("第 1 条（窄窗口）：关窗重开（偏好里记着看过）不带点；下着的时候解锁的，下一次回新局页才带点", async () => {
-    let page = await open({ seenNew: ["blitz", "series"] }, { size: NARROW, msgs: [CAN(["blitz", "series"])] });
-    expect(await page.evaluate(() => document.querySelector("#sheet-extra .row-change").classList.contains("fresh"))).toBe(false);
-    expect(await dots(page)).toEqual([]);
-    await page.close();
-    // 下着棋时她提了镜子局：笺没开着，不动；下完回新局页 → 带小点
-    page = await open({ seenNew: [] }, { size: NARROW });
-    await playGomoku(page);
-    await deliver(page, [CAN(["mirror"])]);
-    expect(await page.isVisible("#sheet")).toBe(false);
-    expect((await lastPrefs(page))?.seenNew ?? []).toEqual([]);
-    await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
-    await page.clock.runFor(1500);
-    await page.click("#menubtn");
-    await page.click('#menu [data-go="new"]');
-    await page.clock.runFor(300);
-    expect(await page.isVisible("#sheet-extra")).toBe(true);
-    expect(await dots(page)).toEqual(["镜子局"]);
-    expect((await lastPrefs(page))?.seenNew).toEqual(["mirror"]);
-    await page.close();
-  }, 30_000);
-
   it("第 1 条（宽、中窗口）：新局页花样是一行，刚解锁的花样小点挂在那一行的「换」上（读屏「换花样，有新的」）；点开小单子那一样也带点，点了就都去掉", async () => {
     const page = await open({ seenNew: [] }, { msgs: [CAN(["series"])] });
     const sw = "#variants .row-change";
@@ -199,45 +146,8 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await page.close();
   }, 30_000);
 
-  it("第 3 条：窄窗口底下四个页名——换成 Esc 菜单：点哪页就整屏那一页，左上「‹ 菜单」；Esc 回菜单、再 Esc 回棋桌", async () => {
-    const page = await open({}, { size: NARROW });
-    await playGomoku(page);
-    const pg = () => page.evaluate(() => document.getElementById("card").dataset.page ?? null);
-    // 点进去的是哪一页：#side 里没藏的那个 #p-…
-    const tab = () => page.evaluate(() => document.querySelector("#side > .page:not([hidden])")?.id.slice(2));
-    // 底下那一条（#traytabs，B3 删了）不要了：整个窗口是棋桌
-    expect(await page.isVisible("#menu")).toBe(false);
-    // Esc：菜单（焦点在第一项）；菜单里有 对局那三样、棋缘、设置
-    await page.evaluate(() => document.getElementById("board").blur());
-    await page.keyboard.press("Escape");
-    expect(await page.isVisible("#menu")).toBe(true);
-    // 菜单里拿掉了「收起小窗」（它其实是关窗，和右上 × 一样；最小化写进给主线的提案）
-    expect(await page.evaluate(() => [...document.querySelectorAll("#menu [data-go]")].filter((b: any) => !b.hidden).map((b: any) => b.dataset.go))).toEqual(["back", "new", "old", "bond", "ai", "settings"]); // 多了「对手」；没有「暂停」（菜单开着棋就停着） // 「和她说话」并进了右边那张「这一局」；下着时没有「复盘本局」
-    expect(await page.evaluate(() => document.activeElement?.dataset.go)).toBe("back");
-    // 点「棋缘」：整屏那一页，菜单收起来，左上「‹ 菜单 棋缘」
-    await page.click('#menu [data-go="bond"]');
-    expect(await pg()).toBe("bond");
-    expect(await tab()).toBe("bond");
-    expect(await page.isVisible("#p-bond")).toBe(true);
-    expect(await page.isVisible("#menu")).toBe(false);
-    expect(await page.textContent("#menuback")).toContain("棋缘");
-    // Esc 回菜单，再 Esc 回棋桌
-    await page.keyboard.press("Escape");
-    expect(await pg()).toBe(null);
-    expect(await page.isVisible("#menu")).toBe(true);
-    await page.keyboard.press("Escape");
-    expect(await page.isVisible("#menu")).toBe(false);
-    // 「‹ 菜单」也回菜单
-    await openPage(page, "settings");
-    expect(await tab()).toBe("settings");
-    await page.click("#menuback");
-    expect(await pg()).toBe(null);
-    expect(await page.isVisible("#menu")).toBe(true);
-    await page.close();
-  }, 30_000);
-
-  it("第 3 条：残局里第二个页名跟着叫「残局」；她说了话那一条多一行，页名还在", async () => {
-    const page = await open({}, { size: NARROW });
+  it("第 3 条：残局里菜单那一项跟着叫「残局」，点了是残局那一页", async () => {
+    const page = await open();
     await puzzle(page);
     // 菜单里那一项跟着叫「残局」
     await page.evaluate(() => document.getElementById("menubtn").click());
@@ -267,36 +177,6 @@ describe.skipIf(!pw)("剩下的 6 处（页面）", () => {
     await page.close();
   }, 30_000);
 
-  it("第 4 条：窄窗口第二行一行写完；放不下时第二格的条件从后往前去掉，不截半个词、不折行", async () => {
-    let page = await open({}, { size: NARROW });
-    await playGomoku(page);
-    expect(await page.textContent("#nstatus")).toBe("轮到你 · 棋逢对手");
-    expect(await fits(page, "#nstatus")).toBe(true);
-    await page.close();
-    // 开着限时、三局两胜：第一格只写「轮到你」，整句放得下（以前放不下、去掉最后一项）；剩多久看盘边的印，这里只写「限时」
-    page = await open({ blitz: true, series: true }, { size: NARROW, msgs: [CAN(["blitz", "series"])] });
-    await playGomoku(page);
-    const t = (await page.textContent("#nstatus"))!;
-    expect(t).toMatch(/^轮到你 · 棋逢对手 · 限时 · 三局两胜 0 : 0$/);
-    expect(await fits(page, "#nstatus")).toBe(true);
-    // 悬停写全
-    expect(await page.getAttribute("#nstatus", "title")).toContain("三局两胜 0 : 0");
-    // 只有你那一枚时间印，在盘上面；棋盘下面她说的那一行（两行长）压不着它
-    await page.evaluate(() => window.__deliver({ type: "her", id: "t1", kind: "moment", text: "这一手你想好了没有？慢慢来，时间可不等人哦。", via: "line", done: true, turn: 4 }));
-    expect(await page.evaluate(() => document.querySelectorAll("#tseals .tseal").length)).toBe(1);
-    expect(await page.isVisible("#tseals .you")).toBe(true);
-    const r = await page.evaluate(() => {
-      const box = (s: string) => {
-        const b = document.querySelector(s)!.getBoundingClientRect();
-        return { top: b.top, bottom: b.bottom, left: b.left, right: b.right };
-      };
-      return { seal: box("#tseals .you"), board: box("#board"), line: box("#oneline") };
-    });
-    expect(r.seal.top).toBeGreaterThanOrEqual(0);
-    expect(r.seal.bottom).toBeLessThanOrEqual(r.board.top);
-    expect(r.line.bottom > r.seal.top && r.line.top < r.seal.bottom && r.line.right > r.seal.left && r.line.left < r.seal.right).toBe(false);
-    await page.close();
-  }, 30_000);
 
   it("第 4 条：宽窗口挤的时候（760 × 520）第一格退到不带执什么的，按钮不被挤出去", async () => {
     const page = await open({}, { size: { width: 760, height: 520 } });

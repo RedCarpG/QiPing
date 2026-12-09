@@ -349,7 +349,6 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
     expect(await page.textContent("#bond")).not.toContain("让她写一句");
     expect(await page.textContent("#bond figcaption")).toBe("题记");
     expect(await page.textContent("#bond")).not.toContain("你们是");
-    expect(await page.textContent("#menuback-name")).not.toBe("棋缘");
     await page.click("#bond .alb-back");
     expect(await page.isVisible("#olds-album")).toBe(true);
     // 导出整本（docs/standalone.md §18）：单独运行时插件交给浏览器下载，这一行照 how 写；在「棋录」这一页也要更新
