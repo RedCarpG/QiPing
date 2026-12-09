@@ -25,7 +25,7 @@ let server: Server;
 let browser: Browser;
 let base = "";
 
-type P = { type: string; x: number; y: number; color?: number; x0: number; y0: number; x1: number; y1: number };
+type P = { type: string; x: number; y: number; color?: number; who?: string; x0: number; y0: number; x1: number; y1: number };
 
 describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上来垫雾（页面）", () => {
   beforeAll(async () => {
@@ -58,7 +58,7 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       return { props: window.__boardGamesProps() as P[], board: { x: b.left - wr.left, y: b.top - wr.top, s: b.width } };
     });
 
-  it("1200×780：右边一卷竹简、一只杯，右上一把壶；900×640：竹简放不下，只有杯和壶；两种窗口她那只罐都在棋盘上沿（最高到「枰」下面），不往下挪", async () => {
+  it("1200×780：右边一卷竹简，右上她的壶和杯，棋盘左下你的杯；900×640：竹简放不下；两种窗口她那只罐都在棋盘上沿（最高到「枰」下面），不往下挪", async () => {
     for (const [w, h] of [
       [1200, 780],
       [900, 640],
@@ -66,12 +66,19 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       const page = await open(w, h);
       const { props, board } = await state(page);
       const kinds = props.map((p) => p.type).sort();
-      expect(kinds, `${w}`).toEqual(w === 1200 ? ["bamboo", "bowl", "bowl", "cup", "teapot"] : ["bowl", "bowl", "cup", "teapot"]);
+      expect(kinds, `${w}`).toEqual(w === 1200 ? ["bamboo", "bowl", "bowl", "cup", "cup", "teapot"] : ["bowl", "bowl", "cup", "cup", "teapot"]);
       const her = props.find((p) => p.type === "bowl" && p.color === 2)!;
       expect(Math.abs(her.y0 - Math.max(board.y, TOP_CLEAR)), `${w}`).toBeLessThan(1);
       for (const p of props.filter((q) => q.type !== "bowl")) {
-        expect(p.x0, `${w} ${p.type}`).toBeGreaterThan(board.x + board.s);
-        expect(p.x1, `${w} ${p.type}`).toBeLessThanOrEqual(w);
+        if (p.who === "you") {
+          // 你的杯在棋盘左边、她那只罐底下
+          expect(p.x1, `${w} ${p.type}`).toBeLessThan(board.x);
+          expect(p.y0, `${w} ${p.type}`).toBeGreaterThan(her.y1);
+          expect(p.x0, `${w} ${p.type}`).toBeGreaterThanOrEqual(0);
+        } else {
+          expect(p.x0, `${w} ${p.type}`).toBeGreaterThan(board.x + board.s);
+          expect(p.x1, `${w} ${p.type}`).toBeLessThanOrEqual(w);
+        }
       }
       // 光照层关着时画在 #props 上
       expect(await page.evaluate(() => !document.getElementById("props").hidden)).toBe(true);

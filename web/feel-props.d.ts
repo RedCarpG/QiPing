@@ -5,9 +5,9 @@ export type Prop =
   | { type: "box"; who: "you" | "her"; x: number; y: number; w: number; h: number; pieces: Cap[] }
   | { type: "incense"; x: number; y: number; w: number; h: number; seed?: number }
   | { type: "bamboo"; x: number; y: number; u: number; n: number; rot: number; seed: number }
-  | { type: "cup"; x: number; y: number; r: number; seed: number }
-  | { type: "teapot"; x: number; y: number; R: number; ang: number; seed: number };
-export type Box = { x0: number; y0: number; x1: number; y1: number };
+  | { type: "cup"; who?: "you" | "her"; x: number; y: number; r: number; tea?: number; seed: number }
+  | { type: "teapot"; who?: "you" | "her"; x: number; y: number; R: number; ang: number; seed: number };
+export type Box = { x0: number; y0: number; x1: number; y1: number; round?: boolean };
 export function propsFor(o: {
   kind: string;
   W: number;
@@ -19,10 +19,12 @@ export function propsFor(o: {
   caps?: Cap[];
   /** 限时的局在下：棋盘右边加一只香盒（web/incense.js）。 */
   incense?: boolean;
-  /** 放不放竹简、茶杯、茶壶（默认放）。 */
+  /** 右边那一条、右上角的竹简、茶具放不放（默认放；左下角你的杯照放）。 */
   extras?: boolean;
+  /** 摆件不能压的地方（深色主题的月、「对话」那一行）。 */
+  avoid?: Box[];
 }): Prop[];
-export function extrasFor(o: { kind: string; W: number; H: number; board: { x: number; y: number; s: number } | null; incense?: { x: number; y: number; w: number; h: number } | null }): Prop[];
+export function extrasFor(o: { kind: string; W: number; H: number; board: { x: number; y: number; s: number } | null; incense?: { x: number; y: number; w: number; h: number } | null; avoid?: Box[]; right?: boolean }): Prop[];
 export function propBox(p: Prop): Box;
 export function propsKey(list: Prop[]): string;
 export function litPainter(c?: { black: string; white: string }): {

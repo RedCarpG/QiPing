@@ -1,9 +1,11 @@
 // 桌上的竹简、茶杯、茶壶（web/table-props.js）和「字压在摆件上给一层雾」的截图：五子棋下着几手、她说了一句。
 //   <尺寸>-<浅深>[-lit]：1440×900、1200×780（浅、深、光影开白天）、900×640、844×390；timer-*：开了限时（香盒占右边那一条）；
-//   go-*、xq-*：围棋、象棋；close-slips、close-pot：1200 浅色那两块放大；herline-*：她竖写的那一句压在她的罐上的那一档。
+//   go-*、xq-*：围棋、象棋；herline-*：她竖写的那一句压在她的罐上的那一档。
+//   close-tr、close-bl（1200 浅、深）：右上角她的壶和杯、棋盘左下角你的杯（b 还有你的小壶）放大。
+//   puzzle-*：残局（题签占着右边那一条，只留左下角你的杯）；newpage-*：五子棋新局页。
 // node test/screens/shoot-table-props.mjs [--out <目录>] [--only <名字的一部分>] [--web <web 目录>]（截改前的样子时 --web 指旧的 web/）。
 // 要 Playwright；光影开的要显卡，拿不到走 swiftshader，慢。图不进 git。
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +41,9 @@ const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", ad
 const LIMIT = { gomoku: "mid", go: "mid", xiangqi: "fast" };
 const LEFT = { type: "left", available: true, left: { round: 4, day: 71, dayMax: 100, low: false, ready: true, level: "normal" } };
 const ACCESS = { type: "access", access: { debug: false, as: null, stage: 2, real: 2, stageName: "棋友", can: { blitz: true, series: true } } };
+// 残局：取一道三步杀（同 layout-scenes.mjs）
+const BANK = JSON.parse(readFileSync(join(here, "..", "..", "web", "puzzles", "gomoku-win.json"), "utf8"));
+const PUZ = BANK.find((p) => p.kind === "vct" && p.n === 3 && p.level === 2) ?? BANK[0];
 const MOVES = ["H8", "I9", "I7", "G9", "J6", "K5"].map(at);
 const SAY = { type: "her", id: "l1", kind: "opening", text: "认真下哦，输了可别赖我。", via: "line", done: true, turn: 0 };
 const LONG = { type: "her", id: "l2", kind: "moment", text: "这一手你想好了没有？慢慢来，我不催你，反正今天也没别的事。", via: "line", done: true, turn: 6 };
@@ -46,12 +51,15 @@ const LONG = { type: "her", id: "l2", kind: "moment", text: "这一手你想好�
 const SCENES = {
   "1440-light": { w: 1440, h: 900 },
   "1200-light": { w: 1200, h: 780, close: true },
-  "1200-dark": { w: 1200, h: 780, theme: "dark" },
+  "1200-dark": { w: 1200, h: 780, theme: "dark", close: true },
   "1200-lit": { w: 1200, h: 780, lit: true },
   "1200-dark-lit": { w: 1200, h: 780, theme: "dark", lit: true },
   "900-light": { w: 900, h: 640 },
   "900-ledger": { w: 900, h: 640, ledger: true },
+  "900-dark": { w: 900, h: 640, theme: "dark" },
   "844-light": { w: 844, h: 390 },
+  "844-dark": { w: 844, h: 390, theme: "dark" },
+  "667-light": { w: 667, h: 375 },
   "timer-1200": { w: 1200, h: 780, limit: true },
   "timer-900": { w: 900, h: 640, limit: true },
   "go-1200": { w: 1200, h: 780, game: "go" },
@@ -59,6 +67,10 @@ const SCENES = {
   "herline-900": { w: 900, h: 640, says: [SAY, LONG] },
   "herline-844": { w: 844, h: 390, says: [SAY, LONG] },
   "herline-1024": { w: 1024, h: 640, says: [SAY, LONG] },
+  "puzzle-1200": { w: 1200, h: 780, puzzle: true },
+  "puzzle-844": { w: 844, h: 390, puzzle: true },
+  "newpage-1200": { w: 1200, h: 780, newpage: true },
+  "newpage-844": { w: 844, h: 390, newpage: true },
 };
 
 const names = Object.keys(SCENES).filter((n) => !only || n.includes(only));
@@ -77,10 +89,16 @@ for (const name of names) {
   await page.goto(`${base}?${q}`);
   await page.evaluate(() => document.fonts.ready);
   const deliver = (msgs) => page.evaluate((ms) => ms.forEach((m) => window.__deliver(m)), msgs);
-  await deliver([{ type: "prefs", prefs: { ...PREFS, lighting: s.lit ? "live" : "off", game: s.game ?? "gomoku", ...(s.limit ? { limit: LIMIT } : {}) }, talkLevel: "normal" }, LEFT, ACCESS]);
+  const mode = s.puzzle ? { tab: "primer", mode: "puzzle", level: "adaptive" } : {};
+  await deliver([{ type: "prefs", prefs: { ...PREFS, lighting: s.lit ? "live" : "off", game: s.game ?? "gomoku", ...mode, ...(s.limit ? { limit: LIMIT } : {}) }, talkLevel: "normal" }, LEFT, ACCESS]);
   const game = s.game ?? "gomoku";
-  await page.evaluate(([mv, g]) => window.__boardGamesSetup(mv, { you: "black", game: g }), [game === "gomoku" ? MOVES : [], game]);
-  await deliver([{ type: "record-id", id: "20261208-201500-a1b2" }, ...(s.says ?? [SAY])]);
+  if (s.puzzle) {
+    await page.evaluate(() => window.__boardGamesPrimer.puzzle("page"));
+    await deliver([{ type: "puzzle", view: { level: PUZ.level, done: 12, own: 9, total: BANK.length, puzzle: PUZ, brk: false } }]);
+  } else if (!s.newpage) {
+    await page.evaluate(([mv, g]) => window.__boardGamesSetup(mv, { you: "black", game: g }), [game === "gomoku" ? MOVES : [], game]);
+    await deliver([{ type: "record-id", id: "20261208-201500-a1b2" }, ...(s.says ?? [SAY])]);
+  }
   await page.clock.runFor(s.limit ? 10_000 : 1500);
   if (s.ledger) {
     await page.click("#ledger-toggle").catch(() => {});
@@ -100,9 +118,11 @@ for (const name of names) {
     };
     const wr = document.getElementById("wrap").getBoundingClientRect();
     // 摆件的外框换成窗口坐标（截放大图用）
-    const props = window.__boardGamesProps?.().map((p) => ({ type: p.type, x0: p.x0 + wr.left, y0: p.y0 + wr.top, x1: p.x1 + wr.left, y1: p.y1 + wr.top })) ?? null;
+    const props = window.__boardGamesProps?.().map((p) => ({ type: p.type, who: p.who, x0: p.x0 + wr.left, y0: p.y0 + wr.top, x1: p.x1 + wr.left, y1: p.y1 + wr.top })) ?? null;
     const hazes = [...document.querySelectorAll(".prop-haze")].map((e) => e.dataset.for);
-    return { board: r("board"), herline: r("herline"), props, hazes, lighting: window.__boardGamesLighting?.mode?.() ?? null };
+    const m = document.querySelector(".atmo .ink .ink-moon")?.getBoundingClientRect();
+    const moon = m?.width ? [Math.round(m.left), Math.round(m.top), Math.round(m.width), Math.round(m.height)] : null;
+    return { board: r("board"), moon, chat: r("chat-toggle"), desk: r("prdesk"), sheet: r("sheet"), herline: r("herline"), props, hazes, lighting: window.__boardGamesLighting?.mode?.() ?? null };
   });
   report[name] = info;
   console.log(name, JSON.stringify(info));
@@ -117,10 +137,14 @@ for (const name of names) {
       const y1 = Math.min(s.h, Math.max(...ext.map((e) => e[3])) + pad);
       return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
     };
-    const slips = pick(["bamboo", "cup"]);
-    if (slips.length) await page.screenshot({ path: join(out, "close-slips.png"), clip: boxOf(slips, 40) });
-    const pot = pick(["teapot"]);
-    if (pot.length) await page.screenshot({ path: join(out, "close-pot.png"), clip: boxOf(pot, 40) });
+    const tag = s.theme === "dark" ? "-dark" : "";
+    // 右上角：壶和她的杯（改前只有壶）；左下角：你的杯、你的小壶（改前没有，截棋盘左下角那一块对照）
+    const tr = info.props.filter((p) => (p.type === "teapot" && p.who !== "you") || (p.type === "cup" && p.who === "her"));
+    if (tr.length) await page.screenshot({ path: join(out, `close-tr${tag}.png`), clip: boxOf(tr, 40) });
+    const bl = info.props.filter((p) => p.who === "you");
+    const b = info.board;
+    const blBox = bl.length ? boxOf(bl, 40) : { x: Math.max(0, b[0] - 200), y: b[1] + b[3] - 180, width: 240, height: Math.min(s.h - (b[1] + b[3] - 180), 220) };
+    await page.screenshot({ path: join(out, `close-bl${tag}.png`), clip: blBox });
   }
   await page.close();
 }

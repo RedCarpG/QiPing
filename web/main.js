@@ -3909,16 +3909,17 @@ function placeSlips() {
   const you = S.kind === "xiangqi" ? 1 : S.npOn ? npYou() : (alt()?.youColor?.() ?? playNow().youColor?.() ?? 1);
   // 限时的局：棋盘右边一只香盒（web/incense.js），放不下（或窄窗口）就只出写秒数的小印
   const incense = on && !!incenseNow();
-  // 竹简、茶杯、茶壶：题签、新局页占着棋盘右边那一条时不放（那一栏的字直接写在桌上）
+  // 竹简、茶壶、她的杯：题签、新局页占着棋盘右边那一条时不放（那一栏的字直接写在桌上）；左下角你的杯照放
   const extras = !S.deskOn && !S.npOn;
-  const placed = on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, incense, extras }) : [];
+  const avoid = on ? propAvoid(wr) : [];
+  const placed = on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, incense, extras, avoid }) : [];
   propsLast = placed;
   propsBoard = b;
   incenseLast = placed.find((p) => p.type === "incense") ?? null;
   renderTimeSeals();
   // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   const list = swapBowls(placed, you);
-  const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, extras }) : list;
+  const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, extras, avoid }) : list;
   renderHazes(on ? list : [], wr);
   renderCapMarks(on ? full : [], capsAll, W);
   renderWho(on ? full : [], you, W);
@@ -3943,6 +3944,20 @@ function placeSlips() {
       renderBoard();
     });
   }
+}
+/**
+ * 竹简、茶杯、茶壶不能压的地方（#wrap 里的 CSS 像素）：深色主题右上那轮月（浅色主题也照样避开，换主题摆件不挪）、左下「对话」那一行。
+ */
+function propAvoid(/** @type {DOMRect} */ wr) {
+  const out = [];
+  const moon = document.querySelector(".atmo .ink .ink-moon");
+  const chat = $("chat-toggle");
+  // 月按圆算（round），「对话」按方块、四边多让一点
+  for (const [e, pad, round] of /** @type {[Element | null, number, boolean][]} */ ([[moon, 0, true], [chat && !chat.hidden ? chat : null, 6, false]])) {
+    const r = e?.getBoundingClientRect();
+    if (r && r.width > 0 && r.height > 0) out.push({ x0: r.left - wr.left - pad, y0: r.top - wr.top - pad, x1: r.right - wr.left + pad, y1: r.bottom - wr.top + pad, round });
+  }
+  return out;
 }
 /** 桌上这几样字压到摆件上时垫雾（她那一句、最左那一列、矮窗口左上的状态、「对话」那一行）。 */
 const HAZE_TEXT = ["herline", "kinds", "modes", "mid", "chat-toggle"];

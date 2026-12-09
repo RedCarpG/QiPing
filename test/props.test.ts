@@ -63,44 +63,94 @@ describe("桌上的摆件", () => {
   });
 });
 
-// 四种窗口里棋盘摆在哪（#wrap 里的 CSS 像素，和页面量出来的一样）：默认窗口、宽、中、手机横屏
+// 几种窗口里棋盘摆在哪（#wrap 里的 CSS 像素，和页面量出来的一样）：默认窗口、宽、中、两种手机横屏
 const SIZES = {
   "1440x900": { W: 1440, H: 900, board: { x: 329, y: 46, s: 818 } },
   "1200x780": { W: 1200, H: 780, board: { x: 267, y: 46, s: 698 } },
   "900x640": { W: 900, H: 640, board: { x: 182, y: 46, s: 558 } },
   "844x390": { W: 844, H: 390, board: { x: 238, y: 0, s: 390 } },
+  "667x375": { W: 667, H: 375, board: { x: 164, y: 0, s: 375 } },
 } as const;
 const hit = (a: Box, b: Box, pad = 0) => a.x0 < b.x1 + pad && b.x0 < a.x1 + pad && a.y0 < b.y1 + pad && b.y0 < a.y1 + pad;
 const types = (l: Prop[]) => l.map((p) => p.type).sort();
 
 describe("竹简、茶杯、茶壶", () => {
-  it("宽窗口、默认窗口、手机横屏：棋盘右边那一条靠下一卷竹简、一只杯，右上角一把壶；中等窗口竹简放不下，只放杯和壶", () => {
+  const mineOf = (l: Prop[]) => l.filter((p) => (p.type === "cup" || p.type === "teapot") && p.who === "you");
+  const hersOf = (l: Prop[]) => l.filter((p) => (p.type === "cup" || p.type === "teapot") && p.who === "her");
+  // 壶身是圆的：壶嘴伸向杯时两个外框会叠一角，按壶身的圆和杯的圆算碰不碰
+  const touches = (a: Prop, b: Prop) => {
+    if ((a.type === "teapot" && b.type === "cup") || (a.type === "cup" && b.type === "teapot")) {
+      const pot = a.type === "teapot" ? a : (b as Extract<Prop, { type: "teapot" }>);
+      const cup = a.type === "cup" ? a : (b as Extract<Prop, { type: "cup" }>);
+      return Math.hypot(pot.x - cup.x, pot.y - cup.y) < pot.R + cup.r;
+    }
+    return hit(propBox(a), propBox(b));
+  };
+
+  it("右边那一条靠下一卷竹简（中等窗口、小的手机横屏放不下）；右上角她的壶和杯；棋盘左下角你的杯", () => {
     for (const [name, o] of Object.entries(SIZES)) {
+      const narrow = name === "900x640" || name === "667x375";
       const l = extrasFor({ kind: "gomoku", ...o });
-      expect(types(l), name).toEqual(name === "900x640" ? ["cup", "teapot"] : ["bamboo", "cup", "teapot"]);
+      expect(types(l), name).toEqual(narrow ? ["cup", "cup", "teapot"] : ["bamboo", "cup", "cup", "teapot"]);
+      expect(hersOf(l).map((p) => p.type).sort(), name).toEqual(["cup", "teapot"]);
+      expect(mineOf(l).map((p) => p.type), name).toEqual(["cup"]);
     }
   });
 
-  it("都在棋盘右边、窗口里，不压棋盘、不压你那只罐，彼此不叠；壶在上头，竹简、杯在下半截挨着罐", () => {
+  it("她的壶、杯和竹简在棋盘右边，你的杯在棋盘左边她那只罐底下；都在窗口里，不压棋盘、罐，彼此不碰", () => {
     for (const [name, o] of Object.entries(SIZES)) {
       const all = propsFor({ kind: "gomoku", ...o, you: 1 });
-      const mine = propBox(all.find((p) => p.type === "bowl" && p.color === 1)!);
+      const bowlsBox = all.filter((p) => p.type === "bowl").map(propBox);
       const extra = all.filter((p) => p.type === "bamboo" || p.type === "cup" || p.type === "teapot");
-      const boardBox = { x0: o.board.x, y0: o.board.y, x1: o.board.x + o.board.s, y1: o.board.y + o.board.s };
+      const mine = mineOf(extra);
+      const her = propBox(all.find((p) => p.type === "bowl" && p.color === 2)!);
       for (const p of extra) {
         const b = propBox(p);
-        expect(b.x0, `${name} ${p.type}`).toBeGreaterThan(boardBox.x1);
-        expect(b.x1, `${name} ${p.type}`).toBeLessThanOrEqual(o.W);
-        expect(b.y0, `${name} ${p.type}`).toBeGreaterThanOrEqual(TOP_CLEAR);
-        expect(hit(b, mine), `${name} ${p.type} 压着罐`).toBe(false);
+        const at = `${name} ${p.type} ${"who" in p ? p.who : ""}`;
+        if (mine.includes(p)) {
+          expect(b.x1, at).toBeLessThan(o.board.x);
+          expect(b.x0, at).toBeGreaterThanOrEqual(0);
+          expect(b.y0, at).toBeGreaterThan(her.y1);
+          expect(b.y1, at).toBeLessThanOrEqual(Math.min(o.H, o.board.y + o.board.s));
+        } else {
+          expect(b.x0, at).toBeGreaterThan(o.board.x + o.board.s);
+          expect(b.x1, at).toBeLessThanOrEqual(o.W);
+          expect(b.y0, at).toBeGreaterThanOrEqual(TOP_CLEAR);
+        }
+        for (const bb of bowlsBox) expect(hit(b, bb), `${at} 压着罐`).toBe(false);
       }
-      for (let i = 0; i < extra.length; i++) for (let j = i + 1; j < extra.length; j++) expect(hit(propBox(extra[i]), propBox(extra[j])), name).toBe(false);
-      const pot = extra.find((p) => p.type === "teapot")!;
-      const cup = extra.find((p) => p.type === "cup")!;
-      expect(pot.y).toBeLessThan(cup.y);
-      expect(cup.y).toBeGreaterThan(o.H / 2);
-      expect(propBox(cup).y1).toBeLessThan(rightPropTop("gomoku", o.board.s, o.H));
+      for (let i = 0; i < extra.length; i++) for (let j = i + 1; j < extra.length; j++) expect(touches(extra[i], extra[j]), name).toBe(false);
+      const pot = hersOf(extra).find((p) => p.type === "teapot")!;
+      const cup = hersOf(extra).find((p) => p.type === "cup")!;
+      // 她的杯就在壶旁边
+      expect(Math.hypot(cup.x - pot.x, cup.y - pot.y), name).toBeLessThan(pot.R * 2.6);
+      expect(mineOf(extra).find((p) => p.type === "cup"), name).toBeTruthy();
     }
+  });
+
+  it("两只杯是一套：一样大小，茶剩得不一样多、茶渍（seed）不一样", () => {
+    const l = extrasFor({ kind: "go", ...SIZES["1200x780"] });
+    const [a, b] = l.filter((p): p is Extract<Prop, { type: "cup" }> => p.type === "cup");
+    expect(a.r).toBe(b.r);
+    expect(a.tea).not.toBe(b.tea);
+    expect(a.seed).not.toBe(b.seed);
+    expect(propsKey([a])).not.toBe(propsKey([{ ...a, tea: b.tea }]));
+  });
+
+  it("不压 avoid：深色主题的月（按圆算）在她的杯默认的地方，杯换到壶的另一边；「对话」在你的杯那里，杯往上挪", () => {
+    const o = SIZES["1200x780"];
+    const herCup = (l: Prop[]) => l.find((p): p is Extract<Prop, { type: "cup" }> => p.type === "cup" && p.who === "her")!;
+    const base = herCup(extrasFor({ kind: "gomoku", ...o }));
+    const moon = { x0: base.x - 30, y0: base.y - 30, x1: base.x + 30, y1: base.y + 30, round: true };
+    const l = extrasFor({ kind: "gomoku", ...o, avoid: [moon] });
+    const moved = herCup(l);
+    expect(moved).toBeTruthy();
+    expect(Math.hypot(moved.x - base.x, moved.y - base.y)).toBeGreaterThan(30 * 0.84 + moved.r);
+    const myBase = extrasFor({ kind: "gomoku", ...o }).find((p) => p.type === "cup" && p.who === "you")!;
+    const chat = { x0: myBase.x - 50, y0: myBase.y - 10, x1: myBase.x + 50, y1: myBase.y + 40 };
+    const mine = extrasFor({ kind: "gomoku", ...o, avoid: [chat] }).find((p) => p.type === "cup" && p.who === "you");
+    expect(mine).toBeTruthy();
+    expect(hit(propBox(mine!), chat)).toBe(false);
   });
 
   it("同一局、同样的窗口：每次摆得一样（不跳）；三种棋各一套样子", () => {
@@ -109,25 +159,25 @@ describe("竹简、茶杯、茶壶", () => {
     expect(propsKey(extrasFor({ kind: "go", ...o }))).not.toBe(propsKey(extrasFor({ kind: "gomoku", ...o })));
   });
 
-  it("限时（香盒占着右边那一条）：竹简让开不放，杯挪到香盒和刻度数字右边、放不下就不放；壶不压香盒", () => {
+  it("限时（香盒占着右边那一条）：竹简让开不放；她的壶、杯不压香盒；你的杯照旧在棋盘左下角", () => {
     for (const [name, o] of Object.entries(SIZES)) {
       const all = propsFor({ kind: "gomoku", ...o, incense: true });
       const inc = all.find((p) => p.type === "incense");
       if (!inc || inc.type !== "incense") continue;
       expect(all.some((p) => p.type === "bamboo"), name).toBe(false);
       const ib = { ...propBox(inc), x1: inc.x + inc.w / 2 + 30 };
-      for (const p of all.filter((q) => q.type === "cup" || q.type === "teapot")) expect(hit(propBox(p), ib), `${name} ${p.type}`).toBe(false);
-      const cup = all.find((p) => p.type === "cup");
-      if (cup) expect(propBox(cup).x0).toBeGreaterThan(ib.x1);
+      for (const p of hersOf(all)) expect(hit(propBox(p), ib), `${name} ${p.type}`).toBe(false);
+      expect(mineOf(all).length, name).toBe(1);
     }
-    // 宽窗口香盒右边还放得下杯；中等窗口放不下
-    expect(propsFor({ kind: "gomoku", ...SIZES["1200x780"], incense: true }).some((p) => p.type === "cup")).toBe(true);
-    expect(propsFor({ kind: "gomoku", ...SIZES["900x640"], incense: true }).some((p) => p.type === "cup")).toBe(false);
   });
 
-  it("题签、新局页占着右边那一条（extras: false）不放；棋盘没摆不放", () => {
-    const l = propsFor({ kind: "gomoku", ...SIZES["1200x780"], extras: false });
-    expect(types(l)).toEqual(["bowl", "bowl"]);
+  it("题签、新局页占着右边那一条（extras: false）：右边、右上角的不放，左下角你的杯照放；棋盘没摆不放", () => {
+    for (const [name, o] of Object.entries(SIZES)) {
+      const l = propsFor({ kind: "gomoku", ...o, extras: false });
+      expect(types(l), name).toEqual(["bowl", "bowl", "cup"]);
+      const mine = mineOf(l)[0];
+      expect(mine && propsKey([mine]), name).toBe(propsKey(mineOf(propsFor({ kind: "gomoku", ...o }))));
+    }
     expect(extrasFor({ kind: "gomoku", W: 1200, H: 780, board: null })).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@
 // 桌上的摆件。
 //   五子棋、围棋：一黑一白两只枣木棋罐，罐里满满的子；象棋：一只扁木棋盒，吃掉的子落进去（两方的都在里面）。
 //   她那只在棋盘左边那一条的上头，你那只在窗口右下角；桌面窄了就从画面边上半露进来。
-//   另有几样小摆件（web/table-props.js）：棋盘右边那一条靠下一卷竹简、一只茶杯，桌子右上角一把紫砂壶（extrasFor）。
+//   另有几样小摆件（web/table-props.js）：棋盘右边那一条靠下一卷竹简，桌子右上角她的紫砂壶和杯，棋盘左下角你的杯（extrasFor）。
 //   摆件的位置只看棋盘和窗口，不给字让路：字压到摆件上时，main.js 在字底下垫一层雾（renderMists）。
 // 怎么画：
 //   - 光照层开着（gl）：web/feel-lighting.js 合成底色、高度、材质三张图时用 litPainter 画，和桌子、棋盘、子一起算光和影子。
@@ -27,7 +27,7 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
  * slips：纸签那一块（现在不看它）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
  * incense：限时的局在下（棋盘右边加一只香盒，web/incense.js；放不下就不加）。
- * extras：放不放竹简、茶杯、茶壶（题签、新局页占着棋盘右边那一条时 main.js 给 false）。
+ * extras：右边那一条、右上角的竹简、茶具放不放（题签、新局页占着棋盘右边那一条时 main.js 给 false；左下角你的杯照放）。avoid 照给 extrasFor。
  * 位置只按棋盘和窗口算，不看左上那一列、她那一句这些字：字压上来由字那边垫雾。
  */
 const INCENSE_SEED = /** @type {Record<string, number>} */ ({ gomoku: 3, go: 7, xiangqi: 11 });
@@ -37,7 +37,7 @@ export function propsFor(o) {
   const q = o.incense ? incenseSpot({ W: o.W, H: o.H, board: o.board, bottom: rightPropTop(o.kind, o.board.s, o.H) }) : null;
   // 每种棋一炷样子略不同的香（seed）：同一局里不变
   const inc = q ? { ...q, seed: INCENSE_SEED[o.kind] ?? 1 } : null;
-  const extra = o.extras === false ? [] : extrasFor({ kind: o.kind, W: o.W, H: o.H, board: o.board, incense: inc });
+  const extra = extrasFor({ kind: o.kind, W: o.W, H: o.H, board: o.board, incense: inc, avoid: o.avoid ?? [], right: o.extras !== false });
   return [...list, ...(inc ? [inc] : []), ...extra];
 }
 function basicProps({ kind, W, H, board, caps = [], you = 1 }) {
@@ -120,18 +120,35 @@ const POT_EDGE = 10;
 /** 茶杯、茶壶的大小（罐的半径的几倍）。 */
 const CUP_K = 0.42;
 const POT_K = 0.66;
+/** 两只杯里茶剩多少（茶面占杯口的几成）：她那只喝得多一点，两只不像一个模子印的。 */
+const TEA = { you: 0.66, her: 0.57 };
 /** 每种棋一套略不同的样子（竹简歪的角度、纹、墨）：同一局里不变。 */
 const EXTRA_SEED = /** @type {Record<string, number>} */ ({ gomoku: 5, go: 9, xiangqi: 13 });
+/** @typedef {{ x0: number, y0: number, x1: number, y1: number, round?: boolean }} Rect */
+/** 两块不挨着（留 pad）；b 带 round 是一个圆（月），按圆心到 a 的距离算。 */
+const apart = (/** @type {Rect} */ a, /** @type {Rect & { round?: boolean }} */ b, pad = 6) => {
+  if (b.round) {
+    const cx = (b.x0 + b.x1) / 2;
+    const cy = (b.y0 + b.y1) / 2;
+    // 月的光晕外面一圈淡到看不见，按直径的 0.42 算
+    return Math.hypot(Math.max(a.x0 - cx, 0, cx - a.x1), Math.max(a.y0 - cy, 0, cy - a.y1)) >= (b.x1 - b.x0) * 0.42 + pad;
+  }
+  return a.x1 + pad <= b.x0 || b.x1 + pad <= a.x0 || a.y1 + pad <= b.y0 || b.y1 + pad <= a.y0;
+};
+const inside = (/** @type {Rect} */ b, /** @type {Rect} */ area) => b.x0 >= area.x0 && b.x1 <= area.x1 && b.y0 >= area.y0 && b.y1 <= area.y1;
 
 /**
- * 竹简、茶杯、茶壶放哪（#wrap 里的 CSS 像素）。只按棋盘和窗口算：
+ * 竹简、茶杯、茶壶放哪（#wrap 里的 CSS 像素）。只按棋盘、窗口和 avoid 算：
  *   - 棋盘右边那一条（棋盘右沿外 → 窗口右边让出「本局」那一条；下到你那只罐 / 盒上面）：
- *     放得下竹简（宽、高都够）就靠下放竹简、竹简下面一只杯，挨着你那只罐；放不下竹简只放杯（中等窗口）。
- *   - 限时的局（incense 给了香盒）：香盒占着这一条的中间，竹简让开不放；杯照旧，挪到香盒（连刻度数字）右边，那边放不下就不放。
- *   - 茶壶在桌子右上角（右边那一条的上头，壶嘴朝棋盘那边）：和竹简、杯、香盒碰上就不放。
- * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null }} o
+ *     放得下竹简（宽、高都够）就靠下放一卷竹简，挨着你那只罐；限时的局香盒占着这一条，竹简不放。
+ *   - 桌子右上角：她的紫砂壶（壶嘴朝棋盘那边），壶旁边她的那只杯（先试壶嘴底下，再试壶底下、壶左边）；
+ *     和竹简、香盒、avoid 碰上就不放。
+ *   - 棋盘左下角（棋盘左边、下沿齐棋盘下沿）：你的那只杯；压着 avoid 就往上挪，放不下（太窄、压着她那只罐）就不放。
+ * right：右边那一条和右上角放不放（题签、新局页占着右边那一条时 false；左下角你的杯照放）。
+ * avoid：不能压的地方（深色主题的月（round：按圆算）、左下「对话」那一行；main.js 量好给进来，深浅主题一样避开，换主题摆件不跳）。
+ * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null, avoid?: Rect[], right?: boolean }} o
  */
-export function extrasFor({ kind, W, H, board, incense = null }) {
+export function extrasFor({ kind, W, H, board, incense = null, avoid = [], right: rightOn = true }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const u = unitOf(board.s);
   const seed = EXTRA_SEED[kind] ?? 1;
@@ -144,27 +161,52 @@ export function extrasFor({ kind, W, H, board, incense = null }) {
   const out = [];
   const r = Math.round(u * CUP_K);
   const sz = slipsSize(u);
-  if (!incense && cw >= sz.w + u * 0.3 && ch >= sz.h + u * 1.2) {
-    const cx = left + cw / 2;
-    const y = Math.max(top + sz.h / 2 + u * 0.12, bottom - u * 1.1 - sz.h / 2);
-    // 竹简略歪一点（每种棋不一样）
-    out.push({ type: "bamboo", x: cx + u * 0.08, y, u, n: 7, rot: -0.04 - ((seed * 7) % 5) * 0.012, seed });
-    out.push({ type: "cup", x: cx + u * 0.15, y: y + sz.h / 2 + u * 0.62, r, seed });
-  } else if (incense) {
-    // 香盒连右边写刻度数字的那一截（incense.js 的 NUM_ROOM）
-    const ix = incense.x + incense.w / 2 + 30;
-    const x = Math.max(ix + r + 8, right - r - 4);
-    if (x + r <= right && ch >= 2 * r + 8) out.push({ type: "cup", x, y: bottom - r - u * 0.2, r, seed });
-  } else if (cw >= 2 * r + 12 && ch >= 2 * r + 8) out.push({ type: "cup", x: left + cw / 2, y: bottom - r - u * 0.2, r, seed });
-  // 茶壶：右上角，壶把朝窗口边、壶嘴朝左下（棋盘那边）
-  const R = Math.round(u * POT_K);
-  const ang = Math.PI * 0.84;
-  const x = W - POT_EDGE - R * 1.56;
-  const pot = { type: "teapot", x, y: top + R * 1.05, R, ang, seed };
-  const pb = /** @type {{ x0: number, y0: number, x1: number, y1: number }} */ (tablePropBox(pot));
-  const clear = (/** @type {{ x0: number, y0: number, x1: number, y1: number } | null} */ b) => !b || pb.x1 + 6 < b.x0 || pb.x0 > b.x1 + 6 || pb.y1 + 6 < b.y0 || pb.y0 > b.y1 + 6;
-  const others = [...out.map((p) => tablePropBox(p)), incense ? { x0: incense.x - incense.w / 2, y0: incense.y - incense.h / 2, x1: incense.x + incense.w / 2 + 30, y1: incense.y + incense.h / 2 } : null];
-  if (pb.x0 >= left && pb.y1 <= bottom && others.every(clear)) out.unshift(pot);
+  const incBox = incense ? { x0: incense.x - incense.w / 2, y0: incense.y - incense.h / 2, x1: incense.x + incense.w / 2 + 30, y1: incense.y + incense.h / 2 } : null;
+  // 右边那一条、右上角（题签、新局页占着时不放）
+  if (rightOn) {
+    if (!incense && cw >= sz.w + u * 0.3 && ch >= sz.h + u * 0.6) {
+      const cx = left + cw / 2;
+      const y = Math.max(top + sz.h / 2 + u * 0.12, bottom - u * 0.35 - sz.h / 2);
+      // 竹简略歪一点（每种棋不一样）
+      out.push({ type: "bamboo", x: cx + u * 0.08, y, u, n: 7, rot: -0.04 - ((seed * 7) % 5) * 0.012, seed });
+    }
+    const blocked = () => [...out.map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
+    // 她的壶：右上角，壶把朝窗口边、壶嘴朝左下（棋盘那边）
+    const strip = { x0: left, y0: top, x1: right + STRIP_EDGE - POT_EDGE, y1: bottom };
+    const R = Math.round(u * POT_K);
+    const ang = Math.PI * 0.84;
+    const pot = { type: "teapot", who: "her", x: W - POT_EDGE - R * 1.56, y: top + R * 1.05, R, ang, seed };
+    const pb = /** @type {Rect} */ (tablePropBox(pot));
+    if (inside(pb, strip) && blocked().every((b) => apart(pb, b))) out.unshift(pot);
+    // 她的杯：壶旁边（壶嘴底下 → 壶底下 → 壶左边），不压「本局」那一条
+    const cupArea = { x0: left, y0: top, x1: right, y1: bottom };
+    const tipX = pot.x + Math.cos(ang) * R * 1.78;
+    const tipY = pot.y + Math.sin(ang) * R * 1.78;
+    const others = [...out.filter((p) => p !== pot).map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
+    const herCup = [
+      [tipX - r * 0.15, tipY + r + 6],
+      [Math.min(right - r, pot.x + R * 0.2), pb.y1 + 8 + r],
+      [pb.x0 - 10 - r, pot.y + R * 0.2],
+    ]
+      .map(([x, y]) => ({ type: "cup", who: "her", x, y, r, tea: TEA.her, seed: seed + 50 }))
+      .find((c) => {
+        const cb = /** @type {Rect} */ (tablePropBox(c));
+        // 壶嘴底下那一处挨着壶身：按圆算不碰壶身、在壶嘴尖下面就行（外框会和壶的外框叠一角）
+        const potOk = !out.includes(pot) || apart(cb, pb) || (Math.hypot(c.x - pot.x, c.y - pot.y) >= R + r + 6 && cb.y0 >= tipY + 3);
+        return inside(cb, cupArea) && potOk && others.every((b) => apart(cb, b));
+      });
+    if (herCup) out.push(herCup);
+  }
+  // 棋盘左下角：你的杯
+  const area = { x0: 6, y0: leftPropBottom(kind, board.s, board.y) + 10, x1: board.x - 4, y1: H - 4 };
+  const base = Math.min(board.y + board.s, H - CORNER_PAD);
+  const myCup = [base - r - u * 0.1, ...avoid.filter((b) => !b.round).map((b) => b.y0 - 8 - r)]
+    .map((y) => ({ type: "cup", who: "you", x: board.x - STRIP_GAP - r - u * 0.15, y, r, tea: TEA.you, seed }))
+    .find((c) => {
+      const cb = /** @type {Rect} */ (tablePropBox(c));
+      return inside(cb, area) && avoid.every((b) => apart(cb, b));
+    });
+  if (myCup) out.push(myCup);
   return out;
 }
 

@@ -1,6 +1,7 @@
 // @ts-check
 // 桌上的小摆件（棋罐、棋盒以外的）：一卷半展开的竹简、一只粗瓷茶杯、一把紫砂壶。
-//   放哪由 feel-props.js 的 extrasFor 算（棋盘右边那一条：竹简 + 杯靠下、挨着你那只罐；壶在桌子右上角）。
+//   放哪由 feel-props.js 的 extrasFor 算（棋盘右边那一条：竹简靠下、挨着你那只罐；桌子右上角她的壶和杯；棋盘左下角你的杯）。
+//   两只杯是一套（同样的瓷），茶剩得不一样多（tea）、茶渍按 seed 各不相同。
 //   都是俯视，光从左上来、影子往右下，和罐、盒同一个方向；哑光、用旧了的样子；同一局里样子不变（按 seed 定），不动。
 // 怎么画：
 //   - 光照层关着（#props）：tablePropAlbedo(g, p, "light" | "dark") 自己带上光影（明暗、软影子）。
@@ -49,8 +50,8 @@ export function tablePropBox(/** @type {any} */ p) {
 /** 摆件的 key（变了光照层才重新合成）。 */
 export function tablePropKey(/** @type {any} */ p) {
   const at = `${Math.round(p.x)},${Math.round(p.y)}`;
-  if (p.type === "cup") return `c:${at},${Math.round(p.r)}:${p.seed}`;
-  if (p.type === "teapot") return `t:${at},${Math.round(p.R)}:${p.seed}`;
+  if (p.type === "cup") return `c:${at},${Math.round(p.r)}:${p.tea ?? ""}:${p.seed}`;
+  if (p.type === "teapot") return `t:${at},${Math.round(p.R)},${p.ang.toFixed(2)}:${p.seed}`;
   return `s:${at},${Math.round(p.u)}:${p.seed}`;
 }
 
@@ -280,7 +281,7 @@ function cup(/** @type {CanvasRenderingContext2D} */ g, /** @type {Tone} */ o, /
   g.arc(x, y, ri, 0, TAU);
   g.fill();
   // 茶面：比杯口小一圈，琥珀色，边上深
-  const tr = r * 0.66;
+  const tr = r * (p.tea ?? 0.66);
   const tcx = x + r * 0.02;
   const tcy = y + r * 0.03;
   const tg = g.createRadialGradient(tcx, tcy, tr * 0.1, tcx, tcy, tr);
@@ -298,6 +299,14 @@ function cup(/** @type {CanvasRenderingContext2D} */ g, /** @type {Tone} */ o, /
     g.strokeStyle = `rgba(120,74,26,${(0.16 + Rn() * 0.16).toFixed(2)})`;
     g.beginPath();
     g.arc(tcx, tcy, tr + r * (0.05 + Rn() * 0.04), a0, a0 + 0.4 + Rn() * 0.9);
+    g.stroke();
+  }
+  // 喝下去一截的：原先茶面那一圈留一道淡渍
+  if (tr < r * 0.64) {
+    g.lineWidth = Math.max(0.8, r * 0.04);
+    g.strokeStyle = "rgba(120,74,26,0.18)";
+    g.beginPath();
+    g.arc(tcx, tcy, r * 0.7, 0, TAU);
     g.stroke();
   }
   if (!o.lit) {
@@ -635,11 +644,12 @@ function teapotRelief(/** @type {CanvasRenderingContext2D} */ hg, /** @type {Can
 function cupRelief(/** @type {CanvasRenderingContext2D} */ hg, /** @type {CanvasRenderingContext2D} */ mg, /** @type {any} */ e, /** @type {any} */ p) {
   const { x, y, r } = p;
   const rim = Math.min(e.hmax * 0.8, r * 0.62);
-  const tea = rim * 0.55;
+  const tea = rim * 0.83 * (p.tea ?? 0.66);
   const gr = hg.createRadialGradient(x, y, 0, x, y, r);
+  const t = p.tea ?? 0.66;
   gr.addColorStop(0, e.hv(tea));
-  gr.addColorStop(0.66, e.hv(tea));
-  gr.addColorStop(0.72, e.hv(tea + rim * 0.12));
+  gr.addColorStop(t, e.hv(tea));
+  gr.addColorStop(t + 0.06, e.hv(tea + rim * 0.12));
   gr.addColorStop(0.86, e.hv(rim));
   gr.addColorStop(0.94, e.hv(rim * 0.96));
   gr.addColorStop(1, e.hv(rim * 0.55));
@@ -653,7 +663,7 @@ function cupRelief(/** @type {CanvasRenderingContext2D} */ hg, /** @type {Canvas
   mg.fill();
   mg.fillStyle = e.mv(0.7, 0);
   mg.beginPath();
-  mg.arc(x + r * 0.02, y + r * 0.03, r * 0.66, 0, TAU);
+  mg.arc(x + r * 0.02, y + r * 0.03, r * (p.tea ?? 0.66), 0, TAU);
   mg.fill();
 }
 
