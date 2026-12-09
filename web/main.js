@@ -1383,21 +1383,31 @@ function renderHerline() {
 }
 /**
  * 竖着那一句放不下一列时：
- * 先缩字，缩到 HERLINE_MIN（矮窗口 HERLINE_MIN_LOW）还放不下就折成两列（往左排），两列也放不下就在第二列末尾截断、补「…」，
- * 点那一句拉开右边「本局」看全句（读屏照旧念整句）。以前一直缩到 13 像素、一列写完，长句小得看不清。
+ * 先缩字，缩到 HERLINE_MIN（矮窗口 HERLINE_MIN_LOW）一列放得下就这样。还放不下就分开写：开头到第一个逗号、句号
+ * （2–14 个字，`.herline-head`）一列大字，后面的话（`.herline-tail`）在它左边两列宋体淡小字，再放不下在末尾截断、补「…」。
+ * 窄的地方（maxW 放不下两列）小字只写一列。坐标、数字照旧包 .num 直立（截断时也重包，不丢）。
+ * 分开写时 `.split.cut`：悬停是整句，点了、回车拉开「对话」；看得见的那几段 aria-hidden，整句另放在 `.herline-full` 给读屏。
  */
 const HERLINE_MIN = 24;
 const HERLINE_MIN_LOW = 20;
-// 截断前那一句原来的节点：截断以后再排一次（按钮换一套的动画播完、窗口改大小）先放回原句再量，不拿截过的那半句当整句。
-// 只在里面还是截断时放的那两段才放回（renderHerline 换了一句就不是）
+// 分开写以前那一句原来的节点：再排一次（按钮换一套的动画播完、窗口改大小）先放回原句再量，不拿截过的半句当整句。
+// 只在里面还是分开写时放的那几段才放回（renderHerline 换了一句就不是）
 const herlineWhole = new WeakMap();
-function fitHerline(say, avail, minFs) {
+/** 截到第 k 个字（不把一个坐标、数字截成两半），去掉结尾的标点，补「…」。 */
+function herlineCut(/** @type {string[]} */ chars, /** @type {number} */ k) {
+  while (k > 1 && /[A-Za-z0-9]/.test(chars[k - 1]) && /[A-Za-z0-9]/.test(chars[k] ?? "")) k--;
+  return chars.slice(0, k).join("").replace(/[，、；：。,;:\s]+$/, "") + "…";
+}
+function fitHerline(say, avail, minFs, maxW = Infinity) {
   const was = herlineWhole.get(say);
-  if (was && say.childNodes.length === was.cut.length && was.cut.every((n, i) => say.childNodes[i] === n)) say.replaceChildren(...was.whole);
+  if (was && say.childNodes.length === was.cut.length && was.cut.every((n, i) => say.childNodes[i] === n)) {
+    say.replaceChildren(...was.whole);
+    say.classList.toggle("plain", was.plain);
+  }
   herlineWhole.delete(say);
   say.style.fontSize = "";
   say.style.height = "";
-  say.classList.remove("cut");
+  say.classList.remove("cut", "split");
   say.removeAttribute("tabindex");
   say.title = "";
   const full = say.textContent ?? "";
@@ -1405,7 +1415,8 @@ function fitHerline(say, avail, minFs) {
   const base = parseFloat(getComputedStyle(say).fontSize) || 28;
   // 定住一列的高（竖写的行长），字多了自己往左折；量一共几列
   say.style.height = `${Math.round(avail)}px`;
-  const cols = () => Math.round(say.scrollWidth / (parseFloat(getComputedStyle(say).lineHeight) || 1));
+  const lineOf = (/** @type {Element} */ e) => parseFloat(getComputedStyle(e).lineHeight) || 1;
+  const cols = () => Math.round(say.scrollWidth / lineOf(say));
   const at = (fs) => {
     say.style.fontSize = `${fs}px`;
     return cols();
@@ -1428,35 +1439,84 @@ function fitHerline(say, avail, minFs) {
     say.style.height = "";
     return;
   }
-  // 下限的字号折成两列
-  if (at(minFs) <= 2) return;
-  // 两列也放不下：截断，最后补「…」；整句另给读屏
+  // 分开写：开头一句一列大字，后面两列淡小字
   const whole = [...say.childNodes];
-  const chars = [...full];
-  let k0 = 1;
-  let k1 = chars.length - 1;
-  const fits = (k) => {
-    say.textContent = chars.slice(0, k).join("") + "…";
-    return cols() <= 2;
-  };
-  while (k0 < k1) {
-    const mid = Math.ceil((k0 + k1) / 2);
-    if (fits(mid)) k0 = mid;
-    else k1 = mid - 1;
-  }
-  const shown = document.createElement("span");
-  shown.setAttribute("aria-hidden", "true");
-  shown.textContent = chars.slice(0, k0).join("").replace(/[，、；：,;:\s]+$/, "") + "…";
+  const plain = say.classList.contains("plain");
+  // 竖写里坐标前后的半角空格是一段空白：挨着汉字的空格不写
+  const text = full.trim().replace(/(?<=[^\x00-\x7f])\s+|\s+(?=[^\x00-\x7f])/g, "");
+  const m = /^(.{2,14}?)[，。：；！？,:;!?]/.exec(text);
+  const chars = [...text];
+  // 没有早早的逗号、句号：开头八个字（不截断坐标）
+  let k8 = 8;
+  while (!m && k8 > 2 && /[A-Za-z0-9]/.test(chars[k8 - 1]) && /[A-Za-z0-9]/.test(chars[k8] ?? "")) k8--;
+  const headChars = m ? [...m[1]] : chars.slice(0, k8);
+  const head = headChars.join("");
+  let rest = (m ? text.slice(m[0].length) : chars.slice(k8).join("")).trim();
+  const hd = document.createElement("span");
+  hd.className = "herline-head";
+  hd.setAttribute("aria-hidden", "true");
+  richText(hd, head);
+  const tl = document.createElement("span");
+  tl.className = "herline-tail";
+  tl.setAttribute("aria-hidden", "true");
   const sr = document.createElement("span");
   sr.className = "herline-full";
   sr.textContent = full;
-  say.replaceChildren(shown, sr);
-  herlineWhole.set(say, { whole, cut: [shown, sr] });
-  say.classList.add("cut");
+  say.replaceChildren(hd, tl, sr);
+  herlineWhole.set(say, { whole, plain, cut: [hd, tl, sr] });
+  say.classList.add("split", "cut");
+  say.classList.toggle("plain", !brushable(head));
   say.tabIndex = 0;
-  say.title = "全句在「对话」（点开）";
+  say.title = full;
+  say.style.fontSize = "";
+  // 开头那一列：默认大字放不下就缩，缩到下限还放不下就少写几个字，剩下的接在小字开头（不丢字）
+  const big = parseFloat(getComputedStyle(say).fontSize) || base;
+  const headCols = () => Math.round(hd.getBoundingClientRect().width / lineOf(hd));
+  tl.hidden = true;
+  lo = minFs;
+  hi = Math.floor(big);
+  if (headCols() > 1) {
+    if (at(lo) <= 1) {
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (at(mid) <= 1) lo = mid;
+        else hi = mid - 1;
+      }
+      at(lo);
+    } else {
+      let k = headChars.length - 1;
+      const keep = (/** @type {number} */ n) => {
+        while (n > 1 && /[A-Za-z0-9]/.test(headChars[n - 1]) && /[A-Za-z0-9]/.test(headChars[n] ?? "")) n--;
+        return n;
+      };
+      while (k > 1 && (richText(hd, headChars.slice(0, keep(k)).join("")), headCols() > 1)) k--;
+      k = keep(k);
+      richText(hd, headChars.slice(0, k).join(""));
+      rest = (headChars.slice(k).join("") + (m ? m[0].slice(m[1].length) : "") + rest).trim();
+    }
+  }
+  if (!rest) return;
+  tl.hidden = false;
+  // 后面的话：两列（maxW 放不下就一列），放不下截断
+  const rc = [...rest];
+  const tailCols = () => Math.round(tl.getBoundingClientRect().width / lineOf(tl));
+  for (const n of [2, 1]) {
+    richText(tl, rest);
+    if (tailCols() > n) {
+      let k0 = 1;
+      let k1 = rc.length - 1;
+      while (k0 < k1) {
+        const mid = Math.ceil((k0 + k1) / 2);
+        richText(tl, herlineCut(rc, mid));
+        if (tailCols() <= n) k0 = mid;
+        else k1 = mid - 1;
+      }
+      richText(tl, herlineCut(rc, k0));
+    }
+    if (say.getBoundingClientRect().width <= maxW) break;
+  }
 }
-// 截断了的那一句：点了、回车拉开左边「对话」（里面有整句）
+// 分开写（截断）了的那一句：点了、回车拉开左边「对话」（里面有整句）
 $("herline-say").addEventListener("click", () => {
   if ($("herline-say").classList.contains("cut")) openPage("talk");
 });
@@ -3826,19 +3886,33 @@ function placeSlips() {
       // 提议照常跟在那一句下面；竖着放不下（那一句要截断）时，神色、那一句、提议横着排，那一句用整段高
       hl.classList.remove("beside");
       hl.style.height = "";
+      hl.style.width = "";
+      // 上一次摆的最高（罐底下那一段）不能卡住这一次量的列高
+      hl.style.maxHeight = "";
       const mood = $("herline-mood").offsetHeight;
       const offer = $("herline-offer").offsetHeight;
-      fitHerline(say, Math.max(60, bottom - top - mood - offer - 40), minFs);
+      // 横着最多多宽：棋盘左沿往左到最左那一列（同一段高时）或窗沿；字不压棋盘
+      const railR = rail && top < rail.bottom + 4 ? rail.right : 0;
+      const room = b.x - 6 - (railR ? Math.max(lx, railR + 6) : lx + 4);
+      fitHerline(say, Math.max(60, bottom - top - mood - offer - 40), minFs, room);
       if (offer && say.classList.contains("cut")) {
         hl.classList.add("beside");
         hl.style.height = `${Math.round(Math.max(80, bottom - top))}px`;
-        fitHerline(say, Math.max(60, bottom - top - 8), minFs);
+        const side = $("herline-mood").offsetWidth + $("herline-offer").offsetWidth + 2 * rootEm() * 0.8;
+        fitHerline(say, Math.max(60, bottom - top - 8), minFs, room - side);
       }
+      // 竖写的那一句排完（分开写、截断）宽了，外面这一条按里面量的定宽（不然 Chrome 按排之前的宽算，字伸出去压到棋盘）
+      const kids = [...hl.children].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().width);
+      const gap = parseFloat(getComputedStyle(hl).columnGap) || 0;
+      hl.style.width = `${Math.ceil(hl.classList.contains("beside") ? kids.reduce((a, w) => a + w, 0) + gap * Math.max(0, kids.length - 1) : Math.max(0, ...kids))}px`;
       // 和最左那一列（棋签、玩法签）同一段高时，只在它右边那一截里居中；那一截放不下，挪到那一列底下再排一次
       const mid = lx + Math.max(8, (b.x - lx - hl.offsetWidth) / 2);
-      const lo = rail && top < rail.bottom + 4 && mid < rail.right + 2 ? Math.max(lx, rail.right + 6) : lx;
-      const left = lo > lx ? lo + Math.max(0, (b.x - lo - hl.offsetWidth) / 2) : mid;
-      if (lo > lx && left + hl.offsetWidth > b.x - 4) return fitAt((rail?.bottom ?? 0) + 12);
+      const lo = railR && mid < railR + 2 ? Math.max(lx, railR + 6) : lx;
+      let left = lo > lx ? lo + Math.max(0, (b.x - lo - hl.offsetWidth) / 2) : mid;
+      const under = (rail?.bottom ?? 0) + 12;
+      if (lo > lx && left + hl.offsetWidth > b.x - 4 && under + 80 < bottom) return fitAt(under);
+      // 怎么也放不下时也不压棋盘：贴着棋盘左沿
+      left = Math.max(0, Math.min(left, b.x - 4 - hl.offsetWidth));
       hl.style.left = `${Math.round(left)}px`;
       hl.style.top = `${Math.round(top)}px`;
       hl.style.maxHeight = `${Math.round(Math.max(80, bottom - top))}px`;

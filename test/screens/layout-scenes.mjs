@@ -60,6 +60,17 @@ const PRIMER = {
   view: { asked: "teach", lessons: { pan: { state: "done", own: 6, demo: 0 }, che: { state: "done", own: 5, demo: 1 }, ma: { state: "skipped" }, pao: { state: "learning" } }, current: { lesson: "pao", puzzle: 2 }, suggest: [], doneAt: null, examPassed: false },
 };
 
+// 围棋 9 路复盘停在第 39 手、她讲了这一手（一长句带坐标：竖写她那一句分开写），同 shoot-herline-review.mjs
+const G4 = readFileSync(join(root, "test", "go-g4-game.ts"), "utf8");
+const g4arr = (name) => JSON.parse(new RegExp(`${name}(?::[^=]*)? = (\\[[^\\]]*\\])`).exec(G4)[1]);
+const GREC = (() => {
+  const moves = g4arr("G9_MOVES"), sc = g4arr("G9_SCORES"), ls = g4arr("G9_LOSSES");
+  const margin = Number(/G9_MARGIN = (-?[\d.]+)/.exec(G4)[1]);
+  const id = "20261117-214000-a9b9";
+  const meta = { game: "go", size: 9, handicap: 0, komi: 7.5, mode: "play", level: "normal", you: "black", result: margin > 0 ? "you" : "her", margin, dead: [], turns: moves.length, startedAt: 1, endedAt: 2 };
+  return { id, meta, moves: moves.map((cell, k) => ({ cell, by: k % 2 ? "her" : "you", score: sc[k], diff: k % 2 ? null : (ls?.[k] ?? null) })), talk: [] };
+})();
+
 // ── 场景里用的小步骤（p 是 layout-check 给的页面句柄）
 const ready = (p) => p.waitFor("!!window.__deliver", 10_000);
 const deliver = (p, list) => p.eval((l) => l.forEach((m) => window.__deliver(m)), list);
@@ -131,6 +142,24 @@ export default {
       },
     },
     "journey-map": { url: "?theme={theme}", steps: (p) => journeyMap(p, "gomoku") },
+    // 围棋复盘第 39 手：她那一句一列放不下，开头一列大字、后面两列淡小字
+    "go-review-herline": {
+      url: "?theme={theme}",
+      steps: async (p) => {
+        await base(p, { game: "go", goSize: 9 }, []);
+        const m = GREC.meta;
+        await deliver(p, [
+          { type: "records", offset: 0, total: 1, rows: [{ id: GREC.id, game: "go", size: 9, you: "black", result: m.result, turns: m.turns, startedAt: 1, mode: "play", level: "normal", herSaid: 0, youAsked: 0, reviewed: true }] },
+          { type: "record", record: GREC },
+        ]);
+        await p.click("#act1");
+        await p.eval(() => window.__boardGamesAt(39));
+        await p.sleep(2600);
+        const said = (turn, text) => ({ type: "review-her", id: GREC.id, turn, done: true, text, via: "model" });
+        await deliver(p, [said(39, "J9 下去，这五颗就只剩一口气了，我 G9 一提就完。该先在 J7 补一手，稳稳的。")]);
+        await p.sleep(1500);
+      },
+    },
   },
   // 前一行同 shoot-overlap.mjs 的 IGNORE：效果层、飞行层、光影层、按键提示（鼠标停着才浮）、读屏用的字、「往下还有」。
   // 后一行：棋盘画布上的字

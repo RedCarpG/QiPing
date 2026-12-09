@@ -494,6 +494,28 @@
 .herline-say.plain {
   font-family: "STKaiti", "KaiTi", var(--font-song);
 }
+/* 一列放不下时分开写（main.js fitHerline）：开头那一句一列大字，后面的话在它左边两列宋体淡小字；
+   字数多的那档缩字（.long）不管这里，开头一列照默认大字 */
+.herline-say.split {
+  font-size: 2.8rem;
+}
+.herline-say .herline-head,
+.herline-say .herline-tail {
+  display: block;
+}
+.herline-say .herline-tail {
+  margin-block-start: 0.4rem;
+  margin-inline-start: 0.9rem;
+  font: 400 1.05rem/1.55 var(--font-song);
+  letter-spacing: 0.12em;
+  color: var(--muted);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 6px var(--halo);
+}
+.herline-say .herline-tail[hidden] {
+  display: none;
+}
 /* 她的提议：跟在那一句下面，竖着写的小字按钮（朱色） */
 .herline-offer {
   display: flex;

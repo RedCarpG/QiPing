@@ -1,7 +1,7 @@
 // 菜单各页在真页面上走一遍：
 //   各页之间切换只留当前这一页（背景里不留以前的「新局」）；
 //   新局页只放这种玩法要的几样（指点 / 启蒙 / 游历不用选难度）；
-//   竖写那一句有最小字号，放不下折两列、再截断「…」点开本局；
+//   竖写那一句有最小字号，放不下分开写（开头一列大字、后面两列淡小字、再截断「…」），点开对话；
 //   蒙层、菜单、点进去的页空处挂 cirra.drag（假 cirra 照主线的规矩记哪一下拖了）。
 // 覆盖 web/main.js（菜单 [data-mm]、renderSheet 的 sheetRows、renderSides、modeShown、fitHerline）、web/kinds.js（sheetRows）、
 // web/style.css（#sheet-modes 宽窗口不出、.sheet[data-bare]、.herline-say.cut）；新局页的「指点」开关（renderCoach、sheetModes 没有 guide）、菜单图标（index.html 的 #mi-*）。
@@ -353,7 +353,7 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.close();
   }, 30_000);
 
-  it("竖写她那一句：长句不缩到看不清——最小 24 像素、最多两列，再长截断「…」，点了拉开本局；读屏念整句", async () => {
+  it("竖写她那一句：长句分开写——开头那一句一列大字，后面两列淡小字、放不下截断「…」；坐标立着；悬停整句，点了、回车拉开对话；读屏念整句", async () => {
     const page = await open();
     await playing(page);
     const say = (text: string) =>
@@ -361,27 +361,48 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     const look = () =>
       page.evaluate(() => {
         const s = document.getElementById("herline-say");
-        const lh = parseFloat(getComputedStyle(s).lineHeight);
-        const vis = s.querySelector("[aria-hidden]")?.textContent ?? s.textContent;
-        return { fs: parseFloat(getComputedStyle(s).fontSize), cols: Math.round(s.scrollWidth / lh), cut: s.classList.contains("cut"), vis, all: s.textContent };
+        const hd = s.querySelector(".herline-head");
+        const tl = s.querySelector(".herline-tail");
+        const cols = (e: any) => (e ? Math.round(e.getBoundingClientRect().width / parseFloat(getComputedStyle(e).lineHeight)) : 0);
+        const hr = document.getElementById("herline").getBoundingClientRect();
+        return {
+          fs: parseFloat(getComputedStyle(s).fontSize),
+          cols: Math.round(s.scrollWidth / parseFloat(getComputedStyle(s).lineHeight)),
+          cut: s.classList.contains("cut"),
+          split: s.classList.contains("split"),
+          head: hd?.textContent ?? null,
+          headCols: cols(hd),
+          headHidden: hd?.getAttribute("aria-hidden") ?? null,
+          tail: tl?.textContent ?? null,
+          tailCols: cols(tl),
+          tailFs: tl ? parseFloat(getComputedStyle(tl).fontSize) : 0,
+          tailHidden: tl?.getAttribute("aria-hidden") ?? null,
+          upright: [...s.querySelectorAll(".herline-head .num, .herline-tail .num")].map((n: any) => [n.textContent, getComputedStyle(n).textCombineUpright]),
+          title: s.title,
+          tab: s.tabIndex,
+          all: s.textContent,
+          clear: hr.right <= document.getElementById("board").getBoundingClientRect().left,
+        };
       });
     await say("这一手有点意思。");
     await page.clock.runFor(1500);
     let h = await look();
-    expect(h).toMatchObject({ cols: 1, cut: false });
+    expect(h).toMatchObject({ cols: 1, cut: false, split: false, head: null, title: "" });
     expect(h.fs).toBeGreaterThan(30);
     await say(LONG);
     await page.clock.runFor(1500);
     h = await look();
-    // 以前：一列写完，字缩到 13 像素
+    expect(h).toMatchObject({ cut: true, split: true, head: "你这一手挂得早了点", headCols: 1, headHidden: "true", tailHidden: "true", title: LONG, tab: 0, clear: true });
+    // 开头那一列是大字，后面的话小一截、最多两列，放不下截断
     expect(h.fs).toBeGreaterThanOrEqual(24);
-    expect(h.cols).toBeLessThanOrEqual(2);
-    expect(h.cut).toBe(true);
-    expect(h.vis.endsWith("…")).toBe(true);
+    expect(h.tailFs).toBeLessThan(h.fs * 0.7);
+    expect(h.tailCols).toBeGreaterThanOrEqual(1);
+    expect(h.tailCols).toBeLessThanOrEqual(2);
+    // 这一句后面的话两列放得下：整段都在，不截断
+    expect(h.head + "，" + h.tail).toBe(LONG);
     // 读屏那一份是整句
-    expect(h.all.includes(LONG)).toBe(true);
-    // 截断以后再排一次：棋盘边那排按钮换一套的动画（element.animate，走真时间、不归假时钟管）播完会再摆一次。
-    // 这里直接让它播完，再看一次：照样按整句截断，不拿截过的那半句当整句。
+    expect(h.all.endsWith(LONG)).toBe(true);
+    // 再排一次（按钮换一套的动画播完会再摆）：照样按整句分，不拿截过的那半句当整句。
     // 无限循环的动画（呼吸、窗外这些）finish() 会抛 InvalidStateError，跳过它们
     await page.evaluate(() =>
       document.getAnimations().forEach((a: any) => {
@@ -389,20 +410,40 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
       }),
     );
     await page.clock.runFor(500);
-    h = await look();
-    expect(h).toMatchObject({ cut: true });
-    expect(h.cols).toBeLessThanOrEqual(2);
-    expect(h.vis.endsWith("…")).toBe(true);
-    expect(h.all.endsWith(LONG)).toBe(true);
-    expect(h.all.split(LONG).length).toBe(2);
+    const again = await look();
+    expect(again).toMatchObject({ split: true, head: h.head, tail: h.tail });
+    expect(again.all.split(LONG).length).toBe(2);
     await page.click("#herline-say");
     await page.clock.runFor(500);
     expect(await page.evaluate(() => document.getElementById("chat").classList.contains("open"))).toBe(true);
-    // 截断过以后换一句短的：写的是新的那句，不放回旧的
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(500);
+    // 带坐标的一句：坐标（字母加数字）在大字、小字里都立着（纵中横），挨着汉字的半角空格不写，截断也不把坐标截成两半
+    const COORD = "J9 下去，这五颗就只剩一口气了，我 G9 一提就完。该先在 J7 补一手，稳稳的；不补也行，那就得在 H8 先打一下，再看她怎么应；" + LONG + LONG;
+    await say(COORD);
+    await page.clock.runFor(1500);
+    h = await look();
+    expect(h).toMatchObject({ split: true, head: "J9下去", title: COORD, tailCols: 2 });
+    // 两列放不下：末尾截断补「…」，截下来的是开头那一段（去掉挨着汉字的空格）
+    expect(h.tail!.endsWith("…")).toBe(true);
+    expect(COORD.replace(/ /g, "").startsWith(h.head + "，" + h.tail!.slice(0, -1).replace(/[，、；：。]$/, ""))).toBe(true);
+    expect(h.upright.length).toBeGreaterThanOrEqual(2);
+    for (const [t, u] of h.upright) {
+      expect(t).toMatch(/^[A-Z]?\d{1,2}$/);
+      expect(u).toBe("all");
+    }
+    // 键盘：Tab 到那一句、回车拉开对话
+    await page.focus("#herline-say");
+    await page.keyboard.press("Enter");
+    await page.clock.runFor(500);
+    expect(await page.evaluate(() => document.getElementById("chat").classList.contains("open"))).toBe(true);
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(500);
+    // 分开写过以后换一句短的：写的是新的那句，不放回旧的
     await say("好。");
     await page.clock.runFor(1500);
     h = await look();
-    expect(h).toMatchObject({ cut: false, all: "好。" });
+    expect(h).toMatchObject({ cut: false, split: false, all: "好。", title: "", tab: -1 });
     await page.close();
   }, 30_000);
 
