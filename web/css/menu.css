@@ -221,7 +221,7 @@
 }
 .menu-items button[aria-current="page"] small,
 .menu-items button:focus-visible small {
-  color: rgb(255 250 242 / 0.75);
+  color: rgb(255 250 242 / 0.94);
 }
 .menu-items [hidden] {
   display: none;
@@ -513,9 +513,9 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
 .menu-items button[aria-current="page"]::before,
 .menu-items button:focus-visible::before,
 .menu-items button:hover::before {
-  right: 0;
-  -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent);
-  mask-image: linear-gradient(90deg, #000 55%, transparent);
+  right: -1.8rem;
+  -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
+  mask-image: linear-gradient(90deg, #000 82%, transparent);
 }
 .menu-modes {
   gap: 0.6rem 0;

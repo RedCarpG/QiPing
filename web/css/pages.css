@@ -391,12 +391,11 @@ button.icon::after {
   color: var(--ink-brown);
   margin: 0 0 0.8rem;
 }
-/* 引擎还在分析这一局：页底一个很小、很淡的加载提示（「分析中」加三个跳的点），只示意在忙，不用读 */
+/* 引擎还在分析这一局：页底一个很小的加载提示（「分析中」加三个跳的点）；字不另外调淡，对比度够 3:1 */
 #rv-note.busy .think {
   font-size: 0.72rem;
   line-height: 1.4;
   letter-spacing: 0.05em;
-  opacity: 0.65;
 }
 #rv-note.busy .think i {
   width: 0.28em;
@@ -879,6 +878,7 @@ button.icon::after {
 }
 .tps.rec button.mv {
   width: auto;
+  min-height: 32px;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -2136,6 +2136,16 @@ button.memo-t:hover {
   letter-spacing: 0.1em;
   color: var(--muted);
 }
+/* 「全部 67 手 ▾」字小：看起来不变，点击范围扩到 32px 上下 */
+#p-review .rv-bar .chip {
+  position: relative;
+}
+#p-review .rv-bar .chip::after {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
 #p-review .rv-bar .chip:hover {
   color: var(--text);
 }
@@ -2162,6 +2172,16 @@ button.memo-t:hover {
   border: 0;
   padding: 0 0.2rem;
   cursor: pointer;
+}
+/* 折叠段夹在两行着法中间：看起来不变，点击范围上下各扩 4px，不和着法叠 */
+.tps.rec li.gap button {
+  position: relative;
+}
+.tps.rec li.gap button::after {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: -4px -2px;
 }
 .tps.rec li.gap button:hover {
   opacity: 1;

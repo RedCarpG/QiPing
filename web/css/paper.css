@@ -94,6 +94,13 @@
   position: relative;
   text-shadow: 0 0 4px var(--halo);
 }
+/* 「‹ 回到这一局」字小：点击范围上下扩到 32px 上下 */
+.chat-head .ch-go::after {
+  display: block;
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
 .chat-head .ch-go:hover {
   color: color-mix(in srgb, var(--table-text) 72%, transparent);
 }
