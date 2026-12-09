@@ -203,13 +203,21 @@ function backToNewPage() {
  * 焦点到棋盘（启蒙的课表那一块是 #primer-list）。菜单收起本来就是直接藏（hidden），动效「少」「关」一样。
  */
 function boardAfterStart() {
+  leaveMenus();
+  H.render();
+  focusAfterStart();
+}
+/** 开局以后收起菜单、展开着的小单子，新局笺不再钉着（不重画）。 */
+function leaveMenus() {
   closeRows();
   if (S.menuOpen || S.menuPage) {
     S.menuOpen = false;
     S.menuPage = null;
   }
   S.sheetPinned = false;
-  H.render();
+}
+/** 开局以后焦点到棋盘（重画过以后才看得出课表露没露出来）。 */
+function focusAfterStart() {
   if (H.asking()) return;
   const list = $("primer-list");
   (list && !list.hidden && list.getClientRects().length ? list : $("board")).focus({ preventScroll: true });
@@ -307,20 +315,26 @@ function npBegin(after = () => {}) {
   // 右栏收了棋盘挪回正中：从现在的位置滑过去（web/board-slide.js），不跳
   if (m !== "off") armSlide(SLIDE_MS[/** @type {"normal" | "less"} */ (m)]);
   S.riteQuiet++;
+  // 开局、收菜单、落第一子各要重画一次：攒成一次，这一下的活少了，棋盘马上就滑
   try {
-    H.startGame();
+    H.heldRender(() => {
+      H.startGame();
+      leaveMenus();
+    });
   } finally {
     S.riteQuiet--;
   }
-  boardAfterStart();
+  focusAfterStart();
   // 影子开局这一帧就对上棋盘挪到的地方，往后每帧跟着
   follow?.();
   // 五子棋你先下：点天元就是落下第一子（读屏、键盘同这一下）
-  const a = H.alt();
-  if (kind === "gomoku" && a.started && !a.over && a.moves === 0 && a.youColor?.() === 1) {
-    dropInPlace();
-    a.placeAt?.(7, 7);
-    H.render();
+  const b = H.alt();
+  if (kind === "gomoku" && b.started && !b.over && b.moves === 0 && b.youColor?.() === 1) {
+    H.heldRender(() => {
+      dropInPlace();
+      b.placeAt?.(7, 7);
+      H.render();
+    });
   }
 }
 

@@ -179,6 +179,7 @@ host({
   get rapfi() {
     return rapfi;
   },
+  heldRender,
   render,
   renderBoard,
   renderExport,
@@ -2220,7 +2221,26 @@ function renderBoss(s) {
 
 // ── 重画：render()、棋盘、按钮、键位提示 ───────────────────
 
+/** 攒着重画：held 里 render() 只记一笔，最外一层放开时画一次（开局那一下好几处都要重画，画一次就够，棋盘才能马上滑）。 */
+let renderHeld = 0;
+let renderOwed = false;
+function heldRender(/** @type {() => void} */ fn) {
+  renderHeld++;
+  try {
+    fn();
+  } finally {
+    if (--renderHeld === 0 && renderOwed) {
+      renderOwed = false;
+      render();
+    }
+  }
+}
+
 function render() {
+  if (renderHeld) {
+    renderOwed = true;
+    return;
+  }
   syncMenuPause();
   for (const g of /** @type {const} */ (["gomoku", "go", "xiangqi"])) limitNow[g] = limitOf(S.prefs, g);
   syncClock();
