@@ -138,7 +138,8 @@ export type Lighting = {
   drift(): { on: boolean; timer: boolean; homes: number; ticks: number; ms: number; maxMs: number; avgMs: number; n: number };
   begin(key: string, w?: number, h?: number): any;
   commit(spec?: { relief?: (hg: any, mg: any, e: any, top: number) => void; surface?: { x: number; y: number; w: number; h: number } }): void;
-  resize(): void;
+  /** pad：四边在 edgesOf 外面再多画多少（棋盘滑的时候，web/board-slide.js 的 slidePad）。 */
+  resize(pad?: { l: number; t: number; r: number; b: number }): void;
   refresh(): void;
   checkTime(): void;
   stats(): { renders: number; renderMs: number; composes: number; composeMs: number; sprites: number; spriteReads: number };

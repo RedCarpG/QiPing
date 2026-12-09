@@ -2,7 +2,8 @@
 // 新局页开局时棋盘滑到正中：右栏收掉以后棋盘不再给它让地方，新位置照常排好（main.js 的 layout），
 // 再从开局前那个位置滑过去（#stage 连同光照层一起挪，和「本局」那张纸让棋盘时一样），盘边的纸签、提子数、2D 摆件跟着挪。
 // 光照层不用每一帧重排：只在开局那一帧按新位置算一次，滑的时候整块挪。
-// 五子棋、围棋执子换了（猜错了）：两只罐先收到窗外再滑（delay），滑完罐换着进来（web/bowl-swap.js 读 slideEnd）；执子没换的罐画在 #props / 光照层里跟着滑。
+// 整块挪会把画布的边挪进窗口（往左滑时左边露出一条没画的）：排的时候光照层、#props 按 slidePad() 往外多画一截，挪到哪儿都盖得住窗口。
+// 五子棋、围棋执子换了（猜错了）：两只罐先提起来再滑（delay），罐一路走到滑完的位置再放下（web/bowl-swap.js 读 slideEnd）；执子没换的罐画在 #props / 光照层里跟着滑。
 // 她的第一手等这一整下（main.js 的 riteHold）。
 
 /** 滑多久（毫秒）：动效照常、「少」。「关」不滑，直接到位。 */
@@ -14,6 +15,8 @@ const EASE = "cubic-bezier(0.45, 0, 0.2, 1)";
 
 /** @type {{ from: DOMRect, ms: number, delay: number } | null} */
 let armed = null;
+/** 这一下滑的时候光照层、#props 四边要多画多少（CSS 像素）；playSlide 定下，滑完还留着，下一次排再算。 */
+let padNow = { l: 0, t: 0, r: 0, b: 0 };
 let gen = 0;
 /** 这一下滑完的时刻（performance.now 的毫秒）；没在滑是 0。 */
 let endAt = 0;
@@ -45,7 +48,37 @@ export function armSlide(/** @type {number} */ ms, delay = 0) {
   );
 }
 
-/** 记下了还没滑：先停 ms 再滑（main.js：执子换了，两只罐要先收到窗外）。 */
+/**
+ * 滑的时候画布四边要多画多少（CSS 像素，加在 edgesOf 外面）：layout 排完、playSlide 之前叫（光照层 resize、#props 照它多画一截）。
+ * #stage 从「旧位置」挪回来：以棋盘左上角为原点先缩放 k、再平移，画布的边（现在贴着整张桌面的边）跟着挪进窗口；
+ * #props 只照棋盘正中平移。两样要的都算上，取大的。没在滑回全 0。
+ */
+export function slidePad() {
+  if (!armed) return sliding() ? padNow : ZERO;
+  const board = document.getElementById("board");
+  const card = board?.closest(".card") ?? document.documentElement;
+  const now = board?.getBoundingClientRect();
+  if (!now?.width) return ZERO;
+  const c = card.getBoundingClientRect();
+  // 上沿：画布只比 #wrap 高出一点（不伸到整张桌面），照 #wrap 算
+  const top = (board?.closest("#wrap") ?? card).getBoundingClientRect().top;
+  const { from } = armed;
+  const k = from.width / now.width;
+  if (Math.abs(from.left - now.left) < 1 && Math.abs(from.top - now.top) < 1 && Math.abs(k - 1) < 0.005) return ZERO;
+  // 画布左沿离棋盘左沿 a（没多画时）：挪完在 from.left - k·(a + pad)，要不超过桌面左沿
+  const need = (/** @type {number} */ v) => Math.max(0, Math.ceil(v) + 2);
+  const cx = from.left + from.width / 2 - (now.left + now.width / 2);
+  const cy = from.top + from.height / 2 - (now.top + now.height / 2);
+  return {
+    l: need(Math.max((from.left - c.left) / k - (now.left - c.left), cx)),
+    t: need(Math.max((from.top - top) / k - (now.top - top), cy)),
+    r: need(Math.max((c.right - from.left) / k - (c.right - now.left), -cx)),
+    b: need(Math.max((c.bottom - from.top) / k - (c.bottom - now.top), -cy)),
+  };
+}
+const ZERO = Object.freeze({ l: 0, t: 0, r: 0, b: 0 });
+
+/** 记下了还没滑：先停 ms 再滑（main.js：执子换了，两只罐要先提起来）。 */
 export function delaySlide(/** @type {number} */ ms) {
   if (armed) armed.delay = ms;
 }
@@ -63,9 +96,9 @@ export function playSlide() {
   const dy = from.top - now.top;
   const k = from.width / now.width;
   if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(k - 1) < 0.005) return;
+  padNow = slidePad();
   armed = null;
   endAt = performance.now() + delay + ms;
-  const under = underlay(stage);
   const sr = stage.getBoundingClientRect();
   // 以棋盘左上角为原点缩放：那一点从旧的左上角挪到新的左上角
   const origin = `${now.left - sr.left}px ${now.top - sr.top}px`;
@@ -74,7 +107,6 @@ export function playSlide() {
   const n = ++gen;
   // 照时钟算滑完（不等动画的 finished：页面藏着时动画不走，她的第一手不能跟着停）
   setTimeout(() => {
-    under?.remove();
     if (n !== gen) return;
     endAt = 0;
     onEnd();
@@ -88,28 +120,4 @@ export function playSlide() {
     el.getAnimations().forEach((a) => a.id === SLIDE_ID && a.cancel());
     el.animate([{ transform: `translate(${cx}px, ${cy}px)` }, { transform: "none" }], { duration: ms, delay, easing: EASE, id: SLIDE_ID, fill: "backwards" });
   }
-}
-
-/**
- * 光照层开着：桌子也画在光照层里（盖满整个窗口），整块挪的时候窗口边上会露出一条底色。
- * 滑的时候在 #stage 底下垫一张光照层现在的样子（不挪），露出来的那一条是桌子。两帧以后再照一次（光照层按新位置画好了）。
- */
-function underlay(/** @type {HTMLElement} */ stage) {
-  const lit = /** @type {HTMLCanvasElement | null} */ (document.getElementById("lit"));
-  const wrap = stage.parentElement;
-  if (!lit || !wrap || !lit.width || getComputedStyle(lit).display === "none") return null;
-  document.querySelectorAll(".slide-under").forEach((e) => e.remove());
-  const lr = lit.getBoundingClientRect();
-  const wr = wrap.getBoundingClientRect();
-  const cv = document.createElement("canvas");
-  cv.className = "slide-under";
-  cv.setAttribute("aria-hidden", "true");
-  cv.width = lit.width;
-  cv.height = lit.height;
-  Object.assign(cv.style, { position: "absolute", left: `${lr.left - wr.left}px`, top: `${lr.top - wr.top}px`, width: `${lr.width}px`, height: `${lr.height}px`, pointerEvents: "none" });
-  const copy = () => cv.getContext("2d")?.drawImage(lit, 0, 0);
-  copy();
-  wrap.insertBefore(cv, stage);
-  requestAnimationFrame(() => requestAnimationFrame(() => cv.isConnected && copy()));
-  return cv;
 }

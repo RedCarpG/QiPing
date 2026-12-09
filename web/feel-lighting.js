@@ -2149,13 +2149,17 @@ export function createLighting(o) {
     motesKey = key;
   }
 
-  /** 量大小（main.js 的 layout 里叫）：光照画布盖住 #wrap，棋盘在里面的位置。 */
-  function resize() {
+  /**
+   * 量大小（main.js 的 layout 里叫）：光照画布盖住 #wrap，棋盘在里面的位置。
+   * pad：四边再多画一截（棋盘滑的时候整块挪，边不挪进窗口；web/board-slide.js 的 slidePad），下一次量时照新的算。
+   */
+  function resize(/** @type {{ l: number, t: number, r: number, b: number } | undefined} */ pad = undefined) {
     const ww = wrap?.clientWidth || board.clientWidth || 0;
     const wh = wrap?.clientHeight || board.clientHeight || 0;
     const sx = stage?.offsetLeft ?? 0;
     const sy = stage?.offsetTop ?? 0;
-    ext = edgesOf(wrap);
+    const e0 = edgesOf(wrap);
+    ext = pad ? { l: e0.l + pad.l, t: e0.t + pad.t, r: e0.r + pad.r, b: e0.b + pad.b } : e0;
     W = Math.max(1, Math.round(ww + ext.l + ext.r));
     H = Math.max(1, Math.round(wh + ext.t + ext.b));
     // 光照画布放在 #stage 里，左上角对齐 #wrap 左上角往外（左 ext.l、上 ext.t）

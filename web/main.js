@@ -11,7 +11,7 @@
 // 她的话、记录、局势折线怎么画 side.js；这里把它们接起来，再和插件的 sidecar 那一半说话：每一手报落子和算好的数，
 // 她说什么、记录、棋风笔记都在那边（页面只给数，你打的话是唯一的自由文字）。
 
-import { SLIDE_ID, delaySlide, onSlideEnd, playSlide, slideEnd, sliding } from "./board-slide.js";
+import { SLIDE_ID, delaySlide, onSlideEnd, playSlide, slideEnd, slidePad, sliding } from "./board-slide.js";
 import { createBoardView } from "./board-view.js";
 import { motion, onMotion, setMotionPref, still } from "./motion.js";
 import { slipsAnim } from "./slips-anim.js";
@@ -3663,7 +3663,8 @@ function layout() {
   stage.style.marginTop = rt ? `${rt}px` : "";
   stage.style.marginBottom = ry || rb ? `${ry + rb}px` : "";
   view.resize(side);
-  lighting.resize();
+  // 棋盘马上要滑（新局页进出）：光照层整块跟着挪，四边多画一截，挪的时候窗口边上不露底
+  lighting.resize(slidePad());
   feel.resize(side);
   warmEnd(side, feel.colors());
   go.resize(side);
@@ -4227,7 +4228,7 @@ let whoFade = 0;
 
 /**
  * 两只罐换位：上一次摆的和这一次你执的颜色不同，而且换的这一下和新局页有关（新局页上挑执子、从新局页开局猜错了、
- * 下完一局回新局页）——两只罐竖着从窗外对调（web/bowl-swap.js）；残局、游历这些页进出照旧直接换。回这一次画进光照层、#props 的摆件。
+ * 下完一局回新局页）——两只罐提起来、换过去、放下（web/bowl-swap.js）；残局、游历这些页进出照旧直接换。回这一次画进光照层、#props 的摆件。
  */
 let bowlsAt = { kind: "", you: 0, np: false, bowls: /** @type {any[]} */ ([]) };
 function swapBowls(/** @type {any[]} */ list, /** @type {number} */ you) {
@@ -4241,12 +4242,12 @@ function swapBowls(/** @type {any[]} */ list, /** @type {number} */ you) {
   const m = motion();
   const same = m !== "off" && prev.kind === S.kind && prev.bowls.length === bowls.length;
   const ms = SWAP_MS[m === "less" ? "less" : "normal"];
-  // 从新局页开局、执子换了（猜错了）：两只罐先收到窗外，等棋盘滑到正中再换着进来；棋盘等罐收走再滑。
+  // 从新局页开局、执子换了（猜错了）：两只罐先提起来，棋盘等提起来再滑；罐一路走到棋盘滑完的位置再放下。
   // 执子没换：罐画在新位置，跟着棋盘一起滑（光照层、#props 随 #stage 挪）。
   if (same && prev.np && !S.npOn && sliding()) {
     if (prev.you && prev.you !== you) {
-      bowlSwap.start(prev.bowls, bowls, ms, { less: m === "less", cross: true, wait: true });
-      delaySlide(ms.out);
+      bowlSwap.start(prev.bowls, bowls, ms, { less: m === "less", wait: true });
+      delaySlide(ms.lift);
     } else bowlSwap.stop();
   } else if (same && prev.you && prev.you !== you && (prev.np || S.npOn)) bowlSwap.start(prev.bowls, bowls, ms, { less: m === "less" });
   // 换着的时候棋盘重排了（开局那一下）：进来的落点跟着新的位置
@@ -4256,7 +4257,6 @@ function swapBowls(/** @type {any[]} */ list, /** @type {number} */ you) {
 const bowlSwap = createBowlSwap({
   canvas: /** @type {HTMLCanvasElement} */ ($("props-fly")),
   wrap: $("wrap"),
-  edges: () => edgesOf($("wrap")),
   dark: () => darkTheme(),
   done: () => {
     render();
@@ -4280,8 +4280,11 @@ function paintProps(list, key, W, H) {
     return;
   }
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  // 和光照层一样伸到整张桌面的左、右、下沿：窗口边上的罐子被窗口边切，不在 #wrap 的边上切出一道硬边
-  const e = edgesOf($("wrap"));
+  // 和光照层一样伸到整张桌面的左、右、下沿：窗口边上的罐子被窗口边切，不在 #wrap 的边上切出一道硬边。
+  // 棋盘正在滑（web/board-slide.js）：这张跟着整块挪，四边再多画一截（窗口外那半只罐、盒挪进来时是整的，边上不切出一道）
+  const e0 = edgesOf($("wrap"));
+  const pad = slidePad();
+  const e = { l: e0.l + pad.l, t: e0.t + pad.t, r: e0.r + pad.r, b: e0.b + pad.b };
   const k2 = `${key}|${W}x${H}|${dpr}|${e.l},${e.t},${e.r},${e.b}`;
   if (k2 === props2dKey) return;
   props2dKey = k2;

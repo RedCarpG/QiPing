@@ -32,13 +32,12 @@ export function washBoard(/** @type {number} */ ms) {
   g.drawImage(board, 0, 0, cv.width, cv.height);
   Object.assign(cv.style, { position: "absolute", left: `${board.offsetLeft}px`, top: `${board.offsetTop}px`, width: `${br.width}px`, height: `${br.height}px`, pointerEvents: "none" });
   board.after(cv);
-  // 跟着棋盘：棋盘重排在 ResizeObserver 里（main.js 的 layout），影子也挂一个，之后每一帧对上棋盘现在的位置
+  // 跟着棋盘：棋盘重排在 ResizeObserver 里（main.js 的 layout），影子也挂一个，之后每一帧对上棋盘现在的位置。
+  // 和棋盘同在 #stage 里（#stage 滑的时候一起挪）：照 offsetLeft、offsetTop 对就行，不用每帧量屏幕上的位置（量一次要先把动画的样式算完）
   const place = () => {
-    const now = board.getBoundingClientRect();
-    const at = cv.getBoundingClientRect();
-    if (!(now.width > 0)) return;
-    cv.style.left = `${parseFloat(cv.style.left) + now.left - at.left}px`;
-    cv.style.top = `${parseFloat(cv.style.top) + now.top - at.top}px`;
+    if (!board.offsetWidth) return;
+    cv.style.left = `${board.offsetLeft}px`;
+    cv.style.top = `${board.offsetTop}px`;
   };
   const ro = new ResizeObserver(place);
   ro.observe($("card"));

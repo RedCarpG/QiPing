@@ -98,7 +98,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
     await page.clock.runFor(100);
     await page.evaluate(() => (window.__boardGamesHush(), window.__boardGamesFeel.finish()));
-    // 摆的局面你执白、新局页上你执黑：两只罐竖着从窗外对调（web/bowl-swap.js，rAF 照假时钟走，finish() 管不到）。
+    // 摆的局面你执白、新局页上你执黑：两只罐提起来换位（web/bowl-swap.js，rAF 照假时钟走，finish() 管不到）。
     // 换完罐放回光照层要重算一次光、合成一次，再淡掉 #props-fly：等这一整下做完（#props-fly 藏起来）再开始数
     for (let i = 0; i < 40 && !(await page.evaluate(() => document.getElementById("props-fly").hidden)); i++) await page.clock.runFor(100);
     expect(await page.evaluate(() => document.getElementById("props-fly").hidden)).toBe(true);

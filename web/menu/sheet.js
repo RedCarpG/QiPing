@@ -173,12 +173,16 @@ function newOverPlaying() {
     from: $("act3"),
     onYes: () => {
       const id = S.recordId;
-      H.resignNow();
-      // 认负的那一局照常收尾进了棋录；回到新局页挑下一盘，标题底下留一行「上一局认负了 · 看看」，点错了一步回得去
-      S.npResigned = { kind: S.kind, recordId: id };
-      // 这一局不再是「刚下完的那一局」：棋录里点开它照以前的局看（openRecord 不当成回到这一盘）
-      S.recordId = null;
-      backToNewPage();
+      // 认负、清盘、回新局页攒成一次重画：认负那一下的终局（揭棋整盘翻开、终局印）不画出来，马上就被洗掉；棋盘早一点滑
+      H.heldRender(() => {
+        H.resignNow();
+        // 认负的那一局照常收尾进了棋录；回到新局页挑下一盘，标题底下留一行「上一局认负了 · 看看」，点错了一步回得去
+        S.npResigned = { kind: S.kind, recordId: id };
+        // 这一局不再是「刚下完的那一局」：棋录里点开它照以前的局看（openRecord 不当成回到这一盘）
+        S.recordId = null;
+        clearToNewPage();
+      });
+      focusNewPage();
     },
   });
 }
@@ -191,10 +195,18 @@ S.npResigned = null;
 
 /** 回到新局页（空盘）：盘上有子的旧局面先洗掉（照一张盖上去淡掉，board-wash.js），这种棋回到「还没开局」，焦点在天元。 */
 function backToNewPage() {
+  clearToNewPage();
+  focusNewPage();
+}
+/** 洗掉旧局面、回到「还没开局」、重画（攒着重画时只记一笔）。 */
+function clearToNewPage() {
   const m = motion();
   if (H.alt().moves > 0 && m !== "off") washBoard(WASH_MS[m]);
   H.alt().idle?.();
   H.render();
+}
+/** 回到新局页以后焦点在天元（重画过、笺露出来以后）。 */
+function focusNewPage() {
   if (!H.asking()) $("sheet-go").focus({ preventScroll: true });
 }
 
