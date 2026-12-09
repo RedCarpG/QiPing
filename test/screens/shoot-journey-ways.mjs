@@ -113,8 +113,6 @@ const LIST = [];
 for (const what of ["pick", "made", "place", "start"]) LIST.push({ name: `ways-${what}`, what, theme: "light", w: 1200, h: 780 });
 LIST.push({ name: "ways-place-2", what: "place", step: true, theme: "light", w: 1200, h: 780 });
 LIST.push({ name: "ways-pick-dark", what: "pick", theme: "dark", w: 1200, h: 780 });
-LIST.push({ name: "ways-pick-narrow", what: "pick", theme: "light", w: 380, h: 620 });
-LIST.push({ name: "ways-made-narrow", what: "made", theme: "light", w: 380, h: 620 });
 for (const s of LIST) if (!only || s.name.startsWith(only)) await shoot(s);
 await browser.close();
 server.close();

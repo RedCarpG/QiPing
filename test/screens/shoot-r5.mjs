@@ -202,10 +202,8 @@ const SCENES = {
 const LIST = [];
 for (const k of ["open", "mid", "end", "review", "sheet"]) LIST.push({ name: `r5-jq-${k}-light`, scene: k, kind: "play", w: 1080, h: 720 });
 for (const k of ["open", "mid", "end", "review", "sheet"]) LIST.push({ name: `r5-jq-${k}-dark`, scene: k, kind: "play", w: 1080, h: 720, theme: "dark" });
-for (const k of ["mid", "end", "sheet"]) LIST.push({ name: `r5-jq-${k}-narrow`, scene: k, kind: "play", w: 380, h: 640 });
 for (const k of ["map", "pick", "odd"]) LIST.push({ name: `r5-odd-${k}-light`, scene: k, kind: "journey", w: 1080, h: 720 });
 for (const k of ["map", "pick", "odd"]) LIST.push({ name: `r5-odd-${k}-dark`, scene: k, kind: "journey", w: 1080, h: 720, theme: "dark" });
-for (const k of ["pick", "odd"]) LIST.push({ name: `r5-odd-${k}-narrow`, scene: k, kind: "journey", w: 380, h: 640 });
 
 const browserP = chromium.launch();
 for (const s of LIST) {

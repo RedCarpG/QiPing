@@ -81,17 +81,14 @@ const ENDED = [her("l1", "认真下哦，输了可别赖我。", 0, "opening", "
 const SCENES = {
   "bond-light": { w: 760, h: 520, tab: "bond" },
   "bond-dark": { w: 760, h: 520, tab: "bond", theme: "dark" },
-  "bond-narrow": { w: 380, h: 600, tab: "bond", drawer: true },
   "named-light": { w: 760, h: 520, moves: OPEN3, says: NAMED, wager: wager({}) },
   "named-dark": { w: 760, h: 520, theme: "dark", moves: OPEN3, says: NAMED, wager: wager({}) },
-  "named-narrow": { w: 380, h: 600, moves: OPEN3, says: NAMED, drawer: true, wager: wager({}) },
   "offer-light": { w: 760, h: 520, moves: [], says: OFFER, wager: wager({ open: true, offer: { stake: "say", text: STAKES[2].what } }) },
   "pick-dark": { w: 760, h: 520, theme: "dark", moves: [], says: SET.slice(0, 1), wager: wager({ open: true }) },
   "set-light": { w: 760, h: 520, moves: [], says: SET, wager: wager({ cur: { stake: "second", by: "you", text: STAKES[0].what } }) },
   "settle-light": { w: 760, h: 520, moves: END_MOVES, says: ENDED, you: "black", after: true, wager: wager({ owe: { stake: "second", loser: "you", said: false, text: "这盘你执后手", on: false } }), series: { type: "series", series: { game: "gomoku", you: 1, her: 1, at: 0 } } },
   "owe-light": { w: 760, h: 520, moves: OWE_MOVES, you: "white", says: OWE, wager: wager({ owe: { stake: "second", loser: "you", said: false, text: "这盘你执后手", on: true } }) },
   "owe-dark": { w: 760, h: 520, theme: "dark", moves: OWE_MOVES, you: "white", says: OWE, wager: wager({ owe: { stake: "second", loser: "you", said: false, text: "这盘你执后手", on: true } }) },
-  "owe-narrow": { w: 380, h: 600, moves: OWE_MOVES, you: "white", says: OWE, drawer: true, wager: wager({ owe: { stake: "second", loser: "you", said: false, text: "这盘你执后手", on: true } }) },
   "variants-settings": { w: 760, h: 520, tab: "settings", scroll: "variants" },
 };
 

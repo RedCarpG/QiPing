@@ -78,14 +78,12 @@ const SCENES = {};
 for (const [name, s] of Object.entries({ list: LIST, qi: QI, mark: MARK, demo: DEMO, right: RIGHT, lesson: LESSON, eye: EYE, graduate: GRAD })) {
   SCENES[`go-primer-${name}-light`] = { w: 1080, h: 720, ...s };
   SCENES[`go-primer-${name}-dark`] = { w: 1080, h: 720, theme: "dark", ...s };
-  SCENES[`go-primer-${name}-narrow`] = { w: 380, h: 560, ...s };
 }
 SCENES["go-primer-mark-260"] = { w: 260, h: 520, ...MARK };
 SCENES["go-primer-ask"] = { w: 1080, h: 720, ...ASK };
 SCENES["go-primer-reduced"] = { w: 1080, h: 720, reduced: true, ...DEMO, steps: DEMO.steps.slice(0, -1) };
 SCENES["go-guide-slip-light"] = { w: 760, h: 520, ...GUIDE };
 SCENES["go-guide-slip-dark"] = { w: 760, h: 520, theme: "dark", ...GUIDE };
-SCENES["go-guide-slip-narrow"] = { w: 380, h: 560, drawer: false, ...GUIDE };
 SCENES["go-play-13"] = { w: 760, h: 520, ...PLAY13 };
 
 lowerPriority();

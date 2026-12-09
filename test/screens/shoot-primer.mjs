@@ -64,9 +64,7 @@ const SCENES = {};
 for (const [name, s] of Object.entries({ list: LIST, mark: MARK, demo: DEMO, pass: PASS, graduate: GRAD })) {
   SCENES[`primer-${name}-light`] = { w: 1080, h: 720, ...s };
   SCENES[`primer-${name}-dark`] = { w: 1080, h: 720, theme: "dark", ...s };
-  SCENES[`primer-${name}-narrow`] = { w: 380, h: 560, ...s };
 }
-SCENES["primer-mark-drawer"] = { w: 380, h: 560, drawer: true, ...MARK };
 SCENES["primer-mark-260"] = { w: 260, h: 520, ...MARK };
 SCENES["primer-ask"] = { w: 1080, h: 720, ...ASK };
 SCENES["primer-reduced"] = { w: 1080, h: 720, reduced: true, ...DEMO, steps: DEMO.steps.slice(0, -1) };

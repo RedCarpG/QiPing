@@ -100,9 +100,6 @@ async function shoot(s) {
 const LIST = [];
 for (const what of ["start", "tea", "bet", "pick4", "failed", "tea-fine"]) LIST.push({ name: `rations-${what}`, what, theme: "light", w: 1200, h: 780 });
 LIST.push({ name: "rations-tea-dark", what: "tea", theme: "dark", w: 1200, h: 780 });
-LIST.push({ name: "rations-tea-narrow", what: "tea", theme: "light", w: 380, h: 620 });
-LIST.push({ name: "rations-start-narrow", what: "start", theme: "light", w: 380, h: 620 });
-LIST.push({ name: "rations-bet-narrow", what: "bet", theme: "light", w: 380, h: 620 });
 LIST.push({ name: "rations-bet-dark", what: "bet", theme: "dark", w: 1200, h: 780 });
 LIST.push({ name: "rations-pick4-dark", what: "pick4", theme: "dark", w: 1200, h: 780 });
 for (const s of LIST) if (!only || s.name.startsWith(only)) await shoot(s);

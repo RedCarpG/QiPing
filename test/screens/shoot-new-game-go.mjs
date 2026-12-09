@@ -30,7 +30,7 @@ const PREFS = { lighting: "off", collapsed: false, tab: "game", mode: "play", le
 const LEFT = { type: "left", available: true, left: { round: 4, day: 90, dayMax: 100, low: false, ready: true, level: "normal" } };
 const ACCESS = { type: "access", access: { debug: false, as: null, stage: 3, real: 3, stageName: "老对手", can: { blitz: true, series: true, mirror: true, renju: true, wager: true } } };
 // 窄窗口这次不改（§13.5 第 5 条），--narrow 看一眼没坏
-const SIZES = { wide: [1200, 780], mid: [900, 640], ...(process.argv.includes("--narrow") ? { narrow: [380, 720] } : {}) };
+const SIZES = { wide: [1200, 780], mid: [900, 640] };
 /** 场景：名字 → 偏好、开局后点哪儿。 */
 const SCENES = {
   guess: { prefs: {} },

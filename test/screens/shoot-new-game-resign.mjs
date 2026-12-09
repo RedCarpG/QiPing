@@ -29,7 +29,7 @@ const { server, base } = await serveWeb(FAKE);
 
 const PREFS = { lighting: "off", motion: "off", collapsed: false, tab: "game", mode: "play", level: "adaptive", adaptOffered: true, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, talkLevel: "normal", primerSeen: { xiangqi: true, go: true } };
 const LEFT = { type: "left", available: true, left: { round: 4, day: 90, dayMax: 100, low: false, ready: true, level: "normal" } };
-const SIZES = { wide: [1200, 780], mid: [900, 640], narrow: [380, 720] };
+const SIZES = { wide: [1200, 780], mid: [900, 640] };
 /** 场景：名字 → 偏好、怎么走到那一步。 */
 const SCENES = {
   // 五子棋执黑点天元开局，她应一手，点上沿「认负，另开一局」

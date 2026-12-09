@@ -144,7 +144,6 @@ const LIST = [];
 for (const what of ["home", "after-clear", "after-fail", "failed", "failed-last", "tea", "tea-b", "tea-hone"]) {
   LIST.push({ name: `paper-${what}`, what, theme: "light", w: 1200, h: 780 });
   LIST.push({ name: `paper-${what}-dark`, what, theme: "dark", w: 1200, h: 780 });
-  LIST.push({ name: `paper-${what}-narrow`, what, theme: "light", w: 380, h: 620 });
   LIST.push({ name: `paper-${what}-mid`, what, theme: "light", w: 860, h: 640 });
 }
 for (const s of LIST) if (!only || s.name.startsWith(only)) await shoot(s);

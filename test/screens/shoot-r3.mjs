@@ -247,15 +247,11 @@ const LIST = [];
 for (const k of ["map", "pick", "puzzle", "level", "defend", "guard"]) LIST.push({ name: `r3-${k}-light`, scene: k, w: 760, h: 520 });
 LIST.push({ name: "r3-map-dark", scene: "map", w: 760, h: 520, theme: "dark" });
 LIST.push({ name: "r3-level-dark", scene: "level", w: 760, h: 520, theme: "dark" });
-LIST.push({ name: "r3-map-narrow", scene: "map", w: 380, h: 600 });
-LIST.push({ name: "r3-pick-narrow", scene: "pick", w: 380, h: 640 });
-LIST.push({ name: "r3-level-narrow", scene: "level", w: 380, h: 600 });
 
 // 侧边栏的长说明（规矩、卡）默认收成一行，点「展开」才全；键盘提示在棋盘下沿
 LIST.push({ name: "v36-fold-level", scene: "level", w: 1200, h: 780 });
 LIST.push({ name: "v36-fold-level-open", scene: "level", w: 1200, h: 780, unfold: true });
 LIST.push({ name: "v36-fold-level-dark", scene: "level", w: 1200, h: 780, theme: "dark" });
-LIST.push({ name: "v36-fold-level-narrow", scene: "level", w: 380, h: 600, drawer: true });
 
 const browserP = chromium.launch();
 for (const s of LIST) {

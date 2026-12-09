@@ -105,7 +105,7 @@ const SCENES = {
   },
 };
 // --sizes wide:1200x900,mid:760x520,narrow:380x600（主线打开大小最大 1200 × 900；不给就是下面三档）
-const WIDTHS = typeof opt("sizes") === "string" ? opt("sizes").split(",").map((t) => { const [k, wh] = t.split(":"); const [w, h] = wh.split("x").map(Number); return [k, w, h]; }) : [["wide", 1200, 780], ["mid", 760, 520], ["narrow", 380, 600]];
+const WIDTHS = typeof opt("sizes") === "string" ? opt("sizes").split(",").map((t) => { const [k, wh] = t.split(":"); const [w, h] = wh.split("x").map(Number); return [k, w, h]; }) : [["wide", 1200, 780], ["mid", 760, 520]];
 const PLANS = { now: "现在", chatopen: "点开对话记录", esc: "按 Esc：菜单", pnew: "菜单 · 新局", ptalk: "菜单 · 和她说话", preview: "菜单 · 复盘", pold: "菜单 · 棋录", pbond: "菜单 · 棋缘", psettings: "菜单 · 设置", psettingsend: "菜单 · 设置（滚到底）", pbondend: "菜单 · 棋缘（滚到底）", one: "一 题签 + 盘下一行", two: "二 一行，只放这个场景用的", fine: "一 美术细图", scene: "画面：盘放大、按钮进画面、棋罐", ta: "甲 桌上的物件", tb: "乙 一轴竖幅", menu: "Esc 菜单（册页）", taopen: "甲 点开她的笺", tbopen: "乙 展开竖幅", tc: "乙′ 字写在桌上", tcsay: "乙′ 她刚说话", tcmenu: "乙′ Esc 菜单（墨色蒙层）", tcnew: "乙′ 菜单 · 新局", tclog: "乙′ 菜单 · 棋录", tcbond: "乙′ 菜单 · 棋缘", tcset: "乙′ 菜单 · 设置", tctalk: "乙′ 和她说话" };
 
 // ---- 游历（同 shoot-a2-picks）----

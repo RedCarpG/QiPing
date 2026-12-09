@@ -61,21 +61,17 @@ const SCENES = {
   // 「该下的」三种棋一个画法（半透明的子 + 石青虚线圈 + 右上角小号）
   "v36-should": { w: 1200, h: 780, at: 39, says: [SUM, AT39], line: true },
   "review-dark": { w: 760, h: 520, theme: "dark", at: 39, says: [SUM, AT39], line: true },
-  "review-narrow": { w: 380, h: 560, at: 39, says: [SUM, AT39], line: true, drawer: true },
   // 形势图：第 30 手（你还领先），点手数跳到第 30 手
   "own-light": { w: 760, h: 520, at: 39, says: [SUM], click: 30, own: true },
   "own-dark": { w: 760, h: 520, theme: "dark", at: 39, says: [SUM], click: 30, own: true },
   // 换一手试试：第 39 手换一手（她接着下，指点）
   "try-light": { w: 760, h: 520, at: 39, says: [SUM, AT39], tryIt: true },
-  "try-narrow": { w: 380, h: 560, at: 39, says: [SUM, AT39], tryIt: true },
   // 导出 SGF：对局记录里的按钮
   "export-light": { w: 760, h: 520, export: true },
   "export-dark": { w: 760, h: 520, theme: "dark", export: true },
-  "export-narrow": { w: 380, h: 560, export: true, drawer: true },
   // 「看那一手」：这一局刚下完（你认输），她点评第 39 手，点了进复盘停在那一手
   "see-light": { w: 760, h: 520, see: true },
   "see-dark": { w: 760, h: 520, theme: "dark", see: true },
-  "see-narrow": { w: 380, h: 560, see: true },
   // 13 路：转折点只标战术上准的，折线只看方向
   "review-13": { w: 760, h: 520, size: 13, at: 75, says: [SUM13] },
   // 让子她提议：她让你 2 子你连赢 3 局，这一局开局她提议分先；上沿一个小按钮

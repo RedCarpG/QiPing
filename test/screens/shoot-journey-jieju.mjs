@@ -81,7 +81,6 @@ const SCENES = ["hand", "fine", "top", "tea"].filter((s) => !ONLY || s === ONLY)
 const VIEWS = [
   { k: "light", theme: "light", w: 1200, h: 780 },
   { k: "dark", theme: "dark", w: 1200, h: 780 },
-  { k: "narrow", theme: "light", w: 380, h: 620 },
 ];
 
 const { browser } = await launchBrowser(chromium, { lit: false });

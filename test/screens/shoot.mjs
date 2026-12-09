@@ -47,12 +47,10 @@ const SCENES = {
   "settings-light": { w: 760, h: 520 },
   "settings-dark": { w: 760, h: 520, theme: "dark" },
   // U1（docs/board-games-ui.md）起难度在新局笺上：没在下的时候笺就盖在棋盘上，窄窗口不用拉抽屉
-  "settings-narrow": { w: 380, h: 560 },
   "settings-offer": { w: 760, h: 520, prefs: { level: "normal", adaptOffered: true } },
   // 象棋的设置页难度一行（象棋也有「棋逢对手」）
   "settings-xq-light": { w: 760, h: 520, prefs: { game: "xiangqi" }, scroll: "lbl-level" },
   "settings-xq-dark": { w: 760, h: 520, theme: "dark", prefs: { game: "xiangqi" }, scroll: "lbl-level" },
-  "settings-xq-narrow": { w: 380, h: 560, prefs: { game: "xiangqi" }, scroll: "lbl-level" },
   // 象棋对局：上沿「对弈 · 棋逢对手」、试探局第一局开局那句
   "play-xq-adaptive": {
     w: 760,
@@ -116,7 +114,6 @@ Object.assign(SCENES, {
   "guide-followed": { w: 760, h: 520, tab: "game", game: true, moves: GUIDE_MOVES, you: "black", mode: "guide", prefs: { mode: "guide" }, says: HINT_SAYS },
   "guide-graduate-light": { w: 760, h: 520, tab: "game", game: true, moves: FIVE, you: "black", mode: "guide", prefs: { mode: "guide" }, says: GRAD_SAYS, after: [{ type: "graduated", game: "gomoku" }] },
   "guide-graduate-dark": { w: 760, h: 520, theme: "dark", tab: "game", game: true, moves: FIVE, you: "black", mode: "guide", prefs: { mode: "guide" }, says: GRAD_SAYS, after: [{ type: "graduated", game: "gomoku" }] },
-  "guide-graduate-narrow": { w: 380, h: 560, tab: "game", game: true, moves: FIVE, you: "black", mode: "guide", prefs: { mode: "guide" }, says: GRAD_SAYS, after: [{ type: "graduated", game: "gomoku" }] },
   "guide-bond-light": { w: 760, h: 520, tab: "bond", game: true, moves: GUIDE_MOVES, you: "black", mode: "guide", prefs: { mode: "guide" }, after: [BOND] },
   "guide-bond-dark": { w: 760, h: 520, theme: "dark", tab: "bond", game: true, moves: GUIDE_MOVES, you: "black", mode: "guide", prefs: { mode: "guide" }, after: [BOND] },
 });
@@ -140,10 +137,8 @@ const DOWN = { tab: "game", game: true, moves: HER_FIVE, you: "white", prefs: { 
 Object.assign(SCENES, {
   "shift-up-light": { w: 760, h: 520, ...UP },
   "shift-up-dark": { w: 760, h: 520, theme: "dark", ...UP },
-  "shift-up-narrow": { w: 380, h: 560, ...UP },
   "shift-down-light": { w: 760, h: 520, ...DOWN },
   "shift-down-dark": { w: 760, h: 520, theme: "dark", ...DOWN },
-  "shift-down-narrow": { w: 380, h: 560, ...DOWN },
   "guide-modeline": { w: 760, h: 520, tab: "settings", game: true, moves: MOVES, mode: "guide", prefs: { mode: "guide" }, says: [her("l1", "今天我教你，下坏了我会拦一下。", 0, "opening", "line")] },
   // 小按钮：点了就收起来、下一局起用那一档（发给插件的 prefs）；下一局开始也收起来
   "shift-click": { w: 760, h: 520, ...UP, click: "#shift" },

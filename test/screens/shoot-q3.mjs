@@ -82,17 +82,13 @@ const OFFER = { ...ALBUM, offer: { recordId: "20261117-201500-a1b2", game: "gomo
 const SCENES = {
   "album-light": { w: 760, h: 520, tab: "bond" },
   "album-dark": { w: 760, h: 520, tab: "bond", theme: "dark" },
-  "album-narrow": { w: 380, h: 600, tab: "bond", drawer: true },
   "page-light": { w: 760, h: 520, tab: "bond", page: true },
   "page-dark": { w: 760, h: 520, tab: "bond", page: true, theme: "dark" },
-  "page-narrow": { w: 380, h: 600, tab: "bond", page: true, drawer: true },
   // 设置里没有「棋缘的大事写进她的长期记忆」：截邀约那一段和它上面
   "settings-light": { w: 760, h: 520, tab: "settings", scroll: "invite-set" },
   "settings-dark": { w: 760, h: 520, tab: "settings", scroll: "invite-set", theme: "dark" },
-  "settings-narrow": { w: 380, h: 600, tab: "settings", scroll: "invite-set", drawer: true },
   "invite-light": { w: 760, h: 520, moves: [], says: INVITED },
   "invite-dark": { w: 760, h: 520, moves: [], says: INVITED, theme: "dark" },
-  "invite-narrow": { w: 380, h: 600, moves: [], says: INVITED, drawer: true },
   "offer-light": { w: 760, h: 520, moves: END_MOVES, says: ENDED, album: OFFER },
   "offer-dark": { w: 760, h: 520, moves: END_MOVES, says: ENDED, album: OFFER, theme: "dark" },
 };

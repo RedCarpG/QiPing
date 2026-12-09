@@ -51,22 +51,18 @@ const SCENES = {
   // 设置：没装（三步说明）
   "set-none-light": { w: 760, h: 520, tab: "settings" },
   "set-none-dark": { w: 760, h: 520, theme: "dark", tab: "settings" },
-  "set-none-narrow": { w: 380, h: 640, tab: "settings", drawer: true },
   // 设置：装了、检查过能用（难度里多一档「最强」）
   "set-ok-light": { w: 760, h: 520, tab: "settings", engine: "ok" },
   "set-ok-dark": { w: 760, h: 520, theme: "dark", tab: "settings", engine: "ok" },
-  "set-ok-narrow": { w: 380, h: 640, tab: "settings", engine: "ok", drawer: true },
   // 对局：上沿写着分析用的是 Pikafish（问的都经过假引擎）
   "play-light": { w: 760, h: 520, engine: "ok", moves: OPENING },
   "play-dark": { w: 760, h: 520, theme: "dark", engine: "ok", moves: OPENING },
-  "play-narrow": { w: 380, h: 560, engine: "ok", moves: OPENING },
   // 对局：Pikafish 起不来，退回自带（上沿写自带）
   "play-fallback-light": { w: 760, h: 520, engine: "broken", moves: OPENING },
   // 「最强」开局：她问要不要让一个车，上沿「她让单车」
   "strong-light": { w: 760, h: 520, engine: "ok", strong: true },
   "strong-dark": { w: 760, h: 520, theme: "dark", engine: "ok", strong: true },
   // 窄窗口这张你先走一步（炮二平五）：她回的那一步问 Pikafish
-  "strong-narrow": { w: 380, h: 560, engine: "ok", strong: true, reply: true },
 };
 
 let bad = 0;

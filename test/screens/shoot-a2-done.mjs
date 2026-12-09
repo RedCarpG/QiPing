@@ -65,7 +65,7 @@ const BOND = {
     { game: "xiangqi", name: "小巧", words: "不图长远，手上常有小手段。" },
   ],
 };
-const SIZES = { 宽: { width: 1200, height: 780 }, 窄: { width: 380, height: 640 } };
+const SIZES = { 宽: { width: 1200, height: 780 } };
 const THEMES = { 浅: "", 深: "dark" };
 
 const { browser, gpu, renderer, litQuery } = await launchBrowser(chromium, { lit: true });

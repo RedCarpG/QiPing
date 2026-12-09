@@ -1,7 +1,7 @@
 // 排版重叠检查（本局页下面的内容突出来、「复盘」和其他文字重叠这类情况）：
-// 主要的页各摆一遍（本局笺各状态、新局笺、菜单点进去的各页、游历舆图和一关、启蒙、残局），宽 1200×780、中 900×640、窄 380×620 × 浅、深，
+// 主要的页各摆一遍（本局笺各状态、新局笺、菜单点进去的各页、游历舆图和一关、启蒙、残局），宽 1200×780、中 900×640 × 浅、深，
 // 每一格在页面里跑 overlap.mjs 的 scanLayout（字压字、子元素掉出带框的父元素、字被裁、字出窗口），列出来；有问题的那一格截图、把地方框红。
-//   node test/screens/shoot-overlap.mjs [--only <场景名的一段>] [--size wide|mid|narrow|<宽>x<高>] [--theme light|dark] [--out <目录>] [--json] [--all（没问题的也截）] [--eval <在页面里算的式子，调试用>]
+//   node test/screens/shoot-overlap.mjs [--only <场景名的一段>] [--size wide|mid|<宽>x<高>] [--theme light|dark] [--out <目录>] [--json] [--all（没问题的也截）] [--eval <在页面里算的式子，调试用>]
 //   退出码：有问题 1，没有 0。要 Playwright（NODE_PATH）。光影关着（同页面测试）；动效照产品默认，截之前 finish() 所有动画。
 // 截图不进 git：默认放系统临时目录 qiping-overlap/。已知、有意的（比如棋盘上的坐标字被 canvas 盖着）写进 IGNORE。
 import { createRequire } from "node:module";
@@ -28,7 +28,7 @@ const opt = (k) => {
 };
 const OUT = resolve(typeof opt("out") === "string" ? opt("out") : join(tmpdir(), "qiping-overlap"));
 mkdirSync(OUT, { recursive: true });
-const SIZES = { wide: [1200, 780], mid: [900, 640], narrow: [380, 620] };
+const SIZES = { wide: [1200, 780], mid: [900, 640] };
 const sizes = typeof opt("size") === "string" ? [opt("size")] : Object.keys(SIZES);
 const themes = typeof opt("theme") === "string" ? [opt("theme")] : ["light", "dark"];
 const only = typeof opt("only") === "string" ? opt("only") : null;

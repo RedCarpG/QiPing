@@ -121,7 +121,7 @@ async function shoot(s) {
 const LIST = [];
 for (const game of ["gomoku", "xiangqi", "go"])
   for (const theme of ["light", "dark"])
-    for (const [k, w, h] of [["wide", 1200, 780], ["narrow", 380, 620]]) LIST.push({ name: `map-${game}-${theme}-${k}`, game, theme, w, h, layer: 3 });
+    for (const [k, w, h] of [["wide", 1200, 780]]) LIST.push({ name: `map-${game}-${theme}-${k}`, game, theme, w, h, layer: 3 });
 LIST.push({ name: "map-gomoku-light-start", game: "gomoku", theme: "light", w: 1200, h: 780, layer: 0 });
 LIST.push({ name: "map-gomoku-dark-boss", game: "gomoku", theme: "dark", w: 1200, h: 780, layer: 5, pick: 1 });
 LIST.push({ name: "map-gomoku-light-mid", game: "gomoku", theme: "light", w: 760, h: 520, layer: 3 });

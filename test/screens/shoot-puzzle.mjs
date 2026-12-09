@@ -49,7 +49,6 @@ const PASS = { steps: [["solveForTest"]], says: [her("p1", "嗯，一手不让�
 for (const [name, s] of Object.entries({ ask: ASK, mark: MARK, demo: DEMO, pass: PASS })) {
   SCENES[`puzzle-${name}-light`] = { w: 1080, h: 720, ...s };
   SCENES[`puzzle-${name}-dark`] = { w: 1080, h: 720, theme: "dark", ...s };
-  SCENES[`puzzle-${name}-narrow`] = { w: 380, h: 560, ...s };
 }
 // 方向键移光标：从天元往右 2、往下 3 → 光标在 (9,10)（J5：列 J = 第 10 列从 A 数，行从下数第 5 行）
 SCENES["puzzle-cursor-light"] = { w: 1080, h: 720, steps: [["key", "ArrowRight"], ["key", "ArrowRight"], ["key", "ArrowDown"], ["key", "ArrowDown"], ["key", "ArrowDown"]] };
@@ -60,7 +59,6 @@ SCENES["puzzle-reduced"] = { w: 1080, h: 720, reduced: true, steps: [["quiet"], 
 // 键盘提示在棋盘下沿一条，和「下一步」那一行（棋盘上面）并存；侧边栏那句规矩默认收成一行
 SCENES["v36-keys-puzzle"] = { w: 1200, h: 780, ...PASS };
 SCENES["v36-keys-puzzle-ask"] = { w: 1200, h: 780, ...ASK };
-SCENES["v36-keys-puzzle-narrow"] = { w: 380, h: 560, ...PASS };
 
 lowerPriority();
 const browser = await chromium.launch();

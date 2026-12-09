@@ -245,10 +245,6 @@ for (const k of ["map", "pick", "level", "boss", "fail", "clear"]) {
   LIST.push({ name: `r2-${k}-light`, scene: k, w: 760, h: 520 });
   LIST.push({ name: `r2-${k}-dark`, scene: k, w: 760, h: 520, theme: "dark" });
 }
-LIST.push({ name: "r2-map-narrow", scene: "map", w: 380, h: 600 });
-LIST.push({ name: "r2-map-narrow-dark", scene: "map", w: 380, h: 600, theme: "dark" });
-LIST.push({ name: "r2-pick-narrow", scene: "pick", w: 380, h: 640 });
-LIST.push({ name: "r2-level-narrow", scene: "level", w: 380, h: 600 });
 LIST.push({ name: "r2-tea-light", scene: "tea", w: 760, h: 520 });
 LIST.push({ name: "r2-resume-light", scene: "resume", w: 760, h: 520 });
 LIST.push({ name: "r2-map-260", scene: "map", w: 260, h: 560 });

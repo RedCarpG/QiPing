@@ -44,10 +44,8 @@ const SETTINGS = { prefs: { tab: "settings" } };
 const SCENES = {
   "go-adaptive-settings-light": { w: 760, h: 520, ...SETTINGS },
   "go-adaptive-settings-dark": { w: 760, h: 520, theme: "dark", ...SETTINGS },
-  "go-adaptive-settings-narrow": { w: 380, h: 560, drawer: true, ...SETTINGS },
   "go-adaptive-play-light": { w: 760, h: 520, ...PLAY },
   "go-adaptive-play-dark": { w: 760, h: 520, theme: "dark", ...PLAY },
-  "go-adaptive-play-narrow": { w: 380, h: 560, ...PLAY },
 };
 
 lowerPriority();

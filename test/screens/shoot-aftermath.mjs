@@ -64,7 +64,6 @@ const SCENES = {
   // 终局点评关键一手 + 「看那一手」
   "key-light": { w: 760, h: 520, moves: GOMOKU, you: "black", says: GOMOKU_END },
   "key-dark": { w: 760, h: 520, theme: "dark", moves: GOMOKU, you: "black", says: GOMOKU_END },
-  "key-narrow": { w: 380, h: 560, moves: GOMOKU, you: "black", says: GOMOKU_END, drawer: true },
   // 点了「看那一手」：复盘停在第 9 手（朱圈 F8，蓝圈 1 是该下的 J9）
   "key-review": { w: 760, h: 520, moves: GOMOKU, you: "black", says: GOMOKU_END, see: true },
   // 开着「摆出该下的」——半透明的子 + 石青虚线圈（只一手不带号），和围棋、象棋一个画法
@@ -73,11 +72,9 @@ const SCENES = {
   // 象棋：点了「看那一手」进复盘停在第 7 步（X3 起；以前是打开对局记录）
   "key-xq": { w: 760, h: 520, xq: true, moves: XQ, says: XQ_END },
   "key-xq-see": { w: 760, h: 520, xq: true, moves: XQ, says: XQ_END, see: true, record: XQ_RECORD },
-  "key-xq-narrow": { w: 380, h: 560, xq: true, moves: XQ, says: XQ_END, see: true, record: XQ_RECORD, drawer: true },
   // 下一局开局嘴硬
   "mood-light": { w: 760, h: 520, moves: [], says: MOOD_SAYS },
   "mood-dark": { w: 760, h: 520, theme: "dark", moves: [], says: MOOD_SAYS },
-  "mood-narrow": { w: 380, h: 560, moves: [], says: MOOD_SAYS, drawer: true },
   // 设置里「局后她提一句」
   "after-settings": { w: 760, h: 520, tab: "settings", scroll: "aftertalk" },
 };

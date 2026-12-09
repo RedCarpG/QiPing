@@ -162,7 +162,6 @@ const SCENES = {
       { item: 13, ...W, steps: [["setup", GOMOKU, { you: "black" }], ["msg", ...SAYS, RECORDS], ...(click ? [["click", `#p-game ${click}`]] : [])], crop: [805, 0, 395, 780], k: 1, variants: { now: `0.54.0 ${k}` } },
     ]),
   ),
-  "made13-narrow": { item: 13, w: 380, h: 600, steps: [["setup", GOMOKU, { you: "black" }], ["msg", ...SAYS], ["click", "#chat-toggle"]], k: 1, variants: { now: "0.54.0 窄窗口" } },
   ...Object.fromEntries(
     ["light", "dark"].map((t) => [
       `made29-${t}`,
@@ -177,7 +176,6 @@ const SCENES = {
       },
     ]),
   ),
-  "pages-narrow": { item: 13, draw: "pages", w: 380, h: 600, steps: [["setup", GOMOKU, { you: "black" }], ["msg", ...SAYS], ["click", "#chat-toggle"]], k: 1, variants: { now: "现在（380 宽，拉开抽屉）", a: "A 对话 · 复盘 · 棋缘 · 设置", b: "B 对话 · 棋录 · 复盘 · 棋缘 · 设置", c: "C 对局 · 棋缘 · 设置（对局里 对话 · 复盘 · 棋录）" } },
   // 确认轮：第 29 条 乙 + 竖写大字「关主」（一：只有大字；二：加一枚朱印「捉弄」）；浅色、深色
   ...Object.fromEntries(
     ["1", "2"].flatMap((v) =>
@@ -201,7 +199,7 @@ const SCENES = {
   ),
   // 第 31 条：上沿。东西最多的时候：对弈中、手动选档（认真），她提议换一档（上沿多一个「换成全力以赴」）
   ...Object.fromEntries(
-    [["wide", 1200, 780], ["mid", 760, 520], ["narrow", 380, 600]].map(([k, w, h]) => [
+    [["wide", 1200, 780], ["mid", 760, 520]].map(([k, w, h]) => [
       `bar-${k}`,
       {
         item: 31,

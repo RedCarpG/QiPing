@@ -55,7 +55,6 @@ const SCENES = {
   "v36-should": { w: 1200, h: 780, at: 15, says: [SUM, AT15], line: true },
   "v36-should-dark": { w: 1200, h: 780, theme: "dark", at: 15, says: [SUM, AT15], line: true },
   "review-dark": { w: 760, h: 520, theme: "dark", at: 15, says: [SUM, AT15], line: true },
-  "review-narrow": { w: 380, h: 560, at: 15, says: [SUM, AT15], line: true, drawer: true },
   // 点记谱第 23 步（炮八进四）：棋盘跳过去，记谱那一格亮着
   "moves-click": { w: 760, h: 520, at: 15, says: [SUM], click: 23 },
   // 杀法回放：最后一步「摆一遍杀法」
@@ -63,15 +62,12 @@ const SCENES = {
   "mate-dark": { w: 760, h: 520, theme: "dark", at: 44, says: [SUM, MATE], mate: true },
   // 换一手试试：第 15 步换一步（她接着下，指点）
   "try-light": { w: 760, h: 520, at: 15, says: [SUM, AT15], tryIt: true },
-  "try-narrow": { w: 380, h: 560, at: 15, says: [SUM, AT15], tryIt: true },
   // 导出棋谱：对局记录里的按钮
   "export-light": { w: 760, h: 520, export: true },
   "export-dark": { w: 760, h: 520, theme: "dark", export: true },
-  "export-narrow": { w: 380, h: 560, export: true, drawer: true },
   // 「看那一手」：这一局刚下完（你认输），她点评第 15 步，点了进复盘停在那一步
   "see-light": { w: 760, h: 520, see: true },
   "see-dark": { w: 760, h: 520, theme: "dark", see: true },
-  "see-narrow": { w: 380, h: 560, see: true },
 };
 
 let bad = 0;

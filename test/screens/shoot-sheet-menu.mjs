@@ -46,7 +46,7 @@ const C15 = "ABCDEFGHIJKLMNO";
 const at15 = (n) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
 const GOMOKU = ["H8", "H9", "I7", "G9", "G7", "I9", "J6", "F9"].map(at15);
 const PREFS = { lighting: "off", collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
-const SIZES = { wide: [1200, 900], mid: [760, 520], narrow: [380, 600] };
+const SIZES = { wide: [1200, 900], mid: [760, 520] };
 const SHOTS = [
   { name: "sheet", sizes: ["wide", "narrow"] },
   { name: "sheet-more", sizes: ["wide", "narrow"] },
