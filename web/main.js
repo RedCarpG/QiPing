@@ -22,7 +22,7 @@ import { loadWoods } from "./feel-wood.js";
 import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
 import { createBowlSwap, SWAP_MS } from "./bowl-swap.js";
-import { bowlSprite, boxSlots, leftPropBottom, leftPropSpan, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
+import { TOP_CLEAR, bowlSprite, boxSlots, leftPropBottom, leftPropSpan, litPainter, paintProps2d, propsFor, propsKey, rightPropTop } from "./feel-props.js";
 import { useBowls, useBoxes, useFeel, warmLayers } from "./feel-hand.js";
 import { createSound, cue, useSound } from "./sound.js";
 import { VOLUME_DEFAULT, cleanVolume, volumeIcon } from "./volume.js";
@@ -2051,7 +2051,8 @@ function statusText() {
 }
 
 function modeLine() {
-  if (S.review) return card.dataset.layout === "narrow" ? "" : "左右键一步步走";
+  // 窄窗口、矮窗口（手机这类，多半没有键盘；矮窗口这一格挂在「枰」右边，放不下）不写键盘提示
+  if (S.review) return card.dataset.layout === "narrow" || shortWin() ? "" : "左右键一步步走";
   if (S.branch?.hand) return handModeLine();
   if (S.branch) return "接着下 · 指点（不算成绩）";
   if (S.viewing) {
@@ -2598,7 +2599,10 @@ function placeSeal() {
         const colH = endCard ? colophonH + 6 : 0;
         const sl = $("slips").getBoundingClientRect();
         const slipsLeft = $("slips").dataset.dir === "v" && sl.width > 0 && sealX < sl.right - wr.left + 4;
-        const fits = (y) => !slipsLeft || y + seal.offsetHeight + colH <= sl.top - wr.top - 6;
+        // 矮窗口棋盘到窗口底：落款不出窗口、不压左下「对话」那一行
+        const tog = $("chat-toggle").getBoundingClientRect();
+        const low = shortWin() ? Math.min(wr.height - 4, tog.width && tog.right - wr.left > sealX ? tog.top - wr.top - 6 : Infinity) : Infinity;
+        const fits = (y) => (!slipsLeft || y + seal.offsetHeight + colH <= sl.top - wr.top - 6) && y + seal.offsetHeight + colH <= low;
         const tries = [];
         if (sealX < hRight + 4) tries.push(Math.max(y0, hBottom + 8));
         if (sealX >= hRight - 8 || y0 >= hBottom) tries.push(y0);
@@ -2606,7 +2610,7 @@ function placeSeal() {
         let y = tries.find(fits);
         colophonSqueezed = false;
         if (y === undefined && colH) {
-          y = tries.find((t) => !slipsLeft || t + seal.offsetHeight <= sl.top - wr.top - 6);
+          y = tries.find((t) => (!slipsLeft || t + seal.offsetHeight <= sl.top - wr.top - 6) && t + seal.offsetHeight <= low);
           colophonSqueezed = y !== undefined;
         }
         if (y !== undefined) {
@@ -3455,6 +3459,16 @@ function statsText() {
 const SLIP_EDGE_EM = 3;
 /** 窄窗口（手机）盘边窄一点：多了棋盘网格就太小。 */
 const SLIP_EDGE_EM_NARROW = 2.6;
+/**
+ * 矮窗口（手机横屏这种：高不过 SHORT_H、宽是高的 SHORT_RATIO 倍以上）：照宽版式，但棋盘上下不让——
+ * 状态和玩法 · 难度挪到左上「枰」右边（不占上沿正中那一条），棋盘下面不留那一行，盘边按窄窗口的高（SLIP_EDGE_EM_NARROW）。
+ * 棋盘就差不多和窗口一样高。宽、中窗口（高 640 以上）不进这一档。
+ */
+const SHORT_H = 520;
+const SHORT_RATIO = 1.4;
+/** 矮窗口棋盘往右让（给她那只罐 / 盒）最多让到右边桌面还剩空出来的这么多。 */
+const SHORT_RIGHT_K = 0.4;
+const shortWin = () => card.dataset.shortWin === "1";
 const SLIP_ROW = 50;
 const PANEL_GAP = 48;
 /** 左上那一簇占多宽、多高（宽、中窗口）；窄窗口上面让多少（那一簇 + 第二行）；棋盘下面她那一句多高。 */
@@ -3529,15 +3543,18 @@ function layout() {
   // 立不下：窗口偏高就放到下面横着一排，偏宽就给右边让出一列；窄窗口放在棋盘下面。让出来的地方用 #stage 的外边距（棋盘照旧居中）
   const W = wrap.clientWidth;
   const H0 = wrap.clientHeight;
+  const short = !narrow && H0 <= SHORT_H && W >= H0 * SHORT_RATIO;
+  if (short) card.dataset.shortWin = "1";
+  else delete card.dataset.shortWin;
   // 「整窗一张棋桌」：#wrap 就是整个窗口。左上那一簇（枰、三枚签、状态）和棋盘的左上角撞上时上面让一条；
   // 棋盘下面让一行给她最新那一句（宽、中窗口）；窄窗口上面让出那一簇和第二行
   const nat0 = Math.min(W, H0) * inset;
   // 那一簇有多宽：量（状态、玩法、提议的字长短不一）；量不到用 CLUSTER_W
   const wl = wrap.getBoundingClientRect().left;
   const cw = Math.max(0, ...[...$("bar").children].filter((c) => c.getClientRects().length && !c.classList.contains("acts")).map((c) => c.getBoundingClientRect().right - wl));
-  const rt = narrow ? CLUSTER_N : (W - nat0) / 2 < (cw || CLUSTER_W) + 8 && (H0 - nat0) / 2 < CLUSTER_H ? CLUSTER_H : 0;
-  layoutTop = { rt, W, H0, nat0, narrow };
-  const rb = narrow ? 0 : ONELINE_H;
+  const rt = narrow ? CLUSTER_N : short ? 0 : (W - nat0) / 2 < (cw || CLUSTER_W) + 8 && (H0 - nat0) / 2 < CLUSTER_H ? CLUSTER_H : 0;
+  layoutTop = { rt, W, H0, nat0, narrow, short };
+  const rb = narrow || short ? 0 : ONELINE_H;
   // 课表、游历舆图、选卡那一页（#primer-list，不是方的棋盘，字有多长它就多高）：上面总是让出那一簇，高不超过剩下的（多了自己滚）。
   // 以前它按内容撑高、在 #wrap 里竖着居中，顶到上沿那一行底下
   wrap.style.setProperty("--list-top", `${narrow ? CLUSTER_N : CLUSTER_H}px`);
@@ -3572,7 +3589,15 @@ function layout() {
     const dm = S.deskOn || S.npOn ? deskMin() : 0;
     if (dm) side = Math.max(Math.min(side, 200), Math.min(side, W - tab - lt - dm - DESK_GAP * 2 - 8));
     const free = Math.max(0, W - tab - lt - side);
-    const L = dm ? Math.max(8, Math.min(free / 2, Math.max(8, Math.round(free * 0.34)), free - dm - DESK_GAP * 2)) : free / 2;
+    let L = dm ? Math.max(8, Math.min(free / 2, Math.max(8, Math.round(free * 0.34)), free - dm - DESK_GAP * 2)) : free / 2;
+    // 矮窗口棋盘高了、两边桌面窄了：她那只罐 / 盒挨着最左那一列放不下（会被挪到那一列底下、压住她那一句），棋盘往右让一点，最多让到右边剩 SHORT_RIGHT_K
+    const railR = short && !dm ? railBox()?.right : undefined;
+    for (let k = 0; railR && k < 3; k++) {
+      const span = leftPropSpan(S.kind, side, lt + L);
+      // 比 placeSlips 判「压不压」的 8 多留几像素：棋盘的位置取整以后差一两像素
+      if (!span || span[0] >= railR + 12) break;
+      L = Math.min(free * (1 - SHORT_RIGHT_K), L + (railR + 12 - span[0]));
+    }
     // #stage 在 #wrap 里居中：棋盘左沿要在 lt + L，左右外边距差这么多
     rx = W - side - 2 * (lt + L);
     setStageX(rx);
@@ -3594,7 +3619,7 @@ function layout() {
   shiftNow = 0;
   shiftQuiet = true;
   $("slips").dataset.dir = dir;
-  setSlipEdge(rootEm() * (narrow ? SLIP_EDGE_EM_NARROW : SLIP_EDGE_EM));
+  setSlipEdge(rootEm() * (narrow || short ? SLIP_EDGE_EM_NARROW : SLIP_EDGE_EM));
   // 窄窗口象棋盘贴着画布上沿排（方画布里竖的盘，上面不对称留盘边），宽、中窗口照旧上下居中
   setBoardTight(narrow);
   stage.style.marginTop = rt ? `${rt}px` : "";
@@ -3673,6 +3698,8 @@ const TALK_TAB = 40;
 const TALK_DESK = 240;
 const TALK_MIN = 340;
 const TALK_MAX_K = 0.42;
+/** 矮窗口左边桌面有这么宽，「对话」就只铺在桌面上（不压棋盘）。 */
+const TALK_SHORT_DESK = 180;
 /** 左下那一列摆在哪（#wrap 里）：上沿在最左那一列和她的罐 / 盒底下，下沿和棋盘下沿齐（收着那一行在最底下）。 */
 function talkBox(b, W, H, rail, topClear) {
   const propsOn = !$("board").hidden && !sheetCovers();
@@ -3680,8 +3707,34 @@ function talkBox(b, W, H, rail, topClear) {
   const top0 = Math.max(8, rail ? rail.bottom + 8 : 0, propsOn ? leftPropBottom(S.kind, b.s, b.y, topClear) + 8 : 0);
   const top = Math.round(Math.min(top0, bottom - TALK_TAB - 120));
   const desk = b.x - TALK_LEFT;
-  const w = Math.round(desk >= TALK_DESK ? desk + 14 : Math.min(W * TALK_MAX_K, Math.max(TALK_MIN, desk + 150)));
+  // 矮窗口棋盘几乎和窗口一样高，压上去就盖住左边的坐标和几路：桌面放得下那几个短按钮（TALK_SHORT_DESK）就只铺在桌面上
+  const own = desk >= TALK_DESK || (shortWin() && desk >= TALK_SHORT_DESK);
+  const w = Math.round(own ? desk + 14 : Math.min(W * TALK_MAX_K, Math.max(TALK_MIN, desk + 150)));
   return { left: TALK_LEFT, top, bottom, w };
+}
+/**
+ * 矮窗口：状态和玩法 · 难度（#mid）不占上沿正中那一条。下棋时挂在左上「枰」右边，最宽到棋盘左沿（棋盘让纸往左挪了跟着收，放不下折行、截「……」）；
+ * 题签、新局页开着（棋盘偏左，右边一栏）时挂在那一栏的上头，栏从它底下起。
+ * 回 { bottom（#wrap 里的 y）, desk（是不是挂在右栏上头） }；不是矮窗口回 null（它照旧在上沿正中，CSS 摆）。
+ */
+function placeMid(b, wr) {
+  const mid = $("mid");
+  // 课表、游历舆图那几页（不是方的棋盘）：那一块本来就从上沿那一行底下起，状态照旧在上沿正中
+  const side = shortWin() && !listShown();
+  mid.classList.toggle("off-top", side);
+  if (!side) {
+    mid.style.left = "";
+    mid.style.maxWidth = "";
+    return null;
+  }
+  const bar = $("bar").getBoundingClientRect();
+  const desk = (S.deskOn || S.npOn) && !$("board").hidden;
+  const acts = /** @type {HTMLElement} */ ($("bar").querySelector(".acts")).getBoundingClientRect();
+  const left = desk ? wr.left + b.x + b.s + DESK_GAP - bar.left : $("menubtn").getBoundingClientRect().right - bar.left + 10;
+  const right = desk ? acts.left - bar.left - 8 : wr.left + b.x - bar.left - 8;
+  mid.style.left = `${Math.round(left)}px`;
+  mid.style.maxWidth = `${Math.max(60, Math.round(right - left))}px`;
+  return { bottom: mid.getBoundingClientRect().bottom - wr.top, desk };
 }
 function placeSlips() {
   const wrap = $("wrap");
@@ -3724,7 +3777,15 @@ function placeSlips() {
   // 最左边那一列（棋签、玩法签）：她那只罐 / 盒左右压到这一列才放到它底下，不压就和棋盘上沿齐（和右下角你那只对着）；「对话」那一条从罐底下起
   const rail = railBox();
   const herSpan = leftPropSpan(S.kind, b.s, b.x);
-  const topClear = rail && (!herSpan || herSpan[0] < rail.right + 8) ? Math.round(rail.bottom + 12) : undefined;
+  const midAt = placeMid(b, wr);
+  // 矮窗口：菜单里点进去的那一页（棋录、棋缘、设置……）底下停在你那只罐 / 盒上面，不让罐压住页里的字和按钮
+  if (shortWin()) card.style.setProperty("--side-bottom", `${Math.max(16, Math.round(H - rightPropTop(S.kind, b.s, H) + 8))}px`);
+  else card.style.removeProperty("--side-bottom");
+  const midBottom = midAt && !midAt.desk ? midAt.bottom : 0;
+  const deskTop = midAt?.desk ? Math.round(midAt.bottom + 6) : 0;
+  const topClear0 = rail && (!herSpan || herSpan[0] < rail.right + 8) ? Math.round(rail.bottom + 12) : undefined;
+  // 矮窗口：她那只罐 / 盒也不压左上「枰」右边那一段状态（它折成两行时罐往下挪）
+  const topClear = midBottom ? Math.max(topClear0 ?? TOP_CLEAR, Math.round(midBottom + 8)) : topClear0;
   // 这一行按钮写在棋盘外框线和画布下沿之间那一条盘边里（web/board-edge.js：layout 让棋盘留够这一条，棋盘画的时候报它从哪儿起）
   const lineY = slipLine(b.s) ?? b.s - slipEdge();
   const band = Math.max(0, b.s - lineY);
@@ -3814,12 +3875,13 @@ function placeSlips() {
       const bottom = Math.max(b.y + 160, rightPropTop(S.kind, b.s, H) - 12);
       desk.style.left = `${Math.round(x)}px`;
       desk.style.width = `${Math.round(w)}px`;
-      desk.style.top = `${Math.round(Math.max(8, b.y))}px`;
-      desk.style.maxHeight = `${Math.round(bottom - Math.max(8, b.y))}px`;
+      const top = Math.max(8, b.y, deskTop);
+      desk.style.top = `${Math.round(top)}px`;
+      desk.style.maxHeight = `${Math.round(bottom - top)}px`;
     }
   }
   // 新局页（五子棋）：右栏和天元上的子
-  if (S.npOn) placeNewPage({ x: b.x, y: b.y, s: b.s, W, H, narrow, tab: chatTab(), gap: DESK_GAP, w: Math.min(deskMin() + 40, rootEm() * 26), bottom: Math.max(b.y + 160, rightPropTop(S.kind, b.s, H) - 12), propTop: rightPropTop(S.kind, b.s, H) });
+  if (S.npOn) placeNewPage({ x: b.x, y: b.y, s: b.s, W, H, narrow, tab: chatTab(), gap: DESK_GAP, w: Math.min(deskMin() + 40, rootEm() * 26), bottom: Math.max(b.y + 160, rightPropTop(S.kind, b.s, H) - 12), propTop: rightPropTop(S.kind, b.s, H), top: deskTop });
   // 她那一句（宽、中窗口）：她那一边（棋盘左边那条桌面）的正中，从她的罐 / 盒底下往下到棋盘下沿
   const hl = $("herline");
   const ld = $("ledger");
@@ -5705,7 +5767,7 @@ new ResizeObserver(layout).observe(card);
 // 游历舆图顶上那块和上沿那一行不能压在一起：左上那一簇（状态、玩法、调试印）宽了窄了，看该不该改让不让那一条，要改就重排
 const topObserver = new ResizeObserver(() => {
   const t = layoutTop;
-  if (!t || t.narrow) return;
+  if (!t || t.narrow || t.short) return;
   const wl = $("wrap").getBoundingClientRect().left;
   const cw = Math.max(0, ...[...$("bar").children].filter((c) => c.getClientRects().length && !c.classList.contains("acts")).map((c) => c.getBoundingClientRect().right - wl));
   const rt = (t.W - t.nat0) / 2 < (cw || CLUSTER_W) + 8 && (t.H0 - t.nat0) / 2 < CLUSTER_H ? CLUSTER_H : 0;

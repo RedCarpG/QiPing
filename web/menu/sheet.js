@@ -913,7 +913,7 @@ export function placeNewPage(g) {
     maxH = Math.max(90, g.H - top - 8);
   } else {
     left = Math.round(g.x + g.s + g.gap);
-    top = Math.round(Math.max(8, g.y));
+    top = Math.round(Math.max(8, g.y, g.top ?? 0));
     width = Math.max(160, Math.min(g.w, g.W - left - g.tab - g.gap));
     maxH = Math.max(120, g.bottom - top);
   }

@@ -283,6 +283,10 @@
   right: 1.2rem;
   top: 3.6rem;
 }
+/* 矮窗口（main.js 的 SHORT_H）：页的底停在你那只罐 / 盒上面（main.js 量好给 --side-bottom），罐不压页里的字 */
+.card[data-short-win="1"][data-page]:not([data-page="new"]):not([data-page="talk"]):not([data-page="review"]) > .side {
+  bottom: var(--side-bottom, 2rem);
+}
 /* 窄窗口：整屏，四边留一点 */
 .card[data-layout="narrow"][data-page] > .side {
   left: 1.2rem;

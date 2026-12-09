@@ -91,7 +91,7 @@ function basicProps({ kind, narrow, W, H, board, slips = null, caps = [], you = 
 /** 窄窗口象棋的扁盒从窗口边露进来多少（× 盒宽）。 */
 const BOX_SHOW = 0.55;
 /** 左上「枰」占多高：她那只默认从这下面放（宽、中窗口 main.js 按最左边那一列的下沿给 topClear）。窗口右下角那只离底多远。 */
-const TOP_CLEAR = 56;
+export const TOP_CLEAR = 56;
 const CORNER_PAD = 12;
 /** 宽、中窗口一只罐的半径 / 一只盒的宽高（按棋盘边长）。 */
 function cornerSize(kind, s) {

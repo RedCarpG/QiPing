@@ -1123,3 +1123,18 @@
 :root[data-theme="dark"] .modes button.sealed::before {
   background: #1e1a16;
 }
+
+/* ── 矮窗口（手机横屏，main.js 的 SHORT_H）：状态和玩法 · 难度挂在左上「枰」右边，不占上沿正中；
+   main.js 的 placeMid 挂 .off-top、给 left 和 max-width（到棋盘左沿为止），放不下折成两行、再不够截「……」 ── */
+.card #bar .mid.off-top {
+  bottom: auto;
+  transform: none;
+  flex-wrap: wrap;
+  row-gap: 0;
+  column-gap: 0.6rem;
+}
+.card #bar .mid.off-top > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

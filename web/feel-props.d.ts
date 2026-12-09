@@ -34,4 +34,6 @@ export function paintProps2d(g: CanvasRenderingContext2D, list: Prop[], o?: { da
 export function boxSlots(p: Prop): (Cap & { x: number; y: number; r: number })[];
 export function rightPropTop(kind: string, s: number, H: number): number;
 export function leftPropSpan(kind: string, s: number, bx: number): [number, number] | null;
+/** 左上「枰」占多高：她那只默认从这下面放。 */
+export const TOP_CLEAR: number;
 export function leftPropBottom(kind: string, s: number, by: number, topClear?: number): number;
