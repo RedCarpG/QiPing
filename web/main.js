@@ -2594,7 +2594,9 @@ function placeSeal() {
         const wr = $("wrap").getBoundingClientRect();
         const sealX = sr.left - wr.left + flip;
         const y0 = sr.top - wr.top + Math.max(2, top - step * 0.5);
-        const her = propsLast.filter((p) => p.type !== "incense").reduce((a, p) => (!a || p.y < a.y ? p : a), null);
+        // 只看棋盘左边的（她的罐在左上；右边的茶壶、竹简不算）
+        const boardL = sr.left - wr.left;
+        const her = propsLast.filter((p) => p.type !== "incense" && p.x < boardL).reduce((a, p) => (!a || p.y < a.y ? p : a), null);
         const hRight = her ? (her.type === "bowl" ? her.x + her.r : her.x + her.w / 2) : -Infinity;
         const hBottom = her ? (her.type === "bowl" ? her.y + her.r : her.y + her.h / 2) : -Infinity;
         // 落款的高：藏着时用上一次量的（不然藏了量出 0、下一回又放得下，来回闪）
