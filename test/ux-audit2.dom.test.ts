@@ -57,6 +57,14 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
   }
   const deliver = (page: Page, ms: Msg[]) => page.evaluate((list) => list.forEach((m: Msg) => window.__deliver(m)), ms);
   const text = (page: Page, sel: string) => page.evaluate((s) => document.querySelector(s)?.textContent ?? null, sel);
+  /** 项名（lbl）旁那个「?」：聚焦以后悬停的字（整句）、管哪一段、读屏念的名字。 */
+  const hint = async (page: Page, lbl: string) => {
+    await page.focus(`${lbl} + .set-hint`);
+    return page.evaluate((s) => {
+      const b = document.querySelector(`${s} + .set-hint`);
+      return { title: b.title, controls: b.getAttribute("aria-controls"), label: b.getAttribute("aria-label") };
+    }, lbl);
+  };
   /** 这个元素的字有没有被截（scrollWidth 超出）。 */
   const clipped = (page: Page, sel: string) =>
     page.evaluate((s) => {
@@ -253,11 +261,17 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     expect(await page.isVisible("#xq-engine")).toBe(true);
     // 「形势条」那一项拿掉了
     expect(await page.evaluate(() => !!document.getElementById("lbl-xqbar") || !!document.querySelector("[data-xqbar]"))).toBe(false);
-    // 起不了程序（网页版）：Pikafish 那一块换成一行说明
+    // 难度下面那一句说明收进项名旁的「?」：不摊成一段，悬停、读屏拿得到整句
+    expect(await page.isVisible("#ai-level-note")).toBe(false);
+    expect(await hint(page, "#lbl-ai-level")).toMatchObject({ controls: "ai-level-note", title: expect.stringContaining("按棋种记") });
+    // 起不了程序（网页版）：Pikafish 那一块换成一行「象棋引擎 ? 自带」，为什么在「?」里
     await deliver(page, [{ type: "xq-engine", state: { kind: "none" }, config: { on: true, path: "", evalFile: "", ms: 1000 }, programs: false }]);
     expect(await page.isVisible("#xq-engine")).toBe(false);
     expect(await page.isVisible("#ai-noprog")).toBe(true);
     expect(await text(page, "#ai-noprog")).toContain("接不了 Pikafish");
+    expect(await text(page, "#ai-noprog .eng-val")).toBe("自带");
+    expect(await page.isVisible("#ai-noprog-note")).toBe(false);
+    expect(await hint(page, "#ai-noprog > .lbl")).toMatchObject({ controls: "ai-noprog-note", title: expect.stringContaining("接不了 Pikafish") });
     // 没有模型
     await deliver(page, [{ type: "left", available: false, left: null }]);
     expect(await text(page, "#day")).toBe("她现在只说台词。");
@@ -276,6 +290,14 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     await deliver(page, [{ type: "gm-engine", state: { kind: "none" }, config: { on: true, path: "" }, programs: false }]);
     expect(await page.isVisible("#gm-engine")).toBe(false);
     expect(await text(page, "#ai-gm-noprog")).toContain("接不了 Rapfi");
+    expect(await text(page, "#ai-gm-noprog .eng-val")).toBe("自带");
+    expect(await page.isVisible("#ai-gm-noprog-note")).toBe(false);
+    expect(await hint(page, "#ai-gm-noprog > .lbl")).toMatchObject({ controls: "ai-gm-noprog-note", title: expect.stringContaining("接不了 Rapfi") });
+    // 点「?」摊开那一句，再点收起
+    await page.click("#ai-gm-noprog > .set-hint");
+    expect(await page.isVisible("#ai-gm-noprog-note")).toBe(true);
+    await page.click("#ai-gm-noprog > .set-hint");
+    expect(await page.isVisible("#ai-gm-noprog-note")).toBe(false);
     await page.close();
   }, 30_000);
 

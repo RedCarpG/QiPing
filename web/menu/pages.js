@@ -303,7 +303,8 @@ export function setNote(id, text) {
 }
 
 /**
- * 新局笺上一块醒目的说明：没有模型（单独运行）时她不会用模型说话、不能和她聊天；起不了程序（网页版）时对手只用自带的算法。
+ * 新局笺上的「网页版」：没有模型（单独运行）时她不会用模型说话、不能和她聊天；起不了程序（网页版）时对手只用自带的算法。
+ * 看得见的是一枚小印和一行短的（「只说台词 · 自带引擎」），整句在悬停（title）和读屏的那一段里。
  * 两样都有（Cirra 里）时不出。docs/standalone.md §21。
  */
 export function renderNoModel() {
@@ -313,9 +314,19 @@ export function renderNoModel() {
   box.hidden = !talk && !progs;
   if (box.hidden) return;
   const parts = [];
-  if (talk) parts.push("没有接模型：她只说写好的台词，不能聊天");
-  if (progs) parts.push("对手用自带的算法，接不了 Pikafish、Rapfi");
-  $("sheet-nomodel-text").textContent = `${parts.join("；")}。`;
+  const short = [];
+  if (talk) {
+    parts.push("没有接模型：她只说写好的台词，不能聊天");
+    short.push("只说台词");
+  }
+  if (progs) {
+    parts.push("对手用自带的算法，接不了 Pikafish、Rapfi");
+    short.push("自带引擎");
+  }
+  const full = `${parts.join("；")}。`;
+  $("sheet-nomodel-text").textContent = full;
+  $("sheet-nomodel-short").textContent = short.join(" · ");
+  box.title = full;
 }
 
 /** 她能不能用模型说话、去哪开（设置「今天」那一段；对局页叫不了时「她现在只说台词」的悬停也是这一句）。 */

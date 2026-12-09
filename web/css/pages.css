@@ -1075,6 +1075,13 @@ span.dot {
 #p-ai div:has(> .set-hint) > :not(.lbl, .set-hint) {
   flex: 0 0 100%;
 }
+/* 起不了程序时引擎那一行：「象棋引擎 ? 自带」排一行 */
+#p-ai div:has(> .set-hint) > .eng-val {
+  flex: none;
+  margin-left: 0.6rem;
+  font-size: 1.15rem;
+  color: var(--text);
+}
 .set .note.hint-note[data-hint="closed"] {
   display: none;
 }

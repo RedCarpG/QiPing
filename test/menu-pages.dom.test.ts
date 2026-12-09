@@ -319,6 +319,40 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.close();
   }, 30_000);
 
+  it("菜单每项后面的小字：是目录的（棋录、对手、设置）平时不出，键盘挑到、悬停才出；状态（新局后面的玩法）一直在；读屏照旧念", async () => {
+    const page = await open();
+    await playing(page);
+    await page.keyboard.press("Escape");
+    await page.clock.runFor(300);
+    const look = () =>
+      page.evaluate(() =>
+        Object.fromEntries(
+          [...document.querySelectorAll("#menu .menu-items button")]
+            .filter((b: any) => !b.hidden && b.querySelector("small")?.textContent.trim())
+            .map((b: any) => {
+              const s = b.querySelector("small");
+              return [b.dataset.go, { toc: s.classList.contains("menu-toc"), op: Number(getComputedStyle(s).opacity), text: s.textContent }];
+            }),
+        ),
+      );
+    const before = await look();
+    expect(before.new).toMatchObject({ toc: false, op: 1 });
+    expect(before.new.text).toContain("认真");
+    for (const go of ["old", "ai", "settings"]) expect(before[go], go).toMatchObject({ toc: true, op: 0 });
+    // 只藏样子：字还在按钮里，读屏的名字照旧带着
+    expect(before.settings.text).toContain("画面");
+    for (let k = 0; k < 12 && (await page.evaluate(() => document.activeElement?.dataset?.go)) !== "settings"; k++) await page.keyboard.press("ArrowDown");
+    const keyed = await look();
+    expect(keyed.settings.op).toBe(1);
+    expect(keyed.ai.op).toBe(0);
+    expect(keyed.new.op).toBe(1);
+    await page.hover('#menu [data-go="ai"]');
+    const hovered = await look();
+    expect(hovered.ai.op).toBe(1);
+    expect(hovered.old.op).toBe(0);
+    await page.close();
+  }, 30_000);
+
   it("竖写她那一句：长句不缩到看不清——最小 24 像素、最多两列，再长截断「…」，点了拉开本局；读屏念整句", async () => {
     const page = await open();
     await playing(page);

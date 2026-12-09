@@ -198,8 +198,8 @@
             </div>
             <!-- 别的棋还封着一盘：「五子棋那一局还封着（第 8 手）· 回去」 -->
             <p id="sheet-sealed" class="sheet-sealed" hidden></p>
-            <!-- 没有模型、起不了程序（单独运行）：醒目说一声（main.js 的 renderNoModel，docs/standalone.md §21） -->
-            <p id="sheet-nomodel" class="sheet-nomodel" role="note" hidden><b>网页版</b><span id="sheet-nomodel-text"></span></p>
+            <!-- 没有模型、起不了程序（单独运行）：一枚小印「网页版」和一行短的，整句在悬停、给读屏（renderNoModel，docs/standalone.md §21） -->
+            <p id="sheet-nomodel" class="sheet-nomodel" role="note" hidden><b>网页版</b><span id="sheet-nomodel-short" class="sheet-nomodel-short" aria-hidden="true"></span><span id="sheet-nomodel-text" class="sr-only"></span></p>
             <!-- 中间这一块内容多时自己滚，笺头、底下「开始」那一行不跟着滚 -->
             <div id="sheet-body" class="sheet-body">
               <!-- 第一次下围棋、象棋：她问「会下吗」，答案就在笺上（以前在侧边栏，笺上同时有「开始」，回车就跳过了）；答之前玩法、难度、开始都不露 -->
@@ -680,7 +680,7 @@
               ><button data-level="normal" role="radio">认真</button><button data-level="hard" role="radio">全力以赴</button
               ><button data-level="strong" role="radio" id="ai-lv-strong" hidden>最强</button>
             </div>
-            <div class="note" id="ai-level-note"></div>
+            <div class="note fold-note" id="ai-level-note"></div>
           </div>
           <div id="ai-xq-engine">
             <!-- 象棋引擎（docs/xiangqi.md §2.5，X4）：你自己装的 Pikafish；插件不带、不下载 -->
@@ -703,7 +703,12 @@
               </ol>
               <div class="note" id="xqeng-note"></div>
             </div>
-            <div class="note" id="ai-noprog" hidden>这里起不了别的程序，接不了 Pikafish，象棋用自带引擎（大约业余中等）。桌面版能接。</div>
+            <!-- 起不了程序（网页版）：一行「象棋引擎 ? 自带」，为什么接不了在「?」里 -->
+            <div id="ai-noprog" class="eng-noprog" hidden>
+              <div class="lbl">象棋引擎</div>
+              <span class="eng-val">自带</span>
+              <div class="note fold-note" id="ai-noprog-note">这里起不了别的程序，接不了 Pikafish，象棋用自带引擎（大约业余中等）。桌面版能接。</div>
+            </div>
           </div>
           <div id="ai-gm-engine" hidden>
             <!-- 五子棋引擎（docs/board-games/rapfi.md，gufeng-refs.md §9.2 第一步）：你自己装的 Rapfi，只做分析（复盘、争一手）；插件不带、不下载 -->
@@ -724,7 +729,11 @@
               </ol>
               <div class="note" id="gmeng-note"></div>
             </div>
-            <div class="note" id="ai-gm-noprog" hidden>这里起不了别的程序，接不了 Rapfi，五子棋用自带引擎。桌面版能接。</div>
+            <div id="ai-gm-noprog" class="eng-noprog" hidden>
+              <div class="lbl">五子棋引擎</div>
+              <span class="eng-val">自带</span>
+              <div class="note fold-note" id="ai-gm-noprog-note">这里起不了别的程序，接不了 Rapfi，五子棋用自带引擎。桌面版能接。</div>
+            </div>
           </div>
           <h3 class="set-h">分析</h3>
           <div id="ai-xq-ana">
@@ -786,15 +795,16 @@
         <div class="menu-lbl" id="menu-modes-h">玩法</div>
         <div class="menu-modes" role="group" aria-labelledby="menu-modes-h"></div>
         <div class="menu-rule" aria-hidden="true"></div>
+        <!-- 每项后面的小字：small.menu-toc 是那一页的目录，平时不出、挑到（选着、键盘聚焦、悬停）那一项才出；别的是状态，一直在 -->
         <ul class="menu-items">
           <li><button type="button" data-go="back"><svg class="mi" aria-hidden="true"><use href="#mi-back" /></svg><span id="menu-back-name">续弈</span><small>Esc</small></button></li>
           <li><button type="button" data-go="new"><svg class="mi" aria-hidden="true"><use href="#mi-new" /></svg><span>新局</span><small id="menu-new-sub"></small></button></li>
           <li><button type="button" data-go="review"><svg class="mi" aria-hidden="true"><use href="#mi-review" /></svg><span>复盘本局</span><small></small></button></li>
           <li><button type="button" data-go="primer" hidden><svg class="mi" aria-hidden="true"><use href="#mi-primer" /></svg><span id="menu-primer-name">启蒙</span><small></small></button></li>
-          <li><button type="button" data-go="old"><svg class="mi" aria-hidden="true"><use href="#mi-old" /></svg><span>棋录</span><small>往局</small></button></li>
+          <li><button type="button" data-go="old"><svg class="mi" aria-hidden="true"><use href="#mi-old" /></svg><span>棋录</span><small class="menu-toc">往局</small></button></li>
           <li><button type="button" data-go="bond"><svg class="mi" aria-hidden="true"><use href="#mi-bond" /></svg><span>棋缘</span><small id="menu-bond-sub"></small></button></li>
-          <li><button type="button" data-go="ai"><svg class="mi" aria-hidden="true"><use href="#mi-ai" /></svg><span>对手</span><small>下棋 · 分析 · 说话</small></button></li>
-          <li><button type="button" data-go="settings"><svg class="mi" aria-hidden="true"><use href="#mi-settings" /></svg><span>设置</span><small>画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记</small></button></li>
+          <li><button type="button" data-go="ai"><svg class="mi" aria-hidden="true"><use href="#mi-ai" /></svg><span>对手</span><small class="menu-toc">下棋 · 分析 · 说话</small></button></li>
+          <li><button type="button" data-go="settings"><svg class="mi" aria-hidden="true"><use href="#mi-settings" /></svg><span>设置</span><small class="menu-toc">画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记</small></button></li>
           <li><button type="button" data-go="debug" hidden><svg class="mi" aria-hidden="true"><use href="#mi-debug" /></svg><span>调试</span><small></small></button></li>
         </ul>
         <p class="menu-keys" aria-hidden="true">Esc 回到棋桌 · ↑ ↓ 挑 · 回车</p>

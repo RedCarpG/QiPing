@@ -120,6 +120,17 @@ describe.skipIf(!pw)("单独运行的网页版（standalone-dist/，存档在 In
     expect(note.hidden).toBe(false);
     expect(note.text).toContain("没有接模型");
     expect(note.text).toContain("对手只说写好的台词");
+    // 看得见的是一枚小印和一行短的；整句在悬停（title）和只给读屏的那一段
+    const look = await page.evaluate(() => {
+      const box = document.getElementById("sheet-nomodel")!;
+      const full = document.getElementById("sheet-nomodel-text")!;
+      const short = document.getElementById("sheet-nomodel-short")!;
+      return { stamp: box.querySelector("b")!.textContent, short: short.textContent, shortHidden: short.getAttribute("aria-hidden"), title: box.title, fullW: full.getBoundingClientRect().width, full: full.textContent };
+    });
+    expect(look).toMatchObject({ stamp: "网页版", short: "只说台词 · 自带引擎", shortHidden: "true" });
+    expect(look.title).toBe(look.full);
+    expect(look.title).toContain("接不了 Pikafish、Rapfi");
+    expect(look.fullW).toBeLessThanOrEqual(1);
     await twoMoves(page);
     expect(await leftover()).toEqual([]);
     expect(await page.evaluate(() => document.getElementById("debug-set")!.hidden)).toBe(true);

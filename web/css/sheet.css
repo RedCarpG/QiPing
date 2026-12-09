@@ -646,23 +646,29 @@
   margin: 0;
   color: var(--muted);
 }
-/* 新局笺上：没有模型、起不了程序（单独运行）时醒目的一块说明 */
+/* 新局笺上：没有模型、起不了程序（单独运行）时一枚小朱印「网页版」，后面一行标签（第三档）；整句在悬停和读屏的那一段 */
 .sheet-nomodel {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
   margin: -0.2rem 0 0;
-  padding: 0.5rem 0.8rem;
-  border: 1px solid var(--accent);
-  background: var(--accent-soft);
-  border-left-width: 0.35rem;
-  border-radius: 0.3rem;
-  font-size: 1.15rem;
-  line-height: 1.6;
-  color: var(--text);
+  padding: 0.2rem 0;
+  cursor: help;
 }
 .sheet-nomodel b {
-  margin-right: 0.6rem;
-  color: var(--accent);
-  font-weight: 600;
+  flex: none;
+  font: 400 0.85rem/1 var(--font-song);
+  letter-spacing: 0.15em;
+  color: var(--vermilion);
+  border: 1px solid color-mix(in srgb, var(--vermilion) 70%, transparent);
+  border-radius: 2px;
+  padding: 0.25rem 0.2rem 0.25rem 0.35rem;
+}
+.sheet-nomodel-short {
+  font-size: 0.9rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
 }
 /* 新局笺上：别的棋还封着一盘 */
 .sheet-sealed {
