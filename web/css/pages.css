@@ -1241,7 +1241,7 @@ button.link:hover {
   content: "";
   display: block;
   position: absolute;
-  inset: -6px -4px;
+  inset: -6px 0;
 }
 /* 折叠标题（「快捷键」等）、和她说的输入框：真的长到 32px 高，字照旧居中 */
 .set-fold > summary {
@@ -1251,8 +1251,9 @@ button.link:hover {
   min-height: 32px;
   box-sizing: border-box;
 }
-/* 上面这些扩点击范围的 ::after 不是 button::after 那道悬停下划线：高、缩放、底色、能不能点都另写，不然扩不出去 */
-button.link::after,
+/* 上面这些扩点击范围的 ::after 不是 button::after 那道悬停下划线：高、缩放、底色、能不能点都另写，不然扩不出去。
+   只往上下扩（左右不扩，免得按钮量出来比自己宽、算成截字）。button.link 只在复盘「本局」里扩：别处（新局页一行末尾的「换」）扩开会盖住同一行的标签 */
+#ledger button.link::after,
 .fold > .fold-btn::after,
 .memo-x::after,
 #primer-list .chip::after,
@@ -2180,7 +2181,7 @@ button.memo-t:hover {
   display: block;
   content: "";
   position: absolute;
-  inset: -6px -4px;
+  inset: -6px 0;
 }
 #p-review .rv-bar .chip:hover {
   color: var(--text);
@@ -2217,7 +2218,7 @@ button.memo-t:hover {
   display: block;
   content: "";
   position: absolute;
-  inset: -4px -2px;
+  inset: -4px 0;
 }
 .tps.rec li.gap button:hover {
   opacity: 1;
