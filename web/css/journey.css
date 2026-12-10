@@ -194,17 +194,17 @@
   height: 2.5rem;
   padding: 0 0.3rem;
   box-sizing: border-box;
-  border: 0.11rem solid color-mix(in srgb, var(--text) 30%, transparent);
+  border: 0.11rem solid color-mix(in srgb, var(--text) 38%, transparent);
   border-radius: 0.3rem;
   font: 400 1.55rem/1 var(--font-brush);
-  color: color-mix(in srgb, var(--text) 66%, transparent);
+  color: color-mix(in srgb, var(--text) 74%, transparent);
   filter: url(#jm-seal);
 }
+/* 走不到的格：印和小字都是淡墨（压在山上也够 3:1），比能去的（朱框朱字、小字近墨）淡一档 */
 .jr-cap {
   font: 1.1rem/1.1 var(--font-song);
   letter-spacing: 0.04em;
-  color: var(--muted);
-  opacity: 1;
+  color: color-mix(in srgb, var(--text) 74%, transparent);
 }
 /* 走过的：朱底白字（略淡）；现在在的：朱底、实一点 */
 .jr-node.done .jr-seal {
@@ -265,7 +265,6 @@ button.jr-node.open:hover .jr-seal {
 }
 .jr-node.boss .jr-cap {
   color: var(--vermilion);
-  opacity: 0.85;
   letter-spacing: 0.3em;
   margin-right: -0.3em;
 }

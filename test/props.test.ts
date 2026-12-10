@@ -1,6 +1,6 @@
 // 桌上的摆件放哪（web/feel-props.js）：棋罐、棋盒在棋盘旁边的桌面上，不压棋盘、不压纸签。
 import { describe, expect, it } from "vitest";
-import { TOP_CLEAR, extrasFor, leftPropBottom, propBox, propsFor, propsKey, rightPropTop, type Box, type Prop } from "../web/feel-props.js";
+import { TOP_CLEAR, extrasFor, leftPropBottom, potTilt, propBox, propsFor, propsKey, rightPropTop, type Box, type Prop } from "../web/feel-props.js";
 
 const bowls = (l: Prop[]) => l.filter((p): p is Extract<Prop, { type: "bowl" }> => p.type === "bowl");
 
@@ -123,8 +123,8 @@ describe("竹简、茶杯、茶壶", () => {
       for (let i = 0; i < extra.length; i++) for (let j = i + 1; j < extra.length; j++) expect(touches(extra[i], extra[j]), name).toBe(false);
       const pot = hersOf(extra).find((p) => p.type === "teapot")!;
       const cup = hersOf(extra).find((p) => p.type === "cup")!;
-      // 她的杯就在壶旁边
-      expect(Math.hypot(cup.x - pot.x, cup.y - pot.y), name).toBeLessThan(pot.R * 2.6);
+      // 她的壶就在杯旁边
+      expect(Math.hypot(cup.x - pot.x, cup.y - pot.y), name).toBeLessThan(pot.R * 2.9);
       expect(mineOf(extra).find((p) => p.type === "cup"), name).toBeTruthy();
     }
   });
@@ -182,19 +182,80 @@ describe("竹简、茶杯、茶壶", () => {
     expect(kept).not.toContain("900x640");
   });
 
-  it("她的壶挨着棋盘右上角（贴着棋盘右沿、在桌面上沿），杯就在壶旁边；背景画上的月不让", () => {
-    for (const [name, o] of Object.entries(SIZES)) {
-      const l = extrasFor({ kind: "gomoku", ...o });
-      const pot = l.find((p) => p.type === "teapot")!;
-      const cup = l.find((p) => p.type === "cup" && p.who === "her")!;
-      expect(pot, name).toBeTruthy();
-      expect(cup, name).toBeTruthy();
-      const right = o.board.x + o.board.s;
-      expect(propBox(pot).x0 - right, name).toBeGreaterThanOrEqual(0);
-      expect(propBox(pot).x0 - right, name).toBeLessThanOrEqual(14);
-      expect(propBox(pot).y0, name).toBeLessThanOrEqual(Math.max(o.board.y + 10, TOP_CLEAR) + 4);
-      expect(Math.hypot(cup.x - pot.x, cup.y - pot.y), name).toBeLessThan(pot.R * 2.6);
+  it("她的杯挨着棋盘右沿，壶嘴往左下斜一点（把在右上）：宽窗口壶在杯右上方、对着杯的右上沿，窄的壶在杯右边偏下、壶嘴从杯旁边擦过；整根壶嘴离杯沿留一点空、不伸到杯正上方；三种棋同一个方向", () => {
+    // 点到线段的距离
+    const seg = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+      const vx = bx - ax;
+      const vy = by - ay;
+      const k = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)));
+      return Math.hypot(px - ax - vx * k, py - ay - vy * k);
+    };
+    for (const kind of ["gomoku", "go", "xiangqi"]) {
+      for (const [size, o] of Object.entries(SIZES)) {
+        const name = `${kind} ${size}`;
+        const l = extrasFor({ kind, ...o });
+        const pot = l.find((p): p is Extract<Prop, { type: "teapot" }> => p.type === "teapot")!;
+        const cup = l.find((p): p is Extract<Prop, { type: "cup" }> => p.type === "cup" && p.who === "her")!;
+        expect(pot, name).toBeTruthy();
+        expect(cup, name).toBeTruthy();
+        const right = o.board.x + o.board.s;
+        const top = Math.max(o.board.y + 10, TOP_CLEAR);
+        expect(propBox(cup).x0 - right, name).toBeGreaterThanOrEqual(0);
+        expect(propBox(cup).x0 - right, name).toBeLessThanOrEqual(14);
+        const wide = !size.startsWith("900") && !size.startsWith("667") && !(kind === "xiangqi" && size === "844x390");
+        expect(propBox(pot).y0, name).toBeGreaterThanOrEqual(top);
+        expect(propBox(cup).y0 - top, name).toBeLessThan(pot.R * 2);
+        if (wide) {
+          // 宽的窗口壶在杯右上方：壶比杯高（壶的上沿挨着桌面上沿），杯往下让
+          expect(pot.y, name).toBeLessThan(cup.y);
+          expect(propBox(pot).y0, name).toBeLessThanOrEqual(top + 4);
+        } else {
+          // 窄的放不下：杯照旧挨着桌面上沿，壶在杯右边偏下
+          expect(propBox(cup).y0, name).toBe(top);
+        }
+        // 壶在杯右边，转过以后整只还在窗口里
+        expect(pot.x, name).toBeGreaterThan(cup.x);
+        expect(propBox(pot).x1, name).toBeLessThanOrEqual(o.W);
+        // 壶嘴朝左下、只斜一点（每个窗口都是），把在右上
+        const tilt = (Math.atan2(Math.sin(pot.ang), -Math.cos(pot.ang)) * 180) / Math.PI;
+        expect(tilt, name).toBeGreaterThanOrEqual(10 - 0.01);
+        expect(tilt, name).toBeLessThanOrEqual(20);
+        // 整根壶嘴（壶身边到嘴尖）不压杯：离杯沿 8 像素以上；也不伸到杯的正上方（热气从那里冒）
+        const dx = Math.cos(pot.ang);
+        const dy = Math.sin(pot.ang);
+        const near = seg(cup.x, cup.y, pot.x + dx * pot.R, pot.y + dy * pot.R, pot.x + dx * pot.R * 1.8, pot.y + dy * pot.R * 1.8);
+        expect(near - cup.r, name).toBeGreaterThanOrEqual(8 - 1e-6);
+        for (let k = 0; k <= 8; k++) {
+          const x = pot.x + dx * pot.R * (1 + (0.8 * k) / 8);
+          const y = pot.y + dy * pot.R * (1 + (0.8 * k) / 8);
+          expect(y < cup.y && Math.abs(x - cup.x) < cup.r, `${name} 壶嘴在杯正上方`).toBe(false);
+        }
+        expect(Math.hypot(pot.x - cup.x, pot.y - cup.y) - pot.R - cup.r, name).toBeGreaterThanOrEqual(8);
+        // 宽的窗口壶嘴那条线还落在杯的右上沿
+        if (size === "1920x1080" || size === "1440x900") {
+          const fx = pot.x - cup.x;
+          const fy = pot.y - cup.y;
+          const b = fx * dx + fy * dy;
+          const disc = b * b - (fx * fx + fy * fy - cup.r * cup.r);
+          expect(disc, name).toBeGreaterThan(0);
+          const t = -b - Math.sqrt(disc);
+          const hit = (Math.atan2(pot.y + dy * t - cup.y, pot.x + dx * t - cup.x) * 180) / Math.PI;
+          expect(hit, name).toBeLessThan(0);
+          expect(hit, name).toBeGreaterThan(-90);
+        }
+      }
     }
+  });
+
+  it("壶嘴斜多少按 seed 定（同一种棋每次一样），都往下、在 10–18 度之间", () => {
+    const pot = (kind: string) => extrasFor({ kind, ...SIZES["1440x900"] }).find((p): p is Extract<Prop, { type: "teapot" }> => p.type === "teapot")!;
+    for (const kind of ["gomoku", "go", "xiangqi"]) expect(pot(kind).ang, kind).toBe(pot(kind).ang);
+    const tilts = Array.from({ length: 40 }, (_, i) => potTilt(i + 1) * (180 / Math.PI));
+    for (const t of tilts) {
+      expect(t).toBeGreaterThanOrEqual(10);
+      expect(t).toBeLessThanOrEqual(18);
+    }
+    expect(new Set(tilts.map((t) => Math.round(t))).size).toBeGreaterThan(3);
   });
 
   it("右上角那一排窗口按钮（avoid）压不着壶、杯", () => {

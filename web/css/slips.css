@@ -9,7 +9,7 @@
   --carve-ink: color-mix(in srgb, var(--text) 66%, transparent);
   --carve-hi: rgb(255 250 238 / 0.6);
   --carve-lo: rgb(45 28 12 / 0.38);
-  --carve-red: color-mix(in srgb, var(--vermilion) 82%, transparent);
+  --carve-red: var(--vermilion);
   --carve-off: rgb(128 122 114 / 0.62);
   --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'%3E%3Cpath fill='%23b8371f' d='M2 22 C 20 8, 60 6, 120 9 C 190 12, 250 8, 292 14 C 298 18, 296 26, 288 28 C 240 33, 180 31, 120 33 C 70 35, 30 36, 8 32 C 0 30, -2 26, 2 22 Z'/%3E%3C/svg%3E");
   gap: 1.4rem;
@@ -127,7 +127,7 @@
   outline: 1.5px dashed color-mix(in srgb, var(--vermilion) 70%, transparent);
   outline-offset: 3px;
 }
-/* 悔棋的次数 */
+/* 悔棋的次数：和「悔棋」同一种刻字墨，不再另外调淡（字小，淡了不到 3:1），靠小一号分出主次 */
 .slips .cnt {
   width: auto;
   height: auto;
@@ -136,7 +136,7 @@
   font-family: var(--font-num);
   font-size: 0.95rem;
   letter-spacing: 0;
-  opacity: 0.85;
+  opacity: 1;
 }
 /* 复盘一步步摆那条线时「‹ 2 / 6 ›」中间的数：刻字的墨色，数字字体 */
 .slips > .step {

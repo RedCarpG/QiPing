@@ -44,3 +44,5 @@ export function leftPropSpan(kind: string, s: number, bx: number): [number, numb
 /** 左上「枰」占多高：她那只默认从这下面放。 */
 export const TOP_CLEAR: number;
 export function leftPropBottom(kind: string, s: number, by: number): number;
+/** 她的壶嘴往下斜多少（弧度，正数），按 seed 定。 */
+export function potTilt(seed: number): number;

@@ -575,7 +575,8 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
       await page.clock.runFor(100);
       const m = await page.evaluate(() => {
         const col = document.querySelector("#menu .menu-items").getBoundingClientRect();
-        const pad = parseFloat(getComputedStyle(document.querySelector("#menu .menu-items")).paddingLeft) || 0;
+        const cs = getComputedStyle(document.querySelector("#menu .menu-items"));
+        const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
         const rows = [...document.querySelectorAll("#menu .menu-items button")].filter((b: any) => !b.hidden && b.getClientRects().length).map((b: any) => b.getBoundingClientRect());
         const modes = [...document.querySelectorAll("#menu .menu-modes button")].filter((b: any) => b.getClientRects().length).map((b: any) => b.getBoundingClientRect());
         return {

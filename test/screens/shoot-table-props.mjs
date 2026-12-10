@@ -1,7 +1,7 @@
 // 桌上的竹简、茶杯、茶壶（web/table-props.js）和「字压在摆件上给一层雾」的截图：五子棋下着几手、她说了一句。
 //   <尺寸>-<浅深>[-lit]：1440×900、1200×780（浅、深、光影开白天）、900×640、844×390；timer-*：开了限时（香盒占右边那一条）；
 //   go-*、xq-*：围棋、象棋；herline-*：她竖写的那一句压在她的罐上的那一档。
-//   close-tr、close-bl（1200 浅、深）：右上角她的壶和杯、棋盘左下角你的杯（b 还有你的小壶）放大。
+//   close-tr、close-bl（1920、1440、1200 浅深、1200 光影、900、844；围棋、象棋 1200）：右上角她的壶和杯、棋盘左下角你的杯（b 还有你的小壶）放大。
 //   puzzle-*：残局（题签占着右边那一条，只留左下角你的杯）；newpage-*：五子棋新局页。
 // node test/screens/shoot-table-props.mjs [--out <目录>] [--only <名字的一部分>] [--web <web 目录>]（截改前的样子时 --web 指旧的 web/）。
 // 要 Playwright；光影开的要显卡，拿不到走 swiftshader，慢。图不进 git。
@@ -55,20 +55,20 @@ const SCENES = {
   "1440-dark": { w: 1440, h: 900, theme: "dark", close: true },
   "1200-light": { w: 1200, h: 780, close: true },
   "1200-dark": { w: 1200, h: 780, theme: "dark", close: true },
-  "1200-lit": { w: 1200, h: 780, lit: true },
+  "1200-lit": { w: 1200, h: 780, lit: true, close: true },
   "1200-dark-lit": { w: 1200, h: 780, theme: "dark", lit: true },
-  "900-light": { w: 900, h: 640 },
+  "900-light": { w: 900, h: 640, close: true },
   "900-ledger": { w: 900, h: 640, ledger: true },
   "900-dark": { w: 900, h: 640, theme: "dark" },
-  "844-light": { w: 844, h: 390 },
+  "844-light": { w: 844, h: 390, close: true },
   "844-dark": { w: 844, h: 390, theme: "dark" },
   "667-light": { w: 667, h: 375 },
   "timer-1440": { w: 1440, h: 900, limit: true },
   "timer-1200": { w: 1200, h: 780, limit: true },
   "timer-1200-dark": { w: 1200, h: 780, limit: true, theme: "dark" },
   "timer-900": { w: 900, h: 640, limit: true },
-  "go-1200": { w: 1200, h: 780, game: "go" },
-  "xq-1200": { w: 1200, h: 780, game: "xiangqi" },
+  "go-1200": { w: 1200, h: 780, game: "go", close: true },
+  "xq-1200": { w: 1200, h: 780, game: "xiangqi", close: true },
   "herline-900": { w: 900, h: 640, says: [SAY, LONG] },
   "herline-844": { w: 844, h: 390, says: [SAY, LONG] },
   "herline-1024": { w: 1024, h: 640, says: [SAY, LONG] },
@@ -142,7 +142,7 @@ for (const name of names) {
       const y1 = Math.min(s.h, Math.max(...ext.map((e) => e[3])) + pad);
       return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
     };
-    const tag = `${s.w === 1200 ? "" : `-${s.w}`}${s.theme === "dark" ? "-dark" : ""}`;
+    const tag = `${s.game ? `-${s.game}` : ""}${s.w === 1200 ? "" : `-${s.w}`}${s.theme === "dark" ? "-dark" : ""}${s.lit ? "-lit" : ""}`;
     // 右上角：壶和她的杯（改前只有壶）；左下角：你的杯、你的小壶（改前没有，截棋盘左下角那一块对照）
     const tr = info.props.filter((p) => (p.type === "teapot" && p.who !== "you") || (p.type === "cup" && p.who === "her"));
     if (tr.length) await page.screenshot({ path: join(out, `close-tr${tag}.png`), clip: boxOf(tr, 40) });

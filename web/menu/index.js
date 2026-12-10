@@ -10,6 +10,7 @@ import { MODE_NAME as SHEET_MODE_NAME, sheetModes } from "../kinds.js";
 import { GAME } from "../games/index.js";
 import { Q2, canUse } from "../variants.js";
 import { bondHidden } from "./pages.js";
+import { paintMenuBrushes } from "./brush.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -151,6 +152,8 @@ export function renderMenu() {
   }
   const pg = pageNow();
   const show = S.menuOpen || !!pg;
+  // 菜单头一回出来时把那几张笔刷画好（只画一次）
+  if (show) paintMenuBrushes();
   if (pg) H.card.dataset.page = pg;
   else delete H.card.dataset.page;
   H.card.toggleAttribute("data-menu", show);

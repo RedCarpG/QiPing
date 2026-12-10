@@ -141,7 +141,7 @@ const inside = (/** @type {Rect} */ b, /** @type {Rect} */ area) => b.x0 >= area
  * 竹简、茶杯、茶壶放哪（#wrap 里的 CSS 像素）。只按棋盘、窗口和 avoid 算：
  *   - 棋盘右边那一条（棋盘右沿外 → 窗口右边让出「本局」那一条；下到你那只罐 / 盒上面）：
  *     放得下竹简（宽、高都够）就靠下放一卷竹简，挨着你那只罐；限时的局香盒占着这一条的左边，竹简放到香盒右边（bambooFor）。
- *   - 这一条的上部：她的紫砂壶（壶嘴朝棋盘那边）尽量挨着棋盘右上角，壶旁边她的那只杯（teaSetFor）；
+ *   - 这一条的上部：她的那只杯尽量挨着棋盘右上角，她的紫砂壶在杯右上方、壶嘴往左下斜着朝杯（teaSetFor）；
  *     和竹简、香盒、avoid 碰上就换地方，放不下就不放。
  *   - 棋盘左下角（棋盘左边、下沿齐棋盘下沿）：你的那只杯；压着 avoid 就往上挪，放不下（太窄、压着她那只罐）就不放。
  * right：右边那一条和右上角放不放（题签、新局页占着右边那一条时 false；左下角你的杯照放）。
@@ -166,12 +166,9 @@ export function extrasFor({ kind, W, H, board, incense = null, avoid = [], right
     const blocked = [...out.map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
     // 「本局」那一条的签在右沿、和棋盘正中齐：比它高的地方杯可以挨着窗口右边放
     const tabTop = board.y + board.s / 2 - u * 1.6;
-    // 壶旁边放不下杯（窄窗口香盒占着）：只放壶
-    const set = teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) ?? teaSetFor({ left, right, top, bottom, u, r: 0, seed, blocked, tabTop });
-    if (set) {
-      out.unshift(set[0]);
-      if (set[1]) out.push(set[1]);
-    }
+    const set = teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop });
+    if (set?.pot) out.unshift(set.pot);
+    if (set) out.push(set.cup);
   }
   // 棋盘左下角：你的杯
   const area = { x0: 6, y0: leftPropBottom(kind, board.s, board.y) + 10, x1: board.x - 4, y1: H - 4 };
@@ -224,63 +221,119 @@ function bambooFor({ left, right, top, bottom, u, seed, incBox }) {
   return null;
 }
 
-/** 壶摆在哪划算：离棋盘右沿（横）、桌面上沿（竖）各多远，竖着的打这个折（宁可往下一点挨着棋盘，不往窗口右上角跑）。 */
-const POT_DOWN = 0.5;
-/** 找壶的位置时一步挪几像素。 */
-const POT_STEP = 4;
+/** 杯摆在哪划算：离棋盘右沿（横）、桌面上沿（竖）各多远，竖着的打这个折（宁可往下一点挨着棋盘，不往窗口右上角跑）。 */
+const CUP_DOWN = 0.5;
+/** 找杯的位置时一步挪几像素。 */
+const CUP_STEP = 4;
+/** 窄的地方壶挪到杯的更上方（从杯心看往上转，一档几度，最多转到几度）；壶嘴斜度不变，从杯旁边擦过去（茶已经倒过了）。 */
+const POT_UP_STEP = 1;
+const POT_UP_MAX = 85;
 /**
- * 她的壶和杯：在棋盘右边那一条的上部找一处，壶身尽量挨着棋盘右上角（离棋盘右沿 + 离上沿 × POT_DOWN 最小），
- * 不压竹简、香盒、avoid（窗口按钮、「对话」），壶旁边放得下她的杯。壶把朝窗口边、壶嘴朝左下（棋盘那边）。
- * 杯先试壶嘴底下，再试壶右边、壶底下、壶左边。都放不下回 null。r 给 0：只找壶的地方（不放杯）。
- * tabTop：「本局」签的上沿往上（#wrap 里的 y）：杯整只在这上面时，右边可以和壶一样挨到窗口边。
+ * 她的杯和壶：杯尽量挨着棋盘右上角（离棋盘右沿 + 离上沿 × CUP_DOWN 最小）；壶在杯右上方、壶嘴往下斜着朝杯（像正要倒茶，把在上），
+ * 壶比杯高，杯往下让出壶的地方；放不下壶只放杯。都不压竹简、香盒、avoid（窗口按钮、「对话」）。
+ * tabTop：「本局」签的上沿往上（#wrap 里的 y）：整只在这上面时，右边可以挨到窗口边（和壶一样留 POT_EDGE）。
+ * 回 { cup, pot }（pot 可能是 null），杯也放不下回 null。
  * @param {{ left: number, right: number, top: number, bottom: number, u: number, r: number, seed: number, blocked: Rect[], tabTop: number }} o
  */
 function teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) {
   const R = Math.round(u * POT_K);
-  const ang = Math.PI * 0.84;
   const strip = { x0: left, y0: top, x1: right + STRIP_EDGE - POT_EDGE, y1: bottom };
-  const cupArea = { x0: left, y0: top, x1: right, y1: bottom };
-  /** @type {any} */
-  let best = null;
-  let bestCost = Infinity;
-  const ext = /** @type {Rect} */ (tablePropBox({ type: "teapot", x: 0, y: 0, R, ang }));
-  for (let y = top - ext.y0; y + ext.y1 <= bottom; y += POT_STEP) {
-    const dy = (y + ext.y0 - top) * POT_DOWN;
-    if (dy >= bestCost) break;
-    for (let x = left - ext.x0; x + ext.x1 <= strip.x1; x += POT_STEP) {
-      const pot = { type: "teapot", who: "her", x, y, R, ang, seed };
-      const pb = /** @type {Rect} */ (tablePropBox(pot));
-      if (!inside(pb, strip) || !blocked.every((b) => apart(pb, b))) continue;
-      const cup = r > 0 ? herCupFor(pot, pb, r, seed, cupArea, blocked, { ...cupArea, x1: strip.x1, y1: Math.min(bottom, tabTop) }) : null;
-      if (r > 0 && !cup) continue;
-      const cost = pb.x0 - left + dy;
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = cup ? [pot, cup] : [pot];
+  const area = { x0: left, y0: top, x1: right, y1: bottom };
+  const high = { ...area, x1: strip.x1, y1: Math.min(bottom, tabTop) };
+  const fits = (/** @type {Rect} */ b, /** @type {Rect} */ inArea) => inside(b, inArea) && blocked.every((x) => apart(b, x));
+  // 先按这一局的斜度；整条都放不下壶，再试斜得浅一点（最浅 POT_TILT[0]）
+  const t0 = Math.round((potTilt(seed) * 180) / Math.PI * 10) / 10;
+  const flat = [];
+  for (let d = t0 - 1; d >= POT_TILT[0]; d -= 1) flat.push(d);
+  const pass = (/** @type {number[]} */ degs, /** @type {boolean} */ low) => {
+    /** @type {any} */
+    let best = null;
+    let bestCost = Infinity;
+    for (let y = top + r; y + r <= bottom; y += CUP_STEP) {
+      const dy = (y - r - top) * CUP_DOWN;
+      if (dy >= bestCost) break;
+      for (let x = left + r; x + r <= strip.x1; x += CUP_STEP) {
+        const cup = { type: "cup", who: "her", x, y, r, tea: TEA.her, seed: seed + 50 };
+        const cb = /** @type {Rect} */ (tablePropBox(cup));
+        if (!fits(cb, area) && !fits(cb, high)) continue;
+        const pot = potBeside(cup, R, seed, degs, low, (pb) => fits(pb, strip));
+        // 头一个放得下杯的地方：放得下壶最好；放不下壶也记着（只放杯），往下找有没有放得下壶、又不远多少的
+        const cost = cb.x0 - left + dy + (pot ? 0 : u * 1.5);
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = { cup, pot };
+        }
+        break;
       }
-      break;
     }
+    return best;
+  };
+  // 壶在杯右上方（杯往下让）→ 放不下再放杯右下（杯不用让）→ 再斜得浅一点，两种各试一遍
+  let best = null;
+  for (const [degs, low] of /** @type {[number[], boolean][]} */ ([[[t0], false], [[t0], true], [flat, false], [flat, true]])) {
+    if (!degs.length) continue;
+    const got = pass(degs, low);
+    if (!got) return best;
+    if (got.pot) return got;
+    best ??= got;
   }
   return best;
 }
-/** 她的杯放壶旁边哪：壶嘴底下 → 壶右边 → 壶底下 → 壶左边，头一处放得下（在 area 或 high 里）的。 */
-function herCupFor(/** @type {any} */ pot, /** @type {Rect} */ pb, /** @type {number} */ r, /** @type {number} */ seed, /** @type {Rect} */ area, /** @type {Rect[]} */ blocked, /** @type {Rect} */ high) {
-  const { R, ang } = pot;
-  const tipX = pot.x + Math.cos(ang) * R * 1.78;
-  const tipY = pot.y + Math.sin(ang) * R * 1.78;
-  return [
-    [tipX - r * 0.15, tipY + r + 6],
-    [pb.x1 + 8 + r, pot.y + R * 0.45],
-    [Math.min(area.x1 - r, pot.x + R * 0.2), pb.y1 + 8 + r],
-    [pb.x0 - 10 - r, pot.y + R * 0.2],
-  ]
-    .map(([x, y]) => ({ type: "cup", who: "her", x, y, r, tea: TEA.her, seed: seed + 50 }))
-    .find((c) => {
-      const cb = /** @type {Rect} */ (tablePropBox(c));
-      // 壶嘴底下那一处挨着壶身：按圆算不碰壶身、在壶嘴尖下面就行（外框会和壶的外框叠一角）
-      const potOk = apart(cb, pb) || (Math.hypot(c.x - pot.x, c.y - pot.y) >= R + r + 6 && cb.y0 >= tipY + 3);
-      return (inside(cb, area) || inside(cb, high)) && potOk && blocked.every((b) => apart(cb, b));
-    });
+/** 壶嘴尖离杯沿留多少（杯半径的几成，最少几像素）。 */
+const SPOUT_GAP = 0.45;
+const SPOUT_GAP_MIN = 8;
+/** 壶嘴往下斜几度到几度（像拿着把正要倒茶；按 seed，每种棋不一样、同一局不变）。 */
+const POT_TILT = [10, 18];
+/** 壶嘴往下斜多少（弧度，正数；屏幕上往下）。 */
+export function potTilt(/** @type {number} */ seed) {
+  const R = rand(Math.imul(seed + 1, 2654435761) >>> 0);
+  R();
+  const deg = POT_TILT[0] + R() * (POT_TILT[1] - POT_TILT[0]);
+  return (deg * Math.PI) / 180;
+}
+/** 点 (px, py) 到线段 (ax, ay)–(bx, by) 多远。 */
+function segDist(/** @type {number} */ px, /** @type {number} */ py, /** @type {number} */ ax, /** @type {number} */ ay, /** @type {number} */ bx, /** @type {number} */ by) {
+  const vx = bx - ax;
+  const vy = by - ay;
+  const k = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)));
+  return Math.hypot(px - ax - vx * k, py - ay - vy * k);
+}
+/**
+ * 杯旁边的壶：壶嘴往左下斜（按 degs 里的度数一个个试），把在另一头、朝右上。壶先摆在正对着杯的地方（壶嘴朝杯心、
+ * 嘴尖落在杯的右上沿外面）；放不下（窄）就绕着杯挪（POT_UP_STEP 一档，到 POT_UP_MAX）：low 为 false 往上挪，true 往下挪
+ * （壶在杯右下）。壶嘴斜度不变，从杯旁边擦过去（茶已经倒过了）。哪一处都让整根壶嘴离杯沿留 SPOUT_GAP，
+ * 也不伸到杯的正上方（热气从那里冒）。ok 看壶（转过以后的）外框放不放得下。
+ */
+function potBeside(/** @type {any} */ cup, /** @type {number} */ R, /** @type {number} */ seed, /** @type {number[]} */ degs, /** @type {boolean} */ low, /** @type {(b: Rect) => boolean} */ ok) {
+  const gap = Math.max(SPOUT_GAP_MIN, cup.r * SPOUT_GAP);
+  for (const deg of degs) {
+    const ang = Math.PI - (deg * Math.PI) / 180;
+    const sx = Math.cos(ang);
+    const sy = Math.sin(ang);
+    for (let up = low ? deg - POT_UP_STEP : deg; low ? up >= -POT_UP_MAX : up <= POT_UP_MAX; up += low ? -POT_UP_STEP : POT_UP_STEP) {
+      const a = (up * Math.PI) / 180;
+      // 往外挪到壶嘴（从壶身边到嘴尖那一段）离杯沿刚好留出 gap
+      for (let d = cup.r + gap + R; d < cup.r + gap + R * 3; d += 1) {
+        const x = cup.x + Math.cos(a) * d;
+        const y = cup.y - Math.sin(a) * d;
+        if (segDist(cup.x, cup.y, x + sx * R, y + sy * R, x + sx * R * 1.8, y + sy * R * 1.8) < cup.r + gap - 1e-9) continue;
+        if (overSteam(cup, x + sx * R, y + sy * R, x + sx * R * 1.8, y + sy * R * 1.8, R * 0.12)) break;
+        const pot = { type: "teapot", who: "her", x, y, R, ang, seed };
+        if (ok(/** @type {Rect} */ (tablePropBox(pot)))) return pot;
+        break;
+      }
+    }
+  }
+  return null;
+}
+/** 壶嘴那一段（半宽 hw）伸没伸到杯的正上方（杯心以上、左右在杯沿以内）：热气从那里往上冒。 */
+function overSteam(/** @type {any} */ cup, /** @type {number} */ ax, /** @type {number} */ ay, /** @type {number} */ bx, /** @type {number} */ by, /** @type {number} */ hw) {
+  for (let k = 0; k <= 8; k++) {
+    const x = ax + ((bx - ax) * k) / 8;
+    const y = ay + ((by - ay) * k) / 8;
+    if (y - hw < cup.y && Math.abs(x - cup.x) < cup.r + hw) return true;
+  }
+  return false;
 }
 
 /** 摆件的外框（#wrap 里的 CSS 像素）：罐、盒、香盒、竹简、茶杯、茶壶都行。main.js 看字压不压它。 */
