@@ -330,10 +330,11 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
     }
   });
 
-  it("象棋再来一局：不收子、不播「请」，盘上的子滑回开局的位置、吃掉的从棋盒里出来（归位，一下 lead），一秒多归完；「关」不播", { timeout: 40_000 }, async () => {
+  // 两档各开一页（象棋开局分析在假时钟里也要跑一阵，放在一条里慢机器上会超时）
+  it.each(["normal", "off"])("象棋再来一局（动效 %s）：不收子、不播「请」，盘上的子滑回开局的位置、吃掉的从棋盒里出来（归位，一下 lead），一秒多归完；「关」不播", { timeout: 40_000 }, async (motion) => {
     // 炮二平五、马8进7、炮五进四（打掉中卒，黑卒进了你的盒）
     const moves = ["h2e2", "h9g7", "e2e6"].map((t) => (t.charCodeAt(0) - 97 + Number(t[1]) * 9) | ((t.charCodeAt(2) - 97 + Number(t[3]) * 9) << 7));
-    for (const motion of ["normal", "off"]) {
+    {
       const page = await open({ game: "xiangqi", motion });
       await page.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), moves);
       await page.clock.runFor(1200);
