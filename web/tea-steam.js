@@ -139,7 +139,10 @@ function wisp(/** @type {CanvasRenderingContext2D} */ g, /** @type {any} */ w, /
  */
 export function createSteam(root, env = {}) {
   const now = env.now ?? (() => performance.now());
-  const raf = env.raf ?? ((f) => requestAnimationFrame(f));
+  const raf0 = env.raf ?? ((f) => requestAnimationFrame(f));
+  // 排了几次 rAF（页面测试数「静着不排 rAF」时把热气这一份扣掉）
+  let requests = 0;
+  const raf = (/** @type {FrameRequestCallback} */ f) => (requests++, raf0(f));
   const caf = env.caf ?? ((h) => cancelAnimationFrame(h));
   const doc = env.doc ?? document;
   /** @type {{ cup: Cup, cv: HTMLCanvasElement, wisps: ReturnType<typeof steamWisps>, ox: number, oy: number, w: number, h: number, dpr: number }[]} */
@@ -271,7 +274,7 @@ export function createSteam(root, env = {}) {
     },
     /** 页面测试、截图：现在几只杯、动没动、画了几帧、多浓。 */
     info() {
-      return { cups: items.length, running: running(), frames, strength: items.length ? strength() : 0, clock };
+      return { cups: items.length, running: running(), frames, requests, strength: items.length ? strength() : 0, clock };
     },
     stop() {
       if (running()) caf(handle);

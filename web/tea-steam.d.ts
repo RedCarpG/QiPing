@@ -13,6 +13,6 @@ export function createSteam(
 ): {
   set(cups: { x: number; y: number; r: number; who?: string }[], o?: { game?: string; dark?: boolean; avoid?: Rect[] }): void;
   hold(on: boolean): void;
-  info(): { cups: number; running: boolean; frames: number; strength: number; clock: number };
+  info(): { cups: number; running: boolean; frames: number; requests: number; strength: number; clock: number };
   stop(): void;
 };

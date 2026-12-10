@@ -64,7 +64,8 @@ describe.skipIf(!pw)("材质（页面）", () => {
   }
   // import() 写成字符串：写在函数里会被 Vitest 改成它自己的加载
 const renders = (page: Page): Promise<number> => page.evaluate('import("/feel-material.js").then((m) => m.materialStats().renders)');
-  const rafN = (page: Page) => page.evaluate(() => window.__rafN as number);
+  // 杯子上的热气是常驻的小动画（动效「关」时不动），不算在「静着不排 rAF」里
+  const rafN = (page: Page) => page.evaluate(() => (window.__rafN as number) - ((window as any).__boardGamesSteam?.().requests ?? 0));
   const grain = (page: Page, s: string) => page.evaluate((c: number) => window.__boardGamesXqGrain(c), sq(s));
   const xqSetup = (page: Page, line: string) =>
     page.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), line ? line.split(" ").map(mv) : []);
