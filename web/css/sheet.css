@@ -1162,7 +1162,12 @@ textarea {
   font: 1.5rem/1.5 var(--font-song);
   letter-spacing: 0.12em;
   color: var(--muted);
-  transition: color 0.18s;
+  /* 选着那一档底下的朱线画在背景上（占的还是那 2px 下边框的位置）：换一档时旧线往左收 0.12 秒，新线从左划过去 0.22 秒 */
+  --np-u: var(--vermilion);
+  background: linear-gradient(var(--np-u), var(--np-u)) left bottom / 0% 2px no-repeat border-box;
+  transition:
+    color 0.18s,
+    background-size 0.12s ease-in;
 }
 .sheet[data-np] .seg button::before,
 .sheet[data-np] .seg button::after {
@@ -1173,7 +1178,32 @@ textarea {
   color: var(--text);
 }
 .sheet[data-np] .seg button[aria-checked="true"] {
-  border-bottom-color: var(--vermilion);
+  background-size: 100% 2px;
+  transition:
+    color 0.18s,
+    background-size 0.22s cubic-bezier(0.3, 0.6, 0.3, 1) 0.08s;
+}
+/* 动效「少」：线不划，整条淡入淡出 */
+@property --np-u {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+:root[data-motion="less"] .sheet[data-np] .seg button {
+  --np-u: transparent;
+  background-size: 100% 2px;
+  transition:
+    color 0.18s,
+    --np-u 0.15s ease-out;
+}
+:root[data-motion="less"] .sheet[data-np] .seg button[aria-checked="true"] {
+  --np-u: var(--vermilion);
+}
+/* 强制配色（高对比度）不画背景：照旧用下边框 */
+@media (forced-colors: active) {
+  .sheet[data-np] .seg button[aria-checked="true"] {
+    border-bottom-color: Highlight;
+  }
 }
 .sheet[data-np] .seg button:disabled {
   opacity: 0.5;
@@ -1328,7 +1358,8 @@ textarea {
   margin: calc(var(--np-r, 1.6rem) * -1) 0 0 calc(var(--np-r, 1.6rem) * -1);
   border-radius: 50%;
   pointer-events: none;
-  animation: np-breathe 3.4s ease-in-out infinite;
+  /* 新局页出来时呼吸两回就停（不做闲置的循环）；新局页藏起来再出来（display 从 none 回来）重新呼吸两回 */
+  animation: np-breathe 3.4s ease-in-out 2;
 }
 .np-stone.b {
   background: radial-gradient(circle at 34% 30%, #6a6a6a, #1c1c1c 58%, #050505);
@@ -1556,7 +1587,7 @@ textarea {
   --np-pop-shadow: 0 0 0 1px rgb(from var(--paper-edge) r g b / 0.9), 0 2px 0 rgb(from var(--paper-edge) r g b / 0.9), 0 0.9rem 1.6rem -0.5rem var(--paper-shadow);
   --np-pop-hover: rgb(from var(--text) r g b / 0.07);
 }
-.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut]) > :is(.seg, .chips) {
   position: absolute;
   z-index: 6;
   left: 0;
@@ -1573,12 +1604,12 @@ textarea {
   border-radius: var(--np-pop-radius);
   box-shadow: var(--np-pop-shadow);
 }
-.card[data-layout] .sheet[data-np] [data-row][data-open][data-up] > :is(.seg, .chips) {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut])[data-up] > :is(.seg, .chips) {
   top: auto;
   bottom: calc(100% + 1px);
 }
 /* 单子里一档一行：字和上面那一行的值对齐（让过标签那一列），选着的、勾着的右边一个朱点 */
-.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut]) > :is(.seg, .chips) > button {
   all: unset;
   position: relative;
   box-sizing: border-box;
@@ -1592,21 +1623,21 @@ textarea {
   color: var(--muted);
   cursor: pointer;
 }
-.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button[hidden] {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut]) > :is(.seg, .chips) > button[hidden] {
   display: none;
 }
-.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is(:hover, :focus-visible) {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut]) > :is(.seg, .chips) > button:is(:hover, :focus-visible) {
   background: var(--np-pop-hover);
   color: var(--text);
   outline: none;
 }
-.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"]) {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut]) > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"]) {
   color: var(--text);
 }
-.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button::before {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut]) > :is(.seg, .chips) > button::before {
   display: none;
 }
-.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button::after {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut]) > :is(.seg, .chips) > button::after {
   content: "";
   display: block;
   flex: none;
@@ -1617,12 +1648,70 @@ textarea {
   border-radius: 50%;
   background: transparent;
 }
-.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"])::after {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut]) > :is(.seg, .chips) > button:is([aria-checked="true"], [aria-pressed="true"])::after {
   background: var(--vermilion);
 }
 /* 可多选的（花样）：没勾的那一格画一个空圈，看得出能勾 */
-.card[data-layout] .sheet[data-np] [data-row][data-open] > .chips > button[aria-pressed="false"]::after {
+.card[data-layout] .sheet[data-np] [data-row]:is([data-open], [data-shut]) > .chips > button[aria-pressed="false"]::after {
   box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+/* 小单子展开像一张纸条从这一行下沿往下展开（clip-path 从上往下露出；往上开的从下往上），0.26 秒，单子里一档档错开 30 毫秒淡入；
+   单子本身一直不透明（只裁、不淡），露出来的那一截不会透出底下几行。收起时（web/menu/row.js 挂 data-shut 留一下）0.1 秒淡掉、点不到。
+   「少」：开、收都只淡 0.12 秒；「关」：全局停掉动画，row.js 也不留 data-shut */
+@keyframes np-pop-down {
+  from {
+    clip-path: inset(-2px -2rem 100% -2rem);
+  }
+  to {
+    clip-path: inset(-2px -2rem -2.4rem -2rem);
+  }
+}
+@keyframes np-pop-up {
+  from {
+    clip-path: inset(100% -2rem -2px -2rem);
+  }
+  to {
+    clip-path: inset(-2.4rem -2rem -2px -2rem);
+  }
+}
+@keyframes np-pop-item {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes np-pop-shut {
+  to {
+    opacity: 0;
+  }
+}
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) {
+  animation: np-pop-down 0.26s cubic-bezier(0.3, 0.5, 0.3, 1) backwards;
+}
+.card[data-layout] .sheet[data-np] [data-row][data-open][data-up] > :is(.seg, .chips) {
+  animation-name: np-pop-up;
+}
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > :is(button, .seg) {
+  animation: np-pop-item 0.16s ease-out backwards;
+}
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > :is(button, .seg):nth-child(2) {
+  animation-delay: 30ms;
+}
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > :is(button, .seg):nth-child(3) {
+  animation-delay: 60ms;
+}
+.card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > :is(button, .seg):nth-child(n + 4) {
+  animation-delay: 90ms;
+}
+.card[data-layout] .sheet[data-np] [data-row][data-shut]:not([data-open]) > :is(.seg, .chips) {
+  pointer-events: none;
+  animation: np-pop-shut 0.1s ease-in forwards;
+}
+:root[data-motion="less"] .card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) {
+  animation: np-pop-item 0.12s ease-out backwards;
+}
+:root[data-motion="less"] .card[data-layout] .sheet[data-np] [data-row][data-open] > :is(.seg, .chips) > :is(button, .seg) {
+  animation: none;
 }
 
 /* ── 新局页：围棋（路数、让子、天元上的朱环）和第一次的「会下吗」──
@@ -1661,7 +1750,7 @@ textarea {
   color: var(--muted);
 }
 /* 让子的小单子：两段，各自一排 */
-.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc)[data-open] > .hc-pop {
+.card[data-layout] .sheet[data-np] :is(#sheet-hc, #sheet-xqhc):is([data-open], [data-shut]) > .hc-pop {
   gap: 0.5rem;
   padding: 0.4rem 1.1rem 0.4rem calc(4.4rem + 0.8rem - 0.5rem);
 }

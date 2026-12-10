@@ -11,6 +11,7 @@ import { GAME } from "../games/index.js";
 import { Q2, canUse } from "../variants.js";
 import { bondHidden } from "./pages.js";
 import { paintMenuBrushes } from "./brush.js";
+import { still } from "../motion.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -140,6 +141,33 @@ function primerName() {
   return H.which[S.kind] === "journey" ? SHEET_MODE_NAME.journey : SHEET_MODE_NAME[GAME[S.kind].practice];
 }
 
+/**
+ * 换到这几页时，页里各段淡入、往上浮一点（menu.css 的 #side[data-enter]）。只在真换了页时挂一下，同一页重画不播；
+ * 播完（最晚 0.34 秒）收掉，免得以后重画出来的段又播一遍。窗口藏起来时直接收掉（直接是最后的样子）。
+ */
+const ENTER_PAGES = ["old", "bond", "ai", "settings"];
+const ENTER_MS = 400;
+/** @type {string | null} */
+let pageWas = null;
+/** @type {ReturnType<typeof setTimeout> | undefined} */
+let enterT;
+function endEnter() {
+  clearTimeout(enterT);
+  $("side").removeAttribute("data-enter");
+}
+function markEnter(/** @type {string | null} */ pg) {
+  if (pg === pageWas) return;
+  pageWas = pg;
+  if (!pg || !ENTER_PAGES.includes(pg) || still()) return endEnter();
+  $("side").setAttribute("data-enter", "");
+  clearTimeout(enterT);
+  enterT = setTimeout(endEnter, ENTER_MS);
+}
+if (typeof document !== "undefined")
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) endEnter();
+  });
+
 /** render() 里叫：蒙层、菜单、点进去的页、菜单里的勾。 */
 export function renderMenu() {
   // 调试关掉时停在调试那一页：回到设置（同侧边栏以前的做法）
@@ -156,6 +184,7 @@ export function renderMenu() {
   if (show) paintMenuBrushes();
   if (pg) H.card.dataset.page = pg;
   else delete H.card.dataset.page;
+  markEnter(pg);
   H.card.toggleAttribute("data-menu", show);
   $("veil").hidden = !show;
   $("menu").hidden = !show;

@@ -897,6 +897,38 @@ button.icon::after {
   background: var(--accent-soft);
   color: var(--vermilion);
 }
+/* 换了一手：底色从旧的那一手滑过去（web/review/page.js 的 slideOn，滑着的那一块是 .mv-hi，这时新按钮自己的底色先不显）；
+   isolation 让那一块压在字下面、记谱的底上面 */
+.tps.rec {
+  position: relative;
+  isolation: isolate;
+}
+.tps.rec > li.mv-hi {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  padding: 0;
+  border-radius: 0.3rem;
+  background: var(--accent-soft);
+  pointer-events: none;
+  transition:
+    transform 0.15s cubic-bezier(0.215, 0.61, 0.355, 1),
+    width 0.15s cubic-bezier(0.215, 0.61, 0.355, 1),
+    height 0.15s cubic-bezier(0.215, 0.61, 0.355, 1);
+}
+.tps.rec.slide button.mv.on {
+  background: transparent;
+}
+/* 动效「少」：新的那一块淡出来 */
+.tps.rec.fade button.mv.on {
+  animation: mv-on-in 0.12s ease-out;
+}
+@keyframes mv-on-in {
+  from {
+    background-color: transparent;
+  }
+}
 .tps.rec button.mv .dot {
   flex: none;
   display: inline-block;
@@ -1000,6 +1032,59 @@ span.dot {
 }
 :root[data-theme="dark"] .seg button.on {
   color: #1a1613;
+}
+/* 设置、对手页的分段按钮：新选的那格，深底从原来那格那边横着洇满（0.18 秒，web/main.js 的 inkFrom 记方向：data-from="l" / "r"，
+   不知道从哪来时从中间），旧格的深底淡掉（0.15 秒）。洇满以后按钮自己的底才换成深色，播完和原来一样。
+   「少」：只淡入淡出；「关」：全局停掉过渡，直接换 */
+.page.set .seg button {
+  position: relative;
+  isolation: isolate;
+  transition:
+    color 0.15s ease-out,
+    background-color 0s;
+}
+.page.set .seg button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--accent);
+  opacity: 0;
+  scale: 0 1;
+  transition:
+    opacity 0.15s ease-out,
+    scale 0s 0.15s;
+  pointer-events: none;
+}
+.page.set .seg button + button::before {
+  left: 1px;
+}
+.page.set .seg button[data-from="l"]::before {
+  transform-origin: left;
+}
+.page.set .seg button[data-from="r"]::before {
+  transform-origin: right;
+}
+.page.set .seg button.on {
+  transition:
+    color 0.18s ease-out,
+    background-color 0s 0.18s;
+}
+.page.set .seg button.on::before {
+  opacity: 1;
+  scale: 1 1;
+  transition:
+    opacity 0.06s ease-out,
+    scale 0.18s cubic-bezier(0.3, 0.6, 0.3, 1);
+}
+:root[data-motion="less"] .page.set .seg button::before {
+  scale: 1 1;
+  transition: opacity 0.12s ease-out;
+}
+:root[data-motion="less"] .page.set .seg button.on {
+  transition:
+    color 0.12s ease-out,
+    background-color 0s 0.12s;
 }
 .set .note {
   font-size: 1.1rem;
@@ -1150,6 +1235,36 @@ span.dot {
 }
 .set-fold > summary:hover {
   color: var(--accent);
+}
+/* 折起来的一节开、收：内容的高度和淡入淡出一起 0.2 秒（::details-content + interpolate-size；不认这两样的浏览器整条不生效，照旧直接开合）。
+   「少」：高度直接到位，只淡；「关」：全局停掉过渡 */
+.set-fold {
+  interpolate-size: allow-keywords;
+}
+.set-fold::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow: clip;
+  /* 裁的是长高的那一下；里面按钮的焦点框露出边一点 */
+  overflow-clip-margin: 4px;
+  transition:
+    block-size 0.2s ease-out,
+    opacity 0.2s ease-out,
+    content-visibility 0.2s allow-discrete;
+}
+.set-fold[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+:root[data-motion="less"] .set-fold::details-content {
+  block-size: auto;
+  transition:
+    opacity 0.15s ease-out,
+    content-visibility 0.15s allow-discrete;
+}
+/* 全局「关」那一条（*、::before、::after）管不到 ::details-content，这里自己停 */
+:root[data-motion="off"] .set-fold::details-content {
+  transition: none;
 }
 .bar {
   height: 0.3rem;

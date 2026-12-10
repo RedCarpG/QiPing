@@ -12,6 +12,11 @@ import { RATIONS, activeCards, choices, gradeOf, honable, isV2, wagerFor } from 
 import { SEAL, entrySide, layoutSheet, sheetHeights, sheetSvg } from "./sheet.js";
 import { journeySkies, markOf, markSvg, skyLabel } from "./weather.js";
 import { placeNames } from "../poems.js";
+import { motion, play } from "../motion.js";
+
+/** 过了一格回舆图，行人沿走过的路走到新的一格多久（毫秒）；「少」只在新的一格淡出来。 */
+export const WALK_MS = 600;
+const WALK_FADE_MS = 200;
 
 /** 「现在在这」的小人：斗笠、一点头、两笔腿、一根杖（currentColor）。 */
 const WALKER = '<svg viewBox="0 0 26 34" width="100%" height="100%"><path d="M2 11.5Q13 1.5 24 11.5Q13 9.6 2 11.5Z" fill="currentColor"/><circle cx="13" cy="14.2" r="2.7" fill="currentColor"/><path d="M13 16.6Q10.6 23.5 7.6 32.4M13 16.6Q15 23.6 18.4 32.2M13.2 19.4L19.6 22.4M20.6 15.6L18.8 33" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" fill="none"/></svg>';
@@ -265,6 +270,9 @@ export function createJourneyUi(env) {
   let errorAt = 0;
   // 地图那张纸（远山、路）：方向键挑格时不用重画
   let sheetCache = { key: "", svg: "" };
+  /** 舆图上行人上一次站在哪（这一趟的种子 + 那一格）；walk：正在走的那一段（重画时接着走，不从头）。 */
+  let walkerSeen = /** @type {{ seed: unknown, at: string | null } | null} */ (null);
+  let walk = /** @type {{ key: string, t0: number, how: "walk" | "fade" } | null} */ (null);
 
   const data = () => env.data();
   const run = () => data()?.active ?? null;
@@ -761,17 +769,118 @@ export function createJourneyUi(env) {
           const fig = el("span", "jr-walker");
           fig.setAttribute("aria-hidden", "true");
           fig.innerHTML = WALKER;
-          // 站在走过来的那条路的另一边（路拐进印的侧边，能去的路从印顶上走）；贴着边就只能站里面
-          const prev = r.path.length > 1 ? lay.pos[r.path.at(-2)] : null;
-          const free = prev ? -entrySide(prev, p, w, rem) : 1;
-          const right = p.x + 3.9 * rem > w ? false : p.x - 3.9 * rem < 0 ? true : free > 0;
-          fig.style.left = `${p.x + (right ? 1.75 : -1.75) * rem}px`;
-          fig.style.top = `${p.y}px`;
-          if (!right) fig.classList.add("left");
+          const spot = walkerSpot(lay, r.path.length - 1, r.path, p, w, rem);
+          fig.style.left = `${spot.x}px`;
+          fig.style.top = `${spot.y}px`;
+          if (!spot.right) fig.classList.add("left");
           map.append(fig);
+          if (here) walkTo(map, fig, r, lay, spot, w, rem);
         }
       }
     }
+  }
+
+  /**
+   * 行人站在哪：路边、印的右边（站在走过来的那条路的另一边：路拐进印的侧边，能去的路从印顶上走）；贴着边就只能站里面。
+   * k：path 里第几格（p 是它的位置）。
+   */
+  function walkerSpot(lay, k, path, p, w, rem) {
+    const prev = k > 0 ? lay.pos[path[k - 1]] : null;
+    const free = prev ? -entrySide(prev, p, w, rem) : 1;
+    const right = p.x + 3.9 * rem > w ? false : p.x - 3.9 * rem < 0 ? true : free > 0;
+    return { x: p.x + (right ? 1.75 : -1.75) * rem, y: p.y, right };
+  }
+
+  /**
+   * 过了一格回到舆图：行人从上一格沿走过的那段路走到这一格（WALK_MS），那一段墨跟着从下往上描出来；
+   * 「少」：行人在这一格淡出来；「关」：直接站着。只在舆图（phase map）上、刚好往前走了一格时播；
+   * 同一格再画（重画）不重播，走到一半重画接着走。
+   */
+  function walkTo(map, fig, r, lay, spot, w, rem) {
+    if (r.phase !== "map" || !r.at) return;
+    const key = `${r.seed}|${r.at}`;
+    const from = r.path.at(-2);
+    const seen = walkerSeen;
+    walkerSeen = { seed: r.seed, at: r.at };
+    const m = motion();
+    if (walk?.key !== key) {
+      walk = null;
+      if (m === "off" || !from || !seen || seen.seed !== r.seed || seen.at !== from) return;
+      walk = { key, t0: performance.now(), how: m === "normal" ? "walk" : "fade" };
+    }
+    const dur = walk.how === "walk" ? WALK_MS : WALK_FADE_MS;
+    const t = performance.now() - walk.t0;
+    if (t >= dur || m === "off") return;
+    // 播完了（或被跳到最后）：这一格算走到了，再画不重播
+    const arrived = () => {
+      if (walk?.key === key) walk.t0 = -Infinity;
+    };
+    if (walk.how === "fade") {
+      const a = play(fig, [{ opacity: 0 }, { opacity: 0.88 }], { duration: dur, easing: "ease-out" });
+      if (a) (a.id = "jr-walk", (a.currentTime = t), a.addEventListener("finish", arrived));
+      return;
+    }
+    const seg = map.querySelector(`.jr-road.walked path[data-seg="${from}>${r.at}"]`);
+    const bone = seg?.dataset.bone?.split(" ").map(Number);
+    const fp = lay.pos[from];
+    if (!seg || !bone || bone.length !== 6 || !fp) return;
+    const start = walkerSpot(lay, r.path.length - 2, r.path, fp, w, rem);
+    const q = (u) => {
+      const v = 1 - u;
+      return [v * v * bone[0] + 2 * v * u * bone[2] + u * u * bone[4], v * v * bone[1] + 2 * v * u * bone[3] + u * u * bone[5]];
+    };
+    // 从上一格旁边走上路、沿着路、走到这一格旁边：关键帧按走过的长短分，速度匀
+    // 行人的定位点在它一侧（右边站的是左沿、左边站的是右沿）：走在路上时让它的身子居中压着路
+    // 上一格站的那一边不一样时，起点换算成同一个身子的位置（行人宽 2.2rem，css/journey.css 的 .jr-walker）
+    const mid = (spot.right ? -1.1 : 1.1) * rem;
+    const sx = start.x + (start.right === spot.right ? 0 : (start.right ? 2.2 : -2.2) * rem);
+    const pts = [[sx, start.y], ...[0, 0.25, 0.5, 0.75, 1].map((u) => [q(u)[0] + mid, q(u)[1]]), [spot.x, spot.y]];
+    const lens = [0];
+    for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const total = lens.at(-1) || 1;
+    // 站在印左边的行人是翻过来画的（scale: -1 1，transform 在它之后算）：横着挪的方向也要翻
+    const flip = spot.right ? 1 : -1;
+    const frames = pts.map(([x, y], i) => ({ transform: `translate(${((x - spot.x) * flip).toFixed(1)}px, ${(y - spot.y).toFixed(1)}px)`, offset: lens[i] / total }));
+    const a = play(fig, frames, { duration: dur, easing: "cubic-bezier(0.45, 0, 0.4, 1)" });
+    if (a) (a.id = "jr-walk", (a.currentTime = t), a.addEventListener("finish", arrived));
+    // 那一段墨：一条沿骨架的笔画当遮罩，从下往上描（行人落在后面一点，像墨跟着脚印洇开）
+    const svg = seg.ownerSVGElement;
+    const NS = "http://www.w3.org/2000/svg";
+    const mask = document.createElementNS(NS, "mask");
+    mask.id = "jm-walk";
+    mask.setAttribute("maskUnits", "userSpaceOnUse");
+    const line = document.createElementNS(NS, "path");
+    line.setAttribute("d", `M${bone[0]} ${bone[1]}Q${bone[2]} ${bone[3]} ${bone[4]} ${bone[5]}`);
+    line.setAttribute("fill", "none");
+    line.setAttribute("stroke", "#fff");
+    line.setAttribute("stroke-width", String(1.2 * rem));
+    line.setAttribute("pathLength", "1");
+    line.setAttribute("stroke-dasharray", "1 1");
+    mask.append(line);
+    svg?.querySelector("defs")?.append(mask);
+    seg.setAttribute("mask", "url(#jm-walk)");
+    // 路上那一段占整趟走的中间那一截：上路前、下路后墨不动
+    const on = lens[1] / total;
+    const off = lens[pts.length - 2] / total;
+    const ink = play(
+      line,
+      [
+        { strokeDashoffset: 1, offset: 0 },
+        { strokeDashoffset: 1, offset: on },
+        { strokeDashoffset: 0, offset: off },
+        { strokeDashoffset: 0, offset: 1 },
+      ],
+      { duration: dur, easing: "cubic-bezier(0.45, 0, 0.4, 1)", fill: "both" },
+    );
+    if (!ink) return (seg.removeAttribute("mask"), mask.remove());
+    ink.id = "jr-walk-ink";
+    ink.currentTime = t;
+    const done = () => {
+      seg.removeAttribute("mask");
+      mask.remove();
+    };
+    ink.addEventListener("finish", done);
+    ink.addEventListener("cancel", done);
   }
 
   /**

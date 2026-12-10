@@ -57,4 +57,6 @@ export interface Play<R = unknown> {
   newMemory(): unknown;
 }
 
-export function createPlay<R = unknown>(game: GameEntry, ctx: { render(): void; busy(): boolean; tick?(): void }, hooks: PlayHooks<R>): Play<R>;
+/** 先别算的那一下过去了（新局页开局时棋盘滑完）：ctx.analysisHeld 挡下的分析接着算。 */
+export function resumeAnalysis(): void;
+export function createPlay<R = unknown>(game: GameEntry, ctx: { render(): void; busy(): boolean; tick?(): void; analysisHeld?(): boolean }, hooks: PlayHooks<R>): Play<R>;

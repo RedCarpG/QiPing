@@ -56,3 +56,40 @@ mq?.addEventListener?.("change", () => {
   if (!pref) apply();
 });
 apply();
+
+// ── 界面上的小动画（WAAPI）：神色印盖一下、游历行人走一格……
+// 播的都记着：窗口藏起来（visibilitychange）、宿主叫停（main.js 的 onPause）时一起跳到最后、停掉，不留着等。
+/** @type {Set<Animation>} */
+const live = new Set();
+
+/**
+ * 在 el 上播一段 WAAPI 动画（Element.animate），记下来好统一跳到最后。没有 animate（测试的假 DOM）回 null。
+ * @param {Element} el
+ * @param {Keyframe[]} frames
+ * @param {KeyframeAnimationOptions} o
+ */
+export function play(el, frames, o) {
+  if (!el.animate) return null;
+  const a = el.animate(frames, o);
+  live.add(a);
+  const drop = () => live.delete(a);
+  a.addEventListener("finish", drop);
+  a.addEventListener("cancel", drop);
+  return a;
+}
+
+/** 正在播的界面小动画都跳到最后。 */
+export function finishPlays() {
+  for (const a of [...live]) {
+    try {
+      a.finish();
+    } catch {
+      a.cancel();
+    }
+  }
+}
+
+if (typeof document !== "undefined" && typeof document.addEventListener === "function")
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) finishPlays();
+  });

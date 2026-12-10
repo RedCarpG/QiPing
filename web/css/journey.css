@@ -1908,6 +1908,15 @@ button.jr-card:not([disabled]):hover,
   -webkit-mask-image: none;
   mask-image: none;
 }
+/* 动效「少」：不晕开，只淡入 0.15 秒（view-shell.js 的 SWAP_FADE_MS） */
+#stage.jr-swap-fade {
+  animation: jr-swap-fade 0.15s ease-out both;
+}
+@keyframes jr-swap-fade {
+  from {
+    opacity: 0.2;
+  }
+}
 
 /* ── 游历首页的字分档（docs/board-games-ui.md「界面字的分档」）──────────────
    路线的印下不再标字（关主下的「她」留着）；「6 层 · 约 20 分钟」降成一行淡小字（整句在悬停）；

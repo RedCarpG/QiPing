@@ -104,9 +104,45 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await off.click("#sheet-go");
     await off.clock.runFor(20);
     expect(await slides(off)).toBe(0);
-    expect(await left(off)).toBe(after);
+    // 和滑完的位置一样（两条路排出来差零点几像素，取整时可能差 1）
+    expect(Math.abs((await left(off)) - after)).toBeLessThanOrEqual(1);
     await off.close();
   }, 30_000);
+
+  it("开局时棋盘在滑：她的分析先不算（滑的时候不报第一手的分析），滑完接着算；开局那一下只排一次版；右栏的影子跟着棋盘滑、不每帧量棋盘", async () => {
+    const page = await open({ motion: "normal", sides: { gomoku: "first" } });
+    await freezeAnimations(page);
+    // 数开局那一下排了几次版：光照层（关着也在）每排一次 resize 一次
+    await page.evaluate(() => {
+      const L = window.__boardGamesLighting;
+      const r = L.resize;
+      window.__resizes = 0;
+      L.resize = (...a: unknown[]) => (window.__resizes++, r(...a));
+    });
+    const plies = () => sent(page, "ply").then((m) => m.length);
+    await page.click("#sheet-go");
+    expect((await sent(page, "move"))[0]).toMatchObject({ cell: 7 * 15 + 7 });
+    expect(await page.evaluate(() => window.__resizes)).toBe(1);
+    expect(await page.evaluate(() => document.getElementById("stage").getAnimations().some((a: any) => a.id === "start-slide"))).toBe(true);
+    // 淡出的影子：和纸签一样挂一段滑的动画，开头这一帧天元的影子还在棋盘正中（棋盘这时画在旧位置）
+    const ghost = () => page.evaluate(() => {
+      const g = document.querySelector(".np-ghost");
+      const c = g.querySelector(".np-center").getBoundingClientRect();
+      const b = document.getElementById("board").getBoundingClientRect();
+      return { slide: g.getAnimations().some((a: any) => a.id === "start-slide"), dx: Math.round(c.left + c.width / 2 - (b.left + b.width / 2)) };
+    });
+    const g0 = await ghost();
+    expect(g0.slide).toBe(true);
+    expect(Math.abs(g0.dx)).toBeLessThanOrEqual(1);
+    // 滑的那几帧里：分析不算（算完要重画整页）
+    await page.clock.runFor(400);
+    expect(await plies()).toBe(0);
+    // 滑完（最后一帧画出来以后）接着算，第一手的分析报上去
+    await page.evaluate(() => document.getElementById("stage").getAnimations().find((a: any) => a.id === "start-slide").finish());
+    await page.clock.runFor(1500);
+    expect(await plies()).toBeGreaterThan(0);
+    await page.close();
+  }, 60_000);
 
   it("猜先：猜错了写「她执黑先下」；揭晓时再点一下直接开局，按揭晓的那样开（她执黑）", async () => {
     const page = await open({ motion: "normal", sides: { gomoku: "random" } }, 0.9);

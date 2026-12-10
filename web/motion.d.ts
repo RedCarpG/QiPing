@@ -8,3 +8,5 @@ export function still(): boolean;
 export function full(): boolean;
 export function setMotionPref(p: unknown): void;
 export function onMotion(fn: (m: Motion) => void): () => boolean;
+export function play(el: Element, frames: Keyframe[], o: KeyframeAnimationOptions): Animation | null;
+export function finishPlays(): void;

@@ -21,9 +21,18 @@ export const SWITCH_DELAY = 6;
 /** 下完了的印（「你胜」「她胜」「和棋」）。 */
 export const sealOf = (result) => (!result ? "" : result.result === "you" ? "你胜" : result.result === "her" ? "她胜" : "和棋");
 
+/** 等着的分析（ctx.analysisHeld 说先别算时排上的）：resumeAnalysis 叫了再接着排。 */
+const heldAn = new Set();
+/** 先别算的那一下过去了（新局页开局时棋盘滑完）：排上的分析接着算。 */
+export function resumeAnalysis() {
+  const list = [...heldAn];
+  heldAn.clear();
+  for (const an of list) an.schedule();
+}
+
 /**
  * @param {import("../games/index.js").GameEntry} game 登记（用 id；梯子的记忆用 game.engine.newMemory）
- * @param {{ render(): void, busy(): boolean, tick?(): void }} ctx
+ * @param {{ render(): void, busy(): boolean, tick?(): void, analysisHeld?(): boolean }} ctx
  * @param {import("./index.js").PlayHooks} hooks
  */
 export function createPlay(game, ctx, hooks) {
@@ -44,6 +53,11 @@ export function createPlay(game, ctx, hooks) {
     /** 挑下一个要算的局面接着算；哪一种棋不该算（暂停、她在想、看别的局……）由 blocked 说。 */
     schedule() {
       if (an.running || h.blocked(an.waiters.length > 0)) return;
+      // 开局时棋盘正在滑：这时算完一个局面要重画整页，压在滑的那几帧上；等滑完（resumeAnalysis）再算
+      if (ctx.analysisHeld?.()) {
+        heldAn.add(an);
+        return;
+      }
       const k = h.next(an.raws);
       if (k < 0) return;
       const g = h.gen();

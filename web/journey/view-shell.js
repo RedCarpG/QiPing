@@ -19,6 +19,8 @@ const SLICE_MS = 10;
 const OK_KEYS = new Set(["Escape", "Enter", " "]);
 /** 换页的过渡多长（毫秒；CSS 的 jr-swap 同一个数）。 */
 export const SWAP_MS = 420;
+/** 动效「少」时换页只淡入（毫秒；CSS 的 jr-swap-fade 同一个数）。 */
+export const SWAP_FADE_MS = 150;
 
 /** 切片跑一个生成器（求解器）：done(值)；抛错（节点超了）done(undefined)。回停下的函数。 */
 export function runGen(gen, done) {
@@ -416,7 +418,7 @@ export function createJourneyShell(ctx, o) {
 
   // ── 换页的过渡 ─────────────────────────────
   // 首页、舆图、一关（棋盘）、三选一、没过、这一趟完了、棋摊之间换过去：整个棋盘那一块（#stage）从中间晕开（墨晕开、淡入，SWAP_MS），
-  // 不挡操作（只是遮罩和透明度）。动效「少」「关」直接换。自己有进场的不再叠：茶歇（三滴墨落下）、关主那一关（关主登场）；
+  // 不挡操作（只是遮罩和透明度）。动效「少」只淡入 0.15 秒（jr-swap-fade），「关」直接换。自己有进场的不再叠：茶歇（三滴墨落下）、关主那一关（关主登场）；
   // 终局不换页（盘上留着，大字是 main.js 起的）。表在 docs/board-games/journey-design.md「换页的过渡」。
 
   /** 现在摆的是哪一页：棋盘那一关 / 茶歇里看上一关 / 列表的哪一步（摆题时照舆图）。 */
@@ -436,16 +438,18 @@ export function createJourneyShell(ctx, o) {
     sceneKey = key;
     if (was === null || was === key) return;
     const own = key === "list:tea" || (key.startsWith("level:") && l?.spec.boss && !resumed);
-    const how = own || motion() !== "normal" ? "none" : "ink";
+    const m = motion();
+    const how = own || m === "off" ? "none" : m === "less" ? "fade" : "ink";
     lastSwap = { from: was, to: key, how };
     const stage = ctx.canvas.parentElement;
     if (!stage) return;
     clearTimeout(swapT);
-    stage.classList.remove("jr-swap");
+    stage.classList.remove("jr-swap", "jr-swap-fade");
     if (how === "none") return;
     void stage.offsetWidth;
-    stage.classList.add("jr-swap");
-    swapT = setTimeout(() => stage.classList.remove("jr-swap"), SWAP_MS + 60);
+    const cls = how === "ink" ? "jr-swap" : "jr-swap-fade";
+    stage.classList.add(cls);
+    swapT = setTimeout(() => stage.classList.remove(cls), (how === "ink" ? SWAP_MS : SWAP_FADE_MS) + 60);
   }
 
   // ── 画：棋盘那一块 ─────────────────────────────
@@ -641,7 +645,7 @@ export function createJourneyShell(ctx, o) {
         o.onStop?.();
         sceneKey = null;
         clearTimeout(swapT);
-        ctx.canvas.parentElement?.classList.remove("jr-swap");
+        ctx.canvas.parentElement?.classList.remove("jr-swap", "jr-swap-fade");
         if (tickTimer) clearInterval(tickTimer);
         tickTimer = 0;
       },

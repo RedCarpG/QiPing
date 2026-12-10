@@ -410,6 +410,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     // 启蒙、残局没有这一行
     page = await open({ sides: undefined });
     await page.click('#modes [data-rail="puzzle"]');
+    // 换玩法淡出、换、淡入（main.js 的 goMode）
+    await page.clock.runFor(400);
     expect(await page.isVisible("#sheet-side")).toBe(false);
     await page.close();
   }, 40_000);
@@ -517,6 +519,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     let page = await open();
     await clickKind(page, "xiangqi");
     await page.click('#modes [data-rail="primer"]');
+    // 换玩法淡出、换、淡入（main.js 的 goMode）
+    await page.clock.runFor(400);
     expect(await page.isVisible("#sheet")).toBe(false);
     // 页签换成菜单里那一项「启蒙」
     await page.evaluate(() => (document as never as { getElementById(i: string): { click(): void } }).getElementById("menubtn").click());
@@ -526,6 +530,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     // 五子棋宽、中窗口：玩法在最左边一列的玩法签上，点了直接进（没有「开始」）
     page = await open();
     await page.click('#modes [data-rail="puzzle"]');
+    // 换玩法淡出、换、淡入（main.js 的 goMode）
+    await page.clock.runFor(400);
     expect(await page.isVisible("#sheet")).toBe(false);
     expect(await page.textContent("#menu-primer-name")).toBe("残局");
     await page.close();
@@ -838,6 +844,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       if (c.mode === "journey") await page.evaluate((g) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "journey", game: g, view: { open: true } }), c.game);
       await toTable(page);
       await page.click(`#modes [data-rail="${c.mode}"]`);
+      // 换玩法淡出、换、淡入（main.js 的 goMode）
+      await page.clock.runFor(400);
       expect(await page.textContent("#status"), c.mode).toBe(c.status);
       expect(await page.isVisible("#sheet")).toBe(false);
       // 左列亮着现在这个玩法（盘边没有「换玩法」）
@@ -845,6 +853,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       expect(await page.getAttribute(`#modes [data-rail="${c.mode}"]`, "aria-selected")).toBe("true");
       // 点左列「对弈」：直接离开，不先问
       await page.click('#modes [data-rail="play"]');
+      // 换玩法淡出、换、淡入（main.js 的 goMode）
+      await page.clock.runFor(400);
       expect(await page.isVisible("#sheet")).toBe(true);
       expect(await page.getAttribute("#sheet", "data-np")).toBe("");
       await page.click("#sheet-go");
@@ -854,6 +864,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       expect(bad).toEqual([]);
       // 回去：照它自己的存档接着（启蒙回到课表，游历再要一次这一趟）
       await page.click(`#modes [data-rail="${c.mode}"]`);
+      // 换玩法淡出、换、淡入（main.js 的 goMode）
+      await page.clock.runFor(400);
       expect(await page.textContent("#status")).toBe(c.status);
       await page.close();
     }
@@ -969,6 +981,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     });
     // 五子棋的游历在最左边一列的玩法签上，点了直接进
     await page.click('#modes [data-rail="journey"]');
+    // 换玩法淡出、换、淡入（main.js 的 goMode）
+    await page.clock.runFor(400);
     // 没有这一趟的数据时（假宿主）只验小笺接得上：页面那一层给了 confirm
     const has = await page.evaluate(() => typeof (window as never as { __boardGamesConfirm?: unknown }).__boardGamesConfirm);
     expect(has).toBe("function");

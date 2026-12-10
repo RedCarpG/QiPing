@@ -156,7 +156,8 @@ export function sheetSvg(map, lay, { rem, walked = [], open = [], bossName = "" 
         const bb = bone(a, b, upA, to === top.id ? bossBox : cell, entrySide(a, b, w, rem), pad);
         if (!bb) continue;
         const d = `M${f1(bb[0][0])} ${f1(bb[0][1])}Q${f1(bb[1][0])} ${f1(bb[1][1])} ${f1(bb[2][0])} ${f1(bb[2][1])}`;
-        if (walkedSet.has(key(n.id, to))) ink += `<path d="${brushStroke(bb, 0.34 * rem, rnd)}"/>`;
+        // 走过的那一笔记着是哪一段、骨架（ui.js 的行人沿它走、那一段跟着描出来）
+        if (walkedSet.has(key(n.id, to))) ink += `<path data-seg="${key(n.id, to)}" data-bone="${bb.flat().map(f1).join(" ")}" d="${brushStroke(bb, 0.34 * rem, rnd)}"/>`;
         else if (openSet.has(key(n.id, to))) lit += `<path d="${d}"/>`;
         else ghost += `<path d="${d}"/>`;
       }

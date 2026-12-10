@@ -14,6 +14,7 @@ import { openingName as openingNameOf } from "../xiangqi-book.js";
 import { dotClass, lineGhosts, lineText, positionAt as xqPos, shapeName, xqPlyLine, xqPointLabel } from "../xiangqi-review.js";
 import { goDotClass, goGameAt, goLineGhosts, goPlyLine, goPointLabel } from "../go-review.js";
 import { coordName as goCoord } from "../go-rules.js";
+import { motion } from "../motion.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -30,10 +31,75 @@ S.rvMore = false;
 
 /** 复盘页。小笺先放回列表下面（列表要重画），画完再挂到记谱里正看着的那一行底下。 */
 export function renderReview() {
+  // 换了一手才量（量要排版）：旧的那一手的底色在哪
+  const was = S.review && `${S.review.id}|${S.review.at}` !== recAt ? onSpot() : null;
   $("rv-points").after(rvCard);
   renderReviewBody();
   renderMore();
   dockCard();
+  slideOn(was);
+}
+
+/** 记谱里正看着的那一手的底色换到别的一手时滑多久（毫秒）；动效「少」时新的那一块淡出来。 */
+export const REC_SLIDE_MS = 150;
+/** 记谱里底色上一次停在哪一局的哪一手（换了一手才滑）。 */
+let recAt = "";
+/** 滑着的那一块、到点收掉它的定时器。 */
+let recGhost = /** @type {HTMLElement | null} */ (null);
+let recTimer = 0;
+
+/** 记谱里正看着的那一手（按钮）现在在窗口里哪儿；没有、看不见回 null。 */
+function onSpot() {
+  const b = $("rv-points").querySelector(":scope button.mv.on");
+  if (!b) return null;
+  const r = b.getBoundingClientRect();
+  return r.width && r.height ? { x: r.left, y: r.top, w: r.width, h: r.height } : null;
+}
+
+/**
+ * 记谱换了一手：那一块底色从旧的那一手滑到新的一手（一块跟着记谱滚的底色，从 was 那里过渡到新按钮的位置，到了就撤掉，
+ * 这时新按钮自己的底色先不显）。又换了一手：上一下直接到最后、从那里接着滑。动效「少」新的那一块淡出来；「关」直接换。
+ * @param {{ x: number, y: number, w: number, h: number } | null} was
+ */
+function slideOn(was) {
+  const ol = $("rv-points");
+  const key = S.review ? `${S.review.id}|${S.review.at}` : "";
+  const moved = key !== recAt && recAt !== "" && key !== "" && key.split("|")[0] === recAt.split("|")[0];
+  recAt = key;
+  if (!moved) return;
+  clearTimeout(recTimer);
+  recGhost?.remove();
+  recGhost = null;
+  ol.classList.remove("slide", "fade");
+  const m = motion();
+  const now = onSpot();
+  if (m === "off" || !now || !ol.clientHeight) return;
+  if (m === "less" || !was) {
+    void ol.offsetWidth;
+    ol.classList.add("fade");
+    recTimer = window.setTimeout(() => ol.classList.remove("fade"), REC_SLIDE_MS);
+    return;
+  }
+  // 窗口坐标换成记谱里的坐标（跟着记谱一起滚）
+  const box = ol.getBoundingClientRect();
+  const at = (/** @type {{ x: number, y: number }} */ p) => [p.x - box.left - ol.clientLeft + ol.scrollLeft, p.y - box.top - ol.clientTop + ol.scrollTop];
+  const g = document.createElement("li");
+  g.className = "mv-hi";
+  g.setAttribute("aria-hidden", "true");
+  g.setAttribute("role", "presentation");
+  const [x0, y0] = at(was);
+  const [x1, y1] = at(now);
+  Object.assign(g.style, { width: `${was.w}px`, height: `${was.h}px`, transform: `translate(${x0}px, ${y0}px)` });
+  ol.prepend(g);
+  ol.classList.add("slide");
+  void g.offsetWidth;
+  Object.assign(g.style, { width: `${now.w}px`, height: `${now.h}px`, transform: `translate(${x1}px, ${y1}px)` });
+  recGhost = g;
+  recTimer = window.setTimeout(() => {
+    g.remove();
+    if (recGhost === g) recGhost = null;
+    ol.classList.remove("slide");
+  }, REC_SLIDE_MS + 20);
 }
 
 /**

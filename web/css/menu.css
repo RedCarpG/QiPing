@@ -291,6 +291,32 @@
 .card[data-short-win="1"][data-page]:not([data-page="new"]):not([data-page="talk"]):not([data-page="review"]) > .side {
   bottom: var(--side-bottom, 2rem);
 }
+/* 换页：棋录、棋缘、对手、设置那一页各段淡入、往上浮 8 像素，0.22 秒，一段比一段晚 30 毫秒（第五段起一起，最晚 0.34 秒播完）。
+   web/menu/index.js 只在真换了页时挂 data-enter、播完收掉；「少」只淡入 0.15 秒不浮；「关」不挂 */
+@keyframes side-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond) > *, #olds > :not(.recs), #recs > li) {
+  animation: side-in 0.22s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #olds) > *, #recs > li):nth-child(2) {
+  animation-delay: 30ms;
+}
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #olds) > *, #recs > li):nth-child(3) {
+  animation-delay: 60ms;
+}
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #olds) > *, #recs > li):nth-child(4) {
+  animation-delay: 90ms;
+}
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #olds) > *, #recs > li):nth-child(n + 5) {
+  animation-delay: 120ms;
+}
+:root[data-motion="less"] #side[data-enter] :is(:is(#p-settings, #p-ai, #bond) > *, #olds > :not(.recs), #recs > li) {
+  animation: mi-fade 0.15s ease-out;
+}
 /* 新局笺：菜单里「新局」那一页（开局前一直是这一页） */
 .card[data-page="new"] #sheet:not([data-np]) {
   position: fixed;
@@ -569,6 +595,36 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
   .menu-items button:is([aria-current="page"], :focus-visible, :hover)::before {
     height: 2.1em;
   }
+}
+/* 笔刷刷出来：一行变成当前、键盘挑到、悬停时，笔刷从起笔那头往右长满（遮罩从 18% 宽拉到 100%，先快后慢），
+   后面那行目录小字晚一点淡出来。同一行换状态（悬停 → 挑到）笔刷不重画。
+   「少」：只淡入；「关」：全局停掉动画、过渡，直接是铺满的样子。播完和原来静止的样子一样（字压在实朱上的对比度不变） */
+@keyframes mi-sweep {
+  from {
+    -webkit-mask-size: 18% 100%;
+    mask-size: 18% 100%;
+  }
+  to {
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+}
+@keyframes mi-fade {
+  from {
+    opacity: 0;
+  }
+}
+.menu-items button:is([aria-current="page"], :focus-visible, :hover)::before {
+  animation: mi-sweep 0.24s cubic-bezier(0.3, 0.55, 0.25, 1);
+}
+.menu-items button:is(:hover, :focus-visible, [aria-current="page"]) small.menu-toc {
+  transition: opacity 0.16s ease-out 0.08s;
+}
+:root[data-motion="less"] .menu-items button:is([aria-current="page"], :focus-visible, :hover)::before {
+  animation: mi-fade 0.12s ease-out;
+}
+:root[data-motion="less"] .menu-items button:is(:hover, :focus-visible, [aria-current="page"]) small.menu-toc {
+  transition: opacity 0.12s ease-out;
 }
 .menu-modes {
   gap: 0.6rem 0;

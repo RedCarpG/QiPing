@@ -558,7 +558,13 @@ export function trendWord(s) {
  * 她在想（轮到她）「思」；她快赢了「喜」、你快赢了「急」；你刚下的那一手让局势往你这边走了一大截「疑」、往她那边「喜」；别的「静」。
  * 没在下、没分的时候不出（回 null）。
  */
+/** 页面测试、录动画：神色定成这一个（{ ch, say }；null 照局面算）。web/test-hooks.js 的 __boardGamesMood 挂。 */
+let moodPinned = /** @type {{ ch: string, say: string } | null} */ (null);
+export function pinMood(/** @type {{ ch: string, say: string } | null} */ m) {
+  moodPinned = m;
+}
 export function moodOf() {
+  if (moodPinned) return moodPinned;
   const t = liveTrend();
   if (!t || t.src.length < 2) return null;
   const herThinking = !!H.playOf(S.kind).thinking;

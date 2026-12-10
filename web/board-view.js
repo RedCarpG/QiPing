@@ -179,6 +179,7 @@ export function createBoardView(canvas, spec) {
    *   should?: { s, n, color, cur? }[] }。should 是复盘里该下的（半透明的子 + 石青虚线圈 + 小号；带 cur 的是一步步摆的线，见 marks.js 的 drawLineStep）；ghost 是虚影的颜色（轮到你时画在鼠标下面）；
    *   pending 是指导里还没落的那颗（半透明、一圈墨蓝虚线）；hints 是推荐点（石青虚线圈 + 1、2）；threats 是她的威胁点（淡朱的点）；
    *   numbers 在子上标手数（看以前的局、复盘）。moveList 是下过的格子（标手数用）；ring 是复盘里正在讲的那一手（朱圈）；
+   *   walk 是复盘又走了一次（{ seq, dir }）：新号、只走一手时 stone-board.js 播那一手的落定 / 淡掉；
    *   游历：cells 里 3 是石头；hidden 是淡掉不画的子（Set）；small 是 13 路（外圈盖一层）
    */
   function onDraw(next, { before, prev, now, calm }) {

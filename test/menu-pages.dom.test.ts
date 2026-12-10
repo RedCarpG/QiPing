@@ -160,7 +160,7 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     // 左列亮的还是「对弈」；再点「对弈」不关指点
     expect(await page.evaluate(() => document.querySelector("#modes [aria-selected='true']")?.dataset.rail)).toBe("play");
     await page.click('#modes [data-rail="play"]');
-    await page.clock.runFor(100);
+    await page.clock.runFor(400);
     expect((await shown(page)).coachOn).toBe(true);
     // 残局：点了直接开题，新局页收起
     await page.click('#modes [data-rail="puzzle"]');
@@ -324,10 +324,11 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await playing(page);
     await page.keyboard.press("Escape");
     await page.clock.runFor(300);
+    // 小字出来时淡入（menu.css 的过渡）：量的是播完的样子
     const look = () =>
       page.evaluate(() =>
         Object.fromEntries(
-          [...document.querySelectorAll("#menu .menu-items button")]
+          (document.getAnimations().forEach((a: any) => a.effect.getComputedTiming().endTime !== Infinity && a.finish()), [...document.querySelectorAll("#menu .menu-items button")])
             .filter((b: any) => !b.hidden && b.querySelector("small")?.textContent.trim())
             .map((b: any) => {
               const s = b.querySelector("small");
@@ -618,6 +619,8 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
         await page.click(`#menu [data-go="${go}"]`);
         if (go === "old") await page.evaluate((rows: unknown) => window.__deliver({ type: "records", offset: 0, total: 30, rows }), ROWS);
         await page.clock.runFor(200);
+        // 换页时各段往上浮的那一下（menu.css 的 side-in）播完再量：浮的时候底下多出 8 像素可滚
+        await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect.getComputedTiming().endTime !== Infinity && a.finish()));
         const at = (to: "top" | "near" | "end") =>
           page.evaluate(
             ([s, t]: [string, string]) => {

@@ -584,11 +584,16 @@ function askReview(turn, kind, list) {
   H.render();
 }
 
+/** 复盘每走一次记一个号（棋盘按号认「又走了一次」，见 rv.walk）。 */
+let walkSeq = 0;
+
 export function setAt(k) {
   const rv = S.review;
   if (!rv) return;
   k = Math.max(0, Math.min(rv.moves.length, k));
   if (k === rv.at) return;
+  // 这一次从哪走到哪：只走了一手的棋盘上那颗子落定 / 淡掉（三个棋盘视图的 walk），跳几手的直接换
+  rv.walk = { seq: ++walkSeq, dir: k - rv.at };
   rv.at = k;
   // 形势图开着就一手一手跟着看（go.md §3.4 形势图逐步）；摆出来的 pv、杀法收起
   rv.show = rv.show === "own" ? "own" : null;

@@ -22,7 +22,7 @@ import { noteReach, noteSlipLine, slipEdge } from "./board-edge.js";
 import { PIECE_R, xqGeometry } from "./xq-geometry.js";
 import { motion, still } from "./motion.js";
 import { HEIGHT } from "./feel-light.js";
-import { carryPiece, feelNow, homePieces, rehearseSoon, selectHold, settleTouched } from "./feel-hand.js";
+import { carryPiece, feelNow, homePieces, rehearseSoon, selectHold, settleTouched, stepPiece } from "./feel-hand.js";
 import { blockFocus, drawBloom, drawGood, goodMark, checkMove } from "./feel-key.js";
 import { BLOOM, checkKind } from "./feel-moments.js";
 import { xqCapture, xqCaptureAlone } from "./feel-capture.js";
@@ -60,6 +60,10 @@ export function createXiangqiBoardView(canvas) {
   /** 大错被拦的景深：哪一次拦、句柄。 */
   let blockKey = "";
   let blockFx = null;
+  /** 复盘一步步走：上一次播的是哪一步（next.walk.seq）、那一下的句柄。 */
+  let walkSeq = 0;
+  /** @type {{ end(): void } | null} */
+  let walkFx = null;
   const selKey = `select:xq:${++viewSeq}`;
   /** 正在给光照层（web/feel-lighting.js）画底色：落着的子只画底色（不画清漆的光、刻字的明暗边），记下来给高度图。 */
   let albedo = false;
@@ -521,13 +525,21 @@ export function createXiangqiBoardView(canvas) {
    *   threats?: { chased: number[], line: [number, number] | null } | null,
    *   show?: number[], marks?: number[], picked?: number[], ghosts?: { s: number, n: number }[], numbers?: { s: number, n: number }[], paths?: { from: number, to: number }[],
    *   drop?: any, good?: number | null, checkMark?: boolean, block?: { cell: number, keys?: number[], points?: number[], onPieces?: boolean } | null,
-   *   crossed?: number | null, goodMark?: number | null, should?: { s: number, n?: number, cur?: boolean, gone?: boolean, from?: number, total?: number }[] }} next
+   *   crossed?: number | null, goodMark?: number | null, should?: { s: number, n?: number, cur?: boolean, gone?: boolean, from?: number, total?: number }[], walk?: { seq: number, dir: number } | null }} next
    * pending：指导里拦着的那一步（子停在落点、半透明）；hints：推荐着（起点虚线框、落点虚线圈 + 1、2）；
    * threats：被捉的子（朱色小角）、叫杀的线（淡朱虚线指向将）。
    * 启蒙（docs/primer.md §2.3）：show 题里「圈着的那一点」（细实线圈）；marks 第二级提示标的点（虚线圈）；picked 多选题点了的点
    * （淡底 + 一圈）；ghosts 演示摆出来的子（半透明，标手数）；numbers 演示点格子的题一个个标出来的点（手数）。
+   * walk：复盘又走了一次（{ seq, dir }，web/review/index.js 的 setAt）：新号、只走一步时子滑过去 / 滑回来。
    */
   function draw(next) {
+    // 复盘又走了一步：上一步还没走完的直接到最后（按住方向键连走时不排队）
+    const walk = next.walk && next.walk.seq !== walkSeq ? next.walk : null;
+    if (walk) {
+      walkSeq = walk.seq;
+      walkFx?.end();
+      walkFx = null;
+    }
     const geo = geometry();
     noteSlipLine(px, geo.bottom + 1);
     noteReach(px, (px + geo.step * 8) / 2 + geo.step * PIECE_R);
@@ -549,7 +561,10 @@ export function createXiangqiBoardView(canvas) {
     const eatenGrain = fresh ? tracked : null;
     if (key !== lastKey && !fresh) for (const d of drops.splice(0)) d.end();
     lastKey = key;
+    const before = seen;
     seen = Array.from(next.cells);
+    // 复盘往后、往回只走了一步：子滑过去 / 滑回来，吃掉的淡掉 / 淡回来（web/feel-hand.js 的 stepPiece）；一次跳几步直接画
+    if (walk && Math.abs(walk.dir) === 1 && before.length === seen.length) walkFx = walkStep(walk.dir < 0, prev, next, before);
     const from = fresh ? last & 127 : -1;
     const to = fresh ? last >> 7 : -1;
     // 选着的子：挂在效果层上呼吸；走了就不落回去，走子从它现在的高度接着拿
@@ -591,6 +606,24 @@ export function createXiangqiBoardView(canvas) {
       if (next.block) blockSound();
     }
     paint();
+  }
+
+  /**
+   * 复盘走的那一步：往后是这一次的 last，往回是上一次的 last。局面对不上（摆着线、换了局）不播。
+   * @param {boolean} back @param {any} prev @param {any} next @param {number[]} before
+   */
+  function walkStep(back, prev, next, before) {
+    const mv = back ? (prev?.last ?? -1) : (next.last ?? -1);
+    if (mv < 0) return null;
+    const from = mv & 127;
+    const to = mv >> 7;
+    const after = next.cells;
+    if (back) {
+      if (!before[to] || before[from] || !after[from]) return null;
+      return stepPiece(A, { from, to, piece: after[from], cap: after[to] || 0, back: true });
+    }
+    if (!before[from] || after[from] || !after[to]) return null;
+    return stepPiece(A, { from, to, piece: after[to], cap: before[to] || 0 });
   }
 
   /** 揭棋终局翻开（JQ_REVEAL）：效果层上画扣着的背面，按次序淡掉。没有效果层、动效「关」、没有扣着的子：直接翻开。 */

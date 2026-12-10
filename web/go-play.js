@@ -1119,9 +1119,10 @@ export function createGo(ctx) {
    */
   /**
    * step：一手一手摆（复盘「该下的」）时摆到第几手，0 是一次摆完（半透明的旧画法）。
-   * @param {{ size: number, handicap?: number, komi?: number, moves: number[], at: number, line?: number[] | null, step?: number, own?: any, numbers?: boolean, good?: boolean }} o
+   * walk：复盘又走了一次（{ seq, dir }，web/review/index.js 的 setAt），棋盘照它播一手的落定 / 淡掉。
+   * @param {{ size: number, handicap?: number, komi?: number, moves: number[], at: number, line?: number[] | null, step?: number, own?: any, numbers?: boolean, good?: boolean, walk?: { seq: number, dir: number } | null }} o
    */
-  function drawReview({ size, handicap = 0, komi, moves, at, line = null, step = 0, own = null, numbers = false, good = false }) {
+  function drawReview({ size, handicap = 0, komi, moves, at, line = null, step = 0, own = null, numbers = false, good = false, walk = null }) {
     const g = new Game({ size, handicap, ...(typeof komi === "number" ? { komi } : {}) });
     const nums = numbers ? new Array(size * size).fill(0) : null;
     for (const c of moves.slice(0, at)) {
@@ -1154,6 +1155,7 @@ export function createGo(ctx) {
       numbers: line?.length ? null : nums,
       // 复盘里这一手标着好棋：静态的圆相 + 字
       goodMark: good && !line?.length ? (g.moves.at(-1)?.cell ?? -1) : -1,
+      walk: line?.length ? null : walk,
     });
   }
 

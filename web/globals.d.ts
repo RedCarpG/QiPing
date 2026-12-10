@@ -34,6 +34,7 @@ declare global {
     __boardGamesHaze: any;
     __boardGamesHer: any;
     __boardGamesHush: any;
+    __boardGamesMood: any;
     __boardGamesLifted: any;
     __boardGamesLighting: any;
     __boardGamesProps: () => any[];

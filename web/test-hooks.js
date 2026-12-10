@@ -4,7 +4,7 @@
 
 import { H, S } from "./page-state.js";
 import { handsNow } from "./feel-hand.js";
-import { gomokuBest } from "./menu/pages.js";
+import { gomokuBest, pinMood } from "./menu/pages.js";
 import { goLineAt, lineStep, shownLine } from "./review/page.js";
 import { goGameAt } from "./go-review.js";
 import { BLACK as GO_BLACK, WHITE as GO_WHITE, coordName as goCoord } from "./go-rules.js";
@@ -106,6 +106,11 @@ export function installTestHooks() {
   // 拿起和落下的截图、页面测试：格子在棋盘画布上的位置（CSS 像素，[x, y]）；她先别想；替她下一手（doubt：犹豫时先悬在哪一点）
   // 子一直拿在手上的页面测试：挂着的悬停子在哪、是不是「下不了」的样子
   window.__boardGamesHands = handsNow;
+  // 神色印盖一下的页面测试、录动画：神色定成 ch（null 照局面算），重画
+  window.__boardGamesMood = (ch) => {
+    pinMood(ch ? { ch, say: ch } : null);
+    H.render();
+  };
   // 随机先手的页面测试：换成定的（fn 回 0–1；不给就回到 Math.random）
   window.__boardGamesRng = (fn) => {
     S.rng = typeof fn === "function" ? fn : Math.random;

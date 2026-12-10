@@ -41,6 +41,12 @@ export function sweepStones(A: Hand, o: { cells: ArrayLike<number> }): boolean;
 export function layStones(A: Hand, o: { cells: ArrayLike<number> }): boolean;
 /** 象棋桌上两只棋盒在窗口里的位置（没有是 null）。 */
 export function useBoxes(b: { you: { x: number; y: number } | null; her: { x: number; y: number } | null } | null): void;
+/** 复盘一步步走：一下多久（毫秒）、新的那颗从多大起。 */
+export const STEP: { readonly in: number; readonly out: number; readonly slide: number; readonly less: number; readonly scale: number };
+/** 复盘往后、往回一手（五子棋、围棋）：come 淡入落定，gone 淡掉；回句柄，没播回 null。 */
+export function stepStones(A: Hand, o: { come?: { cell: number; v: number }[]; gone?: { cell: number; v: number }[] }): { end(): void } | null;
+/** 复盘往后、往回一步（象棋）：子滑过去 / 滑回来，吃掉的淡掉 / 淡回来；回句柄，没播回 null。 */
+export function stepPiece(A: Hand, o: { from: number; to: number; piece: number; cap?: number; back?: boolean }): { end(): void } | null;
 export function homePieces(A: Hand, o: { before: ArrayLike<number>; after: ArrayLike<number>; colorOf: (p: number) => number; isKing: (p: number) => boolean; youColor?: number }): boolean;
 /** 页面测试看：现在挂着的悬停子。 */
 export function handsNow(): { key: string; blocked: boolean; target: unknown }[];

@@ -10,7 +10,7 @@ import { PIECE_R, xqGeometry } from "../xq-geometry.js";
 import { KIND_NAME, SIDE_NAME, rollNext, sheetLine, sheetModes, sheetRows, sideOf, withSide } from "../kinds.js";
 import { motion } from "../motion.js";
 import { WASH_MS, washBoard } from "../board-wash.js";
-import { SLIDE_MS, armSlide } from "../board-slide.js";
+import { SLIDE_MS, armSlide, slideTarget } from "../board-slide.js";
 import { dropInPlace } from "../feel-hand.js";
 import { closeMenu } from "./index.js";
 import { renderNoModel } from "./pages.js";
@@ -322,32 +322,31 @@ function npBegin(after = () => {}) {
   // 五子棋你先下：第一子真的落在天元，影子里就不留那颗子（不然叠着两颗）
   const go = $("sheet-go");
   const youFirst = kind === "gomoku" && (go.dataset.side === "first" || go.dataset.reveal === "you");
-  const follow = m !== "off" ? leaveGhost(/** @type {"normal" | "less"} */ (m), youFirst) : undefined;
+  const place = m !== "off" ? leaveGhost(/** @type {"normal" | "less"} */ (m), youFirst) : undefined;
   after();
   // 右栏收了棋盘挪回正中：从现在的位置滑过去（web/board-slide.js），不跳
   if (m !== "off") armSlide(SLIDE_MS[/** @type {"normal" | "less"} */ (m)]);
   S.riteQuiet++;
-  // 开局、收菜单、落第一子各要重画一次：攒成一次，这一下的活少了，棋盘马上就滑
+  // 开局、收菜单、落第一子、右栏收了重排各要重画一次：攒成一次（先排后画），这一下的活少了，棋盘马上就滑
   try {
     H.heldRender(() => {
       H.startGame();
       leaveMenus();
+      // 五子棋你先下：点天元就是落下第一子（读屏、键盘同这一下）
+      const b = H.alt();
+      if (kind === "gomoku" && b.started && !b.over && b.moves === 0 && b.youColor?.() === 1) {
+        dropInPlace();
+        b.placeAt?.(7, 7);
+      }
+      // 右栏收了：这里就重排（不等画完再排、再画一次）；滑在画完以后起（main.js 的 layout）
+      if (syncNp(sheetShown() && !(S.menuPage && S.menuPage !== "new") && npOn())) H.layout();
     });
   } finally {
     S.riteQuiet--;
   }
   focusAfterStart();
-  // 影子开局这一帧就对上棋盘挪到的地方，往后每帧跟着
-  follow?.();
-  // 五子棋你先下：点天元就是落下第一子（读屏、键盘同这一下）
-  const b = H.alt();
-  if (kind === "gomoku" && b.started && !b.over && b.moves === 0 && b.youColor?.() === 1) {
-    H.heldRender(() => {
-      dropInPlace();
-      b.placeAt?.(7, 7);
-      H.render();
-    });
-  }
+  // 影子开局这一帧就对上棋盘挪到的地方（滑的那一截跟着 #stage 一起动，见 leaveGhost）
+  place?.();
 }
 
 /** 新局页的一份影子（右栏、天元上的子和字）盖在原处淡出，真的那一份已经收了（开局了）。 */
@@ -373,28 +372,24 @@ function leaveGhost(/** @type {"normal" | "less"} */ m, /** @type {boolean} */ n
   if (noStones) ghost.querySelectorAll(".np-stone").forEach((s) => s.remove());
   sheet.after(ghost);
   // 开局时棋盘挪回正中（不再给右栏让地方）：影子跟着棋盘挪，天元上的子还在天元上
-  // 棋盘重排在开局后的 ResizeObserver 里（main.js 的 layout），之后还可能滑：影子在那之后、每一帧都对上它的正中，淡完为止
+  // 影子对上棋盘排好的正中（开局这一下、之后窗口变了由 ResizeObserver 再对）；滑的那一截由 web/board-slide.js 给它加一段动画跟着挪，
+  // 不每帧量棋盘（滑的时候每帧量要重算一次样式）
   const before = $("board").getBoundingClientRect();
   const place = () => {
-    const now = $("board").getBoundingClientRect();
+    const now = slideTarget() ?? $("board").getBoundingClientRect();
     const dx = now.left + now.width / 2 - (before.left + before.width / 2);
     const dy = now.top + now.height / 2 - (before.top + before.height / 2);
     if (now.width > 0) ghost.style.translate = `${Math.round(dx)}px ${Math.round(dy)}px`;
   };
   const ro = new ResizeObserver(place);
   ro.observe($("card"));
-  const follow = () => {
-    if (!ghost.isConnected) return;
-    place();
-    requestAnimationFrame(follow);
-  };
   const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LEAVE_MS[m], easing: "ease-out", fill: "forwards" });
   const drop = () => {
     ro.disconnect();
     ghost.remove();
   };
   fade.finished.then(drop, drop);
-  return follow;
+  return place;
 }
 
 /**
@@ -486,6 +481,26 @@ function paintFresh() {
   sw.setAttribute("aria-label", any ? "换花样，有新的" : "换花样");
 }
 
+/** 新局页的右栏该不该在（np）跟 S.npOn 对上；变了回 true（要重排）。 */
+function syncNp(/** @type {boolean} */ np) {
+  if (np === S.npOn) return false;
+  // 回到新局页（下完、认负另开、从残局游历回来）：右栏淡入，天元的子最后出来；第一次打开、换棋种不加。
+  // 棋盘要给右栏让地方：从现在的位置滑过去（和开局时滑回正中是同一下，web/board-slide.js），天元的子等棋盘到了再出来
+  // 换玩法时整块已经在淡出淡入（main.js 的 goMode，S.swapping）：不再叠这一下
+  if (np && npLeftKind === S.kind && !S.swapping) {
+    const sheet = $("sheet");
+    const m = motion();
+    const slide = m !== "off" && !!$("board").offsetWidth;
+    if (slide) armSlide(SLIDE_MS[/** @type {"normal" | "less"} */ (m)]);
+    sheet.setAttribute("data-enter", slide ? "slide" : "");
+    clearTimeout(enterT);
+    enterT = setTimeout(() => sheet.removeAttribute("data-enter"), slide ? 1100 : 700);
+  }
+  npLeftKind = np ? null : S.kind;
+  S.npOn = np;
+  return true;
+}
+
 export function renderSheet() {
   // 菜单里点进了别的页（棋录、棋缘、设置……）：只留那一页，新局笺先不出（免得在菜单里点了『棋录』再切换玩法或棋盘时，
   // 背景里能看到『新局』笺；换到一种还没开局的棋，sheetIdle 让笺出来，叠在棋录那一页后面）
@@ -493,22 +508,8 @@ export function renderSheet() {
   const sheet = $("sheet");
   sheet.hidden = !shown;
   const np = shown && npOn();
-  if (np !== S.npOn) {
-    // 回到新局页（下完、认负另开、从残局游历回来）：右栏淡入，天元的子最后出来；第一次打开、换棋种不加。
-    // 棋盘要给右栏让地方：从现在的位置滑过去（和开局时滑回正中是同一下，web/board-slide.js），天元的子等棋盘到了再出来
-    if (np && npLeftKind === S.kind) {
-      const m = motion();
-      const slide = m !== "off" && !!$("board").offsetWidth;
-      if (slide) armSlide(SLIDE_MS[/** @type {"normal" | "less"} */ (m)]);
-      sheet.setAttribute("data-enter", slide ? "slide" : "");
-      clearTimeout(enterT);
-      enterT = setTimeout(() => sheet.removeAttribute("data-enter"), slide ? 1100 : 700);
-    }
-    npLeftKind = np ? null : S.kind;
-    S.npOn = np;
-    // 右边那一列要的地方（layout 里让出），进出时重排一次
-    queueMicrotask(H.layout);
-  }
+  // 右边那一列要的地方（layout 里让出），进出时重排一次
+  if (syncNp(np)) queueMicrotask(H.layout);
   sheet.toggleAttribute("data-np", np);
   $("wrap").toggleAttribute("data-sheet", shown && !np);
   // 新局笺开着：虚化的盘上不画窗影、树影（新局页不虚化）

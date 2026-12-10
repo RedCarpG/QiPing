@@ -12,8 +12,9 @@
 // 她说什么、记录、棋风笔记都在那边（页面只给数，你打的话是唯一的自由文字）。
 
 import { SLIDE_ID, delaySlide, onSlideEnd, playSlide, slideEnd, slidePad, sliding } from "./board-slide.js";
+import { resumeAnalysis } from "./play/index.js";
 import { createBoardView } from "./board-view.js";
-import { motion, onMotion, setMotionPref, still } from "./motion.js";
+import { finishPlays, motion, onMotion, play as playFx, setMotionPref, still } from "./motion.js";
 import { slipsAnim } from "./slips-anim.js";
 import { boardReach, setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
 import { bindFinish, createFeel } from "./feel.js";
@@ -263,8 +264,8 @@ const lighting = createLighting({
     alt().refreshColors();
     paintNpLit();
   },
-  // 闲时预热子的小图：效果层在播时让开
-  busy: () => feel.busy(),
+  // 闲时预热子的小图：效果层在播、开局时棋盘在滑时让开（预热要从显卡读回，压在滑的那几帧上）
+  busy: () => feel.busy() || sliding(),
 });
 window.__boardGamesLighting = lighting;
 /** 茶杯上的热气（web/tea-steam.js）：placeSlips 摆完桌面把杯交进去。 */
@@ -382,8 +383,11 @@ function flushSeat() {
   for (const x of go) x.cb();
   render();
 }
-// 棋盘滑完（或不用滑）：等着的第一手接着走
-onSlideEnd(() => flushSeat());
+// 棋盘滑完（或不用滑）：等着的第一手接着走，开局时压着的分析接着算
+onSlideEnd(() => {
+  flushSeat();
+  resumeAnalysis();
+});
 /** 她要落第一手前问一句：要等（你还没坐好、墨雾还在）就排上、回 true；不用等回 false。 */
 function waitSeat(need, cb) {
   if (!(need && !seated()) && !riteHold()) return false;
@@ -428,6 +432,8 @@ const altCtx = {
   prefs: () => S.prefs,
   tick: () => tickModeline(),
   busy: () => !!S.viewing || !!S.review,
+  // 开局时棋盘在滑：她的分析先不算（算完一个局面要重画整页），滑完接着算
+  analysisHeld: () => sliding(),
   ask: (text, preset, ply) => ask(text, preset, ply),
   adaptPlan: () => xqAdaptPlan,
   goAdaptPlan: () => goAdaptPlan,
@@ -1113,8 +1119,10 @@ function askDrawNow() {
   return alt().askDraw?.({ any: true });
 }
 
-/** 换签时棋盘那一块淡出、换、淡入（减少动效时直接换）。 */
+/** 换签、换玩法时棋盘那一块淡出、换、淡入（减少动效时直接换）。 */
 const fader = createFader({ el: $("wrap"), reduced: reducedMotion });
+/** 正在淡出淡入里换（新局页回来时不再叠自己的进场）。 */
+S.swapping = false;
 
 /** 点了签（或者 Alt+1/2/3）。stay：焦点留在签上（签上左右键换的时候），不然换完焦点到笺上的「开始」或者棋盘。 */
 function pickKind(k, stay = false) {
@@ -1385,6 +1393,32 @@ function renderHerline() {
   $("herline-mood").textContent = m?.ch ?? "";
   $("herline-mood").hidden = !m;
   $("herline-mood").title = m?.say ?? "";
+  stampMood(m?.ch ?? "");
+}
+/**
+ * 她的神色换了：小印盖一下（1.12 倍落下、压实到 1，带一点淡入，0.25 秒）。同一个神色再画（每次 render）不重播；
+ * 「思」（她在想）每手都来回换，只是在想，不盖：想完回到原来的神色也不盖，换成别的才盖。
+ * 神色收起（不是五子棋）再出来算换了。「少」：淡入 0.15 秒；「关」：直接换。
+ */
+let moodShown = "";
+function stampMood(ch) {
+  if (ch === "思" || ch === moodShown) return;
+  moodShown = ch;
+  const m = motion();
+  if (!ch || m === "off") return;
+  const el = $("herline-mood");
+  for (const a of el.getAnimations?.() ?? []) if (a.id === "mood-stamp") a.cancel();
+  const frames =
+    m === "normal"
+      ? [
+          { scale: 1.12, opacity: 0, easing: "linear" },
+          { scale: 1.08, opacity: 1, offset: 0.25, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" },
+          { scale: 0.97, opacity: 1, offset: 0.62, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)" },
+          { scale: 1, opacity: 1 },
+        ]
+      : [{ opacity: 0 }, { opacity: 1 }];
+  const a = playFx(el, frames, { duration: m === "normal" ? 250 : 150, easing: m === "normal" ? "linear" : "ease-out" });
+  if (a) a.id = "mood-stamp";
 }
 /**
  * 竖着那一句放不下一列时：
@@ -2301,14 +2335,22 @@ function renderBoss(s) {
 /** 攒着重画：held 里 render() 只记一笔，最外一层放开时画一次（开局那一下好几处都要重画，画一次就够，棋盘才能马上滑）。 */
 let renderHeld = 0;
 let renderOwed = false;
+/** 攒着的时候排过版：画完再起滑（playSlide 要量画完以后的纸签、摆件藏没藏）。 */
+let slideOwed = false;
 function heldRender(/** @type {() => void} */ fn) {
   renderHeld++;
   try {
     fn();
   } finally {
-    if (--renderHeld === 0 && renderOwed) {
-      renderOwed = false;
-      render();
+    if (--renderHeld === 0) {
+      if (renderOwed) {
+        renderOwed = false;
+        render();
+      }
+      if (slideOwed) {
+        slideOwed = false;
+        playSlide();
+      }
     }
   }
 }
@@ -2399,7 +2441,7 @@ function renderBoard() {
     const line = goLineAt(rv);
     // 摆出该下的：一手一手摆，摆到第 lineStep 手（web/review/page.js）
     if (rv.show === "line" && line) return go.drawReview({ ...base, at: rv.at - 1, line: shownLine(rv), step: lineStep(rv) });
-    return go.drawReview({ ...base, at: rv.at, own: rv.show === "own" ? (rv.an[rv.at]?.own ?? null) : null, good: pointAt(rv)?.kind === "good" });
+    return go.drawReview({ ...base, at: rv.at, own: rv.show === "own" ? (rv.an[rv.at]?.own ?? null) : null, good: pointAt(rv)?.kind === "good", walk: rv.walk ?? null });
   }
   if (S.review?.game === "xiangqi") {
     const rv = S.review;
@@ -2424,7 +2466,7 @@ function renderBoard() {
     // 争一手没翻案：罚你的那条线（从你这一手以后）
     const punish = contestLine(rv);
     if (punish) return xq.drawReview({ ...base, at: rv.at, line: shownLine(rv), step: lineStep(rv) });
-    return xq.drawReview({ ...base, at: rv.at, good: pointAt(rv)?.kind === "good" });
+    return xq.drawReview({ ...base, at: rv.at, good: pointAt(rv)?.kind === "good", walk: rv.walk ?? null });
   }
   if (S.review) {
     const rv = S.review;
@@ -2470,6 +2512,8 @@ function renderBoard() {
       moveList: rv.moves.slice(0, k),
       ring: k ? rv.moves[k - 1] : null,
       goodMark: k && pointAt(rv)?.kind === "good" ? rv.moves[k - 1] : null,
+      // 复盘又走了一手（web/review/index.js 的 setAt）：只走一手时那颗子落定 / 淡掉
+      walk: rv.walk ?? null,
       should: best
         ? [{ s: best.cell, n: 1, color: colorAt(k - 1), cur: true, total: 1 }]
         : (punish?.slice(0, kp).map((s, j) => ({ s, n: j + 1, color: colorAt(k + j), cur: j + 1 === kp, total: punish.length })) ?? []),
@@ -3481,8 +3525,29 @@ function renderEngine() {
 }
 
 function setRadio(b, on) {
+  if (on !== b.classList.contains("on")) inkFrom(b, on);
   b.classList.toggle("on", on);
   b.setAttribute("aria-checked", String(on));
+}
+
+/**
+ * 分段按钮换了选中那格：记下深底从哪边洇过来（pages.css 的 .set .seg）——原来选中的那格在左边就从左边、在右边就从右边。
+ * 一排里各格是挨个设的，旧格可能先取消（记在这一排的 data-was 上）、也可能还没取消（还带着 on）。
+ */
+function inkFrom(b, on) {
+  const seg = b.parentElement;
+  if (!seg) return;
+  const kids = [...seg.children];
+  const i = kids.indexOf(b);
+  if (!on) {
+    seg.dataset.was = String(i);
+    return;
+  }
+  const old = kids.findIndex((x) => x !== b && x.classList.contains("on"));
+  const from = old >= 0 ? old : seg.dataset.was !== undefined ? Number(seg.dataset.was) : -1;
+  if (from < 0 || from === i) delete b.dataset.from;
+  else b.dataset.from = from < i ? "l" : "r";
+  delete seg.dataset.was;
 }
 
 function statsText() {
@@ -3682,7 +3747,8 @@ function layout() {
   gop.resize(side);
   render();
   // 新局页开局：棋盘从右栏旁边滑到正中（web/board-slide.js；开局前记下了位置才滑）
-  playSlide();
+  if (renderHeld) slideOwed = true;
+  else playSlide();
 }
 
 /** #stage 在 #wrap 里居中：右外边距 rx（负的给左外边距），棋盘就往左挪 rx / 2。 */
@@ -4838,11 +4904,30 @@ for (const b of document.querySelectorAll("[data-mode]"))
  * 下着的对弈像换棋种一样封着（sealCurrent），回来接着下、不问认负；残局停在那道题（gomoku-puzzle 的 held）。
  * 「对弈」：有封着的那一盘就接着下，没有就是新局页（五子棋）/ 新局笺（围棋、象棋）。
  */
-function goMode(m) {
+function goMode(m, stay = false) {
   closeRows();
   if (S.menuOpen || S.menuPage) closeMenu();
   // 第一次下围棋、象棋：她在问「会下吗」，先答
   if (asking()) return sheetFocus();
+  const cur = railMode();
+  const a = playOf(S.kind);
+  // 换了玩法：和换棋种一样，棋盘那一块（#wrap：盘、新局页、盘边按钮、她那一句、题签）淡出、换、淡入（kinds.js 的 createFader）。
+  // 玩法签先亮上；换的时候新局页自己的进场（data-enter、棋盘滑过去）不再叠一层。揭棋 ↔ 对弈那一盘还下着时只开新局笺，不换
+  const swaps = m !== cur && !((m === "play" || m === "jieqi") && !primerOn() && a.started && !a.over);
+  if (!swaps || reducedMotion()) return hopMode(m, stay);
+  for (const b of /** @type {NodeListOf<HTMLElement>} */ ($("modes").querySelectorAll("[data-rail]"))) b.classList.toggle("on", b.dataset.rail === m);
+  fader.run(() => {
+    S.swapping = true;
+    try {
+      hopMode(m, stay);
+    } finally {
+      S.swapping = false;
+    }
+    if (stay) /** @type {HTMLElement | null} */ ($("modes").querySelector(`[data-rail="${m}"]`))?.focus();
+  });
+}
+/** 换玩法里真换的那一半（goMode 在淡出以后叫；stay：焦点留在玩法签上，键盘在签上挑的时候）。 */
+function hopMode(m, stay = false) {
   if (S.branch) backToReview(false);
   if (S.viewing) closeRecord(true);
   if (S.review) dropReview();
@@ -4870,6 +4955,7 @@ function goMode(m) {
       else if (!S.paused) a.resume();
     }
     render();
+    if (stay) return;
     if (sheetShown()) sheetFocus();
     else $("board").focus({ preventScroll: true });
     return;
@@ -4885,7 +4971,7 @@ function goMode(m) {
   } finally {
     modeHop = false;
   }
-  if (asking()) return;
+  if (asking() || stay) return;
   const list = $("primer-list");
   (list && !list.hidden && list.getClientRects().length ? list : $("board")).focus({ preventScroll: true });
 }
@@ -4903,7 +4989,7 @@ $("modes").addEventListener("keydown", (e) => {
   const to = list[(i + step + list.length) % list.length];
   if (!to) return;
   to.focus();
-  goMode(/** @type {string} */ (to.dataset.rail));
+  goMode(/** @type {string} */ (to.dataset.rail), true);
   to.focus();
 });
 // 揭棋的细则：规则花样的开关（下一局起用）
@@ -5831,7 +5917,10 @@ if (cirra) {
     }
   });
   // 主线叫停（全屏、打游戏模式）：只记主线那一处；你自己按的暂停主线 resume 不解
-  cirra.onPause(() => setPaused({ host: true }));
+  cirra.onPause(() => {
+    finishPlays();
+    setPaused({ host: true });
+  });
   cirra.onResume(() => setPaused({ host: false }));
 }
 

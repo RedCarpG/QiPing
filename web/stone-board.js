@@ -12,7 +12,7 @@ import { coordIndices, coordStride } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { motion, still } from "./motion.js";
 import { NUM_FADE_LESS_MS, NUM_FADE_MS, numFade } from "./num-fade.js";
-import { hoverHold, layStones, rehearseSoon, settleTouched, sweepStones } from "./feel-hand.js";
+import { hoverHold, layStones, rehearseSoon, settleTouched, stepStones, sweepStones } from "./feel-hand.js";
 import { blockFocus } from "./feel-key.js";
 import { blockSound } from "./feel-sound.js";
 import { BLEED_KINDS, BLEED_R, matOf, quant, paintBleed, paintStone, paintSurface, sprite, stamp } from "./feel-material.js";
@@ -70,6 +70,25 @@ export function matColors(v) {
  */
 
 /**
+ * 两个局面差在哪（纯函数）：come 是 after 上新有的子（或换了颜色），gone 是 before 上有、after 上没了（或换了颜色）的子。
+ * @param {ArrayLike<number>} before @param {ArrayLike<number>} after
+ */
+export function stoneDiff(before, after) {
+  /** @type {{ cell: number, v: number }[]} */
+  const come = [];
+  /** @type {{ cell: number, v: number }[]} */
+  const gone = [];
+  for (let i = 0; i < after.length; i++) {
+    const a = before[i] || 0;
+    const b = after[i] || 0;
+    if (a === b) continue;
+    if (b === 1 || b === 2) come.push({ cell: i, v: b });
+    if (a === 1 || a === 2) gone.push({ cell: i, v: a });
+  }
+  return { come, gone };
+}
+
+/**
  * @param {HTMLCanvasElement} canvas
  * @param {StoneGame} game
  */
@@ -88,6 +107,10 @@ export function createStoneBoard(canvas, game) {
   /** @type {number[]} */
   let seen = [];
   let frame = 0;
+  /** 复盘一步步走：上一次播的是哪一步（next.walk.seq）、那一下的句柄。 */
+  let walkSeq = 0;
+  /** @type {{ end(): void } | null} */
+  let walkFx = null;
   /** 大错被拦的景深：哪一次拦、句柄。 */
   let blockKey = "";
   /** @type {any} */
@@ -483,6 +506,13 @@ export function createStoneBoard(canvas, game) {
   }
 
   function draw(next) {
+    // 复盘又走了一手：上一手还没落定的直接到最后（按住方向键连走时不排队）
+    const walk = next.walk && next.walk.seq !== walkSeq ? next.walk : null;
+    if (walk) {
+      walkSeq = walk.seq;
+      walkFx?.end();
+      walkFx = null;
+    }
     // 局面变了、碰到效果层拿着的子（她提了正在被震的子、悔棋……）：先把那几下跳到最后，不然效果层在原处再画一颗
     settleTouched({ lifted, drops, before: seen, after: next.cells });
     const before = seen;
@@ -496,6 +526,8 @@ export function createStoneBoard(canvas, game) {
     B.lastMoves = next.moves;
     B.state = next;
     game.onDraw(next, { before, prev, now: performance.now(), calm: still() });
+    // 复盘往后、往回只走了一手：多出来的子落定，没了的淡掉（web/feel-hand.js 的 stepStones）；一次跳几手直接画
+    if (walk && Math.abs(walk.dir) === 1 && before.length === next.cells.length) walkFx = stepStones(A, stoneDiff(before, next.cells));
     // 大错被拦（指点局）：「确定吗？」出来那一下景深；小笺收起就停
     const bk = next.block ? `${next.block.cell}:${next.moves}` : "";
     if (bk !== blockKey) {

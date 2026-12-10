@@ -42,18 +42,19 @@ export const useBoxes = (b) => {
 export const REACH = 220;
 /**
  * 下完收子：点「再来一局」开新局时，盘上的子一颗颗被拈回各自那一色的罐里（离罐近的先收），
- * 新局的棋盘这时已经是空的，飞着的子画在飞行层上。「少」：原地淡掉；「关」、没有罐、没有飞行层：不播。点一下跳到最后（同别的效果）。
+ * 新局的棋盘这时已经是空的，飞着的子画在飞行层上。那一色没有罐（摆件放不下罐）的子原地淡掉。
+ * 「少」、一只罐都没有（窄窗口）：原地淡掉；「关」、没有飞行层：不播。点一下跳到最后（同别的效果）。
  * cells：收之前的局面（格子 → 0 空、1 黑、2 白）。回 true 表示播了。
  */
 export function sweepStones(A, { cells }) {
   const feel = current;
   const m = motion();
-  if (!feel || m === "off" || !bowls) return false;
-  const byColor = (v) => [bowls.you, bowls.her].find((b) => b?.color === v) ?? null;
+  if (!feel || m === "off") return false;
+  const byColor = (v) => (bowls ? ([bowls.you, bowls.her].find((b) => b?.color === v) ?? null) : null);
   const list = [];
   for (let i = 0; i < cells.length; i++) if (cells[i] === 1 || cells[i] === 2) list.push({ i, v: cells[i], P: A.point(i) });
   if (!list.length) return false;
-  if (m !== "normal") {
+  if (m !== "normal" || !bowls) {
     feel.play({
       dur: SWEEP.less,
       frame(c, t) {
@@ -87,11 +88,17 @@ export function sweepStones(A, { cells }) {
         const x0 = base.x0 + s.P.x;
         const y0 = base.y0 + s.P.y;
         const u = (t - s.at) / SWEEP.fly;
+        if (!s.to) {
+          // 这一色没有罐：原地淡掉
+          const a = 1 - clamp((t - s.at) / SWEEP.less);
+          if (a > 0) A.draw(fl.g, x0, y0, s.v, { h: 0, alpha: a, at: [s.P.x, s.P.y] });
+          continue;
+        }
         if (u <= 0) {
           A.draw(fl.g, x0, y0, s.v, { h: 0, at: [s.P.x, s.P.y] });
           continue;
         }
-        if (u >= 1 || !s.to) continue;
+        if (u >= 1) continue;
         const e = u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2;
         const [x, y] = reachArc(x0, y0, s.to.x, s.to.y - s.to.r * 0.2, e);
         // 拈起来升到 1.6，落进罐里时缩一点、最后一段淡掉（进了罐）
@@ -105,14 +112,14 @@ export function sweepStones(A, { cells }) {
 }
 /**
  * 摆子：一盘（下一道题、再来一局）开出来时盘上本来就有的子，一颗颗从那一色的罐里拈过来摆上（离罐近的先摆）。
- * 刚收过子（sweepStones 还在播）就等它收完再摆。摆上之前那几格先不画（A.lift），落定一颗放一颗。
- * 「少」：原地淡入；「关」、没有罐、没有飞行层：不播。cells：摆好以后的局面。回 true 表示播了。
+ * 刚收过子（sweepStones 还在播）就等它收完再摆。摆上之前那几格先不画（A.lift），落定一颗放一颗。那一色没有罐的子原地淡入。
+ * 「少」、一只罐都没有：原地淡入；「关」、没有飞行层：不播。cells：摆好以后的局面。回 true 表示播了。
  */
 export function layStones(A, { cells }) {
   const feel = current;
   const m = motion();
-  if (!feel || m === "off" || !bowls) return false;
-  const byColor = (v) => [bowls.you, bowls.her].find((b) => b?.color === v) ?? null;
+  if (!feel || m === "off") return false;
+  const byColor = (v) => (bowls ? ([bowls.you, bowls.her].find((b) => b?.color === v) ?? null) : null);
   const list = [];
   for (let i = 0; i < cells.length; i++) if (cells[i] === 1 || cells[i] === 2) list.push({ i, v: cells[i], P: A.point(i) });
   if (!list.length) return false;
@@ -125,7 +132,7 @@ export function layStones(A, { cells }) {
     down.add(i);
     A.lift([i], false);
   };
-  if (m !== "normal") {
+  if (m !== "normal" || !bowls) {
     feel.play({
       dur: wait + SWEEP.less,
       frame(c, t) {
@@ -155,9 +162,16 @@ export function layStones(A, { cells }) {
         list.forEach((s, k) => (s.at = wait + k * gap));
       }
       for (const s of list) {
+        if (!s.from) {
+          // 这一色没有罐：原地淡入
+          const a = clamp((t - s.at) / SWEEP.less);
+          if (a >= 1) land(s.i);
+          else if (a > 0) A.draw(fl.g, base.x0 + s.P.x, base.y0 + s.P.y, s.v, { h: 0, alpha: a, at: [s.P.x, s.P.y] });
+          continue;
+        }
         const u = (t - s.at) / SWEEP.fly;
         if (u <= 0) continue;
-        if (u >= 1 || !s.from) {
+        if (u >= 1) {
           land(s.i);
           continue;
         }
@@ -690,6 +704,101 @@ export function carryPiece(A, { from, to, piece, h0 = 0, doubt = false, cap = nu
   });
   admit(A.drops, handle);
   return true;
+}
+
+/**
+ * 复盘一步步走（往后一手、往回一手）：一下多久（毫秒）。in：新的那颗淡入、0.94 倍到 1；out：退掉的那颗淡掉；
+ * slide：象棋子从起点滑到落点（往回退时滑回去）；less：动效「少」时只淡、不缩不滑。
+ */
+export const STEP = Object.freeze({ in: 160, out: 120, slide: 140, less: 100, scale: 0.94 });
+const easeOut3 = (/** @type {number} */ t) => 1 - (1 - t) ** 3;
+
+/**
+ * 复盘往后、往回一手（五子棋、围棋）：come 是这一手多出来的子（往后那颗；往回时被提的子回来），轻轻落定：淡入、0.94 → 1，
+ * 不提、不颤、没声音；gone 是没了的子（往回退掉的那颗；往后时被提掉的），原地淡掉。
+ * 一次跳好几手不叫这里（直接画）。「少」只淡、短一点；「关」、没有效果层不播。回这一下的句柄（{ end() }），没播回 null。
+ * @param {{ point(i: number): { x: number, y: number, step: number }, draw(g: any, x: number, y: number, v: number, o: object): void,
+ *   lift(cells: number[], on: boolean): void, drops: any[] }} A
+ * @param {{ come?: { cell: number, v: number }[], gone?: { cell: number, v: number }[] }} o
+ */
+export function stepStones(A, { come = [], gone = [] }) {
+  const feel = current;
+  const m = motion();
+  if (!feel || m === "off" || (!come.length && !gone.length)) return null;
+  const less = m !== "normal";
+  const tin = less ? STEP.less : STEP.in;
+  const tout = less ? STEP.less : STEP.out;
+  const cells = come.map((s) => s.cell);
+  A.lift(cells, true);
+  let off = false;
+  const handle = feel.play({
+    dur: Math.max(come.length ? tin : 0, gone.length ? tout : 0),
+    frame(c, t) {
+      const ko = clamp(t / tout);
+      if (ko < 1) {
+        for (const s of gone) {
+          const P = A.point(s.cell);
+          A.draw(c.g, P.x, P.y, s.v, { h: 0, alpha: 1 - easeOut3(ko) });
+        }
+      }
+      const e = easeOut3(clamp(t / tin));
+      for (const s of come) {
+        const P = A.point(s.cell);
+        A.draw(c.g, P.x, P.y, s.v, { h: 0, alpha: e, scale: less ? 1 : STEP.scale + (1 - STEP.scale) * e });
+      }
+    },
+    done() {
+      if (off) return;
+      off = true;
+      A.lift(cells, false);
+    },
+  });
+  admit(A.drops, handle);
+  return handle;
+}
+
+/**
+ * 复盘往后、往回一步（象棋）：往后，子从 from 贴着盘面滑到 to，吃掉的那颗在 to 上淡掉；往回（back），子从 to 滑回 from，
+ * 吃掉的那颗在 to 上淡回来。不拿起、不压实、没声音。「少」：不滑，起点淡掉、终点淡出来；「关」、没有效果层不播。
+ * piece：走的那颗；cap：吃掉的那颗（没吃是 0）。回这一下的句柄，没播回 null。
+ * @param {{ point(i: number): { x: number, y: number, step: number }, draw(g: any, x: number, y: number, v: number, o: object): void,
+ *   lift(cells: number[], on: boolean): void, drops: any[] }} A
+ * @param {{ from: number, to: number, piece: number, cap?: number, back?: boolean }} o
+ */
+export function stepPiece(A, { from, to, piece, cap = 0, back = false }) {
+  const feel = current;
+  const m = motion();
+  if (!feel || m === "off" || !piece || from === to) return null;
+  const less = m !== "normal";
+  const dur = less ? STEP.less : STEP.slide;
+  // 往后：落点上是走来的这颗；往回：起点上是退回去的这颗、落点上是吃掉又回来的那颗
+  const held = back ? (cap ? [from, to] : [from]) : [to];
+  const [a, b] = back ? [to, from] : [from, to];
+  A.lift(held, true);
+  let off = false;
+  const handle = feel.play({
+    dur,
+    frame(c, t) {
+      const e = easeOut3(clamp(t / dur));
+      const T = A.point(to);
+      if (cap) A.draw(c.g, T.x, T.y, cap, { h: 0, alpha: back ? e : 1 - e, cell: to });
+      const P = A.point(a);
+      const Q = A.point(b);
+      if (less) {
+        if (e < 1) A.draw(c.g, P.x, P.y, piece, { h: 0, alpha: 1 - e, cell: b });
+        A.draw(c.g, Q.x, Q.y, piece, { h: 0, alpha: e, cell: b });
+        return;
+      }
+      A.draw(c.g, P.x + (Q.x - P.x) * e, P.y + (Q.y - P.y) * e, piece, { h: 0, cell: b });
+    },
+    done() {
+      if (off) return;
+      off = true;
+      A.lift(held, false);
+    },
+  });
+  admit(A.drops, handle);
+  return handle;
 }
 
 /** 悬停、选中各自的弹簧和样子（按 key）。 */

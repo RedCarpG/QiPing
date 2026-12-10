@@ -10,6 +10,8 @@
 export const SLIDE_MS = { normal: 600, less: 200 };
 /** #stage 上这一下的动画 id（main.js 的 placeSlips 照滑完的位置摆纸签）。 */
 export const SLIDE_ID = "start-slide";
+/** 照钟到了时刻动画还在走：最多再等这么久（毫秒），过了不管画面、照样往下走。 */
+const LATE_MS = 1000;
 /** 慢慢起步、慢慢停（棋盘有分量） */
 const EASE = "cubic-bezier(0.45, 0, 0.2, 1)";
 
@@ -29,8 +31,14 @@ export const onSlideEnd = (/** @type {() => void} */ f) => {
 };
 /** 等着滑（记下了、还没排）或正在滑：罐要等它滑完再进来；回滑完的时刻，没有回 0。还没排的当作「还不知道」，回 Infinity。 */
 export const slideEnd = () => (armed ? Infinity : endAt > performance.now() ? endAt : 0);
+/** 滑了、onEnd 还没叫（照钟到了时刻、画面上还差最后一两帧时也算在滑）。 */
+let live = false;
+/** @type {DOMRect | null} 正在滑的这一下棋盘排好的位置（没加滑的变换）；没在滑是 null。 */
+let toRect = null;
+/** 正在滑：棋盘排好的位置（getBoundingClientRect 这时量到的是滑到半路的）；没在滑回 null。 */
+export const slideTarget = () => (live ? toRect : null);
 /** 棋盘正在滑（或马上要滑）。 */
-export const sliding = () => slideEnd() > 0;
+export const sliding = () => live || slideEnd() > 0;
 
 /** 开局之前叫：记下棋盘现在在哪。之后两帧里 layout 把棋盘挪了就滑（先停 delay 毫秒，等罐收走），没挪就作废。 */
 export function armSlide(/** @type {number} */ ms, delay = 0) {
@@ -38,6 +46,8 @@ export function armSlide(/** @type {number} */ ms, delay = 0) {
   const r = b?.getBoundingClientRect();
   if (!r?.width) return;
   armed = { from: r, ms, delay };
+  // 上一下还没叫 onEnd 的作废（gen 换了），这一下没挪时下面照样叫 onEnd
+  live = false;
   const n = ++gen;
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
@@ -103,20 +113,37 @@ export function playSlide() {
   // 以棋盘左上角为原点缩放：那一点从旧的左上角挪到新的左上角
   const origin = `${now.left - sr.left}px ${now.top - sr.top}px`;
   stage.getAnimations().forEach((a) => a.id === SLIDE_ID && a.cancel());
-  stage.animate([{ transformOrigin: origin, transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transformOrigin: origin, transform: "none" }], { duration: ms, delay, easing: EASE, id: SLIDE_ID, fill: "backwards" });
+  const anim = stage.animate([{ transformOrigin: origin, transform: `translate(${dx}px, ${dy}px) scale(${k})` }, { transformOrigin: origin, transform: "none" }], { duration: ms, delay, easing: EASE, id: SLIDE_ID, fill: "backwards" });
   const n = ++gen;
-  // 照时钟算滑完（不等动画的 finished：页面藏着时动画不走，她的第一手不能跟着停）
-  setTimeout(() => {
-    if (n !== gen) return;
+  live = true;
+  toRect = now;
+  // 滑完以后的活（她的第一手、分析、重画）在最后一帧画出来以后再做，不压在滑的最后几帧上
+  const end = () => {
+    if (n !== gen || !live) return;
+    live = false;
+    toRect = null;
     endAt = 0;
     onEnd();
+  };
+  anim.finished.then(
+    () => requestAnimationFrame(() => setTimeout(end, 0)),
+    () => {},
+  );
+  // 照时钟兜底：页面藏着时动画、rAF 不走，她的第一手不能跟着停。动画起步晚了（开头那一帧排在一件长活后面），
+  // 照钟到了它还没起步或还在走：再等它剩下的那一截（最多 LATE_MS）；时间轴停着（没在等起步、也没往前走）照钟往下走
+  setTimeout(() => {
+    const at = Number(anim.currentTime) || 0;
+    const left = delay + ms - at;
+    const behind = anim.pending || (anim.playState === "running" && at > 0 && left > 0);
+    if (document.visibilityState === "visible" && behind) setTimeout(end, Math.min(LATE_MS, Math.max(0, left) + 50));
+    else end();
   }, delay + ms);
-  // 棋盘外面跟着棋盘摆的（纸签、提子数、光照层没开时画摆件的那张、杯上的热气）：照棋盘正中挪
+  // 棋盘外面跟着棋盘摆的（纸签、提子数、光照层没开时画摆件的那张、杯上的热气、新局页淡出的影子）：照棋盘正中挪
   const cx = from.left + from.width / 2 - (now.left + now.width / 2);
   const cy = from.top + from.height / 2 - (now.top + now.height / 2);
-  for (const id of ["slips", "capmarks", "props", "steam"]) {
-    const el = document.getElementById(id);
-    if (!el || el.hidden) continue;
+  const follow = [...["slips", "capmarks", "props", "steam"].map((id) => document.getElementById(id)), ...document.querySelectorAll(".np-ghost")];
+  for (const el of follow) {
+    if (!el || !(el instanceof HTMLElement) || el.hidden) continue;
     el.getAnimations().forEach((a) => a.id === SLIDE_ID && a.cancel());
     el.animate([{ transform: `translate(${cx}px, ${cy}px)` }, { transform: "none" }], { duration: ms, delay, easing: EASE, id: SLIDE_ID, fill: "backwards" });
   }

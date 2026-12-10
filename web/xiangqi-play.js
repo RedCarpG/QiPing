@@ -1301,9 +1301,9 @@ export function createXiangqi(ctx) {
    */
   /**
    * step：一步步摆（复盘「该走的」、争一手罚你的那条）时摆到第几步，0 是一次摆完（杀法回放）。
-   * @param {{ fen?: string, moves: number[], at: number, you?: number, line?: number[] | null, step?: number, jieqi?: any, reveal?: boolean, good?: boolean, selected?: number | null, targets?: number[], noLast?: boolean, crossed?: number }} o
+   * @param {{ fen?: string, moves: number[], at: number, you?: number, line?: number[] | null, step?: number, jieqi?: any, reveal?: boolean, good?: boolean, selected?: number | null, targets?: number[], noLast?: boolean, crossed?: number, walk?: { seq: number, dir: number } | null }} o
    */
-  function drawReview({ fen, moves, at, you, line = null, step = 0, jieqi = null, reveal = false, good = false, selected = null, targets = [], noLast = false, crossed = -1 }) {
+  function drawReview({ fen, moves, at, you, line = null, step = 0, jieqi = null, reveal = false, good = false, selected = null, targets = [], noLast = false, crossed = -1, walk = null }) {
     const g = new Game({ fen, xr: jieqi ? jieqiXr(jieqi) : null });
     for (const m of moves.slice(0, at)) if (!g.play(m)) break;
     /** @type {ArrayLike<number>} */
@@ -1337,6 +1337,8 @@ export function createXiangqi(ctx) {
       goodMark: good && !line?.length ? (g.moves.at(-1) ?? -1) >> 7 : -1,
       // 再想一手：你原来那一步（起点虚线圈、落点淡子划掉）
       crossed,
+      // 复盘又走了一步（web/review/index.js 的 setAt）：只走一步时子滑过去 / 滑回来
+      walk: line?.length ? null : walk,
     });
   }
 

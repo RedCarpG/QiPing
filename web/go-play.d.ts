@@ -27,6 +27,6 @@ export interface GoPlay {
   /** 插件说试探局要换一级（rung-switch）。 */
   switchRung(rung: string): void;
   /** 复盘时画棋盘：从开局摆到第 at 手，line 接着摆出来。 */
-  drawReview(o: { size: number; handicap?: number; komi?: number; moves: number[]; at: number; line?: number[] | null; step?: number; own?: unknown; numbers?: boolean; good?: boolean }): void;
+  drawReview(o: { size: number; handicap?: number; komi?: number; moves: number[]; at: number; line?: number[] | null; step?: number; own?: unknown; numbers?: boolean; good?: boolean; walk?: { seq: number; dir: number } | null }): void;
 }
 export function createGo(ctx: Record<string, any>): GoPlay; // eslint-disable-line @typescript-eslint/no-explicit-any

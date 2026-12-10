@@ -21,6 +21,20 @@
 // 不在「换」里的行（执子三选一、指点开关）直接用单选或 role="switch"，不套 data-row。
 // 窄窗口（手机）同样三列；限时、花样、让子那几行整行搬进「更多」一行的小单子（sheet.js 的 foldMore），在里面一段一样、选项摊开。
 
+import { motion } from "../motion.js";
+
+/** 收起时小单子留着淡掉的那一下（毫秒；css/sheet.css 的 np-pop-shut 0.1 秒，多留一点给最后一帧）。 */
+export const SHUT_MS = 120;
+/** @type {WeakMap<Element, number>} */
+const shutT = new WeakMap();
+
+/** 收起淡掉的那一下拿掉（又展开了、到时候了）。 @param {HTMLElement} row */
+function unshut(row) {
+  clearTimeout(shutT.get(row));
+  shutT.delete(row);
+  row.removeAttribute("data-shut");
+}
+
 /** @param {Element} row */
 export const isOpen = (row) => row.hasAttribute("data-open");
 
@@ -36,8 +50,20 @@ const items = (row) => /** @type {HTMLElement[]} */ ([...row.querySelectorAll(":
 export function setOpen(row, open, focus = false) {
   const btn = /** @type {HTMLElement | null} */ (row.querySelector(".row-change"));
   if (open) for (const r of document.querySelectorAll("[data-row][data-open]")) if (r !== row) setOpen(/** @type {HTMLElement} */ (r), false);
+  const was = isOpen(row);
   row.toggleAttribute("data-open", open);
-  row.removeAttribute("data-up");
+  unshut(row);
+  // 收起：单子留一下淡掉（点不到，往哪边开的照旧），动效「关」、窗口藏着时直接收
+  if (!open && was && motion() !== "off" && !document.hidden) {
+    row.setAttribute("data-shut", "");
+    shutT.set(
+      row,
+      setTimeout(() => {
+        unshut(row);
+        if (!isOpen(row)) row.removeAttribute("data-up");
+      }, SHUT_MS),
+    );
+  } else row.removeAttribute("data-up");
   btn?.setAttribute("aria-expanded", String(open));
   // 窗口下沿放不下：小单子改贴着这一行上沿往上开
   if (open) {
