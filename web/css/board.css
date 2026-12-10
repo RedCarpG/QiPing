@@ -560,3 +560,87 @@ button.why {
 button.why::after {
   display: none;
 }
+
+/* ── 换棋种（web/board-loading.js createBoardSwap）：#wrap 抄一份（.bs-ghost）盖着慢慢淡到一半，真的那个藏着照新棋种排；
+   新盘摆好后交叉淡入（真的从 0 浮上来、抄的那份淡没）；等过 1 秒还没好才在旧盘上淡淡画出新盘的线（.bs-hint）──
+   左列的签不在 #wrap 里，不跟着淡。都是 CSS 动画（合成线程上走，摆新盘时主线程堵着也停得住、照播）；
+   时长和 board-loading.js 的 SWAP_OUT_MS / SWAP_IN_MS / HINT_MS 一致（0.3 秒、0.5 秒：比换页的 0.35 秒上限长，是例外，见 board-games-feel.md §4.8「例外：换棋种」）。
+   动效「少」同样的时长，线直接是画好的样子；「关」不走这里（同步直接换）。 */
+#wrap.bs-out {
+  opacity: 0;
+  transition: none;
+}
+#wrap.bs-in {
+  animation: bs-rise 0.5s ease-in-out both;
+}
+.bs-ghost {
+  pointer-events: none;
+  animation: bs-dim 0.3s ease-in-out both;
+}
+.bs-ghost.gone {
+  animation: bs-gone 0.5s ease-in-out both;
+}
+.bs-ghost * {
+  animation: none !important;
+  transition: none !important;
+}
+.bs-hint {
+  --bs-wait: 1s;
+  position: fixed;
+  z-index: 4;
+  pointer-events: none;
+  animation: bs-show 0.3s ease-out var(--bs-wait) both;
+}
+.bs-hint > i {
+  position: absolute;
+  background: color-mix(in srgb, var(--text) 55%, transparent);
+}
+.bs-hint > .h {
+  height: 1px;
+  transform-origin: left center;
+  animation: bs-draw-x 0.34s var(--ease-out) calc(var(--bs-wait) + var(--d, 0s)) both;
+}
+.bs-hint > .v {
+  width: 1px;
+  transform-origin: center top;
+  animation: bs-draw-y 0.34s var(--ease-out) calc(var(--bs-wait) + var(--d, 0s)) both;
+}
+@keyframes bs-dim {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+@keyframes bs-rise {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bs-gone {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes bs-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bs-draw-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes bs-draw-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+:root[data-motion="less"] .bs-hint > i {
+  animation: none;
+}

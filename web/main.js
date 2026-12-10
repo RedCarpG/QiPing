@@ -57,6 +57,7 @@ import { createXiangqiJourney } from "./xiangqi-journey-view.js";
 import { createGoJourney } from "./go-journey-view.js";
 import { skyOfRun } from "./journey/weather.js";
 import { GAME, KINDS, gameEntry } from "./games/index.js";
+import { createBoardSwap, createWarmup } from "./board-loading.js";
 import { KIND_NAME, createFader, kindOfKey, ruleVariants, sheetModes, sideOf, sideShort, switchPlan, withKind, withLevel } from "./kinds.js";
 import { inkSvg, plateInkSvg } from "./ink.js";
 import { colophon, endFacts, endHead } from "./end-card.js";
@@ -1123,6 +1124,19 @@ function askDrawNow() {
 const fader = createFader({ el: $("wrap"), reduced: reducedMotion });
 /** 正在淡出淡入里换（新局页回来时不再叠自己的进场）。 */
 S.swapping = false;
+/**
+ * 换棋种：#wrap 照原样抄一份盖着、慢慢淡到一半，真的那个藏着照新棋种排；新盘摆好以后交叉淡入（右栏、罐、盒跟着盘一起换）；
+ * 等过 1 秒还没好才在旧盘上淡淡画出新盘的线（web/board-loading.js）。左列的签不在 #wrap 里，点下去就换。「关」时直接同步换。
+ */
+const boardSwap = createBoardSwap({
+  wrap: $("wrap"),
+  reduced: reducedMotion,
+  board() {
+    const b = $("board");
+    return b.hidden || !b.getClientRects().length ? null : b.getBoundingClientRect();
+  },
+  next: () => ({ kind: S.prefs.game, n: S.prefs.game === "go" ? Number(S.prefs.goSize) || 9 : 15 }),
+});
 
 /** 点了签（或者 Alt+1/2/3）。stay：焦点留在签上（签上左右键换的时候），不然换完焦点到笺上的「开始」或者棋盘。 */
 function pickKind(k, stay = false) {
@@ -1135,22 +1149,35 @@ function pickKind(k, stay = false) {
  * 难度换成那种棋记的那一份；启蒙、残局、游历不带过去；第一次下那种棋她问「会下吗」。
  */
 function switchKind(k, stay = false) {
-  S.sheetPinned = false;
-  const was = sealCurrent();
-  S.prefs = withKind(S.prefs, k);
-  if (S.prefs.mode !== "play" && S.prefs.mode !== "guide") S.prefs.mode = "play";
-  savePrefs();
-  render();
-  fader.run(() => {
-    applyKind(S.prefs.game);
-    if (was) showSealTip(was);
-    render();
-    if (!sealed[S.kind] && !playingNow() && hasPrimer(S.kind) && primerNeed[S.kind] && !S.primerAsking) askPrimer();
-    if (stay) return;
-    if (sheetShown()) sheetFocus();
-    else $("board").focus({ preventScroll: true });
-  });
+  boardSwap.run(
+    () => {
+      S.sheetPinned = false;
+      const was = sealCurrent();
+      if (was) wasSealed = was;
+      S.prefs = withKind(S.prefs, k);
+      if (S.prefs.mode !== "play" && S.prefs.mode !== "guide") S.prefs.mode = "play";
+      savePrefs();
+      render();
+    },
+    () => {
+      const was = wasSealed;
+      wasSealed = null;
+      // 摆新盘只重画一次：换主题（data-game）重读颜色那一遍也收进这一次，不在后面再整个重画
+      heldRender(() => {
+        applyKind(S.prefs.game);
+        reThemeNow();
+        if (was) showSealTip(was);
+        render();
+      });
+      if (!sealed[S.kind] && !playingNow() && hasPrimer(S.kind) && primerNeed[S.kind] && !S.primerAsking) askPrimer();
+      if (stay) return;
+      if (sheetShown()) sheetFocus();
+      else $("board").focus({ preventScroll: true });
+    },
+  );
 }
+/** 换棋种时刚封起来的那一盘（点下去封、新盘摆好时在上沿提一句；淡的时候又点了别的，留最早封的那一盘）。 */
+let wasSealed = /** @type {ReturnType<typeof sealCurrent>} */ (null);
 
 /**
  * 封盘：这一局下着就原样留着——她不再想、分析停、快棋的表停；侧边栏这一局的话、记录 id 跟着收起来。
@@ -5978,13 +6005,49 @@ function reTheme() {
   alt().refreshColors();
   render();
 }
-new MutationObserver(reTheme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "data-game"] });
+const themeWatch = new MutationObserver(reTheme);
+themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "data-game"] });
+/** 刚改了主题、棋种：现在就重读颜色（在调用的那一段攒着的重画里画一次），不等观察者回头再整个重画一遍。 */
+function reThemeNow() {
+  if (themeWatch.takeRecords().length) reTheme();
+}
 // 木纹贴图（web/feel-wood.js）：后台读，读好以前照程序纹理画；读好了盘面、摆件的小图缓存作废，重画一次
 loadWoods().then((ok) => {
-  if (!ok) return;
-  clearMaterial();
-  props2dKey = "";
-  reTheme();
+  if (ok) {
+    clearMaterial();
+    props2dKey = "";
+    reTheme();
+  }
+  warmup.start();
+});
+/**
+ * 另外两种棋的盘面、子的小图闲着时先画一遍（web/board-loading.js createWarmup；木纹读好以后才做，不然读好时又作废）。
+ * 颜色跟着棋种的主题（<html data-game>）：那一下把 data-game 临时换成那种棋、读颜色、画、换回来，都在同一段同步代码里，
+ * 中间不出帧，看不见；换回来以后丢掉观察者攒下的那两笔，不重画。画在一张和棋盘一样大的看不见的画布上（显卡那边也先建好）。
+ */
+const warmup = createWarmup({
+  kinds: KINDS,
+  current: () => S.kind,
+  warm(k) {
+    const target = k === "gomoku" ? view : playOf(k);
+    const side = $("board").clientWidth;
+    if (!target?.warm || !(side > 0)) return;
+    const d = window.devicePixelRatio || 1;
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = Math.round(side * d);
+    const g = cv.getContext("2d");
+    if (!g) return;
+    g.setTransform(d, 0, 0, d, 0, 0);
+    const root = document.documentElement;
+    const was = root.dataset.game;
+    root.dataset.game = k;
+    try {
+      target.warm(g, side);
+    } finally {
+      root.dataset.game = was;
+      themeWatch.takeRecords();
+    }
+  },
 });
 // 设置里的说明收进项名旁的「?」：字不变，开页时包一次
 hintNotes($("p-settings"), { onToggle: markOverflow });

@@ -19,6 +19,7 @@
     "web/advised.js",
     "web/ambient.js",
     "web/board-edge.js",
+    "web/board-loading.js",
     "web/board-slide.js",
     "web/board-view.js",
     "web/board-wash.js",

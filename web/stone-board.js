@@ -603,6 +603,27 @@ export function createStoneBoard(canvas, game) {
       B.colors = readColors();
       B.repaint();
     },
+    /**
+     * 预热（换到这种棋之前，闲着时由 main.js 叫一次）：照现在读到的颜色把盘面纹理、黑白两颗子的小图画进缓存，
+     * 画在 ctx（一张看不见的画布）上；这块棋盘自己的笔、颜色、大小画完换回来，不重画、不排 rAF。
+     * 第一次换过来时就不用当场建这些小图（象棋、围棋第一次换过来那一下最慢的就是它们）。
+     */
+    warm(/** @type {CanvasRenderingContext2D} */ ctx, /** @type {number} */ side) {
+      const keep = { g: B.g, colors: B.colors, px: B.px };
+      B.g = ctx;
+      B.colors = readColors();
+      B.px = Math.max(120, Math.floor(side));
+      try {
+        surface();
+        const [x, y] = B.at(0, 0);
+        stone(x, y, 1);
+        stone(x, y, 2);
+      } finally {
+        B.g = keep.g;
+        B.colors = keep.colors;
+        B.px = keep.px;
+      }
+    },
   };
 
   return { board: B, A, api };

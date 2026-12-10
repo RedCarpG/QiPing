@@ -1412,6 +1412,8 @@ export function createGo(ctx) {
     /** 换到别的棋：棋盘上的动画停下（画布共用）。 */
     halt: () => view.stop(),
     refreshColors: () => view.refreshColors(),
+    /** 预热这种棋的盘面、子的小图（换过来之前闲着时；画在看不见的 ctx 上）。 */
+    warm: (ctx, side) => view.warm(ctx, side),
     drawRecord,
     drawReview,
     reviewSource,

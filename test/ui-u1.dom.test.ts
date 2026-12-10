@@ -579,18 +579,18 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page2.close();
   }, 20_000);
 
-  it("换棋种淡出淡入（假时钟）：先挂 k-out，160 ms 换上、k-in，再 220 ms 拿掉；减少动效时直接换", async () => {
+  it("换棋种淡出淡入（假时钟）：先挂 bs-out（抄一份淡到一半），300 ms 换上、bs-in（交叉淡入），再 500 ms 拿掉；减少动效时直接换", async () => {
     let page = await open({}, { reduced: false });
     const cls = () => page.evaluate(() => document.getElementById("wrap")!.className);
     await clickKind(page, "xiangqi");
-    expect(await cls()).toBe("k-out");
+    expect(await cls()).toBe("bs-out");
     expect((await state(page)).kind).toBe("gomoku");
     // 签已经换了（看得出点到了），棋盘还没换
     expect(await page.getAttribute("#k-xiangqi", "aria-selected")).toBe("true");
-    await page.clock.runFor(160);
+    await page.clock.runFor(300);
     expect((await state(page)).kind).toBe("xiangqi");
-    expect(await cls()).toBe("k-in");
-    await page.clock.runFor(220);
+    expect(await cls()).toBe("bs-in");
+    await page.clock.runFor(500);
     expect(await cls()).toBe("");
     await page.close();
     page = await open({}, { reduced: true });

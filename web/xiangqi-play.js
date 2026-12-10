@@ -1593,6 +1593,8 @@ export function createXiangqi(ctx) {
     /** 换到别的棋：棋盘上的动画停下（画布共用）。 */
     halt: () => view.stop(),
     refreshColors: () => view.refreshColors(),
+    /** 预热这种棋的盘面、子的小图（换过来之前闲着时；画在看不见的 ctx 上）。 */
+    warm: (ctx, side) => view.warm(ctx, side),
     /** 再来一局：现在盘上的局面；新局摆好以后从它归位（盘上的滑回去、吃掉的从棋盒里出来）。 */
     boardCells: () => view.cells(),
     /** 新局页河界正中悬着的帅、将：光照层按 at 那一点的光算好的样子（color 0 红 1 黑；没开光照层回 null）。 */

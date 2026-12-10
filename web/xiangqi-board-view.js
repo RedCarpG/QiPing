@@ -11,7 +11,7 @@
 // drop：{ by: "you" | "her", doubt }（她犹豫：先拿起来悬一下再走）；false 不播（现在没人传；换一手的那一盘照播）。不传就按 flip 猜谁走的。
 // 子的影子、抬高照 web/feel-light.js 那一套光：piece() 的 h 是离盘面多高（× 半径；选中、拖着、走着都是抬起的）。
 
-import { BLACK, HIDDEN, KING, RED, colorOf, faceOf, typeOf } from "./xiangqi-rules.js";
+import { BLACK, HIDDEN, KING, Position, RED, colorOf, faceOf, typeOf } from "./xiangqi-rules.js";
 
 const FLASH_MS = 500;
 import { LINE_STEP, PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawArrow, drawCursor, drawFlash, drawFrom, drawHint, drawHintMoves, drawLastRing, drawLineBadge, drawLineStep, drawPath as drawMarkPath, drawPending, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
@@ -1020,6 +1020,27 @@ export function createXiangqiBoardView(canvas) {
     home: (before, youColor) => homePieces(A, { before, after: state?.cells ?? [], colorOf, isKing: (p) => typeOf(p) === KING, youColor }),
     /** 在别的画布上按这块棋盘的格距画一个子（效果层画抬起的子用）：x、y 是画布坐标，h 是高度。 */
     drawPiece: drawOn,
+    /**
+     * 预热（换到象棋之前，闲着时由 main.js 叫一次）：照现在读到的颜色把盘面纹理、开局那 32 个子（木纹按开局的格子定，所以每个一张）的小图画进缓存，
+     * 画在 ctx（一张看不见的画布）上；这块棋盘自己的笔、颜色、大小画完换回来，不重画、不排 rAF。
+     * 第一次换到象棋那一下最慢的就是当场建这些小图。
+     */
+    warm(ctx, side) {
+      const keep = { g, colors, px };
+      g = ctx;
+      colors = readColors();
+      px = Math.max(120, Math.floor(side));
+      try {
+        surface();
+        const cells = new Position().cells;
+        const [x, y] = pointOf(0);
+        for (let s = 0; s < 90; s++) if (cells[s]) piece(x, y, cells[s], { grain: grainOf(s, cells[s]) });
+      } finally {
+        g = keep.g;
+        colors = keep.colors;
+        px = keep.px;
+      }
+    },
     /**
      * 光照层按棋盘上 at 那一点（画布 CSS 像素）的光算好的帅（color 0）、将（1）：新局页河界正中悬着的那两枚用。
      * 回 { cv, side, r }（side 是小图的 CSS 边长，子的半径是 r）；光照层没开、还没算过光回 null。
