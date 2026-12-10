@@ -138,10 +138,10 @@ for (const name of names) {
     const wr = document.getElementById("wrap").getBoundingClientRect();
     // 摆件的外框换成窗口坐标（截放大图用）
     const props = window.__boardGamesProps?.().map((p) => ({ type: p.type, who: p.who, x0: p.x0 + wr.left, y0: p.y0 + wr.top, x1: p.x1 + wr.left, y1: p.y1 + wr.top })) ?? null;
-    const hazes = [...document.querySelectorAll(".prop-haze")].map((e) => e.dataset.for);
+    const onProp = [...document.querySelectorAll("[data-on-prop]")].map((e) => e.id || e.textContent.trim().slice(0, 12));
     const m = document.querySelector(".atmo .ink .ink-moon")?.getBoundingClientRect();
     const moon = m?.width ? [Math.round(m.left), Math.round(m.top), Math.round(m.width), Math.round(m.height)] : null;
-    return { board: r("board"), moon, chat: r("chat-toggle"), desk: r("prdesk"), sheet: r("sheet"), herline: r("herline"), props, hazes, lighting: window.__boardGamesLighting?.mode?.() ?? null };
+    return { board: r("board"), moon, chat: r("chat-toggle"), desk: r("prdesk"), sheet: r("sheet"), herline: r("herline"), props, onProp, lighting: window.__boardGamesLighting?.mode?.() ?? null };
   });
   report[name] = info;
   console.log(name, JSON.stringify(info));

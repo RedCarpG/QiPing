@@ -849,42 +849,79 @@
   filter: blur(1.2px);
 }
 
-/* ── 字压在摆件上：字底下一层雾 ──
-   摆件（罐、盒、竹简、茶具）不给字让路；最左那一列、她那一句这些桌上的字压到摆件上时，main.js 的 renderHazes 在压着的那一块垫一层雾：
-   把底下的摆件糊开、淡淡一层桌色，四边渐隐（不是一块框）。雾在摆件（#props、光照层）上面、字底下。 */
-.prop-hazes {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  /* 雾里把底下糊开多少（糊得开，摆件还认得出）。糊多糊少一样贵：贵的是有没有这一层，软件渲染下实测和 1.5px 分不出 */
-  --haze-blur: 5px;
+/* ── 桌上的字：跟着桌面换墨色，压在摆件上的贴着笔画描一圈窄晕 ──
+   光影开着时 main.js 的 syncTableTone 按光的那一档标 data-lit-table（白天 "day"、黄昏过半起 "night"）。
+   浅色主题、夜里：桌子被灯照着是暗的，桌上的字（左上那一簇、新局页右栏、题签、她那一句、「对话」）换成暖白、淡米色，晕换成暗木色；
+   白天：木桌比纸色深、纹理花，淡字实一点。深色主题夜里照主题的颜色，白天淡字实一点。光影关着照主题的颜色。小单子、悬停说明是纸，照纸上的墨色（--paper-*，在根上按主题取好）。 */
+:root {
+  --paper-text: var(--text);
+  --paper-muted: var(--muted);
+  --paper-hair: var(--hair);
+  /* 压在摆件上的字那一圈晕：身后桌面的颜色往和字相反的方向偏一点（深字配稍亮的桌色、浅字配稍暗的），不是白、不是纸 */
+  --glyph-halo: rgb(246 238 222 / 0.92);
 }
-.prop-haze {
-  position: absolute;
-  background: color-mix(in srgb, var(--halo) 46%, transparent);
-  -webkit-backdrop-filter: blur(var(--haze-blur)) saturate(0.9);
-  backdrop-filter: blur(var(--haze-blur)) saturate(0.9);
-  /* 形状由 main.js 的 renderHazes 按字给（web/text-haze.js：几团椭圆叠起来，边上不齐、慢慢淡掉）；没给的照一团椭圆 */
-  -webkit-mask-image: radial-gradient(closest-side, #000 45%, rgb(0 0 0 / 0.55) 72%, transparent);
-  mask-image: radial-gradient(closest-side, #000 45%, rgb(0 0 0 / 0.55) 72%, transparent);
+:root[data-theme="dark"] {
+  --glyph-halo: rgb(14 9 5 / 0.9);
 }
-/* 最左那一列：字在自己的小牌子上，雾只用来把罐糊开一点，纸色少垫，罐还看得出 */
-.prop-haze:is([data-for="kinds"], [data-for="modes"]) {
-  background: color-mix(in srgb, var(--halo) 22%, transparent);
+:root:not([data-theme="dark"])[data-lit-table="day"] {
+  --glyph-halo: rgb(238 222 190 / 0.95);
 }
-/* 光影开着：桌上有明暗、有冷暖（白天窗光、夜里灯），一块平的桌色对不上。纸色只垫一点，主要靠把底下糊开、按比例提亮（深色压暗）：
-   雾的颜色跟着底下那块桌子走，夜里也是暗的，不浮出一块灰白 */
-#stage.lit ~ .prop-hazes .prop-haze {
-  background: color-mix(in srgb, var(--halo) 14%, transparent);
-  -webkit-backdrop-filter: blur(var(--haze-blur)) brightness(1.12) saturate(0.85);
-  backdrop-filter: blur(var(--haze-blur)) brightness(1.12) saturate(0.85);
+/* 白天灯光下的木桌比光影关时的纸色深、纹理花：淡字再实一点，晕用亮一点的木色（不是纸白） */
+:root:not([data-theme="dark"])[data-lit-table="day"] :is(#bar.strip, .sheet[data-np], #prdesk, #herline, #chat-toggle) {
+  --muted: rgb(35 28 22 / 0.9);
+  --halo: rgb(226 206 170 / 0.9);
 }
-:root[data-theme="dark"] #stage.lit ~ .prop-hazes .prop-haze {
-  -webkit-backdrop-filter: blur(var(--haze-blur)) brightness(0.82) saturate(0.85);
-  backdrop-filter: blur(var(--haze-blur)) brightness(0.82) saturate(0.85);
+/* 深色主题、白天：窗光照进来，桌面比夜里亮，淡字再实一点 */
+:root[data-theme="dark"][data-lit-table="day"] :is(#bar.strip, .sheet[data-np], #prdesk, #herline, #chat-toggle) {
+  --muted: rgb(233 226 210 / 0.86);
 }
-/* 最左那一列压在她的罐 / 盒上时，字在罐 / 盒上面（雾在两者中间） */
+/* 浅色、光影开着：顶上一行的淡注、题签下的小注、「对话」书签在木纹上（白天花、夜里暗）太淡，墨提到九成 */
+:root:not([data-theme="dark"])[data-lit-table] :is(#bar .modeline, .chat-toggle) {
+  color: color-mix(in srgb, var(--table-text) 90%, transparent);
+}
+:root:not([data-theme="dark"])[data-lit-table] #prdesk :is(.note, .nx-note) {
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+}
+/* 光影开着：最左那一列没选的那一档也实一点（木纹上 62% 的墨看不清） */
+:root[data-lit-table] #bar .modes button:not(.on) {
+  color: color-mix(in srgb, var(--table-text) 85%, transparent);
+}
+:root:not([data-theme="dark"])[data-lit-table="night"] :is(#bar.strip, .sheet[data-np], #prdesk, #herline, #chat-toggle) {
+  --text: #f1e6d0;
+  --muted: rgb(238 226 204 / 0.8);
+  --hair: rgb(238 226 204 / 0.22);
+  --accent: #f1e6d0;
+  --ink-brown: #ecdcc0;
+  --table-text: #f1e6d0;
+  --halo: rgb(30 19 10 / 0.88);
+  --glyph-halo: rgb(30 19 10 / 0.9);
+  /* 选着的那枚棋签：浅底深字 */
+  --bg-solid: #1e140b;
+}
+/* 天元上那一行在棋盘上：夜里灯照着盘面是亮的木色，照旧深墨、晕是亮一点的木色 */
+:root:not([data-theme="dark"])[data-lit-table="night"] .sheet[data-np] .np-hint {
+  --glyph-halo: rgb(228 208 172 / 0.92);
+}
+:root:not([data-theme="dark"])[data-lit-table="night"] .sheet[data-np] :is([data-row][data-open] > :is(.seg, .chips), .np-tip, .np-hint) {
+  --text: var(--paper-text);
+  --muted: var(--paper-muted);
+  --hair: var(--paper-hair);
+  --accent: var(--paper-text);
+}
+/* 字压在罐、壶、竹简上（main.js 的 markOnProps 标 data-on-prop）：摆件不糊、不变色，字贴着笔画描 1–3px 的晕浮出来 */
+/* 右栏、题签里压在摆件上的那几样字用足墨（平时淡一点的标签、没选的那一档也一样），不靠晕撑 */
+.card :is(.sheet[data-np] .sheet-col, #prdesk) :is([data-on-prop], [data-on-prop] *) {
+  color: var(--text);
+}
+:is([data-on-prop], [data-on-prop] *) {
+  text-shadow:
+    0 0 1px var(--glyph-halo),
+    0 0 1px var(--glyph-halo),
+    0 0 1px var(--glyph-halo),
+    0 0 2px var(--glyph-halo),
+    0 0 3px color-mix(in srgb, var(--glyph-halo) 70%, transparent);
+}
+/* 最左那一列压在她的罐 / 盒上时，字在罐 / 盒上面 */
 .card #bar :is(#kinds, .modes) {
   z-index: 2;
 }

@@ -1,5 +1,5 @@
-// 桌上的竹简、茶杯、茶壶（web/table-props.js、feel-props.js 的 extrasFor）和「字压在摆件上垫雾」（main.js 的 renderHazes、web/text-haze.js、css/table.css 的 .prop-haze）：
-// 罐 / 盒只按棋盘摆、不给字让路；中等窗口竹简放不下只放杯和壶；她那一句压到她的罐上时，字底下有一层糊开的雾。
+// 桌上的竹简、茶杯、茶壶（web/table-props.js、feel-props.js 的 extrasFor）和「字压在摆件上描一圈窄晕」（main.js 的 markOnProps、css/table.css 的 [data-on-prop]）：
+// 罐 / 盒只按棋盘摆、不给字让路；中等窗口竹简放不下只放杯和壶；字压到摆件上时摆件不糊不变色，字贴着笔画描一圈晕。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用假时钟（pauseClock）。
 import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
@@ -33,7 +33,7 @@ let base = "";
 
 type P = { type: string; x: number; y: number; color?: number; who?: string; x0: number; y0: number; x1: number; y1: number };
 
-describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上来垫雾（页面）", () => {
+describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上来描晕（页面）", () => {
   beforeAll(async () => {
     ({ server, base } = await serveWeb());
     browser = (await launchBrowser(pw!.chromium)).browser;
@@ -92,7 +92,7 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     }
   }, 40_000);
 
-  it("844×390：她那一句往上挪到罐上写（罐底下放不下整句），罐不动；压着的那一块字底下一层雾（糊开、在字底下、在罐上面）", async () => {
+  it("844×390：她那一句往上挪到罐上写（罐底下放不下整句），罐不动；压在罐上的字标上 data-on-prop、贴着笔画描晕，没有糊开的一块", async () => {
     const page = await open(844, 390);
     const { props, board } = await state(page);
     const her = props.find((p) => p.type === "bowl" && p.color === 2)!;
@@ -103,27 +103,22 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
         const r = e.getBoundingClientRect();
         return { x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top };
       };
-      const haze = document.querySelector('.prop-haze[data-for="herline"]');
       const hl = document.getElementById("herline");
       return {
         cut: document.getElementById("herline-say").classList.contains("cut"),
         herline: box(hl),
-        haze: haze ? box(haze) : null,
-        blur: haze ? getComputedStyle(haze).backdropFilter : "",
-        hazeZ: Number(getComputedStyle(document.getElementById("prop-hazes")).zIndex),
-        textZ: Number(getComputedStyle(hl).zIndex),
+        marked: hl.hasAttribute("data-on-prop"),
+        shadow: getComputedStyle(hl).textShadow,
+        blurred: document.querySelectorAll("#prop-hazes, .prop-haze").length,
       };
     });
     expect(o.cut).toBe(false);
     // 她那一句和她的罐叠着
     expect(o.herline.x0 < her.x1 && her.x0 < o.herline.x1 && o.herline.y0 < her.y1 && her.y0 < o.herline.y1).toBe(true);
-    expect(o.haze).not.toBeNull();
-    expect(o.blur).toContain("blur");
-    expect(o.hazeZ).toBeLessThan(o.textZ);
-    // 雾盖住叠着的那一块（四边放大一点）
-    expect(o.haze!.x0).toBeLessThanOrEqual(Math.max(o.herline.x0, her.x0));
-    expect(o.haze!.y0).toBeLessThanOrEqual(Math.max(o.herline.y0, her.y0));
-    expect(o.haze!.x1).toBeGreaterThanOrEqual(Math.min(o.herline.x1, her.x1));
+    expect(o.marked).toBe(true);
+    expect(o.shadow).not.toBe("none");
+    // 摆件上不再垫糊开的一层雾
+    expect(o.blurred).toBe(0);
     await page.close();
   }, 30_000);
 
@@ -169,50 +164,49 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     }
   }, 60_000);
 
-  it("新局页右栏、残局题签的字压在壶、杯、竹简上：一样一样的字底下垫雾（糊开、在字底下），栏里空着的地方不垫", async () => {
-    for (const [which, sel, key, zSel] of [
-      ["newpage", "#sheet .sheet-col", "sheet-col", "#sheet"],
-      ["puzzle", "#prdesk", "prdesk", "#prdesk"],
+  it("新局页右栏、残局题签的字压在壶、杯、竹简上：压着的那几样字标上 data-on-prop、用足墨、贴着笔画描 3px 以内的晕；没压着的不标；摆件不糊", async () => {
+    for (const [which, sel] of [
+      ["newpage", "#sheet .sheet-col"],
+      ["puzzle", "#prdesk"],
     ] as const) {
       const page = await openPage(1200, 780, which);
       const { props } = await state(page);
-      const o = await page.evaluate(
-        ([sel, key, zSel]: string[]) => {
-          const wr = document.getElementById("wrap").getBoundingClientRect();
-          const box = (r: any) => ({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top });
-          const hazes = [...document.querySelectorAll(`.prop-haze[data-for="${key}"]`)];
-          const col = document.querySelector(sel);
-          return {
-            hazes: hazes.map((e: any) => box(e.getBoundingClientRect())),
-            blur: hazes[0] ? getComputedStyle(hazes[0]).backdropFilter : "",
-            masks: hazes.map((e: any) => e.style.maskImage || e.style.webkitMaskImage),
-            col: box(col.getBoundingClientRect()),
-            hazeZ: Number(getComputedStyle(document.getElementById("prop-hazes")).zIndex),
-            colZ: Number(getComputedStyle(document.querySelector(zSel)).zIndex),
-          };
-        },
-        [sel, key, zSel],
-      );
-      expect(o.hazes.length, which).toBeGreaterThan(0);
-      // 糊开 5px（摆件还认得出）
-      expect(o.blur, which).toContain("blur(5px)");
-      expect(o.hazeZ, which).toBeLessThan(o.colZ);
-      // 每一块雾都压着一样右边的摆件（摆件不挪，雾只在叠着的地方）
+      const o = await page.evaluate((sel: string) => {
+        const wr = document.getElementById("wrap").getBoundingClientRect();
+        const box = (r: any) => ({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top });
+        const col = document.querySelector(sel);
+        const marked = [...col.querySelectorAll("[data-on-prop]")];
+        const text = (e: any) => {
+          const rg = document.createRange();
+          rg.selectNodeContents(e);
+          return box(rg.getBoundingClientRect());
+        };
+        return {
+          marked: marked.map((e) => ({ r: text(e), shadow: getComputedStyle(e).textShadow, color: getComputedStyle(e).color })),
+          ink: getComputedStyle(document.documentElement).getPropertyValue("--text").trim(),
+          blurred: document.querySelectorAll("#prop-hazes, .prop-haze").length,
+        };
+      }, sel);
+      expect(o.marked.length, which).toBeGreaterThan(0);
       const right = props.filter((p) => p.type === "bamboo" || p.type === "teapot" || (p.type === "cup" && p.who === "her"));
-      for (const hz of o.hazes) expect(right.some((p) => p.x0 < hz.x1 && hz.x0 < p.x1 && p.y0 < hz.y1 && hz.y0 < p.y1), which).toBe(true);
-      // 形状是几团椭圆叠起来、往外淡到没有，不是一块框
-      for (const m of o.masks) {
-        expect(m, which).toMatch(/^radial-gradient\(/);
-        expect((m.match(/radial-gradient\(/g) ?? []).length, which).toBeGreaterThanOrEqual(3);
-        expect(m, which).toContain("transparent");
+      for (const m of o.marked) {
+        // 标上的字压着一样右边的摆件
+        expect(right.some((p) => p.x0 < m.r.x1 && m.r.x0 < p.x1 && p.y0 < m.r.y1 && m.r.y0 < p.y1), which).toBe(true);
+        // 贴着笔画的窄晕：有，最宽 3px
+        expect(m.shadow, which).not.toBe("none");
+        const blurs = [...m.shadow.matchAll(/(\d+(?:\.\d+)?)px\s*(?:,|$)/g)].map((x) => Number(x[1]));
+        expect(Math.max(...blurs), which).toBeLessThanOrEqual(3);
+        // 不透明的墨
+        expect(m.color, which).not.toMatch(/\/ 0\.|, 0\.\d+\)$/);
       }
+      expect(o.blurred, which).toBe(0);
       await page.close();
     }
   }, 40_000);
 
-  it("1200×780：字不压摆件就不垫雾", async () => {
+  it("1200×780：字不压摆件就不标、不描晕", async () => {
     const page = await open(1200, 780);
-    expect(await page.evaluate(() => document.querySelectorAll(".prop-haze").length)).toBe(0);
+    expect(await page.evaluate(() => document.querySelectorAll("[data-on-prop]").length)).toBe(0);
     await page.close();
   }, 30_000);
 

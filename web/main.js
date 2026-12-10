@@ -19,7 +19,6 @@ import { slipsAnim } from "./slips-anim.js";
 import { boardReach, setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
 import { bindFinish, createFeel } from "./feel.js";
 import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./feel-lighting.js";
-import { blobsBox, hazeBlobs, hazeMask, hazeSeed } from "./text-haze.js";
 import { loadWoods } from "./feel-wood.js";
 import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
@@ -261,7 +260,10 @@ const lighting = createLighting({
   allowSoftware: typeof location !== "undefined" && new URLSearchParams(location.search).has("litsoft"),
   // ?litq=low：测试、截图用的低精度（阴影步数、接触影方向少，半分辨率算光），Cirra 里不带
   quality: typeof location !== "undefined" && new URLSearchParams(location.search).get("litq") === "low" ? "low" : "fine",
-  onMode: () => layout(),
+  onMode: () => {
+    syncTableTone();
+    layout();
+  },
   // 动效「关」时换光不淡变、雷雨不闪
   motion,
   // 算过光以后记号那一层重画（坐标字按新的亮度挑深墨、浅墨）：只重画棋盘，盘面的 key 没变，不会再算光
@@ -285,6 +287,18 @@ window.__boardGamesProps = () =>
     return { ...p, pieces: undefined, ...b, bw: b.x1 - b.x0, bh: b.y1 - b.y0 };
   });
 useLighting(lighting);
+/**
+ * 光照层开着时桌面在哪一档光下（:root 的 data-lit-table，css/table.css 按它和主题给桌上的字换墨色）：黄昏过半起灯照着的桌子是暗的（"night"），
+ * 之前是窗光（"day"）。光影关着、退回 2d 不标（照主题的颜色）。按光的那一档定，不读像素。
+ */
+function syncTableTone() {
+  const sky = lighting.on() ? lighting.sky() : null;
+  const tone = sky ? (sky.phase >= 0.5 ? "night" : "day") : null;
+  if (tone) document.documentElement.dataset.litTable = tone;
+  else delete document.documentElement.dataset.litTable;
+}
+syncTableTone();
+lighting.onSky(syncTableTone);
 // 「环境」环境声（web/ambient.js）：和光同一个来源（调试页指定的光和天气也跟着）；闪电亮起后雷声晚一点到
 const ambient = createAmbient({
   sound,
@@ -3917,7 +3931,7 @@ function placeSlips() {
   // 第一个看得见的按钮（显隐在 renderKinds 里定，所以在这里量）
   const vis = [.../** @type {HTMLCollectionOf<HTMLElement>} */ (slips.children)].filter((b) => !b.hidden && b.getClientRects().length && b.textContent.trim());
   for (const b of slips.children) b.classList.toggle("first", b === vis[0]);
-  // 最左边那一列（棋签、玩法签）：她那只罐 / 盒不给它让路（压上去时字底下垫雾）；「对话」那一条、她那一句从它和罐底下起
+  // 最左边那一列（棋签、玩法签）：她那只罐 / 盒不给它让路（压上去时字描一圈晕）；「对话」那一条、她那一句从它和罐底下起
   const rail = railBox();
   const midAt = placeMid(b, wr);
   // 矮窗口：菜单里点进去的那一页（棋录、棋缘、设置……）底下停在你那只罐 / 盒上面，不让罐压住页里的字和按钮
@@ -4040,7 +4054,7 @@ function placeSlips() {
       return top;
     };
     const below = fitAt(Math.max(textTop, propsOn ? leftPropBottom(S.kind, b.s, b.y) + 16 : 0));
-    // 罐 / 盒底下放不下整句（要截断）：往上挪到罐 / 盒上写放得下整句就挪（字底下垫一层雾，renderHazes）；挪了还是截断就不挪
+    // 罐 / 盒底下放不下整句（要截断）：往上挪到罐 / 盒上写放得下整句就挪（字描一圈晕，markOnProps）；挪了还是截断就不挪
     if (say.classList.contains("cut") && below > textTop + 20) {
       fitAt(textTop);
       if (say.classList.contains("cut")) fitAt(below);
@@ -4104,7 +4118,7 @@ function placeSlips() {
   const you = S.kind === "xiangqi" ? 1 : S.npOn ? npYou() : (alt()?.youColor?.() ?? playNow().youColor?.() ?? 1);
   // 限时的局：棋盘右边一只香盒（web/incense.js），放不下（或窄窗口）就只出写秒数的小印
   const incense = on && !!incenseNow();
-  // 竹简、茶壶、她的杯：新局页、题签开着时也照下着时的样子放（右栏的字压上来垫雾，renderHazes）
+  // 竹简、茶壶、她的杯：新局页、题签开着时也照下着时的样子放（右栏的字压上来描一圈晕，markOnProps）
   const avoid = on ? propAvoid(wr) : [];
   const reach = stageBase?.reach != null ? stageBase.reach * b.s : null;
   const placed = on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, incense, avoid, reach }) : [];
@@ -4115,7 +4129,7 @@ function placeSlips() {
   // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   const list = swapBowls(placed, you);
   const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, avoid, reach }) : list;
-  renderHazes(on ? list : [], wr);
+  markOnProps(on ? list : [], wr);
   // 杯上的热气：换了一局茶重新是热的；字压上来的那一块不画
   steam.set(on ? list.filter((p) => p.type === "cup") : [], { game: `${S.kind}|${S.recordId ?? ""}`, dark: darkTheme(), avoid: on ? textBoxes(wr) : [] });
   renderCapMarks(on ? full : [], capsAll, W);
@@ -4157,34 +4171,34 @@ function propAvoid(/** @type {DOMRect} */ wr) {
   }
   return out;
 }
-/** 桌上那几样字（hazeTexts）在 #wrap 里的外框：热气画到这里就擦掉。 */
+/** 桌上那几样字（tableTexts）在 #wrap 里的外框：热气画到这里就擦掉。 */
 function textBoxes(/** @type {DOMRect} */ wr) {
-  return hazeTexts().map(({ r }) => ({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top }));
+  return tableTexts().map(({ r }) => ({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top }));
 }
-/** 桌上这几样字压到摆件上时垫雾（她那一句、最左那一列、矮窗口左上的状态、「对话」那一行）。 */
-const HAZE_TEXT = ["herline", "kinds", "modes", "mid", "chat-toggle"];
-/** 一栏写在桌上的字（新局页右栏、题签）：按一样一样的字垫雾，不整栏垫（栏里空着的地方摆件照旧看得清）。 */
-const HAZE_COLS = [
+/** 桌上这几样字压到摆件上时描一圈晕（她那一句、最左那一列、矮窗口左上的状态、「对话」那一行）。 */
+const TABLE_TEXT = ["herline", "kinds", "modes", "mid", "chat-toggle"];
+/** 一栏写在桌上的字（新局页右栏、题签）：按一样一样的字算，压着摆件的那几样才描晕。 */
+const TABLE_COLS = [
   ["sheet-col", "#sheet[data-np] .sheet-col"],
   ["prdesk", "#prdesk"],
 ];
 /** 一栏里自己算一样字的：按钮、开关、图标，或者底下没有块级子元素的（一行字）。 */
-const HAZE_LEAF = new Set(["BUTTON", "INPUT", "SELECT", "A", "svg", "IMG", "CANVAS"]);
+const TEXT_LEAF = new Set(["BUTTON", "INPUT", "SELECT", "A", "svg", "IMG", "CANVAS"]);
 /**
- * 要垫雾的字：{ key（.prop-haze 的 data-for）, r（窗口里的外框） }。藏着的、没大小的不算。
- * 一栏里的字按字本身的外框量（Range）：一行字的块比字宽（右边空着一截），按块量会把右边空着的那截也垫上。
+ * 桌上的字：{ key（哪一样 / 哪一栏）, r（窗口里的外框）, el }。藏着的、没大小的不算。
+ * 一栏里的字按字本身的外框量（Range）：一行字的块比字宽（右边空着一截），按块量会把没压着摆件的字也算成压着。
  * @returns {{ key: string, r: { left: number, top: number, right: number, bottom: number }, el: Element }[]}
  */
-function hazeTexts() {
+function tableTexts() {
   const out = [];
   const shown = (/** @type {Element} */ e, /** @type {DOMRect} */ r) => r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
-  for (const id of HAZE_TEXT) {
+  for (const id of TABLE_TEXT) {
     const e = $(id);
     if (!e || e.hidden) continue;
     const r = e.getBoundingClientRect();
     if (shown(e, r)) out.push({ key: id, r, el: e });
   }
-  for (const [key, sel] of HAZE_COLS) {
+  for (const [key, sel] of TABLE_COLS) {
     const col = document.querySelector(sel);
     if (!col || /** @type {HTMLElement} */ (col).hidden || !col.getBoundingClientRect().width) continue;
     const walk = (/** @type {Element} */ e) => {
@@ -4192,13 +4206,13 @@ function hazeTexts() {
         if (/** @type {HTMLElement} */ (c).hidden) continue;
         const cs = getComputedStyle(c);
         if (cs.display === "none") continue;
-        const blocks = [...c.children].some((k) => !/^inline/.test(getComputedStyle(k).display) || HAZE_LEAF.has(k.tagName));
-        if (!HAZE_LEAF.has(c.tagName) && (cs.display === "contents" || blocks)) {
+        const blocks = [...c.children].some((k) => !/^inline/.test(getComputedStyle(k).display) || TEXT_LEAF.has(k.tagName));
+        if (!TEXT_LEAF.has(c.tagName) && (cs.display === "contents" || blocks)) {
           walk(c);
           continue;
         }
         let r = c.getBoundingClientRect();
-        if (!HAZE_LEAF.has(c.tagName) && c.textContent?.trim()) {
+        if (!TEXT_LEAF.has(c.tagName) && c.textContent?.trim()) {
           const rg = document.createRange();
           rg.selectNodeContents(c);
           const t = rg.getBoundingClientRect();
@@ -4212,60 +4226,18 @@ function hazeTexts() {
   return out;
 }
 /**
- * 字压在摆件上：摆件不挪，在压着的那一块字底下垫一层雾（#prop-hazes 里一块块 .prop-haze，css/table.css）。
- * 每样字（她那一句、最左那一列、新局页右栏和题签里的一样样字）和摆件的外框求交，交出来的那一截上铺几团雾（hazeBlobs）：
- * 形状、浓淡按这样字的内容定种子，同一局里不跳，窗口变大变小只跟着挪；叠上的几团合在一块 .prop-haze 里，遮罩是这几团椭圆叠起来。
+ * 字压在摆件上：摆件不挪、不糊，压着摆件的那几样字（她那一句、最左那一列、新局页右栏和题签里的一样样字）标上 data-on-prop，
+ * css/table.css 给它们贴着笔画描一圈很窄的晕（身后桌面的颜色往和字相反的方向偏一点），字从罐、壶、竹简上浮出来。
  */
-function renderHazes(/** @type {any[]} */ list, /** @type {DOMRect} */ wr) {
-  const box = $("prop-hazes");
-  const colKey = (/** @type {string} */ k) => !HAZE_TEXT.includes(k);
-  /** @type {{ key: string, x0: number, y0: number, x1: number, y1: number, blobs: any[] }[]} */
-  const got = [];
+function markOnProps(/** @type {any[]} */ list, /** @type {DOMRect} */ wr) {
   const boxes = list.map(propBox).filter(Boolean);
-  /** @type {Map<string, number>} */
-  const seen = new Map();
-  for (const { key, r, el } of boxes.length ? hazeTexts() : []) {
+  const on = new Set();
+  for (const { r, el } of boxes.length ? tableTexts() : []) {
     const t = { x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top };
-    let u = null;
-    for (const b of boxes) {
-      const x0 = Math.max(t.x0, b.x0);
-      const y0 = Math.max(t.y0, b.y0);
-      const x1 = Math.min(t.x1, b.x1);
-      const y1 = Math.min(t.y1, b.y1);
-      if (x1 - x0 < 2 || y1 - y0 < 2) continue;
-      u = u ? { x0: Math.min(u.x0, x0), y0: Math.min(u.y0, y0), x1: Math.max(u.x1, x1), y1: Math.max(u.y1, y1) } : { x0, y0, x1, y1 };
-    }
-    if (!u) continue;
-    const col = colKey(key);
-    // 一栏里的字：横着只铺压着摆件的那几个字，竖着照这一行字的高；别的（竖写的她那一句、最左那一列）只铺叠着的那一块
-    const cut = { x0: Math.max(t.x0, u.x0), y0: col ? t.y0 : Math.max(t.y0, u.y0), x1: Math.min(t.x1, u.x1), y1: col ? t.y1 : Math.min(t.y1, u.y1) };
-    // 种子：哪一样字 + 它的字（同一栏里一样的字第几次出现）
-    const name = `${key}|${(el.textContent ?? "").trim().slice(0, 24)}`;
-    const k = seen.get(name) ?? 0;
-    seen.set(name, k + 1);
-    const blobs = hazeBlobs(cut, hazeSeed(`${name}|${k}`));
-    let h = { key, ...blobsBox(blobs), blobs };
-    // 同一样字（一栏算一样）叠上的合成一块；合了再看一遍，可能又叠上别的
-    for (let i = got.length - 1; i >= 0; i--) {
-      const g = got[i];
-      if (g.key !== key || g.x1 <= h.x0 || h.x1 <= g.x0 || g.y1 <= h.y0 || h.y1 <= g.y0) continue;
-      h = { key, x0: Math.min(g.x0, h.x0), y0: Math.min(g.y0, h.y0), x1: Math.max(g.x1, h.x1), y1: Math.max(g.y1, h.y1), blobs: [...g.blobs, ...h.blobs] };
-      got.splice(i, 1);
-      i = got.length;
-    }
-    got.push(h);
+    if (boxes.some((b) => Math.min(t.x1, b.x1) - Math.max(t.x0, b.x0) >= 2 && Math.min(t.y1, b.y1) - Math.max(t.y0, b.y0) >= 2)) on.add(el);
   }
-  const out = got.map(({ key, x0, y0, x1, y1, blobs }) => {
-    const [l, t, r, b] = [x0, y0, x1, y1].map(Math.round);
-    const mask = hazeMask(blobs, l, t);
-    const m = mask ? `-webkit-mask-image:${mask};mask-image:${mask};` : "";
-    return `<i class="prop-haze" data-for="${key}" style="left:${l}px;top:${t}px;width:${r - l}px;height:${b - t}px;${m}"></i>`;
-  });
-  const html = out.join("");
-  if (box.dataset.k !== html) {
-    box.dataset.k = html;
-    box.innerHTML = html;
-  }
+  for (const e of document.querySelectorAll("[data-on-prop]")) if (!on.has(e)) e.removeAttribute("data-on-prop");
+  for (const e of on) if (!e.hasAttribute("data-on-prop")) e.setAttribute("data-on-prop", "");
 }
 /**
  * 光照层开着：这一行字刻进盘边（光照层的底色和高度，跟着光走），按钮上的字藏起来；关着时 css/slips.css 用影子近似。回刻的字变没变。
@@ -6082,6 +6054,7 @@ const sideObserver = new ResizeObserver(sizeMid);
 for (const id of ["bar", "kinds", "debug-mark"]) sideObserver.observe($(id));
 /** 换了主题、深浅色、棋种（或者木纹贴图刚读好）：各层重读颜色、作废缓存、重画。 */
 function reTheme() {
+  syncTableTone();
   feel.refresh();
   lighting.refresh();
   warmEnd($("fx").clientWidth, feel.colors());
