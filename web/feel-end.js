@@ -15,6 +15,8 @@ import { clamp } from "./feel-moves.js";
 import { drawSmoke } from "./feel-smoke.js";
 import { drawEndHaze } from "./feel-haze.js";
 import { DUST, darkNow, drawGrains, grains } from "./feel-dust.js";
+import { holdOf } from "./feel-cine.js";
+import { motion as currentMotion } from "./motion.js";
 
 /** 大字用的字（fonts/subset.py 的 BIG 照这个切；test/fonts.test.ts 查）。 */
 /** pass：游历一关过了（照「胜」的样子播，换这个字；打通整趟才是「胜」）。 */
@@ -592,15 +594,21 @@ function restSeal(el) {
  * haze（「L4」，象棋）：盘面上再贴一层很淡的硝烟（web/feel-haze.js），画在大字层最底下，跟着大字化开。
  * onLand：大字砸下那一刻（和终局那一声同一刻，END_HIT）叫一次；「关」、跳到最后、播完时还没叫就当时叫。
  * main.js 用它等大字落下再亮出上沿的结果。
- * @param {{ scene: "win" | "lose" | "draw" | "resign", text?: string, seal?: HTMLElement | null, onDone?: () => void, onLand?: () => void, haze?: boolean }} o
+ * cine（web/feel-cine.js）：关键时刻的镜头（黑边、推近、四周淡下去），跟着这里的帧走；播完、跳到最后、「关」时收回。
+ * 胜、负在「正常」时，决胜那一手落定以后先停 CINE.hold 毫秒再起大字；大字那一段压短同样的时间（整段时长不变，还是 END_DUR）。
+ * @param {{ scene: "win" | "lose" | "draw" | "resign", text?: string, seal?: HTMLElement | null, onDone?: () => void, onLand?: () => void, haze?: boolean, cine?: import("./feel-cine.js").Cine | null, motion?: () => string }} o
  */
-export function playEnd(feel, { scene, text = undefined, seal = null, onDone = undefined, onLand = undefined, haze = false }) {
+export function playEnd(feel, { scene, text = undefined, seal = null, onDone = undefined, onLand = undefined, haze = false, cine = null, motion = currentMotion }) {
   const S = END_SCENES[scene];
   if (!S) return null;
   const lead = Math.round(Math.max(Math.min(LEAD_MAX, Math.max(0, feel.remaining?.() ?? 0)), Math.min(LEAD_KEY_MAX, Math.max(0, feel.remaining?.("lead") ?? 0))));
   const o = { seal, cache: {}, text };
+  // 停一下：大字起得晚 hold，大字自己按 speed 倍快播完（整段还是 S.dur）。开始时定下来，中途换动效档位也不变
+  const hold = holdOf(scene, motion());
+  const speed = hold ? S.dur / (S.dur - hold) : 1;
+  const hit = hold + END_HIT[scene] / speed;
   // 声音（web/feel-sound.js）：胜一声鼓（砸下那一刻）、负低磬、和小磬、认输木鱼；动效关了当下就响
-  endSound(scene, lead);
+  endSound(scene, lead + hit - END_HIT[scene]);
   seal?.classList.add("waiting");
   hideSeal(seal);
   let landed = false;
@@ -613,17 +621,21 @@ export function playEnd(feel, { scene, text = undefined, seal = null, onDone = u
     dur: lead + S.dur,
     still: STILL_MS,
     frame(c, t) {
-      if (t >= lead + END_HIT[scene]) land();
-      if (t < lead || !c.big) return void hideSeal(seal);
-      S.frame(c, t - lead, o);
-      if (haze) drawEndHaze(c, t - lead);
+      if (t >= lead + hit) land();
+      cine?.at("end", t - lead - hold, c.motion);
+      if (t < lead + hold || !c.big) return void hideSeal(seal);
+      const tt = (t - lead - hold) * speed;
+      S.frame(c, tt, o);
+      if (haze) drawEndHaze(c, tt);
     },
     stillFrame(c) {
       if (c.big) S.still(c, o);
+      cine?.reset();
       restSeal(seal);
       land();
     },
     done() {
+      cine?.reset();
       restSeal(seal);
       land();
       onDone?.();

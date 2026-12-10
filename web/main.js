@@ -33,6 +33,7 @@ import { createAmbient } from "./ambient.js";
 import { createMusic } from "./music.js";
 import { pinSound } from "./feel-sound.js";
 import { playEnd, sealStyleOf, warmEnd, playBossMark } from "./feel-end.js";
+import { createCine } from "./feel-cine.js";
 import { exportFull, exportWhere, NOT_SAVED, renameError, showFull } from "./bond-view.js";
 import { Q2, canUse, limitNow, onQ2 } from "./variants.js";
 import { fmt, limitOf, redAt, timeSeals } from "./timing.js";
@@ -109,6 +110,9 @@ host({
   },
   get feel() {
     return feel;
+  },
+  get cine() {
+    return cine;
   },
   get gameOf() {
     return gameOf;
@@ -307,6 +311,8 @@ window.__boardGamesMusic = music;
 /** 光照层开着时棋盘占这一栏的多少（四边露出桌子）。 */
 const LIT_INSET = 0.93;
 const feel = createFeel({ fx: $("fx"), big: $("big"), fly: $("fly"), shake: [$("board"), $("fx"), $("lit")], plate: [$("board"), $("lit")], onFinish: () => sound.skip() });
+// 关键时刻的镜头（web/feel-cine.js）：开局、终局那一下压黑边、推近、四周淡下去；平常什么都没有
+const cine = createCine({ card: $("card"), wrap: $("wrap"), board: $("board") });
 // 终局大字在播时点棋盘：这一下只用来跳过（不然下完以后点棋盘就是「再来一盘」，结果还没看清就没了）。
 // 要在 bindFinish 之前挂：它会先把大字跳到最后
 let endSkipAt = -1;
@@ -867,8 +873,14 @@ function startGame(by = "page") {
   } finally {
     ritePending = false;
   }
-  if (want && !relayed && !primerOn() && !asking() && !S.viewing && !S.review && !S.branch && alt().started && !alt().over && !$("board").hidden) opening.play(() => flushSeat());
-  else opening.finish();
+  if (want && !relayed && !primerOn() && !asking() && !S.viewing && !S.review && !S.branch && alt().started && !alt().over && !$("board").hidden) {
+    opening.play(() => flushSeat());
+    // 推近时 #wrap 的量法跟着放大：退开以后重摆一次
+    cine.open(motion(), () => layout());
+  } else {
+    opening.finish();
+    cine.finish();
+  }
   flushSeat();
   return r;
 }
@@ -2815,7 +2827,7 @@ function renderSeal_() {
       }
       // 象棋另在盘面上贴一层很淡的硝烟
       // 游历：一关过了大字写「过」，打通这一趟才是「胜」（jEnd.big）
-      endFx = playEnd(feel, { scene, text: jEnd?.big, seal, onDone: renderAgain, onLand: () => holdStatus(false), haze: S.kind === "xiangqi" });
+      endFx = playEnd(feel, { scene, text: jEnd?.big, seal, onDone: renderAgain, onLand: () => holdStatus(false), haze: S.kind === "xiangqi", cine });
       // 这一局刚下完，大字和印播完以后去复盘（renderAgain 里）；游历没有复盘
       if (!jEnd) autoReviewArm = true;
       renderAgain();
@@ -5208,6 +5220,7 @@ for (const b of document.querySelectorAll("[data-fx]"))
   });
 onMotion(() => {
   feel.finish();
+  cine.finish();
   render();
 });
 // 声音（web/sound.js）：开 · 关、音量 0–100（web/volume.js）；挑了就存。点「开」、松开音量滑块时出一声落子，听听多响。
@@ -5616,6 +5629,7 @@ $("paused-go").addEventListener("click", () => {
 function pauseGame() {
   // 正在播的效果跳到最后（web/feel.js）
   feel.finish();
+  cine.finish();
   go.pause();
   xq.pause();
   gzj.pause();

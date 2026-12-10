@@ -344,6 +344,9 @@ function npBegin(after = () => {}) {
   } finally {
     S.riteQuiet--;
   }
+  // 关键时刻的镜头（web/feel-cine.js）：开局这一下黑边压着、棋盘推近，跟着棋盘滑回正中退开；退开以后重摆一次（推近时量法跟着放大）
+  const b = H.alt();
+  if (b.started && !b.over) H.cine.open(m, () => H.layout());
   focusAfterStart();
   // 影子开局这一帧就对上棋盘挪到的地方（滑的那一截跟着 #stage 一起动，见 leaveGhost）
   place?.();

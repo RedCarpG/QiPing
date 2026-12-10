@@ -71,6 +71,8 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     const before = await left(page);
     await page.click("#sheet-go");
     await page.clock.runFor(200);
+    // 开局的镜头（web/feel-cine.js）推近时 #wrap 整个放大、量出来的位置跟着变：这里只看滑，先让它收回
+    await page.evaluate(() => window.__boardGamesCine.finish());
     // 罐画在 #props 上，和棋盘一起滑，不飞
     expect(await flying(page)).toBe(false);
     expect(await slides(page)).toBe(1);

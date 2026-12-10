@@ -34,6 +34,7 @@
     "web/end-card.js",
     "web/feel-birds.js",
     "web/feel-capture.js",
+    "web/feel-cine.js",
     "web/feel-dust.js",
     "web/feel-end.js",
     "web/feel-hand.js",

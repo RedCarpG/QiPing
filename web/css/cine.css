@@ -1,0 +1,21 @@
+/* 关键时刻的镜头（web/feel-cine.js；设计 docs/board-games-feel.md §16）：开局、终局那一下上下压黑边、四周的界面淡下去。
+   平常黑边高 0、--cine-fade 没设，什么都没有。黑边在新局笺（30）上面、菜单（40 起）底下；点得穿。 */
+.cine-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  z-index: 35;
+  background: #0b0907;
+  pointer-events: none;
+}
+.cine-bar[data-at="top"] {
+  top: 0;
+}
+.cine-bar[data-at="bottom"] {
+  bottom: 0;
+}
+/* 四周的界面：filter 的 opacity 和它们自己的 opacity 相乘（不顶掉原来的淡入淡出）；只在镜头压着时挂 */
+#card[data-cine] :is(#bar, #herline, #slips, #chat, #ledger, #keyrow, #capmarks, #whomarks, #prop-hazes, #side) {
+  filter: opacity(var(--cine-fade, 1));
+}

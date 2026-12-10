@@ -294,6 +294,8 @@ export function installTestHooks() {
   };
   // 测试、截图看效果层（web/feel.js）：播一下、跳到最后、rAF 转着没有
   window.__boardGamesFeel = H.feel;
+  // 关键时刻的镜头（web/feel-cine.js）：压着没有（live）
+  window.__boardGamesCine = H.cine;
   // 页面测试：象棋硝烟起过几次、上一次几片灰烬
   window.__boardGamesHaze = hazeLog;
   // 声音的页面测试：声音层（state() 看开没开、建没建 AudioContext、排了哪些声）

@@ -12,7 +12,7 @@ export function sealStyleOf(text: string): "solid" | "line";
 export const END_SCENES: Record<"win" | "lose" | "draw" | "resign", { dur: number; frame(c: any, t: number, o: any): void; still(c: any, o?: any): void }>;
 export function glyph(text: string, size: number, color: string, o?: Record<string, unknown>): { cv: any; w: number; h: number; size: number };
 export function makeDrops(seed: number, n: number, o: Record<string, unknown>): any[];
-export function playEnd(feel: any, o: { scene: "win" | "lose" | "draw" | "resign"; text?: string; seal?: any; onLand?: () => void; onDone?: () => void; haze?: boolean }): { end(): void; live(): boolean } | null;
+export function playEnd(feel: any, o: { scene: "win" | "lose" | "draw" | "resign"; text?: string; seal?: any; onLand?: () => void; onDone?: () => void; haze?: boolean; cine?: import("./feel-cine.js").Cine | null; motion?: () => string }): { end(): void; live(): boolean } | null;
 export function warmEnd(W: number, colors: Record<string, string>): void;
 export const CHECK_MARK: Readonly<{ size: number; pop: number; hold: number; fade: number; alpha: number; rot: number; less: { in: number; hold: number; fade: number } }>;
 export function checkMarkDur(motion?: string): number;

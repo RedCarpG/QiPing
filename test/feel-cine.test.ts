@@ -1,0 +1,155 @@
+// 关键时刻的镜头（web/feel-cine.js）：时间线、三档、终局停一下不超时长、开局自己转的 rAF（假的 rAF 和钟）、跳到最后、藏起来就收。
+import { describe, expect, it } from "vitest";
+import { CINE, CINE_END_DUR, CINE_OPEN_DUR, cineAt, cineK, createCine, holdOf } from "../web/feel-cine.js";
+import { END_DUR } from "../web/feel-end.js";
+
+describe("时间线", () => {
+  it("终局：大字起来以前、播完以后是平常的样子；进来那段压到最紧，收回去回到 0", () => {
+    expect(cineK("end", -1)).toBe(0);
+    expect(cineK("end", 0)).toBe(0);
+    expect(cineK("end", CINE.end.in / 2)).toBeGreaterThan(0.5);
+    expect(cineK("end", CINE.end.in + 1)).toBe(1);
+    expect(cineK("end", CINE.end.in + CINE.end.stay - 1)).toBe(1);
+    expect(cineK("end", CINE_END_DUR - 1)).toBeLessThan(0.01);
+    expect(cineK("end", CINE_END_DUR)).toBe(0);
+  });
+  it("开局：一开始压着，停一下再退开，播完是 0", () => {
+    expect(cineK("open", 0)).toBe(1);
+    expect(cineK("open", CINE.open.stay - 1)).toBe(1);
+    expect(cineK("open", CINE.open.stay + CINE.open.out / 2)).toBeCloseTo(0.5, 5);
+    expect(cineK("open", CINE_OPEN_DUR)).toBe(0);
+  });
+  it("三档：正常压黑边、推近、淡下去；少只淡；关什么都没有", () => {
+    const t = CINE.end.in + 10;
+    expect(cineAt("end", t, "normal")).toEqual({ bars: CINE.bars, push: 1 + CINE.push, fade: 1 - CINE.fade });
+    expect(cineAt("end", t, "less")).toEqual({ bars: 0, push: 1, fade: 1 - CINE.fade });
+    expect(cineAt("end", t, "off")).toEqual({ bars: 0, push: 1, fade: 1 });
+    // 推近 2–3%，黑边不到一成
+    expect(CINE.push).toBeGreaterThanOrEqual(0.02);
+    expect(CINE.push).toBeLessThanOrEqual(0.03);
+    expect(CINE.bars).toBeLessThan(0.1);
+  });
+  it("停一下：只「正常」、只胜负；镜头在大字那一段里播完（不加长终局）", () => {
+    expect(holdOf("win", "normal")).toBe(CINE.hold);
+    expect(holdOf("lose", "normal")).toBe(CINE.hold);
+    expect(holdOf("draw", "normal")).toBe(0);
+    expect(holdOf("resign", "normal")).toBe(0);
+    expect(holdOf("win", "less")).toBe(0);
+    expect(holdOf("win", "off")).toBe(0);
+    for (const s of ["win", "lose"] as const) expect(CINE.hold + CINE_END_DUR).toBeLessThanOrEqual(END_DUR[s]);
+    for (const v of Object.values(END_DUR)) expect(v).toBeLessThanOrEqual(1800);
+  });
+});
+
+/** 够 createCine 用的假元素。 */
+function el(rect = { left: 0, top: 0, width: 100, height: 100 }) {
+  const props = new Map<string, string>();
+  const style: Record<string, unknown> = {
+    setProperty: (k: string, v: string) => props.set(k, v),
+    removeProperty: (k: string) => props.delete(k),
+  };
+  const kids: unknown[] = [];
+  return {
+    style,
+    props,
+    kids,
+    dataset: {} as Record<string, string>,
+    clientHeight: 800,
+    getBoundingClientRect: () => rect,
+    setAttribute() {},
+    append: (k: unknown) => kids.push(k),
+  };
+}
+function setup() {
+  let t = 0;
+  let next: ((t: number) => void) | null = null;
+  const listeners: Record<string, () => void> = {};
+  const doc = {
+    hidden: false,
+    createElement: () => el(),
+    addEventListener: (k: string, f: () => void) => (listeners[k] = f),
+  };
+  const card = el();
+  const wrap = el({ left: 0, top: 0, width: 1000, height: 800 });
+  const board = el({ left: 200, top: 100, width: 600, height: 600 });
+  const cine = createCine({
+    card: card as never,
+    wrap: wrap as never,
+    board: board as never,
+    now: () => t,
+    raf: (f) => ((next = f), 1),
+    caf: () => (next = null),
+    doc: doc as never,
+  });
+  const step = (ms: number) => {
+    t += ms;
+    const f = next;
+    next = null;
+    f?.(t);
+  };
+  const bars = card.kids as ReturnType<typeof el>[];
+  return { cine, card, wrap, bars, step, doc, listeners, spinning: () => !!next };
+}
+
+describe("接到页面上", () => {
+  it("终局跟着给的 t 走：压着时黑边、推近（中心是棋盘正中）、淡下去；回到平常时全部清掉", () => {
+    const { cine, card, wrap, bars } = setup();
+    expect(bars).toHaveLength(2);
+    cine.at("end", CINE.end.in + 50, "normal");
+    expect(cine.live()).toBe(true);
+    expect(bars[0].style.height).toBe(`${(800 * CINE.bars).toFixed(2)}px`);
+    expect(wrap.style.scale).toBe((1 + CINE.push).toFixed(5));
+    expect(wrap.style.transformOrigin).toBe("500.0px 400.0px");
+    expect(card.props.get("--cine-fade")).toBe((1 - CINE.fade).toFixed(4));
+    expect(card.dataset.cine).toBe("");
+    cine.at("end", CINE_END_DUR + 1, "normal");
+    expect(cine.live()).toBe(false);
+    expect(bars[0].style.height).toBe("");
+    expect(wrap.style.scale).toBe("");
+    expect(card.props.has("--cine-fade")).toBe(false);
+    expect("cine" in card.dataset).toBe(false);
+  });
+  it("「少」只淡、不压黑边不推近；「关」什么都不挂", () => {
+    const { cine, card, wrap, bars } = setup();
+    cine.at("end", CINE.end.in + 50, "less");
+    expect(bars[0].style.height).toBe("");
+    expect(wrap.style.scale).toBe("");
+    expect(card.props.get("--cine-fade")).toBe((1 - CINE.fade).toFixed(4));
+    cine.reset();
+    cine.at("end", CINE.end.in + 50, "off");
+    expect(cine.live()).toBe(false);
+  });
+  it("开局：自己转 rAF，播完停下（不再排帧）、叫 onDone；中途 finish 跳到最后", () => {
+    const s = setup();
+    let done = 0;
+    s.cine.open("normal", () => done++);
+    expect(s.cine.live()).toBe(true);
+    s.step(CINE.open.stay + 10);
+    expect(s.cine.live()).toBe(true);
+    s.step(CINE.open.out);
+    expect(s.cine.live()).toBe(false);
+    expect(s.spinning()).toBe(false);
+    expect(done).toBe(1);
+    s.cine.open("normal", () => done++);
+    s.cine.finish();
+    expect(s.cine.live()).toBe(false);
+    expect(s.spinning()).toBe(false);
+    expect(done).toBe(2);
+  });
+  it("开局：「关」、页面藏着时不播（直接 onDone）；播着时藏起来就收", () => {
+    const s = setup();
+    let done = 0;
+    s.cine.open("off", () => done++);
+    expect(s.cine.live()).toBe(false);
+    expect(done).toBe(1);
+    s.cine.open("normal", () => done++);
+    s.doc.hidden = true;
+    s.listeners.visibilitychange();
+    expect(s.cine.live()).toBe(false);
+    expect(s.spinning()).toBe(false);
+    expect(done).toBe(2);
+    s.cine.open("normal", () => done++);
+    expect(s.cine.live()).toBe(false);
+    expect(done).toBe(3);
+  });
+});

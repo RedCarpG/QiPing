@@ -250,7 +250,7 @@ describe("起不起、和时刻对得上", () => {
     const main = readFileSync(new URL("../web/main.js", import.meta.url), "utf8");
     expect(main).toMatch(/playEnd\(feel, \{[^}]*haze: S\.kind === "xiangqi"/);
     const end = readFileSync(new URL("../web/feel-end.js", import.meta.url), "utf8");
-    expect(end).toMatch(/if \(haze\) drawEndHaze\(c, t - lead\)/);
+    expect(end).toMatch(/if \(haze\) drawEndHaze\(c, tt\)/);
   });
   it("五子棋、围棋不起：硝烟只从象棋的将军、吃子、终局叫", () => {
     for (const f of ["feel-hand.js", "board-view.js", "go-board-view.js", "go-play.js", "feel-end.js"]) {
