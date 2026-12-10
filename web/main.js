@@ -22,6 +22,7 @@ import { loadWoods } from "./feel-wood.js";
 import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
 import { createBowlSwap, SWAP_MS } from "./bowl-swap.js";
+import { createSteam } from "./tea-steam.js";
 import { bowlSprite, boxSlots, leftPropBottom, leftPropSpan, litPainter, paintProps2d, propBox, propsFor, propsKey, rightPropTop } from "./feel-props.js";
 import { useBowls, useBoxes, useFeel, warmLayers } from "./feel-hand.js";
 import { createSound, cue, useSound } from "./sound.js";
@@ -266,6 +267,10 @@ const lighting = createLighting({
   busy: () => feel.busy(),
 });
 window.__boardGamesLighting = lighting;
+/** 茶杯上的热气（web/tea-steam.js）：placeSlips 摆完桌面把杯交进去。 */
+const steam = createSteam(/** @type {HTMLElement} */ ($("steam")));
+// 页面测试：热气现在几只杯、动没动、画了几帧
+window.__boardGamesSteam = () => steam.info();
 // 截图、页面测试：桌上摆件现在摆在哪（#wrap 里的 CSS 像素，带外框 x0 y0 x1 y1、宽高 bw bh）
 window.__boardGamesProps = () =>
   propsLast.map((p) => {
@@ -3996,6 +4001,8 @@ function placeSlips() {
   const list = swapBowls(placed, you);
   const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, extras, avoid }) : list;
   renderHazes(on ? list : [], wr);
+  // 杯上的热气：换了一局茶重新是热的；字压上来的那一块不画
+  steam.set(on ? list.filter((p) => p.type === "cup") : [], { game: `${S.kind}|${S.recordId ?? ""}`, dark: darkTheme(), avoid: on ? textBoxes(wr) : [] });
   renderCapMarks(on ? full : [], capsAll, W);
   renderWho(on ? full : [], you, W);
   // 子从棋罐里来——告诉效果层两只罐在窗口里哪儿（五子棋、围棋；你执的那一色是你的罐）
@@ -4021,16 +4028,28 @@ function placeSlips() {
   }
 }
 /**
- * 竹简、茶杯、茶壶不能压的地方（#wrap 里的 CSS 像素）：深色主题右上那轮月（浅色主题也照样避开，换主题摆件不挪）、左下「对话」那一行。
+ * 竹简、茶杯、茶壶不能压的地方（#wrap 里的 CSS 像素）：右上角那一排窗口按钮（音量、收起、关掉）、左下「对话」那一行。
+ * 背景画上的月不让：她的壶、杯就挨着棋盘右上角，压到月上也行。
  */
 function propAvoid(/** @type {DOMRect} */ wr) {
   const out = [];
-  const moon = document.querySelector(".atmo .ink .ink-moon");
+  const acts = document.querySelector("#bar .acts");
   const chat = $("chat-toggle");
-  // 月按圆算（round），「对话」按方块、四边多让一点
-  for (const [e, pad, round] of /** @type {[Element | null, number, boolean][]} */ ([[moon, 0, true], [chat && !chat.hidden ? chat : null, 6, false]])) {
+  // 四边多让一点
+  for (const [e, pad] of /** @type {[Element | null, number][]} */ ([[acts, 6], [chat && !chat.hidden ? chat : null, 6]])) {
     const r = e?.getBoundingClientRect();
-    if (r && r.width > 0 && r.height > 0) out.push({ x0: r.left - wr.left - pad, y0: r.top - wr.top - pad, x1: r.right - wr.left + pad, y1: r.bottom - wr.top + pad, round });
+    if (r && r.width > 0 && r.height > 0) out.push({ x0: r.left - wr.left - pad, y0: r.top - wr.top - pad, x1: r.right - wr.left + pad, y1: r.bottom - wr.top + pad });
+  }
+  return out;
+}
+/** 桌上那几样字（HAZE_TEXT）在 #wrap 里的外框：热气画到这里就擦掉。 */
+function textBoxes(/** @type {DOMRect} */ wr) {
+  const out = [];
+  for (const id of HAZE_TEXT) {
+    const e = $(id);
+    if (!e || e.hidden) continue;
+    const r = e.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) out.push({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top });
   }
   return out;
 }
@@ -5383,6 +5402,8 @@ function applyPaused({ host = hostPaused, self = selfPaused, menu = menuPaused }
   if (full && !wasFull) pauseRest();
   if (!full && wasFull) resumeRest();
   if (!S.paused && was) resumeGame();
+  // 主线叫停、你按的：热气也停在这一帧（菜单开着不停，桌面还看得见）
+  steam.hold(full);
 }
 function setPaused(o) {
   applyPaused(o);

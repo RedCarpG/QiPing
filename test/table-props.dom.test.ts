@@ -38,12 +38,12 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     server?.close();
   });
 
-  async function open(w: number, h: number) {
+  async function open(w: number, h: number, extra: Record<string, unknown> = {}) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
     await pauseClock(page, new Date("2026-12-08T15:00:01+08:00"));
     await page.goto(base);
     await page.waitForFunction(() => !!window.__deliver);
-    await page.evaluate((ms: Msg[]) => ms.forEach((m) => window.__deliver(m)), [{ type: "prefs", prefs: PREFS, talkLevel: "normal" }, LEFT, ACCESS]);
+    await page.evaluate((ms: Msg[]) => ms.forEach((m) => window.__deliver(m)), [{ type: "prefs", prefs: { ...PREFS, ...extra }, talkLevel: "normal" }, LEFT, ACCESS]);
     await page.evaluate((mv: number[]) => (window.__boardGamesSetup(mv, { you: "black" }), window.__boardGamesHush()), GOMOKU);
     await page.evaluate((ms: Msg[]) => ms.forEach((m) => window.__deliver(m)), [{ type: "record-id", id: "20261208-150000-a1b2" }, SAY]);
     await page.clock.runFor(1500);
@@ -125,6 +125,64 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
   it("1200×780：字不压摆件就不垫雾", async () => {
     const page = await open(1200, 780);
     expect(await page.evaluate(() => document.querySelectorAll(".prop-haze").length)).toBe(0);
+    await page.close();
+  }, 30_000);
+
+  /** 热气：几只杯、动没动、画了几帧；两张小画布上有没有画东西。 */
+  const steam = (page: Page) =>
+    page.evaluate(() => {
+      const cvs = [...document.querySelectorAll("#steam .steam-cup")];
+      const inked = cvs.map((c: any) => {
+        const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        let a = 0;
+        for (let i = 3; i < d.length; i += 4) a += d[i];
+        return a > 0;
+      });
+      return { ...window.__boardGamesSteam(), canvases: cvs.length, inked, z: Number(getComputedStyle(document.getElementById("steam")).zIndex), textZ: Number(getComputedStyle(document.getElementById("herline")).zIndex) };
+    });
+
+  it("热气：两只杯上各一张小画布，在字底下；一直在飘（约 20 帧一秒），窗口藏起来就停、回来接着飘", async () => {
+    const page = await open(1200, 780);
+    const a = await steam(page);
+    expect(a.cups).toBe(2);
+    expect(a.canvases).toBe(2);
+    expect(a.running).toBe(true);
+    expect(a.z).toBeLessThan(a.textZ);
+    await page.clock.runFor(1000);
+    const b = await steam(page);
+    expect(b.inked).toEqual([true, true]);
+    // 限着帧数：一秒十几到三十帧，不是每个 rAF 都画
+    expect(b.frames - a.frames).toBeGreaterThanOrEqual(12);
+    expect(b.frames - a.frames).toBeLessThanOrEqual(31);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    const c = await steam(page);
+    expect(c.running).toBe(false);
+    await page.clock.runFor(2000);
+    expect((await steam(page)).frames).toBe(c.frames);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: false, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.clock.runFor(500);
+    const d = await steam(page);
+    expect(d.running).toBe(true);
+    expect(d.frames).toBeGreaterThan(c.frames);
+    await page.close();
+  }, 30_000);
+
+  it("动效「关」：热气只画一张静的（更淡），不排帧", async () => {
+    const page = await open(1200, 780, { motion: "off" });
+    const a = await steam(page);
+    expect(a.cups).toBe(2);
+    expect(a.running).toBe(false);
+    expect(a.inked).toEqual([true, true]);
+    await page.clock.runFor(3000);
+    const b = await steam(page);
+    expect(b.frames).toBe(a.frames);
+    expect(b.strength).toBeLessThan(0.7);
     await page.close();
   }, 30_000);
 });

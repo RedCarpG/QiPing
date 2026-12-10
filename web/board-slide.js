@@ -111,10 +111,10 @@ export function playSlide() {
     endAt = 0;
     onEnd();
   }, delay + ms);
-  // 棋盘外面跟着棋盘摆的（纸签、提子数、光照层没开时画摆件的那张）：照棋盘正中挪
+  // 棋盘外面跟着棋盘摆的（纸签、提子数、光照层没开时画摆件的那张、杯上的热气）：照棋盘正中挪
   const cx = from.left + from.width / 2 - (now.left + now.width / 2);
   const cy = from.top + from.height / 2 - (now.top + now.height / 2);
-  for (const id of ["slips", "capmarks", "props"]) {
+  for (const id of ["slips", "capmarks", "props", "steam"]) {
     const el = document.getElementById(id);
     if (!el || el.hidden) continue;
     el.getAnimations().forEach((a) => a.id === SLIDE_ID && a.cancel());

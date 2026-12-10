@@ -37,6 +37,7 @@ declare global {
     __boardGamesLifted: any;
     __boardGamesLighting: any;
     __boardGamesProps: () => any[];
+    __boardGamesSteam: () => { cups: number; running: boolean; frames: number; strength: number; clock: number };
     __boardGamesMusic: any;
     __boardGamesPointOf: any;
     __boardGamesPrimer: any;

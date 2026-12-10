@@ -49,7 +49,10 @@ const SAY = { type: "her", id: "l1", kind: "opening", text: "认真下哦，输�
 const LONG = { type: "her", id: "l2", kind: "moment", text: "这一手你想好了没有？慢慢来，我不催你，反正今天也没别的事。", via: "line", done: true, turn: 6 };
 
 const SCENES = {
-  "1440-light": { w: 1440, h: 900 },
+  "1920-light": { w: 1920, h: 1080, close: true },
+  "1920-dark": { w: 1920, h: 1080, theme: "dark" },
+  "1440-light": { w: 1440, h: 900, close: true },
+  "1440-dark": { w: 1440, h: 900, theme: "dark", close: true },
   "1200-light": { w: 1200, h: 780, close: true },
   "1200-dark": { w: 1200, h: 780, theme: "dark", close: true },
   "1200-lit": { w: 1200, h: 780, lit: true },
@@ -60,7 +63,9 @@ const SCENES = {
   "844-light": { w: 844, h: 390 },
   "844-dark": { w: 844, h: 390, theme: "dark" },
   "667-light": { w: 667, h: 375 },
+  "timer-1440": { w: 1440, h: 900, limit: true },
   "timer-1200": { w: 1200, h: 780, limit: true },
+  "timer-1200-dark": { w: 1200, h: 780, limit: true, theme: "dark" },
   "timer-900": { w: 900, h: 640, limit: true },
   "go-1200": { w: 1200, h: 780, game: "go" },
   "xq-1200": { w: 1200, h: 780, game: "xiangqi" },
@@ -137,7 +142,7 @@ for (const name of names) {
       const y1 = Math.min(s.h, Math.max(...ext.map((e) => e[3])) + pad);
       return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
     };
-    const tag = s.theme === "dark" ? "-dark" : "";
+    const tag = `${s.w === 1200 ? "" : `-${s.w}`}${s.theme === "dark" ? "-dark" : ""}`;
     // 右上角：壶和她的杯（改前只有壶）；左下角：你的杯、你的小壶（改前没有，截棋盘左下角那一块对照）
     const tr = info.props.filter((p) => (p.type === "teapot" && p.who !== "you") || (p.type === "cup" && p.who === "her"));
     if (tr.length) await page.screenshot({ path: join(out, `close-tr${tag}.png`), clip: boxOf(tr, 40) });

@@ -75,6 +75,9 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     expect(await flying(page)).toBe(false);
     expect(await slides(page)).toBe(1);
     expect(await page.evaluate(() => document.getElementById("props").getAnimations().some((a: any) => a.id === "start-slide"))).toBe(true);
+    // 杯上的热气（#steam）跟着一起滑
+    expect(await page.evaluate(() => document.querySelectorAll("#steam .steam-cup").length)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.getElementById("steam").getAnimations().some((a: any) => a.id === "start-slide"))).toBe(true);
     expect(await left(page)).toBe(before);
     expect(await herMoves(page)).toBe(0);
     const seek = (page: Page, f: number) => page.evaluate((f: number) => {

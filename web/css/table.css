@@ -837,6 +837,18 @@
   display: none;
 }
 
+/* 茶杯上的热气（web/tea-steam.js）：摆件（#props、光照层）上面、雾和字底下；每只杯一张小画布，糊开一点像洇开的淡墨 */
+.steam {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.steam-cup {
+  position: absolute;
+  filter: blur(1.2px);
+}
+
 /* ── 字压在摆件上：字底下一层雾 ──
    摆件（罐、盒、竹简、茶具）不给字让路；最左那一列、她那一句这些桌上的字压到摆件上时，main.js 的 renderHazes 在压着的那一块垫一层雾：
    把底下的摆件糊开、淡淡一层桌色，四边渐隐（不是一块框）。雾在摆件（#props、光照层）上面、字底下。 */

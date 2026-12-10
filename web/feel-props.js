@@ -13,7 +13,7 @@ import { paintStoneAlbedo, reliefStone, reliefPiece } from "./feel-lighting.js";
 import { rand } from "./feel-material.js";
 import { woodBowlAlbedo, woodBowlRelief, woodBoxAlbedo, woodBoxRelief } from "./feel-wood.js";
 import { incenseAlbedo, incenseRelief, incenseShade2d, incenseSpot } from "./incense.js";
-import { slipsSize, tablePropAlbedo, tablePropBox, tablePropKey, tablePropRelief } from "./table-props.js";
+import { SLIP_N, slipsSize, tablePropAlbedo, tablePropBox, tablePropKey, tablePropRelief } from "./table-props.js";
 
 /** 枣木的颜色（罐身、盒子）：外沿深、中间亮一点。 */
 const WOOD = { hi: "#b07a4a", mid: "#8a5530", lo: "#4d2c14", grain: "rgba(40,20,6,0.2)", mouth: "#24160c" };
@@ -125,12 +125,12 @@ const TEA = { you: 0.66, her: 0.57 };
 /** 每种棋一套略不同的样子（竹简歪的角度、纹、墨）：同一局里不变。 */
 const EXTRA_SEED = /** @type {Record<string, number>} */ ({ gomoku: 5, go: 9, xiangqi: 13 });
 /** @typedef {{ x0: number, y0: number, x1: number, y1: number, round?: boolean }} Rect */
-/** 两块不挨着（留 pad）；b 带 round 是一个圆（月），按圆心到 a 的距离算。 */
+/** 两块不挨着（留 pad）；b 带 round 是一个圆，按圆心到 a 的距离算。 */
 const apart = (/** @type {Rect} */ a, /** @type {Rect & { round?: boolean }} */ b, pad = 6) => {
   if (b.round) {
     const cx = (b.x0 + b.x1) / 2;
     const cy = (b.y0 + b.y1) / 2;
-    // 月的光晕外面一圈淡到看不见，按直径的 0.42 算
+    // 圆的外面一圈淡到看不见（光晕），按直径的 0.42 算
     return Math.hypot(Math.max(a.x0 - cx, 0, cx - a.x1), Math.max(a.y0 - cy, 0, cy - a.y1)) >= (b.x1 - b.x0) * 0.42 + pad;
   }
   return a.x1 + pad <= b.x0 || b.x1 + pad <= a.x0 || a.y1 + pad <= b.y0 || b.y1 + pad <= a.y0;
@@ -140,12 +140,12 @@ const inside = (/** @type {Rect} */ b, /** @type {Rect} */ area) => b.x0 >= area
 /**
  * 竹简、茶杯、茶壶放哪（#wrap 里的 CSS 像素）。只按棋盘、窗口和 avoid 算：
  *   - 棋盘右边那一条（棋盘右沿外 → 窗口右边让出「本局」那一条；下到你那只罐 / 盒上面）：
- *     放得下竹简（宽、高都够）就靠下放一卷竹简，挨着你那只罐；限时的局香盒占着这一条，竹简不放。
- *   - 桌子右上角：她的紫砂壶（壶嘴朝棋盘那边），壶旁边她的那只杯（先试壶嘴底下，再试壶底下、壶左边）；
- *     和竹简、香盒、avoid 碰上就不放。
+ *     放得下竹简（宽、高都够）就靠下放一卷竹简，挨着你那只罐；限时的局香盒占着这一条的左边，竹简放到香盒右边（bambooFor）。
+ *   - 这一条的上部：她的紫砂壶（壶嘴朝棋盘那边）尽量挨着棋盘右上角，壶旁边她的那只杯（teaSetFor）；
+ *     和竹简、香盒、avoid 碰上就换地方，放不下就不放。
  *   - 棋盘左下角（棋盘左边、下沿齐棋盘下沿）：你的那只杯；压着 avoid 就往上挪，放不下（太窄、压着她那只罐）就不放。
  * right：右边那一条和右上角放不放（题签、新局页占着右边那一条时 false；左下角你的杯照放）。
- * avoid：不能压的地方（深色主题的月（round：按圆算）、左下「对话」那一行；main.js 量好给进来，深浅主题一样避开，换主题摆件不跳）。
+ * avoid：不能压的地方（右上角那一排窗口按钮、左下「对话」那一行；main.js 量好给进来，round 的按圆算）。背景画上的月不让。
  * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null, avoid?: Rect[], right?: boolean }} o
  */
 export function extrasFor({ kind, W, H, board, incense = null, avoid = [], right: rightOn = true }) {
@@ -156,46 +156,22 @@ export function extrasFor({ kind, W, H, board, incense = null, avoid = [], right
   const right = W - STRIP_EDGE;
   const top = Math.max(board.y + STRIP_GAP, TOP_CLEAR);
   const bottom = rightPropTop(kind, board.s, H) - STRIP_BOWL;
-  const cw = right - left;
-  const ch = bottom - top;
   const out = [];
   const r = Math.round(u * CUP_K);
-  const sz = slipsSize(u);
   const incBox = incense ? { x0: incense.x - incense.w / 2, y0: incense.y - incense.h / 2, x1: incense.x + incense.w / 2 + 30, y1: incense.y + incense.h / 2 } : null;
   // 右边那一条、右上角（题签、新局页占着时不放）
   if (rightOn) {
-    if (!incense && cw >= sz.w + u * 0.3 && ch >= sz.h + u * 0.6) {
-      const cx = left + cw / 2;
-      const y = Math.max(top + sz.h / 2 + u * 0.12, bottom - u * 0.35 - sz.h / 2);
-      // 竹简略歪一点（每种棋不一样）
-      out.push({ type: "bamboo", x: cx + u * 0.08, y, u, n: 7, rot: -0.04 - ((seed * 7) % 5) * 0.012, seed });
+    const bam = bambooFor({ left, right, top, bottom, u, seed, incBox });
+    if (bam) out.push(bam);
+    const blocked = [...out.map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
+    // 「本局」那一条的签在右沿、和棋盘正中齐：比它高的地方杯可以挨着窗口右边放
+    const tabTop = board.y + board.s / 2 - u * 1.6;
+    // 壶旁边放不下杯（窄窗口香盒占着）：只放壶
+    const set = teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) ?? teaSetFor({ left, right, top, bottom, u, r: 0, seed, blocked, tabTop });
+    if (set) {
+      out.unshift(set[0]);
+      if (set[1]) out.push(set[1]);
     }
-    const blocked = () => [...out.map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
-    // 她的壶：右上角，壶把朝窗口边、壶嘴朝左下（棋盘那边）
-    const strip = { x0: left, y0: top, x1: right + STRIP_EDGE - POT_EDGE, y1: bottom };
-    const R = Math.round(u * POT_K);
-    const ang = Math.PI * 0.84;
-    const pot = { type: "teapot", who: "her", x: W - POT_EDGE - R * 1.56, y: top + R * 1.05, R, ang, seed };
-    const pb = /** @type {Rect} */ (tablePropBox(pot));
-    if (inside(pb, strip) && blocked().every((b) => apart(pb, b))) out.unshift(pot);
-    // 她的杯：壶旁边（壶嘴底下 → 壶底下 → 壶左边），不压「本局」那一条
-    const cupArea = { x0: left, y0: top, x1: right, y1: bottom };
-    const tipX = pot.x + Math.cos(ang) * R * 1.78;
-    const tipY = pot.y + Math.sin(ang) * R * 1.78;
-    const others = [...out.filter((p) => p !== pot).map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
-    const herCup = [
-      [tipX - r * 0.15, tipY + r + 6],
-      [Math.min(right - r, pot.x + R * 0.2), pb.y1 + 8 + r],
-      [pb.x0 - 10 - r, pot.y + R * 0.2],
-    ]
-      .map(([x, y]) => ({ type: "cup", who: "her", x, y, r, tea: TEA.her, seed: seed + 50 }))
-      .find((c) => {
-        const cb = /** @type {Rect} */ (tablePropBox(c));
-        // 壶嘴底下那一处挨着壶身：按圆算不碰壶身、在壶嘴尖下面就行（外框会和壶的外框叠一角）
-        const potOk = !out.includes(pot) || apart(cb, pb) || (Math.hypot(c.x - pot.x, c.y - pot.y) >= R + r + 6 && cb.y0 >= tipY + 3);
-        return inside(cb, cupArea) && potOk && others.every((b) => apart(cb, b));
-      });
-    if (herCup) out.push(herCup);
   }
   // 棋盘左下角：你的杯
   const area = { x0: 6, y0: leftPropBottom(kind, board.s, board.y) + 10, x1: board.x - 4, y1: H - 4 };
@@ -208,6 +184,103 @@ export function extrasFor({ kind, W, H, board, incense = null, avoid = [], right
     });
   if (myCup) out.push(myCup);
   return out;
+}
+
+/** 竹简最少几根（再少就不像一卷了，不放）。 */
+const SLIP_MIN = 4;
+/** 香盒旁边窄：竹简整卷小一号再试（按罐的半径的几倍）。 */
+const SLIP_SCALE = [1, 0.88, 0.78];
+/**
+ * 竹简：右边那一条靠下、挨着你那只罐。限时的局香盒占着这一条的左边：放在香盒（连秒数那一截）右边，
+ * 宽不够就少摊开几根（最少 SLIP_MIN 根）、再小一号（SLIP_SCALE），再不够才不放。
+ * @param {{ left: number, right: number, top: number, bottom: number, u: number, seed: number, incBox: Rect | null }} o
+ */
+function bambooFor({ left, right, top, bottom, u, seed, incBox }) {
+  const x0 = incBox ? Math.max(left, incBox.x1 + 6) : left;
+  const cw = right - x0;
+  const ch = bottom - top;
+  // 竹简略歪一点（每种棋不一样）
+  const rot = -0.04 - ((seed * 7) % 5) * 0.012;
+  for (const k of incBox ? SLIP_SCALE : [1]) {
+    const v = u * k;
+    for (let n = SLIP_N; n >= (incBox ? SLIP_MIN : SLIP_N); n--) {
+      const sz = slipsSize(v, n);
+      if (cw < sz.w + v * 0.3 || ch < sz.h + v * 0.6) continue;
+      const y = Math.max(top + sz.h / 2 + v * 0.12, bottom - v * 0.35 - sz.h / 2);
+      /** @type {any} */
+      const p = { type: "bamboo", x: x0 + cw / 2 + v * 0.08, y, u: v, n, rot, seed };
+      // 香盒旁边：外框（连左边的绳头）在空出来的那一段里居中
+      if (incBox) {
+        const e = /** @type {Rect} */ (tablePropBox({ ...p, x: 0 }));
+        p.x = x0 + (cw - (e.x1 - e.x0)) / 2 - e.x0;
+      }
+      const b = /** @type {Rect} */ (tablePropBox(p));
+      if (b.x0 >= x0 && b.x1 <= right && (!incBox || apart(b, incBox))) {
+        if (n === SLIP_N) delete p.n;
+        return p;
+      }
+    }
+  }
+  return null;
+}
+
+/** 壶摆在哪划算：离棋盘右沿（横）、桌面上沿（竖）各多远，竖着的打这个折（宁可往下一点挨着棋盘，不往窗口右上角跑）。 */
+const POT_DOWN = 0.5;
+/** 找壶的位置时一步挪几像素。 */
+const POT_STEP = 4;
+/**
+ * 她的壶和杯：在棋盘右边那一条的上部找一处，壶身尽量挨着棋盘右上角（离棋盘右沿 + 离上沿 × POT_DOWN 最小），
+ * 不压竹简、香盒、avoid（窗口按钮、「对话」），壶旁边放得下她的杯。壶把朝窗口边、壶嘴朝左下（棋盘那边）。
+ * 杯先试壶嘴底下，再试壶右边、壶底下、壶左边。都放不下回 null。r 给 0：只找壶的地方（不放杯）。
+ * tabTop：「本局」签的上沿往上（#wrap 里的 y）：杯整只在这上面时，右边可以和壶一样挨到窗口边。
+ * @param {{ left: number, right: number, top: number, bottom: number, u: number, r: number, seed: number, blocked: Rect[], tabTop: number }} o
+ */
+function teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) {
+  const R = Math.round(u * POT_K);
+  const ang = Math.PI * 0.84;
+  const strip = { x0: left, y0: top, x1: right + STRIP_EDGE - POT_EDGE, y1: bottom };
+  const cupArea = { x0: left, y0: top, x1: right, y1: bottom };
+  /** @type {any} */
+  let best = null;
+  let bestCost = Infinity;
+  const ext = /** @type {Rect} */ (tablePropBox({ type: "teapot", x: 0, y: 0, R, ang }));
+  for (let y = top - ext.y0; y + ext.y1 <= bottom; y += POT_STEP) {
+    const dy = (y + ext.y0 - top) * POT_DOWN;
+    if (dy >= bestCost) break;
+    for (let x = left - ext.x0; x + ext.x1 <= strip.x1; x += POT_STEP) {
+      const pot = { type: "teapot", who: "her", x, y, R, ang, seed };
+      const pb = /** @type {Rect} */ (tablePropBox(pot));
+      if (!inside(pb, strip) || !blocked.every((b) => apart(pb, b))) continue;
+      const cup = r > 0 ? herCupFor(pot, pb, r, seed, cupArea, blocked, { ...cupArea, x1: strip.x1, y1: Math.min(bottom, tabTop) }) : null;
+      if (r > 0 && !cup) continue;
+      const cost = pb.x0 - left + dy;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = cup ? [pot, cup] : [pot];
+      }
+      break;
+    }
+  }
+  return best;
+}
+/** 她的杯放壶旁边哪：壶嘴底下 → 壶右边 → 壶底下 → 壶左边，头一处放得下（在 area 或 high 里）的。 */
+function herCupFor(/** @type {any} */ pot, /** @type {Rect} */ pb, /** @type {number} */ r, /** @type {number} */ seed, /** @type {Rect} */ area, /** @type {Rect[]} */ blocked, /** @type {Rect} */ high) {
+  const { R, ang } = pot;
+  const tipX = pot.x + Math.cos(ang) * R * 1.78;
+  const tipY = pot.y + Math.sin(ang) * R * 1.78;
+  return [
+    [tipX - r * 0.15, tipY + r + 6],
+    [pb.x1 + 8 + r, pot.y + R * 0.45],
+    [Math.min(area.x1 - r, pot.x + R * 0.2), pb.y1 + 8 + r],
+    [pb.x0 - 10 - r, pot.y + R * 0.2],
+  ]
+    .map(([x, y]) => ({ type: "cup", who: "her", x, y, r, tea: TEA.her, seed: seed + 50 }))
+    .find((c) => {
+      const cb = /** @type {Rect} */ (tablePropBox(c));
+      // 壶嘴底下那一处挨着壶身：按圆算不碰壶身、在壶嘴尖下面就行（外框会和壶的外框叠一角）
+      const potOk = apart(cb, pb) || (Math.hypot(c.x - pot.x, c.y - pot.y) >= R + r + 6 && cb.y0 >= tipY + 3);
+      return (inside(cb, area) || inside(cb, high)) && potOk && blocked.every((b) => apart(cb, b));
+    });
 }
 
 /** 摆件的外框（#wrap 里的 CSS 像素）：罐、盒、香盒、竹简、茶杯、茶壶都行。main.js 看字压不压它。 */

@@ -63,8 +63,9 @@ describe("桌上的摆件", () => {
   });
 });
 
-// 几种窗口里棋盘摆在哪（#wrap 里的 CSS 像素，和页面量出来的一样）：默认窗口、宽、中、两种手机横屏
+// 几种窗口里棋盘摆在哪（#wrap 里的 CSS 像素，和页面量出来的一样）：很宽、默认窗口、宽、中、两种手机横屏
 const SIZES = {
+  "1920x1080": { W: 1920, H: 1080, board: { x: 478, y: 46, s: 998 } },
   "1440x900": { W: 1440, H: 900, board: { x: 329, y: 46, s: 818 } },
   "1200x780": { W: 1200, H: 780, board: { x: 267, y: 46, s: 698 } },
   "900x640": { W: 900, H: 640, board: { x: 182, y: 46, s: 558 } },
@@ -137,7 +138,7 @@ describe("竹简、茶杯、茶壶", () => {
     expect(propsKey([a])).not.toBe(propsKey([{ ...a, tea: b.tea }]));
   });
 
-  it("不压 avoid：深色主题的月（按圆算）在她的杯默认的地方，杯换到壶的另一边；「对话」在你的杯那里，杯往上挪", () => {
+  it("不压 avoid：圆的一块（按圆算）在她的杯默认的地方，杯换到壶的另一边；「对话」在你的杯那里，杯往上挪", () => {
     const o = SIZES["1200x780"];
     const herCup = (l: Prop[]) => l.find((p): p is Extract<Prop, { type: "cup" }> => p.type === "cup" && p.who === "her")!;
     const base = herCup(extrasFor({ kind: "gomoku", ...o }));
@@ -159,15 +160,47 @@ describe("竹简、茶杯、茶壶", () => {
     expect(propsKey(extrasFor({ kind: "go", ...o }))).not.toBe(propsKey(extrasFor({ kind: "gomoku", ...o })));
   });
 
-  it("限时（香盒占着右边那一条）：竹简让开不放；她的壶、杯不压香盒；你的杯照旧在棋盘左下角", () => {
+  it("限时（香盒占着右边那一条）：竹简挪到香盒右边（宽窗口照放，窄了少几根、小一号，中等窗口放不下）；不压香盒、壶、杯；你的杯照旧在棋盘左下角", () => {
+    const kept: string[] = [];
     for (const [name, o] of Object.entries(SIZES)) {
       const all = propsFor({ kind: "gomoku", ...o, incense: true });
       const inc = all.find((p) => p.type === "incense");
       if (!inc || inc.type !== "incense") continue;
-      expect(all.some((p) => p.type === "bamboo"), name).toBe(false);
       const ib = { ...propBox(inc), x1: inc.x + inc.w / 2 + 30 };
+      const bam = all.find((p) => p.type === "bamboo");
+      if (bam) {
+        kept.push(name);
+        const b = propBox(bam);
+        expect(b.x0, name).toBeGreaterThanOrEqual(ib.x1);
+        expect(b.x1, name).toBeLessThanOrEqual(o.W - 34);
+        for (const p of hersOf(all)) expect(touches(p, bam), `${name} ${p.type}`).toBe(false);
+      }
       for (const p of hersOf(all)) expect(hit(propBox(p), ib), `${name} ${p.type}`).toBe(false);
       expect(mineOf(all).length, name).toBe(1);
+    }
+    expect(kept).toEqual(expect.arrayContaining(["1920x1080", "1440x900", "1200x780"]));
+    expect(kept).not.toContain("900x640");
+  });
+
+  it("她的壶挨着棋盘右上角（贴着棋盘右沿、在桌面上沿），杯就在壶旁边；背景画上的月不让", () => {
+    for (const [name, o] of Object.entries(SIZES)) {
+      const l = extrasFor({ kind: "gomoku", ...o });
+      const pot = l.find((p) => p.type === "teapot")!;
+      const cup = l.find((p) => p.type === "cup" && p.who === "her")!;
+      expect(pot, name).toBeTruthy();
+      expect(cup, name).toBeTruthy();
+      const right = o.board.x + o.board.s;
+      expect(propBox(pot).x0 - right, name).toBeGreaterThanOrEqual(0);
+      expect(propBox(pot).x0 - right, name).toBeLessThanOrEqual(14);
+      expect(propBox(pot).y0, name).toBeLessThanOrEqual(Math.max(o.board.y + 10, TOP_CLEAR) + 4);
+      expect(Math.hypot(cup.x - pot.x, cup.y - pot.y), name).toBeLessThan(pot.R * 2.6);
+    }
+  });
+
+  it("右上角那一排窗口按钮（avoid）压不着壶、杯", () => {
+    for (const [name, o] of Object.entries(SIZES)) {
+      const acts = { x0: o.W - 140, y0: 0, x1: o.W, y1: 54 };
+      for (const p of extrasFor({ kind: "gomoku", ...o, avoid: [acts] }).filter((q) => q.type !== "bamboo")) expect(hit(propBox(p), acts), `${name} ${p.type}`).toBe(false);
     }
   });
 

@@ -52,7 +52,7 @@ export function tablePropKey(/** @type {any} */ p) {
   const at = `${Math.round(p.x)},${Math.round(p.y)}`;
   if (p.type === "cup") return `c:${at},${Math.round(p.r)}:${p.tea ?? ""}:${p.seed}`;
   if (p.type === "teapot") return `t:${at},${Math.round(p.R)},${p.ang.toFixed(2)}:${p.seed}`;
-  return `s:${at},${Math.round(p.u)}:${p.seed}`;
+  return `s:${at},${Math.round(p.u)},${p.n ?? SLIP_N}:${p.seed}`;
 }
 
 /**
