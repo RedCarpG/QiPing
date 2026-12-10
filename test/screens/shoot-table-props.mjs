@@ -2,10 +2,10 @@
 //   <尺寸>-<浅深>[-lit]：1440×900、1200×780（浅、深、光影开白天）、900×640、844×390；timer-*：开了限时（香盒占右边那一条）；
 //   go-*、xq-*：围棋、象棋；herline-*：她竖写的那一句压在她的罐上的那一档。
 //   close-tr、close-bl（1920、1440、1200 浅深、1200 光影、900、844；围棋、象棋 1200）：右上角她的壶和杯、棋盘左下角你的杯（b 还有你的小壶）放大。
-//   puzzle-*：残局（题签占着右边那一条，只留左下角你的杯）；newpage-*：五子棋新局页。
-// node test/screens/shoot-table-props.mjs [--out <目录>] [--only <名字的一部分>] [--web <web 目录>]（截改前的样子时 --web 指旧的 web/）。
+//   puzzle-*、newpage-*、talk-*：残局（题签占着右边那一条）、五子棋新局页、下着她说了一句短的，<尺寸>-<浅深>[-lit|-night]（-night：光影开、夜里 22:30）。
+// node test/screens/shoot-table-props.mjs [--out <目录>] [--only <名字的一部分>] [--web <web 目录>] [--keep]（截改前的样子时 --web 指旧的 web/）。
 // 要 Playwright；光影开的要显卡，拿不到走 swiftshader，慢。图不进 git。
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +46,7 @@ const BANK = JSON.parse(readFileSync(join(here, "..", "..", "web", "puzzles", "g
 const PUZ = BANK.find((p) => p.kind === "vct" && p.n === 3 && p.level === 2) ?? BANK[0];
 const MOVES = ["H8", "I9", "I7", "G9", "J6", "K5"].map(at);
 const SAY = { type: "her", id: "l1", kind: "opening", text: "认真下哦，输了可别赖我。", via: "line", done: true, turn: 0 };
+const SHORT = { type: "her", id: "l3", kind: "opening", text: "认真下哦，别赖我。", via: "line", done: true, turn: 0 };
 const LONG = { type: "her", id: "l2", kind: "moment", text: "这一手你想好了没有？慢慢来，我不催你，反正今天也没别的事。", via: "line", done: true, turn: 6 };
 
 const SCENES = {
@@ -72,27 +73,40 @@ const SCENES = {
   "herline-900": { w: 900, h: 640, says: [SAY, LONG] },
   "herline-844": { w: 844, h: 390, says: [SAY, LONG] },
   "herline-1024": { w: 1024, h: 640, says: [SAY, LONG] },
-  "puzzle-1200": { w: 1200, h: 780, puzzle: true },
-  "puzzle-844": { w: 844, h: 390, puzzle: true },
-  "newpage-1200": { w: 1200, h: 780, newpage: true },
-  "newpage-844": { w: 844, h: 390, newpage: true },
 };
+// 残局、新局页：四个尺寸 × 浅深 × 光影关开（右边那一条的摆件照下着时的位置放，字压上来垫雾）
+for (const [w, h] of [[1440, 900], [1200, 780], [900, 640], [844, 390]]) {
+  for (const theme of ["light", "dark"]) {
+    for (const [tag, lit, night] of [["", false, false], ["-lit", true, false], ["-night", true, true]]) {
+      for (const page of ["puzzle", "newpage"]) SCENES[`${page}-${w}-${theme}${tag}`] = { w, h, theme, lit, night, [page]: true };
+      // 下着、她说了一句短的（矮窗口竖写那一句挪到她的罐上写，字底下垫雾；同 test/table-props.dom.test.ts）
+      SCENES[`talk-${w}-${theme}${tag}`] = { w, h, theme, lit, night, says: [SHORT] };
+    }
+  }
+}
 
-const names = Object.keys(SCENES).filter((n) => !only || n.includes(only));
+// --keep：<目录> 里已经有的图不重截（上一次跑到一半断了接着跑）
+const keep = process.argv.includes("--keep");
+const names = Object.keys(SCENES).filter((n) => (!only || n.includes(only)) && !(keep && existsSync(join(out, `${n}.png`))));
 const needLit = names.some((n) => SCENES[n].lit);
 const flat = await chromium.launch();
 const litB = needLit ? await launchBrowser(chromium, { lit: true }) : null;
-const report = {};
+// --keep 接着跑时，上一次的 report.json 留着、这次截的加进去
+const reportPath = join(out, "report.json");
+const report = keep && existsSync(reportPath) ? JSON.parse(readFileSync(reportPath, "utf8")) : {};
 for (const name of names) {
   const s = SCENES[name];
   const browser = s.lit ? litB.browser : flat;
   const page = await browser.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: 2 });
   page.on("pageerror", (e) => console.error(name, "页面出错：", e.message));
-  // 白天（光影开着时是窗光；假时钟默认在 1970 年的半夜）
-  await page.clock.install({ time: new Date("2026-12-08T10:30:00") });
+  // 光影开着走软件渲染、或者机器忙的时候，一张要截很久
+  page.setDefaultTimeout(240_000);
+  // 白天（光影开着时是窗光；假时钟默认在 1970 年的半夜）；-night 是夜里（灯）
+  await page.clock.install({ time: new Date(s.night ? "2026-12-08T22:30:00" : "2026-12-08T10:30:00") });
   const q = [`theme=${s.theme ?? "light"}`, s.lit ? litB.litQuery : ""].filter(Boolean).join("&");
   await page.goto(`${base}?${q}`);
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => !!window.__deliver);
   const deliver = (msgs) => page.evaluate((ms) => ms.forEach((m) => window.__deliver(m)), msgs);
   const mode = s.puzzle ? { tab: "primer", mode: "puzzle", level: "adaptive" } : {};
   await deliver([{ type: "prefs", prefs: { ...PREFS, lighting: s.lit ? "live" : "off", game: s.game ?? "gomoku", ...mode, ...(s.limit ? { limit: LIMIT } : {}) }, talkLevel: "normal" }, LEFT, ACCESS]);
@@ -153,7 +167,7 @@ for (const name of names) {
   }
   await page.close();
 }
-writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 1));
+writeFileSync(reportPath, JSON.stringify(report, null, 1));
 await flat.close();
 await litB?.browser.close();
 server.close();

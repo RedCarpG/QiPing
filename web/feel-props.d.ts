@@ -19,12 +19,12 @@ export function propsFor(o: {
   caps?: Cap[];
   /** 限时的局在下：棋盘右边加一只香盒（web/incense.js）。 */
   incense?: boolean;
-  /** 右边那一条、右上角的竹简、茶具放不放（默认放；左下角你的杯照放）。 */
-  extras?: boolean;
   /** 摆件不能压的地方（深色主题的月、「对话」那一行）。 */
   avoid?: Box[];
+  /** 右边那一条从棋盘右沿往右算多宽（新局页、题签让棋盘偏左时给下着时那么宽；不给到窗口右边）。 */
+  reach?: number | null;
 }): Prop[];
-export function extrasFor(o: { kind: string; W: number; H: number; board: { x: number; y: number; s: number } | null; incense?: { x: number; y: number; w: number; h: number } | null; avoid?: Box[]; right?: boolean }): Prop[];
+export function extrasFor(o: { kind: string; W: number; H: number; board: { x: number; y: number; s: number } | null; incense?: { x: number; y: number; w: number; h: number } | null; avoid?: Box[]; reach?: number | null }): Prop[];
 export function propBox(p: Prop): Box;
 export function propsKey(list: Prop[]): string;
 export function litPainter(c?: { black: string; white: string }): {

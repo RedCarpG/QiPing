@@ -628,8 +628,6 @@ export function renderSheet() {
   renderNewPage(np, sheet);
   // 右栏摊开六行以上（围棋、象棋开了限时）放不下，行矮一点，免得压到底下的罐、盒
   sheet.toggleAttribute("data-dense", np && npRows() >= 6);
-  // 多了、少了一行，压不压到罐跟着变
-  if (np) veilCol();
 }
 
 /** 新局页右栏摊开着的几行（路数那一行在标题底下，不算）。 */
@@ -820,22 +818,8 @@ $("sheet-modes").addEventListener("click", (e) => {
 
 /**
  * 摆新局页：天元（棋盘正中）上的子、右栏。右栏在棋盘右边桌面上、上沿和棋盘齐、底在你那只罐上面。
- * g：棋盘在 #wrap 里的位置 { x, y, s }、窗口 { W, H }、纸签宽 tab、让给右栏的空隙 gap、右栏宽 w、右栏最低到哪 bottom、
- * 你那只罐（盒）的上沿 propTop
+ * g：棋盘在 #wrap 里的位置 { x, y, s }、窗口 { W, H }、纸签宽 tab、让给右栏的空隙 gap、右栏宽 w、右栏最低到哪 bottom
  */
-/** 栏里排着的那几样（不算浮着的小单子、悬停说明）最下沿到栏顶多高，加上栏的下边距。 */
-const colNeed = () => {
-  const col = /** @type {HTMLElement | null} */ (document.querySelector("#sheet[data-np] .sheet-col"));
-  if (!S.npOn || !col) return 0;
-  const top = col.getBoundingClientRect().top - col.scrollTop;
-  let bottom = top;
-  for (const el of col.querySelectorAll("h2, #sheet-sealed, #sheet-nomodel, #sheet-ask, #sheet-side, #sheet-coach, [data-row]")) {
-    const r = el.getBoundingClientRect();
-    if (r.height) bottom = Math.max(bottom, r.bottom);
-  }
-  return Math.ceil(bottom - top + parseFloat(getComputedStyle(col).paddingBottom));
-};
-
 export function placeNewPage(g) {
   if (!S.npOn) return;
   const sheet = $("sheet");
@@ -861,33 +845,6 @@ export function placeNewPage(g) {
   col.style.top = `${top}px`;
   col.style.width = `${width}px`;
   col.style.maxHeight = `${maxH}px`;
-  propTopAt = g.propTop ?? null;
-  veilCol();
   paintNpLit();
 }
 
-/** 你那只罐（盒）的上沿（#wrap 里的 y）。 */
-let propTopAt = /** @type {number | null} */ (null);
-/** 最后一行压进罐（盒）不到这么多（px）算贴着，不垫纸：只是那条虚线碰到罐边，字压不到。 */
-const VEIL_TOUCH = 8;
-/**
- * 右栏不滚，矮窗口放不下的那几行就排在你的罐（盒）上面，深色木纹上字看不清：
- * 这时栏底下从罐上沿起垫一层糊开的纸（.sheet-col[data-veil]），罐照旧在原处、开局照旧从原处走。
- */
-function veilCol() {
-  const col = /** @type {HTMLElement | null} */ (document.querySelector("#sheet[data-np] .sheet-col"));
-  if (!col) return;
-  const top = col.getBoundingClientRect().top - ($("wrap").getBoundingClientRect().top);
-  const need = colNeed();
-  const pad = parseFloat(getComputedStyle(col).paddingBottom);
-  const at = propTopAt;
-  const over = !S.npOn || at == null ? 0 : top + need - pad - at;
-  col.toggleAttribute("data-veil", over > VEIL_TOUCH);
-  if (at != null && over > VEIL_TOUCH) {
-    col.style.setProperty("--np-veil-top", `${Math.round(at - top)}px`);
-    col.style.setProperty("--np-veil-bottom", `${Math.round(need - pad)}px`);
-  } else {
-    col.style.removeProperty("--np-veil-top");
-    col.style.removeProperty("--np-veil-bottom");
-  }
-}

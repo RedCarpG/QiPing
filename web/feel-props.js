@@ -27,8 +27,8 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
  * slips：纸签那一块（现在不看它）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
  * incense：限时的局在下（棋盘右边加一只香盒，web/incense.js；放不下就不加）。
- * extras：右边那一条、右上角的竹简、茶具放不放（题签、新局页占着棋盘右边那一条时 main.js 给 false；左下角你的杯照放）。avoid 照给 extrasFor。
- * 位置只按棋盘和窗口算，不看左上那一列、她那一句这些字：字压上来由字那边垫雾。
+ * avoid、reach 照给 extrasFor。
+ * 位置只按棋盘和窗口算，不看左上那一列、她那一句、新局页右栏、题签这些字：字压上来由字那边垫雾。
  */
 const INCENSE_SEED = /** @type {Record<string, number>} */ ({ gomoku: 3, go: 7, xiangqi: 11 });
 export function propsFor(o) {
@@ -37,7 +37,7 @@ export function propsFor(o) {
   const q = o.incense ? incenseSpot({ W: o.W, H: o.H, board: o.board, bottom: rightPropTop(o.kind, o.board.s, o.H) }) : null;
   // 每种棋一炷样子略不同的香（seed）：同一局里不变
   const inc = q ? { ...q, seed: INCENSE_SEED[o.kind] ?? 1 } : null;
-  const extra = extrasFor({ kind: o.kind, W: o.W, H: o.H, board: o.board, incense: inc, avoid: o.avoid ?? [], right: o.extras !== false });
+  const extra = extrasFor({ kind: o.kind, W: o.W, H: o.H, board: o.board, incense: inc, avoid: o.avoid ?? [], reach: o.reach ?? null });
   return [...list, ...(inc ? [inc] : []), ...extra];
 }
 function basicProps({ kind, W, H, board, caps = [], you = 1 }) {
@@ -144,32 +144,31 @@ const inside = (/** @type {Rect} */ b, /** @type {Rect} */ area) => b.x0 >= area
  *   - 这一条的上部：她的那只杯尽量挨着棋盘右上角，她的紫砂壶在杯右上方、壶嘴往左下斜着朝杯（teaSetFor）；
  *     和竹简、香盒、avoid 碰上就换地方，放不下就不放。
  *   - 棋盘左下角（棋盘左边、下沿齐棋盘下沿）：你的那只杯；压着 avoid 就往上挪，放不下（太窄、压着她那只罐）就不放。
- * right：右边那一条和右上角放不放（题签、新局页占着右边那一条时 false；左下角你的杯照放）。
  * avoid：不能压的地方（右上角那一排窗口按钮、左下「对话」那一行；main.js 量好给进来，round 的按圆算）。背景画上的月不让。
- * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null, avoid?: Rect[], right?: boolean }} o
+ * reach：右边那一条从棋盘右沿往右算多宽（不给就到窗口右边）。新局页、题签让棋盘偏左时 main.js 给下着时（棋盘居中）那么宽，
+ *   右边空出来的一大块不算：竹简、茶具和下着时摆得一样（照棋盘），开局棋盘滑回正中不跳。
+ * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null, avoid?: Rect[], reach?: number | null }} o
  */
-export function extrasFor({ kind, W, H, board, incense = null, avoid = [], right: rightOn = true }) {
+export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach = null }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const u = unitOf(board.s);
   const seed = EXTRA_SEED[kind] ?? 1;
   const left = board.x + board.s + STRIP_GAP;
-  const right = W - STRIP_EDGE;
+  const right = Math.min(W, reach == null ? W : board.x + board.s + reach) - STRIP_EDGE;
   const top = Math.max(board.y + STRIP_GAP, TOP_CLEAR);
   const bottom = rightPropTop(kind, board.s, H) - STRIP_BOWL;
   const out = [];
   const r = Math.round(u * CUP_K);
   const incBox = incense ? { x0: incense.x - incense.w / 2, y0: incense.y - incense.h / 2, x1: incense.x + incense.w / 2 + 30, y1: incense.y + incense.h / 2 } : null;
-  // 右边那一条、右上角（题签、新局页占着时不放）
-  if (rightOn) {
-    const bam = bambooFor({ left, right, top, bottom, u, seed, incBox });
-    if (bam) out.push(bam);
-    const blocked = [...out.map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
-    // 「本局」那一条的签在右沿、和棋盘正中齐：比它高的地方杯可以挨着窗口右边放
-    const tabTop = board.y + board.s / 2 - u * 1.6;
-    const set = teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop });
-    if (set?.pot) out.unshift(set.pot);
-    if (set) out.push(set.cup);
-  }
+  // 右边那一条、右上角（新局页、题签开着时也照放，字压上来由字那边垫雾）
+  const bam = bambooFor({ left, right, top, bottom, u, seed, incBox });
+  if (bam) out.push(bam);
+  const blocked = [...out.map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
+  // 「本局」那一条的签在右沿、和棋盘正中齐：比它高的地方杯可以挨着窗口右边放
+  const tabTop = board.y + board.s / 2 - u * 1.6;
+  const set = teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop });
+  if (set?.pot) out.unshift(set.pot);
+  if (set) out.push(set.cup);
   // 棋盘左下角：你的杯
   const area = { x0: 6, y0: leftPropBottom(kind, board.s, board.y) + 10, x1: board.x - 4, y1: H - 4 };
   const base = Math.min(board.y + board.s, H - CORNER_PAD);

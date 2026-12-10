@@ -1436,22 +1436,6 @@ textarea {
 .card[data-layout] .sheet[data-np] h2 {
   margin-bottom: 1.2rem;
 }
-/* 宽、中窗口放不下的那几行排在你的罐（盒）上面时（sheet.js 的 veilCol）：栏底下从罐上沿起垫一层糊开的纸，
-   木纹糊成淡淡的一块、字压在纸上看得清；上沿和两边淡进去，不像多了一张框 */
-.card[data-layout] .sheet[data-np] .sheet-col[data-veil]::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: -0.8rem;
-  right: -0.8rem;
-  top: calc(var(--np-veil-top, 0px) - 1.6rem);
-  height: calc(var(--np-veil-bottom, 0px) - var(--np-veil-top, 0px) + 3.2rem);
-  background: color-mix(in srgb, var(--sheet-bg, var(--plate)) 60%, transparent);
-  backdrop-filter: blur(0.3rem);
-  mask-image: linear-gradient(to bottom, transparent, #000 1.6rem, #000 calc(100% - 1.6rem), transparent), linear-gradient(to right, transparent, #000 0.8rem, #000 calc(100% - 0.8rem), transparent);
-  mask-composite: intersect;
-  pointer-events: none;
-}
 .card[data-layout] .sheet[data-np] :is(#sheet-more, #sheet-modes) {
   display: none !important;
 }

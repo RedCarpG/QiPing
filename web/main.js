@@ -19,6 +19,7 @@ import { slipsAnim } from "./slips-anim.js";
 import { boardReach, setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
 import { bindFinish, createFeel } from "./feel.js";
 import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./feel-lighting.js";
+import { blobsBox, hazeBlobs, hazeMask, hazeSeed } from "./text-haze.js";
 import { loadWoods } from "./feel-wood.js";
 import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
@@ -3674,8 +3675,9 @@ const deskMin = () => Math.max(230, Math.round(rootEm() * DESK_EM));
 /**
  * 只开着「本局」那张纸（宽、中窗口）时棋盘往左让开（placeSlips 的 paperShift）：layout 定的居中位置（#stage 右外边距 rx，
  * 负的是左外边距）、这一次让了多少（px，往左是负的）、下一次让是不是直接到位（layout 刚重排过，不播挪动）。
+ * reach：题签、新局页开着时，下着时棋盘右沿到窗口右边有多宽（按那时的棋盘边长的几倍；没开是 null）。
  */
-let stageBase = /** @type {{ rx: number, free: boolean } | null} */ (null);
+let stageBase = /** @type {{ rx: number, free: boolean, reach: number | null } | null} */ (null);
 let shiftNow = 0;
 let shiftQuiet = true;
 /** 纸边离棋盘边上那一路的子至少多远；棋盘往左让，最多让掉左边桌面的这么多（她的罐 / 盒、她那一句还在那边）。 */
@@ -3729,24 +3731,32 @@ function layout() {
     // 棋盘居中：两边的桌面一样宽，左边她（她的罐 / 盒、她竖写的那一句、「对话」），右边这一盘（你的罐 / 盒、「本局」）。
     // 左边让出的是「对话」那一条和最左边一列（棋签、玩法签）里宽的那个
     const lt = Math.max(tab, (railBox()?.right ?? 0) + 6);
-    side = Math.floor(Math.min(W - tab - lt - 8, H - ry) * inset);
-    // 题签（启蒙、残局做题）：右边至少让出 deskMin() 宽，放不下棋盘就小一点；左边那条约占空出来的三分之一
+    /** 棋盘多大（side）、左沿在 lt + L。dm：右边要让出的题签宽（没有是 0）。 */
+    const place = (/** @type {number} */ dm) => {
+      let side = Math.floor(Math.min(W - tab - lt - 8, H - ry) * inset);
+      // 题签（启蒙、残局做题）：右边至少让出 deskMin() 宽，放不下棋盘就小一点；左边那条约占空出来的三分之一
+      if (dm) side = Math.max(Math.min(side, 200), Math.min(side, W - tab - lt - dm - DESK_GAP * 2 - 8));
+      const free = Math.max(0, W - tab - lt - side);
+      let L = dm ? Math.max(8, Math.min(free / 2, Math.max(8, Math.round(free * 0.34)), free - dm - DESK_GAP * 2)) : free / 2;
+      // 矮窗口棋盘高了、两边桌面窄了：她那只罐 / 盒挨着最左那一列放不下（会和那一列叠着），棋盘往右让一点，最多让到右边剩 SHORT_RIGHT_K
+      const railR = short && !dm ? railBox()?.right : undefined;
+      for (let k = 0; railR && k < 3; k++) {
+        const span = leftPropSpan(S.kind, side, lt + L);
+        // 比 placeSlips 判「压不压」的 8 多留几像素：棋盘的位置取整以后差一两像素
+        if (!span || span[0] >= railR + 12) break;
+        L = Math.min(free * (1 - SHORT_RIGHT_K), L + (railR + 12 - span[0]));
+      }
+      return { side, L };
+    };
     const dm = S.deskOn || S.npOn ? deskMin() : 0;
-    if (dm) side = Math.max(Math.min(side, 200), Math.min(side, W - tab - lt - dm - DESK_GAP * 2 - 8));
-    const free = Math.max(0, W - tab - lt - side);
-    let L = dm ? Math.max(8, Math.min(free / 2, Math.max(8, Math.round(free * 0.34)), free - dm - DESK_GAP * 2)) : free / 2;
-    // 矮窗口棋盘高了、两边桌面窄了：她那只罐 / 盒挨着最左那一列放不下（会和那一列叠着），棋盘往右让一点，最多让到右边剩 SHORT_RIGHT_K
-    const railR = short && !dm ? railBox()?.right : undefined;
-    for (let k = 0; railR && k < 3; k++) {
-      const span = leftPropSpan(S.kind, side, lt + L);
-      // 比 placeSlips 判「压不压」的 8 多留几像素：棋盘的位置取整以后差一两像素
-      if (!span || span[0] >= railR + 12) break;
-      L = Math.min(free * (1 - SHORT_RIGHT_K), L + (railR + 12 - span[0]));
-    }
+    const at = place(dm);
+    side = at.side;
     // #stage 在 #wrap 里居中：棋盘左沿要在 lt + L，左右外边距差这么多
-    rx = W - side - 2 * (lt + L);
+    rx = W - side - 2 * (lt + at.L);
     setStageX(rx);
-    stageBase = { rx, free: !dm };
+    // 题签、新局页让棋盘偏左：右边那一条的竹简、茶具照下着时（棋盘居中）那么宽的一条摆（按棋盘边长折算），开局滑回正中时不跳
+    const play = dm ? place(0) : null;
+    stageBase = { rx, free: !dm, reach: play ? (W - (lt + play.L + play.side)) / play.side : null };
   } else {
     stageBase = null;
     stage.style.marginLeft = "";
@@ -3966,7 +3976,7 @@ function placeSlips() {
     desk.style.maxHeight = `${Math.round(bottom - top)}px`;
   }
   // 新局页（五子棋）：右栏和天元上的子
-  if (S.npOn) placeNewPage({ x: b.x, y: b.y, s: b.s, W, H, tab: chatTab(), gap: DESK_GAP, w: Math.min(deskMin() + 40, rootEm() * 26), bottom: Math.max(b.y + 160, rightPropTop(S.kind, b.s, H) - 12), propTop: rightPropTop(S.kind, b.s, H), top: deskTop });
+  if (S.npOn) placeNewPage({ x: b.x, y: b.y, s: b.s, W, H, tab: chatTab(), gap: DESK_GAP, w: Math.min(deskMin() + 40, rootEm() * 26), bottom: Math.max(b.y + 160, rightPropTop(S.kind, b.s, H) - 12), top: deskTop });
   // 她那一句：她那一边（棋盘左边那条桌面）的正中，从她的罐 / 盒底下往下到棋盘下沿
   const hl = $("herline");
   const ld = $("ledger");
@@ -4082,17 +4092,17 @@ function placeSlips() {
   const you = S.kind === "xiangqi" ? 1 : S.npOn ? npYou() : (alt()?.youColor?.() ?? playNow().youColor?.() ?? 1);
   // 限时的局：棋盘右边一只香盒（web/incense.js），放不下（或窄窗口）就只出写秒数的小印
   const incense = on && !!incenseNow();
-  // 竹简、茶壶、她的杯：题签、新局页占着棋盘右边那一条时不放（那一栏的字直接写在桌上）；左下角你的杯照放
-  const extras = !S.deskOn && !S.npOn;
+  // 竹简、茶壶、她的杯：新局页、题签开着时也照下着时的样子放（右栏的字压上来垫雾，renderHazes）
   const avoid = on ? propAvoid(wr) : [];
-  const placed = on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, incense, extras, avoid }) : [];
+  const reach = stageBase?.reach != null ? stageBase.reach * b.s : null;
+  const placed = on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, incense, avoid, reach }) : [];
   propsLast = placed;
   propsBoard = b;
   incenseLast = placed.find((p) => p.type === "incense") ?? null;
   renderTimeSeals();
   // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   const list = swapBowls(placed, you);
-  const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, extras, avoid }) : list;
+  const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, avoid, reach }) : list;
   renderHazes(on ? list : [], wr);
   // 杯上的热气：换了一局茶重新是热的；字压上来的那一块不画
   steam.set(on ? list.filter((p) => p.type === "cup") : [], { game: `${S.kind}|${S.recordId ?? ""}`, dark: darkTheme(), avoid: on ? textBoxes(wr) : [] });
@@ -4135,34 +4145,74 @@ function propAvoid(/** @type {DOMRect} */ wr) {
   }
   return out;
 }
-/** 桌上那几样字（HAZE_TEXT）在 #wrap 里的外框：热气画到这里就擦掉。 */
+/** 桌上那几样字（hazeTexts）在 #wrap 里的外框：热气画到这里就擦掉。 */
 function textBoxes(/** @type {DOMRect} */ wr) {
+  return hazeTexts().map(({ r }) => ({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top }));
+}
+/** 桌上这几样字压到摆件上时垫雾（她那一句、最左那一列、矮窗口左上的状态、「对话」那一行）。 */
+const HAZE_TEXT = ["herline", "kinds", "modes", "mid", "chat-toggle"];
+/** 一栏写在桌上的字（新局页右栏、题签）：按一样一样的字垫雾，不整栏垫（栏里空着的地方摆件照旧看得清）。 */
+const HAZE_COLS = [
+  ["sheet-col", "#sheet[data-np] .sheet-col"],
+  ["prdesk", "#prdesk"],
+];
+/** 一栏里自己算一样字的：按钮、开关、图标，或者底下没有块级子元素的（一行字）。 */
+const HAZE_LEAF = new Set(["BUTTON", "INPUT", "SELECT", "A", "svg", "IMG", "CANVAS"]);
+/**
+ * 要垫雾的字：{ key（.prop-haze 的 data-for）, r（窗口里的外框） }。藏着的、没大小的不算。
+ * 一栏里的字按字本身的外框量（Range）：一行字的块比字宽（右边空着一截），按块量会把右边空着的那截也垫上。
+ * @returns {{ key: string, r: { left: number, top: number, right: number, bottom: number }, el: Element }[]}
+ */
+function hazeTexts() {
   const out = [];
+  const shown = (/** @type {Element} */ e, /** @type {DOMRect} */ r) => r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden";
   for (const id of HAZE_TEXT) {
     const e = $(id);
     if (!e || e.hidden) continue;
     const r = e.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) out.push({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top });
+    if (shown(e, r)) out.push({ key: id, r, el: e });
+  }
+  for (const [key, sel] of HAZE_COLS) {
+    const col = document.querySelector(sel);
+    if (!col || /** @type {HTMLElement} */ (col).hidden || !col.getBoundingClientRect().width) continue;
+    const walk = (/** @type {Element} */ e) => {
+      for (const c of e.children) {
+        if (/** @type {HTMLElement} */ (c).hidden) continue;
+        const cs = getComputedStyle(c);
+        if (cs.display === "none") continue;
+        const blocks = [...c.children].some((k) => !/^inline/.test(getComputedStyle(k).display) || HAZE_LEAF.has(k.tagName));
+        if (!HAZE_LEAF.has(c.tagName) && (cs.display === "contents" || blocks)) {
+          walk(c);
+          continue;
+        }
+        let r = c.getBoundingClientRect();
+        if (!HAZE_LEAF.has(c.tagName) && c.textContent?.trim()) {
+          const rg = document.createRange();
+          rg.selectNodeContents(c);
+          const t = rg.getBoundingClientRect();
+          if (t.width > 0 && t.height > 0) r = t;
+        }
+        if (shown(c, r)) out.push({ key, r, el: c });
+      }
+    };
+    walk(col);
   }
   return out;
 }
-/** 桌上这几样字压到摆件上时垫雾（她那一句、最左那一列、矮窗口左上的状态、「对话」那一行）。 */
-const HAZE_TEXT = ["herline", "kinds", "modes", "mid", "chat-toggle"];
-/** 雾比压着的那一块四边多出多少（CSS 像素；边上渐隐掉）。 */
-const HAZE_PAD = 26;
 /**
  * 字压在摆件上：摆件不挪，在压着的那一块字底下垫一层雾（#prop-hazes 里一块块 .prop-haze，css/table.css）。
- * 每个字块和每样摆件的外框求交，交出来的那一块四边放大 HAZE_PAD、不超出字块四边 HAZE_PAD；一个字块压着几样就合成一块。
+ * 每样字（她那一句、最左那一列、新局页右栏和题签里的一样样字）和摆件的外框求交，交出来的那一截上铺几团雾（hazeBlobs）：
+ * 形状、浓淡按这样字的内容定种子，同一局里不跳，窗口变大变小只跟着挪；叠上的几团合在一块 .prop-haze 里，遮罩是这几团椭圆叠起来。
  */
 function renderHazes(/** @type {any[]} */ list, /** @type {DOMRect} */ wr) {
   const box = $("prop-hazes");
-  const out = [];
+  const colKey = (/** @type {string} */ k) => !HAZE_TEXT.includes(k);
+  /** @type {{ key: string, x0: number, y0: number, x1: number, y1: number, blobs: any[] }[]} */
+  const got = [];
   const boxes = list.map(propBox).filter(Boolean);
-  for (const id of HAZE_TEXT) {
-    const e = $(id);
-    if (!e || e.hidden || !boxes.length) continue;
-    const r = e.getBoundingClientRect();
-    if (!(r.width > 0 && r.height > 0) || getComputedStyle(e).visibility === "hidden") continue;
+  /** @type {Map<string, number>} */
+  const seen = new Map();
+  for (const { key, r, el } of boxes.length ? hazeTexts() : []) {
     const t = { x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top };
     let u = null;
     for (const b of boxes) {
@@ -4174,12 +4224,31 @@ function renderHazes(/** @type {any[]} */ list, /** @type {DOMRect} */ wr) {
       u = u ? { x0: Math.min(u.x0, x0), y0: Math.min(u.y0, y0), x1: Math.max(u.x1, x1), y1: Math.max(u.y1, y1) } : { x0, y0, x1, y1 };
     }
     if (!u) continue;
-    const x0 = Math.round(Math.max(t.x0, u.x0) - HAZE_PAD);
-    const y0 = Math.round(Math.max(t.y0, u.y0) - HAZE_PAD);
-    const x1 = Math.round(Math.min(t.x1, u.x1) + HAZE_PAD);
-    const y1 = Math.round(Math.min(t.y1, u.y1) + HAZE_PAD);
-    out.push(`<i class="prop-haze" data-for="${id}" style="left:${x0}px;top:${y0}px;width:${x1 - x0}px;height:${y1 - y0}px"></i>`);
+    const col = colKey(key);
+    // 一栏里的字：横着只铺压着摆件的那几个字，竖着照这一行字的高；别的（竖写的她那一句、最左那一列）只铺叠着的那一块
+    const cut = { x0: Math.max(t.x0, u.x0), y0: col ? t.y0 : Math.max(t.y0, u.y0), x1: Math.min(t.x1, u.x1), y1: col ? t.y1 : Math.min(t.y1, u.y1) };
+    // 种子：哪一样字 + 它的字（同一栏里一样的字第几次出现）
+    const name = `${key}|${(el.textContent ?? "").trim().slice(0, 24)}`;
+    const k = seen.get(name) ?? 0;
+    seen.set(name, k + 1);
+    const blobs = hazeBlobs(cut, hazeSeed(`${name}|${k}`));
+    let h = { key, ...blobsBox(blobs), blobs };
+    // 同一样字（一栏算一样）叠上的合成一块；合了再看一遍，可能又叠上别的
+    for (let i = got.length - 1; i >= 0; i--) {
+      const g = got[i];
+      if (g.key !== key || g.x1 <= h.x0 || h.x1 <= g.x0 || g.y1 <= h.y0 || h.y1 <= g.y0) continue;
+      h = { key, x0: Math.min(g.x0, h.x0), y0: Math.min(g.y0, h.y0), x1: Math.max(g.x1, h.x1), y1: Math.max(g.y1, h.y1), blobs: [...g.blobs, ...h.blobs] };
+      got.splice(i, 1);
+      i = got.length;
+    }
+    got.push(h);
   }
+  const out = got.map(({ key, x0, y0, x1, y1, blobs }) => {
+    const [l, t, r, b] = [x0, y0, x1, y1].map(Math.round);
+    const mask = hazeMask(blobs, l, t);
+    const m = mask ? `-webkit-mask-image:${mask};mask-image:${mask};` : "";
+    return `<i class="prop-haze" data-for="${key}" style="left:${l}px;top:${t}px;width:${r - l}px;height:${b - t}px;${m}"></i>`;
+  });
   const html = out.join("");
   if (box.dataset.k !== html) {
     box.dataset.k = html;

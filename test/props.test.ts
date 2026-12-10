@@ -265,12 +265,12 @@ describe("竹简、茶杯、茶壶", () => {
     }
   });
 
-  it("题签、新局页占着右边那一条（extras: false）：右边、右上角的不放，左下角你的杯照放；棋盘没摆不放", () => {
+  it("新局页、题签开着时没有另一套摆法：propsFor 里的竹简、茶具就是 extrasFor 只按棋盘和窗口摆的那一套；棋盘没摆不放", () => {
     for (const [name, o] of Object.entries(SIZES)) {
-      const l = propsFor({ kind: "gomoku", ...o, extras: false });
-      expect(types(l), name).toEqual(["bowl", "bowl", "cup"]);
-      const mine = mineOf(l)[0];
-      expect(mine && propsKey([mine]), name).toBe(propsKey(mineOf(propsFor({ kind: "gomoku", ...o }))));
+      const l = propsFor({ kind: "gomoku", ...o });
+      const extra = l.filter((p) => p.type === "bamboo" || p.type === "cup" || p.type === "teapot");
+      expect(propsKey(extra), name).toBe(propsKey(extrasFor({ kind: "gomoku", ...o })));
+      expect(hersOf(l).map((p) => p.type).sort(), name).toEqual(["cup", "teapot"]);
     }
     expect(extrasFor({ kind: "gomoku", W: 1200, H: 780, board: null })).toEqual([]);
   });

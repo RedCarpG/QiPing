@@ -1,7 +1,9 @@
-// 桌上的竹简、茶杯、茶壶（web/table-props.js、feel-props.js 的 extrasFor）和「字压在摆件上垫雾」（main.js 的 renderHazes、css/table.css 的 .prop-haze）：
+// 桌上的竹简、茶杯、茶壶（web/table-props.js、feel-props.js 的 extrasFor）和「字压在摆件上垫雾」（main.js 的 renderHazes、web/text-haze.js、css/table.css 的 .prop-haze）：
 // 罐 / 盒只按棋盘摆、不给字让路；中等窗口竹简放不下只放杯和壶；她那一句压到她的罐上时，字底下有一层糊开的雾。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用假时钟（pauseClock）。
+import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
 import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
@@ -19,6 +21,9 @@ const LEFT = { type: "left", available: true, left: { round: 4, day: 90, dayMax:
 const ACCESS = { type: "access", access: { debug: false, as: null, stage: 2, real: 2, stageName: "棋友", can: { blitz: true } } };
 // 844×390 罐底下一列写不下、挪到罐上一列写得下的一句（再长一点两处都要分开写，就留在罐底下）
 const SAY = { type: "her", id: "a", kind: "opening", text: "认真下哦，别赖我。", via: "line", done: true, turn: 0 };
+// 残局：一道三步杀（同 test/screens/layout-scenes.mjs）
+const BANK = JSON.parse(readFileSync(join(__dirname, "..", "web", "puzzles", "gomoku-win.json"), "utf8"));
+const PUZ = BANK.find((p: any) => p.kind === "vct" && p.n === 3 && p.level === 2) ?? BANK[0];
 /** 截图量出来的：她那只罐最高到左上「枰」下面这么多（feel-props.js 的 TOP_CLEAR）。 */
 const TOP_CLEAR = 56;
 
@@ -121,6 +126,89 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     expect(o.haze!.x1).toBeGreaterThanOrEqual(Math.min(o.herline.x1, her.x1));
     await page.close();
   }, 30_000);
+
+  /** 新局页（五子棋，不摆子）或残局：照 open 起页面，停在那一页。 */
+  async function openPage(w: number, h: number, which: "newpage" | "puzzle") {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    await pauseClock(page, new Date("2026-12-08T15:00:01+08:00"));
+    await page.goto(base);
+    await page.waitForFunction(() => !!window.__deliver);
+    const mode = which === "puzzle" ? { tab: "primer", mode: "puzzle", level: "adaptive" } : {};
+    await page.evaluate((ms: Msg[]) => ms.forEach((m) => window.__deliver(m)), [{ type: "prefs", prefs: { ...PREFS, ...mode }, talkLevel: "normal" }, LEFT, ACCESS]);
+    if (which === "puzzle") {
+      await page.evaluate(() => window.__boardGamesPrimer.puzzle("page"));
+      await page.evaluate((m: Msg) => window.__deliver(m), { type: "puzzle", view: { level: PUZ.level, done: 12, own: 9, total: BANK.length, puzzle: PUZ, brk: false } });
+    }
+    await page.clock.runFor(1500);
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish?.()));
+    await page.clock.runFor(100);
+    return page;
+  }
+  /** 竹简、茶具相对棋盘左上角的位置（取整），按种类排好。 */
+  const rel = (o: { props: P[]; board: { x: number; y: number; s: number } }) =>
+    o.props
+      .filter((p) => p.type === "bamboo" || p.type === "teapot" || (p.type === "cup" && p.who === "her"))
+      .map((p) => `${p.type}:${Math.round(p.x0 - o.board.x)},${Math.round(p.y0 - o.board.y)},${Math.round(p.x1 - p.x0)}`)
+      .sort();
+
+  it("新局页、残局：右边那一条的竹简、她的壶和杯照放，相对棋盘和下着时摆得一样（棋盘偏左、右边空出来的不算）", async () => {
+    for (const [w, h] of [
+      [1200, 780],
+      [844, 390],
+    ]) {
+      const play = await open(w, h);
+      const want = rel(await state(play));
+      await play.close();
+      expect(want.map((t) => t.split(":")[0]), `${w}`).toEqual(["bamboo", "cup", "teapot"]);
+      for (const which of ["newpage", "puzzle"] as const) {
+        const page = await openPage(w, h, which);
+        const st = await state(page);
+        expect(rel(st), `${w} ${which}`).toEqual(want);
+        await page.close();
+      }
+    }
+  }, 60_000);
+
+  it("新局页右栏、残局题签的字压在壶、杯、竹简上：一样一样的字底下垫雾（糊开、在字底下），栏里空着的地方不垫", async () => {
+    for (const [which, sel, key, zSel] of [
+      ["newpage", "#sheet .sheet-col", "sheet-col", "#sheet"],
+      ["puzzle", "#prdesk", "prdesk", "#prdesk"],
+    ] as const) {
+      const page = await openPage(1200, 780, which);
+      const { props } = await state(page);
+      const o = await page.evaluate(
+        ([sel, key, zSel]: string[]) => {
+          const wr = document.getElementById("wrap").getBoundingClientRect();
+          const box = (r: any) => ({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top });
+          const hazes = [...document.querySelectorAll(`.prop-haze[data-for="${key}"]`)];
+          const col = document.querySelector(sel);
+          return {
+            hazes: hazes.map((e: any) => box(e.getBoundingClientRect())),
+            blur: hazes[0] ? getComputedStyle(hazes[0]).backdropFilter : "",
+            masks: hazes.map((e: any) => e.style.maskImage || e.style.webkitMaskImage),
+            col: box(col.getBoundingClientRect()),
+            hazeZ: Number(getComputedStyle(document.getElementById("prop-hazes")).zIndex),
+            colZ: Number(getComputedStyle(document.querySelector(zSel)).zIndex),
+          };
+        },
+        [sel, key, zSel],
+      );
+      expect(o.hazes.length, which).toBeGreaterThan(0);
+      // 糊开 5px（摆件还认得出）
+      expect(o.blur, which).toContain("blur(5px)");
+      expect(o.hazeZ, which).toBeLessThan(o.colZ);
+      // 每一块雾都压着一样右边的摆件（摆件不挪，雾只在叠着的地方）
+      const right = props.filter((p) => p.type === "bamboo" || p.type === "teapot" || (p.type === "cup" && p.who === "her"));
+      for (const hz of o.hazes) expect(right.some((p) => p.x0 < hz.x1 && hz.x0 < p.x1 && p.y0 < hz.y1 && hz.y0 < p.y1), which).toBe(true);
+      // 形状是几团椭圆叠起来、往外淡到没有，不是一块框
+      for (const m of o.masks) {
+        expect(m, which).toMatch(/^radial-gradient\(/);
+        expect((m.match(/radial-gradient\(/g) ?? []).length, which).toBeGreaterThanOrEqual(3);
+        expect(m, which).toContain("transparent");
+      }
+      await page.close();
+    }
+  }, 40_000);
 
   it("1200×780：字不压摆件就不垫雾", async () => {
     const page = await open(1200, 780);
