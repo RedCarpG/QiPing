@@ -89,7 +89,7 @@
 .menu-head {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--sp-10);
   margin-bottom: 1.4rem;
 }
 .menu-h {
@@ -115,8 +115,8 @@
 }
 .menu-kinds {
   display: flex;
-  gap: 1.2rem;
-  margin: 0.6rem 0 1.2rem;
+  gap: var(--sp-12);
+  margin: var(--sp-06) 0 var(--sp-12);
 }
 .menu-kinds button {
   position: relative;
@@ -150,14 +150,14 @@
 .menu-modes {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.6rem 1.8rem;
-  margin: 0.5rem 0 0.4rem;
+  gap: var(--sp-06) 1.8rem;
+  margin: 0.5rem 0 var(--sp-04);
 }
 .menu-modes button,
 .menu-items button {
   position: relative;
   isolation: isolate;
-  padding: 0.3rem 0.1rem;
+  padding: var(--sp-03) var(--sp-01);
   font: 400 var(--fs-175)/var(--lh-tight) var(--font-song);
   letter-spacing: var(--ls-label);
   color: var(--table-text);
@@ -207,12 +207,12 @@
 .menu-items button {
   display: inline-flex;
   align-items: baseline;
-  gap: 1rem;
+  gap: var(--sp-10);
   width: auto;
   text-align: left;
   font-size: var(--fs-200);
   letter-spacing: var(--ls-wide);
-  padding: 0.45rem 0;
+  padding: var(--sp-04) 0;
 }
 .menu-items small {
   font-size: var(--fs-115);
@@ -235,7 +235,7 @@
 }
 .menu-rule {
   height: 1px;
-  margin: 1rem 0 0.6rem;
+  margin: var(--sp-10) 0 var(--sp-06);
   background: linear-gradient(90deg, color-mix(in srgb, var(--table-text) 40%, transparent), transparent);
 }
 .menu-keys {
@@ -254,11 +254,11 @@
   }
   .menu-items button {
     font-size: var(--fs-150);
-    padding: 0.28rem 0;
+    padding: var(--sp-03) 0;
     --mi-pad: 0.28rem;
   }
   .menu-head {
-    margin-bottom: 0.8rem;
+    margin-bottom: var(--sp-08);
   }
 }
 
@@ -396,7 +396,7 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
   scrollbar-width: none;
   /* 聚焦那一项的朱墨往左伸出去，滚动区留出那么宽，别被切掉 */
   margin-left: -1.6rem;
-  padding: 0.2rem 0 0.2rem 1.6rem;
+  padding: var(--sp-02) 0 var(--sp-02) var(--sp-16);
   /* 右边也留出收笔毛尖那么宽；多出来的这一条不接鼠标（底下的页、拖窗口照旧），只有每一项接 */
   margin-right: -3.6rem;
   padding-right: 3.6rem;
@@ -431,13 +431,13 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
   font-size: var(--fs-300);
 }
 .menu[data-fit="1"] .menu-kinds {
-  margin: 0.4rem 0 0.6rem;
+  margin: var(--sp-04) 0 var(--sp-06);
 }
 .menu[data-fit="1"] .menu-rule {
-  margin: 0.6rem 0 0.2rem;
+  margin: var(--sp-06) 0 var(--sp-02);
 }
 .menu[data-fit="1"] .menu-items button {
-  padding-block: 0.2rem;
+  padding-block: var(--sp-02);
   --mi-pad: 0.2rem;
 }
 /* 点进去的长页面：往下滚过了，上沿渐隐一段（data-more-above，main.js 的 markOverflow）；底下照旧 */
@@ -544,7 +544,7 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
    悬停、聚焦、选中的那一笔朱墨也铺满整行（右边化开）；行与行之间留一道缝，缝里、列表外面照旧能拖窗口（挂的 cirra.drag，按钮上不拖）。
    顶上的玩法：每一个的左右内边距补满原来的空，挨着排，字之间没有点不到的空。换棋那三枚本来就是整块。 */
 .menu-items li + li {
-  margin-top: 0.2rem;
+  margin-top: var(--sp-02);
 }
 .menu-items button {
   display: flex;
@@ -552,7 +552,7 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
   box-sizing: border-box;
   min-height: 36px;
   align-items: baseline;
-  padding-right: 1rem;
+  padding-right: var(--sp-10);
 }
 /* 笔刷：形状是一笔真的笔触（web/menu/brush.js 画好挂在 --mi-brush-0 … 上：起笔一顿、上下沿飞白、收笔散成毛尖），
    当遮罩用，颜色照旧是这里的朱。每行按第几行轮着用一张。还没画好时退回原来那一笔的轮廓。
@@ -627,7 +627,7 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
   transition: opacity 0.12s ease-out;
 }
 .menu-modes {
-  gap: 0.6rem 0;
+  gap: var(--sp-06) 0;
   margin-left: -0.9rem;
 }
 .menu-modes button,

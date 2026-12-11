@@ -6,7 +6,7 @@
 .primer-list.jr {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   /* 古籍体的数字默认是高低错落的，夹在中文里显小：一律用齐线数字 */
   font-variant-numeric: lining-nums;
 }
@@ -18,11 +18,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
-  margin: 0 0.6rem;
+  gap: var(--sp-06);
+  margin: 0 var(--sp-06);
 }
 .jr-serious .lbl {
-  margin-right: 0.4rem;
+  margin-right: var(--sp-04);
 }
 .jr .chip.on,
 .jr button.sel {
@@ -31,15 +31,15 @@
 }
 .jr-go {
   align-self: flex-start;
-  margin: 0.2rem 0.6rem;
+  margin: var(--sp-02) var(--sp-06);
 }
 /* 首页最底下「卡池几张 · 走完几趟」：和上面的说明、「出发」一样缩进（以前贴着左边，凸出来一截） */
 .jr-stats {
-  margin: 0.6rem 0.6rem 0;
+  margin: var(--sp-06) var(--sp-06) 0;
 }
 .jr-hist {
   list-style: none;
-  margin: 0 0.6rem;
+  margin: 0 var(--sp-06);
   padding: 0;
   font-size: var(--fs-115);
   color: var(--muted);
@@ -48,9 +48,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.4rem 0.8rem;
-  margin: 0 0.6rem;
-  padding: 0.6rem 1rem;
+  gap: var(--sp-04) var(--sp-08);
+  margin: 0 var(--sp-06);
+  padding: var(--sp-06) var(--sp-10);
   border: 1px solid var(--edge);
   border-radius: 1.4rem;
 }
@@ -73,8 +73,8 @@
 .jr-boss.jr-chips {
   display: grid;
   justify-items: center;
-  gap: 0.4rem;
-  padding: 0.2rem 0;
+  gap: var(--sp-04);
+  padding: var(--sp-02) 0;
   border: none;
   border-radius: 0;
 }
@@ -82,13 +82,13 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.5rem 0.8rem;
+  gap: 0.5rem var(--sp-08);
 }
 .jr-chip {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.35rem;
-  padding: 0.15rem 0.7rem;
+  gap: var(--sp-04);
+  padding: var(--sp-02) 0.7rem;
   font: inherit;
   font-size: var(--fs-115);
   color: var(--text);
@@ -134,7 +134,7 @@
   --jm-hill: 0.13;
   position: relative;
   flex: none;
-  margin: 0.2rem 0.6rem 0.4rem;
+  margin: var(--sp-02) var(--sp-06) var(--sp-04);
   color: var(--text);
 }
 :root[data-theme="dark"] .jr-map {
@@ -174,7 +174,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--sp-03);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -192,7 +192,7 @@
   justify-content: center;
   min-width: 2.5rem;
   height: 2.5rem;
-  padding: 0 0.3rem;
+  padding: 0 var(--sp-03);
   box-sizing: border-box;
   border: 0.11rem solid color-mix(in srgb, var(--text) 38%, transparent);
   border-radius: 0.3rem;
@@ -255,7 +255,7 @@ button.jr-node.open:hover .jr-seal {
 .jr-node.boss .jr-seal {
   height: auto;
   min-width: 3.2rem;
-  padding: 0.15rem 0.35rem;
+  padding: var(--sp-02) var(--sp-04);
   border: 0.2rem solid var(--vermilion);
   border-radius: 0.35rem;
   background: color-mix(in srgb, var(--jm-paper) 78%, transparent);
@@ -270,7 +270,7 @@ button.jr-node.open:hover .jr-seal {
 }
 /* 每层的天：纸左边让出一列，每层一个墨线小记号（日、云、雾、雨、雷雨、雪、月），竖着对着那一层 */
 .jr-map.skies {
-  margin-left: 3.2rem;
+  margin-left: var(--sp-32);
 }
 .jr-sky {
   position: absolute;
@@ -315,16 +315,16 @@ button.jr-node.open:hover .jr-seal {
 }
 .jr-cards {
   display: flex;
-  gap: 0.8rem;
-  margin: 0 0.6rem;
+  gap: var(--sp-08);
+  margin: 0 var(--sp-06);
 }
 .jr-card {
   flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.8rem 1rem;
+  gap: var(--sp-03);
+  padding: var(--sp-08) var(--sp-10);
   border: 1px solid var(--edge);
   border-radius: 0.6rem;
   background: var(--panel, var(--plate));
@@ -364,7 +364,7 @@ button.jr-card:not([disabled]):hover,
   color: var(--muted);
 }
 .jr-cards.small .jr-card {
-  padding: 0.4rem 0.8rem;
+  padding: var(--sp-04) var(--sp-08);
 }
 .jr-cards.small .jr-text,
 .jr-cards.small .jr-how {
@@ -372,17 +372,17 @@ button.jr-card:not([disabled]):hover,
 }
 .jr > .chip {
   align-self: flex-start;
-  margin: 0.2rem 0.6rem;
+  margin: var(--sp-02) var(--sp-06);
 }
 .jr-hand {
   list-style: none;
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--sp-06);
   padding: 0;
   font-size: var(--fs-115);
 }
 .jr-hand li {
-  margin: 0.2rem 0;
-  padding-left: 0.6rem;
+  margin: var(--sp-02) 0;
+  padding-left: var(--sp-06);
   border-left: 0.2rem solid var(--edge);
 }
 .jr-hand li.curse {
@@ -397,16 +397,16 @@ button.jr-card:not([disabled]):hover,
 .jr-hand-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--sp-04);
   list-style: none;
-  margin: 0.2rem 0 0.4rem;
+  margin: var(--sp-02) 0 var(--sp-04);
   padding: 0;
 }
 .jr-hand-tag {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.3rem;
-  padding: 0.15rem 0.6rem;
+  gap: var(--sp-03);
+  padding: var(--sp-02) var(--sp-06);
   font: inherit;
   font-size: var(--fs-115);
   color: var(--text);
@@ -436,7 +436,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-hand-more {
   margin: 0 0 0.5rem;
-  padding-left: 0.6rem;
+  padding-left: var(--sp-06);
   border-left: 0.2rem solid var(--edge);
   font-size: var(--fs-115);
   color: var(--muted);
@@ -445,7 +445,7 @@ button.jr-card:not([disabled]):hover,
   display: none;
 }
 .jr-quit {
-  margin: 0.4rem 0;
+  margin: var(--sp-04) 0;
 }
 .note.warn {
   color: var(--vermilion);
@@ -471,9 +471,9 @@ button.jr-card:not([disabled]):hover,
 /* 干粮：三个小点，吃掉的空着 */
 .jr-food {
   display: inline-flex;
-  gap: 0.35rem;
+  gap: var(--sp-04);
   vertical-align: -0.05em;
-  margin: 0 0.3rem;
+  margin: 0 var(--sp-03);
 }
 .jr-food i {
   width: 0.9rem;
@@ -502,7 +502,7 @@ button.jr-card:not([disabled]):hover,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin: 0.1rem 0 0.6rem;
+  margin: var(--sp-01) 0 var(--sp-06);
   padding-bottom: 0.5rem;
   background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
 }
@@ -510,8 +510,8 @@ button.jr-card:not([disabled]):hover,
 .jr-cardsline {
   display: flex;
   align-items: baseline;
-  gap: 0.6rem;
-  margin: 0.4rem 0;
+  gap: var(--sp-06);
+  margin: var(--sp-04) 0;
   font-size: var(--fs-115);
 }
 .jr-cardsline-text {
@@ -526,27 +526,27 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-cardsline-text .lbl {
   display: inline;
-  margin-right: 0.6rem;
+  margin-right: var(--sp-06);
 }
 .jr-cardsline-btn {
   flex: none;
   font: var(--fs-115)/var(--lh-read) var(--font-song);
   letter-spacing: var(--ls-text);
   color: var(--accent);
-  padding: 0 0.2rem;
+  padding: 0 var(--sp-02);
   white-space: nowrap;
   text-decoration: underline dotted;
   text-underline-offset: 0.3rem;
 }
 .jr-foodline {
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--sp-06);
   font-size: var(--fs-130);
 }
 /* 卡上的「初 / 精」：名字右边一枚小签；精是朱底白字 */
 .jr-name {
   display: flex;
   align-items: baseline;
-  gap: 0.6rem;
+  gap: var(--sp-06);
 }
 .jr-grade {
   flex: none;
@@ -574,7 +574,7 @@ button.jr-card:not([disabled]):hover,
 /* 卡底「磨过以后：……」 */
 .jr-up {
   margin-top: auto;
-  padding-top: 0.4rem;
+  padding-top: var(--sp-04);
   border-top: 1px dashed var(--hair);
   font-size: var(--fs-115);
   color: var(--muted);
@@ -593,13 +593,13 @@ button.jr-card:not([disabled]):hover,
   align-items: flex-end;
   justify-content: center;
   gap: 0;
-  margin: 0.4rem 0.6rem 0;
+  margin: var(--sp-04) var(--sp-06) 0;
 }
 .jr-stop {
   position: relative;
   display: grid;
   justify-items: center;
-  gap: 0.3rem;
+  gap: var(--sp-03);
   min-width: 4.4rem;
 }
 /* 印和印之间一笔淡墨，像舆图上的路 */
@@ -630,7 +630,7 @@ button.jr-card:not([disabled]):hover,
 .jr-stop.boss .jr-seal {
   height: auto;
   min-width: 3.2rem;
-  padding: 0.2rem 0.35rem;
+  padding: var(--sp-02) var(--sp-04);
   border: 0.2rem solid var(--vermilion);
   background: var(--vermilion);
   font-size: var(--fs-150);
@@ -655,14 +655,14 @@ button.jr-card:not([disabled]):hover,
 .jr-pack {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-  gap: 0.8rem;
-  margin: 0.4rem 0.6rem 0;
+  gap: var(--sp-08);
+  margin: var(--sp-04) var(--sp-06) 0;
 }
 .jr-pack-item {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: auto auto;
-  column-gap: 0.8rem;
+  column-gap: var(--sp-08);
   align-items: center;
   padding: 0.7rem 0.9rem;
   border-top: 1px solid var(--edge);
@@ -716,7 +716,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-pack-ways {
   display: flex;
-  gap: 0.15rem;
+  gap: var(--sp-02);
 }
 .jr-pack-ways .jr-way {
   width: 1.6rem;
@@ -725,7 +725,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr .jr-go {
   align-self: center;
-  margin: 0.6rem auto 0.2rem;
+  margin: var(--sp-06) auto var(--sp-02);
   padding: 0.5rem 2.8rem;
   font-size: var(--fs-150);
   letter-spacing: var(--ls-title);
@@ -742,17 +742,17 @@ button.jr-card:not([disabled]):hover,
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0.6rem 1.2rem;
-  margin: 0.4rem 0.6rem 0;
+  gap: var(--sp-06) var(--sp-12);
+  margin: var(--sp-04) var(--sp-06) 0;
 }
 .jr-hist-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--sp-06);
 }
 .jr-log .jr-hist {
   display: flex;
-  gap: 0.4rem;
+  gap: var(--sp-04);
   margin: 0;
 }
 /* 最近几趟：一枚小签一趟，大字是到了第几层，打通的朱框 */
@@ -760,7 +760,7 @@ button.jr-card:not([disabled]):hover,
   display: grid;
   justify-items: center;
   min-width: 2.4rem;
-  padding: 0.15rem 0.3rem;
+  padding: var(--sp-02) var(--sp-03);
   border: 1px solid var(--edge);
   border-radius: 0.25rem;
   line-height: var(--lh-tight);
@@ -779,7 +779,7 @@ button.jr-card:not([disabled]):hover,
   color: var(--vermilion);
 }
 .jr-fold {
-  margin: 0.2rem 0.6rem 0;
+  margin: var(--sp-02) var(--sp-06) 0;
   text-align: center;
 }
 .jr-fold summary {
@@ -802,7 +802,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-fold .pr-note {
   max-width: 40rem;
-  margin: 0.4rem auto 0;
+  margin: var(--sp-04) auto 0;
 }
 .jr .jr-stats {
   text-align: center;
@@ -811,7 +811,7 @@ button.jr-card:not([disabled]):hover,
 /* ── 刚走完一趟的收尾手卷（renderHomeAfter）、这一关没过（renderFailed）── */
 .jr-tag {
   display: inline-block;
-  padding: 0.1rem 0.7rem;
+  padding: var(--sp-01) 0.7rem;
   font-size: var(--fs-115);
   line-height: var(--lh-read);
   color: var(--text);
@@ -826,9 +826,9 @@ button.jr-card:not([disabled]):hover,
 .jr-scroll {
   display: grid;
   justify-items: center;
-  gap: 0.8rem;
-  margin: 0.4rem auto 0;
-  padding: 1.2rem 2rem 1.3rem;
+  gap: var(--sp-08);
+  margin: var(--sp-04) auto 0;
+  padding: var(--sp-12) var(--sp-20) 1.3rem;
   max-width: 46rem;
   width: calc(100% - 1.2rem);
   box-sizing: border-box;
@@ -839,7 +839,7 @@ button.jr-card:not([disabled]):hover,
 .jr-scroll-head {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--sp-10);
 }
 .jr-scroll-head b {
   font: 400 var(--fs-200)/var(--lh-tight) var(--font-scene);
@@ -910,10 +910,10 @@ button.jr-card:not([disabled]):hover,
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0.4rem 0.5rem;
+  gap: var(--sp-04) 0.5rem;
 }
 .jr-scroll-cards small {
-  margin-right: 0.3rem;
+  margin-right: var(--sp-03);
   font-size: var(--fs-115);
   color: var(--muted);
 }
@@ -925,7 +925,7 @@ button.jr-card:not([disabled]):hover,
   display: grid;
   justify-items: center;
   gap: 0.5rem;
-  margin: 1.2rem 0.6rem 0.2rem;
+  margin: var(--sp-12) var(--sp-06) var(--sp-02);
 }
 .jr-food.big {
   gap: 1.3rem;
@@ -963,18 +963,18 @@ button.jr-card:not([disabled]):hover,
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.4rem 0.5rem;
-  margin: 0.2rem 0.6rem;
+  gap: var(--sp-04) 0.5rem;
+  margin: var(--sp-02) var(--sp-06);
 }
 .jr-lose-warn {
-  margin: 0.2rem 0.6rem 0;
+  margin: var(--sp-02) var(--sp-06) 0;
   text-align: center;
   font-size: var(--fs-130);
   color: var(--vermilion);
 }
 .jr-lose-acts {
   justify-content: center;
-  margin-top: 0.8rem;
+  margin-top: var(--sp-08);
 }
 .jr .chip.ink.last {
   background: var(--vermilion);
@@ -1108,7 +1108,7 @@ button.jr-card:not([disabled]):hover,
   fill: color-mix(in srgb, var(--text) 18%, transparent);
 }
 .jr-tea-head {
-  margin: 0 0.6rem;
+  margin: 0 var(--sp-06);
 }
 .jr-tea-head .pr-title {
   margin: 0;
@@ -1116,7 +1116,7 @@ button.jr-card:not([disabled]):hover,
   letter-spacing: var(--ls-title);
 }
 .jr-tea-sub {
-  margin: 0.2rem 0 0;
+  margin: var(--sp-02) 0 0;
   font-size: var(--fs-115);
   color: var(--muted);
 }
@@ -1124,8 +1124,8 @@ button.jr-card:not([disabled]):hover,
 .jr-tea {
   display: grid;
   grid-template-columns: minmax(0, 25rem);
-  gap: 0.8rem;
-  margin: 0.6rem 0.6rem 0;
+  gap: var(--sp-08);
+  margin: var(--sp-06) var(--sp-06) 0;
   align-items: stretch;
 }
 .jr-tea section {
@@ -1138,7 +1138,7 @@ button.jr-card:not([disabled]):hover,
   align-items: center;
   gap: 0.9rem;
   width: 100%;
-  padding: 0.65rem 1rem;
+  padding: var(--sp-06) var(--sp-10);
   font: inherit;
   text-align: left;
   white-space: normal;
@@ -1179,7 +1179,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-tea-body {
   display: grid;
-  gap: 0.15rem;
+  gap: var(--sp-02);
   min-width: 0;
 }
 .jr-tea h4,
@@ -1205,8 +1205,8 @@ button.jr-card:not([disabled]):hover,
 .jr-tea-pick {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  margin: 0.6rem 0.6rem 0;
+  gap: var(--sp-06);
+  margin: var(--sp-06) var(--sp-06) 0;
   padding: 0.9rem 1.1rem 1.1rem;
   border: 1px solid var(--edge);
   border-radius: 0.6rem;
@@ -1220,13 +1220,13 @@ button.jr-card:not([disabled]):hover,
   position: relative;
 }
 .jr-tea-keys {
-  margin: 0.2rem 0.6rem 0;
+  margin: var(--sp-02) var(--sp-06) 0;
 }
 /* 赌注：那张诅咒 + 三行说明 */
 .jr-wager {
   display: flex;
-  gap: 1.2rem;
-  margin: 0 0.6rem;
+  gap: var(--sp-12);
+  margin: 0 var(--sp-06);
   align-items: stretch;
 }
 .jr-wager .jr-card {
@@ -1247,8 +1247,8 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-row {
   display: flex;
-  gap: 0.8rem;
-  margin: 0.2rem 0.6rem;
+  gap: var(--sp-08);
+  margin: var(--sp-02) var(--sp-06);
   flex-wrap: wrap;
 }
 /* ── 游历的路数（docs/board-games/journey-cards-redesign.md §3、§11）：卡面上的路数印、侧边栏按路数排、会成路的那一行 ── */
@@ -1296,8 +1296,8 @@ button.jr-card:not([disabled]):hover,
 }
 /* 拿了这一张会成路：卡下面一行，左边一道朱 */
 .jr-combo {
-  margin: 0.2rem 0.6rem;
-  padding: 0.6rem 1rem;
+  margin: var(--sp-02) var(--sp-06);
+  padding: var(--sp-06) var(--sp-10);
   border-left: 0.25rem solid var(--vermilion);
   background: var(--seal-bg);
   font: var(--fs-130)/var(--lh-read) var(--font-song);
@@ -1312,7 +1312,7 @@ button.jr-card:not([disabled]):hover,
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin: 0.6rem 0 0.2rem;
+  margin: var(--sp-06) 0 var(--sp-02);
   font: 400 var(--fs-130)/var(--lh-ui) var(--font-scene);
   letter-spacing: var(--ls-label);
 }
@@ -1334,8 +1334,8 @@ button.jr-card:not([disabled]):hover,
   font-size: var(--fs-115);
 }
 .jr-made {
-  margin: 0 0 0.3rem;
-  padding-left: 0.6rem;
+  margin: 0 0 var(--sp-03);
+  padding-left: var(--sp-06);
   border-left: 0.2rem solid var(--vermilion);
   font-size: var(--fs-115);
 }
@@ -1382,7 +1382,7 @@ button.jr-card:not([disabled]):hover,
 .jr-hgroup {
   position: relative;
   display: flex;
-  gap: 0.3rem;
+  gap: var(--sp-03);
   align-items: flex-end;
 }
 .jr-deck.her .jr-hgroup {
@@ -1391,8 +1391,8 @@ button.jr-card:not([disabled]):hover,
 /* 成了路的那一束：左边一枚横着的小朱印写成路的名字 */
 .jr-hmade {
   align-self: flex-end;
-  margin: 0 0.1rem 0.6rem 0;
-  padding: 0.15rem 0.3rem;
+  margin: 0 var(--sp-01) var(--sp-06) 0;
+  padding: var(--sp-02) var(--sp-03);
   border-radius: 0.2rem;
   background: var(--vermilion);
   color: var(--seal-ink);
@@ -1406,11 +1406,11 @@ button.jr-card:not([disabled]):hover,
   width: var(--cw);
   height: var(--ch);
   margin: 0;
-  padding: 0.3rem 0.2rem;
+  padding: var(--sp-03) var(--sp-02);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--sp-04);
   border: 1px solid var(--dedge);
   border-radius: 0.3rem;
   background: var(--dpaper);
@@ -1443,12 +1443,12 @@ button.jr-card:not([disabled]):hover,
   white-space: nowrap;
 }
 .jr-hname small {
-  margin-left: 0.1rem;
+  margin-left: var(--sp-01);
   color: var(--vermilion);
   font-size: var(--fs-100);
 }
 .jr-hname small.top {
-  padding: 0 0.15rem;
+  padding: 0 var(--sp-02);
   border-radius: 0.15rem;
   background: var(--vermilion);
   color: var(--seal-ink);
@@ -1474,7 +1474,7 @@ button.jr-card:not([disabled]):hover,
 .jr-hway {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: var(--sp-02);
   font: var(--fs-085) var(--font-song);
   color: var(--muted);
   white-space: nowrap;
@@ -1553,7 +1553,7 @@ button.jr-card:not([disabled]):hover,
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0.6rem 0.5rem 0.5rem;
+  padding: var(--sp-06) 0.5rem 0.5rem;
   border-radius: 0.5rem;
   background: var(--vermilion);
   color: var(--seal-ink);
@@ -1601,8 +1601,8 @@ button.jr-card:not([disabled]):hover,
 .jr-oops {
   /* 小笺的纸色跟着主题（同 paper.css 那几张纸）：浅色旧宣纸，深色染了墨的旧纸，字照主题的 --text */
   --slip-bg: rgb(244 235 216);
-  margin: 0.6rem 0 0.4rem;
-  padding: 0.7rem 0.9rem 0.8rem;
+  margin: var(--sp-06) 0 var(--sp-04);
+  padding: 0.7rem 0.9rem var(--sp-08);
   border-radius: 0.6rem;
   background: var(--slip-bg);
   box-shadow: 0 0.2rem 0.8rem rgb(0 0 0 / 0.14), 0 0 0 1px var(--edge);
@@ -1620,8 +1620,8 @@ button.jr-card:not([disabled]):hover,
 .jr-oops-head {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 0.35rem;
+  gap: var(--sp-06);
+  margin-bottom: var(--sp-04);
 }
 .jr-oops-seal {
   display: grid;
@@ -1637,7 +1637,7 @@ button.jr-card:not([disabled]):hover,
 /* 机会：两枚小印，用掉的裂开、淡下去 */
 .jr-oops-lives {
   display: inline-flex;
-  gap: 0.3rem;
+  gap: var(--sp-03);
 }
 .jr-oops-lives i {
   width: 0.9rem;
@@ -1683,7 +1683,7 @@ button.jr-card:not([disabled]):hover,
   content: none;
 }
 .jr-oops-tip {
-  margin: 0.4rem 0 0;
+  margin: var(--sp-04) 0 0;
   font-size: var(--fs-115);
   color: var(--muted);
 }
@@ -1697,7 +1697,7 @@ button.jr-card:not([disabled]):hover,
   align-items: center;
   justify-content: center;
   gap: 0.9rem;
-  padding-bottom: 2.4rem;
+  padding-bottom: var(--sp-24);
   min-width: 0;
 }
 .jr-stage > * {
@@ -1715,7 +1715,7 @@ button.jr-card:not([disabled]):hover,
 .jr-pick .jr-cards {
   align-self: stretch;
   justify-content: center;
-  gap: 1rem;
+  gap: var(--sp-10);
 }
 .jr-pick .jr-card {
   flex: 0 1 22rem;
@@ -1734,7 +1734,7 @@ button.jr-card:not([disabled]):hover,
 /* 四选一：卡挤一点，名字小一号，别折行 */
 .jr-pick .jr-cards[data-n="4"] .jr-card {
   flex: 1 1 0;
-  padding: 1rem 1.1rem;
+  padding: var(--sp-10) 1.1rem;
 }
 .jr-pick .jr-cards[data-n="4"] .jr-name {
   font-size: var(--fs-150);
@@ -1755,7 +1755,7 @@ button.jr-card:not([disabled]):hover,
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem 1.2rem;
+  gap: var(--sp-06) var(--sp-12);
 }
 .jr-pick .jr-fold {
   margin: 0;
@@ -1778,7 +1778,7 @@ button.jr-card:not([disabled]):hover,
 .jr-stage .jr-wager .jr-card {
   grid-area: card;
   min-height: 17rem;
-  padding: 1.2rem 1.4rem;
+  padding: var(--sp-12) 1.4rem;
   font-size: var(--fs-150);
   opacity: 1;
   background: var(--sheet-bg, var(--panel));
@@ -1794,7 +1794,7 @@ button.jr-card:not([disabled]):hover,
   align-content: center;
   gap: 0.5rem;
   min-height: 13rem;
-  padding: 1.2rem 0.8rem;
+  padding: var(--sp-12) var(--sp-08);
   border: 1px solid var(--edge);
   border-radius: 0.6rem;
   background: var(--sheet-bg, var(--panel));
@@ -1834,7 +1834,7 @@ button.jr-card:not([disabled]):hover,
   color: var(--muted);
 }
 .jr-slip .jr-food {
-  gap: 0.6rem;
+  gap: var(--sp-06);
   margin: 0;
 }
 .jr-slip .jr-food i {
@@ -1873,12 +1873,12 @@ button.jr-card:not([disabled]):hover,
 .jr-bet-only::before,
 .jr-bet-only::after {
   content: "—";
-  margin: 0 0.6rem;
+  margin: 0 var(--sp-06);
   opacity: 0.5;
 }
 .jr-stage .jr-bet-acts {
   justify-content: center;
-  margin: 0.2rem 0 0;
+  margin: var(--sp-02) 0 0;
 }
 
 /* ── 游历换页的过渡（web/journey/view-shell.js 的 swapTo）：棋盘那一块从中间晕开，像一滴墨在纸上化开；0.42 秒，不挡操作 ── */
@@ -1922,7 +1922,7 @@ button.jr-card:not([disabled]):hover,
    路线的印下不再标字（关主下的「她」留着）；「6 层 · 约 20 分钟」降成一行淡小字（整句在悬停）；
    行囊三样只留图和叫法（带数的写数），怎么用在悬停和「?」里（那一句留给读屏）；卡池几张 · 走过几趟挪到右下角，一行淡字当落款。 */
 .jr .jr-route {
-  margin-top: 1.2rem;
+  margin-top: var(--sp-12);
 }
 .jr .jr-stop small.hush {
   visibility: hidden;
@@ -1936,8 +1936,8 @@ button.jr-card:not([disabled]):hover,
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 1.6rem 4.5rem;
-  margin: 1.4rem 0.6rem 1rem;
+  gap: var(--sp-16) 4.5rem;
+  margin: 1.4rem var(--sp-06) var(--sp-10);
 }
 .jr .jr-pack-item {
   display: flex;
@@ -1955,7 +1955,7 @@ button.jr-card:not([disabled]):hover,
 .jr .jr-pack-item b {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: var(--sp-03);
   font: 400 var(--fs-115)/var(--lh-tight) var(--font-scene);
   letter-spacing: var(--ls-title);
   color: var(--muted);

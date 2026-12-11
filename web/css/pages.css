@@ -4,7 +4,7 @@
 
 /* ── 菜单里的页（#side）里面的东西：页、记录、问她、设置的控件；#side 这个框本身见「点进去的页」 ── */
 button.icon {
-  padding: 0 0.4rem;
+  padding: 0 var(--sp-04);
   font: 300 var(--fs-175)/2.2rem var(--font-song);
   letter-spacing: 0;
   color: var(--muted);
@@ -24,11 +24,11 @@ button.icon::after {
 
 .sub2 {
   display: flex;
-  gap: 1rem;
+  gap: var(--sp-10);
   align-items: baseline;
   font-size: var(--fs-115);
   color: var(--muted);
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--sp-06);
   letter-spacing: var(--ls-text);
 }
 .sub2 button {
@@ -60,7 +60,7 @@ button.icon::after {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
-  padding: 0.2rem 0.2rem 0.6rem 0;
+  padding: var(--sp-02) var(--sp-02) var(--sp-06) 0;
   scrollbar-width: thin;
   scrollbar-color: var(--hair) transparent;
   mask-image: linear-gradient(180deg, transparent, #000 2.8rem);
@@ -104,7 +104,7 @@ button.icon::after {
   font: var(--fs-175)/var(--lh-tight) var(--font-brush);
   color: var(--ink-brown);
   letter-spacing: var(--ls-text);
-  margin-bottom: 0.15rem;
+  margin-bottom: var(--sp-02);
 }
 .e.her.brush-head .br {
   display: block;
@@ -117,7 +117,7 @@ button.icon::after {
 .e.you p {
   display: inline-block;
   text-align: left;
-  padding: 0.3rem 0.9rem;
+  padding: var(--sp-03) 0.9rem;
   border: 1px solid var(--hair);
   border-radius: 0.3rem;
   background: var(--accent-soft);
@@ -135,7 +135,7 @@ button.icon::after {
   letter-spacing: var(--ls-text);
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   font-family: var(--font-song);
 }
 .e.mv::before,
@@ -169,7 +169,7 @@ button.icon::after {
   height: 0.4rem;
   border-radius: 50%;
   background: currentColor;
-  margin: 0 0.2rem;
+  margin: 0 var(--sp-02);
   vertical-align: 0.2rem;
   animation: dot 1.2s ease-in-out infinite;
 }
@@ -191,13 +191,13 @@ button.icon::after {
 
 .quick {
   display: flex;
-  gap: 0.6rem;
-  margin: 0.4rem 0 0.6rem;
+  gap: var(--sp-06);
+  margin: var(--sp-04) 0 var(--sp-06);
   flex-wrap: wrap;
 }
 .chip {
   font: var(--fs-115)/var(--lh-ui) var(--font-song);
-  padding: 0.2rem 0.9rem;
+  padding: var(--sp-02) 0.9rem;
   border: 1px solid var(--edge);
   border-radius: 0.3rem;
   color: var(--text);
@@ -221,7 +221,7 @@ button.icon::after {
   display: flex;
   align-items: baseline;
   border-bottom: 1px solid var(--edge);
-  padding: 0.2rem 0.2rem 0.3rem;
+  padding: var(--sp-02) var(--sp-02) var(--sp-03);
 }
 .input input {
   flex: 1;
@@ -231,7 +231,7 @@ button.icon::after {
   background: none;
   font: var(--fs-130)/var(--lh-read) var(--font-song);
   color: var(--text);
-  padding: 0.2rem 0;
+  padding: var(--sp-02) 0;
   user-select: text;
 }
 .input input::placeholder {
@@ -246,7 +246,7 @@ button.icon::after {
   color: var(--muted);
 }
 .slow {
-  margin: 0.4rem 0 0;
+  margin: var(--sp-04) 0 0;
   font-size: var(--fs-115);
   color: var(--muted);
 }
@@ -263,7 +263,7 @@ button.icon::after {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 0.2rem;
+  gap: var(--sp-02);
   max-height: 48%;
   overflow-y: auto;
   flex: none;
@@ -275,8 +275,8 @@ button.icon::after {
   /* 棋种小字印 · 几点、玩法 / 执什么几手 · 输赢那枚印 */
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0 0.8rem;
-  padding: 0.45rem 0.6rem;
+  gap: 0 var(--sp-08);
+  padding: var(--sp-04) var(--sp-06);
   border-radius: 0.3rem;
   text-align: left;
   font: var(--fs-115)/var(--lh-ui) var(--font-song);
@@ -292,11 +292,11 @@ button.icon::after {
 }
 /* 按天分组：同一天的头一条上面一行日期（小节头），一道细线 */
 .recs li.first:not(:first-child) {
-  margin-top: 0.6rem;
+  margin-top: var(--sp-06);
 }
 .rec-day {
-  margin: 0 0.6rem 0.15rem;
-  padding-bottom: 0.15rem;
+  margin: 0 var(--sp-06) var(--sp-02);
+  padding-bottom: var(--sp-02);
   border-bottom: 1px solid var(--hair, var(--edge));
   font: 400 var(--fs-100)/var(--lh-ui) var(--font-song);
   letter-spacing: var(--ls-label);
@@ -360,40 +360,40 @@ button.icon::after {
 .recs .empty {
   display: flex;
   align-items: center;
-  gap: 1.2rem;
-  padding: 1rem 0.6rem;
+  gap: var(--sp-12);
+  padding: var(--sp-10) var(--sp-06);
 }
 .recs .rec-new {
   display: inline-block;
   width: auto;
-  padding: 0.3rem 1.6rem;
+  padding: var(--sp-03) var(--sp-16);
   letter-spacing: var(--ls-label);
   border-color: color-mix(in srgb, var(--vermilion) 55%, var(--edge));
 }
 .rec-empty p {
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--sp-06);
   font-size: var(--fs-115);
   color: var(--muted);
 }
 .recs-more {
-  margin: 0.6rem 0 0.2rem;
+  margin: var(--sp-06) 0 var(--sp-02);
   text-align: center;
 }
 /* 「再看 30 局」：实线小签，看得出是按钮 */
 .recs-more .chip {
   font: var(--fs-115)/var(--lh-ui) var(--font-song);
   letter-spacing: var(--ls-text);
-  padding: 0.3rem 1.4rem;
+  padding: var(--sp-03) 1.4rem;
 }
 #oldhead {
-  margin: 0.8rem 0 0.4rem;
+  margin: var(--sp-08) 0 var(--sp-04);
 }
 
 /* 复盘 */
 .sum {
   font: var(--fs-150)/var(--lh-ui) var(--font-song);
   color: var(--ink-brown);
-  margin: 0 0 0.8rem;
+  margin: 0 0 var(--sp-08);
 }
 /* 引擎还在分析这一局：页底一个很小的加载提示（「分析中」加三个跳的点）；字不另外调淡，对比度够 3:1 */
 #rv-note.busy .think {
@@ -410,7 +410,7 @@ button.icon::after {
 /* 复盘页头上那一句（往局的总评、算法的一句）小一号：折线、记谱才是这一页的主角 */
 #rv-sum {
   font-size: var(--fs-115);
-  margin-bottom: 0.6rem;
+  margin-bottom: var(--sp-06);
 }
 .chart svg {
   display: block;
@@ -457,15 +457,15 @@ button.icon::after {
 }
 .tps {
   list-style: none;
-  margin: 0.6rem 0 0;
+  margin: var(--sp-06) 0 0;
   padding: 0;
   font-size: var(--fs-115);
 }
 .tps li {
   display: flex;
-  gap: 0.8rem;
+  gap: var(--sp-08);
   align-items: baseline;
-  padding: 0.3rem 0.4rem;
+  padding: var(--sp-03) var(--sp-04);
   border-radius: 0.3rem;
 }
 .tps li .d {
@@ -487,9 +487,9 @@ button.icon::after {
 .tps button {
   width: 100%;
   display: flex;
-  gap: 0.8rem;
+  gap: var(--sp-08);
   align-items: baseline;
-  padding: 0.3rem 0.5rem;
+  padding: var(--sp-03) 0.5rem;
   border-radius: 0.3rem;
   text-align: left;
   font: var(--fs-130)/var(--lh-ui) var(--font-song);
@@ -521,7 +521,7 @@ button.icon::after {
 .tps li:has(> .contest) {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--sp-04);
 }
 .tps li > button:first-child {
   flex: 1;
@@ -531,7 +531,7 @@ button.icon::after {
   flex: none;
   width: auto;
   position: relative;
-  padding: 0.25rem 0.55rem 0.2rem;
+  padding: var(--sp-03) var(--sp-06) var(--sp-02);
   border-radius: 1px;
   font: var(--fs-100)/var(--lh-tight) var(--font-song);
   letter-spacing: var(--ls-label);
@@ -566,13 +566,13 @@ button.icon::after {
 .tps button.contest.thinking .think i {
   width: 0.3rem;
   height: 0.3rem;
-  margin: 0 0.12rem;
+  margin: 0 var(--sp-01);
   vertical-align: 0.15rem;
 }
 /* 翻案：一方朱印（字朱、框朱，底透一点朱），比签正一点 */
 .tps button.contest.won {
   rotate: 4deg;
-  padding: 0.15rem 0.35rem;
+  padding: var(--sp-02) var(--sp-04);
   font: 700 var(--fs-100)/var(--lh-tight) var(--font-song);
   letter-spacing: var(--ls-text);
   color: var(--vermilion);
@@ -638,7 +638,7 @@ button.icon::after {
   flex: none;
   overflow: visible;
   mask-image: none;
-  margin-top: 0.6rem;
+  margin-top: var(--sp-06);
   min-height: 6rem;
 }
 /* 没有记录的局：她讲不了，这一块不占地方（转折点下面直接是那一句和按钮） */
@@ -650,7 +650,7 @@ button.icon::after {
   margin-top: 0;
 }
 #p-review > .note {
-  margin: 0.4rem 0 0;
+  margin: var(--sp-04) 0 0;
   font-size: var(--fs-115);
   color: var(--muted);
 }
@@ -658,7 +658,7 @@ button.icon::after {
   display: none;
 }
 .rv-go {
-  margin: 0.8rem 0 0;
+  margin: var(--sp-08) 0 0;
 }
 .rv-go:has(> [hidden]) {
   display: none;
@@ -667,8 +667,8 @@ button.icon::after {
 .rv-acts {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.45rem;
-  margin: 0.35rem 0 0.1rem;
+  gap: var(--sp-04);
+  margin: var(--sp-04) 0 var(--sp-01);
 }
 .rv-acts .ib {
   display: inline-grid;
@@ -713,11 +713,11 @@ button.icon::after {
 .rv-tag {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--sp-04);
   width: max-content;
   max-width: 100%;
-  margin: 0.1rem 0 0.25rem;
-  padding: 0.05rem 0.6rem;
+  margin: var(--sp-01) 0 var(--sp-03);
+  padding: 0.05rem var(--sp-06);
   border: 1px solid var(--edge);
   border-radius: 0.7rem;
   font: var(--fs-085)/var(--lh-ui) var(--font-song);
@@ -742,8 +742,8 @@ button.icon::after {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.15rem 0.3rem;
-  margin: 0.3rem 0 0.2rem;
+  gap: var(--sp-02) var(--sp-03);
+  margin: var(--sp-03) 0 var(--sp-02);
 }
 .rv-card .rv-steps button.step {
   width: auto;
@@ -751,9 +751,9 @@ button.icon::after {
   text-align: center;
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: var(--sp-03);
   min-height: 32px;
-  padding: 0 0.4rem;
+  padding: 0 var(--sp-04);
   border: 1px dashed transparent;
   border-radius: 0.5rem;
   background: none;
@@ -783,7 +783,7 @@ button.icon::after {
   outline-offset: 2px;
 }
 .rv-steps .at {
-  margin-left: 0.2rem;
+  margin-left: var(--sp-02);
   font: var(--fs-085)/var(--lh-tight) var(--font-num);
   color: var(--muted);
   white-space: nowrap;
@@ -795,15 +795,15 @@ button.icon::after {
 .rv-show {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin: 0.4rem 0 0.1rem;
+  gap: var(--sp-04);
+  margin: var(--sp-04) 0 var(--sp-01);
 }
 .rv-show[hidden] {
   display: none;
 }
 .rv-show .chip {
   font-size: var(--fs-100);
-  padding: 0.15rem 0.7rem;
+  padding: var(--sp-02) 0.7rem;
 }
 .rv-show .chip[hidden] {
   display: none;
@@ -811,7 +811,7 @@ button.icon::after {
 .rv-acts .chip {
   flex: none;
   width: auto;
-  padding: 0.25rem 0.8rem;
+  padding: var(--sp-03) var(--sp-08);
   text-align: center;
   white-space: nowrap;
 }
@@ -831,8 +831,8 @@ button.icon::after {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.6rem;
-  margin: 0.5rem 0 0.2rem;
+  gap: var(--sp-06);
+  margin: 0.5rem 0 var(--sp-02);
   font: var(--fs-100)/var(--lh-read) var(--font-song);
   color: var(--muted);
   letter-spacing: var(--ls-text);
@@ -842,7 +842,7 @@ button.icon::after {
 }
 .rv-bar .chip {
   font-size: var(--fs-100);
-  padding: 0.05rem 0.6rem;
+  padding: 0.05rem var(--sp-06);
 }
 .tps.rec {
   flex: 1 1 auto;
@@ -855,7 +855,7 @@ button.icon::after {
 .tps.rec li.row {
   display: grid;
   grid-template-columns: 2em 1fr 1fr;
-  column-gap: 0.4rem;
+  column-gap: var(--sp-04);
   align-items: baseline;
   padding: 0;
   border-radius: 0.3rem;
@@ -875,7 +875,7 @@ button.icon::after {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.1rem 0.35rem;
+  gap: var(--sp-01) var(--sp-04);
   min-width: 0;
 }
 .tps.rec button.mv {
@@ -883,8 +883,8 @@ button.icon::after {
   min-height: 32px;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0 0.4rem;
+  gap: var(--sp-04);
+  padding: 0 var(--sp-04);
   font: inherit;
   white-space: nowrap;
 }
@@ -940,13 +940,13 @@ button.icon::after {
 }
 .tps.rec .cell > button.contest {
   font-size: var(--fs-100);
-  padding: 0.1rem 0.4rem 0.08rem;
+  padding: var(--sp-01) var(--sp-04) 0.08rem;
 }
 /* 正看着的那一手底下那张小笺：左边一道朱，往里缩一格 */
 .tps.rec li.cardrow {
   display: block;
-  margin: 0.15rem 0 0.5rem 2.3rem;
-  padding: 0.35rem 0 0.35rem 0.8rem;
+  margin: var(--sp-02) 0 0.5rem 2.3rem;
+  padding: var(--sp-04) 0 var(--sp-04) var(--sp-08);
   border-left: 2px solid var(--vermilion);
 }
 .tps.rec li.cardrow > .rv-card {
@@ -963,14 +963,14 @@ button.icon::after {
 }
 /* 对局记录里导出棋谱的结果：存在哪、两个复制按钮 */
 .xq-export {
-  margin: 0.4rem 0 0.6rem;
+  margin: var(--sp-04) 0 var(--sp-06);
 }
 .xq-export .note {
-  margin: 0 0 0.4rem;
+  margin: 0 0 var(--sp-04);
 }
 .xq-export .xq-copy {
   display: flex;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   margin: 0;
 }
 span.dot {
@@ -986,14 +986,14 @@ span.dot {
 .set {
   gap: 1.1rem;
   font-size: var(--fs-130);
-  margin-top: 0.4rem;
+  margin-top: var(--sp-04);
   overflow-y: auto;
   scrollbar-width: thin;
 }
 .set .lbl {
   font-size: var(--fs-115);
   color: var(--muted);
-  margin-bottom: 0.4rem;
+  margin-bottom: var(--sp-04);
   letter-spacing: var(--ls-label);
 }
 /* 声音开着时下面那一行「音量」：和「声音」那一排隔开一点 */
@@ -1010,7 +1010,7 @@ span.dot {
 .seg button {
   flex: 1;
   min-height: 32px;
-  padding: 0.3rem 0;
+  padding: var(--sp-03) 0;
   font: var(--fs-130)/var(--lh-ui) var(--font-song);
   color: var(--text);
   letter-spacing: var(--ls-text);
@@ -1091,7 +1091,7 @@ span.dot {
 .set .note {
   font-size: var(--fs-115);
   color: var(--muted);
-  margin-top: 0.4rem;
+  margin-top: var(--sp-04);
   line-height: var(--lh-read);
 }
 /* 设置：每项一行——项名 +「?」在左，选项靠右、一样宽；放不下（窄窗口、字号大）时选项折到下一行占满。
@@ -1102,7 +1102,7 @@ span.dot {
   flex-wrap: wrap;
   align-items: center;
   column-gap: 0.5rem;
-  row-gap: 0.4rem;
+  row-gap: var(--sp-04);
 }
 #p-settings div:has(> .seg) > .lbl,
 #p-settings .saves > .lbl {
@@ -1133,7 +1133,7 @@ span.dot {
 /* 大屏：项和项、段和段之间再松一点 */
 @media (min-width: 900px) {
   #p-settings.set {
-    gap: 1.6rem;
+    gap: var(--sp-16);
   }
   #p-settings :is(#volume-row, #sfx-row, #ambient-row, #music-row) {
     margin-top: calc(1.6rem - 0.4rem);
@@ -1153,7 +1153,7 @@ span.dot {
   flex-wrap: wrap;
   align-items: center;
   column-gap: 0.5rem;
-  row-gap: 0.3rem;
+  row-gap: var(--sp-03);
 }
 #p-ai div:has(> .set-hint) > .lbl {
   flex: none;
@@ -1165,7 +1165,7 @@ span.dot {
 /* 起不了程序时引擎那一行：「象棋引擎 ? 自带」排一行 */
 #p-ai div:has(> .set-hint) > .eng-val {
   flex: none;
-  margin-left: 0.6rem;
+  margin-left: var(--sp-06);
   font-size: var(--fs-115);
   color: var(--text);
 }
@@ -1174,7 +1174,7 @@ span.dot {
 }
 .set .note.hint-note[data-hint="open"] {
   margin-top: 0;
-  padding: 0.3rem 0.7rem;
+  padding: var(--sp-03) 0.7rem;
   border-left: 2px solid var(--hair);
 }
 /* 「?」：一枚小圆框，项名旁边；字由这里画（放在节标题里时标题的字不变） */
@@ -1209,15 +1209,15 @@ span.dot {
   border-color: var(--accent);
 }
 .set-h > .set-hint {
-  margin-left: 0.6rem;
+  margin-left: var(--sp-06);
 }
 /* 设置里折起来的一节（快捷键、清理）：一行「名字 ›」，点开才摆 */
 .set-fold > summary {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--sp-04);
   width: fit-content;
-  padding: 0.2rem 0;
+  padding: var(--sp-02) 0;
   font-size: var(--fs-115);
   color: var(--text);
   letter-spacing: var(--ls-text);
@@ -1293,7 +1293,7 @@ span.dot {
 .tog {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
+  gap: var(--sp-08);
   cursor: pointer;
 }
 .tog input {
@@ -1427,7 +1427,7 @@ button.jr-node.open::before {
 }
 /* 终局那句旁边「看那一手」 */
 .e.her button.see {
-  margin-top: 0.2rem;
+  margin-top: var(--sp-02);
   font-size: var(--fs-115);
   color: var(--vermilion);
   text-decoration: underline dotted;
@@ -1437,7 +1437,7 @@ button.jr-node.open::before {
 /* ── 安静控件：按钮是字，悬停描一道墨线 ── */
 button {
   position: relative;
-  padding: 0.5rem 0.4rem 0.6rem;
+  padding: 0.5rem var(--sp-04) var(--sp-06);
   border: 0;
   border-radius: 0;
   background: none;
@@ -1548,8 +1548,8 @@ button,
 /* 围棋（docs/go.md §4.2、§4.4）：「对局」页顶上那一块——提子、贴目、停一手；点目时数子 */
 .gopanel {
   border-bottom: 1px solid var(--hair);
-  padding: 0.2rem 0 0.8rem;
-  margin-bottom: 0.6rem;
+  padding: var(--sp-02) 0 var(--sp-08);
+  margin-bottom: var(--sp-06);
   font-size: var(--fs-115);
   line-height: var(--lh-read);
 }
@@ -1566,9 +1566,9 @@ button,
 .gopanel .go-acts {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   flex-wrap: wrap;
-  margin: 0.5rem 0 0.2rem;
+  margin: 0.5rem 0 var(--sp-02);
 }
 .gopanel .go-head {
   font-size: var(--fs-115);
@@ -1578,8 +1578,8 @@ button,
 .gopanel .go-score {
   display: grid;
   grid-template-columns: 1fr auto;
-  column-gap: 1rem;
-  margin: 0.2rem 0;
+  column-gap: var(--sp-10);
+  margin: var(--sp-02) 0;
 }
 .gopanel .go-score b {
   color: var(--text);
@@ -1588,7 +1588,7 @@ button,
 .gopanel .go-result {
   font: var(--fs-150)/var(--lh-ui) var(--font-song);
   color: var(--ink-brown);
-  margin: 0.3rem 0;
+  margin: var(--sp-03) 0;
 }
 .chip:disabled {
   opacity: 0.45;
@@ -1605,7 +1605,7 @@ button,
 .xq-engine {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: var(--sp-06);
 }
 .xq-engine [hidden] {
   display: none;
@@ -1618,7 +1618,7 @@ button,
 }
 .xq-engine .eng-path .k {
   flex: none;
-  margin-right: 0.6rem;
+  margin-right: var(--sp-06);
 }
 .xq-engine .eng-how {
   margin: 0;
@@ -1631,7 +1631,7 @@ button,
   margin-top: 0.5rem;
 }
 .seg.hc button {
-  padding: 0.3rem 0;
+  padding: var(--sp-03) 0;
   min-width: 0;
 }
 .seg button:disabled {
@@ -1650,13 +1650,13 @@ button,
 .bond-box {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding-bottom: 0.6rem;
+  gap: var(--sp-06);
+  padding-bottom: var(--sp-06);
 }
 .bond-now {
   border: 1px solid var(--edge);
   border-radius: 0.3rem;
-  padding: 0.8rem 1rem;
+  padding: var(--sp-08) var(--sp-10);
   background: var(--accent-soft);
 }
 /* 棋缘页头的手卷：两头带轴的横纸，一笔墨线上五处竖着的落款，走过的盖小朱印，
@@ -1664,12 +1664,12 @@ button,
 .bond-now.has-scroll {
   border: 0;
   background: none;
-  padding: 0.3rem 0 0.2rem;
+  padding: var(--sp-03) 0 var(--sp-02);
 }
 .scroll {
   display: flex;
   align-items: stretch;
-  margin: 0.2rem 0 0;
+  margin: var(--sp-02) 0 0;
 }
 .rod {
   position: relative;
@@ -1725,7 +1725,7 @@ button,
   position: relative;
   list-style: none;
   margin: 0;
-  padding: 0.9rem 0.3rem 0.7rem;
+  padding: 0.9rem var(--sp-03) 0.7rem;
   display: grid;
   grid-template-columns: repeat(5, minmax(4.3rem, 1fr));
 }
@@ -1733,7 +1733,7 @@ button,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--sp-04);
   min-width: 0;
 }
 .st-dot {
@@ -1794,12 +1794,12 @@ button,
   position: relative;
   list-style: none;
   margin: 0;
-  margin-top: 0.15rem;
-  padding: 1rem 0 0;
+  margin-top: var(--sp-02);
+  padding: var(--sp-10) 0 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--sp-04);
 }
 .st-hang::before {
   content: "";
@@ -1813,8 +1813,8 @@ button,
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.1rem;
-  padding: 0.1rem 0.25rem;
+  gap: var(--sp-01);
+  padding: var(--sp-01) var(--sp-03);
   border: 0;
   border-radius: 0.2rem;
   background: none;
@@ -1916,7 +1916,7 @@ button.hang:hover {
   letter-spacing: var(--ls-wide);
 }
 .bond-line {
-  margin: 0.2rem 0 0;
+  margin: var(--sp-02) 0 0;
   color: var(--text);
   line-height: var(--lh-read);
 }
@@ -1934,8 +1934,8 @@ button.hang:hover {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem;
+  gap: var(--sp-04);
+  padding: var(--sp-02);
   border: 0;
   background: none;
   color: var(--muted);
@@ -1944,7 +1944,7 @@ button.hang:hover {
 }
 .pin-seal {
   writing-mode: vertical-rl;
-  padding: 0.4rem 0.3rem;
+  padding: var(--sp-04) var(--sp-03);
   border-radius: 3px;
   background: var(--vermilion);
   color: #fbf2e2;
@@ -1979,11 +1979,11 @@ button.hang:hover {
   max-height: 42%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin-top: 0.6rem;
+  margin-top: var(--sp-06);
   border-top: 1px solid var(--edge);
 }
 :is(.bond, .olds-album) .lbl {
-  margin: 0.8rem 0 0;
+  margin: var(--sp-08) 0 0;
   font: 400 var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--muted);
   letter-spacing: var(--ls-label);
@@ -2006,12 +2006,12 @@ button.hang:hover {
 .memo li {
   display: flex;
   align-items: flex-start;
-  gap: 0.4rem;
+  gap: var(--sp-04);
 }
 .memo-t {
   flex: 1;
   min-width: 0;
-  padding: 0.3rem 0.4rem;
+  padding: var(--sp-03) var(--sp-04);
   border-radius: 0.3rem;
   font: var(--fs-130)/var(--lh-read) var(--font-song);
   color: var(--text);
@@ -2042,7 +2042,7 @@ button.memo-t:hover {
 .memo-x {
   flex: none;
   min-width: 2.4rem;
-  padding: 0.3rem 0.4rem;
+  padding: var(--sp-03) var(--sp-04);
   font: var(--fs-130)/var(--lh-ui) var(--font-song);
   color: var(--muted);
 }
@@ -2054,7 +2054,7 @@ button.memo-t:hover {
 .bond-sec > summary {
   display: flex;
   align-items: baseline;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   list-style: none;
   cursor: default;
 }
@@ -2069,7 +2069,7 @@ button.memo-t:hover {
 }
 /* 旧事按棋种分组时的组名 */
 .memo-g {
-  margin: 0.4rem 0 0.1rem 0.4rem;
+  margin: var(--sp-04) 0 var(--sp-01) var(--sp-04);
   font: 400 var(--fs-100)/var(--lh-ui) var(--font-song);
   color: var(--muted);
   letter-spacing: var(--ls-label);
@@ -2105,14 +2105,14 @@ button.memo-t:hover {
 }
 /* 空着的几节合成一行；三节都空时一个虚线的印位 + 一句 */
 .bond .note.bond-none {
-  margin-top: 0.8rem;
+  margin-top: var(--sp-08);
 }
 .bond-empty {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin-top: 1rem;
-  padding: 0.8rem 1rem;
+  gap: var(--sp-10);
+  margin-top: var(--sp-10);
+  padding: var(--sp-08) var(--sp-10);
 }
 .seal-slot {
   flex: none;
@@ -2125,10 +2125,10 @@ button.memo-t:hover {
 .bond-new {
   border: 1px dashed var(--edge);
   border-radius: 0.3rem;
-  padding: 0.6rem 1rem;
+  padding: var(--sp-06) var(--sp-10);
 }
 .bond-u {
-  margin: 0 0 0.2rem;
+  margin: 0 0 var(--sp-02);
   color: var(--text);
   line-height: var(--lh-read);
 }
@@ -2141,23 +2141,23 @@ button.memo-t:hover {
 
 /* ── 棋谱本（docs/board-games/bond.md §3.4，Q3）：「棋缘」页里那一段、一页、终局后她问收不收；设置里的记忆、邀约 ── */
 .album-offer .note {
-  margin: 0.2rem 0 0;
+  margin: var(--sp-02) 0 0;
   font-size: var(--fs-115);
   color: var(--muted);
   line-height: var(--lh-read);
 }
 .alb-swap {
   display: flex;
-  gap: 0.4rem;
+  gap: var(--sp-04);
   align-items: center;
-  margin-top: 0.4rem;
+  margin-top: var(--sp-04);
   font-size: var(--fs-115);
 }
 .alb-pick {
   flex: 1;
   min-width: 0;
   max-width: 100%;
-  padding: 0.2rem 0.4rem;
+  padding: var(--sp-02) var(--sp-04);
   font: var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--text);
   background: var(--panel, var(--plate));
@@ -2176,12 +2176,12 @@ button.memo-t:hover {
   font-size: var(--fs-115);
 }
 .bond .lbl.sub {
-  margin-top: 0.4rem;
+  margin-top: var(--sp-04);
 }
 /* 题记：像写在棋谱边上的批注，竖线 + 宋体；模板的那句也照写，下面小字说清是现成的 */
 .alb-ins {
-  margin: 0.2rem 0;
-  padding: 0.4rem 0 0.4rem 1rem;
+  margin: var(--sp-02) 0;
+  padding: var(--sp-04) 0 var(--sp-04) var(--sp-10);
   border-left: 0.2rem solid var(--vermilion);
 }
 .alb-q {
@@ -2206,14 +2206,14 @@ button.memo-t:hover {
   color: var(--text);
 }
 .alb-acts {
-  margin-top: 0.6rem;
+  margin-top: var(--sp-06);
 }
 .chip.sure {
   color: var(--vermilion);
   border-color: var(--vermilion);
 }
 .album-keep {
-  margin: 0.2rem 0 0.4rem;
+  margin: var(--sp-02) 0 var(--sp-04);
 }
 .album-keep[hidden],
 #invite-set[hidden] {
@@ -2227,7 +2227,7 @@ button.memo-t:hover {
    和你说的那种框一样大，虚线框、上头一道朱（和「争一手」那枚签一个记号），点了才算说了 */
 .e.you.act .say {
   display: inline-block;
-  padding: 0.3rem 0.9rem;
+  padding: var(--sp-03) 0.9rem;
   border: 1px dashed color-mix(in srgb, var(--ink-brown, var(--text)) 45%, transparent);
   border-top: 2px solid var(--vermilion);
   border-radius: 0.3rem;
@@ -2253,8 +2253,8 @@ button.memo-t:hover {
 /* 亲手下算你有理：比完那一行前面一方朱印「有理」（和「翻案」那方印一个样子，白文：朱底纸色字） */
 .e.note.stamped .stamp {
   display: inline-block;
-  margin-right: 0.45rem;
-  padding: 0.05rem 0.3rem;
+  margin-right: var(--sp-04);
+  padding: 0.05rem var(--sp-03);
   border-radius: 3px;
   rotate: -4deg;
   font: 700 var(--fs-100)/var(--lh-tight) var(--font-song);
@@ -2280,7 +2280,7 @@ button.memo-t:hover {
 }
 /* 「这一手」那张小笺：挂在记谱里正看着的那一行底下（样子在「复盘的记谱」那一节） */
 .rv-card {
-  margin-top: 0.4rem;
+  margin-top: var(--sp-04);
 }
 /* 小笺里那几句不留空高（以前 6rem 给她讲的那句预留，按钮挪进来以后中间空一大块） */
 .rv-card > .feed.rv {
@@ -2293,7 +2293,7 @@ button.memo-t:hover {
 #rv-sum.split {
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: var(--sp-01);
 }
 #rv-sum.split .head {
   font: var(--fs-150)/var(--lh-ui) var(--font-song);
@@ -2322,7 +2322,7 @@ button.memo-t:hover {
   font-size: var(--fs-085);
   letter-spacing: var(--ls-wide);
   border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
-  padding-bottom: 0.2rem;
+  padding-bottom: var(--sp-02);
 }
 #p-review .rv-bar .chip {
   border-color: transparent;
@@ -2365,7 +2365,7 @@ button.memo-t:hover {
   opacity: 0.75;
   background: none;
   border: 0;
-  padding: 0 0.2rem;
+  padding: 0 var(--sp-02);
   cursor: pointer;
 }
 /* 折叠段夹在两行着法中间：看起来不变，点击范围上下各扩 4px，不和着法叠 */
@@ -2396,7 +2396,7 @@ button.memo-t:hover {
   place-items: center;
   min-width: 1.9rem;
   height: 1.9rem;
-  padding: 0 0.2rem;
+  padding: 0 var(--sp-02);
   border-radius: 0.15rem;
   font: var(--fs-085)/1 var(--font-song);
   letter-spacing: 0;

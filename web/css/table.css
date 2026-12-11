@@ -59,7 +59,7 @@
   position: absolute;
   z-index: 4;
   display: flex;
-  gap: 0.8rem;
+  gap: var(--sp-08);
   align-items: center;
 }
 .slips[hidden],
@@ -73,7 +73,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.6rem 1rem;
+  padding: var(--sp-06) var(--sp-10);
   border: none;
   border-radius: 2px;
   font: 400 var(--fs-130)/var(--lh-tight) var(--font-song);
@@ -120,7 +120,7 @@
   place-items: center;
   width: 1.5rem;
   height: 1.5rem;
-  margin: 0 0 0 0.3rem;
+  margin: 0 0 0 var(--sp-03);
   border: 1px solid currentColor;
   border-radius: 50%;
   font-size: var(--fs-100);
@@ -129,7 +129,7 @@
   writing-mode: horizontal-tb;
 }
 .slips[data-dir="v"] .cnt {
-  margin: 0.35rem 0 0;
+  margin: var(--sp-04) 0 0;
 }
 .slips .cnt i {
   display: none;
@@ -172,8 +172,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.6rem;
-  margin: 0.2rem 0 0.6rem;
+  gap: 0.5rem var(--sp-06);
+  margin: var(--sp-02) 0 var(--sp-06);
   font: var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--vermilion);
 }
@@ -190,8 +190,8 @@
 .keys-all {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.3rem 1rem;
-  margin: 0.2rem 0 0.4rem;
+  gap: var(--sp-03) var(--sp-10);
+  margin: var(--sp-02) 0 var(--sp-04);
   font: var(--fs-115)/var(--lh-read) var(--font-song);
 }
 .keys-all dt {
@@ -229,7 +229,7 @@
   top: 0.6rem;
   height: auto;
   min-height: 34px;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   pointer-events: none;
 }
 #bar.strip::after {
@@ -251,7 +251,7 @@
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   /* --bar-side：左上那一簇、右边按钮里宽的那边（main.js 的 sizeMid 量）；按窗口正中对称让开 */
   max-width: calc(100% - 3.6rem - 2 * var(--bar-side, 12rem));
   min-width: 0;
@@ -308,7 +308,7 @@
 #bar .acts {
   display: flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: var(--sp-02);
 }
 #bar .acts .wbtn:not([hidden]) {
   display: grid !important;
@@ -354,7 +354,7 @@
   box-sizing: border-box;
   display: grid;
   gap: 0.7rem;
-  padding: 1rem 1.2rem 1.1rem;
+  padding: var(--sp-10) var(--sp-12) 1.1rem;
   /* 底下她那一句、棋盘透上来会花：再糊一层 */
   background: var(--sheet-bg, var(--panel));
   backdrop-filter: blur(6px);
@@ -379,13 +379,13 @@
   display: grid;
   grid-template-columns: 3.6rem minmax(0, 1fr);
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--sp-06);
 }
 /* 滑块那一行：名字 · 滑块 · 数（设置里那一条没有名字，名字在上面一行） */
 .vol-slide {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--sp-06);
 }
 .vol-panel .vol-slide .lbl {
   flex: none;
@@ -409,7 +409,7 @@
 }
 #bar .acts .vol-panel .seg button {
   font: var(--fs-115)/var(--lh-ui) var(--font-song);
-  padding: 0.25rem 0;
+  padding: var(--sp-03) 0;
   opacity: 1;
   letter-spacing: var(--ls-text);
   min-height: 0;
@@ -435,7 +435,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: var(--sp-10);
   color: var(--table-text);
   overflow: hidden;
 }
@@ -508,7 +508,7 @@
   display: block;
 }
 .herline-say .herline-tail {
-  margin-block-start: 0.4rem;
+  margin-block-start: var(--sp-04);
   margin-inline-start: 0.9rem;
   font: 400 var(--fs-100)/var(--lh-read) var(--font-song);
   letter-spacing: var(--ls-label);
@@ -525,7 +525,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   flex: none;
 }
 .herline-offer:not(:has(> button:not([hidden]))) {
@@ -536,12 +536,12 @@
 .herline.beside {
   flex-direction: row-reverse;
   align-items: flex-start;
-  gap: 0.8rem;
+  gap: var(--sp-08);
 }
 .herline-offer .grad {
   writing-mode: vertical-rl;
   min-width: 32px;
-  padding: 0.7rem 0.3rem;
+  padding: 0.7rem var(--sp-03);
   font: 400 var(--fs-130)/var(--lh-tight) var(--font-song);
   letter-spacing: var(--ls-wide);
   color: var(--vermilion);
@@ -585,7 +585,7 @@
   border-left-width: var(--hit);
   background-clip: padding-box;
   min-height: 7.6rem;
-  padding: 1rem 0;
+  padding: var(--sp-10) 0;
   display: grid;
   place-items: center;
   pointer-events: auto;
@@ -636,7 +636,7 @@
   display: flex;
   flex-direction: column;
   /* 左边留出化开的那一段（2.2rem）再空一点，字不贴着笺的左沿 */
-  padding: 1.6rem 2rem 1.2rem 3.6rem;
+  padding: var(--sp-16) var(--sp-20) var(--sp-12) 3.6rem;
   pointer-events: auto;
   /* 不从 0 起淡：收着时本来就 visibility: hidden；刚拉开那一帧笺里的东西（象棋「你吃的」那一格）就算看得见，吃子动画找得到它 */
   opacity: 0.001;
@@ -693,7 +693,7 @@
   background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--table-text) 32%, transparent) 20%, color-mix(in srgb, var(--table-text) 32%, transparent) 80%, transparent);
 }
 .chat-head {
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--sp-06);
   font: 400 var(--fs-150)/var(--lh-tight) var(--font-scene);
   letter-spacing: var(--ls-title);
   color: color-mix(in srgb, var(--table-text) 70%, transparent);
@@ -702,7 +702,7 @@
   content: "";
   display: block;
   height: 1px;
-  margin-top: 0.6rem;
+  margin-top: var(--sp-06);
   background: linear-gradient(90deg, color-mix(in srgb, var(--table-text) 35%, transparent), transparent);
 }
 /* 笺里是「这一局」那一页（#p-game 挪进来）：对话那一格自己滚，别的（神色、题跋、赌注、提子点目、记谱、提议、和她说…）照侧边栏的样子 */
@@ -804,7 +804,7 @@
   gap: 1.4rem;
 }
 .slips[data-dir="v"] > button {
-  padding: 0.5rem 0.4rem;
+  padding: 0.5rem var(--sp-04);
   letter-spacing: var(--ls-title);
 }
 .slips > button + button::before {
@@ -1080,7 +1080,7 @@
   left: 0;
   top: calc(32px + 0.9rem);
   flex-direction: column;
-  gap: 0.35rem;
+  gap: var(--sp-04);
   margin: 0;
 }
 .card #bar .modes {
@@ -1089,8 +1089,8 @@
   top: calc(32px + 0.9rem + 3 * max(2.4rem, 32px) + 0.7rem + 1rem);
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding-top: 0.6rem;
+  gap: var(--sp-02);
+  padding-top: var(--sp-06);
   min-width: max(2.4rem, 32px);
 }
 /* 棋签和玩法签之间一道淡墨短线 */
@@ -1108,7 +1108,7 @@
   position: relative;
   box-sizing: border-box;
   min-height: 32px;
-  padding: 0.35rem 0.15rem 0.3rem;
+  padding: var(--sp-04) var(--sp-02) var(--sp-03);
   text-align: center;
   font: 400 var(--fs-115)/var(--lh-tight) var(--font-song);
   letter-spacing: var(--ls-text);
@@ -1152,7 +1152,7 @@
   top: 50%;
   translate: 0 -50%;
   z-index: 3;
-  padding: 0.3rem 0.6rem 0.3rem 0.5rem;
+  padding: var(--sp-03) var(--sp-06) var(--sp-03) 0.5rem;
   white-space: nowrap;
   letter-spacing: var(--ls-label);
   color: var(--table-text);
@@ -1186,7 +1186,7 @@
   position: absolute;
   right: -0.6rem;
   top: -0.3rem;
-  padding: 0 0.15rem;
+  padding: 0 var(--sp-02);
   font: 400 var(--fs-100)/var(--lh-tight) var(--font-scene);
   color: var(--vermilion);
   border: 1px solid var(--accent);
@@ -1206,7 +1206,7 @@
   transform: none;
   flex-wrap: wrap;
   row-gap: 0;
-  column-gap: 0.6rem;
+  column-gap: var(--sp-06);
 }
 .card #bar .mid.off-top > * {
   max-width: 100%;

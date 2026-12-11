@@ -1,4 +1,5 @@
 // 字号、字距、行高只用 base.css 里那几档变量（docs/DESIGN.md「字号阶梯」）：查样式里没再写别的值。
+// 间距（margin、padding、gap）也有档位 --sp-*，还剩一些老值没并进去：只许少、不许多（SPACING_LEFT）。
 // 展示用的大字（3.4rem 以上）、calc / clamp 里算出来的、em 写的（跟着父元素走的）、行高 1 和写成 rem 的不查。
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -30,5 +31,25 @@ describe("字号、字距、行高只用那几档", () => {
   it("web/ 的样式里没有阶梯外的值", () => {
     const bad = FILES.flatMap((f) => loose(readFileSync(f, "utf8")).map((s) => `${f.slice(WEB.length + 1)}:${s}`));
     expect(bad).toEqual([]);
+  });
+});
+
+/** 还没并进间距档位的老值（0.5、0.7、0.9、1.4rem 这些）有几处。改样式时并掉了就把这个数改小；新写的样式用 --sp-*。 */
+const SPACING_LEFT = 161;
+
+function spacingLiterals(text: string): number {
+  let n = 0;
+  for (const line of text.split("\n")) {
+    const m = /^\s*(?:margin|padding|gap|row-gap|column-gap)(?:-[a-z-]+)?\s*:\s*([^;]+);/.exec(line);
+    if (!m || /calc|clamp|min\(|max\(/.test(m[1])) continue;
+    n += [...m[1].matchAll(/(?<![-0-9.])[0-9.]+rem/g)].length;
+  }
+  return n;
+}
+
+describe("间距档位", () => {
+  it("没并进档的老值只许少、不许多", () => {
+    const n = FILES.reduce((s, f) => s + spacingLiterals(readFileSync(f, "utf8")), 0);
+    expect(n).toBeLessThanOrEqual(SPACING_LEFT);
   });
 });

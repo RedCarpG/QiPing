@@ -112,7 +112,7 @@
 .card .sheet[data-np] #sheet-line {
   width: fit-content;
   margin-left: -0.45rem;
-  padding: 0.1rem 0.45rem;
+  padding: var(--sp-01) var(--sp-04);
   background: var(--halo);
   border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
   border-radius: 0.3rem;

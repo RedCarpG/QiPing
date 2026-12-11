@@ -74,6 +74,20 @@
   --ls-label: 0.1em;
   --ls-wide: 0.2em;
   --ls-title: 0.3em;
+  /* 间距档位（margin、padding、gap）：小的一格 0.1rem，往上 0.6、0.8、1、1.2、1.6、2、2.4、3.2。
+     组和组之间至少是组里两样之间的两倍。还有一些没并进档的老值（0.5、0.7、0.9、1.4……），test/type-scale.test.ts 只许少不许多。 */
+  --sp-01: 0.1rem;
+  --sp-02: 0.2rem;
+  --sp-03: 0.3rem;
+  --sp-04: 0.4rem;
+  --sp-06: 0.6rem;
+  --sp-08: 0.8rem;
+  --sp-10: 1rem;
+  --sp-12: 1.2rem;
+  --sp-16: 1.6rem;
+  --sp-20: 2rem;
+  --sp-24: 2.4rem;
+  --sp-32: 3.2rem;
   /* 行高三档：单行的标签按钮、界面、要读的几行字 */
   --lh-tight: 1.25;
   --lh-ui: 1.45;
@@ -231,7 +245,7 @@ body {
   display: inline-block;
   width: 0.28rem;
   height: 0.28rem;
-  margin-left: 0.22rem;
+  margin-left: var(--sp-02);
   border-radius: 50%;
   background: currentColor;
   vertical-align: middle;

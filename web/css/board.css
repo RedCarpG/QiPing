@@ -8,7 +8,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0.8rem 1.2rem 1.2rem;
+  padding: var(--sp-08) var(--sp-12) var(--sp-12);
   box-sizing: border-box;
 }
 /* 上沿一行 24 高的小字：第几手 · 轮到谁、玩法难度、三个字的按钮；也是拖窗口的地方 */
@@ -16,7 +16,7 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--sp-10);
   height: 2.6rem;
   font: var(--fs-115)/2.4rem var(--font-song);
   color: var(--muted);
@@ -73,12 +73,12 @@
 .strip .acts {
   margin-left: auto;
   display: flex;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   flex: none;
 }
 .strip .acts button {
   font: 400 var(--fs-130)/2.2rem var(--font-song);
-  padding: 0 0.4rem 1px;
+  padding: 0 var(--sp-04) 1px;
   color: var(--text);
   opacity: 0.78;
   letter-spacing: var(--ls-label);
@@ -206,7 +206,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.7rem;
-  padding: 1rem;
+  padding: var(--sp-10);
   text-align: center;
   color: var(--accent);
   background: var(--paused-bg);
@@ -228,7 +228,7 @@
 #paused button {
   font: inherit;
   font-size: var(--fs-085);
-  padding: 0.3rem 1.1rem;
+  padding: var(--sp-03) 1.1rem;
   border: 1px solid currentColor;
   border-radius: 0.3rem;
   background: transparent;
@@ -249,7 +249,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0.4rem 0.3rem 0.3rem;
+  padding: var(--sp-04) var(--sp-03) var(--sp-03);
   border: 1.5px solid var(--vermilion);
   border-radius: 0.3rem;
   font: 400 var(--fs-200)/1.02 var(--font-brush);
@@ -405,9 +405,9 @@ svg.incense:not(.lit) .tip {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.18rem;
+  gap: var(--sp-02);
   min-width: 3.6rem;
-  padding: 0.35rem 0.6rem 0.4rem;
+  padding: var(--sp-04) var(--sp-06) var(--sp-04);
   border: 1.5px solid var(--text);
   border-radius: 0.3rem;
   color: var(--text);
@@ -478,8 +478,8 @@ svg.incense:not(.lit) .tip {
 }
 /* 题跋笺：右边「本局」复盘那一页头上一张纸笺 */
 .endcard {
-  margin: 0.6rem 0 0.4rem;
-  padding: 0.9rem 1.1rem 0.8rem;
+  margin: var(--sp-06) 0 var(--sp-04);
+  padding: 0.9rem 1.1rem var(--sp-08);
   background: var(--panel);
   border: 1px solid var(--edge);
   border-radius: 0.4rem;
@@ -492,15 +492,15 @@ svg.incense:not(.lit) .tip {
   color: var(--text);
 }
 .endcard-facts {
-  margin-top: 0.3rem;
+  margin-top: var(--sp-03);
   font: var(--fs-115)/var(--lh-read) var(--font-song);
   color: var(--muted);
   letter-spacing: var(--ls-text);
 }
 /* 在「本局」那张纸里：窄一点的纸上书法一行放得下 */
 .chat-body .endcard {
-  margin: 0 0 0.6rem;
-  padding: 0.6rem 0.9rem 0.55rem;
+  margin: 0 0 var(--sp-06);
+  padding: var(--sp-06) 0.9rem var(--sp-06);
 }
 .chat-body .endcard-head {
   font-size: var(--fs-150);
@@ -510,7 +510,7 @@ svg.incense:not(.lit) .tip {
   font-size: var(--fs-100);
 }
 .endcard-links {
-  margin-top: 0.4rem;
+  margin-top: var(--sp-04);
   font: var(--fs-115)/var(--lh-read) var(--font-song);
   letter-spacing: var(--ls-text);
   color: var(--muted);
@@ -526,7 +526,7 @@ svg.incense:not(.lit) .tip {
   z-index: 2;
   width: 14rem;
   box-sizing: border-box;
-  padding: 0.7rem 1rem 0.7rem;
+  padding: 0.7rem var(--sp-10) 0.7rem;
   background: var(--panel, var(--plate));
   backdrop-filter: blur(0.6rem);
   border: 1px solid var(--edge);
@@ -535,14 +535,14 @@ svg.incense:not(.lit) .tip {
   animation: ink-in 0.35s var(--ease-out) both;
 }
 .slip-say {
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--sp-06);
   font: var(--fs-175)/var(--lh-tight) var(--font-brush);
   color: var(--ink-brown);
   letter-spacing: var(--ls-label);
 }
 .slip-row {
   display: flex;
-  gap: 0.6rem;
+  gap: var(--sp-06);
 }
 .slip-row .chip {
   flex: 1;
@@ -554,7 +554,7 @@ svg.incense:not(.lit) .tip {
 button.why {
   font: var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--cursor);
-  padding: 0 0.2rem;
+  padding: 0 var(--sp-02);
   letter-spacing: var(--ls-text);
   border-bottom: 1px dashed currentColor;
 }

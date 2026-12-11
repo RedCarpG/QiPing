@@ -36,7 +36,7 @@
 }
 .chat .chat-body > #p-review {
   inset: -0.4rem -2rem -1.2rem -1.4rem;
-  padding: 0.4rem 2rem 1.2rem 1.4rem;
+  padding: var(--sp-04) var(--sp-20) var(--sp-12) 1.4rem;
   translate: calc(100% + 4rem) 0;
   /* 同笺的底色（宣纸色，深色是墨色），再实一点，盖住底下那一页 */
   background: rgb(243 232 210 / 0.9);
@@ -90,7 +90,7 @@
   font: inherit;
   letter-spacing: inherit;
   color: color-mix(in srgb, var(--table-text) 42%, transparent);
-  padding: 0 0 0.25rem;
+  padding: 0 0 var(--sp-03);
   position: relative;
   text-shadow: 0 0 4px var(--halo);
 }
@@ -319,8 +319,8 @@
 .card[data-page="new"] #sheet:not([data-np]) {
   --stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'%3E%3Cpath fill='%23b8371f' d='M2 22 C 20 8, 60 6, 120 9 C 190 12, 250 8, 292 14 C 298 18, 296 26, 288 28 C 240 33, 180 31, 120 33 C 70 35, 30 36, 8 32 C 0 30, -2 26, 2 22 Z'/%3E%3C/svg%3E");
   isolation: isolate;
-  padding: 1.5rem 2rem 1.3rem 2.6rem;
-  gap: 0.8rem;
+  padding: 1.5rem var(--sp-20) 1.3rem 2.6rem;
+  gap: var(--sp-08);
   /* 纸比以前的透明底多了上下边：往上挪一点、能长高一点（围棋展开细则、字号大时也不用滚） */
   top: 2rem;
   max-height: calc(100% - 3.6rem);
@@ -374,7 +374,7 @@
 .card[data-page="new"] #sheet:not([data-np]) :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) {
   display: grid;
   grid-template-columns: 4.2rem minmax(0, 1fr);
-  column-gap: 0.6rem;
+  column-gap: var(--sp-06);
   align-items: baseline;
 }
 .card[data-page="new"] #sheet:not([data-np]) :is(#sheet-modes, #sheet-levels, #sheet-side, #sheet-limit, #sheet-coach, #variants, #go-set > div:not(.note), #xq-set > .wide:not(.note), #jq-set) > :not(.lbl) {
@@ -386,7 +386,7 @@
 .card[data-page="new"] #sheet:not([data-np]) .sheet-two {
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
+  gap: var(--sp-08);
 }
 .card[data-page="new"] #sheet:not([data-np]) .sheet-two[hidden],
 .card[data-page="new"] #sheet:not([data-np]) [hidden] {
@@ -408,13 +408,13 @@
   overflow: visible;
   flex-wrap: wrap;
   /* 行距留够：上下各扩 3px 的点击范围不压到邻行 */
-  gap: 0.55rem 0.1rem;
+  gap: var(--sp-06) var(--sp-01);
 }
 .card[data-page="new"] #sheet:not([data-np]) .seg button {
   flex: 0 0 auto;
   isolation: isolate;
   min-height: 0;
-  padding: 0.25rem 0.55rem;
+  padding: var(--sp-03) var(--sp-06);
   box-shadow: none;
   background: none;
   font-size: var(--fs-130);
@@ -467,12 +467,12 @@
 }
 /* 「开始」：一枚朱签（同桌上纸签里的主按钮） */
 .card[data-page="new"] #sheet:not([data-np]) .sheet-go {
-  margin-top: 0.4rem;
+  margin-top: var(--sp-04);
 }
 .card[data-page="new"] #sheet:not([data-np]) .chip.ink {
   border: none;
   border-radius: 2px;
-  padding: 0.55rem 2.4rem;
+  padding: var(--sp-06) var(--sp-24);
   color: #fff4ea;
   background: linear-gradient(180deg, #b8432a, #9a311f);
   box-shadow:
@@ -540,8 +540,8 @@
 .chat-body .sub2 .r.count {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.15rem;
-  padding: 0.05rem 0.45rem 0.1rem;
+  gap: var(--sp-02);
+  padding: 0.05rem var(--sp-04) var(--sp-01);
   border: 1px solid color-mix(in srgb, var(--vermilion) 45%, transparent);
   border-radius: 0.2rem;
   font: 400 var(--fs-100)/var(--lh-ui) var(--font-song);
@@ -560,7 +560,7 @@
 }
 .chat:has(.chat-head .ch-go.fwd) .chat-body > #p-game > .sub2 {
   position: static;
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--sp-06);
 }
 /* 纸签「本局」：「‹」以前 display: block，竖排里自成一列，和「本局」并排两列比纸签宽（宽窗口出去 11 像素，字悬在纸签外面的桌上）。
    现在和字同一列、在「本」字上头，直立不转（开着时照旧转过去） */
@@ -596,11 +596,11 @@
     0 0 14px var(--halo);
 }
 .prdesk {
-  padding: 0.6rem 1rem 0.6rem 1.6rem;
+  padding: var(--sp-06) var(--sp-10) var(--sp-06) var(--sp-16);
   border-left: 1px solid color-mix(in srgb, var(--table-text, var(--text)) 24%, transparent);
 }
 .card .primer-list:not(.jr) {
-  padding: 1rem 1.6rem 1rem 1.6rem;
+  padding: var(--sp-10) var(--sp-16) var(--sp-10) var(--sp-16);
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--text) 25%, transparent) transparent;
 }
@@ -623,8 +623,8 @@
 }
 .prdesk .pr-page > .lbl,
 .prdesk .pr-page > .e + .pr-goal {
-  margin: 0.15rem 0 0.7rem;
-  padding-bottom: 0.6rem;
+  margin: var(--sp-02) 0 0.7rem;
+  padding-bottom: var(--sp-06);
   font: 400 var(--fs-115)/var(--lh-ui) var(--font-song);
   letter-spacing: var(--ls-title);
   color: color-mix(in srgb, var(--text) 62%, transparent);
@@ -637,7 +637,7 @@
   background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
 }
 .prdesk .pr-ask {
-  margin: 0 0 0.8rem;
+  margin: 0 0 var(--sp-08);
   font: 400 var(--fs-150)/var(--lh-read) var(--font-song);
   color: var(--text);
 }
@@ -649,7 +649,7 @@
 /* 她的话：毛笔，前面一枚小朱点（她说这一句的口气：对了石绿，错了、提示朱红，平常淡墨） */
 .prdesk .pr-say {
   position: relative;
-  margin: 0.2rem 0 1rem;
+  margin: var(--sp-02) 0 var(--sp-10);
   padding: 0 0 0 1.4rem;
   border: none;
   font: 400 var(--fs-175)/var(--lh-ui) var(--font-brush);
@@ -675,7 +675,7 @@
 }
 /* 「下一步」：一枚朱签（同新局笺的「开始」）；多选题还没点点时是刻得浅的灰字 */
 .prdesk .nextstep {
-  margin: 0.2rem 0 1rem;
+  margin: var(--sp-02) 0 var(--sp-10);
 }
 .prdesk .nx-go {
   min-width: 0;
@@ -725,7 +725,7 @@
   isolation: isolate;
   position: relative;
   min-height: 0;
-  padding: 0.25rem 0.6rem;
+  padding: var(--sp-03) var(--sp-06);
   border: none;
   border-radius: 0;
   background: none;
@@ -768,18 +768,18 @@
 .prdesk .pr-opts {
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.2rem;
-  margin: 0 0 0.8rem;
+  gap: var(--sp-02);
+  margin: 0 0 var(--sp-08);
 }
 .prdesk .pr-acts {
-  gap: 0.4rem 1rem;
-  padding: 0.4rem 0 0;
+  gap: var(--sp-04) var(--sp-10);
+  padding: var(--sp-04) 0 0;
   margin-left: -0.6rem;
 }
 /* 这一课的小圆点：墨圈，自己做对的填墨，正在做的底下一点朱 */
 .prdesk .pr-dots {
-  gap: 0.55rem;
-  margin: 0.4rem 0 0.4rem;
+  gap: var(--sp-06);
+  margin: var(--sp-04) 0 var(--sp-04);
 }
 .prdesk .pr-dot {
   width: 0.9rem;
@@ -815,8 +815,8 @@
 
 /* 课表：笺头「启蒙 · 围棋」大字；一排课印；一行一课，课名毛笔，选着的那一行课名底下一笔朱墨、下面一排字按钮 */
 .card .primer-list:not(.jr) .pr-title {
-  margin: 0 0 0.6rem;
-  padding-bottom: 0.6rem;
+  margin: 0 0 var(--sp-06);
+  padding-bottom: var(--sp-06);
   font: 400 var(--fs-230)/var(--lh-tight) var(--font-brush);
   letter-spacing: var(--ls-wide);
   color: var(--text);
@@ -824,7 +824,7 @@
 }
 .card .primer-list:not(.jr) .pr-seals {
   justify-content: flex-start;
-  margin: 0.4rem 0 0.8rem;
+  margin: var(--sp-04) 0 var(--sp-08);
 }
 .card .primer-list:not(.jr) .pr-row,
 .card .primer-list:not(.jr) .pr-row.cur,
@@ -838,7 +838,7 @@
   background: linear-gradient(90deg, color-mix(in srgb, var(--text) 12%, transparent), transparent 80%) 0 0 / 100% 1px no-repeat;
 }
 .card .primer-list:not(.jr) .pr-pick {
-  padding: 0.5rem 0.2rem;
+  padding: 0.5rem var(--sp-02);
 }
 .card .primer-list:not(.jr) .pr-name {
   isolation: isolate;
@@ -872,13 +872,13 @@
 }
 .card .primer-list:not(.jr) .pr-acts {
   padding: 0 0 0.7rem;
-  gap: 0.3rem 0.9rem;
+  gap: var(--sp-03) 0.9rem;
 }
 .card .primer-list:not(.jr) .pr-foot {
-  margin: 1rem 0 0.2rem -0.6rem;
+  margin: var(--sp-10) 0 var(--sp-02) -0.6rem;
 }
 .card .primer-list:not(.jr) .pr-note {
-  margin: 0 0 0.6rem;
+  margin: 0 0 var(--sp-06);
 }
 
 /* 第一次选围棋、象棋她问「会下吗」：新局笺上那三个答案。「不会，你教我」是一枚朱签（同「开始」），另两个是字，指上去一笔淡朱墨 */
@@ -886,18 +886,18 @@
   font: 400 var(--fs-200)/var(--lh-tight) var(--font-brush);
   letter-spacing: var(--ls-label);
   color: var(--text);
-  margin-bottom: 0.6rem;
+  margin-bottom: var(--sp-06);
 }
 .card[data-page="new"] #sheet:not([data-np]) .sheet-ask .chips {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem 1rem;
+  gap: var(--sp-06) var(--sp-10);
 }
 .card[data-page="new"] #sheet:not([data-np]) .sheet-ask .chip:not(.ink) {
   isolation: isolate;
   position: relative;
-  padding: 0.3rem 0.6rem;
+  padding: var(--sp-03) var(--sp-06);
   border: none;
   border-radius: 0;
   background: none;
@@ -956,7 +956,7 @@
   content: "›";
 }
 .chat.her .chat-panel {
-  padding-left: 2rem;
+  padding-left: var(--sp-20);
   padding-right: 3.6rem;
   transform-origin: 0 100%;
 }
@@ -1057,8 +1057,8 @@
 .askmove {
   display: flex;
   align-items: baseline;
-  gap: 0.4rem;
-  margin: 0.2rem 0 0.2rem;
+  gap: var(--sp-04);
+  margin: var(--sp-02) 0 var(--sp-02);
   font: var(--fs-100)/var(--lh-ui) var(--font-song);
   color: var(--vermilion);
   letter-spacing: var(--ls-text);
@@ -1067,7 +1067,7 @@
   display: none;
 }
 .askmove button {
-  padding: 0 0.3rem;
+  padding: 0 var(--sp-03);
   font: inherit;
   color: var(--muted);
 }
@@ -1077,7 +1077,7 @@
 }
 /* 她的总评：在左边对话里（复盘页那一段不再重复） */
 .sumtalk {
-  margin: 0.9rem 0 0.4rem;
+  margin: 0.9rem 0 var(--sp-04);
   flex: none;
 }
 .sumtalk[hidden],
@@ -1087,7 +1087,7 @@
 .sumtalk .sumtag {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--sp-06);
   font-size: var(--fs-100);
   letter-spacing: var(--ls-wide);
   color: var(--muted);
@@ -1100,12 +1100,12 @@
   background: color-mix(in srgb, var(--table-text) 22%, transparent);
 }
 .sumtalk .sum {
-  margin: 0.4rem 0 0;
+  margin: var(--sp-04) 0 0;
 }
 /* 复盘里问她的：接在对话最后，问哪一手一行小字隔开 */
 .rvtalk {
   flex: none;
-  margin: 0.6rem 0 0.4rem;
+  margin: var(--sp-06) 0 var(--sp-04);
   max-height: none;
   overflow: visible;
 }
@@ -1118,7 +1118,7 @@
    一排小圆点 + 按钮）；别的课的行留给读屏（.fold 下看不见），「整套考一下」降成一行淡字。 */
 .card .primer-list:not(.jr) .pr-seals {
   gap: 1.9rem 1.1rem;
-  margin: 1.4rem 0 2.4rem;
+  margin: 1.4rem 0 var(--sp-24);
   overflow: visible;
 }
 .card .primer-list:not(.jr) .pr-seal {
@@ -1156,7 +1156,7 @@
 }
 .card .primer-list:not(.jr) .pr-list.fold {
   border-top: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
-  padding-top: 1rem;
+  padding-top: var(--sp-10);
 }
 .card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-pick {
   justify-content: flex-start;
@@ -1179,8 +1179,8 @@
 }
 .pr-dots {
   display: flex;
-  gap: 0.45rem;
-  margin: 0.4rem 0 1rem 0.3rem;
+  gap: var(--sp-04);
+  margin: var(--sp-04) 0 var(--sp-10) var(--sp-03);
 }
 .pr-dots i {
   width: 0.55rem;

@@ -22,7 +22,7 @@
   min-width: 0;
   min-height: 32px;
   /* 上下留白不显眼，点得着（盘边多高它就多高，至少 32px） */
-  padding: 0.3rem 0.4rem;
+  padding: var(--sp-03) var(--sp-04);
   border-radius: 0;
   writing-mode: horizontal-tb;
   font: 400 var(--fs-150)/1 var(--font-brush);
@@ -131,7 +131,7 @@
 .slips .cnt {
   width: auto;
   height: auto;
-  margin: 0 0 0 0.3rem;
+  margin: 0 0 0 var(--sp-03);
   border: none;
   font-family: var(--font-tnum);
   font-variant-numeric: lining-nums tabular-nums;
@@ -156,12 +156,12 @@
 }
 /* 盘边上放不下（窄窗口、下完了印和落款挡着）：收紧一档 */
 .slips.tight {
-  gap: 0.25rem;
+  gap: var(--sp-03);
 }
 .slips.tight > button {
   font-size: var(--fs-130);
   letter-spacing: var(--ls-text);
-  padding: 0.3rem 0.25rem;
+  padding: var(--sp-03) var(--sp-03);
 }
 /* 换下来的那一套（web/slips-anim.js 摆的影子，淡掉时看得见、点不着） */
 .slips.slips-ghost {
