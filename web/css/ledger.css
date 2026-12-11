@@ -12,8 +12,8 @@
 }
 :root #ledger .endcard {
   position: relative;
-  margin: 0.2rem 0 0.7rem;
-  padding: 0 0 0.6rem;
+  margin: var(--sp-02) 0 var(--sp-06);
+  padding: 0 0 var(--sp-06);
   background: none;
   border: 0;
   border-radius: 0;
@@ -32,7 +32,7 @@
   mask: var(--rv-inkline) 0 0 / 100% 100% no-repeat;
 }
 :root #ledger .endcard-facts {
-  margin-top: 0.1rem;
+  margin-top: var(--sp-01);
 }
 /* 折线：墨线照旧，灰底不要；正看着那一手的竖线淡墨 */
 :root #ledger .chart .area {
@@ -79,7 +79,7 @@
 }
 :root #ledger .tps.rec li.gap button::before {
   content: "···  ";
-  letter-spacing: 0.05em;
+  letter-spacing: var(--ls-text);
 }
 /* 正看着的那一手：没有底色块，行首一道短朱竖笔（转折点前面已经有一枚朱点），那一手底下一道墨线 */
 :root #ledger .tps.rec li.row.on {
@@ -112,7 +112,7 @@
   display: inline-block;
   width: 2px;
   height: 0.85em;
-  margin-right: 0.35rem;
+  margin-right: var(--sp-03);
   vertical-align: -0.08em;
   border-radius: 1px;
   background: var(--vermilion);
@@ -133,7 +133,7 @@
   background: none;
   box-shadow: none;
   rotate: none;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
   color: var(--vermilion);
 }
 :root #ledger .tps.rec .cell {
@@ -141,9 +141,9 @@
 }
 :root #ledger .tps.rec .cell > button.contest {
   align-self: baseline;
-  font: 0.85rem/1.6 var(--font-song);
-  padding: 0 0.15rem;
-  margin-left: -0.15rem;
+  font: var(--fs-085)/var(--lh-read) var(--font-song);
+  padding: 0 var(--sp-02);
+  margin-left: calc(-1 * var(--sp-02));
   translate: 0 0.1em;
 }
 /* 字小：看起来不变，点得到的范围上下扩到 28px（再高就压到上下两行的着法） */
@@ -166,8 +166,8 @@
 }
 /* 这一手底下那一段：不画朱竖线，只往里缩；是什么写成一行批注，能做的事写成小字 */
 :root #ledger .tps.rec li.cardrow {
-  margin: 0 0 0.4rem 2.4em;
-  padding: 0.1rem 0 0.2rem;
+  margin: 0 0 var(--sp-04) 2.4em;
+  padding: var(--sp-01) 0 var(--sp-02);
   border-left: 0;
 }
 :root #ledger .rv-tag,
@@ -175,8 +175,8 @@
   padding: 0;
   border: 0;
   border-radius: 0;
-  font: 0.95rem/1.5 var(--font-song);
-  letter-spacing: 0.04em;
+  font: var(--fs-100)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: color-mix(in srgb, var(--text) 86%, transparent);
 }
 :root #ledger .rv-tag.bad {
@@ -188,7 +188,7 @@
   opacity: 0.6;
 }
 :root #ledger .rv-acts {
-  gap: 0 0.7rem;
+  gap: 0 var(--sp-06);
   margin: 0;
 }
 :root #ledger .rv-acts .ib,
@@ -198,12 +198,12 @@
   width: auto;
   height: auto;
   min-height: 32px;
-  padding: 0 0.15rem;
+  padding: 0 var(--sp-02);
   border: 0;
   border-radius: 0;
   background: none;
-  font: 0.95rem/1 var(--font-song);
-  letter-spacing: 0.06em;
+  font: var(--fs-100)/1 var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--accent);
 }
 :root #ledger .rv-acts .ib:hover {
@@ -235,7 +235,7 @@
   display: none;
 }
 :root #ledger.rv .chat-head {
-  margin-bottom: 0.3rem;
+  margin-bottom: var(--sp-03);
 }
 
 /* ── 没有纸：不滑、不斜、没有影子和厚度，展开收起只淡入淡出 ─────────────────────────── */
@@ -268,7 +268,7 @@
 /* 记谱放不下时自己滚：底边一小段渐隐（不是纸色的底，是字本身淡出去），末尾多留一段，滚到底最后一行不在渐隐里 */
 :root #ledger .tps.rec {
   mask-image: linear-gradient(180deg, #000 calc(100% - 1.4rem), transparent);
-  padding-bottom: 1.4rem;
+  padding-bottom: var(--sp-16);
 }
 :root #ledger .tps.rec[data-scrolled] {
   mask-image: linear-gradient(180deg, transparent, #000 1.1rem, #000 calc(100% - 1.4rem), transparent);
@@ -287,7 +287,7 @@
   min-height: 32px;
   border: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--table-text) 30%, transparent);
-  padding: 0.35rem 0.7rem;
+  padding: var(--sp-03) var(--sp-06);
   display: flex;
   align-items: center;
   color: color-mix(in srgb, var(--table-text) 72%, transparent);
@@ -299,8 +299,8 @@
 }
 :root #ledger .chat-tab {
   writing-mode: horizontal-tb;
-  font: 400 1.05rem/1 var(--font-song);
-  letter-spacing: 0.3em;
+  font: 400 var(--fs-100)/1 var(--font-song);
+  letter-spacing: var(--ls-title);
   display: flex;
   flex-direction: row-reverse;
   align-items: center;
@@ -391,17 +391,17 @@
 /* 栏比纸窄：「再想」跟在那一手同一行（不另起一行占高），一回合一行 */
 :root #ledger .tps.rec li.row {
   grid-template-columns: 1.6em 1fr 1fr;
-  column-gap: 0.2rem;
+  column-gap: var(--sp-02);
 }
 :root #ledger .tps.rec .cell {
   flex-wrap: nowrap;
-  column-gap: 0.1rem;
+  column-gap: var(--sp-01);
 }
 :root #ledger .tps.rec button.mv {
-  padding: 0 0.2rem;
+  padding: 0 var(--sp-02);
 }
 :root #ledger .tps.rec .cell > button.contest {
-  font-size: 0.8rem;
+  font-size: var(--fs-085);
 }
 /* 桌上的朱字（「再想」、大错那一句）：字小，桌面明暗跟着光变，朱色按桌面深浅各取一档（浅桌深一点，深桌、夜里亮一点），够 4.5 */
 :root #ledger {
