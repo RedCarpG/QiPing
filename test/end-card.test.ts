@@ -25,14 +25,16 @@ describe("落款的字", () => {
 
 describe("题跋笺的字", () => {
   it("书法那一行：怎么完的", () => {
-    expect(endHead({ ...gomoku, result: "you", moves: 9 })).toBe("第 9 手 · 连五");
-    expect(endHead({ ...gomoku, result: "her", moves: 30 })).toBe("第 30 手 · 她连五");
-    expect(endHead({ ...gomoku, result: "her", resigned: true, moves: 12 })).toBe("认输 · 第 12 手");
-    expect(endHead({ ...gomoku, result: "her", timeout: true, resigned: true, moves: 12 })).toBe("香尽 · 第 12 手");
-    expect(endHead({ ...xq, result: "you", reason: "mate", moves: 33 })).toBe("第 33 步 · 将死");
-    expect(endHead({ ...xq, result: "her", reason: "stalemate", moves: 50 })).toBe("第 50 步 · 被困毙");
-    expect(endHead({ ...xq, result: "you", herResigned: true, reason: "resign", moves: 5 })).toBe("她认输 · 第 5 步");
+    expect(endHead({ ...gomoku, result: "you", moves: 9 })).toBe("第九手 · 连五");
+    expect(endHead({ ...gomoku, result: "her", moves: 30 })).toBe("第三十手 · 她连五");
+    expect(endHead({ ...gomoku, result: "her", resigned: true, moves: 12 })).toBe("认输 · 第十二手");
+    expect(endHead({ ...gomoku, result: "her", timeout: true, resigned: true, moves: 12 })).toBe("香尽 · 第十二手");
+    expect(endHead({ ...xq, result: "you", reason: "mate", moves: 33 })).toBe("第三十三步 · 将死");
+    expect(endHead({ ...xq, result: "her", reason: "stalemate", moves: 50 })).toBe("第五十步 · 被困毙");
+    expect(endHead({ ...xq, result: "you", herResigned: true, reason: "resign", moves: 5 })).toBe("她认输 · 第五步");
     expect(endHead({ ...xq, result: "draw", reason: "rule60", moves: 140 })).toBe("六十回合不吃子 · 和棋");
+    // 100 以上写数字（落到宋体）
+    expect(endHead({ ...gomoku, result: "her", resigned: true, moves: 112 })).toBe("认输 · 第 112 手");
     expect(endHead({ game: "go", result: "you", margin: 13, moves: 80 })).toBe("数子 · 胜 6½ 子");
     expect(endHead({ game: "go", result: "draw", margin: 0, moves: 80 })).toBe("数子 · 和棋");
     // 你求和、她接了（五子棋、围棋带 agreed，象棋照旧 reason）

@@ -91,6 +91,10 @@ button.icon::after {
   color: var(--ink-brown);
   letter-spacing: 0.04em;
 }
+/* 按标点断行（side.js 的 phraseWrap 量过放得下才加） */
+.e.her p.phrase {
+  word-break: keep-all;
+}
 .e.her.brush.latest p {
   font-size: 1.75rem;
 }
@@ -596,7 +600,6 @@ button.icon::after {
 .tps button.contest.retry {
   border-top-color: var(--hint, var(--good));
   color: var(--hint, var(--good));
-  font-weight: 700;
 }
 .tps button.contest.held[aria-pressed="true"] {
   border-top-color: var(--hint, var(--good));
@@ -771,7 +774,6 @@ button.icon::after {
   border-color: var(--hint);
   border-width: 1.5px;
   background: var(--hint-glow);
-  font-weight: 600;
 }
 .rv-card .rv-steps button.step:hover {
   color: var(--text);
@@ -1580,7 +1582,7 @@ button,
   margin: 0.2rem 0;
 }
 .gopanel .go-score b {
-  font-weight: 600;
+  color: var(--text);
   text-align: right;
 }
 .gopanel .go-result {

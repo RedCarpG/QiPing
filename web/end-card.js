@@ -49,14 +49,16 @@ function sideOf(d) {
   return d.herColor === "black" ? "白" : "黑";
 }
 const unitOf = (d) => (d.game === "xiangqi" ? "步" : "手");
+/** 书法那一行里的「第几手」：99 以内写成汉字（第十二手），整行都是书法；再大的用数字（数字落到宋体，见 base.css 的 BG Brush）。 */
+const nth = (n, u) => (n < 100 ? `第${cnNum(n)}${u}` : `第 ${n} ${u}`);
 
 /** 题跋笺的书法那一行：这一盘怎么完的。 */
 export function endHead(d) {
   const n = d.moves ?? 0;
   const u = unitOf(d);
-  if (d.timeout) return `香尽 · 第 ${n} ${u}`;
-  if (d.resigned) return `认输 · 第 ${n} ${u}`;
-  if (d.herResigned) return `她认输 · 第 ${n} ${u}`;
+  if (d.timeout) return `香尽 · ${nth(n, u)}`;
+  if (d.resigned) return `认输 · ${nth(n, u)}`;
+  if (d.herResigned) return `她认输 · ${nth(n, u)}`;
   // 你求和、她接了（五子棋、围棋带 agreed；象棋一直是 reason）
   if (d.agreed || d.reason === "agreed") return "求和 · 和棋";
   if (d.game === "go") {
@@ -66,16 +68,16 @@ export function endHead(d) {
   }
   if (d.game === "xiangqi") {
     const r = d.reason;
-    if (r === "mate") return `第 ${n} 步 · ${d.result === "you" ? "将死" : "被将死"}`;
-    if (r === "stalemate") return `第 ${n} 步 · ${d.result === "you" ? "困毙" : "被困毙"}`;
+    if (r === "mate") return `${nth(n, "步")} · ${d.result === "you" ? "将死" : "被将死"}`;
+    if (r === "stalemate") return `${nth(n, "步")} · ${d.result === "you" ? "困毙" : "被困毙"}`;
     if (r === "repetition") return "重复局面 · 和棋";
     if (r === "rule60") return "六十回合不吃子 · 和棋";
     if (r === "material") return "子力不够 · 和棋";
     if (r === "agreed") return "求和 · 和棋";
-    return d.result === "draw" ? "和棋" : `第 ${n} 步 · ${d.result === "you" ? "胜" : "负"}`;
+    return d.result === "draw" ? "和棋" : `${nth(n, "步")} · ${d.result === "you" ? "胜" : "负"}`;
   }
   if (d.result === "draw") return "下满了 · 和棋";
-  return `第 ${n} 手 · ${d.result === "you" ? "连五" : "她连五"}`;
+  return `${nth(n, "手")} · ${d.result === "you" ? "连五" : "她连五"}`;
 }
 
 /** 题跋笺的小字那一行：几手 · 几分钟 · 玩法难度（不到半分钟不写分钟）。 */

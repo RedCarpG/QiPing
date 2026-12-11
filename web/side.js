@@ -50,6 +50,43 @@ export function richText(node, text) {
   }
 }
 
+/**
+ * 书法那一截句末的「，。、；：」不写出来（书法题字不带句读，行尾那个逗号占一整格、悬着）；读屏照旧念。问号、叹号留着。
+ * @param {HTMLElement} node
+ */
+export function hideTailPunct(node) {
+  const last = node.lastChild;
+  if (!last || last.nodeType !== Node.TEXT_NODE) return;
+  const m = /[，。、；：]+\s*$/.exec(last.textContent ?? "");
+  if (!m || m.index === 0) return;
+  last.textContent = (last.textContent ?? "").slice(0, m.index);
+  node.append(el("span", "sr-only", m[0]));
+}
+
+/**
+ * 她的话两行以上时，试着只在标点、空格处换行（像字幕按意群断，不把「盯上了」拆成「盯｜上了」）。
+ * 只在每一截都放得下一行、最多多出一行时才这样排；放不下（会把「，」挤到下一行行首、或撑出框）就退回逐字断。
+ * 要量排出来的大小，所以只在框看得见时起作用；回 true：按标点断了。
+ * @param {HTMLElement} p
+ */
+export function phraseWrap(p) {
+  p.classList.remove("phrase");
+  const cs = getComputedStyle(p);
+  const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+  const h0 = p.getBoundingClientRect().height;
+  if (!(lh > 0) || h0 < lh * 1.5) return false;
+  p.classList.add("phrase");
+  const box = p.getBoundingClientRect();
+  const r = document.createRange();
+  r.selectNodeContents(p);
+  const over = [...r.getClientRects()].some((q) => q.right > box.right + 0.5);
+  if (over || box.height > h0 + lh * 1.1) {
+    p.classList.remove("phrase");
+    return false;
+  }
+  return true;
+}
+
 /** 她在想：三个点（label 空：只有三个点，接在开局的官话后面）。 */
 export function thinkingNode(label = "她在想") {
   const t = el("span", label ? "think" : "think dots", label ? label + " " : "");
@@ -111,11 +148,13 @@ export function renderFeed(box, entries, { stickBottom = true, onSee = null } = 
       const cut = k === latest && !e.long ? brushHead(e.text) : null;
       if (cut && !cut.rest) {
         richText(p, e.text);
+        hideTailPunct(p);
         d.classList.add("brush");
       } else if (cut) {
         // 头一个短句书法、单独一行；后面正文（读屏照一句念）
         d.classList.add("brush-head");
         const h = el("span", "bh", cut.head);
+        hideTailPunct(h);
         const r = el("span", "br");
         richText(r, cut.rest);
         p.append(h, r);
@@ -134,6 +173,8 @@ export function renderFeed(box, entries, { stickBottom = true, onSee = null } = 
     }
     box.append(d);
   });
+  // 最近几句按标点断行（要量，只排看得见的那几句）
+  for (const p of [...box.querySelectorAll(".e.her > p")].slice(-6)) phraseWrap(/** @type {HTMLElement} */ (p));
   if (stickBottom && (atBottom || box.dataset.stuck !== "no")) box.scrollTop = box.scrollHeight;
 }
 

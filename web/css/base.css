@@ -12,15 +12,25 @@
   src: url("../fonts/serif.woff2") format("woff2");
   font-display: swap;
 }
+/* 会变的数字（计时、第几手、悔棋次数）用 Cormorant 的等宽数字：宋体子集没有等宽数字（「1」窄 15%），数一变整行就跳。
+   只管 0–9，放在字体栈最前面，别的字照旧落到后面。 */
+@font-face {
+  font-family: "BG Tnum";
+  src: url("../fonts/cormorant.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
 @font-face {
   font-family: "BG Cormorant";
   src: url("../fonts/cormorant.woff2") format("woff2");
   font-display: swap;
 }
+/* 书法只管汉字和全角标点：数字、字母、间隔号落到 --font-brush 里排第二的宋体（书法的「2」「G7」会变形） */
 @font-face {
   font-family: "BG Brush";
   src: url("../fonts/mashan.woff2") format("woff2");
   font-display: swap;
+  unicode-range: U+2E80-2FFF, U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF01-FF5E;
 }
 /* 终局大字（web/feel-end.js）：智莽行，只切了「胜负和认输」 */
 @font-face {
@@ -38,9 +48,11 @@
   --font-song: "BG Serif", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --font-small: var(--font-song);
   /* 书法：只给她最新那一句、短的斗嘴、印章、小笺 */
-  --font-brush: "BG Brush", "STKaiti", "KaiTi", serif;
+  --font-brush: "BG Brush", "BG Serif", "STKaiti", "KaiTi", serif;
   /* 坐标、数字：正常字体（书法里的 G7、J9 会变形；Cormorant 的旧式数字「1」像「I」） */
   --font-num: "BG Serif", "Noto Serif SC", Georgia, serif;
+  /* 会变的数字：等宽（配 font-variant-numeric: lining-nums tabular-nums） */
+  --font-tnum: "BG Tnum", var(--font-num);
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -66,9 +78,15 @@ body {
   overflow: hidden;
   background: transparent;
 }
+/* 中文断行：行首不放「，。」这类标点（strict）、行首的「不空半格（trim-start，宋体带 halt）、
+   最后一行不剩一个孤字（pretty）。字体都只有一个字重，不让浏览器描假粗体，要强调用朱色或大一档。 */
 body {
   font: 1.3rem/1.5 var(--font-song);
   font-variant-numeric: lining-nums;
+  font-synthesis: none;
+  line-break: strict;
+  text-spacing-trim: trim-start;
+  text-wrap: pretty;
   color: var(--text);
   user-select: none;
 }

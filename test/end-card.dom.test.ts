@@ -78,7 +78,7 @@ describe.skipIf(!pw)("一盘下完的收尾、将军的大「将」（页面）"
     expect(await shown(page, "#colophon")).toBe(false);
     await page.clock.runFor(8000);
     expect(await shown(page, "#endcard")).toBe(true);
-    expect(await text(page, "#endcard .endcard-head")).toBe("第 9 手 · 连五");
+    expect(await text(page, "#endcard .endcard-head")).toBe("第九手 · 连五");
     expect(await text(page, "#endcard .endcard-facts")).toBe("9 手 · 对弈 · 认真");
     // 「本局」那张笺开着（下完自动拉开复盘）时它盖住棋盘右沿：印挪到棋盘左边、不被盖住；
     // 落款放得下才跟着，放不下这会儿先不出。收起笺，印回到右边、落款出来

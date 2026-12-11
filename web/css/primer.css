@@ -388,7 +388,7 @@
 .wager-pick b {
   flex: none;
   min-width: 4.2em;
-  font-weight: 600;
+  color: var(--text);
 }
 .wager-pick span,
 .wager-more {

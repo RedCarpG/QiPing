@@ -133,21 +133,22 @@
   height: auto;
   margin: 0 0 0 0.3rem;
   border: none;
-  font-family: var(--font-num);
+  font-family: var(--font-tnum);
+  font-variant-numeric: lining-nums tabular-nums;
   font-size: 0.95rem;
   letter-spacing: 0;
   opacity: 1;
 }
 /* 复盘一步步摆那条线时「‹ 2 / 6 ›」中间的数：刻字的墨色，数字字体 */
 .slips > .step {
-  font: 400 1.15rem/1 var(--font-num);
+  font: 400 1.15rem/1 var(--font-tnum);
   letter-spacing: 0.06em;
   color: var(--carve-ink);
   text-shadow:
     0 1px 0 var(--carve-hi),
     0 -1px 0 var(--carve-lo);
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 .slips.carved > .step {
   color: transparent;

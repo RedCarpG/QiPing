@@ -403,8 +403,8 @@
   flex: none;
   width: 2.2em;
   text-align: right;
-  font: 1.2rem/1 var(--font-num);
-  font-variant-numeric: tabular-nums;
+  font: 1.2rem/1 var(--font-tnum);
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--muted);
 }
 #bar .acts .vol-panel .seg button {
