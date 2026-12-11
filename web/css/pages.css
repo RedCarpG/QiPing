@@ -5,7 +5,7 @@
 /* ── 菜单里的页（#side）里面的东西：页、记录、问她、设置的控件；#side 这个框本身见「点进去的页」 ── */
 button.icon {
   padding: 0 0.4rem;
-  font: 300 1.7rem/2.2rem var(--font-song);
+  font: 300 var(--fs-175)/2.2rem var(--font-song);
   letter-spacing: 0;
   color: var(--muted);
 }
@@ -26,16 +26,16 @@ button.icon::after {
   display: flex;
   gap: 1rem;
   align-items: baseline;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
   margin: 0 0 0.6rem;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--ls-text);
 }
 .sub2 button {
-  font: 1.15rem/1.5 var(--font-song);
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
   padding: 0 0 1px;
   color: var(--muted);
-  letter-spacing: 0.05em;
+  letter-spacing: var(--ls-text);
 }
 .sub2 button::after {
   display: none;
@@ -78,32 +78,32 @@ button.icon::after {
 }
 /* 她说的：旧话、长讲解用宋体（焦墨色）；最新那句大一号；短的斗嘴用书法 */
 .e.her p {
-  font: 1.35rem/1.55 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
   color: var(--ink-brown);
-  letter-spacing: 0.02em;
+  letter-spacing: var(--ls-text);
 }
 .e.her.latest p {
-  font-size: 1.45rem;
+  font-size: var(--fs-150);
   color: var(--text);
 }
 .e.her.brush p {
-  font: 1.6rem/1.4 var(--font-brush);
+  font: var(--fs-150)/var(--lh-ui) var(--font-brush);
   color: var(--ink-brown);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ls-text);
 }
 /* 按标点断行（side.js 的 phraseWrap 量过放得下才加） */
 .e.her p.phrase {
   word-break: keep-all;
 }
 .e.her.brush.latest p {
-  font-size: 1.75rem;
+  font-size: var(--fs-175);
 }
 /* 最新一句长的，头一个短句书法、单独一行，后面接正文 */
 .e.her.brush-head .bh {
   display: block;
-  font: 1.85rem/1.3 var(--font-brush);
+  font: var(--fs-175)/var(--lh-tight) var(--font-brush);
   color: var(--ink-brown);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   margin-bottom: 0.15rem;
 }
 .e.her.brush-head .br {
@@ -121,18 +121,18 @@ button.icon::after {
   border: 1px solid var(--hair);
   border-radius: 0.3rem;
   background: var(--accent-soft);
-  font-size: 1.25rem;
+  font-size: var(--fs-130);
 }
 .e.you .via {
   display: block;
-  font-size: 1.05rem;
+  font-size: var(--fs-100);
   color: var(--muted);
   margin-top: 1px;
 }
 .e.mv {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -146,7 +146,7 @@ button.icon::after {
   background: var(--hair);
 }
 .e.note {
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 /* 坐标、数字：正常字体 */
@@ -160,8 +160,8 @@ button.icon::after {
 }
 .think {
   color: var(--muted);
-  font: 1.2rem/1.6 var(--font-song);
-  letter-spacing: 0.1em;
+  font: var(--fs-115)/var(--lh-read) var(--font-song);
+  letter-spacing: var(--ls-label);
 }
 .think i {
   display: inline-block;
@@ -196,13 +196,13 @@ button.icon::after {
   flex-wrap: wrap;
 }
 .chip {
-  font: 1.2rem/1.5 var(--font-song);
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
   padding: 0.2rem 0.9rem;
   border: 1px solid var(--edge);
   border-radius: 0.3rem;
   color: var(--text);
   white-space: nowrap;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ls-text);
 }
 .chip::after {
   display: none;
@@ -229,7 +229,7 @@ button.icon::after {
   border: 0;
   outline: none;
   background: none;
-  font: 1.25rem/1.6 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
   color: var(--text);
   padding: 0.2rem 0;
   user-select: text;
@@ -242,12 +242,12 @@ button.icon::after {
 }
 .input .k {
   /* 去掉 opacity 0.7（叠上去只有 2.6:1）；只用 --muted，三份主题方案浅深色都 ≥ 4.2:1 */
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .slow {
   margin: 0.4rem 0 0;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 
@@ -279,8 +279,8 @@ button.icon::after {
   padding: 0.45rem 0.6rem;
   border-radius: 0.3rem;
   text-align: left;
-  font: 1.2rem/1.45 var(--font-song);
-  letter-spacing: 0.02em;
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--text);
 }
 .recs button::after {
@@ -298,8 +298,8 @@ button.icon::after {
   margin: 0 0.6rem 0.15rem;
   padding-bottom: 0.15rem;
   border-bottom: 1px solid var(--hair, var(--edge));
-  font: 400 1.05rem/1.4 var(--font-song);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-100)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
 }
 .recs .k {
@@ -324,8 +324,8 @@ button.icon::after {
 }
 /* 输赢：下完了的一枚小印（赢朱底、输墨框、和淡）；下着、封盘、没下完只写淡字 */
 .recs .r {
-  font: 1.15rem/1.4 var(--font-song);
-  letter-spacing: 0.05em;
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--muted);
 }
 .recs .r.seal {
@@ -335,7 +335,7 @@ button.icon::after {
   height: 2.1rem;
   border: 1.5px solid;
   border-radius: 0.2rem;
-  font: 1.35rem/1 var(--font-brush, var(--font-song));
+  font: var(--fs-130)/1 var(--font-brush, var(--font-song));
   letter-spacing: 0;
 }
 .recs .r.win {
@@ -367,12 +367,12 @@ button.icon::after {
   display: inline-block;
   width: auto;
   padding: 0.3rem 1.6rem;
-  letter-spacing: 0.12em;
+  letter-spacing: var(--ls-label);
   border-color: color-mix(in srgb, var(--vermilion) 55%, var(--edge));
 }
 .rec-empty p {
   margin: 0 0 0.6rem;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .recs-more {
@@ -381,8 +381,8 @@ button.icon::after {
 }
 /* 「再看 30 局」：实线小签，看得出是按钮 */
 .recs-more .chip {
-  font: 1.15rem/1.4 var(--font-song);
-  letter-spacing: 0.06em;
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   padding: 0.3rem 1.4rem;
 }
 #oldhead {
@@ -391,15 +391,15 @@ button.icon::after {
 
 /* 复盘 */
 .sum {
-  font: 1.4rem/1.5 var(--font-song);
+  font: var(--fs-150)/var(--lh-ui) var(--font-song);
   color: var(--ink-brown);
   margin: 0 0 0.8rem;
 }
 /* 引擎还在分析这一局：页底一个很小的加载提示（「分析中」加三个跳的点）；字不另外调淡，对比度够 3:1 */
 #rv-note.busy .think {
-  font-size: 0.72rem;
-  line-height: 1.4;
-  letter-spacing: 0.05em;
+  font-size: var(--fs-075);
+  line-height: var(--lh-ui);
+  letter-spacing: var(--ls-text);
 }
 #rv-note.busy .think i {
   width: 0.28em;
@@ -409,7 +409,7 @@ button.icon::after {
 }
 /* 复盘页头上那一句（往局的总评、算法的一句）小一号：折线、记谱才是这一页的主角 */
 #rv-sum {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   margin-bottom: 0.6rem;
 }
 .chart svg {
@@ -436,7 +436,7 @@ button.icon::after {
   stroke: none;
 }
 .chart .tick {
-  font: 0.9rem var(--font-num);
+  font: var(--fs-085) var(--font-num);
   fill: var(--muted);
 }
 .chart .dot {
@@ -459,7 +459,7 @@ button.icon::after {
   list-style: none;
   margin: 0.6rem 0 0;
   padding: 0;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
 }
 .tps li {
   display: flex;
@@ -492,9 +492,9 @@ button.icon::after {
   padding: 0.3rem 0.5rem;
   border-radius: 0.3rem;
   text-align: left;
-  font: 1.25rem/1.5 var(--font-song);
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
   color: var(--text);
-  letter-spacing: 0.02em;
+  letter-spacing: var(--ls-text);
 }
 .tps button::after {
   display: none;
@@ -533,8 +533,8 @@ button.icon::after {
   position: relative;
   padding: 0.25rem 0.55rem 0.2rem;
   border-radius: 1px;
-  font: 1.05rem/1.3 var(--font-song);
-  letter-spacing: 0.12em;
+  font: var(--fs-100)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--ink-brown, var(--text));
   background: linear-gradient(180deg, #fbf6ea, #f1e7d2);
   border-top: 2px solid var(--vermilion);
@@ -560,8 +560,8 @@ button.icon::after {
   cursor: default;
 }
 .tps button.contest.thinking .think {
-  font-size: 1rem;
-  letter-spacing: 0.08em;
+  font-size: var(--fs-100);
+  letter-spacing: var(--ls-label);
 }
 .tps button.contest.thinking .think i {
   width: 0.3rem;
@@ -573,8 +573,8 @@ button.icon::after {
 .tps button.contest.won {
   rotate: 4deg;
   padding: 0.15rem 0.35rem;
-  font: 700 1.05rem/1.2 var(--font-song);
-  letter-spacing: 0.06em;
+  font: 700 var(--fs-100)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--vermilion);
   background: color-mix(in srgb, var(--vermilion) 8%, transparent);
   border: 1.5px solid var(--vermilion);
@@ -621,14 +621,14 @@ button.icon::after {
 }
 .sum.brush {
   /* 复盘那张纸上一句总评，小一号给转折点留地方 */
-  font: 1.4rem/1.5 var(--font-brush);
-  letter-spacing: 0.04em;
+  font: var(--fs-150)/var(--lh-ui) var(--font-brush);
+  letter-spacing: var(--ls-text);
 }
 .sum.brush .num {
   font-size: 0.86em;
 }
 .sum.plain {
-  font-size: 1.3rem;
+  font-size: var(--fs-130);
   color: var(--muted);
 }
 /* 这一手：算法一行 + 她讲的（短的书法、长的宋体）+ 你问的 */
@@ -651,7 +651,7 @@ button.icon::after {
 }
 #p-review > .note {
   margin: 0.4rem 0 0;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 #p-review > .note:empty {
@@ -720,7 +720,7 @@ button.icon::after {
   padding: 0.05rem 0.6rem;
   border: 1px solid var(--edge);
   border-radius: 0.7rem;
-  font: 0.9rem/1.45 var(--font-song);
+  font: var(--fs-085)/var(--lh-ui) var(--font-song);
   color: var(--muted);
 }
 .rv-tag .dot {
@@ -731,7 +731,7 @@ button.icon::after {
 }
 /* 小笺里她的话（再想一手、争一手）：正文小字 */
 .rv-card .e.her p {
-  font-size: 1.05rem;
+  font-size: var(--fs-100);
 }
 .rv-tag.bad {
   color: var(--vermilion);
@@ -757,13 +757,13 @@ button.icon::after {
   border: 1px dashed transparent;
   border-radius: 0.5rem;
   background: none;
-  font: 0.95rem/1.3 var(--font-song);
+  font: var(--fs-100)/var(--lh-tight) var(--font-song);
   color: var(--muted);
   cursor: pointer;
 }
 .rv-card .rv-steps button.step .no {
   font-family: var(--font-num);
-  font-size: 0.85rem;
+  font-size: var(--fs-085);
   color: var(--hint);
 }
 .rv-card .rv-steps button.step.done {
@@ -784,7 +784,7 @@ button.icon::after {
 }
 .rv-steps .at {
   margin-left: 0.2rem;
-  font: 0.85rem/1.3 var(--font-num);
+  font: var(--fs-085)/var(--lh-tight) var(--font-num);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -802,7 +802,7 @@ button.icon::after {
   display: none;
 }
 .rv-show .chip {
-  font-size: 1rem;
+  font-size: var(--fs-100);
   padding: 0.15rem 0.7rem;
 }
 .rv-show .chip[hidden] {
@@ -833,15 +833,15 @@ button.icon::after {
   justify-content: space-between;
   gap: 0.6rem;
   margin: 0.5rem 0 0.2rem;
-  font: 1.05rem/1.6 var(--font-song);
+  font: var(--fs-100)/var(--lh-read) var(--font-song);
   color: var(--muted);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ls-text);
 }
 .rv-bar[hidden] {
   display: none;
 }
 .rv-bar .chip {
-  font-size: 0.95rem;
+  font-size: var(--fs-100);
   padding: 0.05rem 0.6rem;
 }
 .tps.rec {
@@ -850,7 +850,7 @@ button.icon::after {
   margin: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  font: 1.25rem/1.6 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
 }
 .tps.rec li.row {
   display: grid;
@@ -939,7 +939,7 @@ button.icon::after {
   border-radius: 50%;
 }
 .tps.rec .cell > button.contest {
-  font-size: 0.95rem;
+  font-size: var(--fs-100);
   padding: 0.1rem 0.4rem 0.08rem;
 }
 /* 正看着的那一手底下那张小笺：左边一道朱，往里缩一格 */
@@ -985,16 +985,16 @@ span.dot {
 /* 设置 */
 .set {
   gap: 1.1rem;
-  font-size: 1.25rem;
+  font-size: var(--fs-130);
   margin-top: 0.4rem;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 .set .lbl {
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
   margin-bottom: 0.4rem;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 /* 声音开着时下面那一行「音量」：和「声音」那一排隔开一点 */
 #volume-row,
@@ -1011,9 +1011,9 @@ span.dot {
   flex: 1;
   min-height: 32px;
   padding: 0.3rem 0;
-  font: 1.25rem/1.5 var(--font-song);
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
   color: var(--text);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   border-radius: 0;
 }
 /* 光影那一排：「跟着时间天气」字多，三等分时刚好贴边（侧边栏里差 1 像素就折行）：按字分宽、两边留点空、不折行 */
@@ -1089,10 +1089,10 @@ span.dot {
     background-color 0s 0.12s;
 }
 .set .note {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
   margin-top: 0.4rem;
-  line-height: 1.55;
+  line-height: var(--lh-read);
 }
 /* 设置：每项一行——项名 +「?」在左，选项靠右、一样宽；放不下（窄窗口、字号大）时选项折到下一行占满。
    说明不常驻：点「?」才出（web/fold.js 的 hintNotes），悬停看全文 */
@@ -1166,7 +1166,7 @@ span.dot {
 #p-ai div:has(> .set-hint) > .eng-val {
   flex: none;
   margin-left: 0.6rem;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--text);
 }
 .set .note.hint-note[data-hint="closed"] {
@@ -1188,7 +1188,7 @@ span.dot {
   border: 1px solid var(--edge);
   border-radius: 50%;
   color: var(--muted);
-  font: 1rem/1 var(--font-song);
+  font: var(--fs-100)/1 var(--font-song);
   letter-spacing: 0;
   vertical-align: 0.1em;
   position: relative;
@@ -1218,9 +1218,9 @@ span.dot {
   gap: 0.4rem;
   width: fit-content;
   padding: 0.2rem 0;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--text);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   cursor: pointer;
   list-style: none;
 }
@@ -1282,10 +1282,10 @@ span.dot {
   background: var(--accent);
 }
 .low {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--vermilion);
   margin-top: 0.5rem;
-  letter-spacing: 0.03em;
+  letter-spacing: var(--ls-text);
 }
 .set .bar:has(+ .low:not([hidden])) i {
   background: var(--vermilion);
@@ -1333,10 +1333,10 @@ span.dot {
   outline-offset: 0.2rem;
 }
 button.link {
-  font: 1.1rem/1.5 var(--font-song);
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--muted);
   padding: 0;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--ls-text);
 }
 /* 字小，点得到的范围上下左右多留一点（横向留得少，免得挤到旁边的链接） */
 button.link {
@@ -1428,7 +1428,7 @@ button.jr-node.open::before {
 /* 终局那句旁边「看那一手」 */
 .e.her button.see {
   margin-top: 0.2rem;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--vermilion);
   text-decoration: underline dotted;
   text-underline-offset: 0.3rem;
@@ -1441,8 +1441,8 @@ button {
   border: 0;
   border-radius: 0;
   background: none;
-  font: 400 1.4rem/1.3 var(--font-scene);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-150)/var(--lh-tight) var(--font-scene);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
   cursor: pointer;
   transition: color 0.2s;
@@ -1550,8 +1550,8 @@ button,
   border-bottom: 1px solid var(--hair);
   padding: 0.2rem 0 0.8rem;
   margin-bottom: 0.6rem;
-  font-size: 1.2rem;
-  line-height: 1.6;
+  font-size: var(--fs-115);
+  line-height: var(--lh-read);
 }
 .gopanel .go-line {
   color: var(--text);
@@ -1561,7 +1561,7 @@ button,
   color: var(--muted);
 }
 .gopanel .go-tip {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
 }
 .gopanel .go-acts {
   display: flex;
@@ -1571,9 +1571,9 @@ button,
   margin: 0.5rem 0 0.2rem;
 }
 .gopanel .go-head {
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 .gopanel .go-score {
   display: grid;
@@ -1586,7 +1586,7 @@ button,
   text-align: right;
 }
 .gopanel .go-result {
-  font: 1.5rem/1.5 var(--font-song);
+  font: var(--fs-150)/var(--lh-ui) var(--font-song);
   color: var(--ink-brown);
   margin: 0.3rem 0;
 }
@@ -1614,7 +1614,7 @@ button,
   color: var(--vermilion);
 }
 .xq-engine .eng-path input {
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
 }
 .xq-engine .eng-path .k {
   flex: none;
@@ -1645,7 +1645,7 @@ button,
 .bond {
   overflow-y: auto;
   scrollbar-width: thin;
-  font-size: 1.25rem;
+  font-size: var(--fs-130);
 }
 .bond-box {
   display: flex;
@@ -1755,12 +1755,12 @@ button,
 }
 .st-name {
   writing-mode: vertical-rl;
-  font: 400 1.6rem/1 var(--font-brush);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-150)/1 var(--font-brush);
+  letter-spacing: var(--ls-label);
   color: var(--ink-brown);
 }
 .st.now .st-name {
-  font-size: 2.1rem;
+  font-size: var(--fs-200);
   color: var(--text);
 }
 .st.ahead .st-name {
@@ -1784,7 +1784,7 @@ button,
   opacity: 0.92;
 }
 .st-date {
-  font: 0.95rem/1 var(--font-num);
+  font: var(--fs-100)/1 var(--font-num);
   color: var(--muted);
   letter-spacing: 0;
   font-variant-numeric: lining-nums tabular-nums;
@@ -1819,7 +1819,7 @@ button,
   border-radius: 0.2rem;
   background: none;
   color: var(--muted);
-  font: 0.95rem/1 var(--font-num);
+  font: var(--fs-100)/1 var(--font-num);
   letter-spacing: 0;
 }
 button.hang {
@@ -1832,7 +1832,7 @@ button.hang:hover {
   background: var(--accent-soft);
 }
 .hang-k {
-  font: normal 1.3rem/1 var(--font-brush);
+  font: normal var(--fs-130)/1 var(--font-brush);
   color: var(--ink-brown);
 }
 .hang.k-chou .hang-k {
@@ -1911,14 +1911,14 @@ button.hang:hover {
 }
 .bond-name {
   display: block;
-  font: 400 1.5rem/1.4 var(--font-song);
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-song);
   color: var(--accent);
-  letter-spacing: 0.2em;
+  letter-spacing: var(--ls-wide);
 }
 .bond-line {
   margin: 0.2rem 0 0;
   color: var(--text);
-  line-height: 1.6;
+  line-height: var(--lh-read);
 }
 /* 定品的小印（docs/board-games/gufeng-refs.md §2）：她那一句下面，定过品的每种棋一枚朱印（白文，竖写品名），
    印下面是哪种棋；点开（或悬停）是她那一句白话。不写数 */
@@ -1948,8 +1948,8 @@ button.hang:hover {
   border-radius: 3px;
   background: var(--vermilion);
   color: #fbf2e2;
-  font: 400 1.5rem/1.15 var(--font-brush);
-  letter-spacing: 0.08em;
+  font: 400 var(--fs-150)/var(--lh-tight) var(--font-brush);
+  letter-spacing: var(--ls-label);
   opacity: 0.9;
   transform: rotate(-3deg);
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.16);
@@ -1962,8 +1962,8 @@ button.hang:hover {
   opacity: 1;
 }
 .pin-game {
-  font-size: 1.1rem;
-  letter-spacing: 0.1em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-label);
 }
 .pin.open .pin-game {
   color: var(--text);
@@ -1971,7 +1971,7 @@ button.hang:hover {
 .pin-say {
   margin: 0.5rem 0 0;
   color: var(--ink-brown);
-  line-height: 1.6;
+  line-height: var(--lh-read);
 }
 /* 棋缘藏着（没有模型）：棋谱本挂在「棋录」往局下面，自己滚，字照「棋缘」页里那一段 */
 .olds-album {
@@ -1984,15 +1984,15 @@ button.hang:hover {
 }
 :is(.bond, .olds-album) .lbl {
   margin: 0.8rem 0 0;
-  font: 400 1.15rem/1.4 var(--font-song);
+  font: 400 var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--muted);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 :is(.bond, .olds-album) .note {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
-  line-height: 1.55;
+  line-height: var(--lh-read);
 }
 .memo {
   list-style: none;
@@ -2013,10 +2013,10 @@ button.hang:hover {
   min-width: 0;
   padding: 0.3rem 0.4rem;
   border-radius: 0.3rem;
-  font: 1.25rem/1.55 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
   color: var(--text);
   text-align: left;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--ls-text);
   /* 放不下一律折行（能点开的那几条是按钮，以前跟着按钮不折、截掉了「恩」和 ×）；× 钉在右上 */
   white-space: normal;
   overflow-wrap: anywhere;
@@ -2034,7 +2034,7 @@ button.memo-t:hover {
 /* 恩、仇、她笑你：字写出来，不只靠颜色；仇用朱 */
 .memo-tag {
   color: var(--muted);
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
 }
 .memo-chou .memo-tag {
   color: var(--vermilion);
@@ -2043,7 +2043,7 @@ button.memo-t:hover {
   flex: none;
   min-width: 2.4rem;
   padding: 0.3rem 0.4rem;
-  font: 1.3rem/1.4 var(--font-song);
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
   color: var(--muted);
 }
 .memo-x:hover,
@@ -2062,7 +2062,7 @@ button.memo-t:hover {
   display: none;
 }
 .bond-sec .sec-n {
-  font-size: 1.05rem;
+  font-size: var(--fs-100);
   color: var(--muted);
   opacity: 0.8;
   font-variant-numeric: lining-nums tabular-nums;
@@ -2070,9 +2070,9 @@ button.memo-t:hover {
 /* 旧事按棋种分组时的组名 */
 .memo-g {
   margin: 0.4rem 0 0.1rem 0.4rem;
-  font: 400 1.05rem/1.4 var(--font-song);
+  font: 400 var(--fs-100)/var(--lh-ui) var(--font-song);
   color: var(--muted);
-  letter-spacing: 0.1em;
+  letter-spacing: var(--ls-label);
 }
 /* 每件前一枚小印：恩 / 仇 / 趣 / 师（字写出来，不只靠颜色；仇是朱底），棋谱本那一行是棋种（五 / 围 / 象） */
 .memo-seal {
@@ -2084,7 +2084,7 @@ button.memo-t:hover {
   vertical-align: 0.05em;
   border: 1px solid color-mix(in srgb, var(--ink-brown, var(--text)) 55%, transparent);
   border-radius: 0.2rem;
-  font: normal 1.15rem/1 var(--font-brush, var(--font-song));
+  font: normal var(--fs-115)/1 var(--font-brush, var(--font-song));
   color: var(--ink-brown, var(--text));
 }
 /* 朱色只留给仇（朱底白字）；恩、趣、师都是墨框，仇才显得出分量 */
@@ -2096,7 +2096,7 @@ button.memo-t:hover {
 }
 .memo-seal.k-game {
   font-family: var(--font-song);
-  font-size: 1.05rem;
+  font-size: var(--fs-100);
   color: var(--muted);
   border-color: var(--edge);
 }
@@ -2130,7 +2130,7 @@ button.memo-t:hover {
 .bond-u {
   margin: 0 0 0.2rem;
   color: var(--text);
-  line-height: 1.55;
+  line-height: var(--lh-read);
 }
 .bond-u.none {
   color: var(--muted);
@@ -2142,23 +2142,23 @@ button.memo-t:hover {
 /* ── 棋谱本（docs/board-games/bond.md §3.4，Q3）：「棋缘」页里那一段、一页、终局后她问收不收；设置里的记忆、邀约 ── */
 .album-offer .note {
   margin: 0.2rem 0 0;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
-  line-height: 1.55;
+  line-height: var(--lh-read);
 }
 .alb-swap {
   display: flex;
   gap: 0.4rem;
   align-items: center;
   margin-top: 0.4rem;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
 }
 .alb-pick {
   flex: 1;
   min-width: 0;
   max-width: 100%;
   padding: 0.2rem 0.4rem;
-  font: 1.2rem/1.4 var(--font-song);
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--text);
   background: var(--panel, var(--plate));
   border: 1px solid var(--edge);
@@ -2173,7 +2173,7 @@ button.memo-t:hover {
 }
 .alb-back {
   align-self: flex-start;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
 }
 .bond .lbl.sub {
   margin-top: 0.4rem;
@@ -2186,13 +2186,13 @@ button.memo-t:hover {
 }
 .alb-q {
   margin: 0;
-  font: 400 1.5rem/1.6 var(--font-song);
+  font: 400 var(--fs-150)/var(--lh-read) var(--font-song);
   color: var(--text);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
 }
 .alb-q.none,
 .alb-q.wait {
-  font-size: 1.25rem;
+  font-size: var(--fs-130);
   color: var(--muted);
 }
 .alb-ins figcaption {
@@ -2202,7 +2202,7 @@ button.memo-t:hover {
 .alb-why {
   margin: 0;
   padding-left: 1.2em;
-  font: 1.25rem/1.6 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
   color: var(--text);
 }
 .alb-acts {
@@ -2220,8 +2220,8 @@ button.memo-t:hover {
   display: none;
 }
 .alb-head .bond-name {
-  font-size: 1.4rem;
-  letter-spacing: 0.06em;
+  font-size: var(--fs-150);
+  letter-spacing: var(--ls-text);
 }
 /* 争一手第二步「亲手下」：她说完为什么，底下你那一边一句「那我下给你看」——还没说出口的话：
    和你说的那种框一样大，虚线框、上头一道朱（和「争一手」那枚签一个记号），点了才算说了 */
@@ -2232,9 +2232,9 @@ button.memo-t:hover {
   border-top: 2px solid var(--vermilion);
   border-radius: 0.3rem;
   background: transparent;
-  font: 1.25rem/1.4 var(--font-song);
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
   color: var(--ink-brown, var(--text));
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   cursor: pointer;
   transition:
     background 0.15s,
@@ -2257,8 +2257,8 @@ button.memo-t:hover {
   padding: 0.05rem 0.3rem;
   border-radius: 3px;
   rotate: -4deg;
-  font: 700 1.05rem/1.25 var(--font-song);
-  letter-spacing: 0.06em;
+  font: 700 var(--fs-100)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--seal-ink, #fbf3e4);
   background: var(--vermilion);
   vertical-align: 0.05rem;
@@ -2296,8 +2296,8 @@ button.memo-t:hover {
   gap: 0.1rem;
 }
 #rv-sum.split .head {
-  font: 1.6rem/1.35 var(--font-song);
-  letter-spacing: 0.08em;
+  font: var(--fs-150)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--text);
 }
 #rv-sum.split .head .num {
@@ -2305,8 +2305,8 @@ button.memo-t:hover {
   margin: 0 0.12em;
 }
 #rv-sum.split .sub {
-  font: 0.85rem/1.5 var(--font-song);
-  letter-spacing: 0.04em;
+  font: var(--fs-085)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--muted);
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -2315,20 +2315,20 @@ button.memo-t:hover {
   overflow: hidden;
 }
 #p-review .chart .tick {
-  font-size: 0.7rem;
+  font-size: var(--fs-075);
   opacity: 0.6;
 }
 #p-review .rv-bar {
-  font-size: 0.8rem;
-  letter-spacing: 0.2em;
+  font-size: var(--fs-085);
+  letter-spacing: var(--ls-wide);
   border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   padding-bottom: 0.2rem;
 }
 #p-review .rv-bar .chip {
   border-color: transparent;
   background: none;
-  font-size: 0.8rem;
-  letter-spacing: 0.1em;
+  font-size: var(--fs-085);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
 }
 /* 「全部 67 手 ▾」字小：看起来不变，点击范围扩到 32px 上下 */
@@ -2359,8 +2359,8 @@ button.memo-t:hover {
   border-top: 1px dashed color-mix(in srgb, var(--muted) 35%, transparent);
 }
 .tps.rec li.gap button {
-  font: 0.72rem/1.6 var(--font-num);
-  letter-spacing: 0.1em;
+  font: var(--fs-075)/var(--lh-read) var(--font-num);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
   opacity: 0.75;
   background: none;
@@ -2388,7 +2388,7 @@ button.memo-t:hover {
   border: 0;
   padding: 0;
   gap: 0.5rem;
-  font-size: 0.85rem;
+  font-size: var(--fs-085);
   color: var(--muted);
 }
 .rv-tag .seal {
@@ -2398,7 +2398,7 @@ button.memo-t:hover {
   height: 1.9rem;
   padding: 0 0.2rem;
   border-radius: 0.15rem;
-  font: 0.85rem/1 var(--font-song);
+  font: var(--fs-085)/1 var(--font-song);
   letter-spacing: 0;
   color: #fbf6ea;
   background: var(--muted);

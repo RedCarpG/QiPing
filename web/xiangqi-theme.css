@@ -79,7 +79,7 @@
   width: 1.9rem;
   height: 1.9rem;
   border-radius: 50%;
-  font: 700 1.2rem/1 var(--font-song);
+  font: 700 var(--fs-115)/1 var(--font-song);
   font-style: normal;
   background: var(--xq-face);
   border: 1px solid var(--xq-face-edge);
@@ -110,7 +110,7 @@
   padding: 0;
   max-height: 9.6em;
   overflow-y: auto;
-  font: 1.25rem/1.6 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
   resize: none;
 }
 .gopanel .xq-moves li {

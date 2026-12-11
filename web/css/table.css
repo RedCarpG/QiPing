@@ -76,8 +76,8 @@
   padding: 0.6rem 1rem;
   border: none;
   border-radius: 2px;
-  font: 400 1.3rem/1.2 var(--font-song);
-  letter-spacing: 0.14em;
+  font: 400 var(--fs-130)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--text);
   white-space: nowrap;
   background: linear-gradient(180deg, #fbf6ea, #efe4cf);
@@ -123,7 +123,7 @@
   margin: 0 0 0 0.3rem;
   border: 1px solid currentColor;
   border-radius: 50%;
-  font-size: 1rem;
+  font-size: var(--fs-100);
   letter-spacing: 0;
   opacity: 0.65;
   writing-mode: horizontal-tb;
@@ -142,7 +142,7 @@
   writing-mode: vertical-rl;
   text-orientation: upright;
   padding: 0.9rem 0.5rem 0.7rem;
-  letter-spacing: 0.3em;
+  letter-spacing: var(--ls-title);
   min-width: 34px;
 }
 /* 每张签微微歪一点，像随手立着的（减少动效不影响：它不动） */
@@ -174,7 +174,7 @@
   align-items: center;
   gap: 0.5rem 0.6rem;
   margin: 0.2rem 0 0.6rem;
-  font: 1.2rem/1.5 var(--font-song);
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--vermilion);
 }
 .soffer:not(:has(> button:not([hidden]))) {
@@ -192,11 +192,11 @@
   grid-template-columns: max-content 1fr;
   gap: 0.3rem 1rem;
   margin: 0.2rem 0 0.4rem;
-  font: 1.15rem/1.6 var(--font-song);
+  font: var(--fs-115)/var(--lh-read) var(--font-song);
 }
 .keys-all dt {
   color: var(--text);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ls-text);
 }
 .keys-all dd {
   margin: 0;
@@ -282,7 +282,7 @@
   border-radius: 4px;
   background: var(--vermilion);
   color: #fbeee4;
-  font: 400 1.9rem/1 var(--font-scene);
+  font: 400 var(--fs-200)/1 var(--font-scene);
   letter-spacing: 0;
   rotate: -4deg;
   box-shadow: 1px 2px 5px rgb(0 0 0 / 0.3);
@@ -362,7 +362,7 @@
   border-radius: 0.4rem;
   box-shadow: 0 0.8rem 2.6rem rgb(60 45 30 / 0.28);
   color: var(--text);
-  font: 1.25rem/1.5 var(--font-song);
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
   letter-spacing: 0;
   cursor: default;
   animation: ink-in 0.2s var(--ease-out) both;
@@ -371,9 +371,9 @@
   box-shadow: 0 0.8rem 2.6rem rgb(0 0 0 / 0.5);
 }
 .vol-panel .lbl {
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 .vol-row {
   display: grid;
@@ -403,15 +403,15 @@
   flex: none;
   width: 2.2em;
   text-align: right;
-  font: 1.2rem/1 var(--font-tnum);
+  font: var(--fs-115)/1 var(--font-tnum);
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--muted);
 }
 #bar .acts .vol-panel .seg button {
-  font: 1.2rem/1.5 var(--font-song);
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
   padding: 0.25rem 0;
   opacity: 1;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   min-height: 0;
 }
 #bar .acts .vol-panel .seg button.on {
@@ -451,7 +451,7 @@
   border-radius: 2px;
   color: var(--vermilion);
   background: var(--halo);
-  font: 400 1.6rem/1 var(--font-brush);
+  font: 400 var(--fs-150)/1 var(--font-brush);
   rotate: -4deg;
   flex: none;
 }
@@ -462,8 +462,8 @@
   margin: 0;
   writing-mode: vertical-rl;
   max-block-size: none;
-  font: 400 2.8rem/1.25 var(--font-brush);
-  letter-spacing: 0.08em;
+  font: 400 var(--fs-300)/var(--lh-tight) var(--font-brush);
+  letter-spacing: var(--ls-label);
   max-height: 100%;
   min-height: 0;
   flex: 0 1 auto;
@@ -474,7 +474,7 @@
     0 0 14px var(--halo);
 }
 .herline-say.long {
-  font-size: 2.1rem;
+  font-size: var(--fs-200);
 }
 /* 两列也放不下、截断了：点了拉开「本局」看全句；整句藏着给读屏 */
 .herline-say {
@@ -501,7 +501,7 @@
 /* 一列放不下时分开写（main.js fitHerline）：开头那一句一列大字，后面的话在它左边两列宋体淡小字；
    字数多的那档缩字（.long）不管这里，开头一列照默认大字 */
 .herline-say.split {
-  font-size: 2.8rem;
+  font-size: var(--fs-300);
 }
 .herline-say .herline-head,
 .herline-say .herline-tail {
@@ -510,8 +510,8 @@
 .herline-say .herline-tail {
   margin-block-start: 0.4rem;
   margin-inline-start: 0.9rem;
-  font: 400 1.05rem/1.55 var(--font-song);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-100)/var(--lh-read) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
   text-shadow:
     0 0 3px var(--halo),
@@ -542,8 +542,8 @@
   writing-mode: vertical-rl;
   min-width: 32px;
   padding: 0.7rem 0.3rem;
-  font: 400 1.25rem/1.2 var(--font-song);
-  letter-spacing: 0.18em;
+  font: 400 var(--fs-130)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-wide);
   color: var(--vermilion);
   border: 1px solid color-mix(in srgb, var(--vermilion) 70%, transparent);
   background: var(--halo);
@@ -606,8 +606,8 @@
 }
 .chat-tab {
   writing-mode: vertical-rl;
-  font: 400 1.2rem/1 var(--font-song);
-  letter-spacing: 0.4em;
+  font: 400 var(--fs-115)/1 var(--font-song);
+  letter-spacing: var(--ls-title);
 }
 /* 左沿一个小朱点：「‹」的意思（能往左拉出来）；开着时转过去 */
 .chat-tab::before {
@@ -694,8 +694,8 @@
 }
 .chat-head {
   margin: 0 0 0.6rem;
-  font: 400 1.5rem/1.2 var(--font-scene);
-  letter-spacing: 0.3em;
+  font: 400 var(--fs-150)/var(--lh-tight) var(--font-scene);
+  letter-spacing: var(--ls-title);
   color: color-mix(in srgb, var(--table-text) 70%, transparent);
 }
 .chat-head::after {
@@ -776,7 +776,7 @@
   box-shadow: none;
   rotate: 0deg !important;
   color: var(--table-text);
-  font-size: 1.45rem;
+  font-size: var(--fs-150);
   text-shadow:
     0 0 3px var(--halo),
     0 0 7px var(--halo),
@@ -805,7 +805,7 @@
 }
 .slips[data-dir="v"] > button {
   padding: 0.5rem 0.4rem;
-  letter-spacing: 0.35em;
+  letter-spacing: var(--ls-title);
 }
 .slips > button + button::before {
   content: "";
@@ -830,7 +830,7 @@
   border: none;
   width: auto;
   height: auto;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   opacity: 0.7;
 }
 .slips > button.first::before {
@@ -939,9 +939,9 @@
 }
 .capmark {
   position: absolute;
-  font: 1.25rem/1 var(--font-song);
+  font: var(--fs-130)/1 var(--font-song);
   color: var(--table-text);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   text-shadow:
     0 0 3px var(--halo),
     0 0 7px var(--halo);
@@ -952,12 +952,12 @@
 }
 /* 让子局：盒边「她让的马」（让掉的子在这只盒里） */
 .capmark.gift {
-  font-size: 0.95rem;
+  font-size: var(--fs-100);
   opacity: 0.8;
 }
 /* 新局页罐 / 盒边的「你」「她」：淡淡一个字，开局时淡去（.gone） */
 .capmark.who {
-  font-size: 1.05rem;
+  font-size: var(--fs-100);
   opacity: 0.7;
 }
 .capmark.who[data-who="you"] {
@@ -1110,8 +1110,8 @@
   min-height: 32px;
   padding: 0.35rem 0.15rem 0.3rem;
   text-align: center;
-  font: 400 1.15rem/1.3 var(--font-song);
-  letter-spacing: 0.04em;
+  font: 400 var(--fs-115)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-text);
   white-space: nowrap;
   color: color-mix(in srgb, var(--table-text) 62%, transparent);
   text-shadow:
@@ -1139,7 +1139,7 @@
 }
 /* 平常只写一个字（和棋签「五 围 象」一样大）；停上去、键盘挑到时在原处展开一张小签写全名，盖在桌面上，不挤开别的签 */
 .modes button {
-  font-size: 1.25rem;
+  font-size: var(--fs-130);
   letter-spacing: 0;
 }
 .modes button .full {
@@ -1154,7 +1154,7 @@
   z-index: 3;
   padding: 0.3rem 0.6rem 0.3rem 0.5rem;
   white-space: nowrap;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
   color: var(--table-text);
   background: var(--bg-solid, #f6f0e3);
   border: 1px solid color-mix(in srgb, var(--table-text) 22%, transparent);
@@ -1187,7 +1187,7 @@
   right: -0.6rem;
   top: -0.3rem;
   padding: 0 0.15rem;
-  font: 400 0.95rem/1.25 var(--font-scene);
+  font: 400 var(--fs-100)/var(--lh-tight) var(--font-scene);
   color: var(--vermilion);
   border: 1px solid var(--accent);
   background: var(--bg-solid, #f3ecdc);

@@ -7,12 +7,12 @@
   overflow-y: auto;
   padding: 0.6rem 0.4rem;
   box-sizing: border-box;
-  font: 1.3rem/1.6 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
   color: var(--text);
 }
 .primer-list .pr-title {
-  font: 400 1.5rem/1.4 var(--font-scene);
-  letter-spacing: 0.18em;
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-wide);
   margin: 0.2rem 0.6rem 0.6rem;
   color: var(--accent);
 }
@@ -34,7 +34,7 @@
   width: 3rem;
   height: 3rem;
   padding: 0;
-  font: 400 1.7rem/1 var(--font-brush, var(--font-scene));
+  font: 400 var(--fs-175)/1 var(--font-brush, var(--font-scene));
   color: color-mix(in srgb, var(--text) 66%, transparent);
   background: transparent;
   border: 0.12rem dashed color-mix(in srgb, var(--text) 30%, transparent);
@@ -43,7 +43,7 @@
 }
 .pr-seal.two {
   writing-mode: vertical-rl;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   letter-spacing: 0;
 }
 .pr-seal.skipped {
@@ -100,10 +100,10 @@
   display: none;
 }
 .pr-name {
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 .pr-st {
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -126,11 +126,11 @@
   gap: 0.8rem;
   align-items: baseline;
   margin: 0.8rem 0.6rem 0.2rem;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
 }
 .pr-page .pr-ask {
   margin: 0.2rem 0 0.6rem;
-  font: 1.4rem/1.6 var(--font-song);
+  font: var(--fs-150)/var(--lh-read) var(--font-song);
   color: var(--text);
 }
 .pr-page .pr-goal {
@@ -140,14 +140,14 @@
 .pr-page .pr-talk p {
   margin: 0 0 0.4rem;
   color: var(--ink-brown);
-  line-height: 1.7;
+  line-height: var(--lh-read);
 }
 .pr-say {
   margin: 0.4rem 0 0.8rem;
   padding: 0.4rem 0.8rem;
   border-left: 0.2rem solid var(--edge);
   color: var(--ink-brown);
-  line-height: 1.6;
+  line-height: var(--lh-read);
 }
 .pr-say.ok {
   border-left-color: var(--good);
@@ -176,14 +176,14 @@
   margin: 0.2rem 0 0.8rem;
 }
 .nx-go {
-  font: 400 1.5rem/1.5 var(--font-song);
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-song);
   min-width: 11rem;
   padding: 0.5rem 1.6rem;
   border: 1px solid var(--accent);
   border-radius: 0.4rem;
   background: var(--accent);
   color: #f6f0e3;
-  letter-spacing: 0.12em;
+  letter-spacing: var(--ls-label);
   white-space: nowrap;
 }
 :root[data-theme="dark"] .nx-go {
@@ -216,7 +216,7 @@
 }
 .nx-note {
   color: var(--muted);
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
 }
 /* 小圆点：实心自己做对、空心里一点看过演示、空心做完、虚线还没做（不只靠颜色）；正在做的那一个下面一道 */
 .pr-dots {
@@ -259,7 +259,7 @@
   border: 1px solid var(--edge);
   border-radius: 0.4rem;
   background: var(--accent-soft);
-  font: 1.3rem/1.6 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
 }
 .pr-askbox[hidden] {
   display: none;
@@ -283,8 +283,8 @@
 .slip-say .slip-reason {
   display: block;
   margin-top: 0.3rem;
-  font: 1.2rem/1.45 var(--font-song);
-  letter-spacing: 0.02em;
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--text);
 }
 /* 围棋的形势块（docs/go.md §4.2）：黑白两段一条，中间一道朱线是一半 */
@@ -323,7 +323,7 @@
   padding: 0.6rem 0.8rem;
   border: 1px dashed var(--edge);
   border-radius: 0.4rem;
-  font: 1.25rem/1.6 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
   color: var(--text);
 }
 .wager[hidden] {
@@ -346,7 +346,7 @@
 /* 赌注重新设计：一行小字、开赌的单子、兑现的小印、起外号 / 题字的输入 */
 .wager-s {
   margin: 0.1rem 0 0;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .wager-t .chip {
@@ -392,7 +392,7 @@
 }
 .wager-pick span,
 .wager-more {
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .wager-more {
@@ -402,7 +402,7 @@
   display: inline-block;
   margin-left: 0.5rem;
   padding: 0 0.25rem;
-  font: 1.2rem/1.3 var(--font-brush);
+  font: var(--fs-115)/var(--lh-tight) var(--font-brush);
   color: var(--vermilion);
   border: 1.5px solid var(--vermilion);
   border-radius: 0.15rem;
@@ -439,7 +439,7 @@
   width: 8em;
   max-width: 100%;
   padding: 0.3rem 0.6rem;
-  font: 1.3rem/1.4 var(--font-song);
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
   color: var(--text);
   background: transparent;
   border: 1px solid var(--edge);
@@ -452,7 +452,7 @@
 .name-err {
   flex-basis: 100%;
   margin: 0.2rem 0 0;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--vermilion);
 }
 #variants[hidden],

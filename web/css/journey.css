@@ -11,7 +11,7 @@
   font-variant-numeric: lining-nums;
 }
 .jr .pr-note.jr-rule {
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-serious {
@@ -41,7 +41,7 @@
   list-style: none;
   margin: 0 0.6rem;
   padding: 0;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-boss {
@@ -55,16 +55,16 @@
   border-radius: 1.4rem;
 }
 .jr-boss .jr-k {
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-boss b {
   font-weight: 400;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--ls-label);
   color: var(--accent);
 }
 .jr-boss span:not(.jr-k) {
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
 }
 .jr-boss .jr-rules {
   color: var(--vermilion);
@@ -90,7 +90,7 @@
   gap: 0.35rem;
   padding: 0.15rem 0.7rem;
   font: inherit;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--text);
   background: transparent;
   border: 1px solid var(--edge);
@@ -103,7 +103,7 @@
 }
 .jr-chip b {
   font-weight: 400;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--ls-text);
   color: var(--accent);
 }
 .jr-chip.hot {
@@ -120,7 +120,7 @@
 .jr-chip-more {
   max-width: 40rem;
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   text-align: center;
   color: var(--muted);
 }
@@ -196,14 +196,14 @@
   box-sizing: border-box;
   border: 0.11rem solid color-mix(in srgb, var(--text) 38%, transparent);
   border-radius: 0.3rem;
-  font: 400 1.55rem/1 var(--font-brush);
+  font: 400 var(--fs-150)/1 var(--font-brush);
   color: color-mix(in srgb, var(--text) 74%, transparent);
   filter: url(#jm-seal);
 }
 /* 走不到的格：印和小字都是淡墨（压在山上也够 3:1），比能去的（朱框朱字、小字近墨）淡一档 */
 .jr-cap {
-  font: 1.1rem/1.1 var(--font-song);
-  letter-spacing: 0.04em;
+  font: var(--fs-115)/1.1 var(--font-song);
+  letter-spacing: var(--ls-text);
   color: color-mix(in srgb, var(--text) 74%, transparent);
 }
 /* 走过的：朱底白字（略淡）；现在在的：朱底、实一点 */
@@ -259,13 +259,13 @@ button.jr-node.open:hover .jr-seal {
   border: 0.2rem solid var(--vermilion);
   border-radius: 0.35rem;
   background: color-mix(in srgb, var(--jm-paper) 78%, transparent);
-  font-size: 1.75rem;
+  font-size: var(--fs-175);
   line-height: 1.8rem;
   color: var(--vermilion);
 }
 .jr-node.boss .jr-cap {
   color: var(--vermilion);
-  letter-spacing: 0.3em;
+  letter-spacing: var(--ls-title);
   margin-right: -0.3em;
 }
 /* 每层的天：纸左边让出一列，每层一个墨线小记号（日、云、雾、雨、雷雨、雪、月），竖着对着那一层 */
@@ -288,8 +288,8 @@ button.jr-node.open:hover .jr-seal {
   left: -3.2rem;
   width: 2.9rem;
   translate: 0 1.25rem;
-  font-size: 0.95rem;
-  line-height: 1.2;
+  font-size: var(--fs-100);
+  line-height: var(--lh-tight);
   text-align: center;
   white-space: nowrap;
   color: var(--text);
@@ -328,7 +328,7 @@ button.jr-node.open:hover .jr-seal {
   border: 1px solid var(--edge);
   border-radius: 0.6rem;
   background: var(--panel, var(--plate));
-  font: 1.3rem/1.5 var(--font-song);
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
   color: var(--text);
   text-align: left;
 }
@@ -348,19 +348,19 @@ button.jr-card:not([disabled]):hover,
   border-color: var(--good);
 }
 .jr-kind {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
 }
 .jr-card.curse .jr-kind {
   color: var(--vermilion);
 }
 .jr-name {
-  font: 400 1.5rem/1.4 var(--font-scene);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-label);
 }
 .jr-how {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-cards.small .jr-card {
@@ -378,7 +378,7 @@ button.jr-card:not([disabled]):hover,
   list-style: none;
   margin: 0 0 0.6rem;
   padding: 0;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
 }
 .jr-hand li {
   margin: 0.2rem 0;
@@ -391,7 +391,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-hand b {
   font-weight: 400;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 /* 侧边栏「带着的卡」：一张一枚小签，点开底下露一行说明 */
 .jr-hand-chips {
@@ -408,7 +408,7 @@ button.jr-card:not([disabled]):hover,
   gap: 0.3rem;
   padding: 0.15rem 0.6rem;
   font: inherit;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--text);
   background: color-mix(in srgb, var(--sheet-bg, var(--panel)) 70%, transparent);
   border: 1px solid var(--edge);
@@ -417,7 +417,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-hand-tag b {
   font-weight: 400;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
 }
 .jr-hand-tag small {
   font-size: 0.85em;
@@ -438,7 +438,7 @@ button.jr-card:not([disabled]):hover,
   margin: 0 0 0.5rem;
   padding-left: 0.6rem;
   border-left: 0.2rem solid var(--edge);
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-hand-more[hidden] {
@@ -456,7 +456,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-card,
 .jr-node {
-  letter-spacing: 0.02em;
+  letter-spacing: var(--ls-text);
   transition: none;
 }
 .jr-card::after,
@@ -493,7 +493,7 @@ button.jr-card:not([disabled]):hover,
   text-overflow: ellipsis;
 }
 .prdesk .pr-page > .e.jr-levelname {
-  font-size: 1.9rem;
+  font-size: var(--fs-200);
   margin-bottom: 0;
   padding-bottom: 0;
   background: none;
@@ -512,7 +512,7 @@ button.jr-card:not([disabled]):hover,
   align-items: baseline;
   gap: 0.6rem;
   margin: 0.4rem 0;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
 }
 .jr-cardsline-text {
   flex: 1;
@@ -530,8 +530,8 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-cardsline-btn {
   flex: none;
-  font: 1.1rem/1.6 var(--font-song);
-  letter-spacing: 0.06em;
+  font: var(--fs-115)/var(--lh-read) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--accent);
   padding: 0 0.2rem;
   white-space: nowrap;
@@ -540,7 +540,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-foodline {
   margin: 0 0 0.6rem;
-  font-size: 1.3rem;
+  font-size: var(--fs-130);
 }
 /* 卡上的「初 / 精」：名字右边一枚小签；精是朱底白字 */
 .jr-name {
@@ -558,7 +558,7 @@ button.jr-card:not([disabled]):hover,
   height: 1.9rem;
   border: 1px solid var(--edge);
   border-radius: 0.2rem;
-  font: 1.25rem/1 var(--font-song);
+  font: var(--fs-130)/1 var(--font-song);
   letter-spacing: 0;
   color: var(--muted);
 }
@@ -576,7 +576,7 @@ button.jr-card:not([disabled]):hover,
   margin-top: auto;
   padding-top: 0.4rem;
   border-top: 1px dashed var(--hair);
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-up i {
@@ -624,7 +624,7 @@ button.jr-card:not([disabled]):hover,
   border-style: dashed;
 }
 .jr-stop small {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-stop.boss .jr-seal {
@@ -633,7 +633,7 @@ button.jr-card:not([disabled]):hover,
   padding: 0.2rem 0.35rem;
   border: 0.2rem solid var(--vermilion);
   background: var(--vermilion);
-  font-size: 1.6rem;
+  font-size: var(--fs-150);
   line-height: 1.75rem;
   color: var(--seal-ink);
   opacity: 0.92;
@@ -647,9 +647,9 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-route-cap {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   text-align: center;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   color: var(--muted);
 }
 .jr-pack {
@@ -675,12 +675,12 @@ button.jr-card:not([disabled]):hover,
   min-width: 3.4rem;
 }
 .jr-pack-item b {
-  font: 400 1.4rem/1.4 var(--font-scene);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-label);
 }
 .jr-pack-item small {
-  font-size: 1.12rem;
-  line-height: 1.45;
+  font-size: var(--fs-115);
+  line-height: var(--lh-ui);
   color: var(--muted);
 }
 /* 三张叠着的小卡 */
@@ -721,14 +721,14 @@ button.jr-card:not([disabled]):hover,
 .jr-pack-ways .jr-way {
   width: 1.6rem;
   height: 1.6rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
 }
 .jr .jr-go {
   align-self: center;
   margin: 0.6rem auto 0.2rem;
   padding: 0.5rem 2.8rem;
-  font-size: 1.6rem;
-  letter-spacing: 0.4em;
+  font-size: var(--fs-150);
+  letter-spacing: var(--ls-title);
   text-indent: 0.4em;
 }
 .jr-serious {
@@ -763,14 +763,14 @@ button.jr-card:not([disabled]):hover,
   padding: 0.15rem 0.3rem;
   border: 1px solid var(--edge);
   border-radius: 0.25rem;
-  line-height: 1.2;
+  line-height: var(--lh-tight);
 }
 .jr-hist li b {
-  font: 400 1.35rem/1.2 var(--font-scene);
+  font: 400 var(--fs-130)/var(--lh-tight) var(--font-scene);
   color: var(--text);
 }
 .jr-hist li small {
-  font-size: 0.9rem;
+  font-size: var(--fs-085);
 }
 .jr-hist li.clear {
   border-color: var(--vermilion);
@@ -784,7 +784,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-fold summary {
   display: inline-block;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
   cursor: pointer;
   list-style: none;
@@ -812,8 +812,8 @@ button.jr-card:not([disabled]):hover,
 .jr-tag {
   display: inline-block;
   padding: 0.1rem 0.7rem;
-  font-size: 1.15rem;
-  line-height: 1.6;
+  font-size: var(--fs-115);
+  line-height: var(--lh-read);
   color: var(--text);
   border: 1px solid var(--edge);
   border-radius: 0.25rem;
@@ -842,8 +842,8 @@ button.jr-card:not([disabled]):hover,
   gap: 1rem;
 }
 .jr-scroll-head b {
-  font: 400 1.9rem/1.3 var(--font-scene);
-  letter-spacing: 0.25em;
+  font: 400 var(--fs-200)/var(--lh-tight) var(--font-scene);
+  letter-spacing: var(--ls-wide);
 }
 /* 大印：方的，墨框；打通是朱底白字 */
 .jr-endseal {
@@ -851,7 +851,7 @@ button.jr-card:not([disabled]):hover,
   place-items: center;
   width: 4.4rem;
   height: 4.4rem;
-  font: 400 2.9rem/1 var(--font-brush, var(--font-scene));
+  font: 400 var(--fs-300)/1 var(--font-brush, var(--font-scene));
   color: var(--text);
   border: 0.24rem solid currentColor;
   border-radius: 0.4rem;
@@ -914,7 +914,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-scroll-cards small {
   margin-right: 0.3rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-scroll-cards.got small {
@@ -956,8 +956,8 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-lose-line {
   margin: 0;
-  font: 400 1.4rem/1.5 var(--font-scene);
-  letter-spacing: 0.1em;
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-label);
 }
 .jr-lose-chips {
   display: flex;
@@ -969,7 +969,7 @@ button.jr-card:not([disabled]):hover,
 .jr-lose-warn {
   margin: 0.2rem 0.6rem 0;
   text-align: center;
-  font-size: 1.25rem;
+  font-size: var(--fs-130);
   color: var(--vermilion);
 }
 .jr-lose-acts {
@@ -1112,12 +1112,12 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-tea-head .pr-title {
   margin: 0;
-  font-size: 2.4rem;
-  letter-spacing: 0.3em;
+  font-size: var(--fs-230);
+  letter-spacing: var(--ls-title);
 }
 .jr-tea-sub {
   margin: 0.2rem 0 0;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 /* 四枚签：竖着一列摆在左半边，右半边留给墨滴；纸底半透 */
@@ -1168,7 +1168,7 @@ button.jr-card:not([disabled]):hover,
   width: 2.8rem;
   height: 2.8rem;
   border-radius: 50%;
-  font: 400 1.7rem/1 var(--font-brush, var(--font-scene));
+  font: 400 var(--fs-175)/1 var(--font-brush, var(--font-scene));
   color: var(--seal-ink);
   background: var(--accent);
 }
@@ -1185,13 +1185,13 @@ button.jr-card:not([disabled]):hover,
 .jr-tea h4,
 .jr-tea-pick h4 {
   margin: 0;
-  font: 400 1.45rem/1.35 var(--font-scene);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-label);
 }
 .jr-tea p,
 .jr-tea-pick > p {
   margin: 0;
-  font-size: 1.12rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-tea .jr-tea-off {
@@ -1237,8 +1237,8 @@ button.jr-card:not([disabled]):hover,
   min-width: 0;
   margin: 0;
   padding: 0 0 0 1.4rem;
-  font-size: 1.3rem;
-  line-height: 1.9;
+  font-size: var(--fs-130);
+  line-height: var(--lh-read);
   align-self: center;
 }
 .jr-wager b {
@@ -1261,7 +1261,7 @@ button.jr-card:not([disabled]):hover,
   height: 2.1rem;
   border: 1px solid var(--edge);
   border-radius: 0.2rem;
-  font: 1.4rem/1 var(--font-brush, var(--font-scene));
+  font: var(--fs-150)/1 var(--font-brush, var(--font-scene));
   letter-spacing: 0;
   color: var(--text);
   opacity: 0.8;
@@ -1289,7 +1289,7 @@ button.jr-card:not([disabled]):hover,
   order: -1;
   width: 1.6rem;
   height: 1.6rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
 }
 .jr-cards.small .jr-card.way > .jr-kind {
   padding-right: 0;
@@ -1300,12 +1300,12 @@ button.jr-card:not([disabled]):hover,
   padding: 0.6rem 1rem;
   border-left: 0.25rem solid var(--vermilion);
   background: var(--seal-bg);
-  font: 1.3rem/1.6 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
 }
 .jr-combo b {
   font-weight: 400;
   color: var(--vermilion);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 /* 侧边栏：一路一小节——印、名字、凑到几张 */
 .jr-wayhead {
@@ -1313,16 +1313,16 @@ button.jr-card:not([disabled]):hover,
   align-items: center;
   gap: 0.5rem;
   margin: 0.6rem 0 0.2rem;
-  font: 400 1.3rem/1.4 var(--font-scene);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-130)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-label);
 }
 .jr-wayhead b {
   font-weight: 400;
 }
 .jr-wayhead small {
-  font: 1.1rem var(--font-song);
+  font: var(--fs-115) var(--font-song);
   font-variant-numeric: lining-nums;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--ls-text);
   color: var(--muted);
 }
 .jr-wayhead.made small {
@@ -1331,13 +1331,13 @@ button.jr-card:not([disabled]):hover,
 .jr-wayhead .jr-way {
   width: 1.7rem;
   height: 1.7rem;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
 }
 .jr-made {
   margin: 0 0 0.3rem;
   padding-left: 0.6rem;
   border-left: 0.2rem solid var(--vermilion);
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
 }
 .jr-hand li small {
   color: var(--muted);
@@ -1396,7 +1396,7 @@ button.jr-card:not([disabled]):hover,
   border-radius: 0.2rem;
   background: var(--vermilion);
   color: var(--seal-ink);
-  font: 400 1rem/1 var(--font-brush);
+  font: 400 var(--fs-100)/1 var(--font-brush);
   rotate: -4deg;
   pointer-events: none;
 }
@@ -1435,17 +1435,17 @@ button.jr-card:not([disabled]):hover,
   cursor: default;
 }
 .jr-hch {
-  font: 400 1.8rem/1 var(--font-brush);
+  font: 400 var(--fs-175)/1 var(--font-brush);
 }
 .jr-hname {
-  font: 400 1rem/1.2 var(--font-song);
-  letter-spacing: 0.1em;
+  font: 400 var(--fs-100)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-label);
   white-space: nowrap;
 }
 .jr-hname small {
   margin-left: 0.1rem;
   color: var(--vermilion);
-  font-size: 1rem;
+  font-size: var(--fs-100);
 }
 .jr-hname small.top {
   padding: 0 0.15rem;
@@ -1468,26 +1468,26 @@ button.jr-card:not([disabled]):hover,
   border-radius: 50%;
   background: var(--hint);
   color: var(--seal-ink);
-  font: 400 1rem/1 var(--font-brush);
+  font: 400 var(--fs-100)/1 var(--font-brush);
   pointer-events: none;
 }
 .jr-hway {
   display: flex;
   align-items: center;
   gap: 0.2rem;
-  font: 0.8rem var(--font-song);
+  font: var(--fs-085) var(--font-song);
   color: var(--muted);
   white-space: nowrap;
 }
 .jr-hway .jr-way {
   width: 1rem;
   height: 1rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-075);
   color: var(--vermilion);
   border-color: var(--vermilion);
 }
 .jr-hsub {
-  font: 0.85rem/1.35 var(--font-song);
+  font: var(--fs-085)/var(--lh-ui) var(--font-song);
   color: var(--muted);
   text-align: center;
 }
@@ -1530,7 +1530,7 @@ button.jr-card:not([disabled]):hover,
   border-radius: 0.2rem;
   background: var(--vermilion);
   color: var(--seal-ink);
-  font: 400 1.3rem/1 var(--font-brush);
+  font: 400 var(--fs-130)/1 var(--font-brush);
   rotate: -10deg;
   animation: jr-press 260ms ease-out both;
 }
@@ -1606,7 +1606,7 @@ button.jr-card:not([disabled]):hover,
   border-radius: 0.6rem;
   background: var(--slip-bg);
   box-shadow: 0 0.2rem 0.8rem rgb(0 0 0 / 0.14), 0 0 0 1px var(--edge);
-  font: 1.25rem/1.55 var(--font-song);
+  font: var(--fs-130)/var(--lh-read) var(--font-song);
   color: var(--text);
   /* 题签的字靠一圈桌色的晕托着；小笺自己有底，不要晕 */
   text-shadow: none;
@@ -1631,7 +1631,7 @@ button.jr-card:not([disabled]):hover,
   border-radius: 0.25rem;
   background: var(--vermilion);
   color: #fff6ec;
-  font: 400 1.4rem/1 var(--font-scene);
+  font: 400 var(--fs-150)/1 var(--font-scene);
   transform: rotate(-5deg);
 }
 /* 机会：两枚小印，用掉的裂开、淡下去 */
@@ -1667,7 +1667,7 @@ button.jr-card:not([disabled]):hover,
   opacity: 0.5;
 }
 .jr-oops-left {
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 /* 为什么那一句挂着 pr-say（题签逐字写出），样子照小笺：宋体、不要前面那枚小菱形 */
@@ -1675,7 +1675,7 @@ button.jr-card:not([disabled]):hover,
 .prdesk .jr-oops .jr-oops-why {
   margin: 0;
   padding: 0;
-  font: 400 1.3rem/1.6 var(--font-song);
+  font: 400 var(--fs-130)/var(--lh-read) var(--font-song);
   letter-spacing: 0;
   color: var(--text);
 }
@@ -1684,7 +1684,7 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-oops-tip {
   margin: 0.4rem 0 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 
@@ -1706,10 +1706,10 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-keys {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
   text-align: center;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ls-text);
 }
 /* 三选一：卡放大摆中间；「都不要」和按键一行；规矩折起来 */
 .jr-pick .jr-cards {
@@ -1721,11 +1721,11 @@ button.jr-card:not([disabled]):hover,
   flex: 0 1 22rem;
   min-height: 21rem;
   padding: 1.1rem 1.3rem;
-  font-size: 1.4rem;
+  font-size: var(--fs-150);
   box-shadow: 0 0.2rem 0.8rem color-mix(in srgb, var(--text) 8%, transparent);
 }
 .jr-pick .jr-name {
-  font-size: 1.75rem;
+  font-size: var(--fs-175);
 }
 /* 卡底「磨过以后」贴着下沿 */
 .jr-pick .jr-up {
@@ -1737,12 +1737,12 @@ button.jr-card:not([disabled]):hover,
   padding: 1rem 1.1rem;
 }
 .jr-pick .jr-cards[data-n="4"] .jr-name {
-  font-size: 1.55rem;
-  letter-spacing: 0.06em;
+  font-size: var(--fs-150);
+  letter-spacing: var(--ls-text);
 }
 .jr-pick-won {
   margin: 0;
-  font-size: 1.3rem;
+  font-size: var(--fs-130);
   color: var(--vermilion);
   text-align: center;
 }
@@ -1763,7 +1763,7 @@ button.jr-card:not([disabled]):hover,
 /* 赌注：诅咒卡摆中间（正常颜色，不像「不能选」），左右两枚签：过了 / 输了 */
 .jr-bet-ask {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: var(--fs-130);
   text-align: center;
 }
 .jr-stage .jr-wager {
@@ -1779,14 +1779,14 @@ button.jr-card:not([disabled]):hover,
   grid-area: card;
   min-height: 17rem;
   padding: 1.2rem 1.4rem;
-  font-size: 1.4rem;
+  font-size: var(--fs-150);
   opacity: 1;
   background: var(--sheet-bg, var(--panel));
   border-color: color-mix(in srgb, var(--vermilion) 70%, transparent);
   box-shadow: 0 0.3rem 1.2rem color-mix(in srgb, var(--vermilion) 12%, transparent);
 }
 .jr-stage .jr-wager .jr-name {
-  font-size: 1.8rem;
+  font-size: var(--fs-175);
 }
 .jr-slip {
   display: grid;
@@ -1809,8 +1809,8 @@ button.jr-card:not([disabled]):hover,
   border-top: 0.3rem solid color-mix(in srgb, var(--text) 55%, transparent);
 }
 .jr-slip-head {
-  font: 400 1.25rem/1.4 var(--font-scene);
-  letter-spacing: 0.3em;
+  font: 400 var(--fs-130)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-title);
   color: var(--muted);
 }
 .jr-slip-icon {
@@ -1820,8 +1820,8 @@ button.jr-card:not([disabled]):hover,
   height: 3.4rem;
 }
 .jr-slip b {
-  font: 400 1.6rem/1.4 var(--font-scene);
-  letter-spacing: 0.1em;
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-label);
 }
 .jr-slip.win b {
   color: var(--vermilion);
@@ -1830,7 +1830,7 @@ button.jr-card:not([disabled]):hover,
   color: var(--text);
 }
 .jr-slip small {
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .jr-slip .jr-food {
@@ -1866,9 +1866,9 @@ button.jr-card:not([disabled]):hover,
 }
 .jr-bet-only {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
-  letter-spacing: 0.12em;
+  letter-spacing: var(--ls-label);
 }
 .jr-bet-only::before,
 .jr-bet-only::after {
@@ -1928,8 +1928,8 @@ button.jr-card:not([disabled]):hover,
   visibility: hidden;
 }
 .jr .jr-route-cap {
-  font-size: 0.95rem;
-  letter-spacing: 0.2em;
+  font-size: var(--fs-100);
+  letter-spacing: var(--ls-wide);
   opacity: 0.85;
 }
 .jr .jr-pack {
@@ -1956,12 +1956,12 @@ button.jr-card:not([disabled]):hover,
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font: 400 1.1rem/1.3 var(--font-scene);
-  letter-spacing: 0.3em;
+  font: 400 var(--fs-115)/var(--lh-tight) var(--font-scene);
+  letter-spacing: var(--ls-title);
   color: var(--muted);
 }
 .jr .jr-pack-item b .num {
-  font: 1.45rem/1 var(--font-num);
+  font: var(--fs-150)/1 var(--font-num);
   letter-spacing: 0;
   color: var(--text);
 }
@@ -1972,7 +1972,7 @@ button.jr-card:not([disabled]):hover,
   height: 1.05rem;
   border: 1px solid color-mix(in srgb, var(--text) 28%, transparent);
   border-radius: 50%;
-  font: 0.7rem/1 var(--font-song);
+  font: var(--fs-075)/1 var(--font-song);
   letter-spacing: 0;
   color: var(--muted);
 }
@@ -1985,8 +1985,8 @@ button.jr-card:not([disabled]):hover,
   white-space: nowrap;
 }
 .jr .jr-stats {
-  font-size: 0.9rem;
-  letter-spacing: 0.2em;
+  font-size: var(--fs-085);
+  letter-spacing: var(--ls-wide);
   color: var(--muted);
   opacity: 0.8;
 }

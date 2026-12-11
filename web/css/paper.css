@@ -107,8 +107,8 @@
 /* 「‹ 对话」小一号在前，「复盘 ›」挂在右边 */
 .chat-head .ch-go.back,
 .chat-head .ch-go.fwd {
-  font: 400 1rem/1.2 var(--font-song);
-  letter-spacing: 0.1em;
+  font: 400 var(--fs-100)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: color-mix(in srgb, var(--table-text) 66%, transparent);
 }
 .chat-head .ch-go.back {
@@ -367,7 +367,7 @@
   background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
 }
 .card[data-page="new"] #sheet:not([data-np]) h2 {
-  font-size: 2.3rem;
+  font-size: var(--fs-230);
   color: var(--text);
 }
 /* 一行一样：左边名目（小字、疏排），右边几个选项 */
@@ -394,8 +394,8 @@
 }
 .card[data-page="new"] #sheet:not([data-np]) .lbl {
   margin: 0;
-  font-size: 1.15rem;
-  letter-spacing: 0.3em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-title);
   color: color-mix(in srgb, var(--text) 70%, transparent);
 }
 .card[data-page="new"] #sheet:not([data-np]) .note {
@@ -417,8 +417,8 @@
   padding: 0.25rem 0.55rem;
   box-shadow: none;
   background: none;
-  font-size: 1.35rem;
-  letter-spacing: 0.08em;
+  font-size: var(--fs-130);
+  letter-spacing: var(--ls-label);
   color: var(--text);
 }
 /* 看得见的高不变；点得到的范围上下多 3px，凑到 32px */
@@ -524,8 +524,8 @@
   margin-top: -4.4rem;
   padding-bottom: 1.3rem;
   pointer-events: none;
-  font-size: 1.05rem;
-  letter-spacing: 0.1em;
+  font-size: var(--fs-100);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
   background: linear-gradient(180deg, transparent, var(--paper) 45%, var(--paper));
 }
@@ -544,13 +544,13 @@
   padding: 0.05rem 0.45rem 0.1rem;
   border: 1px solid color-mix(in srgb, var(--vermilion) 45%, transparent);
   border-radius: 0.2rem;
-  font: 400 0.95rem/1.5 var(--font-song);
-  letter-spacing: 0.04em;
+  font: 400 var(--fs-100)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--muted);
   white-space: nowrap;
 }
 .chat-body .sub2 .r.count b {
-  font: 400 1.35rem/1 var(--font-num);
+  font: 400 var(--fs-130)/1 var(--font-num);
   font-variant-numeric: lining-nums;
   color: var(--vermilion);
 }
@@ -617,16 +617,16 @@
 /* 笺头：这一课的大字（毛笔）+ 一行小字，底下一道淡墨 */
 .prdesk .pr-page > .e {
   margin: 0;
-  font: 400 2.2rem/1.25 var(--font-brush);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-230)/var(--lh-tight) var(--font-brush);
+  letter-spacing: var(--ls-label);
   color: var(--text);
 }
 .prdesk .pr-page > .lbl,
 .prdesk .pr-page > .e + .pr-goal {
   margin: 0.15rem 0 0.7rem;
   padding-bottom: 0.6rem;
-  font: 400 1.15rem/1.4 var(--font-song);
-  letter-spacing: 0.3em;
+  font: 400 var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-title);
   color: color-mix(in srgb, var(--text) 62%, transparent);
   background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
 }
@@ -638,12 +638,12 @@
 }
 .prdesk .pr-ask {
   margin: 0 0 0.8rem;
-  font: 400 1.5rem/1.7 var(--font-song);
+  font: 400 var(--fs-150)/var(--lh-read) var(--font-song);
   color: var(--text);
 }
 .prdesk .pr-talk p {
   margin: 0 0 0.5rem;
-  font: 400 1.5rem/1.7 var(--font-song);
+  font: 400 var(--fs-150)/var(--lh-read) var(--font-song);
   color: var(--text);
 }
 /* 她的话：毛笔，前面一枚小朱点（她说这一句的口气：对了石绿，错了、提示朱红，平常淡墨） */
@@ -652,8 +652,8 @@
   margin: 0.2rem 0 1rem;
   padding: 0 0 0 1.4rem;
   border: none;
-  font: 400 1.75rem/1.45 var(--font-brush);
-  letter-spacing: 0.04em;
+  font: 400 var(--fs-175)/var(--lh-ui) var(--font-brush);
+  letter-spacing: var(--ls-text);
   color: var(--ink-brown, var(--text));
 }
 .prdesk .pr-say::before {
@@ -682,8 +682,8 @@
   border: none;
   border-radius: 2px;
   padding: 0.5rem 2.2rem;
-  font: 400 1.5rem/1.5 var(--font-song);
-  letter-spacing: 0.3em;
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-title);
   color: #fff4ea;
   background: linear-gradient(180deg, #b8432a, #9a311f);
   box-shadow:
@@ -710,12 +710,12 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent);
 }
 .prdesk .nx-note {
-  font: 400 1.15rem/1.4 var(--font-song);
-  letter-spacing: 0.1em;
+  font: 400 var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: color-mix(in srgb, var(--text) 62%, transparent);
 }
 .prdesk .note {
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: color-mix(in srgb, var(--text) 58%, transparent);
 }
 
@@ -730,8 +730,8 @@
   border-radius: 0;
   background: none;
   box-shadow: none;
-  font: 400 1.3rem/1.5 var(--font-song);
-  letter-spacing: 0.08em;
+  font: 400 var(--fs-130)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--text);
   outline: none;
 }
@@ -817,8 +817,8 @@
 .card .primer-list:not(.jr) .pr-title {
   margin: 0 0 0.6rem;
   padding-bottom: 0.6rem;
-  font: 400 2.3rem/1.25 var(--font-brush);
-  letter-spacing: 0.16em;
+  font: 400 var(--fs-230)/var(--lh-tight) var(--font-brush);
+  letter-spacing: var(--ls-wide);
   color: var(--text);
   background: linear-gradient(90deg, color-mix(in srgb, var(--text) 32%, transparent), transparent) 0 100% / 100% 1px no-repeat;
 }
@@ -843,8 +843,8 @@
 .card .primer-list:not(.jr) .pr-name {
   isolation: isolate;
   position: relative;
-  font: 400 1.65rem/1.35 var(--font-brush);
-  letter-spacing: 0.1em;
+  font: 400 var(--fs-175)/var(--lh-ui) var(--font-brush);
+  letter-spacing: var(--ls-label);
 }
 .card .primer-list:not(.jr) .pr-name::before {
   content: "";
@@ -867,8 +867,8 @@
   opacity: 0.88;
 }
 .card .primer-list:not(.jr) .pr-st {
-  font: 400 1.15rem/1.4 var(--font-song);
-  letter-spacing: 0.08em;
+  font: 400 var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
 }
 .card .primer-list:not(.jr) .pr-acts {
   padding: 0 0 0.7rem;
@@ -883,8 +883,8 @@
 
 /* 第一次选围棋、象棋她问「会下吗」：新局笺上那三个答案。「不会，你教我」是一枚朱签（同「开始」），另两个是字，指上去一笔淡朱墨 */
 .card[data-page="new"] #sheet:not([data-np]) .sheet-ask .lbl {
-  font: 400 2rem/1.3 var(--font-brush);
-  letter-spacing: 0.12em;
+  font: 400 var(--fs-200)/var(--lh-tight) var(--font-brush);
+  letter-spacing: var(--ls-label);
   color: var(--text);
   margin-bottom: 0.6rem;
 }
@@ -902,8 +902,8 @@
   border-radius: 0;
   background: none;
   box-shadow: none;
-  font-size: 1.4rem;
-  letter-spacing: 0.08em;
+  font-size: var(--fs-150);
+  letter-spacing: var(--ls-label);
   color: var(--text);
 }
 .card[data-page="new"] #sheet:not([data-np]) .sheet-ask .chip:not(.ink)::before {
@@ -924,8 +924,8 @@
   opacity: 0.22;
 }
 .card[data-page="new"] #sheet:not([data-np]) .sheet-ask .chip.ink {
-  font-size: 1.4rem;
-  letter-spacing: 0.12em;
+  font-size: var(--fs-150);
+  letter-spacing: var(--ls-label);
   padding: 0.5rem 1.8rem;
 }
 
@@ -1059,9 +1059,9 @@
   align-items: baseline;
   gap: 0.4rem;
   margin: 0.2rem 0 0.2rem;
-  font: 1rem/1.5 var(--font-song);
+  font: var(--fs-100)/var(--lh-ui) var(--font-song);
   color: var(--vermilion);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ls-text);
 }
 .askmove[hidden] {
   display: none;
@@ -1088,8 +1088,8 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-size: 0.95rem;
-  letter-spacing: 0.2em;
+  font-size: var(--fs-100);
+  letter-spacing: var(--ls-wide);
   color: var(--muted);
 }
 .sumtalk .sumtag::before,
@@ -1125,10 +1125,10 @@
   position: relative;
   width: 3.8rem;
   height: 3.8rem;
-  font-size: 2rem;
+  font-size: var(--fs-200);
 }
 .card .primer-list:not(.jr) .pr-seal.two {
-  font-size: 1.3rem;
+  font-size: var(--fs-130);
 }
 .pr-seal .no {
   position: absolute;
@@ -1136,8 +1136,8 @@
   right: 0;
   top: calc(100% + 0.45rem);
   writing-mode: horizontal-tb;
-  font: 0.75rem/1 var(--font-song);
-  letter-spacing: 0.1em;
+  font: var(--fs-075)/1 var(--font-song);
+  letter-spacing: var(--ls-label);
   text-align: center;
   color: var(--muted);
   opacity: 0.8;
@@ -1165,16 +1165,16 @@
   cursor: default;
 }
 .card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-name {
-  font-size: 3.2rem;
-  line-height: 1.2;
+  font-size: var(--fs-300);
+  line-height: var(--lh-tight);
   color: var(--text);
 }
 .card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-name::before {
   display: none;
 }
 .card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-st {
-  font-size: 0.9rem;
-  letter-spacing: 0.15em;
+  font-size: var(--fs-085);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
 }
 .pr-dots {
@@ -1200,6 +1200,6 @@
   border-color: transparent;
   background: none;
   font-size: max(0.9rem, 12px);
-  letter-spacing: 0.1em;
+  letter-spacing: var(--ls-label);
   color: var(--muted);
 }

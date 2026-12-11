@@ -55,6 +55,29 @@
   /* 会变的数字：等宽（配 font-variant-numeric: lining-nums tabular-nums） */
   --font-tnum: "BG Tnum", var(--font-num);
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  /* 字号阶梯（docs/DESIGN.md「字号阶梯」）：相邻约 1.15 倍。同一屏里分档的两样字至少隔一档（≥ 1.3 倍）才看得出主次；
+     四档对到这里：点缀 0.75–0.85、标签 0.85–1.15、要读的 1.15–1.5、标题结论 1.75 以上。展示用的大字（3.4rem 以上）照写。
+     test/type-scale.test.ts 查样式里不再写别的 rem 字号。 */
+  --fs-075: 0.75rem;
+  --fs-085: 0.85rem;
+  --fs-100: 1rem;
+  --fs-115: 1.15rem;
+  --fs-130: 1.3rem;
+  --fs-150: 1.5rem;
+  --fs-175: 1.75rem;
+  --fs-200: 2rem;
+  --fs-230: 2.3rem;
+  --fs-260: 2.6rem;
+  --fs-300: 3rem;
+  /* 字距四档：正文、标签、宽、题头和竖排 */
+  --ls-text: 0.04em;
+  --ls-label: 0.1em;
+  --ls-wide: 0.2em;
+  --ls-title: 0.3em;
+  /* 行高三档：单行的标签按钮、界面、要读的几行字 */
+  --lh-tight: 1.25;
+  --lh-ui: 1.45;
+  --lh-read: 1.7;
 }
 
 /* 字号和窗口（docs/board-games-ui.md「字号和窗口」）：这个文件里的尺寸都是 rem，1rem 是「一个单位」——
@@ -82,7 +105,7 @@ body {
 /* 中文断行：行首不放「，。」这类标点（strict）、行首的「不空半格（trim-start，宋体带 halt）、
    最后一行不剩一个孤字（pretty）。字体都只有一个字重，不让浏览器描假粗体，要强调用朱色或大一档。 */
 body {
-  font: 1.3rem/1.5 var(--font-song);
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
   font-variant-numeric: lining-nums;
   font-synthesis: none;
   line-break: strict;
@@ -195,13 +218,13 @@ body {
   border-radius: 4px;
   background: var(--vermilion);
   color: #fbeee4;
-  font: 400 2.3rem/1 var(--font-scene);
+  font: 400 var(--fs-230)/1 var(--font-scene);
   rotate: -4deg;
   animation: boot-seal 0.5s ease-out both;
 }
 .boot-say {
-  font: 400 1.2rem/1 var(--font-scene);
-  letter-spacing: 0.3em;
+  font: 400 var(--fs-115)/1 var(--font-scene);
+  letter-spacing: var(--ls-title);
   color: var(--muted);
 }
 .boot-say i {

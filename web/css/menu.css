@@ -95,7 +95,7 @@
 .menu-h {
   margin: 0;
   font: 400 4.6rem/1 var(--font-scene);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 .menu-seal {
   display: grid;
@@ -105,12 +105,12 @@
   border-radius: 3px;
   background: var(--vermilion);
   color: #fbeee4;
-  font: 400 1.5rem/1 var(--font-scene);
+  font: 400 var(--fs-150)/1 var(--font-scene);
   rotate: -4deg;
 }
 .menu-lbl {
-  font-size: 1.1rem;
-  letter-spacing: 0.3em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-title);
   color: color-mix(in srgb, var(--table-text) 74%, transparent);
 }
 .menu-kinds {
@@ -125,7 +125,7 @@
   padding: 0;
   border: 1.5px solid color-mix(in srgb, var(--table-text) 45%, transparent);
   border-radius: 5px;
-  font: 400 2.2rem/1 var(--font-scene);
+  font: 400 var(--fs-230)/1 var(--font-scene);
   color: var(--table-text);
   letter-spacing: 0;
 }
@@ -158,8 +158,8 @@
   position: relative;
   isolation: isolate;
   padding: 0.3rem 0.1rem;
-  font: 400 1.7rem/1.2 var(--font-song);
-  letter-spacing: 0.14em;
+  font: 400 var(--fs-175)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--table-text);
   min-height: 32px;
 }
@@ -210,13 +210,13 @@
   gap: 1rem;
   width: auto;
   text-align: left;
-  font-size: 1.9rem;
-  letter-spacing: 0.22em;
+  font-size: var(--fs-200);
+  letter-spacing: var(--ls-wide);
   padding: 0.45rem 0;
 }
 .menu-items small {
-  font-size: 1.15rem;
-  letter-spacing: 0.06em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-text);
   color: color-mix(in srgb, var(--table-text) 74%, transparent);
 }
 .menu-items button[aria-current="page"] small,
@@ -240,8 +240,8 @@
 }
 .menu-keys {
   margin: 1.4rem 0 0;
-  font-size: 1.1rem;
-  letter-spacing: 0.08em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-label);
   color: color-mix(in srgb, var(--table-text) 74%, transparent);
 }
 /* 中窗口（宽不到 900）：字小一点，放得下 */
@@ -253,7 +253,7 @@
     font-size: 3.6rem;
   }
   .menu-items button {
-    font-size: 1.6rem;
+    font-size: var(--fs-150);
     padding: 0.28rem 0;
     --mi-pad: 0.28rem;
   }
@@ -428,7 +428,7 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
   margin-bottom: 0.5rem;
 }
 .menu[data-fit="1"] .menu-h {
-  font-size: 3rem;
+  font-size: var(--fs-300);
 }
 .menu[data-fit="1"] .menu-kinds {
   margin: 0.4rem 0 0.6rem;

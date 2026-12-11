@@ -15,7 +15,7 @@
 #bar .mid > #status {
   flex: 0 0 auto;
   max-width: 46%;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
 }
 .kinds button {
   width: 2.2rem;
@@ -23,7 +23,7 @@
   padding: 0;
   border: 1px solid var(--edge);
   border-radius: 0.3rem;
-  font: 400 1.3rem/2rem var(--font-scene);
+  font: 400 var(--fs-130)/2rem var(--font-scene);
   color: var(--muted);
   letter-spacing: 0;
   text-align: center;
@@ -54,9 +54,9 @@
 .strip .modeline {
   flex: 0 1 auto;
   padding: 0 0.4rem;
-  font: 1.2rem/2.2rem var(--font-song);
+  font: var(--fs-115)/2.2rem var(--font-song);
   color: var(--muted);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   border-bottom: 1px dashed var(--edge);
   cursor: pointer;
 }
@@ -90,7 +90,7 @@
   right: -0.7rem;
   top: -0.7rem;
   padding: 0 0.15rem;
-  font: 400 0.95rem/1.25 var(--font-scene);
+  font: 400 var(--fs-100)/var(--lh-tight) var(--font-scene);
   color: var(--vermilion);
   background: var(--bg-solid, #f3ecdc);
   border: 1px solid var(--accent);
@@ -112,8 +112,8 @@
   display: flex;
   gap: 0.8rem;
   align-items: baseline;
-  font-size: 1.2rem;
-  letter-spacing: 0.04em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-text);
   color: var(--text);
   background: var(--sheet-bg, var(--plate));
   border: 1px solid var(--edge);
@@ -122,7 +122,7 @@
   animation: ink-in 0.3s var(--ease-out) both;
 }
 .ktip button.link {
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   padding: 0;
 }
 
@@ -186,7 +186,7 @@
   border: 1px solid var(--edge);
   border-radius: 0.4rem;
   box-shadow: 0 0.6rem 2.2rem rgb(60 45 30 / 0.14);
-  font-size: 1.25rem;
+  font-size: var(--fs-130);
   animation: ink-in 0.35s var(--ease-out) both;
 }
 .sheet-head {
@@ -199,16 +199,16 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font: 400 1.9rem/1.2 var(--font-scene);
-  letter-spacing: 0.3em;
+  font: 400 var(--fs-200)/var(--lh-tight) var(--font-scene);
+  letter-spacing: var(--ls-title);
   color: var(--accent);
 }
 /* 这一盘是什么：标题底下一行，长了折行（不截） */
 .sheet h2 small {
   display: block;
   margin-top: 0.3rem;
-  font: 1.2rem/1.4 var(--font-song);
-  letter-spacing: 0.06em;
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--muted);
 }
 .sheet .sheet-x {
@@ -243,15 +243,15 @@
   }
 }
 .sheet .lbl {
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
   margin-bottom: 0.4rem;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 .sheet .note {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
-  line-height: 1.5;
+  line-height: var(--lh-ui);
   margin-top: 0.3rem;
 }
 .sheet .note:empty {
@@ -328,8 +328,8 @@
   text-align: right;
   margin-top: 0.3rem;
   padding: 0.1rem 0.2rem;
-  font-size: 1.2rem;
-  line-height: 1.6;
+  font-size: var(--fs-115);
+  line-height: var(--lh-read);
   white-space: nowrap;
   color: var(--accent);
   text-decoration: underline dotted;
@@ -351,9 +351,9 @@
   transform: rotate(45deg);
 }
 .chip.big {
-  font-size: 1.4rem;
+  font-size: var(--fs-150);
   padding: 0.3rem 2.2rem;
-  letter-spacing: 0.3em;
+  letter-spacing: var(--ls-title);
 }
 .sheet .chip.ink {
   background: var(--accent);
@@ -368,8 +368,8 @@
 .set-h {
   margin: 0.6rem 0 -0.3rem;
   padding-bottom: 0.3rem;
-  font: 400 1.3rem/1.3 var(--font-scene);
-  letter-spacing: 0.3em;
+  font: 400 var(--fs-130)/var(--lh-tight) var(--font-scene);
+  letter-spacing: var(--ls-title);
   color: var(--accent);
   border-bottom: 1px solid var(--hair);
 }
@@ -399,8 +399,8 @@
   padding: 0.05rem 0.35rem;
   border: 1.5px solid var(--vermilion);
   border-radius: 0.2rem;
-  font: 400 1.1rem/1.5 var(--font-scene);
-  letter-spacing: 0.1em;
+  font: 400 var(--fs-115)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-label);
   color: var(--vermilion);
   background: var(--seal-bg);
   transform: rotate(-4deg);
@@ -444,26 +444,26 @@
 .dbg-k {
   flex: none;
   min-width: 3.2em;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .dbg-row .chips {
   gap: 0.4rem;
 }
 .dbg-row .chip {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   padding: 0.1rem 0.6rem;
 }
 .dbg-row .seg {
   flex: 1;
 }
 .dbg-row .seg button {
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   padding: 0.15rem 0;
 }
 .dbg-num {
   margin-top: 0.3rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -481,12 +481,12 @@
 
 /* 第一次下围棋、象棋：她问「会下吗」（在新局笺上） */
 .sheet-ask .lbl {
-  font: 400 1.5rem/1.4 var(--font-scene);
-  letter-spacing: 0.1em;
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-scene);
+  letter-spacing: var(--ls-label);
   color: var(--text);
 }
 .sheet-ask .chips .chip {
-  font-size: 1.3rem;
+  font-size: var(--fs-130);
   padding: 0.3rem 1.2rem;
 }
 
@@ -527,7 +527,7 @@
 }
 .confirm p {
   margin: 0;
-  font: 1.35rem/1.5 var(--font-song);
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
   color: var(--text);
 }
 .confirm-row {
@@ -571,8 +571,8 @@
   left: 50%;
   transform: translateX(-50%);
   padding: 0.1rem 1rem 0.2rem;
-  font: 1.1rem/1.6 var(--font-song);
-  letter-spacing: 0.2em;
+  font: var(--fs-115)/var(--lh-read) var(--font-song);
+  letter-spacing: var(--ls-wide);
   /*不要框、底色、影子，一行淡墨小字，一圈桌色的晕托着（和菜单、纸签一个做法） */
   color: color-mix(in srgb, var(--table-text, var(--text)) 70%, transparent);
   background: none;
@@ -627,7 +627,7 @@
 }
 .intro-say {
   margin: 0 0 1rem;
-  font: 1.45rem/1.6 var(--font-song);
+  font: var(--fs-150)/var(--lh-read) var(--font-song);
   color: var(--ink-brown);
 }
 .intro-modes {
@@ -635,12 +635,12 @@
   grid-template-columns: auto 1fr;
   gap: 0.4rem 1rem;
   margin: 0;
-  font-size: 1.2rem;
-  line-height: 1.5;
+  font-size: var(--fs-115);
+  line-height: var(--lh-ui);
 }
 .intro-modes dt {
   color: var(--accent);
-  letter-spacing: 0.1em;
+  letter-spacing: var(--ls-label);
 }
 .intro-modes dd {
   margin: 0;
@@ -658,16 +658,16 @@
 }
 .sheet-nomodel b {
   flex: none;
-  font: 400 0.85rem/1 var(--font-song);
-  letter-spacing: 0.15em;
+  font: 400 var(--fs-085)/1 var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--vermilion);
   border: 1px solid color-mix(in srgb, var(--vermilion) 70%, transparent);
   border-radius: 2px;
   padding: 0.25rem 0.2rem 0.25rem 0.35rem;
 }
 .sheet-nomodel-short {
-  font-size: 0.9rem;
-  letter-spacing: 0.2em;
+  font-size: var(--fs-085);
+  letter-spacing: var(--ls-wide);
   color: var(--muted);
 }
 /* 新局笺上：别的棋还封着一盘 */
@@ -677,7 +677,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
   color: var(--muted);
 }
 .sheet-sealed button.link {
@@ -704,8 +704,8 @@
 }
 .keyrow .note.keys {
   margin: 0;
-  font: 1.1rem/1.6 var(--font-song);
-  letter-spacing: 0.04em;
+  font: var(--fs-115)/var(--lh-read) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--muted);
   text-align: center;
 }
@@ -715,7 +715,7 @@
   margin: 0.8rem 0 0.6rem;
   padding: 0;
   border-left: none;
-  font: 1.45rem/1.6 var(--font-song);
+  font: var(--fs-150)/var(--lh-read) var(--font-song);
   color: var(--ink-brown);
 }
 /* 茶歇「去掉一张」：卡不再挤成两个字宽（「悔一手」折成两行），一张至少 9rem，排不下就换行 */
@@ -753,7 +753,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  font-size: 1.2rem;
+  font-size: var(--fs-115);
   color: var(--text);
 }
 .clears li[hidden] {
@@ -761,14 +761,14 @@
 }
 .clears small {
   margin-left: 0.5em;
-  font-size: 1.05rem;
+  font-size: var(--fs-100);
   color: var(--muted);
 }
 .clears .chip {
   flex: none;
   min-height: 0;
   padding: 0.05rem 0.7rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
   border-color: var(--edge);
 }
@@ -816,8 +816,8 @@ textarea {
 }
 .fold > .fold-btn {
   flex: none;
-  font: 1.1rem/1.6 var(--font-song);
-  letter-spacing: 0.06em;
+  font: var(--fs-115)/var(--lh-read) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--accent);
   padding: 0 0.2rem;
   white-space: nowrap;
@@ -867,13 +867,13 @@ textarea {
 .eng-more {
   display: block;
   margin: 0.2rem 0 0.4rem;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
 }
 
 /* 游历地图：提示、图例在地图上面，挨紧一点、字小一号 */
 .primer-list.jr > .pr-note + .jr-legend {
   margin: 0 0.6rem 0.4rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
 }
 .primer-list.jr > .pr-note:has(+ .jr-legend) {
   margin-bottom: 0.2rem;
@@ -918,9 +918,9 @@ textarea {
 }
 .mood-say {
   margin-top: 0.2rem;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   color: var(--muted);
-  letter-spacing: 0.12em;
+  letter-spacing: var(--ls-label);
 }
 .mood.turn .mood-ch {
   animation: mood-in 600ms ease-out;
@@ -949,7 +949,7 @@ textarea {
   color: var(--muted);
 }
 #rv-sum .shi {
-  font: 400 1.9rem/1 var(--font-brush);
+  font: 400 var(--fs-200)/1 var(--font-brush);
   color: var(--text);
   margin-right: 0.3rem;
 }
@@ -966,26 +966,26 @@ textarea {
 /* 关主那一关：上沿「关主「捉弄」」朱色书法；侧边栏关主字样朱色，她那句书法大字 */
 #status .bossname {
   margin-left: 0.15em;
-  font: 400 1.5rem/1 var(--font-brush);
+  font: 400 var(--fs-150)/1 var(--font-brush);
   color: var(--vermilion);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ls-text);
 }
 #status .bosspin {
   margin-left: 0.4em;
-  font: 400 1.3rem/1 var(--font-brush);
+  font: 400 var(--fs-130)/1 var(--font-brush);
   color: var(--vermilion);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
 }
 .jr-bossname {
   color: var(--vermilion);
 }
 .lbl.jr-bossname {
   font-family: var(--font-brush);
-  font-size: 1.3rem;
+  font-size: var(--fs-130);
 }
 .pr-say.jr-boss-say {
-  font: 400 2.1rem/1.4 var(--font-brush);
-  letter-spacing: 0.04em;
+  font: 400 var(--fs-200)/var(--lh-ui) var(--font-brush);
+  letter-spacing: var(--ls-text);
 }
 /* 关主名字的朱印：登场时在大字左下（mid），化开以后落到盘左上角（corner，右上角是终局的印） */
 .bossseal {
@@ -998,7 +998,7 @@ textarea {
   border-radius: 0.3rem;
   background: var(--vermilion);
   color: var(--seal-ink);
-  font: 400 2rem/1.02 var(--font-brush);
+  font: 400 var(--fs-200)/1.02 var(--font-brush);
   rotate: -4deg;
   pointer-events: none;
   transition: left 500ms ease, top 500ms ease, font-size 500ms ease;
@@ -1014,7 +1014,7 @@ textarea {
 .bossseal[data-at="corner"] {
   left: 4%;
   top: 4%;
-  font-size: 1.5rem;
+  font-size: var(--fs-150);
 }
 @keyframes bossseal-in {
   from {
@@ -1076,14 +1076,14 @@ textarea {
 .sheet[data-np] h2 {
   order: 0;
   flex: none;
-  font-size: 3rem;
-  letter-spacing: 0.35em;
+  font-size: var(--fs-300);
+  letter-spacing: var(--ls-title);
   color: var(--text);
 }
 .sheet[data-np] h2 small {
   margin-top: 0.5rem;
-  font-size: 1.2rem;
-  letter-spacing: 0.1em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-label);
 }
 .sheet[data-np] #sheet-sealed {
   order: 1;
@@ -1091,7 +1091,7 @@ textarea {
 /* 认负另开以后标题底下那一行「上一局认负了 · 看看」：比封着那一行再淡一档，「看看」照样是朱字链接 */
 .sheet[data-np] .np-resigned {
   opacity: 0.72;
-  font-size: 1.05rem;
+  font-size: var(--fs-100);
 }
 .sheet[data-np] #sheet-levels {
   order: 10;
@@ -1111,7 +1111,7 @@ textarea {
 .sheet[data-np] #sheet-more {
   order: 70;
   align-self: flex-start;
-  font-size: 1.15rem;
+  font-size: var(--fs-115);
 }
 .sheet[data-np] #sheet-modes {
   order: 80;
@@ -1130,7 +1130,7 @@ textarea {
   display: block;
   flex: 0 0 100%;
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
 }
 /* 行：标签在上，值和「换」在下一行 */
 .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-modes) {
@@ -1143,8 +1143,8 @@ textarea {
 .sheet[data-np] :is(#sheet-levels, #sheet-side, #sheet-limit, #sheet-modes) .lbl {
   flex: 0 0 100%;
   margin: 0;
-  font-size: 1.15rem;
-  letter-spacing: 0.3em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-title);
 }
 .sheet[data-np] .seg {
   all: unset;
@@ -1159,8 +1159,8 @@ textarea {
   cursor: pointer;
   padding: 0.1rem 0.1rem 0.3rem;
   border-bottom: 2px solid transparent;
-  font: 1.5rem/1.5 var(--font-song);
-  letter-spacing: 0.12em;
+  font: var(--fs-150)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
   /* 选着那一档底下的朱线画在背景上（占的还是那 2px 下边框的位置）：换一档时旧线往左收 0.12 秒，新线从左划过去 0.22 秒 */
   --np-u: var(--vermilion);
@@ -1230,8 +1230,8 @@ textarea {
   all: unset;
   display: inline;
   cursor: pointer;
-  font: 1.15rem/1.4 var(--font-song);
-  letter-spacing: 0.1em;
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
   border-bottom: 1px dotted var(--muted);
 }
@@ -1240,8 +1240,8 @@ textarea {
 }
 /* 换玩法：很淡的一行，只剩残局、游历这几个入口 */
 .sheet[data-np] #sheet-modes .seg button {
-  font-size: 1.2rem;
-  letter-spacing: 0.08em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-label);
 }
 /* 指点：一个开关，小「?」悬停、聚焦说明 */
 .sheet[data-np] #sheet-coach {
@@ -1253,8 +1253,8 @@ textarea {
 .sheet[data-np] #sheet-coach .lbl {
   flex: none;
   margin: 0;
-  font: 1.5rem/1.5 var(--font-song);
-  letter-spacing: 0.12em;
+  font: var(--fs-150)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--text);
 }
 .sheet[data-np] #sheet-coach .seg {
@@ -1269,7 +1269,7 @@ textarea {
   border: 1px solid var(--edge);
   border-radius: 50%;
   background: none;
-  font: 1.1rem/1 var(--font-song);
+  font: var(--fs-115)/1 var(--font-song);
   color: var(--muted);
   cursor: help;
 }
@@ -1319,7 +1319,7 @@ textarea {
   border: 1px solid var(--edge);
   border-radius: 0.3rem;
   background: var(--plate);
-  font: 1.1rem/1.5 var(--font-song);
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--text);
 }
 /* 天元：棋盘正中，点它就开局 */
@@ -1415,13 +1415,13 @@ textarea {
   pointer-events: none;
 }
 .np-hint b {
-  font: 400 1.4rem/1.4 var(--font-song);
-  letter-spacing: 0.1em;
+  font: 400 var(--fs-150)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--text);
 }
 .np-hint span {
-  font: 1.1rem/1.4 var(--font-song);
-  letter-spacing: 0.06em;
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--muted);
 }
 .np-hint span:empty {
@@ -1468,8 +1468,8 @@ textarea {
   grid-row: 1;
   flex: none;
   margin: 0;
-  font: 1.15rem/1.4 var(--font-song);
-  letter-spacing: 0.3em;
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-title);
   color: var(--muted);
 }
 .card[data-layout] .sheet[data-np] .row-val {
@@ -1480,8 +1480,8 @@ textarea {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 1.5rem/1.5 var(--font-song);
-  letter-spacing: 0.12em;
+  font: var(--fs-150)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--text);
 }
 .card[data-layout] .sheet[data-np] .row-val.off {
@@ -1607,8 +1607,8 @@ textarea {
   justify-content: space-between;
   min-height: max(2.8rem, 32px);
   padding: 0.2rem 1.1rem 0.2rem calc(4.4rem + 0.8rem);
-  font: 1.35rem/1.4 var(--font-song);
-  letter-spacing: 0.1em;
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
   cursor: pointer;
 }
@@ -1734,8 +1734,8 @@ textarea {
 }
 .card[data-layout] .sheet[data-np] #sheet-size > .row-val {
   grid-column: 1 / 3;
-  font-size: 1.2rem;
-  letter-spacing: 0.1em;
+  font-size: var(--fs-115);
+  letter-spacing: var(--ls-label);
   color: var(--muted);
 }
 /* 让子的小单子：两段，各自一排 */
@@ -1760,8 +1760,8 @@ textarea {
   min-height: max(2.8rem, 32px);
   padding: 0 0.5rem;
   border-radius: 2px;
-  font: 1.35rem/1.4 var(--font-song);
-  letter-spacing: 0.06em;
+  font: var(--fs-130)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--muted);
   cursor: pointer;
 }
@@ -1820,8 +1820,8 @@ textarea {
 }
 .sheet[data-np] #sheet-ask .lbl {
   margin: 0;
-  font: 1.5rem/1.5 var(--font-song);
-  letter-spacing: 0.1em;
+  font: var(--fs-150)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
   color: var(--text);
 }
 .sheet[data-np] #sheet-ask .chips {
@@ -1832,7 +1832,7 @@ textarea {
 }
 .sheet[data-np] #sheet-ask .note {
   display: block;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
 }
 
 /* ── 新局页：象棋、揭棋 ──
@@ -1903,7 +1903,7 @@ textarea {
 /* 字跟着棋盘的大小（窄窗口棋盘小，河也窄）：按 --np-t（画布边长的比例），不按子的半径，矮的中窗口字不再缩小 */
 .sheet[data-np]:has(.np-center[data-kind="xiangqi"]) .np-hint b {
   font-size: min(1.4rem, calc(var(--np-t, var(--np-r, 1.6rem)) * 0.95));
-  line-height: 1.25;
+  line-height: var(--lh-tight);
   white-space: nowrap;
   grid-column: 1;
   justify-self: end;
@@ -1911,7 +1911,7 @@ textarea {
 }
 .sheet[data-np]:has(.np-center[data-kind="xiangqi"]) .np-hint span {
   font-size: min(1rem, calc(var(--np-t, var(--np-r, 1.6rem)) * 0.72));
-  line-height: 1.25;
+  line-height: var(--lh-tight);
   letter-spacing: 0;
   grid-column: 3;
   justify-self: start;
@@ -1974,8 +1974,8 @@ textarea {
   min-height: 32px;
   padding: 0 0.5rem;
   border-radius: 0.25rem;
-  font: 1.3rem/1.2 var(--font-song);
-  letter-spacing: 0.06em;
+  font: var(--fs-130)/var(--lh-tight) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--muted);
   cursor: pointer;
 }

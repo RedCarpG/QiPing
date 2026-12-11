@@ -18,18 +18,18 @@
   align-items: center;
   gap: 1rem;
   height: 2.6rem;
-  font: 1.2rem/2.4rem var(--font-song);
+  font: var(--fs-115)/2.4rem var(--font-song);
   color: var(--muted);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
   cursor: grab;
   white-space: nowrap;
   min-width: 0;
 }
 .strip #status {
-  font: 400 1.3rem/2.4rem "BG Tnum", var(--font-song);
+  font: 400 var(--fs-130)/2.4rem "BG Tnum", var(--font-song);
   font-variant-numeric: lining-nums tabular-nums;
   color: var(--text);
-  letter-spacing: 0.12em;
+  letter-spacing: var(--ls-label);
   font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -64,7 +64,7 @@
 }
 .strip .grad {
   flex: none;
-  font-size: 1.1rem;
+  font-size: var(--fs-115);
   line-height: 1.8rem;
   padding: 0 0.7rem;
   border-color: var(--accent);
@@ -77,11 +77,11 @@
   flex: none;
 }
 .strip .acts button {
-  font: 400 1.3rem/2.2rem var(--font-song);
+  font: 400 var(--fs-130)/2.2rem var(--font-song);
   padding: 0 0.4rem 1px;
   color: var(--text);
   opacity: 0.78;
-  letter-spacing: 0.1em;
+  letter-spacing: var(--ls-label);
 }
 .strip .acts button:disabled {
   opacity: 0.32;
@@ -214,20 +214,20 @@
   z-index: 6;
 }
 #paused b {
-  font: 400 1.8rem/1 var(--font-scene);
-  letter-spacing: 0.4em;
+  font: 400 var(--fs-175)/1 var(--font-scene);
+  letter-spacing: var(--ls-title);
   margin-right: -0.4em;
 }
 /* 为什么停了、「接着下」 */
 #paused p {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: var(--fs-085);
   color: var(--text);
   opacity: 0.8;
 }
 #paused button {
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--fs-085);
   padding: 0.3rem 1.1rem;
   border: 1px solid currentColor;
   border-radius: 0.3rem;
@@ -252,7 +252,7 @@
   padding: 0.4rem 0.3rem 0.3rem;
   border: 1.5px solid var(--vermilion);
   border-radius: 0.3rem;
-  font: 400 2rem/1.02 var(--font-brush);
+  font: 400 var(--fs-200)/1.02 var(--font-brush);
   color: var(--vermilion);
   background: var(--seal-bg, transparent);
   box-shadow: var(--seal-glow, none);
@@ -292,7 +292,7 @@ svg.incense .tick-lip {
   stroke-width: 0.6;
 }
 svg.incense .num {
-  font: 500 0.8rem/1 var(--font-tnum, serif);
+  font: 500 var(--fs-085)/1 var(--font-tnum, serif);
   fill: var(--text);
   opacity: 0.72;
   font-variant-numeric: lining-nums tabular-nums;
@@ -411,14 +411,14 @@ svg.incense:not(.lit) .tip {
   border: 1.5px solid var(--text);
   border-radius: 0.3rem;
   color: var(--text);
-  font: 400 1.5rem/1 "BG Tnum", var(--font-brush);
-  letter-spacing: 0.04em;
+  font: 400 var(--fs-150)/1 "BG Tnum", var(--font-brush);
+  letter-spacing: var(--ls-text);
   font-variant-numeric: lining-nums tabular-nums;
   opacity: 0.5;
 }
 .tseal small {
-  font: 500 0.72rem/1 var(--font-ui, system-ui);
-  letter-spacing: 0.08em;
+  font: 500 var(--fs-075)/1 var(--font-ui, system-ui);
+  letter-spacing: var(--ls-label);
   opacity: 0.8;
 }
 .tseal.on {
@@ -469,8 +469,8 @@ svg.incense:not(.lit) .tip {
 .colophon {
   position: absolute;
   writing-mode: vertical-rl;
-  font: 400 1.2rem/1.3 var(--font-brush);
-  letter-spacing: 0.06em;
+  font: 400 var(--fs-115)/var(--lh-tight) var(--font-brush);
+  letter-spacing: var(--ls-text);
   color: var(--text);
   opacity: 0.8;
   pointer-events: none;
@@ -488,14 +488,14 @@ svg.incense:not(.lit) .tip {
   display: none;
 }
 .endcard-head {
-  font: 400 2rem/1.35 var(--font-brush);
+  font: 400 var(--fs-200)/var(--lh-ui) var(--font-brush);
   color: var(--text);
 }
 .endcard-facts {
   margin-top: 0.3rem;
-  font: 1.15rem/1.6 var(--font-song);
+  font: var(--fs-115)/var(--lh-read) var(--font-song);
   color: var(--muted);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--ls-text);
 }
 /* 在「本局」那张纸里：窄一点的纸上书法一行放得下 */
 .chat-body .endcard {
@@ -503,16 +503,16 @@ svg.incense:not(.lit) .tip {
   padding: 0.6rem 0.9rem 0.55rem;
 }
 .chat-body .endcard-head {
-  font-size: 1.55rem;
+  font-size: var(--fs-150);
 }
 .chat-body .endcard-facts,
 .chat-body .endcard-links {
-  font-size: 1rem;
+  font-size: var(--fs-100);
 }
 .endcard-links {
   margin-top: 0.4rem;
-  font: 1.15rem/1.6 var(--font-song);
-  letter-spacing: 0.06em;
+  font: var(--fs-115)/var(--lh-read) var(--font-song);
+  letter-spacing: var(--ls-text);
   color: var(--muted);
 }
 /* 大字还没化开：印先不出来 */
@@ -536,9 +536,9 @@ svg.incense:not(.lit) .tip {
 }
 .slip-say {
   margin: 0 0 0.6rem;
-  font: 1.8rem/1.2 var(--font-brush);
+  font: var(--fs-175)/var(--lh-tight) var(--font-brush);
   color: var(--ink-brown);
-  letter-spacing: 0.08em;
+  letter-spacing: var(--ls-label);
 }
 .slip-row {
   display: flex;
@@ -552,10 +552,10 @@ svg.incense:not(.lit) .tip {
   text-align: right;
 }
 button.why {
-  font: 1.2rem/1.4 var(--font-song);
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
   color: var(--cursor);
   padding: 0 0.2rem;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--ls-text);
   border-bottom: 1px dashed currentColor;
 }
 button.why::after {

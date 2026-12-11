@@ -25,8 +25,8 @@
   padding: 0.3rem 0.4rem;
   border-radius: 0;
   writing-mode: horizontal-tb;
-  font: 400 1.5rem/1 var(--font-brush);
-  letter-spacing: 0.18em;
+  font: 400 var(--fs-150)/1 var(--font-brush);
+  letter-spacing: var(--ls-wide);
   color: var(--carve-ink);
   text-shadow:
     0 1px 0 var(--carve-hi),
@@ -135,14 +135,14 @@
   border: none;
   font-family: var(--font-tnum);
   font-variant-numeric: lining-nums tabular-nums;
-  font-size: 0.95rem;
+  font-size: var(--fs-100);
   letter-spacing: 0;
   opacity: 1;
 }
 /* 复盘一步步摆那条线时「‹ 2 / 6 ›」中间的数：刻字的墨色，数字字体 */
 .slips > .step {
-  font: 400 1.15rem/1 var(--font-tnum);
-  letter-spacing: 0.06em;
+  font: 400 var(--fs-115)/1 var(--font-tnum);
+  letter-spacing: var(--ls-text);
   color: var(--carve-ink);
   text-shadow:
     0 1px 0 var(--carve-hi),
@@ -159,8 +159,8 @@
   gap: 0.25rem;
 }
 .slips.tight > button {
-  font-size: 1.25rem;
-  letter-spacing: 0.02em;
+  font-size: var(--fs-130);
+  letter-spacing: var(--ls-text);
   padding: 0.3rem 0.25rem;
 }
 /* 换下来的那一套（web/slips-anim.js 摆的影子，淡掉时看得见、点不着） */
