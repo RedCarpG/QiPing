@@ -32,6 +32,8 @@ import { createAmbient } from "./ambient.js";
 import { createMusic } from "./music.js";
 import { pinSound } from "./feel-sound.js";
 import { playEnd, sealStyleOf, warmEnd, playBossMark } from "./feel-end.js";
+import { createLook } from "./cine-look.js";
+import { createIdle } from "./ambient-idle.js";
 import { createCine } from "./feel-cine.js";
 import { exportFull, exportWhere, NOT_SAVED, renameError, showFull } from "./bond-view.js";
 import { Q2, canUse, limitNow, onQ2 } from "./variants.js";
@@ -109,6 +111,12 @@ host({
   },
   get feel() {
     return feel;
+  },
+  get look() {
+    return look;
+  },
+  get idle() {
+    return idle;
   },
   get cine() {
     return cine;
@@ -294,10 +302,15 @@ useLighting(lighting);
 function syncTableTone() {
   const sky = lighting.on() ? lighting.sky() : null;
   const tone = sky ? (sky.phase >= 0.5 ? "night" : "day") : null;
+  const was = document.documentElement.dataset.litTable ?? null;
   if (tone) document.documentElement.dataset.litTable = tone;
   else delete document.documentElement.dataset.litTable;
+  // 盘边的按钮刻不刻跟着这一档（litNight）：换了档重摆一次（开页时那一次不用，后面本来就要排）
+  if (toneReady && was !== tone) queueMicrotask(() => render());
 }
+let toneReady = false;
 syncTableTone();
+toneReady = true;
 lighting.onSky(syncTableTone);
 // 「环境」环境声（web/ambient.js）：和光同一个来源（调试页指定的光和天气也跟着）；闪电亮起后雷声晚一点到
 const ambient = createAmbient({
@@ -325,6 +338,19 @@ window.__boardGamesMusic = music;
 /** 光照层开着时棋盘占这一栏的多少（四边露出桌子）。 */
 const LIT_INSET = 0.93;
 const feel = createFeel({ fx: $("fx"), big: $("big"), fly: $("fly"), shake: [$("board"), $("fx"), $("lit")], plate: [$("board"), $("lit")], onFinish: () => sound.skip() });
+// 画面的电影感（web/cine-look.js、css/cine-look.css）：桌面、棋盘之上、字之下一层暗角；光影关着时灯火明暗、白天叶影慢慢动
+const look = createLook({ card: $("card"), wrap: $("wrap"), after: $("stage") });
+// 会自己动的东西有人在跟前才动（web/ambient-idle.js）：60 秒没操作、页面藏起来、窗口失焦就停——
+// 这一层的灯火、叶影（CSS 看 data-still），茶的热气，光影层的浮尘、树影、火光
+const idle = createIdle();
+const markStill = (still) => {
+  if (still) $("card").dataset.still = "";
+  else delete $("card").dataset.still;
+  steam.setStill(still);
+  lighting.setStill(still);
+};
+markStill(idle.still());
+idle.on(markStill);
 // 关键时刻的镜头（web/feel-cine.js）：开局、终局那一下压黑边、推近、四周淡下去；平常什么都没有
 const cine = createCine({ card: $("card"), wrap: $("wrap"), board: $("board") });
 // 终局大字在播时点棋盘：这一下只用来跳过（不然下完以后点棋盘就是「再来一盘」，结果还没看清就没了）。
@@ -3809,6 +3835,12 @@ function layout() {
   goj.resize(side);
   gop.resize(side);
   render();
+  // 暗角的中心对到棋盘正中；光影开没开（css/cine-look.css 按它分强弱）
+  {
+    const w = wrap.getBoundingClientRect();
+    const b = $("board").getBoundingClientRect();
+    look.place({ x: b.left - w.left, y: b.top - w.top, w: b.width, h: b.height }, lighting.on());
+  }
   // 新局页开局：棋盘从右栏旁边滑到正中（web/board-slide.js；开局前记下了位置才滑）
   if (renderHeld) slideOwed = true;
   else playSlide();
@@ -4266,7 +4298,10 @@ function carveSlips(b, wr) {
       }
     });
   }
-  const carved = lighting.on() && !moving.length && !listShown() && !$("board").hidden && !slips.hidden;
+  // 浅色主题光影开着的夜里不刻：一处火照着的盘边明暗不匀，墨刻进去暗的那头看不出（量下来 1.6–2.7:1），
+  // 这时字照光影关时那样写在按钮上，墨色跟着桌上的字换成浅的（css/table.css 的 data-lit-table="night"）
+  const litNight = document.documentElement.dataset.litTable === "night" && document.documentElement.dataset.theme !== "dark";
+  const carved = lighting.on() && !litNight && !moving.length && !listShown() && !$("board").hidden && !slips.hidden;
   slips.classList.toggle("carved", carved);
   const cv = carved ? carveOf(slips, b, wr) : [];
   return /** @type {any} */ (lighting).setCarve(cv, JSON.stringify(cv));

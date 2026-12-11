@@ -110,6 +110,7 @@ export type Lighting = {
   calm(): boolean;
   setSky(o: { place?: GeoPlace | null; kind?: string | null }): void;
   pause(p: boolean): void;
+  setStill(s: boolean): void;
   force(next: { phase: number; weather: string; wind?: number | boolean | null } | null): void;
   journey(next: { phase: number; kind?: string; weather?: string; wind?: number | boolean | null } | null): void;
   journeySky(): Sky | null;

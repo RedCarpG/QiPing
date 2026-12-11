@@ -133,7 +133,8 @@ function wisp(/** @type {CanvasRenderingContext2D} */ g, /** @type {any} */ w, /
 /**
  * 热气的画布和帧（main.js 建一个，root 是 #steam）。
  * set(cups, o)：桌面摆完交进来——cups：杯（#wrap 里的 CSS 像素）；game：这一局是哪局（换了局茶重新是热的、几缕换个样子）；
- * dark：深色桌面；avoid：字（擦掉那一块）。hold(on)：主线叫停、你按了暂停（停在这一帧），解了接着飘。
+ * dark：深色桌面；avoid：字（擦掉那一块）。hold(on)：主线叫停、你按了暂停（停在这一帧），解了接着飘；
+ * setStill(on)：没人在跟前（60 秒没操作、窗口失焦，web/ambient-idle.js），同样停在这一帧。
  * @param {HTMLElement} root
  * @param {{ now?: () => number, raf?: (f: FrameRequestCallback) => number, caf?: (h: number) => void, doc?: Document }} [env]
  */
@@ -153,6 +154,8 @@ export function createSteam(root, env = {}) {
   /** @type {Rect[]} */
   let avoid = [];
   let hold = false;
+  /** 没人在跟前（web/ambient-idle.js：60 秒没操作、窗口失焦）：停在这一帧，一动接着飘。 */
+  let still = false;
   let handle = 0;
   let last = -Infinity;
   /** 动画的时间（毫秒）：停着时不走，「少」走一半。 */
@@ -162,7 +165,7 @@ export function createSteam(root, env = {}) {
   let sig = "";
 
   const running = () => handle !== 0;
-  const want = () => items.length > 0 && !hold && !doc.hidden && motion() !== "off";
+  const want = () => items.length > 0 && !hold && !still && !doc.hidden && motion() !== "off";
 
   function tick() {
     const t = now();
@@ -270,6 +273,13 @@ export function createSteam(root, env = {}) {
     },
     hold(/** @type {boolean} */ on) {
       hold = on;
+      sync();
+    },
+    /** 没人在跟前（web/ambient-idle.js）：停在这一帧；回来时钟从这一刻接着走（不跳）。 */
+    setStill(/** @type {boolean} */ on) {
+      if (still === on) return;
+      still = on;
+      clockAt = now();
       sync();
     },
     /** 页面测试、截图：现在几只杯、动没动、画了几帧、多浓。 */

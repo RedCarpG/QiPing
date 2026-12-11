@@ -791,7 +791,8 @@ export function label(g, text, x, y, halo) {
 const CARVE_DEPTH = 1.6;
 // 深色（夜里的木头本来就暗，墨色刻进去看不出）：槽里填淡粉，同刻字填白
 const CARVE_TONE = {
-  ink: "rgba(46, 30, 14, 0.8)",
+  // 浅色主题白天：灯光下的木头是中间调，槽里的墨要够深（≥ 3:1）
+  ink: "rgba(30, 17, 6, 0.96)",
   red: "rgba(172, 46, 26, 0.94)",
   off: "rgba(70, 52, 34, 0.2)",
   "ink-d": "rgba(232, 218, 194, 0.86)",
@@ -1422,6 +1423,8 @@ export function createLighting(o) {
   const modeOf = () => (setting === "off" ? "off" : G ? "gl" : "2d");
   let mode = modeOf();
   let paused = false;
+  /** 没人在跟前（web/ambient-idle.js：60 秒没操作、窗口失焦）：浮尘、树影、火光停在那一帧，一动又接着。 */
+  let still = false;
   // 会动的那一层（见下面「会动的那一层」）：先在这里声明，构造时就可能 dropMotes()
   /** @type {HTMLCanvasElement | null} */
   let driftCv = null;
@@ -1704,7 +1707,7 @@ export function createLighting(o) {
   // —— 会动的那一层（设计 docs/board-games-feel.md §14）：光柱里慢慢漂的浮尘（三种棋都有） ——
   // 一张 2D 画布叠在浮尘那一张上面，每秒画 DRIFT.fps 次（一个 timer 接一个，不排 rAF）。只在：走光照层、动效「正常」、没暂停、
   // 窗口看得见、有东西可画时转；别的时候停、画布撤掉（静的那一张浮尘照旧在）。位置是解析式（web/feel-drift.js），按钟（now()）算。
-  const driftOk = () => mode === "gl" && !!sky && !paused && !doc?.hidden && motionOf() === "normal" && W > 1 && driftList.length > 0 && typeof document !== "undefined";
+  const driftOk = () => mode === "gl" && !!sky && !paused && !still && !doc?.hidden && motionOf() === "normal" && W > 1 && driftList.length > 0 && typeof document !== "undefined";
   function stopDrift(drop = true) {
     if (driftT) clearTimer(driftT);
     driftT = 0;
@@ -1772,7 +1775,7 @@ export function createLighting(o) {
   const hasGobo = (L) => !!(L.a?.gobo || (L.b && L.mix > 0 && L.b.gobo));
   /** 这一刻的风（主线的天气接口给了风速以后从 sky.wind 来；现在按天气种类）。 */
   const swayCfg = () => swayOf(sky?.weather ?? "clear", sky?.wind ?? null);
-  const animBase = () => mode === "gl" && !!G && !!sky && !paused && !doc?.hidden && motionOf() === "normal" && !calm && !!sceneKey && W > 1;
+  const animBase = () => mode === "gl" && !!G && !!sky && !paused && !still && !doc?.hidden && motionOf() === "normal" && !calm && !!sceneKey && W > 1;
   /** 树影摇不摇（鸟、雨滴只跟这一样）。 */
   const treeOk = (L = cfg()) => animBase() && hasGobo(L) && swayCfg().amp > 0;
   /** 那一圈转不转：树影摇、或者火光跳。 */
@@ -2878,6 +2881,13 @@ export function createLighting(o) {
       if (paused) dropOverlays();
       else checkTime();
       scheduleFlash();
+      startDrift();
+      startSway();
+    },
+    /** 没人在跟前（web/ambient-idle.js）：会自己动的（浮尘、树影、火光）停；回来接着。 */
+    setStill(s) {
+      if (still === !!s) return;
+      still = !!s;
       startDrift();
       startSway();
     },

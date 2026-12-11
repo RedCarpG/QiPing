@@ -14,8 +14,10 @@ const root = join(here, "..");
 /** 文件名 → 为什么只在本机跑 */
 export const LOCAL_ONLY = {
   "lighting.dom.test.ts": "光影开着（软件渲染太慢）",
+  "lit-contrast.dom.test.ts": "光影开着（软件渲染太慢）",
   "feel-dust.dom.test.ts": "光影开着（软件渲染太慢）",
   "feel-flow.dom.test.ts": "光影开着（软件渲染太慢）",
+  "lighting-idle.dom.test.ts": "光影开着（软件渲染太慢）",
   "ux-audit2.dom.test.ts": "有几条光影开着（软件渲染太慢）",
   "ux-audit2-picks.dom.test.ts": "有几条光影开着（软件渲染太慢）",
   "layout-overlap.dom.test.ts": "CI 的机器上「矮窗口」那条量出字出纸，本机、云端容器都过（多半是字体不同，没查实）",

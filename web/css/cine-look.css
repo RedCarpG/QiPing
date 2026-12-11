@@ -1,0 +1,86 @@
+/* 画面的电影感（web/cine-look.js；设计 docs/board-games-feel.md §17）：暗角和叶影两层，在 #wrap 里、#stage（棋盘、光照层）后面，z-index 1，
+   盖在桌面、摆件、棋盘上，在热气（z 1、后面）、字（她那一句、纸签 z 4，两张纸 z 7，上沿 z 44）底下；点得穿。
+   都是静的渐变、贴图和混合（走合成器）；会动的只有灯火的明暗和叶影，只在光影关、动效「正常」、有人在跟前（没 data-still）时动。 */
+/* 几层都直接在 #wrap 里（不套盒子：套了那个盒子自成一层，混合混不到底下）；各自 z-index 1，按 DOM 顺序叠 */
+.look {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  --look-tone: 60 40 22;
+  --look-edge: 0.29;
+}
+:root[data-theme="dark"] .look {
+  --look-tone: 8 5 3;
+  --look-edge: 0.33;
+}
+/* 光影开着：那一层已经有真的光和衰减，只留很淡的一圈 */
+#card[data-lit="on"] .look {
+  --look-edge: 0.1;
+}
+
+/* ① 暗角：灯照不到的地方（multiply），中心在棋盘正中；浅色主题左边一列、上沿那一带（字在那里）让开，字底下不压暗 */
+.look-vig {
+  background: radial-gradient(
+    ellipse 62% 74% at var(--look-cx, 50%) var(--look-cy, 50%),
+    rgb(var(--look-tone) / 0) 46%,
+    rgb(var(--look-tone) / calc(var(--look-edge) * 0.5)) 74%,
+    rgb(var(--look-tone) / var(--look-edge)) 112%
+  );
+  mix-blend-mode: multiply;
+}
+:root:not([data-theme="dark"]) .look-vig {
+  mask-image: linear-gradient(to right, rgb(0 0 0 / 0.3) 0, #000 9rem), linear-gradient(to bottom, rgb(0 0 0 / 0.4) 0, #000 4.5rem);
+  mask-composite: intersect;
+}
+/* ⑥ 叶影：白天、光影关、动效「正常」才有；只落在左上那片桌面，盘面那一块淡掉 */
+.look-leaf {
+  display: none;
+  inset: -12px;
+  background: var(--look-leaf, none) left top / 46% auto no-repeat;
+  mix-blend-mode: multiply;
+  opacity: 0.12;
+  mask-image: radial-gradient(ellipse 46% 52% at var(--look-cx, 50%) var(--look-cy, 50%), transparent 62%, #000 92%);
+  will-change: transform;
+}
+:root[data-theme="dark"] .look-leaf {
+  opacity: 0.22;
+}
+:root[data-motion="normal"] #card[data-lit="off"][data-band="day"] .look-leaf {
+  display: block;
+}
+
+/* ⑥ 会动的：灯火的明暗（关键帧不等距，不像钟摆）、叶影慢慢挪；steps() 压到约 12 帧一秒。静着（data-still）就停在那一帧 */
+@keyframes look-breathe-a {
+  0%,
+  41%,
+  79%,
+  100% {
+    opacity: 1;
+  }
+  23% {
+    opacity: 0.93;
+  }
+  58% {
+    opacity: 0.95;
+  }
+}
+@keyframes look-leaf {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-9px, 5px);
+  }
+}
+:root[data-motion="normal"] #card[data-lit="off"] .look-vig {
+  animation: look-breathe-a 7.3s steps(88, end) infinite;
+}
+:root[data-motion="normal"] #card[data-lit="off"] .look-leaf {
+  animation: look-leaf 41s steps(490, end) infinite;
+}
+/* 比上面挂动画的几条都具体（它们的 animation 简写会把 play-state 重设成 running） */
+:root[data-motion] #card[data-still][data-lit][data-band] .look {
+  animation-play-state: paused;
+}

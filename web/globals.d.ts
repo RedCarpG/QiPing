@@ -28,6 +28,8 @@ declare global {
     __boardGamesDebugPanel: any;
     __boardGamesEnd: any;
     __boardGamesFeel: any;
+    __boardGamesLook: any;
+    __boardGamesIdle: any;
     __boardGamesCine: any;
     __boardGamesGo: any;
     __boardGamesHand: any;

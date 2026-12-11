@@ -294,6 +294,9 @@ export function installTestHooks() {
   };
   // 测试、截图看效果层（web/feel.js）：播一下、跳到最后、rAF 转着没有
   window.__boardGamesFeel = H.feel;
+  // 画面的电影感（web/cine-look.js）、会自己动的东西停没停（web/ambient-idle.js）
+  window.__boardGamesLook = H.look;
+  window.__boardGamesIdle = H.idle;
   // 关键时刻的镜头（web/feel-cine.js）：压着没有（live）
   window.__boardGamesCine = H.cine;
   // 页面测试：象棋硝烟起过几次、上一次几片灰烬

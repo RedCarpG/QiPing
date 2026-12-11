@@ -882,11 +882,14 @@
 :root:not([data-theme="dark"])[data-lit-table] #prdesk :is(.note, .nx-note) {
   color: color-mix(in srgb, var(--text) 90%, transparent);
 }
-/* 光影开着：最左那一列没选的那一档也实一点（木纹上 62% 的墨看不清） */
+/* 光影开着：最左那一列没选的那一档也实一点（木纹上 62% 的墨看不清；浅色白天 85% 量下来还是 2.7:1，用足墨，选着的那一档有朱线分得开） */
 :root[data-lit-table] #bar .modes button:not(.on) {
   color: color-mix(in srgb, var(--table-text) 85%, transparent);
 }
-:root:not([data-theme="dark"])[data-lit-table="night"] :is(#bar.strip, .sheet[data-np], #prdesk, #herline, #chat-toggle) {
+:root:not([data-theme="dark"])[data-lit-table="day"] #bar .modes button:not(.on) {
+  color: var(--table-text);
+}
+:root:not([data-theme="dark"])[data-lit-table="night"] :is(#bar.strip, .sheet[data-np], #prdesk, #herline, #chat-toggle, #slips) {
   --text: #f1e6d0;
   --muted: rgb(238 226 204 / 0.8);
   --hair: rgb(238 226 204 / 0.22);

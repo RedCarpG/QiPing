@@ -17,6 +17,7 @@
   },
   "files": [
     "web/advised.js",
+    "web/ambient-idle.js",
     "web/ambient.js",
     "web/board-edge.js",
     "web/board-loading.js",
@@ -25,6 +26,7 @@
     "web/board-wash.js",
     "web/bond-view.js",
     "web/bowl-swap.js",
+    "web/cine-look.js",
     "web/contest.js",
     "web/coord-label.js",
     "web/debug-panel.js",
