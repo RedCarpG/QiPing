@@ -922,7 +922,8 @@
     0 0 1px var(--glyph-halo),
     0 0 1px var(--glyph-halo),
     0 0 2px var(--glyph-halo),
-    0 0 3px color-mix(in srgb, var(--glyph-halo) 70%, transparent);
+    0 0 3px color-mix(in srgb, var(--glyph-halo) 70%, transparent),
+    var(--lift);
 }
 /* 最左那一列压在她的罐 / 盒上时，字在罐 / 盒上面 */
 .card #bar :is(#kinds, .modes) {

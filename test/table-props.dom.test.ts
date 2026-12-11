@@ -1,4 +1,4 @@
-// 桌上的竹简、茶杯、茶壶（web/table-props.js、feel-props.js 的 extrasFor）和「字压在摆件上描一圈窄晕」（main.js 的 markOnProps、css/table.css 的 [data-on-prop]）：
+// 桌上的竹简、茶杯、茶壶（web/table-props.js、feel-props.js 的 extrasFor）和「字压在摆件上描一圈窄晕」（main.js 的 markOnProps、css/table.css 的 [data-on-prop]）、桌上一整块字后面那一层（renderBacking）：
 // 罐 / 盒只按棋盘摆、不给字让路；中等窗口竹简放不下只放杯和壶；字压到摆件上时摆件不糊不变色，字贴着笔画描一圈晕。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用假时钟（pauseClock）。
 import { readFileSync } from "node:fs";
@@ -164,7 +164,7 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     }
   }, 60_000);
 
-  it("新局页右栏、残局题签的字压在壶、杯、竹简上：压着的那几样字标上 data-on-prop、用足墨、贴着笔画描 3px 以内的晕；没压着的不标；摆件不糊", async () => {
+  it("新局页右栏、残局题签的字压在壶、杯、竹简上：压着的那几样字标上 data-on-prop、用足墨、贴着笔画描晕（最里面几层 3px 以内；垫了纸签的那一行不描）；没压着的不标；摆件不糊", async () => {
     for (const [which, sel] of [
       ["newpage", "#sheet .sheet-col"],
       ["puzzle", "#prdesk"],
@@ -182,7 +182,7 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
           return box(rg.getBoundingClientRect());
         };
         return {
-          marked: marked.map((e) => ({ r: text(e), shadow: getComputedStyle(e).textShadow, color: getComputedStyle(e).color })),
+          marked: marked.filter((e) => e.id !== "sheet-line").map((e) => ({ r: text(e), shadow: getComputedStyle(e).textShadow, color: getComputedStyle(e).color })),
           ink: getComputedStyle(document.documentElement).getPropertyValue("--text").trim(),
           blurred: document.querySelectorAll("#prop-hazes, .prop-haze").length,
         };
@@ -192,10 +192,11 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       for (const m of o.marked) {
         // 标上的字压着一样右边的摆件
         expect(right.some((p) => p.x0 < m.r.x1 && m.r.x0 < p.x1 && p.y0 < m.r.y1 && m.r.y0 < p.y1), which).toBe(true);
-        // 贴着笔画的窄晕：有，最宽 3px
+        // 贴着笔画的窄晕：至少四层在 3px 以内（外面再跟一圈软晕 --lift，最宽 8px）
         expect(m.shadow, which).not.toBe("none");
         const blurs = [...m.shadow.matchAll(/(\d+(?:\.\d+)?)px\s*(?:,|$)/g)].map((x) => Number(x[1]));
-        expect(Math.max(...blurs), which).toBeLessThanOrEqual(3);
+        expect(blurs.filter((b) => b <= 3).length, which).toBeGreaterThanOrEqual(4);
+        expect(Math.max(...blurs), which).toBeLessThanOrEqual(8);
         // 不透明的墨
         expect(m.color, which).not.toMatch(/\/ 0\.|, 0\.\d+\)$/);
       }
@@ -203,6 +204,98 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       await page.close();
     }
   }, 40_000);
+
+  /** 字后面那几层：哪一块、开没开、在 #wrap 里的外框、压纹用的 backdrop-filter、遮罩。 */
+  const backings = (page: Page) =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("#text-backing > .backing")].map((e: any) => {
+        const cs = getComputedStyle(e);
+        return { k: e.dataset.for, on: e.hasAttribute("data-on"), x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight, bf: cs.backdropFilter, mask: cs.maskImage, bg: cs.backgroundColor };
+      }),
+    );
+
+  it("字后面：新局页右栏、题签、她那一句、左上那一簇后面各一层，比字的外框四边各大 56px、遮罩四边淡出；只压明暗、彩度补回来，不糊、不提白；下着时右栏那一层不开", async () => {
+    for (const which of ["newpage", "puzzle"] as const) {
+      const page = await openPage(1200, 780, which);
+      const bk = await backings(page);
+      const key = which === "newpage" ? "col" : "desk";
+      const sel = which === "newpage" ? "#sheet .sheet-col" : "#prdesk";
+      const it = bk.find((b) => b.k === key);
+      expect(it?.on, which).toBe(true);
+      const r = await page.evaluate((sel: string) => {
+        const wr = document.getElementById("wrap").getBoundingClientRect();
+        const c = document.querySelector(sel).getBoundingClientRect();
+        return { x: c.left - wr.left, y: c.top - wr.top, w: c.width, h: c.height };
+      }, sel);
+      expect(Math.abs(it!.x - (r.x - 56)), which).toBeLessThanOrEqual(1);
+      expect(Math.abs(it!.w - (r.w + 112)), which).toBeLessThanOrEqual(2);
+      expect(it!.bf, which).toMatch(/contrast\(/);
+      // 明暗差收成 c 倍时彩度跟着少，saturate 要大于 1 才补得回来
+      const sat = Number(it!.bf.match(/saturate\(([\d.]+)\)/)?.[1] ?? 0);
+      expect(sat, which).toBeGreaterThan(1);
+      expect(it!.bf, which).not.toMatch(/blur/);
+      expect(it!.mask, which).toMatch(/linear-gradient/);
+      // 底色至多往桌面的平均色拉一点点（浅色不拉），不是一块纸色
+      const a = Number(it!.bg.match(/[\d.]+(?=\)$)/)?.[0] ?? 1);
+      expect(a, which).toBeLessThanOrEqual(0.15);
+      expect(bk.find((b) => b.k === "bar")?.on, which).toBe(true);
+      await page.close();
+    }
+    // 下着：她那一句后面一层；新局页右栏那一层摘掉了（或者没有）
+    const play = await open(1200, 780);
+    const bk = await backings(play);
+    expect(bk.find((b) => b.k === "her")?.on).toBe(true);
+    expect(bk.find((b) => b.k === "col")?.on ?? false).toBe(false);
+    await play.close();
+  }, 60_000);
+
+  it("字后面那一层跟着字开收：新局页开局以后右栏那一层摘掉、淡出（0.35 秒）；动效「关」没有过渡", async () => {
+    const page = await openPage(1200, 780, "newpage");
+    const col = async () => (await backings(page)).find((b) => b.k === "col");
+    expect((await col())?.on).toBe(true);
+    const fade = await page.evaluate(() => getComputedStyle(document.querySelector('#text-backing > [data-for="col"]')).transitionDuration);
+    expect(fade).toBe("0.35s");
+    await page.evaluate(() => document.getElementById("sheet-go").click());
+    await page.clock.runFor(2500);
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish?.()));
+    await page.clock.runFor(200);
+    expect((await col())?.on ?? false).toBe(false);
+    await page.close();
+    const off = await open(1200, 780, { motion: "off" });
+    const d = await off.evaluate(() => {
+      const e = document.querySelector('#text-backing > [data-for="her"]');
+      return e ? Number.parseFloat(getComputedStyle(e).transitionDuration) : -1;
+    });
+    expect(d).toBe(0);
+    await off.close();
+  }, 60_000);
+
+  it("新局页「五子棋 · 15 路」那一行垫一张小纸签：纸色底、细边、圆角、轻投影，只包住这一行，字的位置不挪", async () => {
+    const page = await openPage(1200, 780, "newpage");
+    const o = await page.evaluate(() => {
+      const e = document.getElementById("sheet-line");
+      const cs = getComputedStyle(e);
+      const rg = document.createRange();
+      rg.selectNodeContents(e);
+      const t = rg.getBoundingClientRect();
+      const r = e.getBoundingClientRect();
+      const h = document.querySelector("#sheet-h > span").getBoundingClientRect();
+      const colW = document.querySelector("#sheet .sheet-col").getBoundingClientRect().width;
+      return { text: e.textContent, bg: cs.backgroundColor, border: cs.borderTopWidth, radius: Number.parseFloat(cs.borderTopLeftRadius), shadow: cs.boxShadow, r: { l: r.left, w: r.width, h: r.height }, t: { l: t.left, w: t.width, h: t.height }, titleL: h.left, colW };
+    });
+    expect(o.text).toContain("15 路");
+    expect(o.bg).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+    expect(o.border).toBe("1px");
+    expect(o.radius).toBeGreaterThan(0);
+    expect(o.shadow).not.toBe("none");
+    // 只包住这一行：比字宽一点点，远小于整栏
+    expect(o.r.w - o.t.w).toBeLessThan(24);
+    expect(o.r.h - o.t.h).toBeLessThan(12);
+    expect(o.r.w).toBeLessThan(o.colW * 0.6);
+    // 字和标题左边对齐（纸签往左让出去）
+    expect(Math.abs(o.t.l - o.titleL)).toBeLessThanOrEqual(2);
+    await page.close();
+  }, 30_000);
 
   it("1200×780：字不压摆件就不标、不描晕", async () => {
     const page = await open(1200, 780);

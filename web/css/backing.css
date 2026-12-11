@@ -1,0 +1,130 @@
+/* backing.css：桌上一整块字后面那一层（main.js 的 renderBacking 摆，层是 index.html 的 #text-backing）。
+   淡入淡出、镜头那一下的淡都挂在每一层自己身上：父层（#text-backing 和它往上）不能带 opacity < 1、filter、mask、mix-blend-mode、
+   will-change: opacity，否则 backdrop-filter 什么都取不到。 */
+
+/* ── 字后面：桌上一整块字的后面把桌面压平一点 ──
+   新局页右栏、题签、她那一句、左上那一簇：main.js 的 renderBacking 在每块字后面铺一层（比字的外框四边各大 56px），
+   遮罩从字的外框往外慢慢淡到没有，看不出边。这一层只把身后的桌面（木纹、窗影、摆件）的明暗差收一点（颜色的浓淡不变）：
+   绕这一档桌面的平均亮度（--bk-m）收，桌面整体不变亮、不变暗；
+   不糊、不垫纸色。字收起来这一层跟着淡出（动效「关」时直接没）。
+   字本身再贴一圈软一点的晕（--lift）：深字配亮一点的桌色，浅字配暗的。 */
+:root {
+  /* 压多少：明暗差留几成；往这一档桌面的平均色拉几成（浅色不拉，见下） */
+  --bk-c: 0.72;
+  --bk-tint: 10%;
+  /* 深字那一块再亮一点点、浅字那一块再暗一点点（往和字相反的方向） */
+  --bk-shift: 0.04;
+  /* 这一档桌面（光影关时是纸）字后面那一片的平均亮度、平均色；--bk-dir：字是深的 1、浅的 -1 */
+  --bk-m: 0.85;
+  --bk-mid: rgb(222 212 194);
+  --bk-dir: 1;
+  --lift-col: rgb(250 242 226 / 0.55);
+  --lift: 0 0 4px var(--lift-col), 0 1px 8px var(--lift-col);
+}
+:root:not([data-theme="dark"]) {
+  /* 浅色底本来就淡，再往平均色拉一点就发灰 */
+  --bk-tint: 0%;
+}
+:root:not([data-theme="dark"])[data-lit-table="day"] {
+  --bk-m: 0.55;
+  --bk-mid: rgb(166 145 115);
+  --lift-col: rgb(238 220 188 / 0.6);
+}
+:root:not([data-theme="dark"])[data-lit-table="night"] {
+  --bk-m: 0.18;
+  --bk-mid: rgb(64 41 23);
+  --bk-dir: -1;
+  --lift-col: rgb(16 9 4 / 0.55);
+}
+:root[data-theme="dark"] {
+  --bk-m: 0.11;
+  --bk-mid: rgb(38 33 26);
+  --bk-dir: -1;
+  --lift-col: rgb(8 6 4 / 0.6);
+}
+:root[data-theme="dark"][data-lit-table="day"] {
+  --bk-m: 0.14;
+  --bk-mid: rgb(61 43 36);
+}
+:root[data-theme="dark"][data-lit-table="night"] {
+  --bk-m: 0.08;
+  --bk-mid: rgb(36 15 10);
+}
+.text-backing {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.text-backing > .backing {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  background: color-mix(in srgb, var(--bk-mid) var(--bk-tint), transparent);
+  /* 明暗差按这一档桌面的平均亮度 m 收成 --bk-c 倍：x → m + (x − m)·c。contrast(c1) 是绕 0.5 收的，后面跟 brightness(b) 挪回来：
+     b·c1 = c、b·0.5·(1 − c1) = m·(1 − c) → b = c + 2m(1 − c)，c1 = c / b */
+  --bk-b: calc(var(--bk-c) + 2 * var(--bk-m) * (1 - var(--bk-c)));
+  --bk-c1: calc(var(--bk-c) / var(--bk-b));
+  /* contrast、brightness 把三个通道一起往中间收，彩度也跟着成了 c 倍；saturate(1 / c) 把彩度补回来，只收明暗不褪色 */
+  --bk-sat: calc(1 / var(--bk-c));
+  -webkit-backdrop-filter: contrast(var(--bk-c1)) brightness(calc(var(--bk-b) * (1 + var(--bk-dir) * var(--bk-shift)))) saturate(var(--bk-sat));
+  backdrop-filter: contrast(var(--bk-c1)) brightness(calc(var(--bk-b) * (1 + var(--bk-dir) * var(--bk-shift)))) saturate(var(--bk-sat));
+  /* 四边各 56px（main.js 的 BACKING_PAD）从没有淡到满，两个方向相乘，角上是圆的 */
+  --f1: 30px;
+  --f2: 68px;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, rgb(0 0 0 / 0.5) var(--f1), #000 var(--f2), #000 calc(100% - var(--f2)), rgb(0 0 0 / 0.5) calc(100% - var(--f1)), transparent),
+    linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.5) var(--f1), #000 var(--f2), #000 calc(100% - var(--f2)), rgb(0 0 0 / 0.5) calc(100% - var(--f1)), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, rgb(0 0 0 / 0.5) var(--f1), #000 var(--f2), #000 calc(100% - var(--f2)), rgb(0 0 0 / 0.5) calc(100% - var(--f1)), transparent),
+    linear-gradient(to bottom, transparent, rgb(0 0 0 / 0.5) var(--f1), #000 var(--f2), #000 calc(100% - var(--f2)), rgb(0 0 0 / 0.5) calc(100% - var(--f1)), transparent);
+  mask-composite: intersect;
+}
+.text-backing > .backing[data-on] {
+  opacity: 1;
+}
+/* 浅色、光影关：右栏、题签里淡一点的标签（难度、执子、花样……）在纸和远山上只有 2.6–3.2，墨提到八成 */
+:root:not([data-theme="dark"]):not([data-lit-table]) .card :is(.sheet[data-np] .sheet-col, #prdesk) {
+  --muted: rgb(35 28 22 / 0.8);
+}
+/* 压在摆件上的标签照旧用足墨（table.css 的 data-on-prop 那条管 color，这里把淡墨的变量也收回来，免得标签自己的 color 规则更具体时漏掉） */
+.card :is(.sheet[data-np] .sheet-col, #prdesk) :is([data-on-prop], [data-on-prop] *) {
+  --muted: var(--text);
+}
+/* 字本身那一圈软晕：只给这几块桌上的字（小单子、悬停说明是纸，不要） */
+.card :is(.sheet[data-np] .sheet-col, #prdesk, #herline, #kinds, #modes) {
+  text-shadow: var(--lift);
+}
+.card .sheet[data-np] :is([data-row][data-open] > :is(.seg, .chips), .np-tip) {
+  text-shadow: none;
+}
+
+/* 新局页标题底下「五子棋 · 15 路」那一行：她的壶、杯就在这一行底下（亮桌上深字压过一小块深色的茶、壶，
+   大的那一层压不平），垫一张小纸签，和左上的棋签同一家：纸色（--halo，跟着光的那一档换）、细边、四角略圆、轻投影；
+   只包住这一行，字的位置不动（往左让出的那一截用负的外边距补回来） */
+:root {
+  --slip-shade: rgb(60 40 20 / 0.22);
+}
+:root:is([data-theme="dark"], [data-lit-table="night"]) {
+  --slip-shade: rgb(0 0 0 / 0.45);
+}
+.card .sheet[data-np] #sheet-line {
+  width: fit-content;
+  margin-left: -0.45rem;
+  padding: 0.1rem 0.45rem;
+  background: var(--halo);
+  border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
+  border-radius: 0.3rem;
+  box-shadow: 0 1px 3px var(--slip-shade);
+  color: var(--text);
+  text-shadow: none;
+}
+.card .sheet[data-np] #sheet-line:empty {
+  display: none;
+}
+
+/* 镜头压着时（web/feel-cine.js）跟四周的界面一起淡：挂在每一层自己身上，不挂在 #text-backing 上 */
+#card[data-cine] #text-backing > .backing {
+  filter: opacity(var(--cine-fade, 1));
+}

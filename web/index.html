@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="css/journey.css" />
     <link rel="stylesheet" href="css/sheet.css" />
     <link rel="stylesheet" href="css/table.css" />
+    <link rel="stylesheet" href="css/backing.css" />
     <link rel="stylesheet" href="css/menu.css" />
     <link rel="stylesheet" href="css/paper.css" />
     <link rel="stylesheet" href="css/slips.css" />
@@ -362,6 +363,8 @@
                象棋棋盒里新进来的那一颗（从淡到实落进盒子；落定以后由光照层的棋盒画）。placeSlips 摆 -->
           <!-- 茶杯上的热气（web/tea-steam.js）：每只杯一张小画布，在摆件上面、字底下 -->
           <div id="steam" class="steam" aria-hidden="true"></div>
+          <!-- 桌上一整块字（新局页右栏、题签、她那一句、左上那一簇）后面的一层：把身后的桌面压平一点（main.js 的 renderBacking 摆，css/backing.css） -->
+          <div id="text-backing" class="text-backing" aria-hidden="true"></div>
           <div id="capmarks" class="capmarks" aria-hidden="true"></div>
           <!-- 新局页上两只罐（象棋两只盒）边上的「你」「她」：main.js 的 renderWho -->
           <div id="whomarks" class="capmarks whomarks" aria-hidden="true"></div>

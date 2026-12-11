@@ -4162,6 +4162,7 @@ function placeSlips() {
   const list = swapBowls(placed, you);
   const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, avoid, reach }) : list;
   markOnProps(on ? list : [], wr);
+  renderBacking(on, wr);
   // 杯上的热气：换了一局茶重新是热的；字压上来的那一块不画
   steam.set(on ? list.filter((p) => p.type === "cup") : [], { game: `${S.kind}|${S.recordId ?? ""}`, dark: darkTheme(), avoid: on ? textBoxes(wr) : [] });
   renderCapMarks(on ? full : [], capsAll, W);
@@ -4270,6 +4271,52 @@ function markOnProps(/** @type {any[]} */ list, /** @type {DOMRect} */ wr) {
   }
   for (const e of document.querySelectorAll("[data-on-prop]")) if (!on.has(e)) e.removeAttribute("data-on-prop");
   for (const e of on) if (!e.hasAttribute("data-on-prop")) e.setAttribute("data-on-prop", "");
+}
+/**
+ * 桌上一整块字的后面（css/backing.css）：块在哪、开没开。每块一层，比字的外框四边各大 BACKING_PAD，
+ * 遮罩从字的外框往外慢慢淡到没有。字收起来（data-on 摘掉）这一层跟着淡出，位置留在原处不跳。
+ */
+const BACKING_PAD = 56;
+/** @type {[string, () => (Element | null)[]][]} */
+const BACKED = [
+  ["col", () => (sheetShown() ? [document.querySelector("#sheet[data-np] .sheet-col")] : [])],
+  ["desk", () => [$("prdesk")]],
+  ["her", () => [$("herline")]],
+  ["bar", () => [$("kinds"), $("modes")]],
+];
+function renderBacking(/** @type {boolean} */ on, /** @type {DOMRect} */ wr) {
+  const layer = $("text-backing");
+  if (!layer) return;
+  for (const [key, els] of BACKED) {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const e of on ? els() : []) {
+      if (!e || /** @type {HTMLElement} */ (e).hidden || getComputedStyle(e).visibility === "hidden") continue;
+      const r = e.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) continue;
+      x0 = Math.min(x0, r.left - wr.left);
+      y0 = Math.min(y0, r.top - wr.top);
+      x1 = Math.max(x1, r.right - wr.left);
+      y1 = Math.max(y1, r.bottom - wr.top);
+    }
+    let d = /** @type {HTMLElement | null} */ (layer.querySelector(`[data-for="${key}"]`));
+    const shown = x1 > x0;
+    if (!shown) {
+      if (d) delete d.dataset.on;
+      continue;
+    }
+    if (!d) {
+      d = document.createElement("div");
+      d.className = "backing";
+      d.dataset.for = key;
+      layer.append(d);
+    }
+    const P = BACKING_PAD;
+    Object.assign(d.style, { left: `${Math.round(x0 - P)}px`, top: `${Math.round(y0 - P)}px`, width: `${Math.round(x1 - x0 + 2 * P)}px`, height: `${Math.round(y1 - y0 + 2 * P)}px` });
+    d.dataset.on = "";
+  }
 }
 /**
  * 光照层开着：这一行字刻进盘边（光照层的底色和高度，跟着光走），按钮上的字藏起来；关着时 css/slips.css 用影子近似。回刻的字变没变。
