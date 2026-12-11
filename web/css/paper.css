@@ -573,9 +573,10 @@
   letter-spacing: var(--ls-label);
   color: color-mix(in srgb, var(--text) 62%, transparent);
 }
+/* 「做过几道」：字小，墨用足（淡墨在纸、木纹上都不到 4.5） */
 .prdesk .note {
   font-size: var(--fs-115);
-  color: color-mix(in srgb, var(--text) 58%, transparent);
+  color: var(--text);
 }
 
 /* 字按钮：选择题的选项、「这条规则再说一遍」「为什么？」、课表里的「接着学」「考一道」「整套考一下」。

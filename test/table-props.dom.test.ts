@@ -201,7 +201,7 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     }
   }, 60_000);
 
-  it("新局页右栏、残局题签的字压在壶、杯、竹简上：压着的那几样字标上 data-on-prop、用足墨、贴着笔画描晕（最里面几层 3px 以内；垫了纸签的那一行不描）；没压着的不标；摆件不糊", async () => {
+  it("新局页右栏、残局题签的字压在壶、杯、竹简上：压着的那几样字标上 data-on-prop、用足墨、贴着笔画描晕（最里面几层 3px 以内，题签外面一圈柔和阴影；垫了纸签的那一行不描）；没压着的不标；摆件不糊", async () => {
     for (const [which, sel] of [
       ["newpage", "#sheet .sheet-col"],
       ["puzzle", "#prdesk"],
@@ -229,15 +229,52 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       for (const m of o.marked) {
         // 标上的字压着一样右边的摆件
         expect(right.some((p) => p.x0 < m.r.x1 && m.r.x0 < p.x1 && p.y0 < m.r.y1 && m.r.y0 < p.y1), which).toBe(true);
-        // 贴着笔画的窄晕：至少四层在 3px 以内（外面再跟一圈软晕 --lift，最宽 8px）
+        // 贴着笔画的窄晕：至少四层在 3px 以内（外面再跟一圈软晕：新局页 --lift 最宽 8px，题签那圈柔和阴影最宽 12px）
         expect(m.shadow, which).not.toBe("none");
         const blurs = [...m.shadow.matchAll(/(\d+(?:\.\d+)?)px\s*(?:,|$)/g)].map((x) => Number(x[1]));
         expect(blurs.filter((b) => b <= 3).length, which).toBeGreaterThanOrEqual(4);
-        expect(Math.max(...blurs), which).toBeLessThanOrEqual(8);
+        expect(Math.max(...blurs), which).toBeLessThanOrEqual(which === "puzzle" ? 12 : 8);
         // 不透明的墨
         expect(m.color, which).not.toMatch(/\/ 0\.|, 0\.\d+\)$/);
       }
       expect(o.blurred, which).toBe(0);
+      await page.close();
+    }
+  }, 40_000);
+
+  it("残局题签：「这一题」大一档（和题面一样大）、用足墨；题签上的大字、「这一题」、题面、「做过几道」贴着笔画描一圈多层的柔和阴影，不垫块；后面几行的位置和「这一题」没放大时一样", async () => {
+    for (const [w, h] of [
+      [1200, 780],
+      [900, 640],
+    ]) {
+      const page = await openPage(w, h, "puzzle");
+      const read = () =>
+        page.evaluate(() => {
+          const pg = document.querySelector("#prdesk .pr-page");
+          const lbl = pg.querySelector(":scope > .lbl");
+          const cs = getComputedStyle(lbl);
+          const tops = [...pg.children].filter((e: any) => e !== lbl && e.offsetHeight > 0 && e.getBoundingClientRect().top > lbl.getBoundingClientRect().top).map((e: any) => e.getBoundingClientRect().top);
+          const shadows = [...pg.querySelectorAll(":scope > :is(.e, .lbl, .pr-ask, .note)")].map((e: any) => getComputedStyle(e).textShadow);
+          const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+          return { fs: Number.parseFloat(cs.fontSize) / root, color: cs.color, ink: getComputedStyle(pg).getPropertyValue("--text").trim(), bg: cs.backgroundColor, tops, shadows };
+        });
+      const o = await read();
+      expect(o.fs, `${w}`).toBeCloseTo(1.3, 2);
+      // 足墨：不透明
+      expect(o.color, `${w}`).not.toMatch(/\/ 0\.|, 0\.\d+\)$/);
+      expect(o.shadows.length, `${w}`).toBeGreaterThanOrEqual(4);
+      for (const sh of o.shadows) {
+        const blurs = [...sh.matchAll(/(\d+(?:\.\d+)?)px\s*(?:,|$)/g)].map((x) => Number(x[1]));
+        expect(blurs.length, `${w}`).toBeGreaterThanOrEqual(5);
+        expect(blurs.filter((b) => b <= 2).length, `${w}`).toBeGreaterThanOrEqual(3);
+        expect(Math.max(...blurs), `${w}`).toBeGreaterThanOrEqual(8);
+      }
+      // 「这一题」换回原来那一档、原来的下边距：后面几行的位置不变
+      await (page as any).addStyleTag({ content: ".card #prdesk .pr-page > .lbl { font-size: var(--fs-115) !important; margin-bottom: 0.7rem !important; }" });
+      const was = await read();
+      expect(was.fs, `${w}`).toBeCloseTo(1.15, 2);
+      expect(o.tops.length, `${w}`).toBeGreaterThan(2);
+      o.tops.forEach((t: number, i: number) => expect(Math.abs(t - was.tops[i]), `${w} ${i}`).toBeLessThanOrEqual(0.5));
       await page.close();
     }
   }, 40_000);

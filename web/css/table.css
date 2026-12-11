@@ -879,7 +879,7 @@
 :root:not([data-theme="dark"])[data-lit-table] :is(#bar .modeline, .chat-toggle) {
   color: color-mix(in srgb, var(--table-text) 90%, transparent);
 }
-:root:not([data-theme="dark"])[data-lit-table] #prdesk :is(.note, .nx-note) {
+:root:not([data-theme="dark"])[data-lit-table] #prdesk .nx-note {
   color: color-mix(in srgb, var(--text) 90%, transparent);
 }
 /* 光影开着：最左那一列没选的那一档也实一点（木纹上 62% 的墨看不清；浅色白天 85% 量下来还是 2.7:1，用足墨，选着的那一档有朱线分得开） */
@@ -1212,4 +1212,23 @@
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 题签：「这一题」大一档、用足墨；题签上的大字、「这一题」、题面、「做过几道」那圈窄晕放宽成贴着笔画的柔和阴影（不垫块）。
+   壶、杯、竹简还在这些字底下的地方，字靠这圈阴影从摆件上浮出来 */
+.card #prdesk .pr-page > .lbl {
+  font-size: var(--fs-130);
+  color: var(--text);
+  margin-bottom: calc(0.7rem - 0.15rem * 1.45);
+}
+.card #prdesk .pr-page > :is(.e, .lbl, .pr-ask, .note),
+.card #prdesk .pr-page > :is(.e, .lbl, .pr-ask, .note) * {
+  text-shadow:
+    0 0 1px var(--glyph-halo),
+    0 0 1px var(--glyph-halo),
+    0 0 1px var(--glyph-halo),
+    0 0 2px var(--glyph-halo),
+    0 0 4px var(--glyph-halo),
+    0 0 7px color-mix(in srgb, var(--glyph-halo) 75%, transparent),
+    0 1px 12px color-mix(in srgb, var(--glyph-halo) 50%, transparent);
 }
