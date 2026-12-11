@@ -354,7 +354,7 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
       expect((await st(page)).open).toBe(true);
       await page.click("#act2");
       await page.clock.runFor(300);
-      await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish?.()));
+      await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
       expect(await hits(page, "#confirm-yes"), `${w}`).toEqual(["ok", "ok", "ok"]);
       // 在画面正中（左右、上下各差不到 2 像素）
       const c = await page.evaluate(() => {

@@ -44,7 +44,7 @@ const SAYS = [her("c", "开局还算稳，你这手挂得早了点。", 2), her(
 const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 
 /** 把页面上正在跑的 CSS 过渡停住、拨到 ms（0 起算）。 */
-const finishAnims = (page) => page.evaluate(() => document.getAnimations().forEach((a) => a.finish?.()));
+const finishAnims = (page) => page.evaluate(() => document.getAnimations().forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
 
 const LIT = litArg();
 const browser = LIT ? (await launchBrowser(chromium, { lit: true })).browser : await chromium.launch();

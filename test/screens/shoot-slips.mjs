@@ -41,7 +41,7 @@ const { server, base } = await serveWeb(FAKE, { web: join(here, "..", "..", "web
 const C15 = "ABCDEFGHIJKLMNO";
 const at15 = (n) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
 const GOMOKU = ["H8", "H9", "I7", "G9", "G7", "I9", "J6", "F9", "K5", "G10", "I10", "F11"].map(at15);
-const finish = (page) => page.evaluate(() => document.getAnimations().forEach((a) => a.finish?.()));
+const finish = (page) => page.evaluate(() => document.getAnimations().forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
 
 const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"] });
 const shots = [];

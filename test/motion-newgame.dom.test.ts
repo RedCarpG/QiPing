@@ -93,6 +93,8 @@ describe.skipIf(!pw)("新局页和桌上换东西的动效（页面）", () => {
       for (const a of document.getAnimations()) {
         // 加载页正在淡掉（.boot.gone，淡完 hidden）：那几个点不算新局页的
         if (a.effect?.target?.closest?.(".boot.gone")) continue;
+        // 暗角的灯火明暗、叶影是允许的环境循环（DESIGN.md「有节制的循环」），没人操作时由 ambient-idle 停住
+        if (a.effect?.target?.closest?.(".look")) continue;
         if (a.effect?.getComputedTiming().endTime === Infinity) loops.push(a.animationName ?? a.id ?? "?");
         else a.finish();
       }
@@ -179,7 +181,7 @@ describe.skipIf(!pw)("新局页和桌上换东西的动效（页面）", () => {
     const st = await page.evaluate(() => [...document.querySelectorAll("#sheet .np-stone")].map((s: any) => getComputedStyle(s).animationIterationCount));
     expect(st).toEqual(["2", "2"]);
     expect(await finishAll(page)).toEqual([]);
-    expect(await page.evaluate(() => document.getAnimations().filter((a: any) => !a.effect?.target?.closest?.(".boot.gone")).length)).toBe(0);
+    expect(await page.evaluate(() => document.getAnimations().filter((a: any) => !a.effect?.target?.closest?.(".boot.gone") && !a.effect?.target?.closest?.(".look")).length)).toBe(0);
     await page.clock.runFor(500);
     const before = await page.evaluate(() => window.__frames);
     await page.clock.runFor(3000);

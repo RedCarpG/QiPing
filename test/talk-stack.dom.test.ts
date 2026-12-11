@@ -46,7 +46,7 @@ describe.skipIf(!pw)("「对话」在左下一列（页面）", () => {
   }
   const settle = async (page: Page) => {
     await page.clock.runFor(600);
-    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
   };
   const geo = (page: Page) =>
     page.evaluate(() => {

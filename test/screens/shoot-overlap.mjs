@@ -85,7 +85,7 @@ const KIT = { gomoku: J.GOMOKU_KIT, xiangqi: J.XIANGQI_KIT, go: J.GO_KIT };
 // ── 场景：每个是 async (page, d) => void；d.deliver 送消息、d.settle 等动效完
 const settle = async (page, ms = 600) => {
   await page.waitForTimeout(ms);
-  await page.evaluate(() => document.getAnimations().forEach((a) => a.finish?.()));
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
   await page.waitForTimeout(80);
 };
 const openChat = async (page) => {

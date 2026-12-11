@@ -210,7 +210,7 @@ describe.skipIf(!pw)("淡字的对比度（页面）", () => {
           await page.clock.runFor(300);
           if (go) await page.evaluate((g: string) => document.querySelector(`#menu [data-go="${g}"]`).click(), go);
           await page.clock.runFor(800);
-          await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+          await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
           const row = await measure(page, ROW);
           const where = `${size.width}x${size.height} ${go ?? "new"}`;
           expect(row.length, where).toBeGreaterThanOrEqual(2);

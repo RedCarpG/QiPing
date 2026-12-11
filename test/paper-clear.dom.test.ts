@@ -73,7 +73,7 @@ describe.skipIf(!pw)("只开「本局」时棋盘让开（页面）", () => {
     await page.click("#act1");
     // 纸滑进来、棋盘挪过去（动效照产品默认）：走完
     await page.clock.runFor(1000);
-    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
     await page.clock.runFor(50);
     return page;
   }
@@ -100,7 +100,7 @@ describe.skipIf(!pw)("只开「本局」时棋盘让开（页面）", () => {
     // 居中：左右两条纸签之间（左边让开最左那一列）的位置，和没开纸时一样
     await page.click("#ledger .chat-toggle");
     await page.clock.runFor(1000);
-    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
     const closed = await geo(page);
     expect(closed.ledger).toBeNull();
     expect(Math.abs(closed.bl - g.bl)).toBeLessThan(1);
@@ -112,20 +112,20 @@ describe.skipIf(!pw)("只开「本局」时棋盘让开（页面）", () => {
     const open1 = await geo(page);
     await page.click("#ledger .chat-toggle");
     await page.clock.runFor(1000);
-    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
     const none = await geo(page);
     expect(none.ledger).toBeNull();
     expect(none.bl).toBeGreaterThan(open1.bl + 10);
     await page.click("#chat .chat-toggle");
     await page.clock.runFor(1000);
-    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
     const chat = await geo(page);
     expect(chat.chat).not.toBeNull();
     expect(chat.ledger).toBeNull();
     expect(Math.abs(chat.bl - none.bl)).toBeLessThan(1);
     await page.click("#ledger .chat-toggle");
     await page.clock.runFor(1000);
-    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
     const both = await geo(page);
     expect(both.chat).not.toBeNull();
     expect(both.ledger).not.toBeNull();
@@ -140,7 +140,7 @@ describe.skipIf(!pw)("只开「本局」时棋盘让开（页面）", () => {
     expect(g.onePaper).toBe(true);
     await page.click("#ledger .chat-toggle");
     await page.clock.runFor(1000);
-    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
     const none = await geo(page);
     expect(g.bl).toBeLessThan(none.bl - 10);
     await page.close();
@@ -154,7 +154,7 @@ describe.skipIf(!pw)("只开「本局」时棋盘让开（页面）", () => {
       const page = await openReview(w, h);
       await page.click("#chat .chat-toggle");
       await page.clock.runFor(1000);
-      await page.evaluate(() => document.getAnimations().forEach((a: any) => a.finish()));
+      await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
       const r = await page.evaluate(() => {
         const box = (e: any) => e.getBoundingClientRect();
         const paper = box(document.getElementById("chat-panel"));

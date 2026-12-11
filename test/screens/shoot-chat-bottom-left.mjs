@@ -40,7 +40,7 @@ for (const sc of SCENES) {
   await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black", game: "gomoku" }), window.__boardGamesHush()), GOMOKU);
   await page.evaluate((l) => l.forEach((m) => window.__deliver(m)), [{ type: "record-id", id: "20261117-201500-a1b2" }, ...SAYS]);
   await page.waitForTimeout(800);
-  await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
   if (state === "now") await page.evaluate(() => document.getElementById("chat-toggle").click());
   else await page.evaluate(({ LOG, open, variant }) => {
     const $ = (id) => document.getElementById(id);
@@ -110,7 +110,7 @@ for (const sc of SCENES) {
     document.body.append(s);
   }, { LOG, open: state === "open", variant });
   await page.waitForTimeout(state === "now" ? 900 : 200);
-  await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
   await page.screenshot({ path: `${out}/${sc}.png` });
   await page.close();
 }

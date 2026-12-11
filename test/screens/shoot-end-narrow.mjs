@@ -58,7 +58,7 @@ for (let t = 100; t <= 6000; t += 100) {
   const key = JSON.stringify(s);
   if (key === last && t < 6000) continue;
   last = key;
-  await page.evaluate(() => document.getAnimations().forEach((a) => a.finish()));
+  await page.evaluate(() => document.getAnimations().forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
   const file = join(OUT, `end-narrow-${W}x${H}-${String(t).padStart(4, "0")}ms.png`);
   await page.screenshot({ path: file });
   console.log(t, key, file);

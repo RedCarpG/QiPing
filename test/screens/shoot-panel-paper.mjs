@@ -48,7 +48,7 @@ const GOMOKU = ["H8", "H9", "I7", "G9", "G7", "I9", "J6", "F9"].map(at15);
 const her = (id, text, turn) => ({ type: "her", id, kind: "moment", text, via: "model", done: true, turn });
 const SAYS = [her("c", "开局还算稳，你这手挂得早了点。", 2), her("d", "先手在我这儿，我往中间压一压，看你怎么应。", 5), her("b", "这一手有点意思。", 8)];
 const PREFS = { lighting: "off", collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
-const finishAnims = (page) => page.evaluate(() => document.getAnimations().forEach((a) => a.finish?.()));
+const finishAnims = (page) => page.evaluate(() => document.getAnimations().forEach((a) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
 const settle = async (page, ms = 450) => {
   await page.waitForTimeout(ms);
   await finishAnims(page);

@@ -381,7 +381,7 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
       else if (motion === "less") expect(a, motion).toEqual({ n: 1, mask: false });
       else expect(a, motion).toEqual({ n: 0, mask: false });
       // 别的事让页面重画（同一句）：不重播
-      await page.evaluate(() => document.getElementById("herline-say").getAnimations().forEach((x: any) => x.finish()));
+      await page.evaluate(() => document.getElementById("herline-say").getAnimations().forEach((x: any) => x.effect?.getComputedTiming().endTime !== Infinity && x.finish()));
       await page.evaluate(() => window.__deliver({ type: "left", available: true, left: { round: 3, day: 50, dayMax: 100, low: false, ready: true, level: "normal" } }));
       expect((await anims(page)).n, motion).toBe(0);
       await page.close();

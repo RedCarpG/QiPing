@@ -157,7 +157,7 @@ async function shootGame(game) {
         frames.at(-1).ms = t0 + 1000 + t - t0;
       }
       await page.evaluate(() => {
-        window.__fadeAnims.forEach((x) => x.finish());
+        window.__fadeAnims.forEach((x) => x.effect?.getComputedTiming().endTime !== Infinity && x.finish());
         window.setTimeout = window.__realTimeout;
         window.__held.forEach((f) => f());
       });
