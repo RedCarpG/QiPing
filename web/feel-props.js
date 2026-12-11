@@ -162,7 +162,8 @@ export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach
   const incBox = incense ? { x0: incense.x - incense.w / 2, y0: incense.y - incense.h / 2, x1: incense.x + incense.w / 2 + 30, y1: incense.y + incense.h / 2 } : null;
   // 右边那一条、右上角（新局页、题签开着时也照放，字压上来由字那边垫雾）
   const bam = bambooFor({ left, right, top, bottom, u, seed, incBox });
-  if (bam) out.push(bam);
+  // 压着 avoid（「本局」那一栏开着时也算）就不放
+  if (bam && avoid.every((b) => apart(/** @type {Rect} */ (tablePropBox(bam)), b))) out.push(bam);
   const blocked = [...out.map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
   // 「本局」那一条的签在右沿、和棋盘正中齐：比它高的地方杯可以挨着窗口右边放
   const tabTop = board.y + board.s / 2 - u * 1.6;

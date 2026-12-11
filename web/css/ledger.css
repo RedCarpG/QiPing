@@ -1,0 +1,447 @@
+/* ledger.css：右边「本局」（下着时的记谱、下完的复盘）。没有纸：字直接写在桌上，和新局页右栏、左下「对话」一个写法——
+   墨色跟着光走（data-lit-table，同 table.css「桌上的字」），整栏字后面铺一层把桌面明暗收平（#text-backing，main.js BACKED 的 "ledger"），
+   压在摆件上的字贴着笔画描一圈窄晕（markOnProps，TABLE_COLS 的 "ledger"）。摆件不为字让位。
+   paper.css 里两张纸共用的排法（笺头、两页叠着、滚动）照旧，这里把纸的那一层去掉；在 index.html 里排在 paper.css、talk.css、cine.css 后面。
+   分区注释以「── 名字 ──」开头。 */
+
+/* ── 里面的东西不放框 ───────────────────────────
+   题头直接写在桌上，底下一道不匀的细墨线；正看着的那一手行首一道短朱竖笔、字加深；「再想」是写在那一手旁边的小朱字；
+   这一手是什么写成一行批注，能做的事写成几个小字（字是 data-text，review/page.js 的 iconLabel 给）；折线去掉灰底。 */
+:root {
+  --rv-inkline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='6' preserveAspectRatio='none'%3E%3Cpath d='M0 3.4 C40 2.6 70 2.2 120 2.7 S200 3.6 260 2.9 S350 2.3 400 3.6 L400 4.1 C350 3.4 300 4.3 250 4 S150 3.4 110 3.9 S30 4.4 0 4.3 Z' fill='%23000'/%3E%3C/svg%3E");
+}
+:root #ledger .endcard {
+  position: relative;
+  margin: 0.2rem 0 0.7rem;
+  padding: 0 0 0.6rem;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+:root #ledger .endcard::after {
+  content: "";
+  position: absolute;
+  left: -0.2rem;
+  right: 0.4rem;
+  bottom: 0;
+  height: 5px;
+  pointer-events: none;
+  background: var(--text);
+  opacity: 0.55;
+  -webkit-mask: var(--rv-inkline) 0 0 / 100% 100% no-repeat;
+  mask: var(--rv-inkline) 0 0 / 100% 100% no-repeat;
+}
+:root #ledger .endcard-facts {
+  margin-top: 0.1rem;
+}
+/* 折线：墨线照旧，灰底不要；正看着那一手的竖线淡墨 */
+:root #ledger .chart .area {
+  fill: none;
+}
+:root #ledger .chart .at {
+  stroke: var(--muted);
+  stroke-dasharray: 2 3;
+  opacity: 0.7;
+}
+:root #ledger .chart .dot {
+  stroke: none;
+}
+/* 「转折点 4 处 · 全部 12 手」底下那道线也是不匀的墨 */
+:root #ledger #p-review .rv-bar {
+  position: relative;
+  border-bottom: 0;
+}
+:root #ledger #p-review .rv-bar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  pointer-events: none;
+  background: var(--muted);
+  opacity: 0.4;
+  -webkit-mask: var(--rv-inkline) 0 0 / 100% 100% no-repeat;
+  mask: var(--rv-inkline) 0 0 / 100% 100% no-repeat;
+}
+/* 折起来的几手：不画虚线，只一个淡小字 */
+:root #ledger .tps.rec li.gap::before,
+:root #ledger .tps.rec li.gap::after {
+  display: none;
+}
+:root #ledger .tps.rec li.gap {
+  justify-content: flex-start;
+  padding-left: 2.4em;
+}
+:root #ledger .tps.rec li.gap button {
+  flex: none;
+  width: max-content;
+}
+:root #ledger .tps.rec li.gap button::before {
+  content: "···  ";
+  letter-spacing: 0.05em;
+}
+/* 正看着的那一手：没有底色块，行首一道短朱竖笔（转折点前面已经有一枚朱点），那一手底下一道墨线 */
+:root #ledger .tps.rec li.row.on {
+  background: none;
+}
+:root #ledger .tps.rec > li.mv-hi {
+  display: none;
+}
+:root #ledger .tps.rec button.mv,
+:root #ledger .tps.rec button.mv.b,
+:root #ledger .tps.rec button.mv.h {
+  color: var(--text);
+  border-radius: 0;
+}
+:root #ledger .tps.rec button.mv.on,
+:root #ledger .tps.rec.slide button.mv.on {
+  background: none;
+  color: var(--text);
+  text-decoration: underline 1.5px color-mix(in srgb, var(--text) 55%, transparent);
+  text-underline-offset: 0.28em;
+}
+:root #ledger .tps.rec li.row .n {
+  position: relative;
+}
+:root #ledger .tps.rec li.row.on .n {
+  color: var(--text);
+}
+:root #ledger .tps.rec li.row.on .n::before {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 0.85em;
+  margin-right: 0.35rem;
+  vertical-align: -0.08em;
+  border-radius: 1px;
+  background: var(--vermilion);
+}
+:root #ledger .tps.rec button.mv:focus-visible,
+:root #ledger .tps button.contest:focus-visible,
+:root #ledger .rv-acts .ib:focus-visible,
+:root #ledger .tps.rec li.gap button:focus-visible {
+  outline: 1.5px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+/* 「再想」：写在那一手旁边的小朱字（不是贴纸）；点得到的高照旧 32px */
+:root #ledger .tps button.contest,
+:root[data-theme="dark"] #ledger .tps button.contest,
+:root #ledger .tps button.contest.retry {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  rotate: none;
+  letter-spacing: 0.08em;
+  color: var(--vermilion);
+}
+:root #ledger .tps.rec .cell {
+  align-items: baseline;
+}
+:root #ledger .tps.rec .cell > button.contest {
+  align-self: baseline;
+  font: 0.85rem/1.6 var(--font-song);
+  padding: 0 0.15rem;
+  margin-left: -0.15rem;
+  translate: 0 0.1em;
+}
+/* 字小：看起来不变，点得到的范围上下扩到 28px（再高就压到上下两行的着法） */
+:root #ledger .tps button.contest::after {
+  content: "";
+  position: absolute;
+  display: block;
+  inset: min(0px, calc((100% - 28px) / 2)) 0;
+  height: auto;
+  background: none;
+  transform: none;
+  pointer-events: auto;
+}
+:root #ledger .tps button.contest:hover:not(:disabled),
+:root #ledger .tps button.contest:focus-visible {
+  translate: none;
+  box-shadow: none;
+  text-decoration: underline 1px;
+  text-underline-offset: 0.25em;
+}
+/* 这一手底下那一段：不画朱竖线，只往里缩；是什么写成一行批注，能做的事写成小字 */
+:root #ledger .tps.rec li.cardrow {
+  margin: 0 0 0.4rem 2.4em;
+  padding: 0.1rem 0 0.2rem;
+  border-left: 0;
+}
+:root #ledger .rv-tag,
+:root #ledger .rv-tag.bad {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font: 0.95rem/1.5 var(--font-song);
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--text) 86%, transparent);
+}
+:root #ledger .rv-tag.bad {
+  color: var(--vermilion);
+}
+:root #ledger .rv-tag:not(:has(> .seal))::before {
+  content: "—— ";
+  letter-spacing: -0.1em;
+  opacity: 0.6;
+}
+:root #ledger .rv-acts {
+  gap: 0 0.7rem;
+  margin: 0;
+}
+:root #ledger .rv-acts .ib,
+:root #ledger .rv-acts .ib:hover,
+:root #ledger .rv-acts .ib:focus-visible {
+  position: relative;
+  width: auto;
+  height: auto;
+  min-height: 32px;
+  padding: 0 0.15rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: 0.95rem/1 var(--font-song);
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+:root #ledger .rv-acts .ib:hover {
+  color: var(--vermilion);
+}
+:root #ledger .rv-acts .ib .ri {
+  display: none;
+}
+:root #ledger .rv-acts .ib::after {
+  display: inline;
+  position: static;
+  height: auto;
+  background: none;
+  transform: none;
+  transition: none;
+  white-space: nowrap;
+}
+:root #ledger .rv-acts .ib:hover::after,
+:root #ledger .rv-acts .ib:focus-visible::after {
+  text-decoration: underline 1px;
+  text-underline-offset: 0.25em;
+}
+:root #ledger .rv-acts .ib::after {
+  content: attr(data-text);
+}
+
+/* 笺头「本局」底下不再另画一道（题头底下那一道墨线就够了） */
+:root #ledger.rv .chat-head::after {
+  display: none;
+}
+:root #ledger.rv .chat-head {
+  margin-bottom: 0.3rem;
+}
+
+/* ── 没有纸：不滑、不斜、没有影子和厚度，展开收起只淡入淡出 ─────────────────────────── */
+:root #ledger,
+:root #ledger.open {
+  translate: none;
+  transition: none;
+}
+:root #ledger::before,
+:root #ledger .chat-panel::before,
+:root #ledger .chat-panel::after {
+  display: none;
+}
+:root #ledger .chat-panel,
+:root #ledger:not(.open) .chat-panel {
+  rotate: none;
+  /* 左边只空出一点；底下让出「本局」那一行（右下角的罐 / 盒不让：压上去的字描窄晕） */
+  padding: 0.4rem 0.9rem calc(40px + 0.6rem) 1.2rem;
+  text-shadow: var(--lift);
+}
+/* 复盘那一页、记谱那一块：透明，字在桌上 */
+:root #ledger .chat-body > #p-review,
+:root[data-theme="dark"] #ledger .chat-body > #p-review {
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+/* 记谱放不下时自己滚：底边一小段渐隐（不是纸色的底，是字本身淡出去），末尾多留一段，滚到底最后一行不在渐隐里 */
+:root #ledger .tps.rec {
+  mask-image: linear-gradient(180deg, #000 calc(100% - 1.4rem), transparent);
+  padding-bottom: 1.4rem;
+}
+:root #ledger .tps.rec[data-scrolled] {
+  mask-image: linear-gradient(180deg, transparent, #000 1.1rem, #000 calc(100% - 1.4rem), transparent);
+}
+
+/* ── 「本局」入口：同左下的「︿ 对话」，右下一行字，和棋盘下沿齐 ───────────────────────────
+   收着「本局 ‹」（能往左拉开），开着「本局 ›」；没有竖着的纸签 */
+:root #ledger .chat-toggle {
+  --hit: 0px;
+  z-index: 2;
+  left: auto;
+  right: 6px;
+  top: auto;
+  bottom: 0;
+  width: auto;
+  min-height: 32px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--table-text) 30%, transparent);
+  padding: 0.35rem 0.7rem;
+  display: flex;
+  align-items: center;
+  color: color-mix(in srgb, var(--table-text) 72%, transparent);
+  text-shadow: 0 0 6px var(--halo);
+}
+:root #ledger .chat-toggle::before,
+:root #ledger .chat-toggle::after {
+  display: none;
+}
+:root #ledger .chat-tab {
+  writing-mode: horizontal-tb;
+  font: 400 1.05rem/1 var(--font-song);
+  letter-spacing: 0.3em;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+}
+:root #ledger .chat-tab::before {
+  content: "‹";
+  margin: 0 0 0 0.1em;
+  font-size: 1.1em;
+  letter-spacing: 0;
+  rotate: none;
+  transition: none;
+}
+:root #ledger.open .chat-tab::before {
+  content: "›";
+}
+:root #ledger .chat-toggle:hover,
+:root #ledger .chat-toggle:focus-visible {
+  color: var(--table-text);
+}
+:root #ledger .chat-toggle:focus-visible {
+  outline: 1.5px solid var(--table-text);
+  outline-offset: 2px;
+}
+:root:not([data-theme="dark"])[data-lit-table] #ledger .chat-toggle {
+  color: color-mix(in srgb, var(--table-text) 90%, transparent);
+}
+
+/* ── 墨色跟着桌面（同 table.css「桌上的字」那一节：#bar、新局页右栏、题签……） ─────────────────────────── */
+:root:not([data-theme="dark"]):not([data-lit-table]) #ledger {
+  --muted: rgb(35 28 22 / 0.8);
+}
+:root:not([data-theme="dark"])[data-lit-table="day"] #ledger {
+  --muted: rgb(35 28 22 / 0.9);
+  --halo: rgb(226 206 170 / 0.9);
+}
+:root[data-theme="dark"] #ledger {
+  --muted: rgb(233 226 210 / 0.78);
+}
+:root[data-theme="dark"][data-lit-table="day"] #ledger {
+  --muted: rgb(233 226 210 / 0.86);
+}
+:root:not([data-theme="dark"])[data-lit-table="night"] #ledger {
+  --text: #f1e6d0;
+  --muted: rgb(238 226 204 / 0.8);
+  --hair: rgb(238 226 204 / 0.22);
+  --accent: #f1e6d0;
+  --ink-brown: #ecdcc0;
+  --table-text: #f1e6d0;
+  --halo: rgb(30 19 10 / 0.88);
+  --glyph-halo: rgb(30 19 10 / 0.9);
+}
+/* 淡一档往透明里调（桌上没有纸色） */
+:root #ledger .tps.rec button.mv,
+:root #ledger .tps.rec button.mv.b,
+:root #ledger .tps.rec button.mv.h,
+:root #ledger .rv-tag {
+  color: color-mix(in srgb, var(--text) 86%, transparent);
+}
+:root #ledger .tps.rec button.mv.on {
+  color: var(--text);
+}
+:root #ledger .rv-tag.bad {
+  color: var(--vermilion);
+}
+/* 题头、折线、记谱都在桌上：小注、刻度这些点缀照旧淡；折线的墨线跟着字色 */
+:root #ledger .chart .ink {
+  stroke: var(--text);
+}
+/* 压在摆件上的字：贴着笔画一圈窄晕（table.css 的 data-on-prop），淡字用足墨 */
+:root #ledger :is([data-on-prop], [data-on-prop] *) {
+  --muted: var(--text);
+}
+/* 整页放不下时：不写「往下还有」（没有纸色的底垫着，会和最后一行字叠在一起），底边一段字本身淡出去 */
+:root #ledger #p-review[data-more-below]::after {
+  content: none;
+}
+:root #ledger .chat-body > #p-review[data-more-below] {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 2.4rem), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 2.4rem), transparent);
+  /* paper.css 给撕边遮罩定的尺寸、位置、平铺一起换掉 */
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-position: 0 0;
+  mask-position: 0 0;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+/* 栏比纸窄：「再想」跟在那一手同一行（不另起一行占高），一回合一行 */
+:root #ledger .tps.rec li.row {
+  grid-template-columns: 1.6em 1fr 1fr;
+  column-gap: 0.2rem;
+}
+:root #ledger .tps.rec .cell {
+  flex-wrap: nowrap;
+  column-gap: 0.1rem;
+}
+:root #ledger .tps.rec button.mv {
+  padding: 0 0.2rem;
+}
+:root #ledger .tps.rec .cell > button.contest {
+  font-size: 0.8rem;
+}
+/* 桌上的朱字（「再想」、大错那一句）：字小，桌面明暗跟着光变，朱色按桌面深浅各取一档（浅桌深一点，深桌、夜里亮一点），够 4.5 */
+:root #ledger {
+  --rv-red: rgb(138 34 18);
+}
+:root[data-theme="dark"] #ledger,
+:root[data-lit-table="night"] #ledger {
+  --rv-red: rgb(255 150 122);
+}
+:root #ledger .tps button.contest,
+:root #ledger .tps button.contest.retry,
+:root #ledger .rv-tag.bad {
+  color: var(--rv-red);
+}
+/* 题头「本局」、着法用足墨：桌面有光影时淡一档就不够了 */
+:root #ledger #ledger-head,
+:root #ledger .tps.rec button.mv,
+:root #ledger .tps.rec button.mv.b,
+:root #ledger .tps.rec button.mv.h {
+  color: var(--text);
+}
+/* 浅色、白天有光：桌面被太阳照成中间调的木色（亮度只有 0.27–0.35），淡墨、朱字都不够 4.5：
+   这一档全用足墨，「再想」也写墨字、底下一道朱线（朱在线上，不靠字色认） */
+:root:not([data-theme="dark"])[data-lit-table="day"] #ledger {
+  --text: rgb(26 20 15);
+  --muted: rgb(26 20 15);
+  --rv-red: var(--text);
+}
+:root:not([data-theme="dark"])[data-lit-table="day"] #ledger :is(.rv-tag, .tps button.contest) {
+  color: var(--text);
+}
+:root:not([data-theme="dark"])[data-lit-table="day"] #ledger .tps button.contest {
+  text-decoration: underline 1.5px var(--vermilion);
+  text-underline-offset: 0.3em;
+}
+/* 「再想」最小 11px（窄窗口 rem 小，0.8rem 不到 10px，字边一圈就糊进底里） */
+:root #ledger .tps.rec .cell > button.contest {
+  font-size: max(0.8rem, 11px);
+}
+/* 「··· 1–2」那一行（点开收起来的几手）：字小，行高照着手那一行给足 28px，点得到 */
+:root #ledger .tps.rec li.gap button {
+  min-height: 28px;
+}

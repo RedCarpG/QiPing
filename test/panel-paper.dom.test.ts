@@ -266,51 +266,48 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     await p2.close();
   }, 40_000);
 
-  // 一张实的毛边宣纸，抽出来时从斜着到转正、影子落下；「少」只淡入淡出，「关」直接到位
-  it("纸：实的、左沿毛边；正常动效收着时斜着（左边那张往另一边斜）、抽出来转正、影子落下；「少」「关」不斜", async () => {
+  // 两边都不是纸：字直接写在桌上（左边一列、右边「本局」），没有底色、毛边、厚度、影子，也不斜；拉开收起只淡入淡出
+  it("不用纸：「本局」没有底色、毛边、影子，不斜也不滑；左边对话是一列字；拉开以后照旧", async () => {
     const look = (page: Page) =>
       page.evaluate(() => {
-        const p = document.getElementById("chat-panel");
-        const bg = getComputedStyle(p, "::before");
+        const ld = document.getElementById("ledger");
+        const p = ld.querySelector(".chat-panel");
         return {
           rotate: getComputedStyle(p).rotate,
-          shadow: getComputedStyle(document.getElementById("chat"), "::before").opacity,
-          mask: String(bg.maskImage || (bg as any).webkitMaskImage),
-          color: bg.backgroundColor,
+          translate: getComputedStyle(ld).translate,
+          paper: getComputedStyle(p, "::before").display,
+          edge: getComputedStyle(p, "::after").display,
+          shadow: getComputedStyle(ld, "::before").display,
+          stack: document.getElementById("chat").classList.contains("stack"),
         };
       });
+    const none = { rotate: "none", translate: "none", paper: "none", edge: "none", shadow: "none", stack: true };
     for (const motion of [undefined, "less", "off"] as const) {
       const page = await open({ motion });
       await playing(page);
-      let l = await look(page);
-      expect(l.rotate, String(motion)).toBe(motion ? "none" : "-1.6deg");
-      expect(l.mask).toContain("svg");
-      // 实纸：底色不透明度 0.97（以前 0.5，透着看底下的棋盘）
-      const alpha = Number(/\/\s*([\d.]+)\)$/.exec(l.color)?.[1] ?? /,\s*([\d.]+)\)$/.exec(l.color)?.[1] ?? 1);
-      expect(alpha, l.color).toBeGreaterThan(0.9);
-      await page.click("#chat-toggle");
+      expect(await look(page), String(motion)).toEqual(none);
+      await page.click("#ledger-toggle");
       await page.clock.runFor(100);
-      // 过渡跟真时间走：等它走完
-      await page.waitForFunction(() => document.getElementById("chat").getAnimations({ subtree: true }).length === 0);
-      l = await look(page);
-      expect(l.rotate, String(motion)).toBe("none");
-      expect(l.shadow, String(motion)).toBe("1");
+      await page.waitForFunction(() => document.getElementById("ledger").getAnimations({ subtree: true }).length === 0);
+      expect((await st(page)).led, String(motion)).toBe(true);
+      expect(await look(page), String(motion)).toEqual(none);
       await page.close();
     }
   }, 60_000);
-  // 以前笺宽只看窗口（0.34 × 宽，夹在 250–380）、根字号到 14px 为止、纸签写死 26px：字号「大」比「中」挤；
-  // 大屏幕上放大以后字不跟着大，笺还是 380。现在纸宽 27 个根字号（最多窗口宽的 0.4，也不超过棋盘旁边那一截，最窄 300），根字号到 17px，纸签 max(26px, 1.75rem)
-  it("笺跟着字号宽：「大」比「中」宽；大屏幕放大以后字、笺、纸签跟着大，纸签里的「本局」不被裁", async () => {
+  // 「本局」那一栏宽 27 个根字号加一截（最多窗口宽的 0.4），放不下时只占棋盘右边空出来的桌面（最窄 216），不压棋盘；根字号到 17px
+  it("「本局」那一栏跟着字号宽：「大」比「中」宽；大屏幕放大以后字、栏跟着大；窄一点的窗口不压棋盘，「本局 ›」不被裁、点得到", async () => {
     const measure = (page: Page) =>
       page.evaluate(() => {
         const t = document.getElementById("ledger-toggle").getBoundingClientRect();
         const s = document.querySelector("#ledger-toggle .chat-tab").getBoundingClientRect();
+        const l = document.getElementById("ledger").getBoundingClientRect();
         return {
           em: parseFloat(getComputedStyle(document.documentElement).fontSize),
-          w: Math.round(document.getElementById("ledger").getBoundingClientRect().width),
-          // 看得见的纸签宽：盒子减去透明边（透明边只用来把点得到的范围凑到 32px）
-          tab: t.width - parseFloat(getComputedStyle(document.getElementById("ledger-toggle")).borderLeftWidth) - parseFloat(getComputedStyle(document.getElementById("ledger-toggle")).borderRightWidth),
-          hit: t.width,
+          w: Math.round(l.width),
+          left: l.left,
+          board: document.getElementById("board").getBoundingClientRect().right,
+          tab: t.width,
+          hitH: t.height,
           tabText: s.width,
         };
       });
@@ -329,19 +326,23 @@ describe.skipIf(!pw)("「本局」是抽出来的纸、复盘和对话一样大�
     const mid = await at(1800, 780, "m");
     const big = await at(1800, 780, "l");
     expect(big.em).toBeGreaterThan(mid.em);
-    expect(big.w).toBe(Math.round(big.em * 27));
-    expect(big.w / big.em).toBeCloseTo(mid.w / mid.em, 1);
+    // 27 个根字号，再加原来纸签那一截（留给「再想」）
+    expect(big.w).toBeGreaterThan(Math.round(big.em * 27));
+    expect(big.w).toBeLessThan(Math.round(big.em * 27) + 40);
+    expect(big.w / big.em).toBeCloseTo(mid.w / mid.em, 0);
     // 大屏幕放大：以前根字号停在 14 × 1.12，笺停在 380
     const huge = await at(2200, 1040, "l");
     expect(huge.em).toBeGreaterThan(14 * 1.12 + 1);
     expect(huge.w).toBeGreaterThan(450);
     expect(huge.tab).toBeGreaterThanOrEqual(huge.tabText);
-    // 中等窗口（1200 × 780）：棋盘旁边放不下按字号的宽，纸 300 宽、压住棋盘边上一两路；纸签还是 26
+    // 中等窗口（1200 × 780）：棋盘旁边放不下按字号的宽，栏收窄到棋盘右边那一截，不压棋盘
     const small = await at(1200, 780, "l");
-    expect(small.w).toBe(300);
-    expect(small.tab).toBe(26);
+    expect(small.w).toBeLessThan(Math.round(small.em * 27));
+    expect(small.w).toBeGreaterThanOrEqual(216);
+    expect(small.left).toBeGreaterThanOrEqual(small.board);
+    expect(small.tab).toBeGreaterThanOrEqual(small.tabText);
     // 点得到的范围不小于 32px
-    expect(small.hit).toBeGreaterThanOrEqual(32);
+    expect(small.hitH).toBeGreaterThanOrEqual(32);
   }, 60_000);
 
   // 展开「对话」时点求和 / 认负：确认的小笺要在画面中间、不被右上角遮住；认了以后照常走失败 / 获胜动画

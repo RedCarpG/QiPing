@@ -125,10 +125,14 @@ function renderMore() {
   $("rv-show").hidden = !S.review || !S.rvMore;
 }
 
-/** 圆钮只有图：叫法写在悬停和读屏上。 */
-function iconLabel(b, label) {
+/**
+ * 小笺里那几个钮：叫法写在悬停和读屏上；看得见的是一行短字（data-text，css/ledger.css 用它当字，不画图）。
+ * short 不给时和叫法一样。
+ */
+function iconLabel(b, label, short = label) {
   b.title = label;
   b.setAttribute("aria-label", label);
+  b.dataset.text = short;
 }
 
 /** 小笺头上那枚签的字：「第 39 手 J9 · 大错（送吃 5 子）」→「大错 · 送吃 5 子」（哪一手记谱那一行写着，整句在悬停）。 */
@@ -309,9 +313,24 @@ function dockCard() {
   else ol.prepend(li);
   // 纸收着、在别处藏着时量不到高：等量得到的那一次再滚
   const key = `${S.review.id}|${S.review.at}`;
+  // 同一手重画（小笺换了一个 li）：还在跟着滚的话跟着新的那个
+  if (dockFollow && ol.dataset.seen === key) dockFollow = { row: on ?? li, card: li };
   if (ol.dataset.seen === key || !ol.clientHeight) return;
   ol.dataset.seen = key;
   showRow(ol, on ?? li, li);
+  dockFollow = { row: on ?? li, card: li };
+}
+
+// 滚进来之后记谱那一格又变矮了（「本局」的栏收窄、底下让出罐，换行变多）：你还没自己翻过，就按新的高再滚一次
+/** @type {{ row: Element, card: HTMLElement } | null} */
+let dockFollow = null;
+{
+  const ol = $("rv-points");
+  const stop = () => (dockFollow = null);
+  for (const ev of ["wheel", "pointerdown", "keydown", "touchstart"]) ol.addEventListener(ev, stop, { passive: true });
+  new ResizeObserver(() => dockFollow?.card.isConnected && showRow(ol, dockFollow.row, dockFollow.card)).observe(ol);
+  // 滚下去了：上沿也淡出去（css/ledger.css），不露半行硬切的字
+  ol.addEventListener("scroll", () => ol.toggleAttribute("data-scrolled", ol.scrollTop > 1), { passive: true });
 }
 
 /** 记谱滚到看得见正看着的那一行和它底下的小笺：放得下就整个露出来，放不下那一行停在上面三分之一处。 */
@@ -320,8 +339,10 @@ function showRow(box, row, card) {
   const y = (e) => e.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
   const top = y(row);
   const bottom = y(card) + card.offsetHeight;
-  if (top >= box.scrollTop && bottom <= box.scrollTop + box.clientHeight) return;
-  const room = box.clientHeight - (bottom - top);
+  // 底下渐隐的那一段（padding-bottom）不算看得见
+  const fade = parseFloat(getComputedStyle(box).paddingBottom) || 0;
+  if (top >= box.scrollTop && bottom <= box.scrollTop + box.clientHeight - fade) return;
+  const room = box.clientHeight - fade - (bottom - top);
   box.scrollTop = Math.max(0, top - Math.max(8, Math.min(box.clientHeight / 3, room - 8)));
 }
 
@@ -445,13 +466,13 @@ function renderReviewBody() {
   const sum0 = rv?.said[0];
   ask.hidden = !rv || !rv.id || H.noModel() || retryLive(rv) || (rv.at < 1 && !!(sum0?.text || sum0?.thinking));
   if (rv) {
-    iconLabel(ask, rv.at < 1 ? "问她这一局怎么样" : `问她这一手（${moveName(rv, rv.at)}）`);
+    iconLabel(ask, rv.at < 1 ? "问她这一局怎么样" : `问她这一手（${moveName(rv, rv.at)}）`, rv.at < 1 ? "问她这一局" : "问她这一手");
     /** @type {HTMLButtonElement} */ (ask).disabled = rv.at < 1 && !sumReady(rv);
-    if (rv.at < 1 && !sumReady(rv)) iconLabel(ask, "她还在看这一局，看完了能问");
+    if (rv.at < 1 && !sumReady(rv)) iconLabel(ask, "她还在看这一局，看完了能问", "问她这一局");
   }
   fillAsk(rv);
   $("rv-show").hidden = true;
-  iconLabel($("rv-try"), `从这里接着${gameEntry(rv?.game).verb}`);
+  iconLabel($("rv-try"), `从这里接着${gameEntry(rv?.game).verb}`, `从这里接着${gameEntry(rv?.game).verb} ›`);
   page.classList.toggle("xq", rv?.game === "xiangqi");
   page.classList.toggle("gor", rv?.game === "go");
   // 没有记录的局（她讲不了）：「这一手」那一块不留空，转折点下面直接是按钮
@@ -538,7 +559,8 @@ function renderReviewBody() {
   entries.push(...contestEntries(rv));
   const extra = renderCard(entries);
   appendLineRow(rv);
-  iconLabel(lineBtn, lineTitle(retryLive(rv) ? "看该下的" : rv.show === "line" ? "收起该下的" : "摆出该下的", extra.line));
+  const lineWord = retryLive(rv) ? "看该下的" : rv.show === "line" ? "收起该下的" : "摆出该下的";
+  iconLabel(lineBtn, lineTitle(lineWord, extra.line), lineWord);
   /** @type {HTMLButtonElement} */ ($("rv-try")).disabled = tryFrom(rv) === null;
   const done = rv.an.filter(Boolean).length;
   // 复盘里补算用的是哪个引擎（Rapfi，docs/board-games/rapfi.md）：装了 Rapfi 写一句，和象棋那一句一样
@@ -638,7 +660,8 @@ export function renderXqReview(rv) {
   mateBtn.setAttribute("aria-pressed", String(rv.show === "mate"));
   lineBtn.classList.toggle("on", rv.show === "line");
   mateBtn.classList.toggle("on", rv.show === "mate");
-  iconLabel(lineBtn, lineTitle(retryLive(rv) ? "看该走的" : rv.show === "line" ? "收起该走的" : "摆出该走的", extra.line));
+  const lineWord = retryLive(rv) ? "看该走的" : rv.show === "line" ? "收起该走的" : "摆出该走的";
+  iconLabel(lineBtn, lineTitle(lineWord, extra.line), lineWord);
   mateBtn.textContent = rv.show === "mate" ? "收起杀法" : "摆一遍杀法";
   // 揭棋：「全部翻开」（扣着的子写真身份，外圈虚线）
   const revealBtn = /** @type {HTMLButtonElement} */ ($("rv-reveal"));
@@ -739,7 +762,8 @@ export function renderGoReview(rv) {
   ownBtn.setAttribute("aria-pressed", String(rv.show === "own"));
   lineBtn.classList.toggle("on", rv.show === "line");
   ownBtn.classList.toggle("on", rv.show === "own");
-  iconLabel(lineBtn, lineTitle(rv.show === "line" ? "收起该下的" : "摆出该下的", extra.line));
+  const lineWord = rv.show === "line" ? "收起该下的" : "摆出该下的";
+  iconLabel(lineBtn, lineTitle(lineWord, extra.line), lineWord);
   ownBtn.textContent = rv.show === "own" ? "收起形势图" : "形势图";
   ownBtn.title = extra.own ? `每一点大概归谁（O）\n${extra.own.text}` : "每一点大概归谁（O）";
   $("rv-show").hidden = false;

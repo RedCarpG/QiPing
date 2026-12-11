@@ -106,7 +106,7 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
   }, 30_000);
 
   // 复盘时棋盘不动（以前 --panel-w 让出整张笺，棋盘往左挪），
-  // 笺只占棋盘右边空出来的桌面（最窄 250）
+  // 「本局」只占棋盘右边空出来的桌面（最窄 216）
   it("下完了：大字和印播完，左边「对话」拉开，停一下右边「本局」就地换成复盘（纸头还是「本局」）；棋盘不动；Esc 收起、再拉开照旧是复盘", async () => {
     const page = await open();
     await playing(page);
@@ -132,8 +132,8 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     // 以前：panelW > 200、棋盘往左挪
     expect(p.panelW).toBe(0);
     expect(p.board).toEqual(before);
-    expect(p.chat.w).toBeGreaterThanOrEqual(250);
-    // 贴着窗口右沿；棋盘照旧不动，纸压住棋盘右沿一点。详细的在 test/panel-paper.dom.test.ts
+    expect(p.chat.w).toBeGreaterThanOrEqual(216);
+    // 贴着窗口右沿；两边都开着时棋盘照旧不动，放不下时那一栏压住棋盘右沿一点。详细的在 test/panel-paper.dom.test.ts
     expect(p.chat.x + p.chat.w).toBe(1200);
     // Esc：不复盘了、纸收起；再拉开「本局」照旧是复盘
     await page.keyboard.press("Escape");

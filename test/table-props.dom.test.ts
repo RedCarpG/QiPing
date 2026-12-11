@@ -92,6 +92,43 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     }
   }, 40_000);
 
+  it("复盘「本局」开着：她的壶、杯和竹简让开那一栏字（放不下就不放），不压棋盘、不出窗口；两只罐不动（跟着棋盘）", async () => {
+    for (const [w, h] of [
+      [1200, 780],
+      [900, 640],
+    ]) {
+      const page = await open(w, h);
+      const s0 = await state(page);
+      // 罐跟着棋盘（只开「本局」时棋盘往左让，罐一起走）：按相对棋盘的位置比
+      const rel = (ps: P[], b: { x: number; y: number }) => ps.filter((p) => p.type === "bowl").map((p): [number, number, number] => [p.color ?? 0, Math.round(p.x0 - b.x), Math.round(p.y0 - b.y)]);
+      const before = rel(s0.props, s0.board);
+      await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
+      for (let k = 0; k < 160 && !(await page.evaluate(() => document.getElementById("ledger").classList.contains("rv"))); k++) await page.clock.runFor(100);
+      await page.clock.runFor(400);
+      const { props, board } = await state(page);
+      const col = await page.evaluate(() => {
+        const wr = document.getElementById("wrap").getBoundingClientRect();
+        const r = document.getElementById("ledger-panel").getBoundingClientRect();
+        return { x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top };
+      });
+      expect(col.x1 - col.x0, `${w}`).toBeGreaterThan(200);
+      for (const p of props.filter((q) => q.type !== "bowl" && q.who !== "you")) {
+        const meet = p.x0 < col.x1 && col.x0 < p.x1 && p.y0 < col.y1 && col.y0 < p.y1;
+        expect(meet, `${w} ${p.type} ${JSON.stringify([p.x0, p.y0, p.x1, p.y1])}`).toBe(false);
+        expect(p.x0, `${w} ${p.type}`).toBeGreaterThan(board.x + board.s);
+        expect(p.x1, `${w} ${p.type}`).toBeLessThanOrEqual(w);
+      }
+      // 不为字往上挪、不躲开；左右跟棋盘差几像素（贴窗口边的那只按窗口收）
+      const now = rel(props, board);
+      expect(now.map((r) => r[0]), `${w}`).toEqual(before.map((r) => r[0]));
+      now.forEach((r, i) => {
+        expect(r[2], `${w} y`).toBe(before[i]![2]);
+        expect(Math.abs(r[1] - before[i]![1]), `${w} x`).toBeLessThanOrEqual(8);
+      });
+      await page.close();
+    }
+  }, 60_000);
+
   it("844×390：她那一句往上挪到罐上写（罐底下放不下整句），罐不动；压在罐上的字标上 data-on-prop、贴着笔画描晕，没有糊开的一块", async () => {
     const page = await open(844, 390);
     const { props, board } = await state(page);

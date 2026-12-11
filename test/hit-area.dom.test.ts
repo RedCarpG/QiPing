@@ -116,12 +116,15 @@ describe.skipIf(!pw)("小按钮看起来不变、点得到的范围到 32px，�
         });
     }, sel);
 
-  /** 看得见的比 32px 小（不然这条测不到东西）、点得到的到 32px（竖着；all 为真横着也要）、不盖住邻居。 */
-  function expect32(all0: Hit[], what: string, all = false) {
+  /**
+   * 看得见的比 32px 小（不然这条测不到东西）、点得到的到 32px（竖着；all 为真横着也要）、不盖住邻居。
+   * small 为假：按钮本身就排到 32px 高（一行字的钮），不查「看得见的比 32px 小」。
+   */
+  function expect32(all0: Hit[], what: string, all = false, small = true) {
     const list = all0.filter((x) => x.whole);
     expect(list.length, what).toBeGreaterThan(0);
     for (const x of list) {
-      expect(Math.min(x.w, x.h), `${what}「${x.name}」本来就够大`).toBeLessThan(32);
+      if (small) expect(Math.min(x.w, x.h), `${what}「${x.name}」本来就够大`).toBeLessThan(32);
       expect(x.hh, `${what}「${x.name}」竖着点得到的`).toBeGreaterThanOrEqual(31.5);
       if (all) expect(x.hw, `${what}「${x.name}」横着点得到的`).toBeGreaterThanOrEqual(31.5);
       expect(x.stolen, `${what}「${x.name}」盖住了邻居`).toEqual([]);
@@ -167,13 +170,13 @@ describe.skipIf(!pw)("小按钮看起来不变、点得到的范围到 32px，�
     await page.close();
   }, 30_000);
 
-  it("复盘这一手的圆钮上下到 32px（900×640）", async () => {
+  it("复盘这一手底下那一行字钮（摆出该走的、从这里接着走……）上下点得到 32px、不盖住邻居（900×640）", async () => {
     const page = await open({ width: 900, height: 640 }, { game: "xiangqi" });
     await page.evaluate(() => window.__boardGamesScene("xq-lose", { act: true }));
     for (let k = 0; k < 30 && !(await page.evaluate(() => (window.__boardGamesFeel?.finish?.(), document.getElementById("ledger").classList.contains("rv")))); k++) await page.clock.runFor(1000);
     await page.clock.runFor(600);
     await settle(page);
-    expect32(await hits(page, ".rv-acts .ib:not([hidden])"), "复盘的圆钮");
+    expect32(await hits(page, ".rv-acts .ib:not([hidden])"), "复盘的字钮", false, false);
     await page.close();
   }, 60_000);
 });

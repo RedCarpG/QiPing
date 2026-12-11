@@ -2770,15 +2770,11 @@ function placeSeal() {
     const w = seal.offsetWidth;
     const room = ($("wrap").clientWidth - side) / 2 + side; // 从盘左边算，#wrap 右边在哪
     let left = Math.min(side - gl + step * 0.5 + 3, room - w - 4);
-    // 宽窗口拉开「本局」那张笺（对话、复盘）时它盖住棋盘右沿：印（和跟着它的落款）挪到棋盘左边的桌面上
-    //。左边放不下就照旧
+    // 拉开「本局」（记谱、复盘）时那一栏字紧挨着棋盘右框，印（和跟着它的落款）竖在中间挤：挪到棋盘左边的桌面上。左边放不下就照旧
     if (S.ledgerOpen && !$("ledger").hidden) {
       const sr = $("stage").getBoundingClientRect();
-      // 按笺最后停的位置算（它拉开时有滑入动画，中途量的不准）：笺贴着窗口右沿，宽是 placeSlips 给的 --chat-w
-      const pw = parseFloat($("ledger").style.getPropertyValue("--chat-w")) || 0;
-      const paperL = $("wrap").getBoundingClientRect().right - pw - sr.left;
       const flip = -w - 10;
-      if (left + w > paperL - 4 && sr.left + flip >= 4) {
+      if (sr.left + flip >= 4) {
         // 左上角是她的罐（棋盒）。先试让到它底下；落款那样会碰到左下的纸签，就试不让（只许蹭着罐沿 8 像素以内）；都不行就不挪（照旧在右边）
         const wr = $("wrap").getBoundingClientRect();
         const sealX = sr.left - wr.left + flip;
@@ -3734,6 +3730,17 @@ let shiftNow = 0;
 let shiftQuiet = true;
 /** 纸边离棋盘边上那一路的子至少多远；棋盘往左让，最多让掉左边桌面的这么多（她的罐 / 盒、她那一句还在那边）。 */
 const PAPER_CLEAR = 6;
+/** 「本局」那一栏最窄多宽（再窄记谱一行放不下两手）。 */
+const LEDGER_MIN = 216;
+/**
+ * 「本局」那一栏多宽：字直接写在桌上，不压棋盘。五子棋、围棋让开整块棋盘（右框、坐标都露全），象棋让到盘框（画布比盘宽，盘框就在子够得着的地方）；
+ * 最宽同左边那张的宽加纸签那一截（没有纸签了，那一截留给「再想」）。矮窗口另排（照旧给 pw）。
+ */
+function ledgerW(/** @type {{ x: number, s: number }} */ b, /** @type {number} */ W, /** @type {number} */ pw) {
+  if (shortWin()) return pw;
+  const r = S.kind === "xiangqi" ? (boardReach(b.s) ?? b.s) : b.s;
+  return Math.round(Math.max(LEDGER_MIN, Math.min(pw + chatTab(), W - (b.x + r + PAPER_CLEAR + 4))));
+}
 const SHIFT_MAX_K = 0.5;
 /** 上次 layout 给那一簇让的那一条（rt）和算它用的量：那一簇的字变长了（游历「过了 0 关 · 0 分钟 · 干粮 3 份」这类在 layout 之后才写上），重算一次 */
 let layoutTop = null;
@@ -3952,7 +3959,12 @@ function placeSlips() {
     setStageX(stageBase.rx - 2 * shift);
     shiftNow = shift;
     const to = st.getBoundingClientRect().left;
-    if (!shiftQuiet && motion() === "normal" && Math.abs(from - to) > 1) {
+    const glide = !shiftQuiet && motion() === "normal" && Math.abs(from - to) > 1;
+    // 光照层排的时候按棋盘没让时的位置盖住 #wrap：棋盘让了它跟着挪，窗口另一边露出一条没受光的桌面。按让完的位置重新量；
+    // 要滑过去的话，滑的那一段（from - to）往外多画一截，滑的途中也盖得住
+    const d = glide ? Math.ceil(Math.abs(from - to)) + 2 : 0;
+    lighting.resize(from > to ? { l: d, t: 0, r: 0, b: 0 } : { l: 0, t: 0, r: d, b: 0 });
+    if (glide) {
       const a = st.animate([{ transform: `translateX(${from - to}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)", id: "paper-shift" });
       a.addEventListener("finish", () => placeSlips());
     }
@@ -4116,7 +4128,7 @@ function placeSlips() {
     const ht = Math.max(220, Math.min(H - top - 8, belowRail ? b.y + b.s - top : b.s));
     paper.style.top = `${Math.round(top)}px`;
     paper.style.height = `${Math.round(ht)}px`;
-    paper.style.setProperty("--chat-w", `${pw}px`);
+    paper.style.setProperty("--chat-w", `${paper === ld ? ledgerW(b, W, pw) : pw}px`);
     const tabH = /** @type {HTMLElement} */ (paper.querySelector(".chat-toggle")).offsetHeight;
     // 左边「对话」那一条：不压最左边那一列和她那只罐 / 盒，放不下居中就往下挪
     const minY = paper === ch && rail ? (!$("board").hidden && !sheetCovers() ? leftPropBottom(S.kind, b.s, b.y) : rail.bottom) + 8 - top : 0;
@@ -4197,8 +4209,11 @@ function propAvoid(/** @type {DOMRect} */ wr) {
   const out = [];
   const acts = document.querySelector("#bar .acts");
   const chat = $("chat-toggle");
+  // 「本局」开着时字直接写在桌上：竹简、茶壶、杯让开那一栏（右下角的罐不让，压上去的字描窄晕）
+  const ld = $("ledger");
+  const col = !ld.hidden && ld.classList.contains("open") ? $("ledger-panel") : null;
   // 四边多让一点
-  for (const [e, pad] of /** @type {[Element | null, number][]} */ ([[acts, 6], [chat && !chat.hidden ? chat : null, 6]])) {
+  for (const [e, pad] of /** @type {[Element | null, number][]} */ ([[acts, 6], [chat && !chat.hidden ? chat : null, 6], [col, 0]])) {
     const r = e?.getBoundingClientRect();
     if (r && r.width > 0 && r.height > 0) out.push({ x0: r.left - wr.left - pad, y0: r.top - wr.top - pad, x1: r.right - wr.left + pad, y1: r.bottom - wr.top + pad });
   }
@@ -4214,6 +4229,7 @@ const TABLE_TEXT = ["herline", "kinds", "modes", "mid", "chat-toggle"];
 const TABLE_COLS = [
   ["sheet-col", "#sheet[data-np] .sheet-col"],
   ["prdesk", "#prdesk"],
+  ["ledger", "#ledger.open #ledger-panel"],
 ];
 /** 一栏里自己算一样字的：按钮、开关、图标，或者底下没有块级子元素的（一行字）。 */
 const TEXT_LEAF = new Set(["BUTTON", "INPUT", "SELECT", "A", "svg", "IMG", "CANVAS"]);
@@ -4283,7 +4299,13 @@ const BACKED = [
   ["desk", () => [$("prdesk")]],
   ["her", () => [$("herline")]],
   ["bar", () => [$("kinds"), $("modes")]],
+  // 「本局」：笺头和那一页里看得见的几块（复盘时是复盘那一页的，下着时是记谱那一块）
+  ["ledger", () => (ledgerShownOpen() ? [$("ledger-head"), ...($("ledger").classList.contains("rv") ? $("p-review").querySelectorAll(":scope > :not([hidden])") : [$("gopanel")])] : [])],
 ];
+function ledgerShownOpen() {
+  const ld = $("ledger");
+  return !ld.hidden && ld.classList.contains("open");
+}
 function renderBacking(/** @type {boolean} */ on, /** @type {DOMRect} */ wr) {
   const layer = $("text-backing");
   if (!layer) return;

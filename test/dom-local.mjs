@@ -18,6 +18,7 @@ export const LOCAL_ONLY = {
   "feel-dust.dom.test.ts": "光影开着（软件渲染太慢）",
   "feel-flow.dom.test.ts": "光影开着（软件渲染太慢）",
   "lighting-idle.dom.test.ts": "光影开着（软件渲染太慢）",
+  "lit-cover.dom.test.ts": "光影开着（光影关时没有光照画布，测不到）",
   "ux-audit2.dom.test.ts": "有几条光影开着（软件渲染太慢）",
   "ux-audit2-picks.dom.test.ts": "有几条光影开着（软件渲染太慢）",
   "layout-overlap.dom.test.ts": "CI 的机器上「矮窗口」那条量出字出纸，本机、云端容器都过（多半是字体不同，没查实）",
