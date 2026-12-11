@@ -25,12 +25,13 @@
   src: url("../fonts/cormorant.woff2") format("woff2");
   font-display: swap;
 }
-/* 书法只管汉字和全角标点：数字、字母、间隔号落到 --font-brush 里排第二的宋体（书法的「2」「G7」会变形） */
+/* 书法只管汉字和全角标点：数字、字母、间隔号落到 --font-brush 里排第二的宋体（书法的「2」「G7」会变形）。
+   空格（U+0020）要留在范围里：行高、基线按「第一款含空格的字体」算，去掉它书法几处的行高就换成宋体的，竖写的字会被裁。 */
 @font-face {
   font-family: "BG Brush";
   src: url("../fonts/mashan.woff2") format("woff2");
   font-display: swap;
-  unicode-range: U+2E80-2FFF, U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF01-FF5E;
+  unicode-range: U+0020, U+00A0, U+2E80-2FFF, U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF01-FF5E;
 }
 /* 终局大字（web/feel-end.js）：智莽行，只切了「胜负和认输」 */
 @font-face {
