@@ -481,6 +481,8 @@ export function createGomoku(ctx) {
     let inner = null;
     const land = (i, note) => {
       const ms = performance.now() - t0;
+      // 等最短思考时间的这一会儿，先把落点上那张打过光的小图算上
+      view.warmCell(i, herColor);
       const wait = Math.max(0, minMs - ms);
       const timer = setTimeout(() => {
         thinking = null;
@@ -1120,6 +1122,7 @@ export function createGomoku(ctx) {
     boardCells: () => view.cells(),
     /** 新局页天元上悬着的子：光照层按 at 那一点的光算好的样子（没开光照层回 null）。 */
     litStone: (color, at) => view.litStone(color, at),
+    stoneSpec: (color, at) => view.stoneSpec(color, at),
     /** 同上，光照层没开、还没算过光时：盘上落着的子不打光的样子。 */
     restStone: (color) => view.restStone(color),
     sweep: (cells) => view.sweep(cells),

@@ -628,6 +628,8 @@ export function createXiangqi(ctx) {
     let cancelWait = null;
     const onBest = (best) => {
       const ms = performance.now() - t0;
+      // 等最短思考时间的这一会儿，先把这颗子沿路、落点上打过光的样子算上
+      if (best.move >= 0) view.warmMove(fromOf(best.move), toOf(best.move));
       cancelWait = herLands(ms, () => {
         thinking = null;
         if (g !== gen) return;

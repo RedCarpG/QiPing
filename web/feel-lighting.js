@@ -162,6 +162,13 @@ export const SPRITE_MAX = 60;
 export const SPRITE_CELL = 6;
 /** 一颗一颗要的子缺这一格时，借几格以内的（litSprites 的 near）。 */
 export const NEAR_CELLS = 6;
+/**
+ * 不等显卡的读回（createGl 的 readAsync）：隔 ms 毫秒看一眼显卡做完没有、最多看 max 次（再没好就直接取）；
+ * 做完了还要等动静停下（ready）才取，最多再看 calm 次（取的那一下要和显卡进程打个来回，它正忙着画动画时一等几十毫秒）。
+ */
+export const ASYNC_POLL = Object.freeze({ ms: 8, max: 25, calm: 200 });
+/** 读回、预热等动静停了以后再多等这么久（毫秒，约两帧）：开局滑完、镜头退开那一下显卡还在收尾。 */
+export const CALM_MS = 34;
 /** 棋盘坐标 at 落在哪一格（小图缓存的 key 用）。 */
 export const spriteCell = (/** @type {number[]} */ at) => [Math.round(at[0] / SPRITE_CELL), Math.round(at[1] / SPRITE_CELL)];
 
@@ -1122,14 +1129,20 @@ export function isSoftware(gl) {
  * 建一个 WebGL 画光的（拿不到、是软件渲染、编不过回 null）。allowSoftware：测试里用（软件渲染也照算）。
  * @param {HTMLCanvasElement} cv
  */
-export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } = {}) {
+export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine, timer = (f, ms) => setTimeout(f, ms), ready = () => true } = {}) {
   let gl = null;
-  try {
-    gl = cv.getContext("webgl", { failIfMajorPerformanceCaveat: !allowSoftware, preserveDrawingBuffer: true, antialias: false, alpha: false, depth: false, stencil: false });
-  } catch {
-    gl = null;
+  const attrs = { failIfMajorPerformanceCaveat: !allowSoftware, preserveDrawingBuffer: true, antialias: false, alpha: false, depth: false, stencil: false };
+  // 有 WebGL2 用它（着色器照旧是 GLSL ES 1.00，画出来一样）：读回能不等显卡（readAsync）；没有退回 WebGL1
+  for (const type of ["webgl2", "webgl"]) {
+    try {
+      gl = cv.getContext(type, attrs);
+    } catch {
+      gl = null;
+    }
+    if (gl) break;
   }
   if (!gl) return null;
+  const gl2 = typeof gl.fenceSync === "function" && typeof gl.getBufferSubData === "function" && gl.PIXEL_PACK_BUFFER !== undefined;
   // 软件渲染：failIfMajorPerformanceCaveat 不一定拦得住（Chromium 开了 --enable-unsafe-swiftshader 时照样建出来），
   // 再看一眼渲染器的名字
   if (!allowSoftware && isSoftware(gl)) return null;
@@ -1227,6 +1240,44 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
   let fboTex = null;
   let fboW = 0;
   let fboH = 0;
+  /**
+   * 从现在绑着的帧缓冲读一块（x、y、w、h 是像素，y 从下往上），读完 done(RGBA)；读不了（丢了 context）done(null)。
+   * WebGL2：读进一个像素缓冲、插一道栅栏，隔几毫秒看一眼显卡做完没有，做完再取——主线程不用等显卡把排着的活做完。
+   * 看了 ASYNC_POLL.max 次还没好就直接取（取的时候等）。没有 WebGL2：当场读、当场交。
+   */
+  function readAsync(/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ w, /** @type {number} */ h, /** @type {(px: Uint8Array | null) => void} */ done) {
+    const n = w * h * 4;
+    if (!gl2) {
+      const px = new Uint8Array(n);
+      gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      done(px);
+      return;
+    }
+    const g2 = /** @type {any} */ (gl);
+    const pbo = g2.createBuffer();
+    g2.bindBuffer(g2.PIXEL_PACK_BUFFER, pbo);
+    g2.bufferData(g2.PIXEL_PACK_BUFFER, n, g2.STREAM_READ);
+    g2.readPixels(x, y, w, h, g2.RGBA, g2.UNSIGNED_BYTE, 0);
+    g2.bindBuffer(g2.PIXEL_PACK_BUFFER, null);
+    const sync = g2.fenceSync(g2.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    g2.flush();
+    let tries = 0;
+    let calmTries = 0;
+    const poll = () => {
+      if (g2.isContextLost()) return done(null);
+      const st = sync ? g2.clientWaitSync(sync, 0, 0) : g2.ALREADY_SIGNALED;
+      if (st === g2.TIMEOUT_EXPIRED && ++tries < ASYNC_POLL.max) return void timer(poll, ASYNC_POLL.ms);
+      if (st !== g2.TIMEOUT_EXPIRED && !ready() && ++calmTries < ASYNC_POLL.calm) return void timer(poll, ASYNC_POLL.ms);
+      if (sync) g2.deleteSync(sync);
+      const px = new Uint8Array(n);
+      g2.bindBuffer(g2.PIXEL_PACK_BUFFER, pbo);
+      g2.getBufferSubData(g2.PIXEL_PACK_BUFFER, 0, px);
+      g2.bindBuffer(g2.PIXEL_PACK_BUFFER, null);
+      g2.deleteBuffer(pbo);
+      done(px);
+    };
+    timer(poll, ASYNC_POLL.ms);
+  }
   return {
     gl,
     /** 换一张图（unit：0 底色、1 高度、2 材质、3 窗影）。 */
@@ -1355,8 +1406,9 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
      * 效果层的子：一批画到一张离屏的贴图上（不碰画布上的画面），各占一格，只读回一次。jobs：[{ w, h（像素）, draw() }]，
      * 按先后画（前一格换的贴图后一格还能接着用）。回每一格的 RGBA（行从下往上）。
      * 一次读回要等显卡把前面排的都画完（几毫秒），一颗一颗读时将军那一下拿起二三十颗子就卡几百毫秒，所以成批读。
+     * done(pxs)：给了就读完交给它（有 WebGL2 时不等显卡、过几毫秒才交，这时回 null；没有当场读、当场交）。
      */
-    offscreenMany(jobs) {
+    offscreenMany(jobs, done = null) {
       if (!fbo) {
         fbo = gl.createFramebuffer();
         fboTex = gl.createTexture();
@@ -1381,27 +1433,40 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
       bindUnder(blank);
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
-      const all = new Uint8Array(w * h * 4);
       const at = jobs.map((_, i) => [(i % cols) * cw, Math.floor(i / cols) * chh]);
+      const split = (/** @type {Uint8Array} */ all) =>
+        jobs.map((j, i) => {
+          const out = new Uint8Array(j.w * j.h * 4);
+          const [ox, oy] = at[i];
+          for (let r = 0; r < j.h; r++) out.set(all.subarray(((oy + r) * w + ox) * 4, ((oy + r) * w + ox + j.w) * 4), r * j.w * 4);
+          return out;
+        });
+      let all = null;
       try {
         jobs.forEach((j, i) => {
           gl.viewport(at[i][0], at[i][1], j.w, j.h);
           gl.uniform2f(U.uFrag, at[i][0], at[i][1]);
           j.draw();
         });
-        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, all);
+        // done 给了、有 WebGL2：读进缓冲、不等显卡，画完了再交回（readAsync）
+        if (done && gl2) readAsync(0, 0, w, h, (px) => done(px ? split(px) : null));
+        else {
+          all = new Uint8Array(w * h * 4);
+          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, all);
+        }
       } finally {
         gl.uniform2f(U.uFrag, 0, 0);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       }
-      return jobs.map((j, i) => {
-        const out = new Uint8Array(j.w * j.h * 4);
-        const [ox, oy] = at[i];
-        for (let r = 0; r < j.h; r++) out.set(all.subarray(((oy + r) * w + ox) * 4, ((oy + r) * w + ox + j.w) * 4), r * j.w * 4);
-        return out;
-      });
+      if (!all) return null;
+      const out = split(all);
+      done?.(out);
+      return out;
     },
+    /** 读回能不能不等显卡（WebGL2）：不能时 readAsync、offscreenMany 的 done 当场叫（照旧要等）。 */
+    async: gl2,
+    readAsync,
     /** 读一个像素（量时间时逼它真的画完；测试比两次结果）。 */
     pixel(x = 0, y = 0) {
       const px = new Uint8Array(4);
@@ -1488,7 +1553,7 @@ export function createLighting(o) {
     return c;
   };
   const quality = o.quality === "low" ? QUALITY.low : QUALITY.fine;
-  let G = o.gl === false ? null : createGl(lit, { allowSoftware: !!o.allowSoftware, quality });
+  let G = o.gl === false ? null : createGl(lit, { allowSoftware: !!o.allowSoftware, quality, timer, ready: () => !o.busy?.() });
   const motionOf = o.motion ?? (() => "normal");
   const rnd = o.random ?? Math.random;
   // 光影：设置、城市的经纬度、天气种类（Cirra 给的；没有是 null）→ 现在的光 sky（{ phase, weather }；「关」是 null）
@@ -1583,6 +1648,15 @@ export function createLighting(o) {
   const stats = { renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0, spriteReads: 0 };
   /** 效果层的子打过光的小图（key → { cv, side }）；光、主题、大小变了清掉。 */
   const sprites = new Map();
+  /** 每张小图的 { grp（同一样东西，借附近的用）, cx, cy（哪一格）, lk（哪种光） }，nearOf 用。 */
+  const spriteMeta = new Map();
+  /** 小图缓存作废一次加一（光变了、棋盘大小变了）：在路上的读回回来时对不上就扔掉。 */
+  let spriteGen = 0;
+  function dropSprites() {
+    sprites.clear();
+    spriteMeta.clear();
+    spriteGen++;
+  }
   /** 算完光的画面读回来的一份（坐标字挑墨用；算过光以后第一次要时才读，静着不读）。 */
   /** 读回来的几块（坐标字挑墨用）：盘的四条边带，用到才读；算过光以后清掉。 */
   const shots = new Map();
@@ -1597,12 +1671,60 @@ export function createLighting(o) {
   let shotT = 0;
   const idleCb = typeof requestIdleCallback === "function" ? (f) => requestIdleCallback(f, { timeout: 300 }) : (f) => timer(f, 50);
   const later = (f) => timer(() => idleCb(f), 500);
+  /**
+   * 闲下来、动静停了（o.busy：效果层在播、开局棋盘在滑、镜头压着）再多等 CALM_MS 才做 f：读回、预热压在动画上，
+   * 显卡正忙，主线程要等它把排着的活做完，那几帧就卡住。
+   */
+  function whenCalm(/** @type {() => void} */ f) {
+    const go = () => {
+      if (o.busy?.()) return void later(go);
+      timer(() => (o.busy?.() ? later(go) : f()), CALM_MS);
+    };
+    later(go);
+  }
+  /** 读边带的那一次加一（算过一次光、边带作废）：在路上的读回回来时对不上就扔掉。 */
+  let shotGen = 0;
+  /** 边带（棋盘坐标 rect）现在在光照画布上的哪几个像素；读不了回 null。 */
+  function shotBox(/** @type {number[]} */ rect) {
+    const pw = Math.round(W * dpr);
+    const ph = Math.round(H * dpr);
+    const x0 = Math.max(0, Math.floor((bx + rect[0]) * dpr));
+    const x1 = Math.min(pw, Math.ceil((bx + rect[0] + rect[2]) * dpr));
+    const y0 = Math.max(0, Math.floor((by + rect[1]) * dpr));
+    const y1 = Math.min(ph, Math.ceil((by + rect[1] + rect[3]) * dpr));
+    if (x1 <= x0 || y1 <= y0) return null;
+    // readPixels 的 y 从下往上
+    return { x0, y0, bx, by, w: x1 - x0, h: y1 - y0, rect, ry: ph - y1 };
+  }
+  /**
+   * 算过光以后换边带：有 WebGL2 时把用过的那几条一起不等显卡读回（readAsync），读好了换上、叫 onLight 重画记号；
+   * 没有时照旧清掉，onLight 重画时当场读。
+   */
   function refreshShots() {
     shotT = 0;
     if (!shotStale) return;
-    shotStale = false;
-    shots.clear();
-    if (mode === "gl" && sceneKey) o.onLight?.();
+    if (!G?.async || mode !== "gl" || !sceneKey) {
+      shotStale = false;
+      shots.clear();
+      if (mode === "gl" && sceneKey) o.onLight?.();
+      return;
+    }
+    const gen = ++shotGen;
+    const fresh = new Map();
+    const todo = [...shots].map(([name, st]) => [name, shotBox(st.rect)]).filter(([, b]) => b);
+    let left = todo.length;
+    const finish = () => {
+      if (gen !== shotGen) return;
+      for (const [name, st] of fresh) shots.set(name, st);
+      shotStale = false;
+      if (mode === "gl" && sceneKey) o.onLight?.();
+    };
+    if (!left) return finish();
+    for (const [name, b] of todo)
+      G.readAsync(b.x0, b.ry, b.w, b.h, (px) => {
+        if (px) fresh.set(name, { ...b, data: px });
+        if (--left === 0) finish();
+      });
   }
   let relit = false;
   const clock = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -1615,6 +1737,11 @@ export function createLighting(o) {
   let calm = false;
   const calmed = (L) => (calm ? { ...L, a: noGobo(L.a), b: L.b && noGobo(L.b) } : L);
   const cfg = () => calmed(lightsOf(sky, theme.dark, lightOpts()));
+  /** 按 c（静着没有）那种光：预热开局以后才用得上的小图时，新局笺还开着（静着），要按收起以后的光算。 */
+  const cfgAs = (c) => {
+    const L = lightsOf(sky, theme.dark, lightOpts());
+    return c ? { ...L, a: noGobo(L.a), b: L.b && noGobo(L.b) } : L;
+  };
 
   /** 影子的方向跟着「占上风」的那盏光：黄昏混过一半以后跟灯。光影「关」时不转（以前的右下）。 */
   function applyShadow() {
@@ -1668,7 +1795,7 @@ export function createLighting(o) {
     if (same || (!sky && !next)) return false;
     const prev = mode === "gl" && sceneKey && motionOf() !== "off" && !paused ? snapshot() : null;
     sky = next;
-    sprites.clear();
+    dropSprites();
     applyShadow();
     if (mode === "gl" && sceneKey) render();
     if (prev) fadeOut(prev);
@@ -2305,7 +2432,7 @@ export function createLighting(o) {
     ALB = HGT = MAT = null;
     sceneKey = "";
     // 光是按棋盘算的：棋盘只挪了位置，打过光的小图照用
-    if (change !== "moved") sprites.clear();
+    if (change !== "moved") dropSprites();
     applyShadow();
     scheduleFlash();
   }
@@ -2316,7 +2443,7 @@ export function createLighting(o) {
     table = null;
     slab = null;
     sceneKey = "";
-    sprites.clear();
+    dropSprites();
     applyShadow();
   }
 
@@ -2633,7 +2760,11 @@ export function createLighting(o) {
     // 读过的边带先留着当旧的用，空闲时再换（见 shotStale）；闪电那一遍（quiet）也一样，只是不排重画
     if (shots.size) {
       shotStale = true;
-      if (!quiet && !shotT) shotT = later(refreshShots) || 1;
+      shotGen++;
+      if (!quiet && !shotT) {
+        shotT = 1;
+        whenCalm(refreshShots);
+      }
     } else shotDirty = true;
     if (!quiet) drawMotes();
     // 光变了：记号那一层重画一次（坐标字按新的亮度挑墨）；盘面的 key 没变，不会再算光
@@ -2678,31 +2809,40 @@ export function createLighting(o) {
    * 效果层的一颗子（落下的、被震的、抬起悬着的、走着的、碎块剪的）打过光的样子：在棋盘坐标 at 那一点、按现在的光，
    * 用同一个着色器把这颗子单独算一次（底下是盘面那么高的平地，只留子本身，底和影子不要——影子照旧由效果层按场景光画），
    * 按 key、大小、位置（6 像素一格）、光缓存。spec：{ key, r（CSS 像素，按档取的半径）, at: [x, y],
-   * albedo(g, x, y, r)（底色）, relief(hg, mg, enc, top, x, y, r)（高度、材质） }。回 { cv, side }（side 是 CSS 边长）；
+   * albedo(g, x, y, r)（底色）, relief(hg, mg, enc, top, x, y, r)（高度、材质）, near?（同一样东西的组名：缺这一格时可以借
+   * 同组附近的一张，比如同色的子不管哪种纹路）, far?（动着的大件：附近没有就借同组最近的，不管多远） }。回 { cv, side }（side 是 CSS 边长）；
    * 没在算光（2d、还没合成过）回 null，画的人照老样子画。
    */
   function litSprite(spec) {
     return litSprites([spec], true)[0];
   }
 
+  /** 小图按哪种光算的（窗影有没有）：key 里带着，收起新局笺、光换回来时照用。 */
+  const lightKey = (/** @type {boolean} */ c) => (c ? "calm" : "open");
+  const spriteKey = (spec, lk) => {
+    const [cx, cy] = spriteCell(spec.at);
+    return `${spec.key}|${spec.r}|${cx}|${cy}|${lk}`;
+  };
+  const spriteGrp = (spec) => `${spec.near ?? spec.key}|${spec.r}`;
+
   /**
-   * 一颗一颗要的（动着的子、落下途中的子）缓存里没有这一格时：先借同一颗子 NEAR_CELLS 格以内最近的那张（光在这么近的地方差不出来），
-   * 这一格准确的那张等空闲时成批算（只读回一次）。当场现算要读回，碰上显卡正忙（刚开局、刚算完一整张光）一次要等几十上百毫秒。
+   * 一颗一颗要的（动着的子、落下途中的子）缓存里没有这一格时：先借同一组 NEAR_CELLS 格以内最近的那张（光在这么近的地方差不出来），
+   * 这一格准确的那张等动静停了、空闲时成批算（不等显卡读回）。当场现算要读回，碰上显卡正忙（刚开局、刚算完一整张光）一次要等几十上百毫秒。
    */
   let nearT = 0;
   const nearTodo = new Map();
-  function nearOf(spec) {
+  function nearOf(spec, lk) {
     const [gx, gy] = spriteCell(spec.at);
-    const pre = `${spec.key}|${spec.r}|`;
+    const grp = spriteGrp(spec);
     let best = null;
-    let bd = NEAR_CELLS + 1;
-    for (const [k, v] of sprites) {
-      if (!k.startsWith(pre)) continue;
-      const [x, y] = k.slice(pre.length).split("|").map(Number);
-      const d = Math.max(Math.abs(x - gx), Math.abs(y - gy));
+    // far：动着的大件（换位的罐）附近没有就借同组最近的一张，哪怕隔得远（动着看不出光差一点）
+    let bd = spec.far ? Infinity : NEAR_CELLS + 1;
+    for (const [k, m] of spriteMeta) {
+      if (m.grp !== grp || m.lk !== lk) continue;
+      const d = Math.max(Math.abs(m.cx - gx), Math.abs(m.cy - gy));
       if (d < bd) {
         bd = d;
-        best = v;
+        best = sprites.get(k) ?? null;
       }
     }
     return best;
@@ -2710,31 +2850,38 @@ export function createLighting(o) {
   function deferExact(key, spec) {
     nearTodo.set(key, spec);
     if (nearT) return;
-    nearT = later(function go() {
+    nearT = 1;
+    whenCalm(() => {
       nearT = 0;
       if (mode !== "gl" || !sceneKey) return void nearTodo.clear();
-      if (o.busy?.()) {
-        nearT = later(go);
-        return;
-      }
       const list = [...nearTodo.values()].slice(-SPRITE_MAX);
       nearTodo.clear();
-      litSprites(list);
+      litSprites(list, false, { done: () => {} });
     });
   }
+
+  /** 在路上的（不等显卡读回、还没回来的）小图的 key：同一张不重复排。 */
+  const spriteFlying = new Set();
 
   /**
    * 同 litSprite，一批：缓存里没有的一起算、只读回一次（G.offscreenMany）。回的和 specs 一一对应。
    * near：缺的那一格先借附近的（nearOf），准确的空闲时再算。
+   * opt.calm：按哪种光算（默认现在的；预热开局以后的小图时新局笺还开着，按 false 算）。
+   * opt.done(out)：给了就不等显卡读回（有 WebGL2 时）：现在回的里只有缓存里有的，算好的读回来以后放进缓存、交给 done。
    */
-  function litSprites(specs, near = false) {
-    if (!G || mode !== "gl" || !sceneKey || typeof document === "undefined") return specs.map(() => null);
+  function litSprites(specs, near = false, opt = {}) {
+    if (!G || mode !== "gl" || !sceneKey || typeof document === "undefined") {
+      const none = specs.map(() => null);
+      opt.done?.(none);
+      return none;
+    }
+    const c = opt.calm ?? calm;
+    const lk = lightKey(c);
     const out = specs.map(() => null);
     /** 要现算的：key → { at: [specs 的下标], … } */
     const todo = new Map();
     specs.forEach((spec, i) => {
-      const [cx, cy] = spriteCell(spec.at);
-      const key = `${spec.key}|${spec.r}|${cx}|${cy}`;
+      const key = spriteKey(spec, lk);
       const hit = sprites.get(key);
       if (hit) {
         // 用到了挪到最后（最近用过的最后丢）
@@ -2742,20 +2889,24 @@ export function createLighting(o) {
         sprites.set(key, hit);
         out[i] = hit;
       } else if (todo.has(key)) todo.get(key).idx.push(i);
-      else if (near && (out[i] = nearOf(spec))) deferExact(key, spec);
+      else if (near && (out[i] = nearOf(spec, lk))) deferExact(key, spec);
+      else if (opt.done && spriteFlying.has(key)) return;
       else todo.set(key, { key, spec, idx: [i] });
     });
-    if (!todo.size) return out;
+    if (!todo.size) {
+      opt.done?.(out);
+      return out;
+    }
     // 2 倍像素就够（子抬起来最多放大到 1.43 倍）
     const sc = quality.sprite;
     const mk = (pw) => {
-      const c = make(pw, pw);
-      const g = c.getContext("2d");
+      const cv = make(pw, pw);
+      const g = cv.getContext("2d");
       g.setTransform(sc, 0, 0, sc, 0, 0);
-      return [c, g];
+      return [cv, g];
     };
     const top = slabTop();
-    const L = cfg();
+    const L = c === calm ? cfg() : cfgAs(c);
     const two = !!L.b && L.mix > 0;
     const jobs = [];
     const list = [...todo.values()];
@@ -2799,77 +2950,99 @@ export function createLighting(o) {
           },
         });
     }
-    const pxs = G.offscreenMany(jobs);
-    list.forEach((t, n) => {
-      const { pw, side, ac, spec } = t;
-      const px = pxs[two ? n * 2 : n];
-      // 黄昏：火光那一遍也算、按比例混（和整张画布一样）
-      if (two) {
-        const pb = pxs[n * 2 + 1];
-        for (let i = 0; i < px.length; i++) px[i] = Math.round(px[i] + (pb[i] - px[i]) * L.mix);
+    const gen = spriteGen;
+    /** 读回来的像素做成小图、放进缓存。 */
+    const build = (pxs) => {
+      list.forEach((t, n) => {
+        const { pw, side, ac, spec } = t;
+        const px = pxs[two ? n * 2 : n];
+        // 黄昏：火光那一遍也算、按比例混（和整张画布一样）
+        if (two) {
+          const pb = pxs[n * 2 + 1];
+          for (let i = 0; i < px.length; i++) px[i] = Math.round(px[i] + (pb[i] - px[i]) * L.mix);
+        }
+        // 读回来的行是从下往上的：翻过来放进一张 2D 画布，再只留子本身。
+        // 先按子的圆裁（clip 再 drawImage），再按底色那张图的不透明处裁（destination-in）：两道都裁，任何一道在哪台机器上不灵，
+        // 也不会把整块方的（底下的平地、子往右下投的影）带出来——不然动的那颗子四周一个方框，右、下两边发暗
+        const raw = make(pw, pw);
+        const rg = raw.getContext("2d");
+        const img = rg.createImageData(pw, pw);
+        const row = pw * 4;
+        for (let y = 0; y < pw; y++) img.data.set(px.subarray((pw - 1 - y) * row, (pw - y) * row), y * row);
+        rg.putImageData(img, 0, 0);
+        const cv = make(pw, pw);
+        const og = cv.getContext("2d");
+        og.save();
+        og.beginPath();
+        og.arc(pw / 2, pw / 2, (spec.r + 0.75) * sc, 0, Math.PI * 2);
+        og.clip();
+        og.drawImage(raw, 0, 0);
+        og.restore();
+        og.globalCompositeOperation = "destination-in";
+        og.drawImage(ac, 0, 0);
+        stats.sprites++;
+        const res = { cv, side };
+        const [cx, cy] = spriteCell(spec.at);
+        sprites.set(t.key, res);
+        spriteMeta.set(t.key, { grp: spriteGrp(spec), cx, cy, lk });
+        for (const i of t.idx) out[i] = res;
+      });
+      stats.spriteReads++;
+      // 最多留 SPRITE_MAX 张：超了丢最早的（Map 按放进去的先后排）
+      while (sprites.size > SPRITE_MAX) {
+        const old = sprites.keys().next().value;
+        sprites.delete(old);
+        spriteMeta.delete(old);
       }
-      // 读回来的行是从下往上的：翻过来放进一张 2D 画布，再只留子本身。
-      // 先按子的圆裁（clip 再 drawImage），再按底色那张图的不透明处裁（destination-in）：两道都裁，任何一道在哪台机器上不灵，
-      // 也不会把整块方的（底下的平地、子往右下投的影）带出来——不然动的那颗子四周一个方框，右、下两边发暗
-      const raw = make(pw, pw);
-      const rg = raw.getContext("2d");
-      const img = rg.createImageData(pw, pw);
-      const row = pw * 4;
-      for (let y = 0; y < pw; y++) img.data.set(px.subarray((pw - 1 - y) * row, (pw - y) * row), y * row);
-      rg.putImageData(img, 0, 0);
-      const cv = make(pw, pw);
-      const og = cv.getContext("2d");
-      og.save();
-      og.beginPath();
-      og.arc(pw / 2, pw / 2, (spec.r + 0.75) * sc, 0, Math.PI * 2);
-      og.clip();
-      og.drawImage(raw, 0, 0);
-      og.restore();
-      og.globalCompositeOperation = "destination-in";
-      og.drawImage(ac, 0, 0);
-      stats.sprites++;
-      const res = { cv, side };
-      sprites.set(t.key, res);
-      for (const i of t.idx) out[i] = res;
-    });
-    stats.spriteReads++;
-    // 最多留 SPRITE_MAX 张：超了丢最早的（Map 按放进去的先后排）
-    while (sprites.size > SPRITE_MAX) sprites.delete(sprites.keys().next().value);
+    };
+    if (opt.done && G.async) {
+      for (const t of list) spriteFlying.add(t.key);
+      G.offscreenMany(jobs, (pxs) => {
+        for (const t of list) spriteFlying.delete(t.key);
+        // 路上光变了、棋盘大小变了（缓存作废过）：这一批是按旧的光算的，不要
+        if (pxs && gen === spriteGen && mode === "gl") build(pxs);
+        opt.done(out);
+      });
+      return out;
+    }
+    build(G.offscreenMany(jobs));
+    opt.done?.(out);
     return out;
   }
 
   /**
-   * 闲下来先把这些子打过光的小图算好（board-view 画完盘面叫：盘上每颗子在它那一格上的样子），
-   * 将军一下拿起二三十颗子时就不用当场现算。specs() 到时候再取；一次空闲算一批、只读回一次。
-   * 正在播效果（feel 在转）时让开，等下一次空闲。
+   * 闲下来先把这些小图算好，到时候不用当场现算：tag 是哪一批（同一批后来的顶掉先来的），specs() 到时候再取，
+   * calm 按哪种光（默认现在的）。动静停了、空闲时一批一起算，不等显卡读回。
+   * board-view 画完盘面叫 warmSprites（盘上每颗子在它那一格上的样子，将军一下拿起二三十颗子时用）；
+   * 新局页叫 prefetch（开局那一下要用的：天元上落下的子、换位的罐，按收起新局笺以后的光）。
    */
   let warmT = 0;
-  let warmOf = null;
-  function warmSprites(specs) {
-    warmOf = specs;
+  const warmOf = new Map();
+  function prefetch(/** @type {() => any[] | null} */ specs, /** @type {{ tag?: string, calm?: boolean }} */ { tag = "board", calm: c } = {}) {
+    warmOf.set(tag, { specs, calm: c });
     if (warmT || mode !== "gl") return;
-    warmT = later(function go() {
+    warmT = 1;
+    whenCalm(() => {
       warmT = 0;
-      if (!warmOf || mode !== "gl" || !sceneKey) return;
-      if (o.busy?.()) {
-        warmT = later(go);
-        return;
+      if (mode !== "gl" || !sceneKey) return void warmOf.clear();
+      const jobs = [...warmOf.values()];
+      warmOf.clear();
+      // 同一种光的一起算（一次读回）
+      for (const lkc of [undefined, false, true]) {
+        const list = jobs.filter((j) => j.calm === lkc).flatMap((j) => j.specs() ?? []);
+        if (list.length) litSprites(list.slice(-SPRITE_MAX), false, { calm: lkc, done: () => {} });
       }
-      const list = warmOf();
-      warmOf = null;
-      if (list?.length) litSprites(list.slice(-SPRITE_MAX));
     });
   }
-
+  const warmSprites = (specs) => prefetch(specs, { tag: "board" });
   /** 棋盘坐标 (x, y) 附近（边长约 r，字本身那么大）算完光的平均颜色；没在算光回 null。从读回来的那一条边带里取。 */
   function colorAt(x, y, r = 8) {
     if (!G || mode !== "gl" || !sceneKey) return null;
-    const pw = Math.round(W * dpr);
-    const ph = Math.round(H * dpr);
     // 读回来的边带按棋盘记（各自记着读的时候棋盘在哪）：棋盘只挪了位置照用，算过光以后空闲时再换（shotStale）
     const geo = `${bw}|${bh}|${dpr}`;
     if (shotDirty || geo !== shotGeo) {
       shots.clear();
+      shotGen++;
       shotDirty = false;
       shotStale = false;
       shotGeo = geo;
@@ -2880,14 +3053,10 @@ export function createLighting(o) {
     let st = shots.get(name);
     if (!st) {
       const rect = { top: [0, 0, bw, band], bottom: [0, bh - band, bw, band], left: [0, 0, band, bh], right: [bw - band, 0, band, bh] }[name] ?? [x - r, y - r, 2 * r, 2 * r];
-      const x0 = Math.max(0, Math.floor((bx + rect[0]) * dpr));
-      const x1 = Math.min(pw, Math.ceil((bx + rect[0] + rect[2]) * dpr));
-      const y0 = Math.max(0, Math.floor((by + rect[1]) * dpr));
-      const y1 = Math.min(ph, Math.ceil((by + rect[1] + rect[3]) * dpr));
-      if (x1 <= x0 || y1 <= y0) return null;
-      // readPixels 的 y 从下往上
-      st = { x0, y0, bx, by, w: x1 - x0, h: y1 - y0, data: new Uint8Array((x1 - x0) * (y1 - y0) * 4) };
-      G.gl.readPixels(x0, ph - y1, st.w, st.h, G.gl.RGBA, G.gl.UNSIGNED_BYTE, st.data);
+      const b = shotBox(rect);
+      if (!b) return null;
+      st = { ...b, data: new Uint8Array(b.w * b.h * 4) };
+      G.gl.readPixels(b.x0, b.ry, b.w, b.h, G.gl.RGBA, G.gl.UNSIGNED_BYTE, st.data);
       shots.set(name, st);
     }
     const sum = [0, 0, 0];
@@ -2927,6 +3096,7 @@ export function createLighting(o) {
     litSprite,
     litSprites,
     warmSprites,
+    prefetch,
     board,
     /**
      * 桌上的摆件：list 是 web/feel-props.js propsFor 给的（#wrap 里的 CSS 像素），paint 是 { albedo(a, list), relief(hg, mg, e, list) }。
@@ -2985,7 +3155,7 @@ export function createLighting(o) {
       const m = modeOf();
       if (m !== mode) {
         sky = skyNow();
-        sprites.clear();
+        dropSprites();
         setMode(m);
         scheduleFlash();
         tell(skyWatchers);
@@ -3001,7 +3171,7 @@ export function createLighting(o) {
       if (next === calm) return;
       const prev = mode === "gl" && sceneKey && motionOf() !== "off" && !paused ? snapshot() : null;
       calm = next;
-      sprites.clear();
+      // 小图的 key 里带着是哪种光（窗影有没有，litSprites 的 lk）：不用扔，回到另一种光时照用
       applyShadow();
       if (mode === "gl" && sceneKey) render();
       if (prev) fadeOut(prev);

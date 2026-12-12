@@ -1046,6 +1046,25 @@ export function createXiangqiBoardView(canvas) {
       }
     },
     /**
+     * 要从 from 走到 to（她想好了、还在等最短的思考时间）：沿路和落点上这颗子打过光的样子先排上算（一批、不等显卡读回），
+     * 走子那几帧（拿起来滑过去，光按画到哪儿算）就借得到附近的，不用当场现算。
+     */
+    warmMove(/** @type {number} */ from, /** @type {number} */ to) {
+      const L = litFor(canvas);
+      const p = state?.cells[from];
+      if (!L || !px || !p) return;
+      const base = quant(geometry().step * PIECE_R);
+      const hidden = !!(p & HIDDEN) && !(state?.reveal && typeOf(p));
+      const ang = grains[from] ?? grainOf(from, p);
+      const [x0, y0] = pointOf(from);
+      const [x1, y1] = pointOf(to);
+      // 每隔约两格（光照层小图 6 像素一格，借得到左右各 NEAR_CELLS 格）取一点
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12));
+      const specs = [];
+      for (let k = 0; k <= n; k++) specs.push(litSpec(0, 0, p, hidden, ang, base, [x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n]));
+      L.litSprites(specs, false, { done: () => {} });
+    },
+    /**
      * 光照层按棋盘上 at 那一点（画布 CSS 像素）的光算好的帅（color 0）、将（1）：新局页河界正中悬着的那两枚用。
      * 回 { cv, side, r }（side 是小图的 CSS 边长，子的半径是 r）；光照层没开、还没算过光回 null。
      */

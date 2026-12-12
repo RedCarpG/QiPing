@@ -280,8 +280,8 @@ const lighting = createLighting({
     alt().refreshColors();
     paintNpLit();
   },
-  // 闲时预热子的小图：效果层在播、开局时棋盘在滑时让开（预热要从显卡读回，压在滑的那几帧上）
-  busy: () => feel.busy() || sliding(),
+  // 闲时读回、预热：效果层在播、开局时棋盘在滑、镜头压着时让开（读回压在这几帧上，显卡正忙，主线程要等它）
+  busy: () => feel.busy() || sliding() || cine.live(),
 });
 window.__boardGamesLighting = lighting;
 /** 茶杯上的热气（web/tea-steam.js）：placeSlips 摆完桌面把杯交进去。 */
@@ -4245,6 +4245,7 @@ function placeSlips() {
   renderTimeSeals();
   // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   const list = swapBowls(placed, you);
+  if (on && S.npOn) prefetchBowls(placed, b);
   const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, avoid, reach, words }) : list;
   markOnProps(on ? list : [], wr);
   renderBacking(on, wr);
@@ -4617,10 +4618,21 @@ const bowlSwap = createBowlSwap({
   },
   until: slideEnd,
   // 光照层开着：罐照光照层的光单独算一张（at 是棋盘坐标）
-  sprite: (p) => (lighting.on() ? /** @type {any} */ (lighting).litSprite({ ...bowlSprite(p), at: [p.x - propsBoard.x, p.y - propsBoard.y] }) : null),
+  sprite: (p) => (lighting.on() ? /** @type {any} */ (lighting).litSprite({ ...bowlSprite(p), at: [p.x - propsBoard.x, p.y - propsBoard.y], far: true }) : null),
 });
 /** 摆件那一次排的棋盘（#wrap 里的位置），换位时算罐打光的样子用。 */
 let propsBoard = { x: 0, y: 0, s: 0 };
+/**
+ * 新局页闲着时先把开局换罐要用的样子算好：两只罐、两种颜色各一张，按收起新局笺以后的光（开局猜错了两只罐提起来换位，
+ * 那时刚开局、显卡正忙，当场现算要等它）。罐的位置按棋盘算（棋盘滑到正中，罐跟着走，样子照用）。
+ */
+function prefetchBowls(/** @type {any[]} */ placed, /** @type {{ x: number, y: number }} */ b) {
+  if (!lighting.on()) return;
+  const bowls = placed.filter((p) => p.type === "bowl");
+  if (!bowls.length) return;
+  const colors = [...new Set(bowls.map((p) => p.color))];
+  /** @type {any} */ (lighting).prefetch(() => bowls.flatMap((p) => colors.map((c) => ({ ...bowlSprite({ ...p, color: c }), at: [p.x - b.x, p.y - b.y] }))), { tag: "np-bowls", calm: false });
+}
 
 /** 光照层没开（2d、关）时，摆件画在 #props 上；开着时这张藏起来。 */
 let props2dKey = "";

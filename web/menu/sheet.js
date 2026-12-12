@@ -825,6 +825,15 @@ export function paintNpLit() {
   const c = npBoardAt;
   const on = S.npOn && c && go.dataset.np === "1" && go.dataset.side !== "ring";
   const r = parseFloat(getComputedStyle(go).getPropertyValue("--np-r")) || 0;
+  // 开局那一下要用的子（天元上落下的那颗、猜先停下的那两点，黑白都要），闲着时按收起新局笺以后的光先算好
+  if (on && c && !xq && a.stoneSpec)
+    H.lighting.prefetch(
+      () =>
+        [1, 2].flatMap((col) =>
+          [0, 1.5 * r, -1.5 * r].map((dy) => a.stoneSpec(col, /** @type {[number, number]} */ ([c[0], c[1] + dy]))).filter(Boolean),
+        ),
+      { tag: "np-stones", calm: false },
+    );
   stones.forEach((el, i) => {
     let ls = null;
     if (on && c && r > 0 && getComputedStyle(el).display !== "none") {

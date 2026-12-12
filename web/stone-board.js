@@ -255,19 +255,28 @@ export function createStoneBoard(canvas, game) {
   }
 
   /** 光照层按 at 那一点的光算好的子；没开光照层回 null。 */
-  function litStone(/** @type {number} */ color, /** @type {number} */ base, /** @type {[number, number]} */ [ax, ay]) {
+  function litStone(/** @type {number} */ color, /** @type {number} */ base, /** @type {[number, number]} */ at, near = true) {
     const L = litFor(canvas);
     if (!L) return null;
+    // 静着画一次的（新局页悬着的子）要这一格准确的那张；动着每帧重画的可以先借附近的
+    return near ? L.litSprite(stoneSpec(color, base, at)) : L.litSprites([stoneSpec(color, base, at)])[0];
+  }
+  /**
+   * 光照层算这颗子要的那一份（litSprite 的 spec）。纹路按落在哪一格挑；动着的子缺这一格时借同色附近的一张（near：不管纹路），
+   * 动着的时候纹路本来就跟着格子换，看不出来。
+   */
+  function stoneSpec(/** @type {number} */ color, /** @type {number} */ base, /** @type {[number, number]} */ [ax, ay]) {
     const { step } = B.geometry();
     const colors = B.colors;
     const v = Math.abs(Math.round(ax / step) * 7 + Math.round(ay / step) * 13) % 8;
-    return L.litSprite({
+    return {
       key: `${kind}|${color}|${v}|${themeKey()}`,
+      near: `${kind}|${color}|${themeKey()}`,
       r: base,
       at: [ax, ay],
       albedo: (sg, x, y, rr) => paintStoneAlbedo(sg, x, y, rr, color, colors, v + 1),
       relief: (hg, mg, e, top, x, y, rr) => reliefStone(hg, mg, e, top, x, y, rr, color),
-    });
+    };
   }
 
   /** 墨晕：小图按形状缓存，画在子底下（主题给了才有；围棋的榧木盘是 0）。 */
@@ -598,8 +607,23 @@ export function createStoneBoard(canvas, game) {
     litStone(/** @type {number} */ color, /** @type {[number, number]} */ at) {
       if (!B.px) return null;
       const base = quant(B.geometry().step * R);
-      const ls = litStone(color, base, at);
+      const ls = litStone(color, base, at, false);
       return ls ? { ...ls, r: base } : null;
+    },
+    /**
+     * 这一格要落一颗 color 的子（她想好了、还在等最短的思考时间）：先把落点上那张打过光的小图排上算（不等显卡读回），
+     * 落子的那几帧（从罐里飞过来、落下，光都按落点算）就不用当场现算。
+     */
+    warmCell(/** @type {number} */ cell, /** @type {number} */ color) {
+      const L = litFor(canvas);
+      if (!L || !B.px) return;
+      const P = A.point(cell);
+      L.litSprites([stoneSpec(color, quant(B.geometry().step * R), [P.x, P.y])], false, { done: () => {} });
+    },
+    /** 光照层算 at 那一点（画布 CSS 像素）这颗子要的那一份（预热用，lighting.prefetch）；棋盘还没摆过回 null。 */
+    stoneSpec(/** @type {number} */ color, /** @type {[number, number]} */ at) {
+      if (!B.px) return null;
+      return stoneSpec(color, quant(B.geometry().step * R), at);
     },
     /**
      * 盘上落着的子不打光时的样子（和 stone() 同一套画法，不画影子）：光照层没开、还没算过光时，新局页天元上悬着的子用它。
