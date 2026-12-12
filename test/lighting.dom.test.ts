@@ -511,24 +511,76 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await off.close();
   });
 
-  it("新局页天元上悬着的两颗子用光照层打过光的小图（data-lit）；没有 WebGL 时照旧是 CSS 画的", { timeout: 120_000 }, async () => {
+  it("新局页天元上悬着的两颗子用光照层打过光的小图（data-img=lit）；没有 WebGL 时是盘上的子不打光的小图（rest）", { timeout: 120_000 }, async () => {
     const lit = (page: Page) =>
-      page.evaluate(() => [...document.querySelectorAll("#sheet-go .np-stone")].map((e: any) => [e.hasAttribute("data-lit"), /^url\("data:image\/png/.test(e.style.getPropertyValue("--np-lit"))]));
+      page.evaluate(() => [...document.querySelectorAll("#sheet-go .np-stone")].map((e: any) => [e.getAttribute("data-img"), /^url\("data:image\/png/.test(e.style.getPropertyValue("--np-img"))]));
     const page = await open({ prefs: { sides: { gomoku: "random" }, motion: "off" } });
     await page.clock.runFor(300);
     expect(await page.evaluate(() => document.getElementById("sheet").hasAttribute("data-np"))).toBe(true);
     expect(await lit(page)).toEqual([
-      [true, true],
-      [true, true],
+      ["lit", true],
+      ["lit", true],
     ]);
     await page.close();
     const flat = await open({ noGl: true, prefs: { sides: { gomoku: "random" }, motion: "off" } });
     await flat.clock.runFor(300);
     expect(await lit(flat)).toEqual([
-      [false, false],
-      [false, false],
+      ["rest", true],
+      ["rest", true],
     ]);
     await flat.close();
+  });
+
+  it("五子棋落子：紧挨着的子留在光照层里（不拿到效果层），落子过程中它们在光照画布上的颜色不变；光影关时照旧拿起来被带得一动", { timeout: 120_000 }, async () => {
+    /** 光照画布上这几格正中 5×5 的平均颜色（RGB）。 */
+    const colorsAt = (page: Page, cells: number[]) =>
+      page.evaluate((cs: number[]) => {
+        const lit = document.getElementById("lit");
+        const lr = lit.getBoundingClientRect();
+        const br = document.getElementById("board").getBoundingClientRect();
+        const sx = lit.width / lr.width;
+        const sy = lit.height / lr.height;
+        const c = document.createElement("canvas");
+        c.width = lit.width;
+        c.height = lit.height;
+        const g = c.getContext("2d");
+        g.drawImage(lit, 0, 0);
+        return cs.map((i) => {
+          const [px, py] = window.__boardGamesPointOf(i);
+          const x = Math.round((br.left - lr.left + px) * sx);
+          const y = Math.round((br.top - lr.top + py) * sy);
+          const d = g.getImageData(x - 2, y - 2, 5, 5).data;
+          const m = [0, 0, 0];
+          for (let k = 0; k < d.length; k += 4) for (let j = 0; j < 3; j++) m[j] += d[k + j] / 25;
+          return m.map(Math.round);
+        });
+      }, cells);
+    const NEAR = [96, 112, 127];
+    const page = await open({ prefs: { game: "gomoku" } });
+    await setup(page, "gomoku");
+    await settle(page);
+    await page.clock.runFor(1500);
+    const a = await colorsAt(page, NEAR);
+    // 摆的局面轮到你（执白）：下 G8（111），四周有 G9（96）、H8（112）、H7（127）
+    await page.evaluate(() => (window.__boardGamesTry(111), window.__boardGamesHush()));
+    for (const t of [16, 200, 200]) {
+      await page.clock.runFor(t);
+      // 效果层上只拿着落下来的那一颗
+      expect(await page.evaluate(() => window.__boardGamesLifted())).toEqual([111]);
+      // 那几颗还在光照画布上、颜色没变（拿走了会从子的颜色变成盘面，差上百；窗外树影在摇，只许差一点）
+      const b = await colorsAt(page, NEAR);
+      for (const [k, c] of b.entries()) for (const j of [0, 1, 2]) expect(Math.abs(c[j] - a[k][j]), `格 ${NEAR[k]}`).toBeLessThan(24);
+    }
+    await skip(page);
+    await page.close();
+    const off = await open({ prefs: { game: "gomoku", lighting: "off" } });
+    await setup(off, "gomoku");
+    await settle(off);
+    await off.evaluate(() => (window.__boardGamesTry(111), window.__boardGamesHush()));
+    await off.clock.runFor(16);
+    expect((await off.evaluate(() => window.__boardGamesLifted())).sort((x: number, y: number) => x - y)).toEqual([96, 111, 112, 127]);
+    await skip(off);
+    await off.close();
   });
 
   it("退路：没有 WebGL 走 2d（带 ?litsoft 也一样）", { timeout: 60_000 }, async () => {

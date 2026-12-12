@@ -6,7 +6,7 @@
 //   hoverHold   准备落子的呼吸悬停（一半透明、高 1.2、有影子，换点时弹簧带过去）：挂着的效果，只在挂着时转 rAF。
 //   selectHold  象棋选着的子：抬到 1.8、呼吸；放下时 putDown 0.13 秒落回去。
 // 棋盘那边给一个 adapter：point(i) → { x, y, step }、draw(g, x, y, v, opts)（画子：五子棋、围棋的 drawStone，象棋的 drawPiece）、
-//   lift(cells, on)（这些格子棋盘先不画 / 画回来）、cells()、size。
+//   lift(cells, on)（这些格子棋盘先不画 / 画回来）、cells()、size；lit()（可选）光照层开着、在算光。
 // 效果层是整页一个（main.js 里 useFeel(feel)）；没有（单元测试、别的页面）或动效「关」时什么也不播，棋盘直接画最后的样子。
 // 只有正在下的那一局播：复盘、看以前的局画的时候 moves 是 -1（或传 drop: false），board-view 都不叫这里；换一手的那一盘照播。
 
@@ -530,14 +530,16 @@ function admit(list, handle) {
 /**
  * 落下一颗子（五子棋、围棋）。by：you / her；doubt：她犹豫时先悬在哪一点上方（格子号，和落点不同才算）。返回 true 表示播了。
  * @param {{ point(i: number): { x: number, y: number, step: number }, draw(g: any, x: number, y: number, v: number, o: object): void,
- *   lift(cells: number[], on: boolean): void, cells(): ArrayLike<number>, size: number, drops: any[] }} A
+ *   lift(cells: number[], on: boolean): void, cells(): ArrayLike<number>, size: number, drops: any[], lit?: () => boolean }} A
  * @param {{ kind: "gomoku" | "go", cell: number, color: number, by?: string, doubt?: number | null }} o
  */
 export function dropStone(A, { kind, cell, color, by = "you", doubt = null }) {
   const feel = current;
   const m = motion();
   if (!feel || m === "off") return false;
-  const near = m === "normal" ? nearOf(A.cells(), A.size, cell) : [];
+  // 紧挨着的子被带得一动（跳起不到 0.1 个子高、挪不到 1 像素）。光照层开着时不拿：盘上的子是光照层整盘算的（投在盘上的影、窗影、
+  // 邻子的遮挡），效果层上画的是单颗算光的小图 + 平面的影子，一拿到效果层上光影就变了样，落定交回去才变回来；这一下小到看不出，留在盘上不动
+  const near = m === "normal" && !A.lit?.() ? nearOf(A.cells(), A.size, cell) : [];
   const cells = [cell, ...near.map((n) => n.i)];
   const dir = by === "her" ? -1 : 1;
   const P = A.point(cell);

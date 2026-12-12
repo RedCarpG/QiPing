@@ -62,8 +62,12 @@ describe.skipIf(!pw)("象棋走子：头一帧落点上没有子（页面）", (
       return a / 81;
     }, i);
 
-  /** 摆好局面（opts 给揭棋），用鼠标点子、等它拿起来，再点落点；回点完那一刻（假时钟没走）的样子。 */
-  async function play(line: string, move: string, opts: Record<string, unknown> = {}) {
+  /**
+   * 摆好局面（opts 给揭棋），用鼠标点子、等它拿起来，再点落点；回点完那一刻（假时钟没走）的样子。
+   * stall：点完以后页面卡了这么久（毫秒）才到下一帧（假时钟一下跳过去，到点的定时器、rAF 只各跑一次）：起了效果以后棋盘重画、
+   * 光照层合成算光、显卡交帧在用户机器上要这么久。
+   */
+  async function play(line: string, move: string, opts: Record<string, unknown> = {}, stall = 0) {
     const page = await open();
     await page.evaluate(([m, o]: [number[], Record<string, unknown>]) => (window.__boardGamesSetup(m, { game: "xiangqi", ...o }), window.__boardGamesHush()), [
       line ? line.split(" ").map(mv) : [],
@@ -80,6 +84,7 @@ describe.skipIf(!pw)("象棋走子：头一帧落点上没有子（页面）", (
     await page.mouse.move(x1, y1);
     await page.mouse.click(x1, y1);
     await page.evaluate(() => window.__boardGamesHush());
+    if (stall) await page.clock.fastForward(stall);
     const s = await page.evaluate(() => ({
       moves: window.__boardGames().xiangqi.moves as number,
       lifted: window.__boardGamesLifted() as number[],
@@ -107,4 +112,14 @@ describe.skipIf(!pw)("象棋走子：头一帧落点上没有子（页面）", (
       await r.page.close();
     });
   }
+
+  it("炮将军：点完以后页面卡了 450 毫秒才到头一帧，露面时子还在原处拿着、落点上没有（开头不被吞掉）", { timeout: 30_000 }, async () => {
+    const r = await play("a0a1 a6a5 b2b4 i6i5", "b4e4", {}, 450);
+    // 将军那一下从露面那一帧算起（只当走了一帧），不是已经走了 450 毫秒
+    expect(r.lead).toBeGreaterThan(1500 - 100);
+    expect(r.lifted).toContain(r.to);
+    expect(r.inkTo).toBeLessThan(8);
+    expect(r.inkFrom).toBeGreaterThan(100);
+    await r.page.close();
+  });
 });

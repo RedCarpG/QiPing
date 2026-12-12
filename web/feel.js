@@ -38,8 +38,10 @@ export const GRAINS_MAX = 48;
 /** 预热贴上去的那一个像素多久以后擦（毫秒）：隔开至少一帧。 */
 export const WARM_CLEAR = 60;
 
-/** 当场那一帧画了超过这么久（毫秒，约两帧）算卡了：刚起的那几下从画完算起（见 play）。 */
+/** 当场那一帧画了超过这么久（毫秒，约两帧）算卡了：刚起的那几下从画完算起（见 play）；头一个 rAF 来得晚过这么久也一样（见 tick）。 */
 export const SLOW_FIRST = 34;
+/** 一帧（毫秒）：头一个 rAF 来得晚时，刚起的那几下只当已经走了这么一帧。 */
+const FRAME_MS = 16;
 
 /** 效果用到的主题变量（都在 web/theme.css 和三份 options 里）。 */
 const VARS = {
@@ -290,6 +292,7 @@ export function createFeel(o) {
     frame = 0;
     ticks++;
     const t = now();
+    showStarts(t);
     // 转着时相邻两帧隔了多久：超过 50 毫秒的记下来，调试页「看数」用——显卡那边卡（现编管线）时页面主线程闲着，
     // 浏览器的长帧报告看不到，只有这里看得到。不另排 rAF：只在本来就转着时量
     if (lastTick && t - lastTick > 50) {
@@ -300,6 +303,39 @@ export function createFeel(o) {
     settle(drawAll(t, false));
     if (running.length || restless()) frame = raf(tick);
     else lastTick = 0;
+  }
+  /**
+   * 刚起、还没在屏上露过面的几下（play 记下）；露面以后要做的事（onStart：[哪一下, 做什么]）。
+   * 标了 anchor 的（象棋将军那一下）头一个 rAF 来的时候对一次时：起了以后同一段脚本里往往还有活（棋盘重画、光照层合成和算光、
+   * 显卡交这一帧），到头一个看得见的帧已经过了很久时，从这一帧算起（只当走了一帧）——不然开头（拿起、走过去）整段被吞掉，
+   * 子直接出现在落点上再播后面的。对完时再做 onStart 排的事（声音照对过的时间排，和画面对得上）。
+   */
+  const fresh = new Set();
+  /** 已经在屏上露过面的。 */
+  const shown = new WeakSet();
+  /** 最近起的那一下（onStart 跟着它）。 */
+  let newest = /** @type {any} */ (null);
+  /** @type {[any, (lag: number) => void][]} */
+  let starts = [];
+  function showStarts(/** @type {number} */ t) {
+    for (const e of running) shown.add(e);
+    if (fresh.size) {
+      for (const e of fresh) {
+        const late = t - e.t0 - FRAME_MS;
+        if (late > SLOW_FIRST) e.t0 += late;
+      }
+      fresh.clear();
+    }
+    if (!starts.length) return;
+    const list = starts;
+    starts = [];
+    for (const [e, cb] of list) {
+      try {
+        cb(Math.max(0, t - e.t0));
+      } catch (err) {
+        console.error(err);
+      }
+    }
   }
   /** 上一帧的时刻（停着时 0）；转着时超过 50 毫秒的帧间隔（最多留 20 个）。 */
   let lastTick = 0;
@@ -349,6 +385,8 @@ export function createFeel(o) {
       return handle;
     }
     running.push(e);
+    if (e.anchor) fresh.add(e);
+    newest = e;
     // 当场先画一帧：棋盘这一刻已经不画拿起来的子了，等到下一个 rAF 才画，中间会空一帧（连五那五颗、被带动的邻子一闪）
     const t1 = now();
     drawAll(t1, false);
@@ -397,6 +435,8 @@ export function createFeel(o) {
 
   /** 正在播的全跳到最后一帧、停掉。有在播的回 true。 */
   function finish() {
+    // 等着露面再排的（onStart）先排上，下面照常跳过（和起的时候就排上的一样）
+    showStarts(now());
     // 声音：还没响的不再补响（web/sound.js 的 skip）
     o.onFinish?.();
     const had = stills.size > 0;
@@ -504,6 +544,17 @@ export function createFeel(o) {
     },
     resize,
     warm,
+    /**
+     * 刚起的这一下在屏上露面时（头一个 rAF，对过时以后）再做 cb(lag)：lag 是这一下那时已经走了多少毫秒（排声音时从命中的时刻里减掉）。
+     * 没有刚起、还没露面的（动效「关」、没起效果）当场做，lag 是 0。
+     * @param {(lag: number) => void} cb
+     */
+    onStart(cb) {
+      const e = newest;
+      if (!e || !running.includes(e)) return void cb(0);
+      if (shown.has(e) || !frame) return void cb(Math.max(0, now() - e.t0));
+      starts.push([e, cb]);
+    },
     /** 有效果在播（「关」时静着停的也算）。 */
     busy: () => running.length > 0 || stills.size > 0,
     /** 正在播的还要多久播完（毫秒；没有回 0）：终局大字等最后一手落定用。 */

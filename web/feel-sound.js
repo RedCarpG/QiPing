@@ -53,10 +53,10 @@ export function shardsOf(p) {
 /**
  * 象棋走一步：落子「啪」（拍到盘面那一刻）；吃子时换成吃子那一套（来势 + 兵刃 + 鼓 + 碎），碎块落下的细响跟着；将军时力到将身上那一刻「铮」。
  * piece：走的那颗；eaten：被吃的（0 没吃）；h0：从多高拿起（选着的 1.8）；doubt：她犹豫（先悬 0.76 秒）；dragged：拖过去的（已经在手上，压实就是现在）；
- * check：checkKind() 的结果（null 不是将军）。
- * @param {{ piece: number, eaten?: number, by?: string, h0?: number, doubt?: boolean, dragged?: boolean, check?: { kind: import("./feel-moments.js").CheckKindName, mover: boolean } | null }} o
+ * check：checkKind() 的结果（null 不是将军）；lag：效果露面时已经走了多少毫秒（排在 feel 的 onStart 里时给，命中的时刻往前挪这么多）。
+ * @param {{ piece: number, eaten?: number, by?: string, h0?: number, doubt?: boolean, dragged?: boolean, check?: { kind: import("./feel-moments.js").CheckKindName, mover: boolean } | null, lag?: number }} o
  */
-export function moveSound({ piece, eaten = 0, by = "you", h0 = 0, doubt = false, dragged = false, check = null }) {
+export function moveSound({ piece, eaten = 0, by = "you", h0 = 0, doubt = false, dragged = false, check = null, lag = 0 }) {
   const m = motion();
   const far = by === "her";
   let impact = 0;
@@ -66,6 +66,9 @@ export function moveSound({ piece, eaten = 0, by = "you", h0 = 0, doubt = false,
       impact = checkCarry(0, check.mover ? check.kind : "che", m).impact;
       arrive = arriveAt(check.kind, m);
     } else impact = (doubt ? 760 : 0) + carry(0, { fx: 0, fy: 0, tx: 0, ty: 0, h0: doubt ? HEIGHT.carry : h0, motion: m }).impact;
+    // 效果露面时才排（feel 的 onStart）：那时它已经走了 lag 毫秒
+    impact -= lag;
+    arrive -= lag;
   }
   if (eaten) {
     const n = shardsOf(eaten);

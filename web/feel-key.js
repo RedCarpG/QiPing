@@ -180,6 +180,8 @@ export function checkMove(A, { from, to, piece, king, check, h0 = 0, cap = null,
   const handle = feel.play({
     dur: Math.max(m === "normal" ? CHECK_DUR : CHECK_LESS, cap ? cap.dur(IMP0) : 0, mark ? (m === "normal" ? arriveAt(kind, m) : 0) + checkMarkDur(m) : 0),
     lead: true,
+    // 将军要把将和附近二三十颗子拿到效果层上，起了以后棋盘重画、光照层算光常常卡一下：从露面那一帧算起
+    anchor: true,
     frame(c, t) {
       const step = K.step;
       const mo = c.motion;

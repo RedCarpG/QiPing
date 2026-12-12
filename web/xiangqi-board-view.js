@@ -589,10 +589,14 @@ export function createXiangqiBoardView(canvas) {
     }
     // 声音（web/feel-sound.js）：落子「啪」/ 吃子 / 将军，各在命中那一刻；动效关了照响。
     // 在动效起了以后再排：效果层当场那一帧画得久时动效从画完算起（web/feel.js 的 play），声音也得从那时算才对得上
+    // 走子的动效在屏上露面时再排（feel 的 onStart）：起了以后棋盘重画、光照层算光要是卡了一下，动效从露面那一帧算起，声音也跟着
     if (fresh && next.drop !== false) {
       const ck0 = next.check !== null && next.check !== undefined && next.check >= 0 ? checkKind(next.cells, next.check, to) : null;
       const h00 = moved ? r.h || HEIGHT.select : 0;
-      moveSound({ piece: next.cells[to], eaten, by: who, h0: h00, doubt: who === "her" && !!next.drop?.doubt, dragged, check: dragged ? null : ck0 });
+      const o = { piece: next.cells[to], eaten, by: who, h0: h00, doubt: who === "her" && !!next.drop?.doubt, dragged, check: dragged ? null : ck0 };
+      const f = dragged ? null : feelNow();
+      if (f?.onStart) f.onStart((lag) => moveSound({ ...o, lag }));
+      else moveSound(o);
     }
     // 揭棋翻开：同一个局面（认输、和）或刚走的那一步（将死）从扣着换成翻开，背面淡掉，不整盘一下换掉
     if (prev && !prev.reveal && next.reveal && (fresh || next.moves === prev.moves)) revealFx(next);
@@ -1051,6 +1055,19 @@ export function createXiangqiBoardView(canvas) {
       const base = quant(geometry().step * PIECE_R);
       const ls = litPiece(at[0], at[1], p, false, grainOf(0, p), base, at);
       return ls ? { ...ls, r: base } : null;
+    },
+    /**
+     * 盘上落着的帅（color 0）、将（1）不打光时的样子（和 piece() 同一张子面，不画影子）：光照层没开、还没算过光时，
+     * 新局页河界正中悬着的那两枚用。回 { cv, side, r }；棋盘还没摆过回 null。
+     */
+    restKing(/** @type {number} */ color) {
+      if (!px) return null;
+      const p = (color << 3) | KING;
+      const r = quant(geometry().step * PIECE_R);
+      const side = r * 2 + 4;
+      const ang = grainOf(0, p);
+      const sp = sprite(`np-rest-xq|${p}|${r}|${ang.toFixed(3)}|${fontKey() ? 1 : 0}|${themeKey()}`, side, dpr(), (sg, s) => face(sg, s / 2, s / 2, r, p, false, ang));
+      return sp ? { ...sp, r } : null;
     },
     refreshColors: () => {
       colors = readColors();

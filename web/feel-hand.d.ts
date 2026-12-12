@@ -7,6 +7,8 @@ export interface Hand {
   cells?(): ArrayLike<number>;
   size?: number;
   drops?: { end(): void }[];
+  /** 光照层开着、在算光（落子时紧挨着的子不拿到效果层上）。 */
+  lit?(): boolean;
 }
 export function useFeel(f: any): void;
 export function feelNow(): any;

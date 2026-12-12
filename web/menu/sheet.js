@@ -775,11 +775,12 @@ function renderNewPage(np, sheet) {
 
 /** 天元（象棋河界正中）在棋盘画布上的哪一点（CSS 像素）：placeNewPage 摆的时候记下。 */
 let npBoardAt = /** @type {[number, number] | null} */ (null);
-/** 光照层算好的小图 → 它的 data URL（同一张图不重复转）。 */
-const litUrls = new WeakMap();
+/** 棋盘画好的小图 → 它的 data URL（同一张图不重复转）。 */
+const imgUrls = new WeakMap();
 /**
- * 光照层开着：天元上悬着的子换成光照层按那一点的光算好的样子（和盘上落着的子一个样），CSS 画的渐变只在光照层没开、
- * 还没算过光时用。renderNewPage、placeNewPage 之后叫；光变了（main.js 的 onLight）再叫一次。
+ * 天元上悬着的子换成棋盘画好的一张小图，和盘上落着的子一个样：光照层开着、算过光时是按那一点的光算好的样子，
+ * 光照层没开（或还没算过光）时是盘上的子不打光的样子。CSS 画的渐变只在棋盘还没摆过时用。
+ * renderNewPage、placeNewPage 之后叫；光变了（main.js 的 onLight）再叫一次。
  */
 export function paintNpLit() {
   const go = $("sheet-go");
@@ -798,19 +799,24 @@ export function paintNpLit() {
       const dx = t && t !== "none" ? new DOMMatrixReadOnly(t).e : 0;
       const at = /** @type {[number, number]} */ ([c[0] + dx, c[1]]);
       // 黑子 / 帅是第一颗，白子 / 将是第二颗
-      ls = xq ? a.litKing?.(i, at) : a.litStone?.(i + 1, at);
+      const lit = xq ? a.litKing?.(i, at) : a.litStone?.(i + 1, at);
+      ls = lit ? { ...lit, how: "lit" } : null;
+      if (!ls) {
+        const rest = xq ? a.restKing?.(i) : a.restStone?.(i + 1);
+        ls = rest ? { ...rest, how: "rest" } : null;
+      }
     }
     if (!ls) {
-      el.removeAttribute("data-lit");
-      el.style.removeProperty("--np-lit");
-      el.style.removeProperty("--np-lit-size");
+      el.removeAttribute("data-img");
+      el.style.removeProperty("--np-img");
+      el.style.removeProperty("--np-img-size");
       return;
     }
-    let url = litUrls.get(ls.cv);
-    if (!url) litUrls.set(ls.cv, (url = ls.cv.toDataURL()));
-    el.setAttribute("data-lit", "");
-    el.style.setProperty("--np-lit", `url("${url}")`);
-    el.style.setProperty("--np-lit-size", `${((ls.side * r) / ls.r).toFixed(2)}px`);
+    let url = imgUrls.get(ls.cv);
+    if (!url) imgUrls.set(ls.cv, (url = ls.cv.toDataURL()));
+    el.setAttribute("data-img", ls.how);
+    el.style.setProperty("--np-img", `url("${url}")`);
+    el.style.setProperty("--np-img-size", `${((ls.side * r) / ls.r).toFixed(2)}px`);
   });
 }
 $("sheet-modes").addEventListener("click", (e) => {

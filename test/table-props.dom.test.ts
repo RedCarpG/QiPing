@@ -129,7 +129,7 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     }
   }, 60_000);
 
-  it("844×390：她那一句往上挪到罐上写（罐底下放不下整句），罐不动；压在罐上的字标上 data-on-prop、贴着笔画描晕，没有糊开的一块", async () => {
+  it("844×390：她那一句在罐底下、和罐居中（整句写不下就截断，不挪上去压罐），罐不动；字照旧描晕，没有糊开的一块", async () => {
     const page = await open(844, 390);
     const { props, board } = await state(page);
     const her = props.find((p) => p.type === "bowl" && p.color === 2)!;
@@ -149,10 +149,11 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
         blurred: document.querySelectorAll("#prop-hazes, .prop-haze").length,
       };
     });
-    expect(o.cut).toBe(false);
-    // 她那一句和她的罐叠着
-    expect(o.herline.x0 < her.x1 && her.x0 < o.herline.x1 && o.herline.y0 < her.y1 && her.y0 < o.herline.y1).toBe(true);
-    expect(o.marked).toBe(true);
+    // 她那一句在罐底下，不和罐叠着；左右和罐居中
+    expect(o.herline.y0).toBeGreaterThanOrEqual(her.y1);
+    expect(o.herline.x0 < her.x1 && her.x0 < o.herline.x1 && o.herline.y0 < her.y1 && her.y0 < o.herline.y1).toBe(false);
+    expect(Math.abs((o.herline.x0 + o.herline.x1) / 2 - (her.x0 + her.x1) / 2)).toBeLessThanOrEqual(4);
+    expect(o.marked).toBe(false);
     expect(o.shadow).not.toBe("none");
     // 摆件上不再垫糊开的一层雾
     expect(o.blurred).toBe(0);

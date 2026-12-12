@@ -2037,13 +2037,13 @@ textarea {
     opacity: 0;
   }
 }
-/* 光照层开着：天元上的子是光照层按那一点的光算好的一张（sheet.js 的 paintNpLit），和盘上落着的子一个样；
-   小图比子大一圈，按子的半径放大、居中，圆边之外裁掉。影子照旧是底下那一道 box-shadow */
-.np-center .np-stone[data-lit] {
-  background: var(--np-lit, none) center / var(--np-lit-size, 100%) no-repeat;
+/* 天元上的子是棋盘画好的一张（sheet.js 的 paintNpLit），和盘上落着的子一个样：光照层开着是按那一点的光算好的，
+   关着是盘上的子不打光的样子。小图比子大一圈，按子的半径放大、居中，圆边之外裁掉。影子照旧是底下那一道 box-shadow */
+.np-center .np-stone[data-img] {
+  background: var(--np-img, none) center / var(--np-img-size, 100%) no-repeat;
 }
 /* 象棋：帅、将的字、刻的那一圈已经在小图里 */
-.np-center[data-kind="xiangqi"] .np-stone[data-lit] {
+.np-center[data-kind="xiangqi"] .np-stone[data-img] {
   color: transparent;
   box-shadow: 0 0.2rem 0.5rem rgb(0 0 0 / 0.3);
 }

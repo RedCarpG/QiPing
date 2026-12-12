@@ -189,6 +189,20 @@ describe.skipIf(!pw)("新局页和桌上换东西的动效（页面）", () => {
     await page.close();
   }, 60_000);
 
+  it("光影关着：天元上悬着的子（五子棋、围棋的黑白子，象棋的帅、将）也是棋盘画的小图，和盘上的子同一套画法", async () => {
+    for (const game of ["gomoku", "go", "xiangqi"]) {
+      const page = await open({ game, sides: { [game]: "random" }, motion: "off" });
+      const st = await page.evaluate(() =>
+        [...document.querySelectorAll("#sheet-go .np-stone")].map((e: any) => [e.getAttribute("data-img"), /^url\("data:image\/png/.test(e.style.getPropertyValue("--np-img")), getComputedStyle(e).backgroundImage.startsWith("url(")]),
+      );
+      expect(st, game).toEqual([
+        ["rest", true, true],
+        ["rest", true, true],
+      ]);
+      await page.close();
+    }
+  }, 60_000);
+
   it("换玩法：和换棋种一样淡出、换、淡入，玩法签先亮；回到新局页不再叠右栏自己的进场；「关」直接换", async () => {
     const page = await open({ motion: "normal" });
     await page.click('#modes [data-rail="puzzle"]');

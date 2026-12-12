@@ -1501,11 +1501,14 @@ function stampMood(ch) {
   if (a) a.id = "mood-stamp";
 }
 /**
- * 竖着那一句放不下一列时：
- * 先缩字，缩到 HERLINE_MIN（矮窗口 HERLINE_MIN_LOW）一列放得下就这样。还放不下就分开写：开头到第一个逗号、句号
- * （2–14 个字，`.herline-head`）一列大字，后面的话（`.herline-tail`）在它左边两列宋体淡小字，再放不下在末尾截断、补「…」。
+ * 竖着写她那一句：
+ * 句子在结尾之前有句读（不止一个分句）就分开写（`.split`），一列放得下也分：开头到第一个句读
+ * （1–14 个字，`.herline-head`，结尾那个句读不写）一列大字，后面的话（`.herline-tail`）在它左边宋体淡小字（最多两列），放不下在末尾截断、补「…」。
+ * 只有一个分句：一列放得下照默认大字；放不下先缩字，缩到 HERLINE_MIN（矮窗口 HERLINE_MIN_LOW）一列放得下就这样，
+ * 还放不下也分开写，开头八个字一列大字。
  * 窄的地方（maxW 放不下两列）小字只写一列。坐标、数字照旧包 .num 直立（截断时也重包，不丢）。
- * 分开写时 `.split.cut`：悬停是整句，点了、回车拉开「对话」；看得见的那几段 aria-hidden，整句另放在 `.herline-full` 给读屏。
+ * 缩到下限一列还放不下的、小字截断了的是 `.split.cut`：悬停是整句，点了、回车拉开「对话」。
+ * 分开写时看得见的那几段 aria-hidden，整句另放在 `.herline-full` 给读屏。
  */
 const HERLINE_MIN = 24;
 const HERLINE_MIN_LOW = 20;
@@ -1541,14 +1544,22 @@ function fitHerline(say, avail, minFs, maxW = Infinity) {
     return cols();
   };
   say.style.fontSize = "";
-  if (cols() <= 1) {
+  // 竖写里坐标前后的半角空格是一段空白：挨着汉字的空格不写
+  const text = full.trim().replace(/(?<=[^\x00-\x7f])\s+|\s+(?=[^\x00-\x7f])/g, "");
+  // 开头那一句（到第一个句读）；后面还有话才算不止一个分句
+  const m0 = /^(.{1,14}?)[，。、：；！？,:;!?]+/.exec(text);
+  const m = m0 && /[^\s，。、：；！？,:;!?…]/.test(text.slice(m0[0].length)) ? m0 : null;
+  const fits = cols() <= 1;
+  if (fits && !m) {
     say.style.height = "";
     return;
   }
   // 一列放得下的最大字号（不小于下限）
   let lo = minFs;
   let hi = Math.floor(base);
-  if (at(lo) <= 1) {
+  // 缩到下限一列还放不下：分开写以后算截断的（悬停整句、点了拉开对话）
+  const tooLong = !fits && at(lo) > 1;
+  if (!m && !tooLong) {
     while (lo < hi) {
       const mid = Math.ceil((lo + hi) / 2);
       if (at(mid) <= 1) lo = mid;
@@ -1561,13 +1572,11 @@ function fitHerline(say, avail, minFs, maxW = Infinity) {
   // 分开写：开头一句一列大字，后面两列淡小字
   const whole = [...say.childNodes];
   const plain = say.classList.contains("plain");
-  // 竖写里坐标前后的半角空格是一段空白：挨着汉字的空格不写
-  const text = full.trim().replace(/(?<=[^\x00-\x7f])\s+|\s+(?=[^\x00-\x7f])/g, "");
-  const m = /^(.{2,14}?)[，。：；！？,:;!?]/.exec(text);
   const chars = [...text];
   // 没有早早的逗号、句号：开头八个字（不截断坐标）
   let k8 = 8;
   while (!m && k8 > 2 && /[A-Za-z0-9]/.test(chars[k8 - 1]) && /[A-Za-z0-9]/.test(chars[k8] ?? "")) k8--;
+  // 大字不写结尾那个句读（悬停、读屏是整句）
   const headChars = m ? [...m[1]] : chars.slice(0, k8);
   const head = headChars.join("");
   let rest = (m ? text.slice(m[0].length) : chars.slice(k8).join("")).trim();
@@ -1583,10 +1592,15 @@ function fitHerline(say, avail, minFs, maxW = Infinity) {
   sr.textContent = full;
   say.replaceChildren(hd, tl, sr);
   herlineWhole.set(say, { whole, plain, cut: [hd, tl, sr] });
-  say.classList.add("split", "cut");
+  say.classList.add("split");
   say.classList.toggle("plain", !brushable(head));
-  say.tabIndex = 0;
-  say.title = full;
+  // 截断了（看得见的不是整句）：悬停整句，点了、回车拉开对话
+  const cut = () => {
+    say.classList.add("cut");
+    say.tabIndex = 0;
+    say.title = full;
+  };
+  if (tooLong) cut();
   say.style.fontSize = "";
   // 开头那一列：默认大字放不下就缩，缩到下限还放不下就少写几个字，剩下的接在小字开头（不丢字）
   const big = parseFloat(getComputedStyle(say).fontSize) || base;
@@ -1631,9 +1645,12 @@ function fitHerline(say, avail, minFs, maxW = Infinity) {
         else k1 = mid - 1;
       }
       richText(tl, herlineCut(rc, k0));
+      cut();
     }
     if (say.getBoundingClientRect().width <= maxW) break;
   }
+  // 整句都写得下（短句分开写）：不定高，提议紧跟在字下面
+  if (!say.classList.contains("cut") && tailCols() <= 1) say.style.height = "";
 }
 // 分开写（截断）了的那一句：点了、回车拉开左边「对话」（里面有整句）
 $("herline-say").addEventListener("click", () => {
@@ -4061,6 +4078,8 @@ function placeSlips() {
     const lx = ch.hidden || talk ? 0 : chatTab();
     // 最高到哪：矮窗口左上「枰」右边那一段状态底下；横着压到最左那一列（棋签、玩法签）时到那一列底下（字不压字）
     const textTop = Math.max(b.y + Math.min(24, b.s * 0.04), midBottom ? midBottom + 8 : 0);
+    // 她那一句从罐 / 盒底下起，空一点（像落款）
+    const propBottom = propsOn ? leftPropBottom(S.kind, b.s, b.y) + Math.round(rootEm() * 0.8) : 0;
     const fitAt = (/** @type {number} */ top) => {
       // 提议照常跟在那一句下面；竖着放不下（那一句要截断）时，神色、那一句、提议横着排，那一句用整段高
       hl.classList.remove("beside");
@@ -4084,6 +4103,18 @@ function placeSlips() {
       const kids = [...hl.children].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect().width);
       const gap = parseFloat(getComputedStyle(hl).columnGap) || 0;
       hl.style.width = `${Math.ceil(hl.classList.contains("beside") ? kids.reduce((a, w) => a + w, 0) + gap * Math.max(0, kids.length - 1) : Math.max(0, ...kids))}px`;
+      // 在她的罐 / 盒底下：整块和罐 / 盒左右居中（像落款），只往右让开最左那一列、往左让开棋盘；
+      // 最左那一列和棋盘之间放不下这一块时照下面的摆法（挪到那一列底下）
+      const span = propsOn && top >= propBottom ? leftPropSpan(S.kind, b.s, b.x) : null;
+      const spanLo = railR ? Math.max(lx, railR + 6) : lx;
+      if (span && spanLo + hl.offsetWidth <= b.x - 4) {
+        const lo = spanLo;
+        const left = Math.max(0, lo, Math.min((span[0] + span[1]) / 2 - hl.offsetWidth / 2, b.x - 4 - hl.offsetWidth));
+        hl.style.left = `${Math.round(left)}px`;
+        hl.style.top = `${Math.round(top)}px`;
+        hl.style.maxHeight = `${Math.round(Math.max(80, bottom - top))}px`;
+        return top;
+      }
       // 和最左那一列（棋签、玩法签）同一段高时，只在它右边那一截里居中；那一截放不下，挪到那一列底下再排一次
       const mid = lx + Math.max(8, (b.x - lx - hl.offsetWidth) / 2);
       const lo = railR && mid < railR + 2 ? Math.max(lx, railR + 6) : lx;
@@ -4097,9 +4128,10 @@ function placeSlips() {
       hl.style.maxHeight = `${Math.round(Math.max(80, bottom - top))}px`;
       return top;
     };
-    const below = fitAt(Math.max(textTop, propsOn ? leftPropBottom(S.kind, b.s, b.y) + 16 : 0));
-    // 罐 / 盒底下放不下整句（要截断）：往上挪到罐 / 盒上写放得下整句就挪（字描一圈晕，markOnProps）；挪了还是截断就不挪
-    if (say.classList.contains("cut") && below > textTop + 20) {
+    const below = fitAt(Math.max(textTop, propBottom));
+    // 罐 / 盒底下几乎没地方（写不下六个字）、整句又要截断：往上挪到罐 / 盒上写放得下整句就挪（字描一圈晕，markOnProps）；
+    // 挪了还是截断就不挪。罐 / 盒底下写得下就留在底下，放不下的照常缩字、截断
+    if (say.classList.contains("cut") && below > textTop + 20 && bottom - below < 6 * minFs + 40) {
       fitAt(textTop);
       if (say.classList.contains("cut")) fitAt(below);
     }

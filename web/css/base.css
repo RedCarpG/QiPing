@@ -33,6 +33,15 @@
   font-display: swap;
   unicode-range: U+0020, U+00A0, U+2E80-2FFF, U+3000-303F, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FF01-FF5E;
 }
+/* 竖写里的句读（她那一句 .herline-say）：马善政没有竖排字形（没有 vert、vmtx），「。，」竖着还摆在字格左下、挤到下一个字上，
+   「，」是横排的样子。竖写的地方把这几个标点交给思源宋体（有 vert：句号逗号在字格右上，冒号分号、省略号转过来）。
+   不含空格：行高、基线照旧按后面的书法算（见上）。 */
+@font-face {
+  font-family: "BG Punct V";
+  src: url("../fonts/serif.woff2") format("woff2");
+  font-display: swap;
+  unicode-range: U+2026, U+3001-3002, U+3008-3011, U+FF01, U+FF08-FF09, U+FF0C, U+FF1A-FF1B, U+FF1F;
+}
 /* 终局大字（web/feel-end.js）：智莽行，只切了「胜负和认输」 */
 @font-face {
   font-family: "BG Big";
@@ -50,6 +59,8 @@
   --font-small: var(--font-song);
   /* 书法：只给她最新那一句、短的斗嘴、印章、小笺 */
   --font-brush: "BG Brush", "BG Serif", "STKaiti", "KaiTi", serif;
+  /* 竖写的书法：句读用宋体的竖排字形（BG Punct V） */
+  --font-brush-v: "BG Punct V", var(--font-brush);
   /* 坐标、数字：正常字体（书法里的 G7、J9 会变形；Cormorant 的旧式数字「1」像「I」） */
   --font-num: "BG Serif", "Noto Serif SC", Georgia, serif;
   /* 会变的数字：等宽（配 font-variant-numeric: lining-nums tabular-nums） */

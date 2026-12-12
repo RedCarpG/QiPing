@@ -485,6 +485,10 @@ describe("哪一刻出哪一声（web/feel-sound.js）", () => {
     const ck = log.find(([k]) => k === "check")!;
     expect(ck[1]).toMatchObject({ at: arriveAt("che"), piece: "che", far: true });
     log.length = 0;
+    // 效果露面时才排（lag：那时已经走了多久）：命中的时刻往前挪这么多
+    moveSound({ piece: R(ROOK), by: "her", check: { kind: "che", mover: true }, lag: 16 });
+    expect(log.find(([k]) => k === "check")![1].at).toBe(arriveAt("che") - 16);
+    log.length = 0;
     setMotionPref("off");
     moveSound({ piece: R(PAWN), eaten: B(PAWN), check: { kind: "bing", mover: true } });
     expect(log.find(([k]) => k === "crack")![1]).toMatchObject({ at: 0, by: "bing", n: 4 });

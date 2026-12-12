@@ -252,8 +252,9 @@ describe("将军，按棋子", () => {
     const to = toOf(mv("a2e2"));
     const A = { ...s.A, check: () => "#c23b22", grid: () => "#333333" };
     checkMove(A, { from: mv("a2e2") & 127, to, piece: s.cells[to], king, check: checkKind(s.cells, king, to) });
-    // 落下（560 毫秒）以后弦在抖：这一帧画的线
-    s.loop.step(700);
+    // 落下（560 毫秒）以后弦在抖：这一帧画的线（头一帧照常一帧以后来，不然将军那一下从头一帧算起）
+    s.loop.step(16);
+    s.loop.step(684);
     s.strokes.length = 0;
     s.loop.step(16);
     expect(s.strokes.length).toBeGreaterThanOrEqual(2);
@@ -272,7 +273,8 @@ describe("将军，按棋子", () => {
     expect(s.lifted.has(king)).toBe(true);
     expect(s.lifted.has(ck!.screen!)).toBe(true);
     expect(s.feel.remaining("lead")).toBe(CHECK_DUR);
-    s.loop.step(CHECK_DUR + 10);
+    s.loop.step(16);
+    s.loop.step(CHECK_DUR);
     expect(s.lifted.size).toBe(0);
     const l = setup("less", { cols: 9, n: 90 });
     g.pos.cells.forEach((v: number, i: number) => (l.cells[i] = v));

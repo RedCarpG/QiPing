@@ -462,7 +462,7 @@
   margin: 0;
   writing-mode: vertical-rl;
   max-block-size: none;
-  font: 400 var(--fs-300)/var(--lh-tight) var(--font-brush);
+  font: 400 var(--fs-300)/var(--lh-tight) var(--font-brush-v);
   letter-spacing: var(--ls-label);
   max-height: 100%;
   min-height: 0;
@@ -496,9 +496,9 @@
   white-space: nowrap;
 }
 .herline-say.plain {
-  font-family: "STKaiti", "KaiTi", var(--font-song);
+  font-family: "BG Punct V", "STKaiti", "KaiTi", var(--font-song);
 }
-/* 一列放不下时分开写（main.js fitHerline）：开头那一句一列大字，后面的话在它左边两列宋体淡小字；
+/* 分开写（main.js fitHerline，句子在结尾之前有句读、或一列放不下）：开头那一句一列大字，后面的话在它左边两列宋体淡小字；
    字数多的那档缩字（.long）不管这里，开头一列照默认大字 */
 .herline-say.split {
   font-size: var(--fs-300);

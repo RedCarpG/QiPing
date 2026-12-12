@@ -137,6 +137,55 @@ describe("效果层（web/feel.js）", () => {
     expect(seen).toEqual([0, SLOW_FIRST + 16]);
   });
 
+  it("anchor：起了以后同一段脚本里还有重活、头一个 rAF 来得晚时，从露面那一帧算起（只当走了一帧）；不标的照真时间", () => {
+    const { loop, feel } = setup();
+    const a: number[] = [];
+    const b: number[] = [];
+    feel.play({ dur: 1500, anchor: true, frame: (_c, t) => void a.push(t) });
+    feel.play({ dur: 1500, frame: (_c, t) => void b.push(t) });
+    // play 返回以后棋盘重画、光照层算光又卡了 300 毫秒，头一个 rAF 才来
+    loop.wait(284);
+    loop.step(16);
+    expect(a).toEqual([0, 0, 16]);
+    expect(b.at(-1)).toBe(300);
+    loop.step(16);
+    expect(a.at(-1)).toBe(32);
+    expect(feel.remaining("lead")).toBe(0);
+    // 来得不晚（≤ SLOW_FIRST + 一帧）：照常
+    const { loop: l2, feel: f2 } = setup();
+    const c: number[] = [];
+    f2.play({ dur: 600, anchor: true, frame: (_c, t) => void c.push(t) });
+    l2.wait(30);
+    l2.step(16);
+    expect(c).toEqual([0, 46]);
+  });
+
+  it("onStart：刚起的这一下露面（头一个 rAF、对过时）才做，lag 是那时已经走了多久；没有在播的、「关」当场做", () => {
+    const { loop, feel } = setup();
+    const lags: number[] = [];
+    feel.play({ dur: 1500, anchor: true, frame: () => {} });
+    feel.onStart((lag) => lags.push(lag));
+    expect(lags).toEqual([]);
+    loop.wait(284);
+    loop.step(16);
+    expect(lags).toEqual([16]);
+    // 不标 anchor 的：lag 照真时间（排声音时从命中里减掉，和画面对得上）
+    feel.play({ dur: 400, frame: () => {} });
+    feel.onStart((lag) => lags.push(lag));
+    loop.step(40);
+    expect(lags).toEqual([16, 40]);
+    // 起了还没露面就被跳过（点一下、Esc）：先做（声音照常排上，再由 onFinish 跳过）
+    feel.play({ dur: 400, frame: () => {} });
+    feel.onStart((lag) => lags.push(lag));
+    feel.finish();
+    expect(lags).toEqual([16, 40, 0]);
+    const off = setup("off");
+    off.feel.play({ dur: 400, frame: () => {} });
+    off.feel.onStart((lag) => lags.push(lag));
+    expect(lags.at(-1)).toBe(0);
+    expect(off.loop.asked()).toBe(0);
+  });
+
   it("finish()：跳到最后一帧、叫 done、停掉", () => {
     const { loop, feel } = setup();
     const seen: number[] = [];

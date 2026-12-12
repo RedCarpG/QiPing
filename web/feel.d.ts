@@ -24,6 +24,8 @@ export interface Effect {
   stillFrame?(c: FeelCtx): void;
   /** 要整段播完才起终局大字（E5 关键一手、将死）。 */
   lead?: boolean;
+  /** 头一个 rAF 来得晚（同一段脚本里起了以后还有重活）时从那一帧算起，开头不被吞掉（象棋将军那一下）。 */
+  anchor?: boolean;
   /** 尾巴（象棋硝烟）：不算进 remaining()。 */
   tail?: boolean;
 }
@@ -40,6 +42,8 @@ export interface Feel {
   resize(w: number, h?: number): void;
   /** 预热：画在一张离屏画布上，再裁剪到 (x, y) 那一个设备像素里贴到效果层，60 毫秒后擦掉；正在播、动效「关」时不画，回 false。 */
   warm(x: number, y: number, draw: (g: any) => void): boolean;
+  /** 刚起的这一下在屏上露面时（头一个 rAF，对过时以后）再做 cb(lag)；没有刚起的当场做（lag 0）。 */
+  onStart(cb: (lag: number) => void): void;
   busy(): boolean;
   remaining(tag?: "lead"): number;
   spinning(): boolean;

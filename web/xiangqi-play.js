@@ -1599,6 +1599,8 @@ export function createXiangqi(ctx) {
     boardCells: () => view.cells(),
     /** 新局页河界正中悬着的帅、将：光照层按 at 那一点的光算好的样子（color 0 红 1 黑；没开光照层回 null）。 */
     litKing: (color, at) => view.litKing(color, at),
+    /** 同上，光照层没开、还没算过光时：盘上落着的帅、将不打光的样子。 */
+    restKing: (color) => view.restKing(color),
     home(before) {
       if (!view.home(before, youColor())) return false;
       // 新局一开就排上的开局分析、她的第一手已经起头了：先停下，归位播完再算（一片片在主线程上跑，会抢动画的帧）

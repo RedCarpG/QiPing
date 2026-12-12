@@ -415,6 +415,8 @@ export function createStoneBoard(canvas, game) {
     get size() {
       return game.size();
     },
+    /** 光照层开着、在算光：盘上的子是光照层整盘算的（投影、窗影、邻子的遮挡），效果层画的单颗对不上。 */
+    lit: () => !!litFor(canvas),
     drops,
   };
   /** 在别的画布上按这块棋盘的格距画一颗子（效果层画抬起的子用）：x、y 是画布坐标，o.h 是高度。 */
@@ -598,6 +600,28 @@ export function createStoneBoard(canvas, game) {
       const base = quant(B.geometry().step * R);
       const ls = litStone(color, base, at);
       return ls ? { ...ls, r: base } : null;
+    },
+    /**
+     * 盘上落着的子不打光时的样子（和 stone() 同一套画法，不画影子）：光照层没开、还没算过光时，新局页天元上悬着的子用它。
+     * 回 { cv, side, r }（side 是小图的 CSS 边长，子的半径是 r）；棋盘还没摆过回 null。
+     */
+    restStone(/** @type {number} */ color) {
+      if (!B.px) return null;
+      const r = quant(B.geometry().step * R);
+      const side = r * 2 + 4;
+      const sp = sprite(`np-rest|${kind}|${color}|${r}|${litFor(canvas) ? 1 : 0}|${themeKey()}`, side, dpr(), (sg, s) => {
+        const keep = { g: B.g, albedo: B.albedo };
+        B.g = sg;
+        B.albedo = false;
+        try {
+          // 按格距画的子半径是 step × R；小图里照 r 画，所以临时缩一下（stone() 只认 scale）
+          stone(s / 2, s / 2, color, { shadow: false, scale: r / (B.geometry().step * R), at: null });
+        } finally {
+          B.g = keep.g;
+          B.albedo = keep.albedo;
+        }
+      });
+      return sp ? { ...sp, r } : null;
     },
     refreshColors: () => {
       B.colors = readColors();

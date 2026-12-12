@@ -354,7 +354,7 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.close();
   }, 30_000);
 
-  it("竖写她那一句：长句分开写——开头那一句一列大字，后面两列淡小字、放不下截断「…」；坐标立着；悬停整句，点了、回车拉开对话；读屏念整句", async () => {
+  it("竖写她那一句：不止一个分句就分开写——开头那一句（不写结尾的句读）一列大字，后面两列淡小字、放不下截断「…」；坐标立着；截断的悬停整句，点了、回车拉开对话；读屏念整句", async () => {
     const page = await open();
     await playing(page);
     const say = (text: string) =>
@@ -390,6 +390,16 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     let h = await look();
     expect(h).toMatchObject({ cols: 1, cut: false, split: false, head: null, title: "" });
     expect(h.fs).toBeGreaterThan(30);
+    // 两个分句的短句（一列放得下）也分开写：开头「请」一列大字（不写「。」），后面淡小字；整句都看得见，不算截断
+    const OPEN = "请。慢慢来，不着急。";
+    await say(OPEN);
+    await page.clock.runFor(1500);
+    h = await look();
+    expect(h).toMatchObject({ split: true, cut: false, head: "请", tail: "慢慢来，不着急。", headCols: 1, tailCols: 1, headHidden: "true", title: "", tab: -1, clear: true });
+    expect(h.tailFs).toBeLessThan(h.fs * 0.7);
+    // 大字 + 去掉的那个句读 + 小字 = 整句；悬停、读屏是整句原文
+    expect(h.head + "。" + h.tail).toBe(OPEN);
+    expect(h.all.endsWith(OPEN)).toBe(true);
     await say(LONG);
     await page.clock.runFor(1500);
     h = await look();
@@ -399,7 +409,7 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     expect(h.tailFs).toBeLessThan(h.fs * 0.7);
     expect(h.tailCols).toBeGreaterThanOrEqual(1);
     expect(h.tailCols).toBeLessThanOrEqual(2);
-    // 这一句后面的话两列放得下：整段都在，不截断
+    // 这一句后面的话两列放得下：整段都在，不截断（大字 + 去掉的那个句读 + 小字 = 整句）
     expect(h.head + "，" + h.tail).toBe(LONG);
     // 读屏那一份是整句
     expect(h.all.endsWith(LONG)).toBe(true);
@@ -413,7 +423,8 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.clock.runFor(500);
     const again = await look();
     expect(again).toMatchObject({ split: true, head: h.head, tail: h.tail });
-    expect(again.all.split(LONG).length).toBe(2);
+    // 看得见的两段加读屏那一份整句（没有多放一份）
+    expect(again.all).toBe(again.head! + again.tail! + LONG);
     await page.click("#herline-say");
     await page.clock.runFor(500);
     expect(await page.evaluate(() => document.getElementById("chat").classList.contains("open"))).toBe(true);
@@ -445,6 +456,125 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.clock.runFor(1500);
     h = await look();
     expect(h).toMatchObject({ cut: false, split: false, all: "好。", title: "", tab: -1 });
+    await page.close();
+  }, 30_000);
+
+  it("竖写她那一句整块在她的罐正下方：左右和罐居中（差不过 4px），不压罐、不压棋盘和最左那一列（1200×780、900×640）", async () => {
+    for (const size of [
+      { width: 1200, height: 780 },
+      { width: 900, height: 640 },
+    ]) {
+      const page = await open({}, size);
+      await playing(page);
+      for (const text of ["请。慢慢来，不着急。", "这盘慢慢下。", LONG]) {
+        await page.evaluate((t: string) => window.__deliver({ type: "her", id: `c${t.length}`, kind: "moment", text: t, via: "model", done: true, turn: 6 }), text);
+        await page.clock.runFor(1500);
+        await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
+        await page.clock.runFor(200);
+        const g = await page.evaluate(() => {
+          const wr = document.getElementById("wrap")!.getBoundingClientRect();
+          const rel = (r: any) => ({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top });
+          const bowl = (window.__boardGamesProps() as any[]).find((p) => p.type === "bowl" && p.color === 2);
+          const rect = (id: string) => rel(document.getElementById(id)!.getBoundingClientRect());
+          return { bowl, hl: rect("herline"), board: rect("board"), kinds: rect("kinds"), modes: rect("modes") };
+        });
+        const tag = `${size.width}×${size.height} ${text.slice(0, 6)}`;
+        const { bowl, hl } = g;
+        const hit = (a: any, b: any) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+        expect(hl.y0, `${tag} 在罐下面`).toBeGreaterThanOrEqual(bowl.y1);
+        expect(hl.y0 - bowl.y1, `${tag} 离罐底只空一点`).toBeLessThan(24);
+        expect(Math.abs((hl.x0 + hl.x1) / 2 - (bowl.x0 + bowl.x1) / 2), `${tag} 和罐居中`).toBeLessThanOrEqual(4);
+        expect(hit(hl, bowl), `${tag} 不压罐`).toBe(false);
+        expect(hl.x1, `${tag} 不压棋盘`).toBeLessThanOrEqual(g.board.x0);
+        expect(hit(hl, g.kinds) || hit(hl, g.modes), `${tag} 不压最左那一列`).toBe(false);
+      }
+      await page.close();
+    }
+  }, 60_000);
+
+  it("竖写她那一句的句读是竖排的：小字里的「。，」在字格右上（不在左下挤着下一个字）；大字不写结尾的句读", async () => {
+    const page = await open();
+    await playing(page);
+    await page.evaluate(() => window.__deliver({ type: "her", id: "pu", kind: "moment", text: "请。慢慢来，不着急。", via: "model", done: true, turn: 6 }));
+    await page.clock.runFor(1500);
+    await page.evaluate(() => document.fonts.ready);
+    // 逐字写出的遮罩播完
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
+    await page.clock.runFor(100);
+    // 某一段里第 n 个某字的字格
+    const cell = (sel: string, ch: string) =>
+      page.evaluate(
+        ([sel, ch]) => {
+          const e = document.querySelector(sel)!;
+          const w = document.createTreeWalker(e, 4 /* NodeFilter.SHOW_TEXT */);
+          for (let t = w.nextNode(); t; t = w.nextNode()) {
+            const i = (t.textContent ?? "").indexOf(ch);
+            if (i < 0) continue;
+            const r = document.createRange();
+            r.setStart(t, i);
+            r.setEnd(t, i + ch.length);
+            const b = r.getBoundingClientRect();
+            return { x: b.left, y: b.top, width: b.width, height: b.height };
+          }
+          return null;
+        },
+        [sel, ch],
+      );
+    // 字格里墨的重心（0–1，左上是 0）：截那一格，在页面里解码数深色的点
+    const ink = async (sel: string, ch: string) => {
+      const box = await cell(sel, ch);
+      expect(box, `${sel} ${ch}`).not.toBeNull();
+      const png = await (page as unknown as { screenshot(o: object): Promise<Buffer> }).screenshot({ clip: box });
+      return page.evaluate(async (b64: string) => {
+        const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const bmp = await (window as any).createImageBitmap(new Blob([bin], { type: "image/png" }));
+        const c = document.createElement("canvas");
+        c.width = bmp.width;
+        c.height = bmp.height;
+        const g = c.getContext("2d")!;
+        g.drawImage(bmp, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data;
+        const lumAt = (i: number) => 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        // 比纸色深一截的算墨（小字是淡墨）
+        let paper = 0;
+        for (let i = 0; i < d.length; i += 4) paper = Math.max(paper, lumAt(i));
+        let sx = 0;
+        let sy = 0;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (lumAt(i) > paper - 60) continue;
+          const p = i / 4;
+          sx += p % c.width;
+          sy += Math.floor(p / c.width);
+          n++;
+        }
+        return { cx: sx / n / c.width, cy: sy / n / c.height, n };
+      }, png.toString("base64"));
+    };
+    expect(await page.evaluate(() => document.querySelector(".herline-head")!.textContent)).toBe("请");
+    for (const [sel, ch] of [
+      [".herline-tail", "，"],
+      [".herline-tail", "。"],
+    ] as const) {
+      const k = await ink(sel, ch);
+      expect(k.n, `${sel} ${ch} 有墨`).toBeGreaterThan(3);
+      expect(k.cx, `${sel} ${ch} 靠右`).toBeGreaterThan(0.5);
+      expect(k.cy, `${sel} ${ch} 靠上`).toBeLessThan(0.5);
+    }
+    // 只有一个分句的整列大字：书法里的「。」也是竖排的（BG Punct V，宋体的竖排字形）
+    await page.evaluate(() => window.__deliver({ type: "her", id: "pu1", kind: "moment", text: "这盘慢慢下。", via: "model", done: true, turn: 7 }));
+    await page.clock.runFor(1500);
+    await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
+    await page.clock.runFor(100);
+    expect(await page.evaluate(() => document.getElementById("herline-say")!.classList.contains("split"))).toBe(false);
+    const whole = await ink("#herline-say", "。");
+    expect(whole.n, "整列 。 有墨").toBeGreaterThan(3);
+    expect(whole.cx, "整列 。 靠右").toBeGreaterThan(0.5);
+    expect(whole.cy, "整列 。 靠上").toBeLessThan(0.5);
+    // 竖写那一句的句读用宋体的竖排字形，字还是书法
+    const fam = await page.evaluate(() => getComputedStyle(document.getElementById("herline-say")!).fontFamily);
+    expect(fam.startsWith('"BG Punct V"')).toBe(true);
+    expect(fam).toContain("BG Brush");
     await page.close();
   }, 30_000);
 

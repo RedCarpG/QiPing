@@ -287,6 +287,8 @@ export function xqCheckHaze(A, { king, from, kind }) {
   return feel.play({
     dur: normal ? HAZE.dur : HAZE.lessDur,
     tail: true,
+    // 和将军那一下一起对时（见 checkMove）
+    anchor: true,
     frame(c, t) {
       const h = checkHaze(t, kind, c.motion);
       const { W, H, g } = c;

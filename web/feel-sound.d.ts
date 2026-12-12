@@ -11,6 +11,7 @@ export function moveSound(o: {
   doubt?: boolean;
   dragged?: boolean;
   check?: { kind: string; mover: boolean } | null;
+  lag?: number;
 }): void;
 export function goCaptureSound(n: number, at: number): void;
 export const END_HIT: Readonly<{ win: number; lose: number; draw: number; resign: number }>;
