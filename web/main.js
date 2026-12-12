@@ -65,7 +65,7 @@ import { KIND_NAME, createFader, kindOfKey, ruleVariants, sheetModes, sideOf, si
 import { inkSvg, plateInkSvg } from "./ink.js";
 import { colophon, endFacts, endHead } from "./end-card.js";
 import { exportName as goExportName, toSgf } from "./go-export.js";
-import { brushable, modeText, richText, thinkingNode, whenText } from "./side.js";
+import { brushable, feedFollow, feedToEnd, modeText, richText, thinkingNode, whenText } from "./side.js";
 import { S, host } from "./page-state.js";
 import { backToReview, goTryFrom, tryFromHere, xqTryFrom } from "./review/branch.js";
 import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contest.js";
@@ -902,6 +902,8 @@ const QUIET_TYPES = new Set(["game-start", "move", "xq-move", "go-move", "ply", 
 const send = (data) => {
   if (data?.type === "game-end" && (data.mode === "play" || data.mode === "guide")) {
     endFresh = { game: data.game, result: data.result, resigned: !!data.resigned };
+    // 一盘下完：往上翻着的也不算了，对话跟到她终局说的那句
+    delete $("feed").dataset.stuck;
     const t0 = startedAt[data.game];
     endCard = { ...data, ms: t0 ? Date.now() - t0 : null, at: new Date() };
   }
@@ -1734,6 +1736,8 @@ function renderChat() {
   if (!S.chatOpen && pg.parentNode !== $("side")) $("side").insertBefore(pg, $("p-primer"));
   if (S.chatOpen) pg.hidden = false;
   pg.inert = false;
+  // 拉开（点开、悬停、下完自动拉开）一律从最新那一句看起：挪进纸里以后才量得到高，直接跳过去不滑
+  if (opened) feedToEnd($("feed"));
   if (S.chatOpen) ageFeed();
   if (opened) queueMicrotask(riseTalk);
   renderLedger();
@@ -1781,6 +1785,7 @@ const talkFocus = () => {
   const a = document.activeElement;
   return !!a && a !== $("ask") && $("chat-panel").contains(a);
 };
+feedFollow($("feed"));
 $("chat-panel").addEventListener("pointerenter", () => clearTalk(true));
 $("chat-panel").addEventListener("focusin", () => talkFocus() && clearTalk(true));
 for (const ev of ["pointerleave", "focusout"]) $("chat-panel").addEventListener(ev, () => clearTalk(false));
@@ -1926,8 +1931,6 @@ function toggleChat(open = !S.chatOpen, { hover = false } = {}) {
   // 换回对话那一格；不走那一格的点击（它会关掉右边正看着的以前那一局）
   if (open && S.sub !== "live") S.sub = "live";
   render();
-  // 纸里的对话从最新那一句看起
-  if (S.chatOpen) $("feed").scrollTop = $("feed").scrollHeight;
   // preventScroll：纸刚开始滑进来时还在窗口外面，聚焦会把整张桌子（溢出藏起来的那一层）卷过去
   // 没有模型时没有输入框：焦点留在「对话」那个纸签上。悬停拉开的不抢焦点（手还在棋盘边上，键盘照旧给棋盘）
   if (hover) return;

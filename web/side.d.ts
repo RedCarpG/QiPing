@@ -16,7 +16,11 @@ export function tpLine(node: HTMLElement, text: string): void;
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function richText(node: HTMLElement, text: string): void;
 export function thinkingNode(label?: string): HTMLElement;
-export function renderFeed(box: HTMLElement, entries: any[], o?: { stickBottom?: boolean; onSee?: ((e: any) => void) | null }): void;
+export function feedGap(box: HTMLElement): number;
+export function feedLine(box: HTMLElement): number;
+export function feedToEnd(box: HTMLElement, smooth?: boolean): void;
+export function feedFollow(box: HTMLElement): void;
+export function renderFeed(box: HTMLElement, entries: any[], o?: { stickBottom?: boolean; smooth?: boolean; onSee?: ((e: any) => void) | null }): void;
 export function whenText(ts: number, now?: number): string;
 export function modeText(mode: string, level: any): string;
 export function renderRecords(ul: HTMLElement, rows: any[], o: { selected?: any; liveId?: any; sealedIds?: any; now?: number; onPick?: any; onNew?: any }): void;

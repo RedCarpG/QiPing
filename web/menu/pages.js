@@ -471,7 +471,7 @@ function renderGamePage() {
   const live = H.alt().started;
   if (shown === "live") {
     // 亲手下：比完了的那一行、她说的接在「本局」最底下
-    renderFeed($("feed"), S.branch?.hand ? [...S.feed, ...handFeed()] : S.feed, { onSee: H.seeMove });
+    renderFeed($("feed"), S.branch?.hand ? [...S.feed, ...handFeed()] : S.feed, { onSee: H.seeMove, smooth: motion() === "normal" });
     const quick = $("quick");
     // 围棋的快捷问题（G2）：指点「提示 · 这步怎么样」，对弈「这步怎么样 · 我是不是要输了」（和五子棋、象棋一样两个）；停一手在上面那一块
     // 下着的那一盘（围棋在启蒙里时不出）：五子棋、象棋照玩法，围棋不是指点就当对弈

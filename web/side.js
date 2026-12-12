@@ -97,12 +97,13 @@ export function thinkingNode(label = "她在想") {
 /**
  * 这一局的记录。entries：{ kind: "her", text, thinking, long } | { kind: "you", text, via } | { kind: "mv", text } | { kind: "act", text, title, onClick }（你那边的一个按钮）。
  * 最新那句她说的在最下面、大一号；书法只给它（短的时候）。
+ * stickBottom：原来就在底部附近（差不到一行），或者没往上翻过（box.dataset.stuck 不是 "no"，见 feedFollow），画完跟到最新一句；smooth 时平滑滚过去。
  * @param {HTMLElement} box
  * @param {any[]} entries
- * @param {{ stickBottom?: boolean, onSee?: ((see: any) => void) | null }} [o]
+ * @param {{ stickBottom?: boolean, smooth?: boolean, onSee?: ((see: any) => void) | null }} [o]
  */
-export function renderFeed(box, entries, { stickBottom = true, onSee = null } = {}) {
-  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 24;
+export function renderFeed(box, entries, { stickBottom = true, smooth = false, onSee = null } = {}) {
+  const atBottom = feedGap(box) < feedLine(box);
   box.textContent = "";
   let latest = -1;
   for (let k = entries.length - 1; k >= 0; k--)
@@ -175,7 +176,48 @@ export function renderFeed(box, entries, { stickBottom = true, onSee = null } = 
   });
   // 最近几句按标点断行（要量，只排看得见的那几句）
   for (const p of [...box.querySelectorAll(".e.her > p")].slice(-6)) phraseWrap(/** @type {HTMLElement} */ (p));
-  if (stickBottom && (atBottom || box.dataset.stuck !== "no")) box.scrollTop = box.scrollHeight;
+  if (stickBottom && (atBottom || box.dataset.stuck !== "no")) feedToEnd(box, smooth);
+}
+
+/** 离最底还有多少像素（藏着时是 0）。 */
+export const feedGap = (/** @type {HTMLElement} */ box) => box.scrollHeight - box.scrollTop - box.clientHeight;
+/** 一行字高（「底部附近」就是差不到这么多）；量不到时 24。 */
+export function feedLine(/** @type {HTMLElement} */ box) {
+  const h = parseFloat(getComputedStyle(box).lineHeight);
+  return h > 0 ? h : 24;
+}
+/**
+ * 滚到最新一句。smooth：平滑滚过去（动效「正常」时）；滚着的时候 dataset.auto 标着，feedFollow 不把中途那几下当成人往上翻。
+ * @param {HTMLElement} box
+ */
+export function feedToEnd(box, smooth = false) {
+  delete box.dataset.stuck;
+  if (feedGap(box) < 1) return;
+  if (!smooth) {
+    delete box.dataset.auto;
+    box.scrollTop = box.scrollHeight;
+    return;
+  }
+  box.dataset.auto = "1";
+  box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+}
+/**
+ * 记下人自己往上翻了没有（box.dataset.stuck = "no"）：翻上去看旧话时新话进来不把他拉回去；自己滚回底部附近又跟着。
+ * 代码在平滑滚的那一段（dataset.auto）不算；人一动滚轮、手指、键盘就算他的。
+ * @param {HTMLElement} box
+ */
+export function feedFollow(box) {
+  box.addEventListener("scroll", () => {
+    if (box.dataset.auto) return;
+    if (feedGap(box) < feedLine(box)) delete box.dataset.stuck;
+    else box.dataset.stuck = "no";
+  });
+  // 平滑滚的途中又长了一截（新的一句排好、断行以后变高）：滚完差的那点直接补上
+  box.addEventListener("scrollend", () => {
+    if (box.dataset.auto && box.dataset.stuck !== "no" && feedGap(box) >= 1) box.scrollTop = box.scrollHeight;
+    delete box.dataset.auto;
+  });
+  for (const ev of ["wheel", "touchstart", "keydown"]) box.addEventListener(ev, () => delete box.dataset.auto, { passive: true });
 }
 
 /** 「今天 21:40」「昨天 23:12」「11-13 20:50」。 */
