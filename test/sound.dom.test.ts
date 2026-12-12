@@ -19,6 +19,11 @@ const COUNT = `
   const Real = window.AudioContext;
   window.AudioContext = class extends Real { constructor(...a) { super(...a); window.__acMade++; } };
 `;
+/** 不给 WebGL：光影开着也走 2d 退路（窗外的声音只看光影那一项设置，不用真的起光照层）。 */
+const NO_GL = `
+  const realCtx = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : realCtx.call(this, t, ...a); };
+`;
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal" };
 const C15 = "ABCDEFGHIJKLMNO";
 const at15 = (n: string) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
@@ -43,6 +48,7 @@ describe.skipIf(!pw)("声音（页面）", () => {
   async function open(prefs: Record<string, unknown> = {}) {
     const page = await browser.newPage({ viewport: { width: 1200, height: 780 } });
     await page.addInitScript(COUNT);
+    await page.addInitScript(NO_GL);
     await pauseClock(page, new Date("2026-11-22T12:00:01+08:00"));
     await page.goto(base);
     await page.waitForFunction(() => !!window.__deliver);
@@ -201,7 +207,7 @@ describe.skipIf(!pw)("声音（页面）", () => {
   });
 
   it("音效：音量板、设置里同一个开关；关了下棋不出声、存进偏好，环境照开；音效、环境、曲全关时图标是静音，静音那一排不变", { timeout: 30_000 }, async () => {
-    const page = await open({ sound: true, volume: 60, music: false });
+    const page = await open({ sound: true, volume: 60, music: false, lighting: "live" });
     const icon = () => page.evaluate(() => document.getElementById("vol-btn").dataset.icon);
     const last = () => page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs);
     await gomoku(page);
@@ -253,7 +259,7 @@ describe.skipIf(!pw)("声音（页面）", () => {
   });
 
   it("环境（环境声）：声音关着时那一行不出现；开了默认开，跟着调试页指定的天起对应的底；点「关」存进偏好、收掉；声音层暂停时也收掉", { timeout: 30_000 }, async () => {
-    const page = await open({ tab: "settings" });
+    const page = await open({ tab: "settings", lighting: "live" });
     const amb = () => page.evaluate(() => window.__boardGamesAmbient.state());
     const row = () => page.evaluate(() => document.getElementById("ambient-row").hidden);
     expect(await row()).toBe(true);
@@ -289,6 +295,32 @@ describe.skipIf(!pw)("声音（页面）", () => {
     expect(await row()).toBe(true);
     expect((await amb()).beds).toEqual([]);
     expect(await made(page)).toBe(1);
+    await page.close();
+  });
+
+  it("光影关着没有环境声（设置里环境照旧开着），落子照响；光影开、关之间换当场起、收", { timeout: 30_000 }, async () => {
+    const page = await open({ sound: true, volume: 60, lighting: "off" });
+    const amb = () => page.evaluate(() => window.__boardGamesAmbient.state());
+    await page.evaluate(() => window.__boardGamesLighting.force({ phase: 0, weather: "rain" }));
+    expect(await page.evaluate(() => document.querySelector('#ambient-row [data-ambient="on"]').getAttribute("aria-checked"))).toBe("true");
+    expect(await amb()).toMatchObject({ enabled: false, beds: [], sparse: [] });
+    await page.clock.runFor(3000);
+    expect((await amb()).played).toEqual([]);
+    // 落子这些音效照旧
+    await gomoku(page);
+    const cued = (await st(page)).cued;
+    await page.mouse.click(...(await pt(page, at15("H7"))));
+    await page.clock.runFor(1000);
+    expect((await st(page)).cued).toBeGreaterThan(cued);
+    // 光影开：当场起雨声；再关：当场收掉，偏好里环境还是开
+    await openPage(page, "settings");
+    await page.clock.runFor(50);
+    await page.click('[data-lighting="live"]');
+    expect(await amb()).toMatchObject({ enabled: true, beds: ["rain:rain"], sparse: ["drip"] });
+    await page.click('[data-lighting="off"]');
+    expect(await amb()).toMatchObject({ enabled: false, beds: [], sparse: [] });
+    expect(await page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs)).toMatchObject({ lighting: "off" });
+    expect(await page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1).prefs.ambient)).not.toBe(false);
     await page.close();
   });
 

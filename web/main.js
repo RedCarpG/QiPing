@@ -691,6 +691,40 @@ function renderTimeSeals() {
   el.classList.toggle("on", v.on);
   el.classList.toggle("low", v.red);
   el.children[1].textContent = v.text;
+  placeTimeSeal(box);
+}
+/** 小印离窗口右沿至少留多少、离上沿那一行的字和窗口按钮多远。 */
+const TSEAL_EDGE = 6;
+const TSEAL_GAP = 12;
+/** 挪到上沿那一行时，印的下沿可以压进棋盘画布上沿这么多（那一条是坐标字母上面的空边，不是盘面）。 */
+const TSEAL_TOP_SLACK = 6;
+/**
+ * 写秒数的小印照 CSS 挂在棋盘右沿外、竖着居中。窗口偏高（棋盘按宽撑满）时棋盘右边那条桌面比印还窄，印就伸出窗口：
+ * 这时挪到上沿那一行，状态（#mid）右边、窗口按钮左边，竖着和状态那一行居中，不压棋盘；那里也放不下（窗口按钮挤着）就贴着窗口右沿收回来。
+ */
+function placeTimeSeal(/** @type {HTMLElement} */ box) {
+  delete box.dataset.at;
+  const seal = /** @type {HTMLElement} */ (box.querySelector(".tseal")).getBoundingClientRect();
+  const host = /** @type {HTMLElement | null} */ (box.offsetParent);
+  if (!seal.width || !host) return;
+  const wr = $("wrap").getBoundingClientRect();
+  if (seal.right <= wr.right - TSEAL_EDGE) return;
+  const at = host.getBoundingClientRect();
+  const board = $("board").getBoundingClientRect();
+  const mid = $("mid").getBoundingClientRect();
+  const acts = /** @type {HTMLElement} */ (document.querySelector("#bar .acts")).getBoundingClientRect();
+  const x0 = mid.right + TSEAL_GAP;
+  const y0 = Math.max(wr.top + 2, mid.top + mid.height / 2 - seal.height / 2);
+  const right = acts.width ? acts.left - TSEAL_GAP : wr.right - TSEAL_EDGE;
+  let x = wr.right - TSEAL_EDGE - seal.width;
+  let y = seal.top;
+  if (mid.width && x0 + seal.width <= right && y0 + seal.height <= board.top + TSEAL_TOP_SLACK) {
+    x = x0;
+    y = y0;
+  }
+  box.dataset.at = "moved";
+  box.style.left = `${Math.round(x - at.left)}px`;
+  box.style.top = `${Math.round(y - at.top)}px`;
 }
 /** 快棋的表走一下：改上沿那一格。 */
 function tickModeline() {
@@ -5349,9 +5383,16 @@ const audible = () => S.prefs.sound === true && volumeOf() > 0;
 function sfxOn() {
   return S.prefs.sfx !== false;
 }
+/**
+ * 「环境」环境声这时响不响：设置里开着（没挑过就是开），而且光影没关——光影关着桌上没有火光、窗外没有鸟，
+ * 也就不放窗外的声音。落子这些音效不归它管。
+ */
+function ambientOn() {
+  return S.prefs.ambient !== false && lightingOf() !== "off";
+}
 const applySound = () => {
   sound.setPrefs({ sound: S.prefs.sound === true, volume: volumeOf(), sfx: sfxOn() });
-  ambient.setEnabled(S.prefs.ambient !== false);
+  ambient.setEnabled(ambientOn());
   music.setEnabled(S.prefs.music === true);
 };
 const soundSample = () => cue(gameEntry(S.prefs.game).cue, { at: 0 });
@@ -5402,7 +5443,7 @@ function renderVolume() {
   const volPanel = $("vol-panel");
   const v = volumeOf();
   const muted = volumeIcon(S.prefs.sound === true, v) === "off";
-  const icon = volumeIcon(S.prefs.sound === true, v, sfxOn() || S.prefs.ambient !== false || S.prefs.music === true);
+  const icon = volumeIcon(S.prefs.sound === true, v, sfxOn() || ambientOn() || S.prefs.music === true);
   /** @type {Element} */ (volBtn.querySelector("use")).setAttribute("href", `#wi-vol-${icon}`);
   volBtn.dataset.icon = icon;
   const what = icon === "off" ? "静音" : `${v}`;
@@ -5469,12 +5510,16 @@ for (const b of document.querySelectorAll("[data-music]"))
     render();
   });
 // 光影（web/feel-lighting.js）：跟着时间和天气（默认）· 只跟主题 · 关；挑了就存
-const lightingOf = () => (isLighting(S.prefs.lighting) ? S.prefs.lighting : "live");
+function lightingOf() {
+  return isLighting(S.prefs.lighting) ? S.prefs.lighting : "live";
+}
 for (const b of document.querySelectorAll("[data-lighting]"))
   b.addEventListener("click", () => {
     S.prefs.lighting = b.dataset.lighting;
     savePrefs();
     lighting.setSetting(lightingOf());
+    // 光影关了窗外的声音跟着停，开了接着响（ambientOn）
+    applySound();
     render();
   });
 for (const b of document.querySelectorAll("[data-place]"))

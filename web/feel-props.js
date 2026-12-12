@@ -221,6 +221,11 @@ function bambooFor({ left, right, top, bottom, u, seed, incBox }) {
   return null;
 }
 
+/**
+ * 她的杯离棋盘右沿再空出多少（按罐的半径的几成，加在 STRIP_GAP 外面）：杯挨得太紧显得挤，茶具整组往右让一点。
+ * 从大到小试：右边放不下整组（壶会被挤到杯底下、整组往下挪、或者放不下）就少让一点，再不行就不让。
+ */
+const TEA_CLEAR = [0.35, 0.25, 0.15, 0];
 /** 杯摆在哪划算：离棋盘右沿（横）、桌面上沿（竖）各多远，竖着的打这个折（宁可往下一点挨着棋盘，不往窗口右上角跑）。 */
 const CUP_DOWN = 0.5;
 /** 找杯的位置时一步挪几像素。 */
@@ -229,7 +234,7 @@ const CUP_STEP = 4;
 const POT_UP_STEP = 1;
 const POT_UP_MAX = 85;
 /**
- * 她的杯和壶：杯尽量挨着棋盘右上角（离棋盘右沿 + 离上沿 × CUP_DOWN 最小）；壶在杯右上方、壶嘴往下斜着朝杯（像正要倒茶，把在上），
+ * 她的杯和壶：杯尽量挨着棋盘右上角（离棋盘右沿 + 离上沿 × CUP_DOWN 最小，离棋盘右沿至少空出 TEA_CLEAR）；壶在杯右上方、壶嘴往下斜着朝杯（像正要倒茶，把在上），
  * 壶比杯高，杯往下让出壶的地方；放不下壶只放杯。都不压竹简、香盒、avoid（窗口按钮、「对话」）。
  * tabTop：「本局」签的上沿往上（#wrap 里的 y）：整只在这上面时，右边可以挨到窗口边（和壶一样留 POT_EDGE）。
  * 回 { cup, pot }（pot 可能是 null），杯也放不下回 null。
@@ -241,6 +246,8 @@ function teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) {
   const area = { x0: left, y0: top, x1: right, y1: bottom };
   const high = { ...area, x1: strip.x1, y1: Math.min(bottom, tabTop) };
   const fits = (/** @type {Rect} */ b, /** @type {Rect} */ inArea) => inside(b, inArea) && blocked.every((x) => apart(b, x));
+  /** 这一遍杯离棋盘右沿再空出多少（像素，TEA_CLEAR 折算的）。 */
+  let clear = 0;
   // 先按这一局的斜度；整条都放不下壶，再试斜得浅一点（最浅 POT_TILT[0]）
   const t0 = Math.round((potTilt(seed) * 180) / Math.PI * 10) / 10;
   const flat = [];
@@ -252,7 +259,7 @@ function teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) {
     for (let y = top + r; y + r <= bottom; y += CUP_STEP) {
       const dy = (y - r - top) * CUP_DOWN;
       if (dy >= bestCost) break;
-      for (let x = left + r; x + r <= strip.x1; x += CUP_STEP) {
+      for (let x = left + clear + r; x + r <= strip.x1; x += CUP_STEP) {
         const cup = { type: "cup", who: "her", x, y, r, tea: TEA.her, seed: seed + 50 };
         const cb = /** @type {Rect} */ (tablePropBox(cup));
         if (!fits(cb, area) && !fits(cb, high)) continue;
@@ -268,16 +275,32 @@ function teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) {
     }
     return best;
   };
-  // 壶在杯右上方（杯往下让）→ 放不下再放杯右下（杯不用让）→ 再斜得浅一点，两种各试一遍
-  let best = null;
-  for (const [degs, low] of /** @type {[number[], boolean][]} */ ([[[t0], false], [[t0], true], [flat, false], [flat, true]])) {
-    if (!degs.length) continue;
-    const got = pass(degs, low);
-    if (!got) return best;
-    if (got.pot) return got;
-    best ??= got;
+  // 壶在杯右上方（杯往下让）→ 放不下再放杯右下（杯不用让）→ 再斜得浅一点，两种各试一遍。回摆法（第几种，放不下壶是 4）和摆好的。
+  const ways = /** @type {[number[], boolean][]} */ ([[[t0], false], [[t0], true], [flat, false], [flat, true]]);
+  const tryAt = (/** @type {number} */ c) => {
+    clear = c;
+    let best = null;
+    for (let i = 0; i < ways.length; i++) {
+      const [degs, low] = ways[i];
+      if (!degs.length) continue;
+      const got = pass(degs, low);
+      if (!got) break;
+      if (got.pot) return { way: i, got };
+      best ??= got;
+    }
+    return best ? { way: ways.length, got: best } : null;
+  };
+  // 不让时怎么摆是底；让得多的先试，摆法不变差（壶照旧在、不换到杯底下）、整组的下沿也不比不让时低才用：
+  // 往下挪会压到下面那几行字（新局页、题签开着时茶具照下着时摆）
+  const base = tryAt(0);
+  if (!base) return null;
+  const low = (/** @type {{ cup: any, pot: any }} */ g) => Math.max(...[g.cup, g.pot].filter(Boolean).map((p) => /** @type {Rect} */ (tablePropBox(p)).y1));
+  for (const k of TEA_CLEAR) {
+    if (!k) break;
+    const at = tryAt(Math.round(u * k));
+    if (at && at.way <= base.way && low(at.got) <= low(base.got) + 1) return at.got;
   }
-  return best;
+  return base.got;
 }
 /** 壶嘴尖离杯沿留多少（杯半径的几成，最少几像素）。 */
 const SPOUT_GAP = 0.45;

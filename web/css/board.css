@@ -263,8 +263,9 @@
 /* 限时（web/timing.js、web/incense.js；docs/board-games/timer-design.md §1）：只限你每一手。
    data-mode="incense"：盘右边一只香盒，盒子画在桌上（摆件），这里只叠香、火头、烟、刻度和盒外的数字；main.js 按香盒摆 left、top。
    剩得少了（timing.js 的 redAt）没烧的那一截变朱，只改颜色、不闪不震；轮到她时香不点（没有火头和烟）。
-   右边放不下香盒（data-mode="seal"）：一枚写秒数的小印，盘右边外居中。 */
-.tseals[data-mode="incense"] {
+   右边放不下香盒（data-mode="seal"）：一枚写秒数的小印，盘右边外居中；印也伸出窗口时 main.js 的 placeTimeSeal 挪到上沿那一行（data-at="moved"，按它摆 left、top）。 */
+.tseals[data-mode="incense"],
+.tseals[data-at="moved"] {
   right: auto;
   bottom: auto;
   margin: 0;

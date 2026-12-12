@@ -372,6 +372,54 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     await page.close();
   }, 30_000);
 
+  /** 她的壶、杯压着哪些字（看得见的、自己带字的元素）。 */
+  const teaOnText = (page: Page) =>
+    page.evaluate(() => {
+      const wr = document.getElementById("wrap").getBoundingClientRect();
+      const tea = window.__boardGamesProps().filter((p: any) => p.who === "her" && (p.type === "cup" || p.type === "teapot"));
+      const hits: string[] = [];
+      for (const el of document.querySelectorAll("#wrap *")) {
+        if (![...el.childNodes].some((n: any) => n.nodeType === 3 && n.textContent.trim())) continue;
+        if (el.closest("[hidden]") || el.closest("svg")) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === "hidden" || cs.display === "none" || Number(cs.opacity) === 0) continue;
+        const r = el.getBoundingClientRect();
+        if (!r.width) continue;
+        const b = { x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top };
+        for (const p of tea) if (b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0) hits.push(`${p.type}:${el.id || el.className}:${el.textContent.trim().slice(0, 8)}`);
+      }
+      return { n: tea.length, hits };
+    });
+
+  it("她的壶、杯：下着时不压任何字；1440×900 离棋盘右沿多空出一截；新局页右栏「路数」「难度」那几行不被壶、杯压着", async () => {
+    for (const [w, h] of [
+      [1440, 900],
+      [1200, 780],
+      [900, 640],
+      [844, 390],
+    ]) {
+      const page = await open(w, h);
+      const t = await teaOnText(page);
+      expect(t.n, `${w}`).toBe(2);
+      expect(t.hits, `${w}`).toEqual([]);
+      if (w === 1440) {
+        const { props, board } = await state(page);
+        const cup = props.find((p) => p.type === "cup" && p.who === "her")!;
+        expect(cup.x0 - (board.x + board.s)).toBeGreaterThanOrEqual(30);
+      }
+      await page.close();
+    }
+    for (const [w, h] of [
+      [1024, 700],
+      [900, 640],
+    ]) {
+      const page = await openPage(w, h, "newpage");
+      const t = await teaOnText(page);
+      expect(t.hits.filter((x) => /lbl-level|lbl-size|难度|路数/.test(x)), `${w}`).toEqual([]);
+      await page.close();
+    }
+  }, 60_000);
+
   it("1200×780：字不压摆件就不标、不描晕", async () => {
     const page = await open(1200, 780);
     expect(await page.evaluate(() => document.querySelectorAll("[data-on-prop]").length)).toBe(0);

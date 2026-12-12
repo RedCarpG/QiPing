@@ -908,9 +908,12 @@ const VS = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
 // uOrigin、uTex、uView：画的这一块左上角在光照画布上的位置、底色 / 高度 / 材质三张图有多大、画到多大的目标上
 // （整张画布时是 0、uSize、uSize；效果层的一颗子是它那一小块）。
 // uFrag：这一块画在目标的哪个像素上（效果层的子一批画进同一张图、各占一格时是那一格的左下角，别的时候 0）。
+// Hn：算法线时取旁边的高度。法线按 ±e 的高度差算，桌面上（h0 不过 uFlat：桌面木纹起伏的振幅再多一点）离罐、杯、壶、香盒、竹简、
+// 棋盘侧沿的轮廓 e 那么远的一圈，另一头正好落在轮廓那一个像素（画布抗锯齿的那一个）的半高上，算出一个不陡不缓的斜面，正对着半程向量，
+// 反出一道细亮边（深色桌上最显眼）。旁边高出 uFlat 以上的是立在桌上的另一样东西，不是桌面自己翘起来：当作和这里一样高。影子、环境光遮蔽照旧按真高度算。
 const FS = `precision highp float;
 uniform sampler2D uAlb,uHgt,uMat,uGobo;
-uniform vec2 uSize;uniform float uDpr,uHmax,uK,uCeil;
+uniform vec2 uSize;uniform float uDpr,uHmax,uK,uCeil,uFlat;
 uniform vec2 uOrigin,uTex,uView,uFrag;
 uniform vec3 uLight;uniform float uDirectional;uniform vec3 uDir;
 uniform vec3 uLightCol,uAmb;uniform float uRange,uSoft,uGoboOn,uExpo;
@@ -920,6 +923,7 @@ uniform vec3 uLight2,uCol2;uniform float uRange2,uSoft2,uOn2;
 uniform sampler2D uUnder;uniform float uMix;
 uniform float uPass,uSwayOn,uLeaf;uniform vec3 uSway,uPh;uniform vec2 uRoot;uniform sampler2D uCache;
 float Hh(vec2 p){return texture2D(uHgt,(p-uOrigin)/uTex).r*uHmax;}
+float Hn(vec2 q,float h0){float h=Hh(q);return(h0<uFlat&&h-h0>uFlat)?h0:h;}
 vec3 lin(vec3 c){return pow(c,vec3(2.2));}
 float shadowAt(vec2 p,float h0,vec3 L,float soft){
   float sh=1.;float t=1.2*uK;
@@ -941,7 +945,7 @@ void main(){
   vec3 mat=texture2D(uMat,uv).rgb;
   float h0=Hh(p);
   float e=1.2*max(1.,uK);
-  vec3 n=normalize(vec3(-(Hh(p+vec2(e,0.))-Hh(p-vec2(e,0.)))/(2.*e),-(Hh(p+vec2(0.,e))-Hh(p-vec2(0.,e)))/(2.*e),1.));
+  vec3 n=normalize(vec3(-(Hn(p+vec2(e,0.),h0)-Hn(p-vec2(e,0.),h0))/(2.*e),-(Hn(p+vec2(0.,e),h0)-Hn(p-vec2(0.,e),h0))/(2.*e),1.));
   vec3 Lv=uDirectional>.5?uDir*1000.:uLight-vec3(p,h0);
   float dist=length(Lv);vec3 L=Lv/dist;
   float nl=dot(n,L);
@@ -1063,7 +1067,7 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
     return t;
   });
   const U = {};
-  for (const n of ["uAlb", "uHgt", "uMat", "uGobo", "uSize", "uDpr", "uHmax", "uK", "uCeil", "uOrigin", "uTex", "uView", "uFrag", "uLight", "uDirectional", "uDir", "uLightCol", "uAmb", "uRange", "uSoft", "uGoboOn", "uExpo", "uGrade", "uVig", "uSteps", "uStepMul", "uDirs", "uSpec", "uLight2", "uCol2", "uRange2", "uSoft2", "uOn2", "uUnder", "uMix", "uPass", "uSwayOn", "uLeaf", "uSway", "uPh", "uRoot", "uCache"])
+  for (const n of ["uAlb", "uHgt", "uMat", "uGobo", "uSize", "uDpr", "uHmax", "uFlat", "uK", "uCeil", "uOrigin", "uTex", "uView", "uFrag", "uLight", "uDirectional", "uDir", "uLightCol", "uAmb", "uRange", "uSoft", "uGoboOn", "uExpo", "uGrade", "uVig", "uSteps", "uStepMul", "uDirs", "uSpec", "uLight2", "uCol2", "uRange2", "uSoft2", "uOn2", "uUnder", "uMix", "uPass", "uSwayOn", "uLeaf", "uSway", "uPh", "uRoot", "uCache"])
     U[n] = gl.getUniformLocation(pr, n);
   gl.uniform1i(U.uAlb, 0);
   gl.uniform1i(U.uHgt, 1);
@@ -1129,7 +1133,7 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     },
     /** 画一次（piece：画效果层的一颗子那一小块，{ x, y, w, h } 是它在光照画布上的位置和大小，贴图用 4、5、6）。 */
-    draw(cfg, { W, H, dpr, k, hmax, ceil = hmax, piece = null, mix = 0, pass = 0, slot = 1 }) {
+    draw(cfg, { W, H, dpr, k, hmax, ceil = hmax, piece = null, mix = 0, pass = 0, slot = 1, flat = TABLE_FLAT }) {
       gl.uniform1f(U.uPass, piece ? 0 : pass);
       if (!piece && pass === 2) bindCache(caches[slot]?.tex ?? blank);
       const sw = !piece && pass !== 1 && sway && cfg.gobo ? sway : null;
@@ -1151,6 +1155,7 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
       gl.uniform1i(U.uMat, piece ? 6 : 2);
       gl.uniform1f(U.uDpr, dpr);
       gl.uniform1f(U.uHmax, hmax);
+      gl.uniform1f(U.uFlat, flat);
       gl.uniform1f(U.uK, k);
       gl.uniform1f(U.uCeil, ceil);
       gl.uniform1f(U.uSteps, quality.steps);
@@ -1306,6 +1311,8 @@ export function createGl(cv, { allowSoftware = false, quality = QUALITY.fine } =
 
 /** 木纹、纸纹的起伏有多高（CSS 像素；web/feel-wood.js 的高度图 0…1 乘它）：深色红木桌打磨得平，起伏只有四分之一。 */
 const WOOD_AMP = Object.freeze({ table: 1.1, tableDark: 0.25, slab: 0.7, paper: 0.3 });
+/** 桌面算法线时，低于这么高（像素）算桌面、旁边高出这么多算立在桌上的东西（着色器的 Hn）：木纹起伏的振幅再多这一点。 */
+const TABLE_FLAT = 0.15;
 
 // —— 主题里读的（web/theme.css、go-theme.css、xiangqi-theme.css 的「光照层」一段） ——
 function readScene(el) {
@@ -2228,6 +2235,8 @@ export function createLighting(o) {
     return table;
   }
   /** 木纹贴图（web/feel-wood.js）铺的桌面、底板：贴图没读好回 null，照程序纹理画。磨损在你手边（盘下沿正中往下）。 */
+  /** 桌面多高以内算桌面（着色器的 uFlat）：木纹的起伏（没读到木纹贴图时桌面是平的，多算一点也不碍事）再多 TABLE_FLAT。 */
+  const tableFlat = () => TABLE_FLAT + (theme.dark ? WOOD_AMP.tableDark : WOOD_AMP.table);
   function tableWood() {
     return woodTable(W, H, Math.min(dpr, 1.5), theme, { x: bx + bw / 2, y: H });
   }
@@ -2484,7 +2493,7 @@ export function createLighting(o) {
     stats.composeMs = clock() - t0;
   }
 
-  const drawArgs = () => ({ W, H, dpr, k: k(), hmax: hmax(), ceil });
+  const drawArgs = () => ({ W, H, dpr, k: k(), hmax: hmax(), ceil, flat: tableFlat() });
   /** 闪电那一遍：不叫 onLight（马上就算回去了）。 */
   let quiet = false;
   function render() {
