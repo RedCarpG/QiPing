@@ -1,5 +1,6 @@
 // 新局页开局那一下（docs/board-games/new-game-design.md §7、§11）：
-//   猜先先揭晓（字换成「猜中了 / 猜错了」，停一下再开局；揭晓时再点一下直接开局），按揭晓的结果开；
+//   猜先先揭晓（两颗绕天元转、停成一上一下，停在你这边的是黑子就是猜中；字换成「猜中了 / 猜错了」，停一下再开局；
+//   揭晓时再点一下直接开局），按揭晓的结果开；
 //   五子棋你先下：点天元就是第一子落在天元；围棋、象棋点了只是开局；
 //   这条路上不播开局的墨雾；动效「关」直接开局；回到新局页右栏淡入（data-enter）；
 //   两只罐换色时提起来、换过去、放下（#props-fly），开局时罐先提起来、棋盘滑到正中、罐落到新位置，她的第一手等这一下，象棋让子局让掉的子在受让那一方的盒里（盒边「她让的马」），
@@ -46,18 +47,44 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
   const hint = (page: Page) => page.evaluate(() => [...document.querySelectorAll("#np-hint > *")].map((e: any) => e.textContent));
   const mist = (page: Page) => page.evaluate(() => !document.getElementById("open-rite").hidden);
 
-  it("猜先（动效正常）：先揭晓「猜中了 · 你执黑先下」、停一下才开局；猜中了五子棋第一子落在天元；不播墨雾", async () => {
+  it("猜先（动效正常）：两颗先转、停稳才写「猜中了 · 你执黑先下」，再停一下开局；猜中了五子棋第一子落在天元；不播墨雾", async () => {
     const page = await open({ motion: "normal", sides: { gomoku: "random" } }, 0.1);
     await page.click("#sheet-go");
+    // 转着的时候字不变
+    expect(await hint(page)).toEqual(["点天元猜先", "猜中你执黑先下，猜错她先"]);
+    await page.clock.runFor(1000);
     expect(await hint(page)).toEqual(["猜中了", "你执黑先下"]);
     expect(await sent(page, "game-start")).toHaveLength(0);
-    await page.clock.runFor(950);
+    await page.clock.runFor(500);
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ game: "gomoku", herColor: "white" });
     expect((await sent(page, "move"))[0]).toMatchObject({ cell: 7 * 15 + 7 });
     expect(await mist(page)).toBe(false);
     expect(await page.isVisible("#sheet")).toBe(false);
     await page.close();
   }, 30_000);
+
+  // 转完停在哪：黑子（帅）那一段转的最后一帧的竖向位移（正是往下、你这边）
+  const stopY = (page: Page) =>
+    page.evaluate(() => {
+      const [b, w] = [...document.querySelectorAll("#sheet-go .np-stone")] as any[];
+      const last = (el: any) => {
+        const k = el.getAnimations()[0].effect.getKeyframes().at(-1).transform as string;
+        return Number(/translate\([-\d.]+px, ([-\d.]+)px\)/.exec(k)![1]);
+      };
+      return { b: last(b), w: last(w) };
+    });
+
+  for (const [game, won] of [["gomoku", true], ["gomoku", false], ["xiangqi", true], ["xiangqi", false]] as const)
+    it(`猜先转完停的位置对应谁先：${game}${won ? "猜中，黑子（帅）停在你这边（下）" : "猜错，停在她那边（上）"}`, async () => {
+      const page = await open({ motion: "normal", game, sides: { [game]: "random" } }, won ? 0.1 : 0.9);
+      await page.click("#sheet-go");
+      const y = await stopY(page);
+      expect(won ? y.b > 0 : y.b < 0).toBe(true);
+      expect(y.w).toBeCloseTo(-y.b, 0);
+      await page.clock.runFor(1500);
+      expect((await sent(page, "game-start")).at(-1)).toMatchObject({ herColor: game === "xiangqi" ? (won ? "black" : "red") : won ? "white" : "black" });
+      await page.close();
+    }, 30_000);
 
   const flying = (page: Page) => page.evaluate(() => !document.getElementById("props-fly").hidden);
 
@@ -149,7 +176,9 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
   it("猜先：猜错了写「她执黑先下」；揭晓时再点一下直接开局，按揭晓的那样开（她执黑）", async () => {
     const page = await open({ motion: "normal", sides: { gomoku: "random" } }, 0.9);
     await page.click("#sheet-go");
+    await page.clock.runFor(1000);
     expect(await hint(page)).toEqual(["猜错了", "她执黑先下"]);
+    expect(await sent(page, "game-start")).toHaveLength(0);
     await page.click("#sheet-go");
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ herColor: "black" });
     expect(await sent(page, "move")).toHaveLength(0);
@@ -159,9 +188,10 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
   it("象棋猜先（动效「少」）：也先揭晓（「你执红先走」），停一下开局，不替你走", async () => {
     const page = await open({ motion: "less", game: "xiangqi", sides: { xiangqi: "random" } }, 0.1);
     await page.click("#sheet-go");
+    await page.clock.runFor(200);
     expect(await hint(page)).toEqual(["猜中了", "你执红先走"]);
     expect(await sent(page, "game-start")).toHaveLength(0);
-    await page.clock.runFor(600);
+    await page.clock.runFor(850);
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ game: "xiangqi", herColor: "black" });
     await page.close();
   }, 30_000);
@@ -184,6 +214,8 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     const page = await open({ motion: "off", sides: { gomoku: "random" } }, 0.9);
     await page.click("#sheet-go");
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ herColor: "black" });
+    // 天元上的两颗没转（没挂动画）
+    expect(await page.evaluate(() => [...document.querySelectorAll("#sheet-go .np-stone")].some((e: any) => e.getAnimations().length))).toBe(false);
     await page.close();
   }, 30_000);
 
@@ -223,7 +255,8 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     for (const [rng, you, swap] of [[0.9, 2, true], [0.1, 1, false]] as const) {
       const page = await open({ motion: "normal", sides: { gomoku: "random" } }, rng);
       await page.click("#sheet-go");
-      await page.clock.runFor(950);
+      // 揭晓约 1.5 秒后开局
+      await page.clock.runFor(1530);
       expect(await flying(page)).toBe(swap);
       await page.clock.runFor(2200);
       expect(await flying(page)).toBe(false);

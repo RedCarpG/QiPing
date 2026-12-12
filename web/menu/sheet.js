@@ -252,8 +252,9 @@ export function sheetGo() {
 
 // ── 新局页开局那一下（docs/board-games/new-game-design.md §7、§11.1）──
 // 点天元（象棋点河界）：右栏和天元上的子、字淡出（0.25 秒），同时开局——五子棋你先下时第一子就落在天元（落子本来的那一下），
-// 她先下时她的第一手照常从她那边来。猜先先揭晓：两颗子抬一下，先走的那一色落下、另一颗淡掉，字换成「猜中了 / 猜错了」，停一下再开局；
-// 揭晓时再点一下直接开局。这条路上不播开局的墨雾（天元落子就是开场）。动效「少」：不抬，淡进淡出；「关」：直接开局。
+// 她先下时她的第一手照常从她那边来。猜先先揭晓：两颗子绕天元转、停成一上一下，停在你这边的是黑子（帅）就是猜中，字换成「猜中了 / 猜错了」，
+// 黑子落回天元、另一颗淡掉，再开局（共约 1.5 秒）；揭晓时再点一下直接开局。这条路上不播开局的墨雾（天元落子就是开场）。
+// 动效「少」：不转，淡到停的位置（约 1 秒）；「关」：直接开局。
 
 /** 新局页上你那只罐是哪一色（1 黑 2 白）：执白、围棋你让她（你执白）是白，别的（猜先、执黑、她让你）按执黑摆。 */
 export function npYou() {
@@ -267,8 +268,8 @@ let npLeftKind = /** @type {string | null} */ (null);
 let enterT = 0;
 /** 猜先揭晓在播：{ skip }（再点一下天元直接开局）。 */
 let reveal = /** @type {{ skip: () => void } | null} */ (null);
-/** 揭晓的几段时长（毫秒）：抬起、落下、停。 */
-const GUESS_MS = { normal: [150, 250, 500], less: [0, 150, 400] };
+/** 揭晓的几段（毫秒）：转多久、停稳后几时写字、黑子几时落回天元（落多久）、几时开局。 */
+const GUESS_MS = { normal: { spin: 950, say: 980, land: 1060, landD: 260, end: 1480 }, less: { spin: 150, say: 150, land: 600, landD: 150, end: 1000 } };
 /** 右栏、天元的影子淡出多久。 */
 const LEAVE_MS = { normal: 250, less: 150 };
 
@@ -284,34 +285,67 @@ function npStart() {
   npBegin();
 }
 
-/** 猜先揭晓：先走的那一色（黑子 / 帅）落在天元，另一颗淡掉，字写猜中没有。 */
+/**
+ * 猜先揭晓：天元上叠着的两颗（象棋帅、将）绕着天元转起来、越转越慢，停成一上一下；停在你这边（下）的是黑子 / 帅就是猜中，
+ * 停稳了字写猜中没有，黑子 / 帅落回天元、另一颗淡掉，再开局。转的方向每次随机（看方向猜不出结果）。
+ * 动效「少」：不转，两颗淡到停的位置，字马上写。都是平移和淡入淡出（俯视，不立起来）。
+ */
 function guess(/** @type {HTMLElement} */ go, /** @type {boolean} */ won, /** @type {"normal" | "less"} */ m) {
-  const [lift, land, hold] = GUESS_MS[m];
+  const T = GUESS_MS[m];
   const xq = S.kind === "xiangqi";
-  const [b, sub] = /** @type {HTMLElement[]} */ ([...$("np-hint").children]);
-  b.textContent = won ? "猜中了" : "猜错了";
-  sub.textContent = won ? (xq ? "你执红先走" : "你执黑先下") : xq ? "她执红先走" : "她执黑先下";
-  go.dataset.reveal = won ? "you" : "her";
-  const [sb, sw] = /** @type {HTMLElement[]} */ ([...go.querySelectorAll(".np-stone")]);
   const r = parseFloat(getComputedStyle(go).getPropertyValue("--np-r")) || 16;
-  const anims = [];
-  const opt = (/** @type {number} */ delay, /** @type {number} */ dur) => ({ delay, duration: dur, fill: /** @type {const} */ ("forwards"), easing: "cubic-bezier(.2,.7,.2,1)" });
-  if (lift) for (const s of [sb, sw]) anims.push(s.animate([{ translate: "0 0" }, { translate: `0 ${-r * 0.4}px` }], opt(0, lift)));
-  // 先走的那一色（黑子、帅）落到正中，另一颗淡掉
-  anims.push(sb.animate([{ translate: lift ? `0 ${-r * 0.4}px` : "0 0", transform: getComputedStyle(sb).transform }, { translate: "0 0", transform: "none" }], opt(lift, land)));
-  anims.push(sw.animate([{ opacity: 1 }, { opacity: 0 }], opt(lift, land)));
+  const [sb, sw] = /** @type {HTMLElement[]} */ ([...go.querySelectorAll(".np-stone")]);
+  go.dataset.reveal = won ? "you" : "her";
+  // 起点是叠着时错开的那一点（sheet.css 的 .np-stone.b / .w），转的半径：五子棋、围棋 1.5 个子半径；象棋小一点，停下时挨不着卒、兵那一行
+  const d0 = r * (xq ? 0.7 : 0.45);
+  const R = r * (xq ? 1.15 : 1.5);
+  // 黑子从左（π）出发，停在下（π/2，你这边）或上（3π/2，她那边）；顺转、倒转各取一种圈数，都是一圈多
+  const ccw = Math.random() < 0.5;
+  const delta = (won ? (ccw ? -2.5 : 3.5) : ccw ? -3.5 : 2.5) * Math.PI;
+  const yb = won ? R : -R;
+  const at = (/** @type {number} */ x, /** @type {number} */ y) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+  const anims = /** @type {Animation[]} */ ([]);
+  if (m === "normal") {
+    const N = 36;
+    for (const [el, a0] of /** @type {[HTMLElement, number][]} */ ([[sb, Math.PI], [sw, 0]])) {
+      const frames = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        // 一出手最快、越转越慢；半径头三成时间里张开
+        const p = 1 - Math.pow(1 - t, 3);
+        const rr = d0 + (R - d0) * Math.sin(Math.min(1, t / 0.3) * (Math.PI / 2));
+        const a = a0 + delta * p;
+        frames.push({ transform: at(rr * Math.cos(a), rr * Math.sin(a)), offset: t });
+      }
+      anims.push(el.animate(frames, { duration: T.spin, fill: "both", easing: "linear" }));
+    }
+  } else
+    for (const [el, y] of /** @type {[HTMLElement, number][]} */ ([[sb, yb], [sw, -yb]]))
+      anims.push(el.animate([{ opacity: 1, transform: getComputedStyle(el).transform }, { opacity: 0.2, offset: 0.5 }, { opacity: 1, transform: at(0, y) }], { duration: T.spin, fill: "forwards" }));
+  const [b, sub] = /** @type {HTMLElement[]} */ ([...$("np-hint").children]);
+  const say = () => {
+    b.textContent = won ? "猜中了" : "猜错了";
+    sub.textContent = won ? (xq ? "你执红先走" : "你执黑先下") : xq ? "她执红先走" : "她执黑先下";
+  };
+  // 先走的那一色（黑子、帅）落回天元，另一颗淡掉
+  const ease = "cubic-bezier(.2,.7,.2,1)";
+  anims.push(sb.animate([{ transform: at(0, yb) }, { transform: "none" }], { delay: T.land, duration: T.landD, fill: "forwards", easing: ease }));
+  anims.push(sw.animate([{ opacity: 1 }, { opacity: 0 }], { delay: T.land, duration: T.landD, fill: "forwards" }));
   let done = false;
   const finish = () => {
     if (done) return;
     done = true;
     clearTimeout(t);
+    clearTimeout(st);
+    say();
     reveal = null;
     npBegin(() => {
       anims.forEach((a) => a.cancel());
       delete go.dataset.reveal;
     });
   };
-  const t = setTimeout(finish, lift + land + hold);
+  const st = setTimeout(say, T.say);
+  const t = setTimeout(finish, T.end);
   reveal = { skip: finish };
 }
 
