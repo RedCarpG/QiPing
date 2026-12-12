@@ -104,7 +104,7 @@ for (const [name, s] of Object.entries(SCENES)) {
     await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
     await page.waitForFunction(() => window.__boardGames().review?.points, null, { timeout: 40000 });
     await page.evaluate(() => window.__boardGamesRetrySkip());
-    await page.evaluate(() => document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest").click());
+    await page.evaluate(() => document.querySelector(`#rv-points .rv-slip > [data-turn="${document.querySelectorAll("#rv-points .cell.tp")[1].dataset.turn}"]`).click());
     await page.evaluate((l) => window.__boardGamesContest(7, { overturned: false, reason: "bad", loss: 70, before: -30, line: l }), PUNISH);
     await deliver([{ type: "review-her", id: MREC, turn: 7, contest: true, done: true, text: "再算一遍也一样：你放过了我的活三。", via: "model" }]);
   } else {

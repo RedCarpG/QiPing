@@ -191,7 +191,7 @@ export function retrySlip(rv, p) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "contest retry";
-    b.textContent = "再想";
+    b.textContent = "重下";
     b.title = `停到这一${gameEntry(rv.game).unit}，自己再${gameEntry(rv.game).verb}一次`;
     b.addEventListener("click", () => {
       if (S.review === rv && rv.at !== p.turn) setAt(p.turn);

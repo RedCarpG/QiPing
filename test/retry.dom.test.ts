@@ -39,7 +39,7 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
       [...document.querySelectorAll("#rv-points .cell.tp")].map((li: any) => ({
         t: li.querySelector("button.mv").title,
         dot: li.querySelector(".dot").className.replace("dot ", ""),
-        slip: li.querySelector("button.contest")?.textContent.trim() ?? null,
+        slip: document.querySelector(`#rv-points .rv-slip > [data-turn="${li.dataset.turn}"]`)?.textContent.trim() ?? null,
       })),
     );
   /** 左边对话里复盘问她的那一块（她讲过的在这里，不在小笺里）。 */
@@ -91,8 +91,8 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     expect(await talk(page)).toContain("再想想这一手？原来下在 C3。");
     expect(await page.evaluate(() => !!document.getElementById("rvhint"))).toBe(false);
     expect(await page.evaluate(() => document.getElementById("rv-line").title.split("\n")[0])).toBe("看该下的");
-    // 还没试过：那一行的签是「再想」（以前是「争一手」）；她先不讲这一手
-    expect((await rows(page)).map((r) => r.slip)).toEqual(["再想", "再想", null]);
+    // 还没试过：那一行的签是「重下」（以前是「争一手」）；她先不讲这一手
+    expect((await rows(page)).map((r) => r.slip)).toEqual(["重下", "重下", null]);
     expect(await saidAt(page, 7)).toEqual([]);
     const r1 = await tryAt(page, 7, at15("H7"));
     expect(r1).toMatchObject({ state: "ask", tries: [{ move: at15("H7"), found: false }] });
@@ -169,14 +169,14 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     await page.close();
   }, 60_000);
 
-  it("还在想时点「争一手」：不再想了，照争一手走；没想过时那枚签是「再想」，点了停到那一手", async () => {
+  it("还在想时点「争一手」：不再想了，照争一手走；没想过时那枚签是「重下」，点了停到那一手", async () => {
     const page = await reviewLive();
-    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
+    await page.evaluate(() => (document.querySelector(`#rv-points .rv-slip > [data-turn="${(document.querySelectorAll("#rv-points .cell.tp")[1] as any).dataset.turn}"]`) as any).click());
     expect(await page.evaluate(() => window.__boardGames().review.at)).toBe(7);
     expect((await retry(page))[7].state).toBe("ask");
     // 试过一手才有「争一手」
     await tryAt(page, 7, at15("H7"));
-    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
+    await page.evaluate(() => (document.querySelector(`#rv-points .rv-slip > [data-turn="${(document.querySelectorAll("#rv-points .cell.tp")[1] as any).dataset.turn}"]`) as any).click());
     expect((await retry(page))[7].state).toBe("gave");
     expect((await rows(page))[1].slip).toBe("她在想");
     await page.close();

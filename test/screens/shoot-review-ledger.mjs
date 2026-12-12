@@ -2,6 +2,7 @@
 //   node test/screens/shoot-review-ledger.mjs --out <目录> [--game gomoku|go|xiangqi] [--theme light,dark] [--size 1200x780,900x640]
 //        [--lit [day|night]]（开光影，钉白天晴或夜里）[--focus <选择器>]（键盘焦点停在它上面再截）[--zoom]（2 倍像素，另截那一栏的局部）
 //        [--play]（不下完：下着时拉开「本局」看记谱那一页）[--half]（和 --play 一起：「本局」淡入到一半的样子）
+//        [--retry]（五子棋：停到第 7 手没挡活三那一手，试错一手、再找对，「再想」那一段展开、有她的回话）
 //        [--eval <文件>]（截完在页面里跑一段、打出结果）[--probe]（另存每样字的框、字色和一张把字藏起来的底，给对比度脚本量）
 // 光影默认关（prefs.lighting "off"）。主题走地址 ?theme=dark（FAKE 里读）。截图不进 git。
 import { createRequire } from "node:module";
@@ -40,6 +41,8 @@ const { server, base } = await serveWeb(FAKE, { web });
 const C15 = "ABCDEFGHIJKLMNO";
 const at15 = (n) => (15 - Number(n.slice(1))) * 15 + C15.indexOf(n[0]);
 const GOMOKU = ["H8", "H9", "I7", "G9", "G7", "I9", "J6", "F9", "K5", "G10", "I10", "F11"].map(at15);
+// --retry：你执黑，第 7 手 C3 没去挡她的活三（同 shoot-retry.mjs）；该挡 F10 / J10，不对的一手 H7
+const RETRY = ["H8", "G10", "H9", "H10", "L4", "I10", "C3", "J10"].map(at15);
 const her = (id, text, turn) => ({ type: "her", id, kind: "moment", text, via: "model", done: true, turn });
 const SAYS = [her("c", "开局还算稳，你这手挂得早了点。", 2), her("d", "先手在我这儿，我往中间压一压，看你怎么应。", 5), her("b", "这一手有点意思。", 8)];
 const PREFS = { collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, talkLevel: "normal", sides: { gomoku: "first", go: "first", xiangqi: "first" }, primerSeen: { xiangqi: true, go: true }, xqSide: "red", goSize: 9 };
@@ -101,7 +104,32 @@ async function toReview(page) {
     if (opt("half")) await page.evaluate(() => { for (const e of [document.querySelector("#ledger .chat-panel"), ...document.querySelectorAll("#text-backing > *")]) { e.style.transition = "none"; e.style.opacity = String(Math.min(0.5, Number(getComputedStyle(e).opacity))); } });
     return;
   }
-  if (GAME === "gomoku") {
+  if (opt("retry")) {
+    await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black" }), window.__boardGamesHush()), RETRY);
+    await deliver(page, [{ type: "record-id", id: "20261128-210000-ab12" }]);
+    await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
+    const until = async (fn, arg, n = 400) => {
+      for (let k = 0; k < n; k++) {
+        if (await page.evaluate(fn, arg)) return true;
+        await page.clock.runFor(100);
+        await page.waitForTimeout(20);
+      }
+      throw new Error("等不到：" + String(fn));
+    };
+    await until(() => !!window.__boardGames().review?.points);
+    await page.evaluate(() => window.__boardGamesAt(7));
+    await page.clock.runFor(1200);
+    const settled = (n) => until(([n]) => { const r = window.__boardGames().review.retry?.[7]; return r && r.state !== "judging" && r.tries.length >= n; }, [n]);
+    await page.evaluate((m) => window.__boardGamesRetry(7, m), at15("H7"));
+    await settled(1);
+    const best = await page.evaluate(() => window.__boardGames().review.best);
+    await page.evaluate((m) => window.__boardGamesRetry(7, m), best);
+    await settled(2);
+    await page.clock.runFor(2000);
+    // 展开的那一段（她的回话）露出来：整页滚到底
+    await page.evaluate(() => { const p = document.getElementById("p-review"); p.scrollTop = p.scrollHeight; });
+    await page.clock.runFor(300);
+  } else if (GAME === "gomoku") {
     await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black" }), window.__boardGamesHush()), GOMOKU);
     for (const m of SAYS) await deliver(page, [m]);
     await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
@@ -136,7 +164,7 @@ for (const theme of THEMES)
         await page.evaluate((sel) => document.querySelector(sel)?.focus(), opt("focus"));
         await page.waitForTimeout(100);
       }
-      const name = `${GAME}-${theme}${LIT ? "-" + LIT : ""}-${size}`;
+      const name = `${GAME}${opt("retry") ? "-retry" : ""}${opt("play") ? "-play" : ""}-${theme}${LIT ? "-" + LIT : ""}-${size}`;
       const file = join(OUT, `${name}.png`);
       await page.screenshot({ path: file });
       shots.push(file);

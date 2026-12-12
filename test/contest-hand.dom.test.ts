@@ -40,7 +40,7 @@ describe.skipIf(!pw)("争一手 · 亲手下（页面）", () => {
       [...document.querySelectorAll("#rv-points .cell.tp")].map((li: any) => ({
         t: li.querySelector("button.mv").title,
         dot: li.querySelector(".dot").className.replace("dot ", ""),
-        slip: li.querySelector("button.contest")?.textContent.trim() ?? null,
+        slip: document.querySelector(`#rv-points .rv-slip > [data-turn="${li.dataset.turn}"]`)?.textContent.trim() ?? null,
       })),
     );
   const talk = (page: Page) => page.evaluate(() => [...document.querySelectorAll("#rv-talk > *")].map((e: any) => e.textContent.trim()));
@@ -68,7 +68,7 @@ describe.skipIf(!pw)("争一手 · 亲手下（页面）", () => {
   /** 争第 7 手（没挡活三）、没翻案，她那一句回来了：底下出「那我下给你看」。 */
   async function upheld() {
     const page = await reviewLive();
-    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
+    await page.evaluate(() => (document.querySelector(`#rv-points .rv-slip > [data-turn="${(document.querySelectorAll("#rv-points .cell.tp")[1] as any).dataset.turn}"]`) as any).click());
     await page.evaluate(() => window.__boardGamesContest(7, { overturned: false, reason: "bad", loss: 70, before: 10, best: 10, line: [] }));
     await page.evaluate((id: string) => window.__deliver({ type: "review-her", id, turn: 7, contest: true, done: true, text: "再算一遍也一样。", via: "model" }), REC);
     await page.clock.runFor(50);

@@ -188,7 +188,7 @@ describe.skipIf(!pw)("复盘：一步步摆那条线（页面）", () => {
     await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
     for (let k = 0; k < 200 && !(await page.evaluate(() => window.__boardGames().review?.points)); k++) await page.clock.runFor(100);
     await page.evaluate(() => window.__boardGamesRetrySkip());
-    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
+    await page.evaluate(() => (document.querySelector(`#rv-points .rv-slip > [data-turn="${(document.querySelectorAll("#rv-points .cell.tp")[1] as any).dataset.turn}"]`) as any).click());
     await page.evaluate((l: number[]) => window.__boardGamesContest(7, { overturned: false, reason: "bad", loss: 70, before: -30, line: l }), ["J10", "F10", "K10"].map(at15));
     await page.clock.runFor(50);
     let r = await rv(page);
@@ -202,7 +202,7 @@ describe.skipIf(!pw)("复盘：一步步摆那条线（页面）", () => {
     await key(page, "ArrowLeft");
     expect((await rv(page)).step).toBe(2);
     // 纸签「收起」
-    await page.evaluate(() => (document.querySelectorAll("#rv-points .cell.tp")[1].querySelector("button.contest") as any).click());
+    await page.evaluate(() => (document.querySelector(`#rv-points .rv-slip > [data-turn="${(document.querySelectorAll("#rv-points .cell.tp")[1] as any).dataset.turn}"]`) as any).click());
     await page.clock.runFor(30);
     await key(page, "ArrowRight");
     r = await rv(page);
