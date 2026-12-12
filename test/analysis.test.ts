@@ -3,7 +3,8 @@
 // 设计里的数（下之前 +36、差 136、其次 F9）是按 tanh(分 / 20000) 算的；插件用 60000（gomoku-analysis.js 的 SCALE 写了为什么），下之前是 +2。
 import { describe, expect, it } from "vitest";
 import { analyze, buildPly, guidePick, moveLabel, reviewMove, suggest, threats, toPct } from "../web/gomoku-analysis.js";
-import { BLACK, WHITE } from "../web/gomoku-rules.js";
+import { BLACK, WHITE, fiveThrough } from "../web/gomoku-rules.js";
+import { forbidden } from "../web/renju.js";
 import { GAME, analyses, at, boardFrom, cell, cellsAfter, coordOf, rng } from "./helpers.js";
 
 describe("§3.1 那个局面", () => {
@@ -98,5 +99,77 @@ describe("指导：她怎么让", () => {
     const res = analyze(cells, WHITE, { budgetMs: 1e9 });
     const p = guidePick(cells, WHITE, res, { rng: rng(3) });
     expect([at(5, 7), at(4, 9)]).toContain(p);
+  });
+});
+
+describe("指导拦不拦：能赢的一手不拦，真亏的照拦", () => {
+  // 和 web/gomoku-play.js 的 place() 一样：下之前、下了以后各算一次（连珠两次都带 renju），差 ≥ 35 就拦
+  const CONFIRM = 35;
+  const guideDiff = (cells: Int8Array, move: number, you: 1 | 2, renju = false) => {
+    const opts = { budgetMs: 1e9, ...(renju ? { renju: true } : {}) };
+    const after = cells.slice();
+    after[move] = you;
+    return reviewMove(analyze(cells, you, opts), analyze(after, you === BLACK ? WHITE : BLACK, opts), move).diff;
+  };
+  const put = (black: [number, number][], white: [number, number][]) => {
+    const cells = new Int8Array(225);
+    for (const [x, y] of black) cells[at(x, y)] = BLACK;
+    for (const [x, y] of white) cells[at(x, y)] = WHITE;
+    return cells;
+  };
+
+  it("直接连五：活四的哪一头都不拦（算法挑的是另一头也一样）", () => {
+    const cells = put([[3, 3], [3, 4], [3, 5], [2, 9]], [[5, 7], [6, 7], [7, 7], [8, 7]]);
+    expect(fiveThrough(cells, 4, 7, WHITE)).not.toBeNull();
+    expect(guideDiff(cells, at(4, 7), WHITE)).toBe(0);
+    expect(guideDiff(cells, at(9, 7), WHITE)).toBe(0);
+  });
+
+  it("成活四、冲四活三：不拦", () => {
+    expect(guideDiff(put([[3, 3], [3, 4], [2, 9], [12, 12]], [[6, 7], [7, 7], [8, 7], [1, 1]]), at(9, 7), WHITE)).toBe(0);
+    expect(guideDiff(put([[3, 3], [3, 4], [3, 5], [12, 12], [0, 14]], [[6, 7], [7, 7], [8, 7], [10, 5], [10, 6], [10, 8]]), at(9, 7), WHITE)).toBe(0);
+  });
+
+  it("连珠里白长连也算赢（白没有禁手）：不拦", () => {
+    const cells = put([[3, 3], [3, 4], [3, 5], [2, 9]], [[4, 7], [5, 7], [6, 7], [8, 7], [9, 7]]);
+    expect(fiveThrough(cells, 7, 7, WHITE)?.length).toBe(6);
+    expect(guideDiff(cells, at(7, 7), WHITE, true)).toBe(0);
+  });
+
+  it("连珠：白冲四、黑唯一能挡的点是禁手（三三）——白已经赢了，不拦；下了以后不带连珠算才会当成她必胜", () => {
+    const black: [number, number][] = [[5, 7], [6, 7], [7, 8], [7, 9], [2, 2], [12, 1]];
+    const white: [number, number][] = [[3, 3], [4, 4], [6, 6], [1, 13], [13, 13], [12, 0]];
+    const cells = put(black, white);
+    const after = cells.slice();
+    after[at(5, 5)] = WHITE;
+    expect(forbidden(after, at(7, 7))).toBeTruthy();
+    expect(guideDiff(cells, at(5, 5), WHITE, true)).toBe(0);
+    expect(analyze(after, BLACK, { budgetMs: 1e9, renju: true }).note).toBe("lose");
+    expect(analyze(after, BLACK, { budgetMs: 1e9 }).note).toBe("win");
+  });
+
+  it("换一条连续冲四的路赢（第一手和算法挑的不同）：挡了以后还有连续冲四，算必败，不拦", () => {
+    const moves = [112, 96, 82, 111, 126, 98, 67, 97, 95, 81, 66, 99, 100, 69, 83, 65, 49, 113, 129, 84, 54, 71, 85, 72, 70, 55, 87, 101, 86, 38, 130, 115];
+    const cells = cellsAfter(moves, moves.length);
+    const before = analyze(cells, BLACK, { budgetMs: 1e9 });
+    expect(before.note).toBe("win");
+    expect(before.ranked[0].i).not.toBe(127);
+    const after = cells.slice();
+    after[127] = BLACK;
+    expect(analyze(after, WHITE, { budgetMs: 1e9 }).note).toBe("lose");
+    expect(guideDiff(cells, 127, BLACK)).toBeLessThan(CONFIRM);
+  });
+
+  it("真亏的照拦：她冲四了不挡、去做自己的活四", () => {
+    // 她（黑）一条冲四 (3,3)–(3,6)，(3,2) 有白挡着、(3,7) 空；你（白）不挡，去把三连成活四
+    const cells = put([[3, 3], [3, 4], [3, 5], [3, 6], [12, 12]], [[3, 2], [6, 9], [7, 9], [8, 9], [0, 0]]);
+    expect(guideDiff(cells, at(9, 9), WHITE)).toBeGreaterThanOrEqual(CONFIRM);
+  });
+
+  it("连珠：黑的禁手点不能下（页面直接说禁手），也不推荐", () => {
+    const cells = put([[5, 7], [6, 7], [7, 8], [7, 9], [0, 0]], [[1, 13], [13, 13], [12, 0], [13, 1]]);
+    expect(forbidden(cells, at(7, 7))).toBeTruthy();
+    const before = analyze(cells, BLACK, { budgetMs: 1e9, renju: true });
+    expect(suggest(cells, before, BLACK, 3, 100, { renju: true }).map((s) => s.cell)).not.toContain(at(7, 7));
   });
 });

@@ -458,6 +458,8 @@ for (const ev of ["pointerdown", "keydown"]) window.addEventListener(ev, takeSea
 const altCtx = {
   // 全局停着没有（主线叫停、你按的）：围棋、象棋开新局时照它重设自己的 paused
   paused: () => S.paused,
+  // 一段里好几处都要重画（落一手：分析到了、她开始想、落完）：攒着，最后画一次
+  held: (/** @type {() => void} */ fn) => heldRender(fn),
   // 上沿写不写「暂停了」：只是菜单开着停的不写（菜单盖着，收起就接着下）
   pauseShown: () => pauseWhy() !== "menu",
   waitSeat,
@@ -4726,8 +4728,14 @@ board.addEventListener("click", (e) => {
   // 新局页：点天元那颗子才开局，点盘上别处不算
   if (npOn()) return;
   if (!alt().started || alt().over) return startGame();
-  alt().click(...local(e));
-  render();
+  const play = () => {
+    alt().click(...local(e));
+    render();
+  };
+  // 五子棋：点下去那一手里面（指点先画半透明的子、落子、她开始想）各自要重画的，和这里的合成一次。
+  // 围棋、象棋的「确定吗？」可能当场弹出、当场要把焦点放上去（要先画出来），照旧
+  if (alt() === gmNow()) heldRender(play);
+  else play();
 });
 
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };

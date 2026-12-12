@@ -410,7 +410,7 @@ export function reviewTick() {
     return reviewTick();
   }
   // 装了 Rapfi 的问插件（每个局面 1 秒），出错、超时用自带的
-  const local = (d) => runSliced(new Analysis(cellsOf(rv.moves, k), colorAt(k)), d);
+  const local = (d) => runSliced(new Analysis(cellsOf(rv.moves, k), colorAt(k), rv.renju ? { renju: true } : {}), d);
   rv.busy = H.rapfi.analyze({ moves: rv.moves.slice(0, k), renju: !!rv.renju }, (res, by) => {
     rv.busy = null;
     if (S.review !== rv) return;

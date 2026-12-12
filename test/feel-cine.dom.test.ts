@@ -151,7 +151,7 @@ describe.skipIf(!pw)("关键时刻的镜头（页面）", () => {
       const page = await open({ motion });
       await page.click("#sheet-go");
       // 点下去先揭晓执子、停一下才开局（web/menu/sheet.js 的 npBegin）：等到开局那一刻
-      for (let i = 0; i < 40 && !(await page.evaluate(() => window.__sent.some((m: any) => m.type === "game-start"))); i++) await page.clock.runFor(25);
+      for (let i = 0; i < 100 && !(await page.evaluate(() => window.__sent.some((m: any) => m.type === "game-start"))); i++) await page.clock.runFor(25);
       await page.clock.runFor(30);
       const c = await cam(page);
       expect(c.live).toBe(true);

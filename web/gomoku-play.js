@@ -16,7 +16,7 @@ import { FORBID_NAME, forbidden } from "./renju.js";
 import { Search, WON, newMemory } from "./gomoku-ai.js";
 import { Analysis, buildPly, guidePick, reviewMove, suggest, threats, toPct } from "./gomoku-analysis.js";
 import { GOMOKU as GOMOKU_RUNGS, adaptiveSearch, findRung } from "./rungs.js";
-import { BLACK, SIZE, WHITE, legal, newGame, play, undo } from "./gomoku-rules.js";
+import { BLACK, SIZE, WHITE, fiveThrough, legal, newGame, play, undo } from "./gomoku-rules.js";
 import { runSliced } from "./think.js";
 import { drawAnswer } from "./draw.js";
 import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
@@ -104,6 +104,8 @@ export function createGomoku(ctx) {
   let lastDrop = null;
   /** 指点局里你刚下的这一手是好棋（落定时圆相圈住、字漂起来）：那一格，不是就 -1。 */
   let lastGood = -1;
+  /** 右边记谱上次画的那一份（renderPanel 没变就不重建）。 @type {{ key: string, box: HTMLElement, node: HTMLElement } | null} */
+  let panelShown = null;
   /** 复盘里「从这里接着下」的那一盘：从第几手接着下（指点，不算成绩、不进记录；上沿第三个按钮是「‹ 回到复盘」）。不是就 null。 */
   let branchFrom = null;
   /**
@@ -291,6 +293,16 @@ export function createGomoku(ctx) {
    * @param {any} [doubt]
    */
   function commit(i, after, doubt = null) {
+    // 分析到了、她开始想、落完各要重画一次，攒成一次（整页重画一次就要十几到几十毫秒）
+    if (ctx.held) return ctx.held(() => commitNow(i, after, doubt));
+    commitNow(i, after, doubt);
+  }
+  /**
+   * @param {number} i
+   * @param {any} [after]
+   * @param {any} [doubt]
+   */
+  function commitNow(i, after, doubt = null) {
     const by = game.turn === youColor() ? "you" : "her";
     lastDrop = { by, doubt: by === "her" ? doubt : null };
     const guided = by === "you" && gameMode === "guide";
@@ -337,6 +349,8 @@ export function createGomoku(ctx) {
       if (why) return ctx.say(`禁手（${FORBID_NAME[why]}）：这里不能下`);
     }
     if (gameMode !== "guide" || hand || intercepts >= INTERCEPTS || advised.has(game, i)) return commit(i);
+    // 连五了就赢了，不用算、不拦
+    if (fiveThrough(game.cells, x, y, youColor())) return commit(i);
     // 指导：先算这一手（棋子先画成半透明），差 ≥ 35 分就拦一下
     const n = game.moves.length;
     const g = gen;
@@ -346,7 +360,7 @@ export function createGomoku(ctx) {
       if (g !== gen || pendingMove?.cell !== i) return;
       const cells = cellsAt(n);
       cells[i] = youColor();
-      runSliced(new Analysis(cells, herColor), (after) => {
+      runSliced(new Analysis(cells, herColor, gameV.renju ? { renju: true } : {}), (after) => {
         if (g !== gen || pendingMove?.cell !== i || game.moves.length !== n) return;
         const r = reviewMove(before, after, i);
         if (r.diff < CONFIRM_DIFF) {
@@ -902,12 +916,18 @@ export function createGomoku(ctx) {
      * 象棋那一份是记谱 + 吃子，围棋是形势 + 提子；五子棋没有吃子，只记坐标。
      */
     renderPanel(box) {
-      box.textContent = "";
       if (!started) {
+        box.textContent = "";
         box.hidden = true;
+        panelShown = null;
         return;
       }
       box.hidden = false;
+      // 记谱没变、纸上还是上次画的那一份（围棋、象棋、残局共用这个框，画过别的就重画）：不动它。
+      // 每次重画都拆了重建、再量一次高（滚到底），整页要重新排版，指点里一手要重画好几次
+      const key = `${gameV.renju ? 1 : 0}|${game.moves.join(",")}`;
+      if (panelShown && panelShown.key === key && panelShown.box === box && panelShown.node.parentNode === box) return;
+      box.textContent = "";
       const el = (tag, cls, text) => {
         const e = document.createElement(tag);
         if (cls) e.className = cls;
@@ -929,6 +949,7 @@ export function createGomoku(ctx) {
         list.append(li);
       }
       box.append(list);
+      panelShown = { key, box, node: list };
       list.scrollTop = list.scrollHeight;
       requestAnimationFrame(() => (list.scrollTop = list.scrollHeight));
     },

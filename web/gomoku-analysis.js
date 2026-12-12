@@ -89,6 +89,15 @@ export class Analysis {
     const f = forced(cands);
     if (f?.win) return this.finish({ ranked: [{ i: /** @type {Candidate} */ (f.move).i, score: WON }], depth: 0, note: f.win === 1 ? "five" : "win" });
     if (f?.lose) return this.finish({ ranked: [{ i: /** @type {Candidate[]} */ (f.moves)[0].i, score: -WON }], depth: 0, note: "lose" });
+    // 对方冲四、只有一个点能挡：挡了以后对方还有连续冲四，就是必败。不看这一层的话，对方换一条冲四的路赢（和算法挑的第一手不同），
+    // 下了以后的局面只按几层搜索打分，时间不够算不深时还会当成没输，指导把能赢的一手当大错拦下来
+    const block = f?.moves?.length === 1 && f.moves[0].d >= SCORE.WIN ? f.moves[0].i : -1;
+    if (block >= 0) {
+      b.put(block, color);
+      const lost = (yield* s.vcf(other(color), this.vcfDepth)) !== null;
+      b.take(block);
+      if (lost) return this.finish({ ranked: [{ i: block, score: -WON }], depth: 0, note: "lose" });
+    }
     const v = yield* s.vcf(color, this.vcfDepth);
     if (v !== null) return this.finish({ ranked: [{ i: v, score: WON }], depth: 0, note: "win" });
     let list = (f?.moves?.length ? f.moves : cands).sort((p, q) => priority(q) - priority(p)).slice(0, this.top);
