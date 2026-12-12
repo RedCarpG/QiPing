@@ -23,8 +23,10 @@ export function propsFor(o: {
   avoid?: Box[];
   /** 右边那一条从棋盘右沿往右算多宽（新局页、题签让棋盘偏左时给下着时那么宽；不给到窗口右边）。 */
   reach?: number | null;
+  /** 新局页右栏、题签里的字：她的壶和杯让开它们（按整个窗口的右边找地方）。 */
+  words?: Box[];
 }): Prop[];
-export function extrasFor(o: { kind: string; W: number; H: number; board: { x: number; y: number; s: number } | null; incense?: { x: number; y: number; w: number; h: number } | null; avoid?: Box[]; reach?: number | null }): Prop[];
+export function extrasFor(o: { kind: string; W: number; H: number; board: { x: number; y: number; s: number } | null; incense?: { x: number; y: number; w: number; h: number } | null; avoid?: Box[]; reach?: number | null; words?: Box[] }): Prop[];
 export function propBox(p: Prop): Box;
 export function propsKey(list: Prop[]): string;
 export function litPainter(c?: { black: string; white: string }): {

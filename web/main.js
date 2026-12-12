@@ -4236,14 +4236,16 @@ function placeSlips() {
   // 竹简、茶壶、她的杯：新局页、题签开着时也照下着时的样子放（右栏的字压上来描一圈晕，markOnProps）
   const avoid = on ? propAvoid(wr) : [];
   const reach = stageBase?.reach != null ? stageBase.reach * b.s : null;
-  const placed = on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, incense, avoid, reach }) : [];
+  // 新局页右栏、题签开着：她的壶和杯让开那一栏字（往右挪，壶的右边可以出窗口）
+  const words = on && reach != null ? colWords(wr) : [];
+  const placed = on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, incense, avoid, reach, words }) : [];
   propsLast = placed;
   propsBoard = b;
   incenseLast = placed.find((p) => p.type === "incense") ?? null;
   renderTimeSeals();
   // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   const list = swapBowls(placed, you);
-  const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, avoid, reach }) : list;
+  const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, avoid, reach, words }) : list;
   markOnProps(on ? list : [], wr);
   renderBacking(on, wr);
   // 杯上的热气：换了一局茶重新是热的；字压上来的那一块不画
@@ -4289,6 +4291,17 @@ function propAvoid(/** @type {DOMRect} */ wr) {
     if (r && r.width > 0 && r.height > 0) out.push({ x0: r.left - wr.left - pad, y0: r.top - wr.top - pad, x1: r.right - wr.left + pad, y1: r.bottom - wr.top + pad });
   }
   return out;
+}
+/**
+ * 新局页右栏、题签里一样一样的字在 #wrap 里的外框（四边多让一点）：她的壶和杯不压它们。
+ * 按元素的框量（不按字本身）：一行设置里字和右边按钮之间那一段也算这一行，壶不挤进行里。
+ */
+function colWords(/** @type {DOMRect} */ wr) {
+  const pad = 4;
+  return tableTexts()
+    .filter(({ key }) => key === "sheet-col" || key === "prdesk")
+    .map(({ el }) => el.getBoundingClientRect())
+    .map((r) => ({ x0: r.left - wr.left - pad, y0: r.top - wr.top - pad, x1: r.right - wr.left + pad, y1: r.bottom - wr.top + pad }));
 }
 /** 桌上那几样字（tableTexts）在 #wrap 里的外框：热气画到这里就擦掉。 */
 function textBoxes(/** @type {DOMRect} */ wr) {

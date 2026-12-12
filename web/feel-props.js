@@ -27,8 +27,8 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
  * slips：纸签那一块（现在不看它）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
  * incense：限时的局在下（棋盘右边加一只香盒，web/incense.js；放不下就不加）。
- * avoid、reach 照给 extrasFor。
- * 位置只按棋盘和窗口算，不看左上那一列、她那一句、新局页右栏、题签这些字：字压上来由字那边垫雾。
+ * avoid、reach、words 照给 extrasFor。
+ * 位置只按棋盘和窗口算，不看左上那一列、她那一句这些字：字压上来由字那边垫雾。新局页右栏、题签开着时她的壶和杯让开那一栏字（words）。
  */
 const INCENSE_SEED = /** @type {Record<string, number>} */ ({ gomoku: 3, go: 7, xiangqi: 11 });
 export function propsFor(o) {
@@ -37,7 +37,7 @@ export function propsFor(o) {
   const q = o.incense ? incenseSpot({ W: o.W, H: o.H, board: o.board, bottom: rightPropTop(o.kind, o.board.s, o.H) }) : null;
   // 每种棋一炷样子略不同的香（seed）：同一局里不变
   const inc = q ? { ...q, seed: INCENSE_SEED[o.kind] ?? 1 } : null;
-  const extra = extrasFor({ kind: o.kind, W: o.W, H: o.H, board: o.board, incense: inc, avoid: o.avoid ?? [], reach: o.reach ?? null });
+  const extra = extrasFor({ kind: o.kind, W: o.W, H: o.H, board: o.board, incense: inc, avoid: o.avoid ?? [], reach: o.reach ?? null, words: o.words ?? [] });
   return [...list, ...(inc ? [inc] : []), ...extra];
 }
 function basicProps({ kind, W, H, board, caps = [], you = 1 }) {
@@ -146,10 +146,12 @@ const inside = (/** @type {Rect} */ b, /** @type {Rect} */ area) => b.x0 >= area
  *   - 棋盘左下角（棋盘左边、下沿齐棋盘下沿）：你的那只杯；压着 avoid 就往上挪，放不下（太窄、压着她那只罐）就不放。
  * avoid：不能压的地方（右上角那一排窗口按钮、左下「对话」那一行；main.js 量好给进来，round 的按圆算）。背景画上的月不让。
  * reach：右边那一条从棋盘右沿往右算多宽（不给就到窗口右边）。新局页、题签让棋盘偏左时 main.js 给下着时（棋盘居中）那么宽，
- *   右边空出来的一大块不算：竹简、茶具和下着时摆得一样（照棋盘），开局棋盘滑回正中不跳。
- * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null, avoid?: Rect[], reach?: number | null }} o
+ *   右边空出来的一大块不算：竹简和下着时摆得一样（照棋盘），开局棋盘滑回正中不跳。
+ * words：新局页右栏、题签那一栏的字（一样一样的外框）。给了就按整个窗口的右边给她的壶和杯找不压这些字的地方（壶的右边照样可以出窗口），
+ *   找不到再照下着时的位置摆（字压上来描晕）。
+ * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null, avoid?: Rect[], reach?: number | null, words?: Rect[] }} o
  */
-export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach = null }) {
+export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach = null, words = [] }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const u = unitOf(board.s);
   const seed = EXTRA_SEED[kind] ?? 1;
@@ -167,7 +169,11 @@ export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach
   const blocked = [...out.map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
   // 「本局」那一条的签在右沿、和棋盘正中齐：比它高的地方杯可以挨着窗口右边放
   const tabTop = board.y + board.s / 2 - u * 1.6;
-  const set = teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop });
+  const tea = { left, top, bottom, u, r, seed, tabTop };
+  const here = teaSetFor({ ...tea, right, blocked });
+  // 让字的那一组只往右挪：整组不比照下着时摆的低（掉到右边那一条中间不像桌角的茶具），不然照下着时摆
+  const moved = words.length && here ? teaSetFor({ ...tea, right: W - STRIP_EDGE, blocked: [...blocked, ...words] }) : null;
+  const set = moved && teaLow(moved) <= teaLow(here) + u * 0.3 ? moved : here;
   if (set?.pot) out.unshift(set.pot);
   if (set) out.push(set.cup);
   // 棋盘左下角：你的杯
@@ -182,6 +188,9 @@ export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach
   if (myCup) out.push(myCup);
   return out;
 }
+
+/** 茶具那一组的下沿。 */
+const teaLow = (/** @type {{ cup: any, pot: any }} */ g) => Math.max(...[g.cup, g.pot].filter(Boolean).map((p) => /** @type {Rect} */ (tablePropBox(p)).y1));
 
 /** 竹简最少几根（再少就不像一卷了，不放）。 */
 const SLIP_MIN = 4;
@@ -223,7 +232,8 @@ function bambooFor({ left, right, top, bottom, u, seed, incBox }) {
 
 /**
  * 她的杯离棋盘右沿再空出多少（按罐的半径的几成，加在 STRIP_GAP 外面）：杯挨得太紧显得挤，茶具整组往右让一点。
- * 从大到小试：右边放不下整组（壶会被挤到杯底下、整组往下挪、或者放不下）就少让一点，再不行就不让。
+ * 从大到小试，每一档先在窗口里摆；右边放不下整组（壶会被挤到杯底下、整组往下挪、或者放不下）就让壶的右边出窗口（最多出去让的那么多），
+ * 茶具不缩小，杯整只留在窗口里。都不行再少让一点，最后才不让。
  */
 const TEA_CLEAR = [0.35, 0.25, 0.15, 0];
 /** 杯摆在哪划算：离棋盘右沿（横）、桌面上沿（竖）各多远，竖着的打这个折（宁可往下一点挨着棋盘，不往窗口右上角跑）。 */
@@ -242,7 +252,8 @@ const POT_UP_MAX = 85;
  */
 function teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) {
   const R = Math.round(u * POT_K);
-  const strip = { x0: left, y0: top, x1: right + STRIP_EDGE - POT_EDGE, y1: bottom };
+  const edge = right + STRIP_EDGE - POT_EDGE;
+  const strip = { x0: left, y0: top, x1: edge, y1: bottom };
   const area = { x0: left, y0: top, x1: right, y1: bottom };
   const high = { ...area, x1: strip.x1, y1: Math.min(bottom, tabTop) };
   const fits = (/** @type {Rect} */ b, /** @type {Rect} */ inArea) => inside(b, inArea) && blocked.every((x) => apart(b, x));
@@ -277,8 +288,10 @@ function teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) {
   };
   // 壶在杯右上方（杯往下让）→ 放不下再放杯右下（杯不用让）→ 再斜得浅一点，两种各试一遍。回摆法（第几种，放不下壶是 4）和摆好的。
   const ways = /** @type {[number[], boolean][]} */ ([[[t0], false], [[t0], true], [flat, false], [flat, true]]);
-  const tryAt = (/** @type {number} */ c) => {
+  // over：壶的右边可以出窗口多少（杯不出去：杯只看 area、high）
+  const tryAt = (/** @type {number} */ c, over = 0) => {
     clear = c;
+    strip.x1 = edge + over;
     let best = null;
     for (let i = 0; i < ways.length; i++) {
       const [degs, low] = ways[i];
@@ -294,11 +307,14 @@ function teaSetFor({ left, right, top, bottom, u, r, seed, blocked, tabTop }) {
   // 往下挪会压到下面那几行字（新局页、题签开着时茶具照下着时摆）
   const base = tryAt(0);
   if (!base) return null;
-  const low = (/** @type {{ cup: any, pot: any }} */ g) => Math.max(...[g.cup, g.pot].filter(Boolean).map((p) => /** @type {Rect} */ (tablePropBox(p)).y1));
+  const low = teaLow;
   for (const k of TEA_CLEAR) {
     if (!k) break;
-    const at = tryAt(Math.round(u * k));
-    if (at && at.way <= base.way && low(at.got) <= low(base.got) + 1) return at.got;
+    const c = Math.round(u * k);
+    for (const over of [0, c]) {
+      const at = tryAt(c, over);
+      if (at && at.way <= base.way && low(at.got) <= low(base.got) + 1) return at.got;
+    }
   }
   return base.got;
 }

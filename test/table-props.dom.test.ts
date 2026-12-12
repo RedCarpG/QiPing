@@ -83,7 +83,8 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
           expect(p.x0, `${w} ${p.type}`).toBeGreaterThanOrEqual(0);
         } else {
           expect(p.x0, `${w} ${p.type}`).toBeGreaterThan(board.x + board.s);
-          expect(p.x1, `${w} ${p.type}`).toBeLessThanOrEqual(w);
+          // 她的壶右边放不下时可以出窗口一点（茶具不缩小）
+          expect(p.x1, `${w} ${p.type}`).toBeLessThanOrEqual(w + (p.type === "teapot" ? 30 : 0));
         }
       }
       // 光照层关着时画在 #props 上
@@ -184,7 +185,7 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       .map((p) => `${p.type}:${Math.round(p.x0 - o.board.x)},${Math.round(p.y0 - o.board.y)},${Math.round(p.x1 - p.x0)}`)
       .sort();
 
-  it("新局页、残局：右边那一条的竹简、她的壶和杯照放，相对棋盘和下着时摆得一样（棋盘偏左、右边空出来的不算）", async () => {
+  it("新局页、残局：右边那一条的竹简照放，相对棋盘和下着时摆得一样（棋盘偏左、右边空出来的不算）；她的壶和杯右上角让不开字时也照下着时摆", async () => {
     for (const [w, h] of [
       [1200, 780],
       [844, 390],
@@ -196,7 +197,13 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       for (const which of ["newpage", "puzzle"] as const) {
         const page = await openPage(w, h, which);
         const st = await state(page);
-        expect(rel(st), `${w} ${which}`).toEqual(want);
+        const got = rel(st);
+        expect(got.filter((t) => t.startsWith("bamboo")), `${w} ${which}`).toEqual(want.filter((t) => t.startsWith("bamboo")));
+        // 五子棋新局页右边让得开：壶和杯挪到右栏字的右边，不压字；题签让不开，照下着时摆
+        if (which === "newpage") {
+          expect(got, `${w} ${which}`).not.toEqual(want);
+          expect((await teaOnText(page)).hits, `${w} ${which}`).toEqual([]);
+        } else expect(got, `${w} ${which}`).toEqual(want);
         await page.close();
       }
     }
@@ -416,6 +423,26 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       const page = await openPage(w, h, "newpage");
       const t = await teaOnText(page);
       expect(t.hits.filter((x) => /lbl-level|lbl-size|难度|路数/.test(x)), `${w}`).toEqual([]);
+      await page.close();
+    }
+  }, 60_000);
+
+  it("中等窗口（1200×780、1024×700、900×640）：她的杯也离棋盘右沿多空出一截，杯整只在窗口里，放不下的是壶的右边出窗口一点；壶、杯不压字", async () => {
+    for (const [w, h] of [
+      [1200, 780],
+      [1024, 700],
+      [900, 640],
+    ]) {
+      const page = await open(w, h);
+      const { props, board } = await state(page);
+      const cup = props.find((p) => p.type === "cup" && p.who === "her")!;
+      const pot = props.find((p) => p.type === "teapot" && p.who === "her")!;
+      expect(cup.x0 - (board.x + board.s), `${w}`).toBeGreaterThanOrEqual(25);
+      expect(cup.x0 >= 0 && cup.y0 >= 0 && cup.x1 <= w && cup.y1 <= h, `${w} 杯在窗口里`).toBe(true);
+      // 壶在杯右边，出窗口的只有右边一小截
+      expect(pot.x0, `${w}`).toBeGreaterThan(cup.x0);
+      expect(pot.x1 - w, `${w}`).toBeLessThan((pot.x1 - pot.x0) * 0.15);
+      expect((await teaOnText(page)).hits, `${w}`).toEqual([]);
       await page.close();
     }
   }, 60_000);
