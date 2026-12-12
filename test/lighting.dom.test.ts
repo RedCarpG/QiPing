@@ -85,8 +85,8 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.evaluate(() => {
       window.__rafN = 0;
       const raf = window.requestAnimationFrame.bind(window);
-      // 记谱那张纸每次重画补一回滚到底（一次性的版面修正，不是动画）：不算
-      window.requestAnimationFrame = (fn: any) => (/renderPanel/.test(new Error().stack || "") || window.__rafN++, raf(fn));
+      // 记谱那张纸每次重画补一回滚到底（一次性的版面修正，不是动画）、杯上的热气（web/tea-steam.js，有人在跟前时一直在冒，自己一圈）：不算
+      window.requestAnimationFrame = (fn: any) => (/renderPanel|tea-steam/.test(new Error().stack || "") || window.__rafN++, raf(fn));
     });
     return page;
   }
@@ -281,7 +281,8 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.clock.runFor(65 * 60_000);
     l = await lightApi(page);
     expect(l.time).toBe("night");
-    expect((await stats(page)).composes).toBe(s0.composes);
+    // 换光不重新合成；只有一次：浅色桌面到了夜里，盘边那一行按钮的字不再刻进盘边（main.js 的 carveSlips、litNight），刻的字撤掉要合成一次
+    expect((await stats(page)).composes).toBe(s0.composes + 1);
     expect(await page.evaluate(() => window.__rafN)).toBe(f0);
     expect(await snap(page)).not.toBe(day);
     await page.close();

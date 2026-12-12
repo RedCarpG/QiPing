@@ -22,7 +22,7 @@
 
 import { setSceneLight } from "./feel-light.js";
 import { rand, rgba } from "./feel-material.js";
-import { DRIFT, GLASS_DOWN, SWAY, driftAt, driftMotes, homesOf, rainSlides, slideAt, slidesOf, swayAt, swayOf, windOf } from "./feel-drift.js";
+import { DRIFT, GLASS_DOWN, SWAY, driftAt, driftMotes, rainSlides, rng, slideAt, slidesOf, swayAt, swayOf, windOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
 import { FLAME, flameAt, flameDrift, flameIn, flameOf, flickerAll } from "./feel-flame.js";
 import { birdsAt, birdsKey, birdsWeather, nextGap, paintBirds, planVisit } from "./feel-birds.js";
@@ -45,6 +45,103 @@ export function edgesOf(wrap) {
   const out = (v) => Math.max(EXT, Math.ceil(v));
   return { l: out(w.left - c.left), t: EXT, r: out(c.right - w.right), b: out(c.bottom - w.bottom) };
 }
+
+/**
+ * 光照画布这一次量到的几何和上一次比（resize 用）：
+ * "same"：什么都没变（镜头退开、滑完再排一次时常这样），不用重算；
+ * "moved"：棋盘只挪了位置（画布多画的一截、棋盘在画布里的位置变了，棋盘大小、像素比没变）——光是按棋盘算的，
+ *   打过光的小图、坐标字读回的边带照用；
+ * "changed"：别的。
+ * @param {null | Record<"W"|"H"|"lx"|"ly"|"bx"|"by"|"bw"|"bh"|"dpr", number>} prev
+ * @param {Record<"W"|"H"|"lx"|"ly"|"bx"|"by"|"bw"|"bh"|"dpr", number>} next
+ */
+export function geoChange(prev, next) {
+  if (!prev) return "changed";
+  if (GEO_KEYS.every((k) => prev[k] === next[k])) return "same";
+  return prev.bw === next.bw && prev.bh === next.bh && prev.dpr === next.dpr ? "moved" : "changed";
+}
+const GEO_KEYS = /** @type {const} */ (["W", "H", "lx", "ly", "bx", "by", "bw", "bh", "dpr"]);
+
+/**
+ * 四边多画多少：want 是这一次要的（edgesOf 加上滑的那一截）。窗口大小没变时只往大里长、不缩回去——
+ * 缩回去要重建 WebGL 画布，主线程得等显卡把排着的活做完。
+ * @param {{ l: number, t: number, r: number, b: number }} prev @param {{ l: number, t: number, r: number, b: number }} want @param {boolean} sameWindow
+ */
+export function growExt(prev, want, sameWindow) {
+  if (!sameWindow) return { ...want };
+  return { l: Math.max(prev.l, want.l), t: Math.max(prev.t, want.t), r: Math.max(prev.r, want.r), b: Math.max(prev.b, want.b) };
+}
+
+/**
+ * 桌面木纹贴图挂在 #wrap 上（不挂在光照画布、也不挂在棋盘上）：#wrap 加四边（edgesOf 的 e0）再各留一圈余量，
+ * 棋盘滑、画布多画一截时还是同一张贴图（缓存里有），光照画布只取其中一块。磨损在窗口正中的下沿。
+ * ww、wh：#wrap 的大小；ext：光照画布这一次的四边。回贴图大小 w、h，画布左上角在贴图里的 ox、oy，磨损中心 hand。
+ * @param {number} ww @param {number} wh @param {{ l: number, t: number, r: number, b: number }} e0 @param {{ l: number, t: number, r: number, b: number }} ext
+ */
+export function tableFrame(ww, wh, e0, ext) {
+  const pad = { l: ext.l - e0.l, t: ext.t - e0.t, r: ext.r - e0.r, b: ext.b - e0.b };
+  const step = (v) => Math.ceil(Math.max(0, v) / TABLE_MARGIN.step) * TABLE_MARGIN.step;
+  const mx = Math.max(step(ww * TABLE_MARGIN.x), step(Math.max(pad.l, pad.r)));
+  const my = Math.max(step(wh * TABLE_MARGIN.y), step(Math.max(pad.t, pad.b)));
+  const w = Math.round(ww + e0.l + e0.r + 2 * mx);
+  const h = Math.round(wh + e0.t + e0.b + 2 * my);
+  return { w, h, ox: mx - pad.l, oy: my - pad.t, hand: { x: Math.round(e0.l + mx + ww / 2), y: h - my } };
+}
+/** 木纹贴图在 #wrap 四边外多留的余量（宽、高的几成；按 step 取整，余量够不着滑的那一截时照那一截加大）。 */
+export const TABLE_MARGIN = Object.freeze({ x: 0.3, y: 0.15, step: 64 });
+
+/**
+ * 浮尘撒在哪（纯函数）：在以棋盘为准的一块（左右各两个盘宽、上下各一个盘高）里按种子撒 n 次，每次固定取 per 个随机数，
+ * 回落在画布里（0…W、0…H）的那几次：{ i（第几次）, x, y（画布坐标）, u（这一次余下的随机数） }。
+ * 棋盘挪了、画布多画了一截，同一次撒下的还在棋盘的同一处，所以开局那一下浮尘不会整片换地方。
+ * @param {{ bx: number, by: number, bw: number, bh: number, W: number, H: number }} box @param {number} n @param {number} seed @param {number} [per]
+ */
+export function moteSpots(box, n, seed, per = 3) {
+  const R = rng(seed);
+  const fx = box.bx - 2 * box.bw;
+  const fy = box.by - box.bh;
+  const fw = 5 * box.bw;
+  const fh = 3 * box.bh;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const x = fx + R() * fw;
+    const y = fy + R() * fh;
+    const u = [];
+    for (let k = 2; k < per; k++) u.push(R());
+    if (x >= 0 && y >= 0 && x <= box.W && y <= box.H) out.push({ i, x, y, u });
+  }
+  return out;
+}
+/** moteSpots 那一块有多大（CSS 像素²），浮尘按密度算颗数用。 */
+export const moteArea = (box) => 15 * box.bw * box.bh;
+
+/**
+ * 会飘的浮尘在哪儿安家（纯函数）：在以棋盘为准的一块（窗口大致看得到的那么大）里按种子试 tries 次，
+ * 每次固定取四个随机数（位置两个、挑不挑、排名），照得到（bright）的越亮越容易挑上；挑上的按排名留前 n 个（DRIFT.max，粒子总数有上限）。
+ * 回 { i（第几次，给每颗定自己的周期、相位）, x, y（画布坐标）, b }。棋盘挪了位置，留下来的还在棋盘的同一处；
+ * 画布多画了一截时，新照得到的那一块里排名靠前的会顶掉几颗（只多一次：窗口大小不变时画布只长不缩）。
+ * @param {(x: number, y: number) => number} bright @param {{ bx: number, by: number, bw: number, bh: number }} box
+ */
+export function moteHomes(bright, box, n = DRIFT.max, seed = 7, tries = 1500) {
+  const R = rng(seed);
+  const hx = box.bx - 0.75 * box.bw;
+  const hy = box.by - 0.2 * box.bh;
+  const hw = 2.5 * box.bw;
+  const hh = 1.45 * box.bh;
+  const picked = [];
+  for (let i = 0; i < tries; i++) {
+    const x = hx + R() * hw;
+    const y = hy + R() * hh;
+    const u = R();
+    const rank = R();
+    const b = bright(x, y);
+    if (b > 0.08 && u < b) picked.push({ i, x, y, b, rank });
+  }
+  return picked
+    .sort((p, q) => p.rank - q.rank)
+    .slice(0, n)
+    .map(({ i, x, y, b }) => ({ i, x, y, b }));
+}
 /** 最多按几倍像素算（2 倍以上看不出区别，白费）。 */
 const DPR_MAX = 2;
 /** 窗影按几分之一的像素画（本来就糊）。 */
@@ -61,6 +158,12 @@ export const QUALITY = Object.freeze({
 /** 效果层的子打过光的小图：按几倍像素画、最多留几张（2 倍、60 张，一张约 0.1–0.4 MB）。 */
 export const SPRITE_SCALE = 2;
 export const SPRITE_MAX = 60;
+/** 小图按位置缓存：棋盘坐标每 SPRITE_CELL 像素一格。 */
+export const SPRITE_CELL = 6;
+/** 一颗一颗要的子缺这一格时，借几格以内的（litSprites 的 near）。 */
+export const NEAR_CELLS = 6;
+/** 棋盘坐标 at 落在哪一格（小图缓存的 key 用）。 */
+export const spriteCell = (/** @type {number[]} */ at) => [Math.round(at[0] / SPRITE_CELL), Math.round(at[1] / SPRITE_CELL)];
 
 /** 白天是几点到几点（[from, to)，按电脑的钟）。 */
 export const DAY = Object.freeze({ from: 7, to: 18 });
@@ -163,9 +266,9 @@ export const DUSK_LO = -6;
 export const CLOCK_EASE = 30;
 /** 天气、昼夜变了交叉淡变多久（毫秒）。 */
 export const FADE_MS = 2000;
-/** 平时的浮尘（「L4」）：每平方像素几颗（光照画布上）、最多几颗、整体多淡。 */
+/** 平时的浮尘（「L4」）：每平方像素几颗、最多撒几次（moteSpots 那一块里）、整体多淡。 */
 export const MOTES_DENSITY = 0.00067;
-export const MOTES_MAX = 600;
+export const MOTES_MAX = 4800;
 export const MOTES_ALPHA = 0.65;
 /** 雷雨的闪电隔多久一次、一次多长（亮—暗—再亮一下—慢慢退）。 */
 export const FLASH = Object.freeze({ min: 20_000, max: 60_000, ms: 800 });
@@ -1471,6 +1574,9 @@ export function createLighting(o) {
   let carveK = "";
   /** 光照画布四边比 #wrap 多出多少（resize 量的，edgesOf）。 */
   let ext = { l: EXT, t: EXT, r: EXT, b: EXT };
+  /** 上一次 resize 量到的几何（geoChange 比的）和 #wrap 的大小、四边（木纹贴图挂在 #wrap 上，tableFrame）。 */
+  let lastGeo = null;
+  let frame = { ww: 0, wh: 0, e0: { l: EXT, t: EXT, r: EXT, b: EXT } };
   let propsK = "";
   let propsPaint = null;
   let ceil = 40;
@@ -1484,7 +1590,7 @@ export function createLighting(o) {
   /**
    * 算过光以后边带先不清（docs/board-games-ui.md「落子不卡」）：落子那一下当场读回要等显卡把整张光算完（8–20 ms，
    * 碰上别的还更久），坐标字先照上一次读到的挑墨（stale），算完光 0.5 秒以后（落子的动画大多播完了）再等空闲（最多 0.3 秒）清掉、
-   * 再叫一次 onLight 重画记号——那时显卡早闲了，读回只要一两毫秒。大小、位置变了的（shotGeo 不一样）、还没读过的照旧当场读。
+   * 再叫一次 onLight 重画记号——那时显卡早闲了，读回只要一两毫秒。边带按棋盘记，棋盘只挪了位置也先照旧用；棋盘大小、像素比变了的（shotGeo 不一样）、还没读过的照旧当场读。
    */
   let shotStale = false;
   let shotGeo = "";
@@ -2107,6 +2213,8 @@ export function createLighting(o) {
     }
     const kk = k();
     const bright = (x, y) => {
+      // 画布外面没有窗影可取（不夹到边上取）：当作照不到
+      if (x < 0 || y < 0 || x > W || y > H) return 0;
       let b = 0;
       if (goboLum) b += wDay * Math.max(0, (goboLum(x, y) - 0.55) * 2.5);
       if (lamp && wLamp > 0) b += wLamp * Math.max(0, 1.5 / (1 + Math.pow(Math.hypot(x - lamp.light[0], y - lamp.light[1]) / (330 * kk), 2)) - 0.35);
@@ -2122,23 +2230,11 @@ export function createLighting(o) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
     const dots = moteDotsOf(wLamp > wDay);
-    // 种子随机：同一个光、同一个大小同一个样子
-    let sd = 0x2f6b1d;
-    const R = () => {
-      sd ^= sd << 13;
-      sd >>>= 0;
-      sd ^= sd >>> 17;
-      sd ^= sd << 5;
-      sd >>>= 0;
-      return sd / 4294967296;
-    };
-    const n = Math.min(MOTES_MAX, Math.round(W * H * MOTES_DENSITY));
+    // 按种子撒在以棋盘为准的一块里（moteSpots）：同一个光同一个样子；棋盘挪了、画布多画了一截，每颗还在棋盘的同一处
+    const box = { bx, by, bw, bh, W, H };
     let drawn = 0;
-    for (let i = 0; i < n; i++) {
-      const x = R() * W;
-      const y = R() * H;
-      const z = R();
-      const a2 = R();
+    for (const { x, y, u } of moteSpots(box, Math.min(MOTES_MAX, Math.round(moteArea(box) * MOTES_DENSITY)), 0x2f6b1d, 4)) {
+      const [z, a2] = u;
       const b = bright(x, y);
       if (b <= 0.02) continue;
       const r = (0.6 + z * 0.9) * Math.max(0.8, kk);
@@ -2149,7 +2245,7 @@ export function createLighting(o) {
     motesN = drawn;
     fx.motes++;
     // 会动的那一层：在照得到的地方挑家（越亮越多）
-    driftList = driftMotes(homesOf(bright, W, H, DRIFT.max, 7), 11, kk);
+    driftList = moteHomes(bright, box).map((h) => driftMotes([h], 1000 + h.i, kk)[0]);
     driftDots = dots;
     startDrift();
     if (!motesCv) {
@@ -2169,7 +2265,9 @@ export function createLighting(o) {
     const sx = stage?.offsetLeft ?? 0;
     const sy = stage?.offsetTop ?? 0;
     const e0 = edgesOf(wrap);
-    ext = pad ? { l: e0.l + pad.l, t: e0.t + pad.t, r: e0.r + pad.r, b: e0.b + pad.b } : e0;
+    const want = pad ? { l: e0.l + pad.l, t: e0.t + pad.t, r: e0.r + pad.r, b: e0.b + pad.b } : e0;
+    ext = growExt(ext, want, ww === frame.ww && wh === frame.wh && e0.l === frame.e0.l && e0.r === frame.e0.r && e0.b === frame.e0.b);
+    frame = { ww, wh, e0 };
     W = Math.max(1, Math.round(ww + ext.l + ext.r));
     H = Math.max(1, Math.round(wh + ext.t + ext.b));
     // 光照画布放在 #stage 里，左上角对齐 #wrap 左上角往外（左 ext.l、上 ext.t）
@@ -2190,6 +2288,11 @@ export function createLighting(o) {
       lit.width = pw;
       lit.height = ph;
     }
+    const next = { W, H, lx, ly, bx, by, bw, bh, dpr };
+    const change = geoChange(lastGeo, next);
+    lastGeo = next;
+    // 什么都没变（镜头退开、滑完再排一次）：合成好的、算好的光都照用，不重算
+    if (change === "same" && mode === "gl" && sceneKey) return;
     table = null;
     slab = null;
     gobo = null;
@@ -2201,7 +2304,8 @@ export function createLighting(o) {
     dropOverlays();
     ALB = HGT = MAT = null;
     sceneKey = "";
-    sprites.clear();
+    // 光是按棋盘算的：棋盘只挪了位置，打过光的小图照用
+    if (change !== "moved") sprites.clear();
     applyShadow();
     scheduleFlash();
   }
@@ -2230,15 +2334,23 @@ export function createLighting(o) {
     const g = table.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const wt = tableWood();
-    if (wt) g.drawImage(wt.alb, 0, 0, W, H);
+    if (wt) drawTable(g, wt.alb, wt);
     else woodRect(g, 0, 0, W, H, theme.table, theme.tableGrain, 3, { alpha: theme.tableAlpha, angle: 1.52, scale: 1.6 });
     return table;
   }
-  /** 木纹贴图（web/feel-wood.js）铺的桌面、底板：贴图没读好回 null，照程序纹理画。磨损在你手边（盘下沿正中往下）。 */
+  /** 木纹贴图（web/feel-wood.js）铺的桌面、底板：贴图没读好回 null，照程序纹理画。桌面的磨损在窗口正中的下沿（你手边）。 */
   /** 桌面多高以内算桌面（着色器的 uFlat）：木纹的起伏（没读到木纹贴图时桌面是平的，多算一点也不碍事）再多 TABLE_FLAT。 */
   const tableFlat = () => TABLE_FLAT + (theme.dark ? WOOD_AMP.tableDark : WOOD_AMP.table);
+  /** 木纹贴图（挂在 #wrap 上，tableFrame）和光照画布在它里面的哪一块；贴图没读好回 null。 */
   function tableWood() {
-    return woodTable(W, H, Math.min(dpr, 1.5), theme, { x: bx + bw / 2, y: H });
+    const f = tableFrame(frame.ww, frame.wh, frame.e0, ext);
+    const wt = woodTable(f.w, f.h, Math.min(dpr, 1.5), theme, f.hand);
+    return wt ? { ...wt, ox: f.ox, oy: f.oy } : null;
+  }
+  /** 把木纹贴图里光照画布那一块画到 g 上（g 是 CSS 像素坐标，铺满 W × H）。 */
+  function drawTable(g, img, wt) {
+    const r = wt.res;
+    g.drawImage(img, wt.ox * r, wt.oy * r, W * r, H * r, 0, 0, W, H);
   }
   function slabWood() {
     return woodSlab(bw, bh, Math.min(dpr, 1.5), theme);
@@ -2415,7 +2527,7 @@ export function createLighting(o) {
       hg.save();
       hg.globalCompositeOperation = "lighter";
       hg.globalAlpha = Math.min(1, (theme.dark ? WOOD_AMP.tableDark : WOOD_AMP.table) / e.hmax);
-      hg.drawImage(wt.hgt, 0, 0, W, H);
+      drawTable(hg, wt.hgt, wt);
       hg.restore();
     }
     hg.fillStyle = e.hv(top);
@@ -2429,7 +2541,7 @@ export function createLighting(o) {
     mg.setTransform(hd, 0, 0, hd, 0, 0);
     mg.fillStyle = e.mv(0.12);
     mg.fillRect(0, 0, W, H);
-    if (wt) mg.drawImage(wt.gls, 0, 0, W, H);
+    if (wt) drawTable(mg, wt.gls, wt);
     if (props.length && propsPaint) {
       for (const g of [hg, mg]) {
         g.save();
@@ -2570,17 +2682,59 @@ export function createLighting(o) {
    * 没在算光（2d、还没合成过）回 null，画的人照老样子画。
    */
   function litSprite(spec) {
-    return litSprites([spec])[0];
+    return litSprites([spec], true)[0];
   }
 
-  /** 同 litSprite，一批：缓存里没有的一起算、只读回一次（G.offscreenMany）。回的和 specs 一一对应。 */
-  function litSprites(specs) {
+  /**
+   * 一颗一颗要的（动着的子、落下途中的子）缓存里没有这一格时：先借同一颗子 NEAR_CELLS 格以内最近的那张（光在这么近的地方差不出来），
+   * 这一格准确的那张等空闲时成批算（只读回一次）。当场现算要读回，碰上显卡正忙（刚开局、刚算完一整张光）一次要等几十上百毫秒。
+   */
+  let nearT = 0;
+  const nearTodo = new Map();
+  function nearOf(spec) {
+    const [gx, gy] = spriteCell(spec.at);
+    const pre = `${spec.key}|${spec.r}|`;
+    let best = null;
+    let bd = NEAR_CELLS + 1;
+    for (const [k, v] of sprites) {
+      if (!k.startsWith(pre)) continue;
+      const [x, y] = k.slice(pre.length).split("|").map(Number);
+      const d = Math.max(Math.abs(x - gx), Math.abs(y - gy));
+      if (d < bd) {
+        bd = d;
+        best = v;
+      }
+    }
+    return best;
+  }
+  function deferExact(key, spec) {
+    nearTodo.set(key, spec);
+    if (nearT) return;
+    nearT = later(function go() {
+      nearT = 0;
+      if (mode !== "gl" || !sceneKey) return void nearTodo.clear();
+      if (o.busy?.()) {
+        nearT = later(go);
+        return;
+      }
+      const list = [...nearTodo.values()].slice(-SPRITE_MAX);
+      nearTodo.clear();
+      litSprites(list);
+    });
+  }
+
+  /**
+   * 同 litSprite，一批：缓存里没有的一起算、只读回一次（G.offscreenMany）。回的和 specs 一一对应。
+   * near：缺的那一格先借附近的（nearOf），准确的空闲时再算。
+   */
+  function litSprites(specs, near = false) {
     if (!G || mode !== "gl" || !sceneKey || typeof document === "undefined") return specs.map(() => null);
     const out = specs.map(() => null);
     /** 要现算的：key → { at: [specs 的下标], … } */
     const todo = new Map();
     specs.forEach((spec, i) => {
-      const key = `${spec.key}|${spec.r}|${Math.round(spec.at[0] / 6)}|${Math.round(spec.at[1] / 6)}`;
+      const [cx, cy] = spriteCell(spec.at);
+      const key = `${spec.key}|${spec.r}|${cx}|${cy}`;
       const hit = sprites.get(key);
       if (hit) {
         // 用到了挪到最后（最近用过的最后丢）
@@ -2588,6 +2742,7 @@ export function createLighting(o) {
         sprites.set(key, hit);
         out[i] = hit;
       } else if (todo.has(key)) todo.get(key).idx.push(i);
+      else if (near && (out[i] = nearOf(spec))) deferExact(key, spec);
       else todo.set(key, { key, spec, idx: [i] });
     });
     if (!todo.size) return out;
@@ -2711,7 +2866,8 @@ export function createLighting(o) {
     if (!G || mode !== "gl" || !sceneKey) return null;
     const pw = Math.round(W * dpr);
     const ph = Math.round(H * dpr);
-    const geo = `${pw}|${ph}|${bx}|${by}|${bw}|${bh}`;
+    // 读回来的边带按棋盘记（各自记着读的时候棋盘在哪）：棋盘只挪了位置照用，算过光以后空闲时再换（shotStale）
+    const geo = `${bw}|${bh}|${dpr}`;
     if (shotDirty || geo !== shotGeo) {
       shots.clear();
       shotDirty = false;
@@ -2730,7 +2886,7 @@ export function createLighting(o) {
       const y1 = Math.min(ph, Math.ceil((by + rect[1] + rect[3]) * dpr));
       if (x1 <= x0 || y1 <= y0) return null;
       // readPixels 的 y 从下往上
-      st = { x0, y0, w: x1 - x0, h: y1 - y0, data: new Uint8Array((x1 - x0) * (y1 - y0) * 4) };
+      st = { x0, y0, bx, by, w: x1 - x0, h: y1 - y0, data: new Uint8Array((x1 - x0) * (y1 - y0) * 4) };
       G.gl.readPixels(x0, ph - y1, st.w, st.h, G.gl.RGBA, G.gl.UNSIGNED_BYTE, st.data);
       shots.set(name, st);
     }
@@ -2738,8 +2894,8 @@ export function createLighting(o) {
     let n = 0;
     for (let j = -2; j <= 2; j++)
       for (let i = -2; i <= 2; i++) {
-        const px = Math.round((bx + x + (i * r) / 4) * dpr) - st.x0;
-        const py = Math.round((by + y + (j * r) / 4) * dpr) - st.y0;
+        const px = Math.round((st.bx + x + (i * r) / 4) * dpr) - st.x0;
+        const py = Math.round((st.by + y + (j * r) / 4) * dpr) - st.y0;
         if (px < 0 || py < 0 || px >= st.w || py >= st.h) continue;
         const o = ((st.h - 1 - py) * st.w + px) * 4;
         sum[0] += st.data[o];

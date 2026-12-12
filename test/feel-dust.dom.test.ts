@@ -47,7 +47,8 @@ describe.skipIf(!pw)("粒子（页面）", () => {
     await page.evaluate(() => {
       window.__rafN = 0;
       const raf = window.requestAnimationFrame.bind(window);
-      window.requestAnimationFrame = (fn: any) => (window.__rafN++, raf(fn));
+      // 杯上的热气（web/tea-steam.js）有人在跟前时一直在冒、自己一圈：不算
+      window.requestAnimationFrame = (fn: any) => (/tea-steam/.test(new Error().stack || "") || window.__rafN++, raf(fn));
     });
     return page;
   }

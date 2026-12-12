@@ -3,6 +3,18 @@
 export const EXT: number;
 /** 光照画布、#props 四边比 #wrap 多出多少（CSS 像素）：至少 EXT，左、右、下伸到整张桌面（.card）的边。 */
 export function edgesOf(wrap: any): { l: number; t: number; r: number; b: number };
+type Edges = { l: number; t: number; r: number; b: number };
+type Geo = Record<"W" | "H" | "lx" | "ly" | "bx" | "by" | "bw" | "bh" | "dpr", number>;
+export function geoChange(prev: Geo | null, next: Geo): "same" | "moved" | "changed";
+export function growExt(prev: Edges, want: Edges, sameWindow: boolean): Edges;
+export function tableFrame(ww: number, wh: number, e0: Edges, ext: Edges): { w: number; h: number; ox: number; oy: number; hand: { x: number; y: number } };
+export const TABLE_MARGIN: Readonly<{ x: number; y: number; step: number }>;
+export function moteSpots(box: { bx: number; by: number; bw: number; bh: number; W: number; H: number }, n: number, seed: number, per?: number): { i: number; x: number; y: number; u: number[] }[];
+export function moteArea(box: { bw: number; bh: number }): number;
+export function moteHomes(bright: (x: number, y: number) => number, box: { bx: number; by: number; bw: number; bh: number }, n?: number, seed?: number, tries?: number): { i: number; x: number; y: number; b: number }[];
+export const SPRITE_CELL: number;
+export const NEAR_CELLS: number;
+export function spriteCell(at: number[]): [number, number];
 export const DAY: Readonly<{ from: number; to: number }>;
 export function timeOf(d: Date): "day" | "night";
 export function untilSwitch(d: Date): number;
