@@ -173,6 +173,15 @@ for (const theme of THEMES)
         return { board: R(document.getElementById("board")), stage: R(document.getElementById("stage")), ledger: R(document.getElementById("ledger-panel")), tab: R(document.getElementById("ledger-toggle")), chat: R(document.getElementById("chat")), fs: getComputedStyle(document.documentElement).fontSize, reach: window.__boardGames?.().reach };
       })));
       if (typeof opt("eval") === "string") console.log(JSON.stringify(await page.evaluate(readFileSync(opt("eval"), "utf8")), null, 1));
+      // 放大的那一栏在藏字（--probe）之前截
+      if (opt("zoom")) {
+        const r = await page.evaluate(() => {
+          const b = document.getElementById("ledger-panel").getBoundingClientRect();
+          const x = Math.max(0, b.left - 60);
+          return { x, y: b.top, width: innerWidth - x, height: Math.min(520, innerHeight - b.top) };
+        });
+        await page.screenshot({ path: join(OUT, `${name}-zoom.png`), clip: r });
+      }
       if (opt("probe")) {
         // 量对比度用（backdrop_probe）：「本局」里每样字的框、字色、字号，再把字藏起来截一张只有底的
         const texts = await page.evaluate(() => {
@@ -201,14 +210,6 @@ for (const theme of THEMES)
         await page.screenshot({ path: join(OUT, `${name}.bg.png`) });
       }
       if (opt("dump")) writeFileSync(join(OUT, `${name}.html`), await page.evaluate(() => document.getElementById("ledger").outerHTML));
-      if (opt("zoom")) {
-        const r = await page.evaluate(() => {
-          const b = document.getElementById("ledger-panel").getBoundingClientRect();
-          const x = Math.max(0, b.left - 60);
-          return { x, y: b.top, width: innerWidth - x, height: Math.min(520, innerHeight - b.top) };
-        });
-        await page.screenshot({ path: join(OUT, `${name}-zoom.png`), clip: r });
-      }
       await page.close();
     }
 await browser.close();

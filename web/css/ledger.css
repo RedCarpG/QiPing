@@ -166,3 +166,94 @@
   font-size: var(--fs-085);
   letter-spacing: var(--ls-text);
 }
+
+/* ── 带底带框的几样跟着光走：题跋卡、签、小圆角标签、你问的那几句、当前那一手（只换颜色，形状照 pages.css、board.css） ───────────────────────────
+   原来是给纸配的颜色（纸色的底、墨色的框、整块粉底），纸去掉以后底下是桌面：夜里桌子暗、白天木纹深，字跟着光换了色，底和框没换。
+   这里按桌面那一档换一套：底用桌上字那一圈晕的颜色（--halo，和字色反着走：浅字配暗底、深字配亮底），
+   框用桌上的墨（--table-text）调淡，朱、石青也按这一档提亮或压深，字落在底上、框落在桌面上都够看清。 */
+:root #ledger {
+  --slip-bg: color-mix(in srgb, var(--halo) 62%, transparent);
+  --slip-edge: color-mix(in srgb, var(--table-text) 52%, transparent);
+  --ledger-red: var(--vermilion);
+  --ledger-hint: var(--hint);
+  /* 印（浅字、朱底）：桌面暗的时候朱往暗里压，浅字才站得住 */
+  --seal-red: var(--vermilion);
+}
+/* 浅色、光影关：桌面的远山水墨压在字后面，框、朱、石青往墨里压一点 */
+:root:not([data-theme="dark"]):not([data-lit-table]) #ledger {
+  --slip-edge: color-mix(in srgb, var(--table-text) 56%, transparent);
+  --ledger-red: color-mix(in srgb, var(--vermilion) 66%, var(--text));
+  --ledger-hint: color-mix(in srgb, var(--hint) 72%, var(--text));
+}
+/* 浅色、白天：桌面是中间调的木色，框用足墨，朱、石青压深一点 */
+:root:not([data-theme="dark"])[data-lit-table="day"] #ledger {
+  --slip-edge: color-mix(in srgb, var(--text) 85%, transparent);
+  --ledger-red: color-mix(in srgb, var(--vermilion) 24%, var(--text));
+  --ink-brown: var(--text);
+  --ledger-hint: color-mix(in srgb, var(--hint) 40%, var(--text));
+}
+/* 浅色、夜里：桌面暗，朱、石青往字色（暖白）提亮；框、淡底也换成浅的 */
+:root:not([data-theme="dark"])[data-lit-table="night"] #ledger {
+  --ledger-red: color-mix(in srgb, var(--vermilion) 45%, var(--text));
+  --ledger-hint: color-mix(in srgb, var(--hint) 45%, var(--text));
+  --edge: var(--slip-edge);
+  --seal-red: color-mix(in srgb, var(--vermilion) 70%, var(--halo));
+  --accent-soft: color-mix(in srgb, var(--text) 8%, transparent);
+}
+/* 深色：桌面暗，朱提亮一点（石青本来就是亮的） */
+:root[data-theme="dark"] #ledger {
+  --ledger-red: color-mix(in srgb, var(--vermilion) 62%, var(--text));
+  --seal-red: color-mix(in srgb, var(--vermilion) 70%, var(--halo));
+}
+:root #ledger .chat-panel {
+  --vermilion: var(--ledger-red);
+  --hint: var(--ledger-hint);
+}
+/* 题跋卡：底跟着光（夜里深），框是调淡的桌墨 */
+:root #ledger .endcard {
+  background: var(--slip-bg);
+  border-color: var(--slip-edge);
+}
+/* 当前那一手（整行那层淡朱底、这一手那块底）、滑过去的那一块：形状照 pages.css，颜色走上面换过的 --vermilion、--accent-soft；
+   这一手那块底用跟着光的底（浅色光影关、白天是亮底，夜里、深色是暗底，和字色反着走） */
+:root #ledger .tps.rec {
+  --accent-soft: color-mix(in srgb, var(--halo) 78%, transparent);
+}
+/* 签（重下、争一手、想到了、翻案）：纸色的底换成跟着光的底，字、上头那一道朱 / 石青跟着换；形状、边照旧 */
+:root #ledger .tps button.contest {
+  background: var(--slip-bg);
+  color: var(--text);
+}
+:root #ledger .tps button.contest.retry,
+:root #ledger .tps button.contest.held[aria-pressed="true"] {
+  color: var(--hint);
+}
+:root #ledger .tps button.contest.won {
+  color: var(--vermilion);
+  background: color-mix(in srgb, var(--vermilion) 10%, var(--slip-bg));
+}
+:root #ledger .tps button.contest.won.found {
+  color: var(--hint);
+  background: color-mix(in srgb, var(--hint) 10%, var(--slip-bg));
+}
+/* 小圆角标签（「没挡活三」「做活三 · 你必胜」）：没有底，框换成调淡的桌墨，字用足墨；错的那种字和框是朱 */
+:root #ledger .rv-tag:not(:has(> .seal)) {
+  border-color: var(--slip-edge);
+  color: var(--text);
+}
+:root #ledger .rv-tag .seal.bad {
+  background: var(--seal-red);
+}
+:root #ledger .rv-tag.bad:not(:has(> .seal)) {
+  color: var(--vermilion);
+  border-color: var(--vermilion);
+}
+/* 你问的那几句（「H7？」）：底跟着光、框是调淡的桌墨 */
+:root #ledger .e.you p {
+  background: var(--slip-bg);
+  border-color: var(--slip-edge);
+}
+/* 签、你问的那几句压到罐、壶上时，底再实一点 */
+:root #ledger :is(.tps button.contest, .e.you p)[data-on-prop] {
+  background: color-mix(in srgb, var(--halo) 88%, transparent);
+}
