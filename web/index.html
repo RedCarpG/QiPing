@@ -7,6 +7,8 @@
     <script src="/_/window.js"></script>
     <!-- 固定画面：整张桌子按 1440 × 900 排、整体缩放（web/stage.js，要在别的脚本之前） -->
     <script src="stage.js"></script>
+    <!-- 入场那面墙先猜个天色（web/boot-sky.js） -->
+    <script src="boot-sky.js"></script>
     <!-- 版式、控件、动效（web/css/，B3 从 style.css 按区域拆开）：按这个顺序叠，后面的盖前面的，别换顺序；新加文件也要写在这里（test/style-braces.test.ts 查） -->
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/board.css" />
@@ -834,6 +836,7 @@
          三枚签挑下哪样。main.js 一跑就写上她那一句；收到插件的第一份偏好、摆好棋盘后，每天第一次打开停着等你挑，别的时候直接淡掉（bootDone）。
          加载中点得穿（不挡页面测试），脚本出错时 CSS 自己 12 秒后淡掉 -->
     <div id="boot" class="boot" role="status" aria-label="摆棋盘">
+      <div class="boot-ghost" aria-hidden="true"><i></i></div>
       <div class="boot-edge" aria-hidden="true"></div>
       <div class="boot-near boot-near-left" aria-hidden="true"></div>
       <div class="boot-scene" aria-hidden="true">
@@ -854,7 +857,6 @@
         </div>
         <p class="boot-foot">
           <span class="boot-say" aria-hidden="true">摆棋盘<i></i><i></i><i></i></span>
-          <button type="button" class="boot-resume" hidden></button>
         </p>
       </div>
     </div>

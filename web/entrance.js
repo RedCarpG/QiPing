@@ -1,6 +1,6 @@
 // @ts-check
 // 入场（index.html 的 #boot）：小窗一打开先是这一页。左边就是棋桌（棋盘、罐盒和茶；界面上的字、窗、盘上的坐标先藏着，挑了再淡进来），
-// 右边大字「棋枰」和印、她竖写的一句、三枚签挑下哪样（五子棋 · 围棋 · 象棋，上回下的那种描框），有没下完的多一行「接着下」。
+// 右边大字「棋枰」和印、她竖写的一句、三枚签挑下哪样（五子棋 · 围棋 · 象棋，上回下的那种字下一笔墨线），哪种有没下完的局，那枚签右边盖一枚「续」。
 //   加载中：只靠 CSS 就盖着（不等脚本）；她那一句脚本一跑就写上、淡出来；签是灰的、底下「摆棋盘」三个点。点得穿。
 //   好了：每天第一次打开（偏好的 entranceDay 不是今天）停着等你挑：点一枚签就进那种棋，回车、Esc 进上回那种；整页淡掉，记下今天。
 //     同一天再打开，好了就和以前一样直接淡掉。聊天里叫的、休息提醒叫的开局（start 的 by 不是 you）不等，直接淡掉。
@@ -68,7 +68,7 @@ export const LEAVE_MS = 420;
 /** 停着时藏起来的界面（和 css/base.css「入场」的 :root.entering 一致）：上沿和左列、#wrap 里除了棋盘、摆件、热气、光影的（新局笺、她那一句、纸签……）、侧边栏。 */
 export const STAGED = "#bar, #wrap > :not(#props, #stage, .look, #steam), .card > .side";
 
-/** 三种棋：签上、「接着下」那一行的名字。 */
+/** 三种棋：签上的名字。 */
 export const KIND_NAMES = { gomoku: "五子棋", go: "围棋", xiangqi: "象棋" };
 
 /**
@@ -80,7 +80,6 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
   const line = /** @type {HTMLElement | null} */ (el.querySelector(".boot-line"));
   const full = /** @type {HTMLElement | null} */ (el.querySelector(".boot-full"));
   const picks = /** @type {HTMLButtonElement[]} */ ([...el.querySelectorAll(".boot-pick")]);
-  const resumeBtn = /** @type {HTMLButtonElement | null} */ (el.querySelector(".boot-resume"));
   let state = /** @type {"loading" | "waiting" | "gone"} */ ("loading");
   /** 上回下的那种（回车、Esc 进它）。 */
   let current = "gomoku";
@@ -115,7 +114,7 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
   /** 等着时：回车、Esc 进上回那种；别的键照常（Tab、上下左右在签之间走），只是不漏到底下的棋盘。 @param {KeyboardEvent} e */
   function onKey(e) {
     if (state !== "waiting") return;
-    if (e.key === "Escape" || (e.key === "Enter" && !(/** @type {Element} */ (e.target)?.closest?.(".boot-pick, .boot-resume")))) {
+    if (e.key === "Escape" || (e.key === "Enter" && !(/** @type {Element} */ (e.target)?.closest?.(".boot-pick")))) {
       e.preventDefault();
       e.stopPropagation();
       pick(current);
@@ -139,7 +138,6 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
     focusCurrent();
   }
   for (const b of picks) b.addEventListener("click", () => pick(b.dataset.pick ?? current));
-  resumeBtn?.addEventListener("click", () => pick(resumeBtn.dataset.pick ?? current));
   return {
     /** 写上她那一句（脚本一跑就叫；淡出来是 CSS）。 */
     write(text = entranceLine(now())) {
@@ -153,16 +151,15 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
     sky(/** @type {"day" | "dusk" | "night"} */ band) {
       if (el.dataset.sky !== band) el.dataset.sky = band;
     },
-    /** 上回下的那种（描框）、哪种有没下完的（「接着下」那一行；null 不出）。 */
+    /** 上回下的那种（描墨线）、哪种有没下完的（那枚签右边盖一枚「续」；null 不盖）。 */
     mark(/** @type {string} */ kind, /** @type {string | null} */ unfinished = null) {
       current = kind;
-      for (const b of picks) b.classList.toggle("last", b.dataset.pick === kind);
-      if (!resumeBtn) return;
-      const name = unfinished && /** @type {Record<string, string>} */ (KIND_NAMES)[unfinished];
-      resumeBtn.hidden = !name;
-      if (name && unfinished) {
-        resumeBtn.dataset.pick = unfinished;
-        resumeBtn.innerHTML = `上回那盘${name}没下完<b>接着下 ›</b>`;
+      for (const b of picks) {
+        b.classList.toggle("last", b.dataset.pick === kind);
+        const open = b.dataset.pick === unfinished;
+        b.toggleAttribute("data-unfinished", open);
+        if (open) b.setAttribute("aria-description", "上回那盘没下完，接着下");
+        else b.removeAttribute("aria-description");
       }
     },
     /** 摆好了：wait 停着等你挑，不然直接淡掉。 */

@@ -294,16 +294,20 @@ body {
    天色挂在 #boot 的 data-sky（day 白天 · dusk 傍晚 · night 夜里；main.js entranceSky：深色主题是夜里，浅色时光影跟着时间就看几点），
    墙、门框、竹影、字、签的底都跟着换；没挂的照深浅色（浅 = 白天，深 = 夜里）。颜色都不到纯白纯黑 */
 .boot {
-  --gx: var(--gate-x, 36%);
-  --gy: var(--gate-y, 50%);
-  --gr: var(--gate-r, 380px);
-  --gf: var(--gate-fade, 72%);
+  /* 没量之前照固定画面 1600 × 900 里棋盘的位置（左上 315, 75，边长 760）先摆，量好了门不跳 */
+  --gx: var(--gate-x, calc(var(--stage-x, 0px) + 589px));
+  --gy: var(--gate-y, calc(var(--stage-y, 0px) + 455px));
+  --gr: var(--gate-r, 562px);
+  --gf: var(--gate-fade, 1132px);
   --wall: #c9bba0;
   --wall-lit: #dccdb0;
   --wall-dim: rgb(104 86 62 / 0.4);
   --wall-shade: rgb(78 64 46 / 0.5);
   --near: rgb(48 38 26 / 0.7);
   --edge-dim: rgb(40 28 16 / 0.32);
+  --ghost-table: #c2ab86;
+  --ghost-board: #e2c995;
+  --ghost-line: rgb(70 48 24 / 0.4);
   --rim: #8a7a63;
   --rim-lit: #a5967f;
   --gate-deep: rgb(52 38 24 / 0.5);
@@ -313,6 +317,7 @@ body {
   --sky-edge: rgb(58 44 30 / 0.24);
 }
 :root[data-theme="dark"] .boot:not([data-sky]),
+:root[data-boot-sky="night"] .boot:not([data-sky]),
 .boot[data-sky="night"] {
   --wall: #3f3229;
   --wall-lit: #5c4a3a;
@@ -320,6 +325,9 @@ body {
   --wall-shade: rgb(20 13 8 / 0.55);
   --near: rgb(10 6 4 / 0.8);
   --edge-dim: rgb(8 5 3 / 0.45);
+  --ghost-table: #4a3020;
+  --ghost-board: #7a5030;
+  --ghost-line: rgb(240 200 140 / 0.3);
   --rim: #2d231c;
   --rim-lit: #4e3f33;
   --gate-deep: rgb(12 8 5 / 0.6);
@@ -328,6 +336,7 @@ body {
   --sky-slip: rgb(46 36 28 / 0.6);
   --sky-edge: rgb(232 214 186 / 0.22);
 }
+:root[data-boot-sky="dusk"] .boot:not([data-sky]),
 .boot[data-sky="dusk"] {
   --wall: #a68b6a;
   --wall-lit: #c4a57c;
@@ -335,6 +344,9 @@ body {
   --wall-shade: rgb(64 44 26 / 0.5);
   --near: rgb(40 26 14 / 0.75);
   --edge-dim: rgb(34 22 12 / 0.38);
+  --ghost-table: #9a7c5a;
+  --ghost-board: #cfae78;
+  --ghost-line: rgb(60 38 18 / 0.4);
   --rim: #6e5a44;
   --rim-lit: #8f7a60;
   --gate-deep: rgb(44 30 18 / 0.55);
@@ -350,6 +362,9 @@ body {
   --wall-shade: rgb(78 64 46 / 0.5);
   --near: rgb(48 38 26 / 0.7);
   --edge-dim: rgb(40 28 16 / 0.32);
+  --ghost-table: #c2ab86;
+  --ghost-board: #e2c995;
+  --ghost-line: rgb(70 48 24 / 0.4);
   --rim: #8a7a63;
   --rim-lit: #a5967f;
   --gate-deep: rgb(52 38 24 / 0.5);
@@ -357,6 +372,39 @@ body {
   --sky-say: #3a2c20;
   --sky-slip: rgb(226 214 190 / 0.62);
   --sky-edge: rgb(58 44 30 / 0.24);
+}
+/* 加载中门里先有一张糊着的棋桌（.boot-ghost）：桌面、棋盘的木色和格子都照天色，摆在固定画面里棋盘的位置；
+   真的棋桌摆好了（.wait）它淡掉，像镜头对上焦。木纹是 img/wood 的灰度图正片叠底在底色上 */
+.boot-ghost {
+  position: absolute;
+  inset: -2%;
+  background: url("../img/wood/elm-c.webp") 0 0 / 768px, var(--ghost-table);
+  background-blend-mode: soft-light;
+  filter: blur(7px);
+  transition: opacity 0.7s ease;
+}
+.boot.wait .boot-ghost {
+  opacity: 0;
+}
+.boot-ghost > i {
+  position: absolute;
+  left: calc(var(--stage-x, 0px) + 315px + 2%);
+  top: calc(var(--stage-y, 0px) + 75px + 2%);
+  width: 760px;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: url("../img/wood/kaya-c.webp") 0 0 / 768px, var(--ghost-board);
+  background-blend-mode: soft-light;
+  box-shadow: 0 1.4rem 2.6rem rgb(20 12 6 / 0.35);
+}
+.boot-ghost > i::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  background:
+    linear-gradient(var(--ghost-line) 1.5px, transparent 1.5px) 0 0 / 100% calc(100% / 14),
+    linear-gradient(90deg, var(--ghost-line) 1.5px, transparent 1.5px) 0 0 / calc(100% / 14) 100%;
+  box-shadow: inset 0 0 0 1.5px var(--ghost-line);
 }
 /* 最左边（.boot-edge）：棋桌靠窗沿那一截压暗、糊开，像景深的边；往中间椭圆地淡没，棋盘那一块清楚 */
 .boot-edge {
@@ -606,6 +654,24 @@ body {
 .boot-pick.last::after {
   transform: none;
 }
+/* 这一种有没下完的局（data-unfinished）：字右边一枚小朱印「续」，挑它就接着那一盘 */
+.boot-pick[data-unfinished]::before {
+  content: "续";
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: calc(var(--S) / 4.236);
+  height: calc(var(--S) / 4.236);
+  margin: calc(var(--S) / -8.472) 0 0 0.1em;
+  border-radius: 2px;
+  background: var(--vermilion);
+  color: #fbeee4;
+  font: 400 calc(var(--S) / 7)/1 var(--font-scene);
+  letter-spacing: 0;
+  rotate: -4deg;
+}
 .boot-pick:disabled {
   opacity: 0.3;
   cursor: default;
@@ -615,8 +681,7 @@ body {
   color: var(--sky-ink);
   opacity: 1;
 }
-.boot-pick:focus-visible,
-.boot-resume:focus-visible {
+.boot-pick:focus-visible {
   outline: 1px solid var(--vermilion);
   outline-offset: 4px;
 }
@@ -638,25 +703,6 @@ body {
 }
 .boot.wait .boot-say {
   display: none;
-}
-.boot-resume {
-  min-height: 2rem;
-  padding: 0 var(--sp-04);
-  border: 0;
-  background: none;
-  color: var(--sky-say);
-  font: 400 var(--fs-100)/1 var(--font-song);
-  letter-spacing: var(--ls-label);
-  cursor: pointer;
-}
-.boot-resume[hidden],
-.boot:not(.wait) .boot-resume {
-  display: none;
-}
-.boot-resume b {
-  margin-left: var(--sp-10);
-  font-weight: 400;
-  color: var(--vermilion);
 }
 .boot-say i {
   display: inline-block;
