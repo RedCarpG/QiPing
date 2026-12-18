@@ -616,7 +616,7 @@
   display: none;
 }
 
-/* 没开局（新局笺在）：上沿只留签、「准备好了」和 ×；玩法、难度、开始都在笺上 */
+/* 没开局（新局笺在）：上沿只留签、「等待开局」和 ×；玩法、难度、开始都在笺上 */
 #bar[data-idle] :is(#act1, #act2, #act3, #act4, #modeline),
 .main:has(#bar[data-idle]) #slips > :is(#act1, #act2, #act3, #act4) {
   display: none;

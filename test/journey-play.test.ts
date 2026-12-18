@@ -159,7 +159,7 @@ describe("游历的编排（§5）", () => {
     expect(activeCards(run)).toEqual([]);
   });
 
-  it("捉弄的坑、急性子催、卡池多了一张：台词", () => {
+  it("捉弄的坑、急性子催、新卡入池一张：台词", () => {
     const a = host();
     a.h.onMessage({ type: "journey-start", serious: 0 });
     a.h.onMessage({ type: "journey-pick", id: null, drop: null });

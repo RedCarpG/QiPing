@@ -184,16 +184,16 @@ export function handVerdict({ game, best, end, winner = null }) {
 }
 
 /**
- * 比的结果写成话（不报分数）：handVerdict 的结果 → 「到头：……」那一行。象棋照「亏了差不多一个车」那一套（xiangqi-review.js 的 lossWords）。
+ * 比的结果写成话（不报分数）：handVerdict 的结果 → 「判定：……」那一行。象棋照「亏了差不多一个车」那一套（xiangqi-review.js 的 lossWords）。
  */
 export function handWords(game, v) {
   const xq = game === "xiangqi";
-  if (v.reason === "won") return xq ? "到头：你将死了她，算你有理。" : "到头：你连上了，算你有理。";
-  if (v.reason === "lost") return xq ? "到头：她将死了你。" : "到头：她连上了。";
-  if (v.gap === null || v.gap === undefined) return "到头：局势算不清，照原来的判。";
-  if (v.ok) return "到头：和该走的差得不多，算你有理。";
-  if (xq) return v.gap >= 1000 ? "到头：她已经有杀了。" : `到头：比该走的${lossWords(v.gap)}。`;
-  return v.gap >= 90 ? "到头：她已经赢定了。" : v.gap < 40 ? "到头：比该走的落后一截。" : "到头：比该走的差得远。";
+  if (v.reason === "won") return xq ? "判定：你将死对方，算你有理。" : "判定：你连五，算你有理。";
+  if (v.reason === "lost") return xq ? "判定：她将死你。" : "判定：她连五。";
+  if (v.gap === null || v.gap === undefined) return "判定：局势算不清，维持原判。";
+  if (v.ok) return "判定：和该下的相差不大，算你有理。";
+  if (xq) return v.gap >= 1000 ? "判定：她已有杀。" : `判定：比该走的${lossWords(v.gap)}。`;
+  return v.gap >= 90 ? "判定：她已胜定。" : v.gap < 40 ? "判定：比该下的稍差。" : "判定：比该下的差很多。";
 }
 
 /**

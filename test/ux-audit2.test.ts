@@ -11,8 +11,8 @@ describe("上沿挤的时候（第 8 条）", () => {
     expect(sideShort("启蒙 · 围棋 · 课表")).toBe("启蒙 · 课表");
     expect(sideShort("残局 · 你执黑 · 3 手内连五")).toBe("残局 · 3 手内连五");
     expect(sideShort("游历 · 第 2 层 · 局")).toBe("第 2 层 · 局");
-    // 只有两段的不动（「残局 · 做完了」）；对弈的第一格有自己的 short（turnLine）
-    expect(sideShort("残局 · 做完了")).toBeUndefined();
+    // 只有两段的不动（「残局 · 已完成」）；对弈的第一格有自己的 short（turnLine）
+    expect(sideShort("残局 · 已完成")).toBeUndefined();
     expect(sideShort("第 8 手 · 你执黑 · 轮到你")).toBeUndefined();
   });
 

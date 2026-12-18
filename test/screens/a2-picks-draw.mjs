@@ -162,7 +162,7 @@ export const DRAW = {
         dn.unshift(`${x(i)},${y(v) + w}`);
       });
       const area = `M${x(0)},${H / 2} ` + vals.map((v, i) => `L${x(i)},${y(v)}`).join(" ") + ` L${x(vals.length - 1)},${H / 2} Z`;
-      box.innerHTML = `<div style="display:flex;align-items:baseline;gap:0.6rem;margin-bottom:0.3rem"><span style="font:1.9rem/1 var(--font-brush);color:${ink}">势</span><span style="font:1.1rem/1 var(--font-song);color:${muted};letter-spacing:0.06em">第 12 手 · 你稍好</span></div>
+      box.innerHTML = `<div style="display:flex;align-items:baseline;gap:0.6rem;margin-bottom:0.3rem"><span style="font:1.9rem/1 var(--font-brush);color:${ink}">势</span><span style="font:1.1rem/1 var(--font-song);color:${muted};letter-spacing:0.06em">第 12 手 · 你稍优</span></div>
         <svg width="${W}" height="${H}" style="display:block;overflow:visible">
           <line x1="10" x2="${W - 14}" y1="${H / 2}" y2="${H / 2}" stroke="${muted}" stroke-width="0.8" stroke-dasharray="1 4" opacity="0.7"/>
           <text x="0" y="16" font-size="11" fill="${muted}" font-family="var(--font-song)">你</text>
@@ -426,7 +426,7 @@ export const DRAW = {
       ["第 10 手", "你挡住了", ""],
       ["第 12 手", "你又稍好一点（现在）", "now"],
     ];
-    box.innerHTML = `<div style="display:flex;align-items:baseline;gap:0.6rem;margin-bottom:0.3rem"><span style="font:1.9rem/1 var(--font-brush);color:${ink}">势</span><span style="font:1.1rem/1 var(--font-song);color:${muted};letter-spacing:0.06em">第 12 手 · 你稍好</span></div>
+    box.innerHTML = `<div style="display:flex;align-items:baseline;gap:0.6rem;margin-bottom:0.3rem"><span style="font:1.9rem/1 var(--font-brush);color:${ink}">势</span><span style="font:1.1rem/1 var(--font-song);color:${muted};letter-spacing:0.06em">第 12 手 · 你稍优</span></div>
       <svg width="${W}" height="${H}" style="display:block;overflow:visible">
         <line x1="10" x2="${W - 14}" y1="${H / 2}" y2="${H / 2}" stroke="${muted}" stroke-width="0.8" opacity="0.5"/>
         <text x="0" y="16" font-size="11" fill="${muted}" font-family="var(--font-song)">你</text>
@@ -535,7 +535,7 @@ export const DRAW = {
     const cur = document.createElement("div");
     cur.style.cssText = `margin:0.4rem 0.2rem 0.6rem;padding:0.6rem 0.6rem 0.5rem;border:1px solid color-mix(in srgb, ${ink} 18%, transparent);border-radius:0.4rem;background:color-mix(in srgb, ${ink} 3%, transparent)`;
     cur.innerHTML = `<div style="display:flex;align-items:baseline;gap:0.6rem"><span style="font:1.25rem/1 var(--font-song);color:${ink}">这一局 · 五子棋 · 对弈 认真</span><span style="margin-left:auto;font:1rem/1 var(--font-song);color:${ver}">下着</span></div>
-      <div style="display:flex;align-items:baseline;gap:0.5rem;margin-top:0.5rem"><span style="font:1.6rem/1 var(--font-brush);color:${ink}">势</span><span style="font:1rem/1 var(--font-song);color:${muted}">第 12 手 · 你稍好</span></div>
+      <div style="display:flex;align-items:baseline;gap:0.5rem;margin-top:0.5rem"><span style="font:1.6rem/1 var(--font-brush);color:${ink}">势</span><span style="font:1rem/1 var(--font-song);color:${muted}">第 12 手 · 你稍优</span></div>
       <svg width="${W}" height="${H}" style="display:block;overflow:visible">
         <line x1="10" x2="${W - 14}" y1="${H / 2}" y2="${H / 2}" stroke="${muted}" stroke-width="0.8" opacity="0.5"/>
         <polygon points="${up.join(" ")} ${dn.join(" ")}" fill="${ink}" opacity="0.82" filter="url(#a2bleed)"/>

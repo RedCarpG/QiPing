@@ -203,7 +203,7 @@ export function retrySlip(rv, p) {
   b.type = "button";
   b.className = "contest won found";
   b.disabled = true;
-  b.textContent = "想到了";
+  b.textContent = "已找到";
   b.title = "这一手你自己找到了该下的";
   return b;
 }

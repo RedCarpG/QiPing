@@ -270,7 +270,7 @@ export const LINES: BoardLine[] = [
   { id: "primer-game-go", label: "启蒙：围棋第八课那一盘开局", vars: [], emotion: "happy", moment: "greet", defaults: ["我让你 4 子。下完就算学完了。", "最后一课，下一盘 9 路。我让你 4 子。"] },
   // 一盘下完以后（src/aftermath.ts）：终局点评关键一手（叫不了模型时）、下一局开局的情绪（口气档 0 初识 / 1 熟识、棋友 / 2 老对手、知己）、回到桌面后提一句
   { id: "key-blunder", label: "终局：点评关键一手（你的大错）", vars: ["turn", "unit"], emotion: "neutral", defaults: ["第 {turn} {unit}。自己看。", "关键在第 {turn} {unit}……你知道的。"] },
-  { id: "key-caught", label: "终局：点评关键一手（你抓住她的失误）", vars: ["turn", "unit"], emotion: "sad", defaults: ["第 {turn} {unit}，被你抓住了。哼。", "……第 {turn} {unit}，算你眼尖。"] },
+  { id: "key-caught", label: "终局：点评关键一手（你抓住她的失误）", vars: ["turn", "unit"], emotion: "sad", defaults: ["哼，第 {turn} {unit}，被你抓住了。", "……第 {turn} {unit}，算你眼尖。"] },
   { id: "key-turn", label: "终局：点评关键一手（你的好棋）", vars: ["turn", "unit"], emotion: "surprised", defaults: ["第 {turn} {unit}，好棋。", "第 {turn} {unit}……那步漂亮。"] },
   { id: "mood-lost-0", label: "开局：上一盘输给你（初识）", vars: [], emotion: "neutral", moment: "greet", defaults: ["上一盘……这次我会认真的。", "再来一盘吧，这次不一样。"] },
   { id: "mood-lost-1", label: "开局：上一盘输给你（熟识、棋友）", vars: [], emotion: "neutral", moment: "annoyed", defaults: ["上一盘不算，我没认真。", "刚才那盘是让你的。这盘来真的。"] },
@@ -284,7 +284,7 @@ export const LINES: BoardLine[] = [
   { id: "mood-soft-0", label: "开局：你连输了几盘（初识）", vars: [], emotion: "neutral", moment: "greet", defaults: ["慢慢来，不着急。", "这盘慢慢下。"] },
   { id: "mood-soft-1", label: "开局：你连输了几盘（熟识、棋友）", vars: [], emotion: "neutral", moment: "greet", defaults: ["这盘换个下法试试？我看着。", "别急，慢慢想。"] },
   { id: "mood-soft-2", label: "开局：你连输了几盘（老对手、知己）", vars: [], emotion: "neutral", moment: "greet", defaults: ["不急，我陪你多下几盘。", "慢慢下，我又不走。"] },
-  { id: "after-you-won", label: "回到桌面：刚才那盘你赢了", vars: ["game"], emotion: "neutral", moment: "pout", defaults: ["那盘{game}……算你赢。", "还在想那盘{game}。哼。"] },
+  { id: "after-you-won", label: "回到桌面：刚才那盘你赢了", vars: ["game"], emotion: "neutral", moment: "pout", defaults: ["那盘{game}……算你赢。", "哼，还在想那盘{game}。"] },
   { id: "after-she-won", label: "回到桌面：刚才那盘她赢了", vars: ["game"], emotion: "happy", moment: "cheer", defaults: ["那盘{game}，下次再来。", "那盘{game}，还想再下吗？"] },
   { id: "after-draw", label: "回到桌面：刚才那盘和了", vars: ["game"], emotion: "neutral", defaults: ["那盘{game}，谁也没赢。", "那盘{game}，下回分高下。"] },
   { id: "after-you-won-key", label: "回到桌面：你赢了，提关键一手", vars: ["game", "turn", "unit"], emotion: "neutral", moment: "pout", defaults: ["第 {turn} {unit}那步……我还在想。", "{game}第 {turn} {unit}，算你厉害。"] },

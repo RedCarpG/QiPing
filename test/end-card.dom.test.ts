@@ -102,12 +102,12 @@ describe.skipIf(!pw)("一盘下完的收尾、将军的大「将」（页面）"
     if ((await page.getAttribute("#ledger-toggle", "aria-expanded")) !== "true") await page.click("#ledger-toggle");
     await page.clock.runFor(300);
     expect(await page.evaluate(() => document.getElementById("endcard").closest("#ledger-body") !== null && !document.getElementById("chat-body").contains(document.getElementById("endcard")))).toBe(true);
-    // 复盘着：不再挂「复盘」，只有收进棋谱本。点了发 album-add，插件回了以后写「收进棋谱本了」
+    // 复盘着：不再挂「复盘」，只有收进棋谱本。点了发 album-add，插件回了以后写「已收进棋谱本」
     expect(await text(page, "#endcard .endcard-links")).toBe("收进棋谱本");
     await page.click("#endcard .endcard-links button");
     expect(await page.evaluate(() => (window.__sent as Msg[]).filter((m) => m.type === "album-add").at(-1))).toEqual({ type: "album-add", recordId: "20261122-123000-abcd" });
     await deliver(page, [{ type: "album-added", recordId: "20261122-123000-abcd", id: "p1" }]);
-    expect(await text(page, "#endcard .endcard-links")).toBe("收进棋谱本了");
+    expect(await text(page, "#endcard .endcard-links")).toBe("已收进棋谱本");
     // 开新局：收起
     await page.evaluate((m) => window.__boardGamesSetup(m, { you: "black" }), ["H8"].map(at));
     expect(await shown(page, "#endcard")).toBe(false);

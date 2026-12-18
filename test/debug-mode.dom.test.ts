@@ -357,7 +357,7 @@ describe.skipIf(!pw)("调试模式（页面）", { timeout: 30_000 }, () => {
     expect(await page.textContent("#olds-album")).toContain("在存……");
     await deliver(page, [{ type: "album-exported", id: null, files: ["album-20261127.md"], how: "download" }]);
     await page.clock.runFor(100);
-    expect(await page.textContent("#olds-album")).toContain("存好了：浏览器下载的 album-20261127.md（Markdown）。");
+    expect(await page.textContent("#olds-album")).toContain("已保存：浏览器下载的 album-20261127.md（Markdown）。");
     await page.close();
   });
 

@@ -377,7 +377,7 @@ function onHandHer(m) {
 export function handStatus() {
   const h = S.branch?.hand;
   if (!h) return null;
-  if (h.state === "judging" || h.state === "playing") return { text: "下满了 · 她在算局势……", win: false };
+  if (h.state === "judging" || h.state === "playing") return { text: "手数已满 · 判定中……", win: false };
   return { text: h.state === "won" ? "算你有理" : "还是她占着", win: h.state === "won" };
 }
 

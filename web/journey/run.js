@@ -592,7 +592,7 @@ export function finishLevel(run0, result, info = {}) {
 /** 这一关从头再来（题不换、赌注还背着）。干粮在输的那一下已经吃了；旧一趟（v1）用掉一次「再来一次」。 */
 export function retry(run0) {
   if (run0.phase !== "failed") fail("现在不是重来的时候");
-  if (isV2(run0) ? (run0.rations ?? 0) <= 0 : run0.retries <= 0) fail(isV2(run0) ? "干粮吃完了" : "没有「再来一次」了");
+  if (isV2(run0) ? (run0.rations ?? 0) <= 0 : run0.retries <= 0) fail(isV2(run0) ? "干粮已用完" : "没有「再来一次」了");
   const run = clone(run0);
   if (!isV2(run)) run.retries--;
   run.phase = "level";
@@ -680,8 +680,8 @@ export function tea(run0, choice) {
     run.rations = (run.rations ?? 0) + 1;
   } else if (choice?.hone) {
     if (!run.cards.includes(choice.hone)) fail("手上没有那张");
-    if (!canHone(choice.hone)) fail("这张卡磨不了");
-    if (gradeOf(run, choice.hone) >= maxGrade(choice.hone)) fail(maxGrade(choice.hone) >= 2 ? "这张已经磨到「化」了" : "这张已经磨过了");
+    if (!canHone(choice.hone)) fail("这张卡不能磨");
+    if (gradeOf(run, choice.hone) >= maxGrade(choice.hone)) fail(maxGrade(choice.hone) >= 2 ? "这张已经磨到「化」了" : "这张已磨过");
     run.fine = [...(run.fine ?? []), choice.hone];
   } else if (choice?.undo) {
     if ((run.undos ?? 0) >= UNDOS_MAX) fail("已经讨过一次悔棋了，还没用");

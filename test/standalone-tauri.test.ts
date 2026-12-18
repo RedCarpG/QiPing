@@ -159,7 +159,7 @@ describe("导出弹另存为（tauriSaveAs）", () => {
     expect(exportWhere("folder")).toBe("插件数据文件夹 exports 里的");
     expect(exportWhere()).toBe("插件数据文件夹 exports 里的");
     expect(exportWhere("unsaved")).toBeNull();
-    expect(NOT_SAVED).toBe("没存：另存为取消了。");
+    expect(NOT_SAVED).toBe("未保存：已取消另存为。");
     // 没有最后一节的（盘符、根目录）照原样
     expect(folderName("D:\\")).toBe("D:\\");
     expect(folderName("/")).toBe("/");

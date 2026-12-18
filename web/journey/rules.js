@@ -117,7 +117,7 @@ export function nextRock(cells, order) {
 export function whyNot(cells, i, color, rules) {
   if (!(i >= 0 && i < SIZE * SIZE)) return "出界了";
   if (cells[i] === ROCK) return "这里是石头";
-  if (cells[i] !== EMPTY) return "这里有子了";
+  if (cells[i] !== EMPTY) return "这里已有棋子";
   if ((rules.renju && color === BLACK) || (rules.renjuHer && color === rules.her)) {
     const f = forbidden(color === BLACK ? cells : swapped(cells), i);
     if (f) return `禁手（${f === "33" ? "三三" : f === "44" ? "四四" : "长连"}）`;

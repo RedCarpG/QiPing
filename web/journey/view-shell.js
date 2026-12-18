@@ -352,9 +352,9 @@ export function createJourneyShell(ctx, o) {
   function statusText() {
     const r = run();
     const l = lv();
-    if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
+    if (paused && ctx.pauseShown?.() !== false) return { text: "已暂停", win: false };
     if (!r) return { text: `游历 · ${o.title}`, win: false };
-    if (r.phase === "end") return { text: `游历 · ${END_NAME[r.end?.why] ?? "完了"}`, win: r.end?.why === "clear" };
+    if (r.phase === "end") return { text: `游历 · ${END_NAME[r.end?.why] ?? "结束"}`, win: r.end?.why === "clear" };
     if (ahead && l) return { text: `游历 · ${levelName(l.node)} · ${l.result === "win" ? "过了" : "没过"}`, win: l.result === "win" };
     if (r.phase === "level" && l) {
       // 关主那一关：main.js 上沿写朱色书法「关主「捉弄」」，摆好时盘中竖着起大字「关主」、按一枚名字的朱印

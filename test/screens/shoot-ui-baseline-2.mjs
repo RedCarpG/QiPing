@@ -97,7 +97,7 @@ for (const fix of [false, true]) {
   await shot(page, `1-hit-${fix ? "after" : "before"}`, await ledgerClip(page));
   await page.close();
 }
-// 2 窄窗口要读的小字：五子棋下着（盘边「悔棋」的次数 10.6px）、认负以后（终局小笺「8 手 · 对弈 · 认真」、落款 11.2px；复盘「再想」10.6px、「她快赢了」10.1px）
+// 2 窄窗口要读的小字：五子棋下着（盘边「悔棋」的次数 10.6px）、认负以后（终局小笺「8 手 · 对弈 · 认真」、落款 11.2px；复盘「再想」10.6px、「她胜势」10.1px）
 for (const fix of [false, true]) {
   const page = await open(380, 620, "light");
   await gomoku(page);

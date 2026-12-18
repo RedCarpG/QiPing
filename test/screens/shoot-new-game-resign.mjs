@@ -1,4 +1,4 @@
-// 新局页收尾（docs/board-games/new-game-design.md §11.3、§6）：认负另开以后回到的新局页（标题底下「上一局认负了 · 看看」）、
+// 新局页收尾（docs/board-games/new-game-design.md §11.3、§6）：认负另开以后回到的新局页（标题底下「上一局认负 · 看看」）、
 // 一局下完在复盘时点上沿回到的新局页、罐 / 盒边的「你」「她」（执黑、执白、象棋）。宽、中、窄窗口，浅色、深色。
 // node test/screens/shoot-new-game-resign.mjs [--out <目录>] [--only <名字>]（要 Playwright）。图默认存在 test/screens/（不进 git）。
 // 在改动以前的代码上跑也行（拍「改前」）：没有那一行、认负另开直接开了下一盘，图上照实拍。

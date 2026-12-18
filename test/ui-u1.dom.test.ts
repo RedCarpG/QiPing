@@ -85,7 +85,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     // 执黑：天元上一颗黑子、底下写「点天元，落下第一子」，按钮的名字报给读屏
     expect(await page.getAttribute("#sheet-go", "aria-label")).toBe("执黑，落下第一子");
     expect(await page.textContent("#np-hint b")).toBe("点天元，落下第一子");
-    expect(await page.textContent("#status")).toBe("准备好了");
+    expect(await page.textContent("#status")).toBe("等待开局");
     await page.close();
   }, 20_000);
 
@@ -317,7 +317,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     }
   }, 40_000);
 
-  it("下着时点「新局」：不盖笺，直接问「现在另开一局算你认负」（焦点在「接着下」），认负了回到新局页（「上一局认负了 · 看看」）；隔了 30 分钟以上的直接清盘回新局页（那一盘作废，不算输）", async () => {
+  it("下着时点「新局」：不盖笺，直接问「现在另开一局算你认负」（焦点在「接着下」），认负了回到新局页（「上一局认负 · 看看」）；隔了 30 分钟以上的直接清盘回新局页（那一盘作废，不算输）", async () => {
     let page = await open();
     await playGomoku(page);
     const n = (await sent(page, "game-start")).length;
@@ -333,16 +333,16 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.click("#confirm-no");
     expect((await state(page)).moves).toBe(4);
     expect(await sent(page, "game-end")).toHaveLength(0);
-    // 「认负，另开一局」：照认负收尾，回到新局页挑下一盘（不直接开），标题底下一行「上一局认负了」
+    // 「认负，另开一局」：照认负收尾，回到新局页挑下一盘（不直接开），标题底下一行「上一局认负」
     await openPage(page, "new");
     await page.click("#confirm-yes");
     expect((await sent(page, "game-end")).at(-1)).toMatchObject({ game: "gomoku", result: "her", resigned: true });
     expect(await sent(page, "game-start")).toHaveLength(n);
     expect((await state(page)).moves).toBe(0);
     expect(await page.getAttribute("#sheet", "data-np")).toBe("");
-    expect(await page.textContent("#sheet-sealed .np-resigned")).toContain("上一局认负了");
+    expect(await page.textContent("#sheet-sealed .np-resigned")).toContain("上一局认负");
     await page.close();
-    // 隔了很久：直接清盘回新局页，不问、不算输，也没有「上一局认负了」
+    // 隔了很久：直接清盘回新局页，不问、不算输，也没有「上一局认负」
     page = await open();
     await playGomoku(page);
     const n2 = (await sent(page, "game-start")).length;
@@ -432,7 +432,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     expect(await page.isVisible("#confirm")).toBe(false);
     await page.click("#act2");
     await page.click("#confirm-yes");
-    expect(await page.textContent("#status")).toBe("你认输了，她赢了");
+    expect(await page.textContent("#status")).toBe("你认输 · 她胜");
     await page.close();
     // 围棋、象棋：开一盘、走一步，认输一样先问
     for (const game of ["go", "xiangqi"]) {
@@ -578,7 +578,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page2.click("#modeline");
     expect(await page2.isVisible("#confirm")).toBe(false);
     expect(await page2.getAttribute("#sheet", "data-np")).toBe("");
-    expect(await page2.textContent("#status")).toBe("准备好了");
+    expect(await page2.textContent("#status")).toBe("等待开局");
     await page2.close();
   }, 20_000);
 
@@ -923,7 +923,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     }
   }, 40_000);
 
-  it("第一次打开：上沿只有签和「准备好了」（没有灰着的悔棋、认输、第二个「开始」）；侧边栏她一句开场 + 几种玩法各一句", async () => {
+  it("第一次打开：上沿只有签和「等待开局」（没有灰着的悔棋、认输、第二个「开始」）；侧边栏她一句开场 + 几种玩法各一句", async () => {
     const page = await open();
     for (const id of ["#act1", "#act2", "#act3", "#modeline"]) expect(await page.isVisible(id), id).toBe(false);
     // 开窗就是新局页（五子棋，不带菜单那一列），她的开场在「和她说话」那一页

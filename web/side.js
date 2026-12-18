@@ -267,7 +267,7 @@ export function renderRecords(ul, rows, { selected, liveId, sealedIds, now, onPi
     const slot = el("span", "seal-slot");
     slot.setAttribute("aria-hidden", "true");
     const say = el("div", "rec-empty");
-    say.append(el("p", "", "还没有记录。下完一局就有了。"));
+    say.append(el("p", "", "暂无记录，下完一局后显示在这里。"));
     if (onNew) {
       const b = el("button", "chip rec-new", "开一局");
       b.type = "button";
@@ -451,7 +451,7 @@ export function pointLabel(kind, ply) {
     return `${head} · ${why}`;
   }
   if (kind === "good") return `${head} · ${LABEL_TEXT[ply.label]}`;
-  return `${head} · ${ply.score > 0 ? "她快输了" : "她快赢了"}`;
+  return `${head} · ${ply.score > 0 ? "她败势" : "她胜势"}`;
 }
 
 /**

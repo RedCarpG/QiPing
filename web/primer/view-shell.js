@@ -12,8 +12,8 @@ import { nextStepNode, stepKey } from "../next-step.js";
 import { heardOver, helpSlip, rightSlip, slipNode } from "../slip.js";
 
 const DEMO_MS = 500;
-const STATE_TEXT = { done: "学过", skipped: "考过了，没学", learning: "正在学", todo: "还没学" };
-const DOT_TEXT = { own: "自己做对", demo: "看过演示", done: "做完了", todo: "还没做" };
+const STATE_TEXT = { done: "已学", skipped: "已考过", learning: "正在学", todo: "未学" };
+const DOT_TEXT = { own: "独立做对", demo: "看过演示", done: "已完成", todo: "未做" };
 const ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
 /**
@@ -333,7 +333,7 @@ export function createPrimerShell(ctx, o) {
           ? o.finalNote
           : `结业题错了 ${results.filter((r) => !r.ok).length} 道，那几课标了「建议学一下」。`
         : allOk
-          ? `${lessonTitle(LESSONS.findIndex((l) => l.id === examScope))}算学过了（跳过）。`
+          ? `${lessonTitle(LESSONS.findIndex((l) => l.id === examScope))}已跳过。`
           : "那这一课还是看看吧。点「接着学」从头学这一课。";
     mode = "list";
     const k = LESSONS.findIndex((l) => l.id === examScope);
@@ -557,7 +557,7 @@ export function createPrimerShell(ctx, o) {
   // ── 上沿 ─────────────────────────────
 
   function statusText() {
-    if (paused) return { text: "暂停了", win: false };
+    if (paused) return { text: "已暂停", win: false };
     // 课表、题页上沿不写（大标题、侧栏标题就在旁边），读屏照旧念；题页只留右边「第 1 / 6 题」
     if (mode === "list") return { text: `启蒙 · ${o.name} · 课表`, win: false, quiet: true };
     if (mode === "exam") return { text: examScope === "all" ? `启蒙 · ${o.name} · 结业题` : `启蒙 · ${o.name} · 考一道`, win: false };
@@ -583,12 +583,12 @@ export function createPrimerShell(ctx, o) {
     const at = o.boardSide(p());
     // 她讲的时候摆的例子不挡「做题」；提示里的演示摆完才有「回到题上」
     if (run.phase === "talk") return { label: "做题 →", run: () => next(), at };
-    if (demo) return demo.done && demo.hint ? { label: "回到题上", lead: "摆完了", run: () => backFromDemo(), at } : null;
+    if (demo) return demo.done && demo.hint ? { label: "回到题上", lead: "演示结束", run: () => backFromDemo(), at } : null;
     if (run.phase === "done") {
       const k = LESSONS.findIndex((l) => l.id === run.lesson);
       return k + 1 < LESSONS.length
-        ? { label: "下一课 →", lead: "学完了", run: () => openLesson(k + 1), at }
-        : { label: "回课表", lead: "学完了", run: () => backToList(), at };
+        ? { label: "下一课 →", lead: "本课完成", run: () => openLesson(k + 1), at }
+        : { label: "回课表", lead: "本课完成", run: () => backToList(), at };
     }
     const q = p();
     if (!q) return null;
@@ -596,13 +596,13 @@ export function createPrimerShell(ctx, o) {
     if (exam()) {
       if (!rec.done) return null;
       const more = run.index + 1 < run.puzzles.length;
-      return { label: more ? "下一题 →" : "看结果", lead: rec.own ? "对了" : "不对", run: () => afterExamPuzzle(true), at };
+      return { label: more ? "下一题 →" : "看结果", lead: rec.own ? "答对" : "答错", run: () => afterExamPuzzle(true), at };
     }
     if (q.kind === "game") return { label: "开始下", run: () => ctx.startGame(), at };
-    if (rec.done) return { label: run.last ? "学完这一课" : "下一题 →", lead: rec.own ? "做对了" : "做完了", run: () => next(), at };
+    if (rec.done) return { label: run.last ? "学完这一课" : "下一题 →", lead: rec.own ? "答对" : "已完成", run: () => next(), at };
     if (multi()) {
       const n = puzzle?.picked.length ?? 0;
-      return { label: "好了", lead: n ? `点了 ${n} 个点` : "", disabled: !n, run: () => submit(), at };
+      return { label: "确定", lead: n ? `点了 ${n} 个点` : "", disabled: !n, run: () => submit(), at };
     }
     return null;
   }
@@ -875,7 +875,7 @@ export function createPrimerShell(ctx, o) {
       if (her) box.append(sayNode(her));
       // 下一步（好了 · 下一题 · 学完这一课）：在她的话正下方，眼睛做完题正看着这里
       const st = nextStep();
-      if (st) box.append(nextStepNode(st, ctx, st.label === "好了" ? `点了 ${puzzle?.picked.length ?? 0} 个点` : undefined));
+      if (st) box.append(nextStepNode(st, ctx, st.label === "确定" ? `点了 ${puzzle?.picked.length ?? 0} 个点` : undefined));
     }
     // 小圆点（不只靠颜色：实心自己做对、空心里一点看过演示、空心做完、虚线还没做）
     const dots = el("div", "pr-dots");

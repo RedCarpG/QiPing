@@ -217,7 +217,7 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
         input.setAttribute("aria-label", `给「${o.name}」改个名字（2–6 个汉字）`);
         const ok = el("button", "chip", "改");
         ok.type = "submit";
-        const no = el("button", "chip ink", "算了");
+        const no = el("button", "chip ink", "取消");
         no.type = "button";
         no.addEventListener("click", () => {
           renaming.key = null;
@@ -249,7 +249,7 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
         const del = el("button", `memo-x${sure ? " sure" : ""}`, sure ? "删？" : "×");
         del.type = "button";
         del.setAttribute("aria-label", sure ? `再点一次删掉「${o.name}」` : `删掉「${o.name}」这个名字`);
-        del.title = sure ? "再点一次就删了，她不再叫它" : "删掉这个名字，她不再叫它";
+        del.title = sure ? "再点一次删除，她不再用这个名字" : "删掉这个名字，她不再叫它";
         del.addEventListener("click", () => {
           if (Date.now() - (arming.get(id) ?? 0) < 3000) {
             arming.delete(id);
@@ -401,15 +401,15 @@ export function renderWager(box, w, h = {}) {
   if (owe) {
     show();
     if (owe.loser === "her" && owe.stake === "say") {
-      const p = head("赌注 ", `她欠你的那句「${owe.line ?? ""}」，说了。`);
+      const p = head("赌注 ", `已兑现：她欠你的那句「${owe.line ?? ""}」`);
       p.append(el("span", "wager-seal", "兑"));
       return;
     }
     head("赌注 ", owe.text);
     if (owe.loser === "you") {
       const r = row();
-      if (owe.stake === "say" && !owe.said) r.append(btn("认了", "ink", () => onSaid?.(), `认了：${owe.line ?? "愿赌服输"}`));
-      r.append(btn("不认这个", "", () => onWelch?.(), "不认这个赌注（她会记一笔）"));
+      if (owe.stake === "say" && !owe.said) r.append(btn("兑现", "ink", () => onSaid?.(), `兑现：${owe.line ?? "愿赌服输"}`));
+      r.append(btn("不认", "", () => onWelch?.(), "不认这个赌注（她会记一笔）"));
     }
     return;
   }
@@ -434,7 +434,7 @@ export function renderWager(box, w, h = {}) {
     input.setAttribute("aria-label", nick ? "外号（2–6 个汉字）" : `题字（最多 ${c.max} 个字）`);
     const ok = el("button", "chip ink", nick ? "起" : "题");
     ok.type = "submit";
-    const no = btn("算了", "", () => onSkip?.());
+    const no = btn("取消", "", () => onSkip?.());
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const v = input.value.trim();
@@ -457,26 +457,26 @@ export function renderWager(box, w, h = {}) {
   }
   show();
   if (w.cur) {
-    head("这盘赌了 ", `${w.cur.name}：${w.cur.text}`);
+    head("本局赌注 ", `${w.cur.name}：${w.cur.text}`);
     return;
   }
   if (w.refused) {
     head("她不赌 ", w.refused.name);
     sub(w.refused.why);
     row(
-      btn("换一样", "ink", () => {
+      btn("换一个", "ink", () => {
         wagerPicking = true;
         renderWager(box, { ...w, refused: null }, h);
       }),
-      btn("不赌了", "", () => onSet?.(null)),
+      btn("不赌", "", () => onSet?.(null)),
     );
     return;
   }
   if (w.offer) {
     head("她想赌 ", w.offer.name);
     sub(`${w.offer.text}。`);
-    const r = row(btn("应了", "ink", () => onSet?.(w.offer.stake), `应了：${w.offer.name}`));
-    if (w.offer.more) r.append(btn("换一样", "", () => onSwap?.(), "让她换一样赌"));
+    const r = row(btn("接受", "ink", () => onSet?.(w.offer.stake), `接受：${w.offer.name}`));
+    if (w.offer.more) r.append(btn("换一个", "", () => onSwap?.(), "让她换一样赌"));
     r.append(btn("不赌", "", () => onSet?.(null)));
     return;
   }
@@ -500,7 +500,7 @@ export function renderWager(box, w, h = {}) {
     if (w.more) ul.append(el("li", "wager-more", "还有几样她没提，熟了再说。"));
     box.append(ul);
     row(
-      btn("算了", "", () => {
+      btn("取消", "", () => {
         wagerPicking = false;
         again();
       }),
@@ -592,7 +592,7 @@ export function exportWhere(how, where) {
   if (how === "saved" && where) return `${folderName(where)} 里的`;
   return "插件数据文件夹 exports 里的";
 }
-export const NOT_SAVED = "没存：另存为取消了。";
+export const NOT_SAVED = "未保存：已取消另存为。";
 
 /** 路径的最后一节（D:\棋谱\ → 棋谱）；盘符、根目录这种没有最后一节的照原样。 */
 export function folderName(where) {
@@ -627,7 +627,7 @@ function exportWords(files, what) {
   const list = Array.isArray(files) ? files : files.files;
   const where = Array.isArray(files) ? exportWhere() : exportWhere(files.how, files.where);
   if (where === null) return NOT_SAVED;
-  return `存好了：${where} ${list.join("、")}${what ? `（${what}）` : ""}。`;
+  return `已保存：${where} ${list.join("、")}${what ? `（${what}）` : ""}。`;
 }
 
 const EXPORT_WHAT = { gomoku: "文本", go: "SGF，Sabaki、KaTrain 能打开", xiangqi: "PGN 和中文记谱" };
@@ -647,7 +647,7 @@ export function renderAlbumPage(box, page, { onBack, onView, onReview, onExport,
   back.addEventListener("click", () => onBack?.());
   box.append(back);
   if (!page) {
-    box.append(el("p", "note", "这一页找不到了。"));
+    box.append(el("p", "note", "找不到这一页。"));
     return;
   }
   box.append(el("h2", "lbl", "棋谱本"));
@@ -726,7 +726,7 @@ export function renderAlbumOffer(box, offer, { onKeep, onDecline, onSee, added, 
   if (added?.id) {
     box.hidden = false;
     const p = el("p", "wager-t");
-    p.append(el("b", null, "收好了"), document.createTextNode(hidden ? " 在「棋录 ▸ 棋谱本」里。 " : " 在「棋缘 ▸ 棋谱本」里。 "));
+    p.append(el("b", null, "已收进"), document.createTextNode(hidden ? "「棋录 ▸ 棋谱本」。 " : "「棋缘 ▸ 棋谱本」。 "));
     const see = el("button", "link", "去看");
     see.type = "button";
     see.addEventListener("click", () => onSee?.(added.id));

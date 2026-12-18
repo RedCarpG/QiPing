@@ -29,7 +29,7 @@ function inGame(cards: string[]): Run {
 const atTea = (cards: string[], fine: string[] = []): Run => ({ ...mapRun(4), cards, fine, phase: "tea", offer: { kind: "tea" } });
 
 describe("卡的第三级「化」", () => {
-  it("只有写了 transcend 的卡能到「化」（现在只有解局）；只有 fine 的最多到精；磨不了的是 0", () => {
+  it("只有写了 transcend 的卡能到「化」（现在只有解局）；只有 fine 的最多到精；不能磨的是 0", () => {
     expect(CARDS.filter((c) => c.transcend).map((c) => c.id)).toEqual(["jieju"]);
     expect([maxGrade("jieju"), maxGrade("first"), maxGrade("blind"), maxGrade("nope")]).toEqual([2, 1, 0, 0]);
     expect(GRADES).toEqual(["初", "精", "化"]);

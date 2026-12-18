@@ -53,7 +53,7 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     // 转着的时候字不变
     expect(await hint(page)).toEqual(["点天元猜先", "猜中你执黑先下，猜错她先"]);
     await page.clock.runFor(1000);
-    expect(await hint(page)).toEqual(["猜中了", "你执黑先下"]);
+    expect(await hint(page)).toEqual(["猜中", "你执黑先下"]);
     expect(await sent(page, "game-start")).toHaveLength(0);
     await page.clock.runFor(500);
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ game: "gomoku", herColor: "white" });
@@ -177,7 +177,7 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     const page = await open({ motion: "normal", sides: { gomoku: "random" } }, 0.9);
     await page.click("#sheet-go");
     await page.clock.runFor(1000);
-    expect(await hint(page)).toEqual(["猜错了", "她执黑先下"]);
+    expect(await hint(page)).toEqual(["猜错", "她执黑先下"]);
     expect(await sent(page, "game-start")).toHaveLength(0);
     await page.click("#sheet-go");
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ herColor: "black" });
@@ -189,7 +189,7 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     const page = await open({ motion: "less", game: "xiangqi", sides: { xiangqi: "random" } }, 0.1);
     await page.click("#sheet-go");
     await page.clock.runFor(200);
-    expect(await hint(page)).toEqual(["猜中了", "你执红先走"]);
+    expect(await hint(page)).toEqual(["猜中", "你执红先走"]);
     expect(await sent(page, "game-start")).toHaveLength(0);
     await page.clock.runFor(850);
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ game: "xiangqi", herColor: "black" });

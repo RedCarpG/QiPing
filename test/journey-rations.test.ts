@@ -131,7 +131,7 @@ describe("一次性的小帮手挪出卡池", () => {
 });
 
 describe("卡分「初 / 精」，茶歇里磨", () => {
-  it("能磨的：底子的七张 + 路数那一步加的七张（长连也算、她受禁手、落石、投石、宽裕、蓄势、浅算）+ 第 4 步的借石 + 解局；别的磨不了", () => {
+  it("能磨的：底子的七张 + 路数那一步加的七张（长连也算、她受禁手、落石、投石、宽裕、蓄势、浅算）+ 第 4 步的借石 + 解局；别的不能磨", () => {
     expect(CARDS.filter((c) => canHone(c.id)).map((c) => c.id)).toEqual(["double", "overline", "herRenju", "rocks", "borrow", "toss", "mirror", "roomy", "first", "charge", "shallow", "jieju", "gKomi", "gCorner", "gZone", "gEdge"]);
     // 诅咒不能磨
     expect(CARDS.filter((c) => c.kind === "curse" && c.fine)).toEqual([]);
@@ -147,7 +147,7 @@ describe("卡分「初 / 精」，茶歇里磨", () => {
     expect(honable(honed)).toEqual(["mirror"]);
     const again: Run = { ...honed, phase: "tea", offer: { kind: "tea" } };
     expect(() => tea(again, { hone: "first" })).toThrow(/磨过/);
-    expect(() => tea(again, { hone: "review" })).toThrow(/磨不了/);
+    expect(() => tea(again, { hone: "review" })).toThrow(/不能磨/);
     expect(() => tea(again, { hone: "double" })).toThrow(/手上没有/);
     const dropped = tea(again, { drop: "first" });
     expect([dropped.cards, dropped.fine]).toEqual([["review", "mirror"], []]);

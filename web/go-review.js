@@ -174,7 +174,7 @@ export function goPointLabel(o) {
 export const goDotClass = (kind) => (kind === "bad" || kind === "good" ? kind : "near");
 
 /**
- * 不是转折点的那一手（复盘里那一行）：「第 7 手 E5 · 好」「第 8 手她 C3 · 提 2 子」「第 19 手 D6 · 亏了」。
+ * 不是转折点的那一手（复盘里那一行）：「第 7 手 E5 · 好」「第 8 手她 C3 · 提 2 子」「第 19 手 D6 · 缓手」。
  * o：{ turn, cell, size, by, grade（9 路的档；13、19 路是 null）, errors, captured }。
  */
 export function goPlyLine(o) {
@@ -182,6 +182,6 @@ export function goPlyLine(o) {
   const cap = o.captured ? ` · 提 ${o.captured} 子` : "";
   if (o.by === "her") return head + cap;
   if (o.errors?.length) return `${head}${cap} · 大错（${errorWords(o.errors)[0]}）`;
-  const g = o.grade === "blunder" ? "大错" : o.grade === "slack" ? "亏了" : o.grade === "good" || o.grade === "ok" ? "好" : "";
+  const g = o.grade === "blunder" ? "大错" : o.grade === "slack" ? "缓手" : o.grade === "good" || o.grade === "ok" ? "好" : "";
   return `${head}${cap}${g ? ` · ${g}` : ""}`;
 }

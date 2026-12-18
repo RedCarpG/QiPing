@@ -18,7 +18,7 @@ function el(attrs: Record<string, string>, ...kids: { nextSibling: unknown }[]) 
 
 describe("单独运行：她 → 对手 / 对方", () => {
   it("同一段字里第一个「她」换成「对手」、再出现的换成「对方」，没有的原样", () => {
-    expect(asOpponent("你认输了，她赢了")).toBe("你认输了，对手赢了");
+    expect(asOpponent("你认输 · 她胜")).toBe("你认输 · 对手胜");
     expect(asOpponent("向她求和？她看这局的形势答。")).toBe("向对手求和？对方看这局的形势答。");
     expect(asOpponent("她让你、她先、她的")).toBe("对手让你、对方先、对方的");
     expect(asOpponent("新局")).toBe("新局");

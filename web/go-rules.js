@@ -462,11 +462,11 @@ export function handicapPoints(n, k) {
 
 /** 为什么下不了：occupied 有子、ko 劫（刚被提，马上提回）、superko 全局同形、suicide 自杀、over 下完了。 */
 export const ILLEGAL_TEXT = {
-  occupied: "这里有子了",
+  occupied: "这里已有棋子",
   ko: "劫，先找劫材",
   superko: "这样棋盘会回到以前的样子（全局同形），先在别处下",
   suicide: "这里没气，不能下",
-  over: "这一局下完了",
+  over: "本局已结束",
 };
 
 export class Game {

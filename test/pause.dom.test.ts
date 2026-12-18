@@ -55,7 +55,7 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     const page = await open();
     await host(page, true);
     let s = await st(page);
-    expect(s).toMatchObject({ shown: true, why: "host", status: "暂停了" });
+    expect(s).toMatchObject({ shown: true, why: "host", status: "已暂停" });
     expect(s.text).toContain("全屏");
     expect(await page.isVisible("#paused-go")).toBe(true);
     await page.clock.runFor(8000);
@@ -70,7 +70,7 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     await page.click("#paused-go");
     s = await st(page);
     expect(s.shown).toBe(false);
-    expect(s.status).not.toBe("暂停了");
+    expect(s.status).not.toBe("已暂停");
     // 主线再叫停：再停
     await host(page, true);
     expect((await st(page)).shown).toBe(true);
@@ -106,7 +106,7 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     await page.close();
   }, 40_000);
 
-  it("Esc 菜单开着棋就停着：她不落子、不出「暂停了」那一块、上沿也不写、声音层不停；菜单里没有「暂停」；「续弈」收起就接着下", async () => {
+  it("Esc 菜单开着棋就停着：她不落子、不出「已暂停」那一块、上沿也不写、声音层不停；菜单里没有「暂停」；「续弈」收起就接着下", async () => {
     const page = await open();
     await page.keyboard.press("Escape");
     expect(await page.isVisible("#menu")).toBe(true);
@@ -114,7 +114,7 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     await page.clock.runFor(8000);
     const s = await st(page);
     expect(s).toMatchObject({ moves: 0, shown: false });
-    expect(s.status).not.toBe("暂停了");
+    expect(s.status).not.toBe("已暂停");
     expect(await page.evaluate(() => (window as never as { __boardGamesSound: { state(): { paused: boolean } } }).__boardGamesSound.state().paused)).toBe(false);
     // 点进菜单里的页（设置）也停着
     await page.click('#menu [data-go="settings"]');
@@ -134,7 +134,7 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     await page.close();
   }, 40_000);
 
-  it("你按的暂停：开菜单再收起还停着，出「暂停了」那一块", async () => {
+  it("你按的暂停：开菜单再收起还停着，出「已暂停」那一块", async () => {
     const page = await open();
     await page.focus("#board");
     await page.keyboard.press("s");
@@ -157,7 +157,7 @@ describe.skipIf(!pw)("暂停（页面）", () => {
     expect((await st(page)).shown).toBe(false);
     await page.close();
   }, 30_000);
-  it("暂停过再接着下以后，换到围棋、象棋开新局：照常开始、她照常落子（不停在「暂停了」）", async () => {
+  it("暂停过再接着下以后，换到围棋、象棋开新局：照常开始、她照常落子（不停在「已暂停」）", async () => {
     // 五子棋下着时停一下再接着下：全部停下、只接着下棋盘上那一个，围棋、象棋那两局自己的 paused 还留着
     const page = await open();
     await host(page, true);
@@ -175,7 +175,7 @@ describe.skipIf(!pw)("暂停（页面）", () => {
         g = await page.evaluate((kk) => (window as never as { __boardGames(): Record<string, { moves: number } | null> }).__boardGames()[kk], k);
         if (g && g.moves >= 1) break;
       }
-      expect((await st(page)).status, k).not.toBe("暂停了");
+      expect((await st(page)).status, k).not.toBe("已暂停");
       expect(g?.moves, k).toBeGreaterThanOrEqual(1);
     }
     await page.close();

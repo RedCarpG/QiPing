@@ -325,7 +325,7 @@ function guess(/** @type {HTMLElement} */ go, /** @type {boolean} */ won, /** @t
       anims.push(el.animate([{ opacity: 1, transform: getComputedStyle(el).transform }, { opacity: 0.2, offset: 0.5 }, { opacity: 1, transform: at(0, y) }], { duration: T.spin, fill: "forwards" }));
   const [b, sub] = /** @type {HTMLElement[]} */ ([...$("np-hint").children]);
   const say = () => {
-    b.textContent = won ? "猜中了" : "猜错了";
+    b.textContent = won ? "猜中" : "猜错";
     sub.textContent = won ? (xq ? "你执红先走" : "你执黑先下") : xq ? "她执红先走" : "她执黑先下";
   };
   // 先走的那一色（黑子、帅）落回天元，另一颗淡掉
@@ -606,7 +606,7 @@ export function renderSheet() {
   if (gave) {
     const row = document.createElement("span");
     row.className = "np-resigned";
-    row.textContent = gave.recordId ? "上一局认负了 · " : "上一局认负了";
+    row.textContent = gave.recordId ? "上一局认负 · " : "上一局认负";
     if (gave.recordId) {
       const b = document.createElement("button");
       b.type = "button";

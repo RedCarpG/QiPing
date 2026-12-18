@@ -27,7 +27,7 @@ const INTERCEPTS = { 9: 5, 13: 5, 19: 8 };
 /** 战术错说成字（「确定吗？」下面那一行；和 src/go-guide.ts 的一样）。 */
 const ERROR_TEXT = {
   selfAtari: "这样下完自己只剩一口气，会被吃",
-  ignoredAtari: "你有一块被叫吃了，先逃",
+  ignoredAtari: "你有一块被叫吃，先逃出",
   ladder: "这块逃不掉（征子），越逃越大",
   fillEye: "这是你自己的眼，填了会少一只眼",
   selfFill: "这样自己紧了自己的气",
@@ -760,17 +760,17 @@ export function createGo(ctx) {
 
   function resultText() {
     if (!result) return "";
-    if (result.youResigned) return "你认输了，她赢了";
-    if (result.herResigned) return "她认输了，你赢了！";
+    if (result.youResigned) return "你认输 · 她胜";
+    if (result.herResigned) return "她认输 · 你胜";
     if (result.agreed) return "求和 · 和棋";
     if (result.result === "draw") return "和棋";
     const m = marginText(result.margin);
-    return result.result === "her" ? `她胜 ${m}` : `你胜 ${m}！`;
+    return result.result === "her" ? `她胜 ${m}` : `你胜 ${m}`;
   }
 
   function statusText() {
     if (!started) return { text: `围棋 ${ctx.prefs().goSize ?? 9} 路 · 点天元开局`, win: false };
-    if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
+    if (paused && ctx.pauseShown?.() !== false) return { text: "已暂停", win: false };
     if (phase === "over") return { text: resultText(), win: result?.result === "you" };
     if (phase === "counting") return { text: "双方都停了一手 · 她在数子……", win: false };
     if (phase === "score") return { text: "点目 · 点棋子改死活", win: false };
@@ -928,7 +928,7 @@ export function createGo(ctx) {
       const trusted = !!WINRATE_TRUSTED[game.size];
       if (t) {
         const black = youColor() === BLACK ? (t.score + 100) / 2 : (100 - t.score) / 2;
-        const words = t.score >= 60 ? "你好不少" : t.score >= 20 ? "你稍好" : t.score > -20 ? "差不多" : t.score > -60 ? "她稍好" : "她好不少";
+        const words = t.score >= 60 ? "你占优" : t.score >= 20 ? "你稍优" : t.score > -20 ? "均势" : t.score > -60 ? "她稍优" : "她占优";
         const bar = el("div", "go-bar");
         const b = el("i", "b");
         b.style.width = `${Math.max(2, Math.min(98, trusted ? black : 50 + Math.sign(black - 50) * Math.min(30, Math.abs(black - 50))))}%`;

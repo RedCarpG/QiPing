@@ -102,7 +102,7 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
     const r2 = await tryAt(page, 7, at15("F10"));
     expect(r2.state).toBe("found");
     expect(await talk(page)).toContain("嗯，就是这儿。");
-    expect((await rows(page))[1].slip).toBe("想到了");
+    expect((await rows(page))[1].slip).toBe("已找到");
     expect(await page.evaluate(() => document.getElementById("rv-line").title.split("\n")[0])).toBe("摆出该下的");
     await answerPending(page);
     await page.clock.runFor(8000); // 她两句之间隔 REVIEW_GAP_MS（5.2 秒）

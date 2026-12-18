@@ -105,7 +105,7 @@ describe.skipIf(!pw)("争一手 · 亲手下（页面）", () => {
     await page.clock.runFor(50);
     const [m] = (await sent(page, "contest")).filter((x: Msg) => x.hand);
     expect(m).toMatchObject({ id: REC, game: "gomoku", turn: 7, hand: true, overturned: false, reason: "lost", plies: 3 });
-    expect(await feedText(page)).toContain("到头：她连上了。");
+    expect(await feedText(page)).toContain("判定：她连五。");
     expect(await page.evaluate(() => document.getElementById("status").textContent)).toBe("还是她占着");
     await page.evaluate((id: string) => window.__deliver({ type: "review-her", id, turn: 7, contest: true, hand: true, done: true, text: "下到这儿，还是我占着。", via: "model" }), REC);
     await page.clock.runFor(50);
@@ -116,7 +116,7 @@ describe.skipIf(!pw)("争一手 · 亲手下（页面）", () => {
     await page.clock.runFor(2000);
     expect((await rows(page))[1]).toMatchObject({ dot: "bad", slip: expect.stringMatching(/收起|再摆一遍/) });
     const t = await talk(page);
-    expect(t).toEqual(expect.arrayContaining(["我亲手下了 3 手。", "到头：她连上了。", "下到这儿，还是我占着。"]));
+    expect(t).toEqual(expect.arrayContaining(["我亲手下了 3 手。", "判定：她连五。", "下到这儿，还是我占着。"]));
     expect(t).not.toContain("那我下给你看");
     await page.close();
   }, 120_000);
@@ -136,7 +136,7 @@ describe.skipIf(!pw)("争一手 · 亲手下（页面）", () => {
     await page.clock.runFor(2000);
     expect((await rows(page))[1]).toMatchObject({ dot: "fair", slip: "翻案" });
     expect((await rows(page))[1].t).toMatch(/不算错$/);
-    expect(await talk(page)).toContain("有理到头：和该走的差得不多，算你有理。");
+    expect(await talk(page)).toContain("有理判定：和该下的相差不大，算你有理。");
     await page.close();
   }, 120_000);
 

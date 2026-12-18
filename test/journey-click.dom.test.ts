@@ -132,7 +132,7 @@ describe.skipIf(!pw)("游历、残局：鼠标点棋盘下子（页面）", () =
     await page.mouse.click(...(await pt(page, at15("H8"))));
     await page.clock.runFor(500);
     expect(await moves(page)).toEqual(one);
-    expect(await said(page)).toContain("这里有子了");
+    expect(await said(page)).toContain("这里已有棋子");
     await page.mouse.click(...(await pt(page, at15("D4"))));
     await page.clock.runFor(8000);
     const two = await moves(page);

@@ -566,7 +566,7 @@ function renderReviewBody() {
   const done = rv.an.filter(Boolean).length;
   // 复盘里补算用的是哪个引擎（Rapfi，docs/board-games/rapfi.md）：装了 Rapfi 写一句，和象棋那一句一样
   const by = rv.by === "rapfi" ? "复盘用的分析：Rapfi。" : rv.by === "builtin" && (H.rapfi.installed() || H.rapfi.state.kind === "error") ? "复盘用的分析：自带引擎。" : "";
-  setNote(done < n + 1 && !rv.points, rv.id ? by : `这一局没有记录，她讲不了，只有算法的标注。${by}`);
+  setNote(done < n + 1 && !rv.points, rv.id ? by : `这一局没有对局记录，只有算法标注，不能问她。${by}`);
 }
 
 /**
@@ -681,7 +681,7 @@ export function renderXqReview(rv) {
     !rv.jieqi && !rv.points,
     rv.jieqi
       ? "揭棋的复盘只摆着法：扣着的子照那时的样子（最后一步都翻开），点「全部翻开」看下面是什么。没有分析和转折点（分析会看到暗子）。"
-      : (rv.id ? "" : "这一局没有记录，她讲不了，只有算法的标注。") + by,
+      : (rv.id ? "" : "这一局没有对局记录，只有算法标注，不能问她。") + by,
   );
 }
 
@@ -771,7 +771,7 @@ export function renderGoReview(rv) {
   const done = rv.an.filter(Boolean).length;
   setNote(
     !!rv.id && trusted && done < n + 1,
-    !rv.id ? "这一局没有记录，她讲不了，只有算法的标注。" : trusted ? "" : `${rv.size} 路的胜率只看方向；转折点只标战术上准的（送吃、提子、大龙……）。`,
+    !rv.id ? "这一局没有对局记录，只有算法标注，不能问她。" : trusted ? "" : `${rv.size} 路的胜率只看方向；转折点只标战术上准的（送吃、提子、大龙……）。`,
   );
 }
 

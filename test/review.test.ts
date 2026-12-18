@@ -14,7 +14,7 @@ const meta = { mode: "play" as const, level: "normal" as const, you: "black" as 
 describe("转折点", () => {
   it("那一行、算法那一句：坐标、漏了什么、该下哪", () => {
     expect(pointLabel("bad", PLIES[8])).toBe("第 9 手 F8 · 没挡活三");
-    expect(pointLabel("near", PLIES[9])).toBe("第 10 手她 J9 · 她快赢了");
+    expect(pointLabel("near", PLIES[9])).toBe("第 10 手她 J9 · 她胜势");
     expect(pointPlain("bad", PLIES[8])).toBe("第 9 手：没挡活三，差 102 分；该下 J9（挡活三）。");
     expect(pointPlain("near", PLIES[9])).toBe("第 10 手：她下 J9 成活四，从这里起她快赢了（她必胜）。");
   });

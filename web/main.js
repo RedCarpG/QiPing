@@ -2298,8 +2298,8 @@ function seeOpen(rec) {
 // ── 画 ─────────────────────────────
 
 function statusText() {
-  // 新局笺在：这一盘是什么笺上写着；上沿不写字（新局页本身就是「等你开」），读屏照旧念「准备好了」
-  if (sheetIdle() && !S.paused) return { text: "准备好了", win: false, quiet: true };
+  // 新局笺在：这一盘是什么笺上写着；上沿不写字（新局页本身就是「等你开」），读屏照旧念「等待开局」
+  if (sheetIdle() && !S.paused) return { text: "等待开局", win: false, quiet: true };
   if (!S.review && !S.viewing) {
     if (tip && tip.until > Date.now() && alt().started && !alt().over) return { text: tip.text, win: false };
     const st = alt().statusText();
@@ -2572,7 +2572,7 @@ function render() {
     $("hcoffer").textContent = ho.handicap ? `${ho.giver === "her" ? "她" : "你"}让 ${ho.handicap} 子` : "分先";
     $("hcoffer").title = go.inProgress() ? "下一局起照这个让子" : "现在就照这个让子重新开一局";
   } else if (ho) {
-    $("hcoffer").textContent = ho.handicap === "none" ? "不让了" : `${ho.giver === "her" ? "她" : "你"}${HANDICAP_NAMES[ho.handicap]}`;
+    $("hcoffer").textContent = ho.handicap === "none" ? "不让子" : `${ho.giver === "her" ? "她" : "你"}${HANDICAP_NAMES[ho.handicap]}`;
     $("hcoffer").title = xq.inProgress() ? "下一局起照这个让子" : "现在就照这个让子重新开一局";
   }
   placeOffers();
@@ -3054,7 +3054,7 @@ function renderEndCard(d) {
     if (!inRv) links.append(rv);
     if (S.recordId) {
       if (!inRv) links.append(document.createTextNode(" · "));
-      if (kept?.id) links.append(document.createTextNode("收进棋谱本了"));
+      if (kept?.id) links.append(document.createTextNode("已收进棋谱本"));
       else {
         const keep = document.createElement("button");
         keep.type = "button";
@@ -3231,7 +3231,7 @@ function renderExport() {
     line.textContent = ge.saved
       ? gw === null
         ? NOT_SAVED
-        : `存好了：${gw} ${ge.saved[0]}（SGF，Sabaki、KaTrain 能打开）。`
+        : `已保存：${gw} ${ge.saved[0]}（SGF，Sabaki、KaTrain 能打开）。`
       : ge.failed
         ? "没存成文件，可以复制下来。"
         : "在存……";
@@ -3242,7 +3242,7 @@ function renderExport() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip";
-    b.textContent = ge.copied ? "复制好了" : "复制 SGF";
+    b.textContent = ge.copied ? "已复制" : "复制 SGF";
     b.addEventListener("click", () => {
       void copyText(ge.sgf).then((ok) => {
         ge.copied = ok;
@@ -3263,7 +3263,7 @@ function renderExport() {
   line.textContent = e.saved
     ? xw === null
       ? NOT_SAVED
-      : `存好了：${xw} ${e.saved.join("、")}（PGN 能用别的象棋软件打开）。`
+      : `已保存：${xw} ${e.saved.join("、")}（PGN 能用别的象棋软件打开）。`
     : e.failed
       ? "没存成文件，可以复制下来。"
       : "在存……";
@@ -3278,7 +3278,7 @@ function renderExport() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "chip";
-    b.textContent = e.copied === what ? "复制好了" : label;
+    b.textContent = e.copied === what ? "已复制" : label;
     b.addEventListener("click", () => {
       void copyText(what === "text" ? e.text : e.pgn).then((ok) => {
         e.copied = ok ? what : null;
@@ -3487,8 +3487,8 @@ function renderSettings() {
     low.hidden = !S.left.low;
     low.textContent =
       S.left.day > 0
-        ? `快用完了：再 ${S.left.day} 句以后她用台词陪你，明天恢复。上限在「扩展 ▸ 小游戏」里改。`
-        : "今天的用完了：她用台词陪你，明天恢复。上限在「扩展 ▸ 小游戏」里改。";
+        ? `今日额度快用完：再 ${S.left.day} 句后改用台词，明天恢复。上限在「扩展 ▸ 小游戏」里改。`
+        : "今日额度已用完：改用台词，明天恢复。上限在「扩展 ▸ 小游戏」里改。";
   } else {
     day.textContent = S.modelAvailable ? "今天还没和她说话。" : "她现在只说台词。";
     /** @type {HTMLElement} */ ($("daybar").parentElement).hidden = true;
@@ -3599,7 +3599,7 @@ function renderQ3Settings() {
   if (can) {
     for (const b of document.querySelectorAll("[data-invite]")) setRadio(b, b.dataset.invite === (S.prefs.invite ?? "sometimes"));
     const how = { often: "一天最多两次、一周五次", sometimes: "一天最多一次、一周三次", never: "她不约你" }[S.prefs.invite ?? "sometimes"];
-    const stop = inviteView.stopped ? "你拒了她三次，她不再约了；你自己开一局就恢复。" : "";
+    const stop = inviteView.stopped ? "已连续拒绝 3 次，邀约暂停；自己开一局即恢复。" : "";
     setNote("invite-note", S.prefs.invite === "never"
         ? `${how}。`
         : `${how}；全屏、专注、免打扰、打游戏、不在电脑前、23 点以后都不约。${stop}现在只在你打开棋盘开局时她提一句；桌面上约你要等 Cirra 主程序支持。`);
@@ -3662,10 +3662,10 @@ function renderGmEngine() {
   const text = {
     none: "现在用的是自带引擎。装了 Rapfi，复盘和争一手她算得更准；她落子还是自带的。",
     off: "关着：只用自带引擎。",
-    idle: "填好了，开五子棋局时她先检查一遍 Rapfi。",
-    checking: "在检查 Rapfi……",
-    ok: `能用：${rapfiLabel(st)}。复盘、争一手都用它；对局里的分析和她落子还是自带引擎。`,
-    error: st.kind === "error" ? `用不了：${st.note}。现在用自带引擎。` : "",
+    idle: "已填写，开五子棋局时先检查 Rapfi。",
+    checking: "正在检查 Rapfi……",
+    ok: `可用：${rapfiLabel(st)}。复盘、争一手都用它；对局里的分析和她落子还是自带引擎。`,
+    error: st.kind === "error" ? `不可用：${st.note}，改用自带引擎。` : "",
   }[st.kind] ?? "";
   $("gmeng-state").textContent = text;
   $("gmeng-state").classList.toggle("bad", st.kind === "error");
@@ -3676,7 +3676,7 @@ function renderGmEngine() {
   $("gmeng-onoff").hidden = !c.path;
   const found = rapfi.found;
   $("gmeng-found").hidden = !found;
-  $("gmeng-found").textContent = found ? (found.length ? `找到了：${found.join("；")}` : "常见位置里没找到，把程序的完整路径贴到上面。") : "";
+  $("gmeng-found").textContent = found ? (found.length ? `已找到：${found.join("；")}` : "常见位置里没找到，把程序的完整路径贴到上面。") : "";
   $("gmeng-note").textContent = "插件不带、也不帮你下载 Rapfi：它是开源程序（GPL v3），网络文件是 CC0（谁都能用），你自己装、自己用。它只在复盘五子棋、争一手时起，关了棋盘就结束；不联网、不开端口。";
 }
 
@@ -3693,10 +3693,10 @@ function renderEngine() {
   const text = {
     none: "现在用的是自带引擎（大约业余中等）。装了 Pikafish 她讲得更准，难度里还多一档「最强」。",
     off: "关着：只用自带引擎。",
-    idle: "填好了，开象棋局时她先检查一遍 Pikafish。",
-    checking: "在检查 Pikafish……",
-    ok: `能用：${engineLabel(st)}。对局里的分析、复盘都用它；她落子还是自带引擎（「最强」那档除外）。`,
-    error: st.kind === "error" ? `用不了：${st.note}。现在用自带引擎。` : "",
+    idle: "已填写，开象棋局时先检查 Pikafish。",
+    checking: "正在检查 Pikafish……",
+    ok: `可用：${engineLabel(st)}。对局里的分析、复盘都用它；她落子还是自带引擎（「最强」那档除外）。`,
+    error: st.kind === "error" ? `不可用：${st.note}，改用自带引擎。` : "",
   }[st.kind] ?? "";
   $("xqeng-state").textContent = text;
   $("xqeng-state").classList.toggle("bad", st.kind === "error");
@@ -3713,7 +3713,7 @@ function renderEngine() {
   $("xqeng-onoff").hidden = !c.path;
   const found = engine.found;
   $("xqeng-found").hidden = !found;
-  $("xqeng-found").textContent = found ? (found.length ? `找到了：${found.join("；")}` : "常见位置里没找到，把程序的完整路径贴到上面。") : "";
+  $("xqeng-found").textContent = found ? (found.length ? `已找到：${found.join("；")}` : "常见位置里没找到，把程序的完整路径贴到上面。") : "";
   $("xqeng-note").textContent = "插件不带、也不帮你下载 Pikafish：它是开源程序（GPL v3），网络文件另有许可（不许商用），你自己装、自己用。它只在下象棋时起，关了棋盘就结束；不联网、不开端口。";
 }
 
@@ -5764,8 +5764,8 @@ $("saves-file").addEventListener("change", async () => {
   const f = /** @type {HTMLInputElement} */ ($("saves-file")).files?.[0];
   /** @type {HTMLInputElement} */ ($("saves-file")).value = "";
   if (!f) return;
-  if (f.size > 40 * 1024 * 1024) return savesNote("文件太大了，不像棋枰的存档。");
-  savesNote("在查……");
+  if (f.size > 40 * 1024 * 1024) return savesNote("文件过大，不是棋枰的存档。");
+  savesNote("正在检查……");
   try {
     send({ type: "saves-import", text: await f.text() });
   } catch {
@@ -5801,7 +5801,7 @@ armed($("clear-bond"), "清掉棋缘", () => {
   yes.textContent = "清掉";
   const no = document.createElement("button");
   no.className = "link";
-  no.textContent = "算了";
+  no.textContent = "取消";
   const done = () => {
     b.hidden = true;
     b.textContent = "";
@@ -6215,7 +6215,7 @@ if (cirra) {
             ? String(m.error)
             : exportWhere(m.how, m.where) === null
               ? NOT_SAVED
-              : `存好了：${exportWhere(m.how, m.where)} ${m.name}（${m.files} 个文件）。`,
+              : `已保存：${exportWhere(m.how, m.where)} ${m.name}（${m.files} 个文件）。`,
           m.error ? null : exportFull(m.how, m.where, [m.name]),
         );
         return;

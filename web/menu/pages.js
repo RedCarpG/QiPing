@@ -546,18 +546,18 @@ function trendPointText(p, unit) {
   const head = `第 ${p.turn} ${unit}`;
   if (p.kind === "bad") return `${head} · 你这一${unit}亏得多`;
   if (p.kind === "good") return `${head} · 你这一${unit}好`;
-  return `${head} · ${p.score > 0 ? "她快输了" : "她快赢了"}`;
+  return `${head} · ${p.score > 0 ? "她败势" : "她胜势"}`;
 }
 
 /** 局势分（上面对你有利，-100–100）说成一句。 */
 export function trendWord(s) {
-  if (s >= 80) return "你快赢了";
+  if (s >= 80) return "你胜势";
   if (s >= 35) return "你占优";
-  if (s >= 10) return "你稍好";
-  if (s > -10) return "差不多";
-  if (s > -35) return "她稍好";
+  if (s >= 10) return "你稍优";
+  if (s > -10) return "均势";
+  if (s > -35) return "她稍优";
   if (s > -80) return "她占优";
-  return "她快赢了";
+  return "她胜势";
 }
 
 /**

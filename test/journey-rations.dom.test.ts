@@ -146,12 +146,12 @@ describe.skipIf(!pw)("游历的底子：出发先挑一张、茶歇三样、赌�
     expect(v.side).toContain("干粮");
     await clickSel(page, "section[aria-label=补一份干粮] button");
     await clickSel(page, "section[aria-label=讨一次悔棋] button");
-    // 磨：点开摆三张（先手、双子、宽裕），盲点磨不了
+    // 磨：点开摆三张（先手、双子、宽裕），盲点不能磨
     await clickSel(page, "section[aria-label=磨一张卡] button");
     v = await look(page);
     expect(v.cards).toEqual(["先手初", "双子初", "宽裕初"]);
     expect(v.ups).toHaveLength(3);
-    expect(v.all).toContain("「盲点」磨不了。");
+    expect(v.all).toContain("「盲点」不能磨。");
     expect(v.buttons.at(-1)).toBe("回茶桌");
     await clickSel(page, ".jr-tea-pick button.jr-card");
     await clickText(page, "回茶桌");
@@ -193,7 +193,7 @@ describe.skipIf(!pw)("游历的底子：出发先挑一张、茶歇三样、赌�
       const kids = [...row.children].map((e: any) => (e.classList.contains("jr-card") ? "card" : e.querySelector(".jr-slip-head")?.textContent));
       return { kids, opacity: window.getComputedStyle(row.querySelector(".jr-card")!).opacity, only: document.querySelector("#primer-list .jr-bet-only")?.textContent };
     });
-    expect(wager).toEqual({ kids: ["过了", "card", "输了"], opacity: "1", only: "只管这一关，过了就放下" });
+    expect(wager).toEqual({ kids: ["过关", "card", "未过"], opacity: "1", only: "只管这一关，过了就放下" });
     expect(await page.evaluate(() => document.querySelector("#primer-list button.sel")?.textContent)).toBe("不赌，直接进");
     expect(await sent(page)).toEqual([]);
     await page.focus("#primer-list button.sel");

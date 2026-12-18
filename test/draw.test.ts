@@ -8,7 +8,7 @@ describe("求和她怎么答", () => {
     expect(drawAnswer(60)).toBe("no");
     expect(drawAnswer(100)).toBe("no");
   });
-  it("均势、她稍好一点、劣势都接", () => {
+  it("均势、她稍优一点、劣势都接", () => {
     expect(drawAnswer(0)).toBe("yes");
     expect(drawAnswer(DRAW_EDGE - 1)).toBe("yes");
     expect(drawAnswer(-40)).toBe("yes");

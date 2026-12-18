@@ -436,7 +436,7 @@ export function createXiangqiJourney(ctx) {
   function useUndo() {
     if (!lv || lv.state !== "ready" || lv.kind !== "game" || stopThink) return;
     if (lv.g.undo()) {
-      sayIt("悔一手：退回去了。这一关不能再悔。", "plain");
+      sayIt("悔一手：已退回。这一关不能再悔。", "plain");
       lv.trap = null;
       lv.pending = null;
       last = lastMove(lv.g);

@@ -858,17 +858,17 @@ export function createXiangqi(ctx) {
 
   function resultText() {
     if (!result) return "";
-    if (result.youResigned) return "你认输了，她赢了";
-    if (result.herResigned) return "她认输了，你赢了！";
+    if (result.youResigned) return "你认输 · 她胜";
+    if (result.herResigned) return "她认输 · 你胜";
     const why = { mate: "将死", stalemate: "困毙", rule60: "60 回合没吃子", repetition: "三次重复", agreed: "双方同意", material: "双方都没有进攻的子" }[result.reason] ?? "";
-    if (result.result === "draw") return `和棋（${why}）`;
-    return result.result === "her" ? `她赢了（${why}）` : `你赢了！（${why}）`;
+    if (result.result === "draw") return `和棋 · ${why}`;
+    return result.result === "her" ? `她胜 · ${why}` : `你胜 · ${why}`;
   }
 
   function statusText() {
     if (!started) return { text: "象棋 · 点河界开局", win: false };
-    if (paused && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
-    if (hand?.done) return ctx.handStatus?.() ?? { text: "走完了", win: false };
+    if (paused && ctx.pauseShown?.() !== false) return { text: "已暂停", win: false };
+    if (hand?.done) return ctx.handStatus?.() ?? { text: "亲手下 · 已结束", win: false };
     if (over) return { text: resultText(), win: result?.result === "you" };
     // 象棋一律数「步」（上沿以前写「第 3 回合」，封盘、复盘写「步」，混着）；这一步是第几步
     const ply = game.moves.length + 1;
@@ -1037,7 +1037,7 @@ export function createXiangqi(ctx) {
   }
 
   const lean = (v) =>
-    v >= 100 ? "你有杀" : v <= -100 ? "她有杀" : v >= 60 ? "你好很多" : v >= 20 ? "你好" : v >= 8 ? "你好一点" : v > -8 ? "差不多" : v > -20 ? "她好一点" : v > -60 ? "她好" : "她好很多";
+    v >= 100 ? "你有杀" : v <= -100 ? "她有杀" : v >= 60 ? "你大优" : v >= 20 ? "你占优" : v >= 8 ? "你稍优" : v > -8 ? "均势" : v > -20 ? "她稍优" : v > -60 ? "她占优" : "她大优";
 
   /** 被吃的子：两方各吃了什么，加上子力差（「你多一车、少一马」）。 */
   function captured() {
@@ -1085,7 +1085,7 @@ export function createXiangqi(ctx) {
     if (ctx.engine?.installed() || ctx.engine?.state.kind === "error") box.append(el("div", "go-line muted", `分析：${engineName()}`));
     const name = game.startFen === START_FEN ? openingName(game.moves) : null;
     if (name) box.append(el("div", "go-head", name));
-    else if (game.startFen === START_FEN && game.moves.length && game.moves.length <= 24) box.append(el("div", "go-head", "出谱了"));
+    else if (game.startFen === START_FEN && game.moves.length && game.moves.length <= 24) box.append(el("div", "go-head", "已出谱"));
     const c = c0;
     // 刚吃的那一颗：效果层吃子时它在这一格里从淡到实浮现（web/feel-capture.js，data-cap-slot / data-cap-new）
     const fresh = game.captures.at(-1) || 0;
@@ -1172,7 +1172,7 @@ export function createXiangqi(ctx) {
       selected = s;
       if (!game.targets(s).length) {
         const checked = game.pos.inCheck(youColor());
-        ctx.say(checked ? "先解将" : "这个子现在走不了");
+        ctx.say(checked ? "先解将" : "这个子现在不能走");
       }
       return true;
     }

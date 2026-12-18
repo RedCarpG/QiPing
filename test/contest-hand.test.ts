@@ -57,17 +57,17 @@ describe("到头的局势", () => {
 
 describe("比完那一行（不报分数）", () => {
   it("有理、胜负、算不清", () => {
-    expect(handWords("gomoku", { ok: true, gap: 3, reason: "close" })).toBe("到头：和该走的差得不多，算你有理。");
-    expect(handWords("gomoku", { ok: true, gap: 0, reason: "won" })).toBe("到头：你连上了，算你有理。");
-    expect(handWords("xiangqi", { ok: false, gap: null, reason: "lost" })).toBe("到头：她将死了你。");
-    expect(handWords("xiangqi", { ok: false, gap: null, reason: "unsure" })).toBe("到头：局势算不清，照原来的判。");
+    expect(handWords("gomoku", { ok: true, gap: 3, reason: "close" })).toBe("判定：和该下的相差不大，算你有理。");
+    expect(handWords("gomoku", { ok: true, gap: 0, reason: "won" })).toBe("判定：你连五，算你有理。");
+    expect(handWords("xiangqi", { ok: false, gap: null, reason: "lost" })).toBe("判定：她将死你。");
+    expect(handWords("xiangqi", { ok: false, gap: null, reason: "unsure" })).toBe("判定：局势算不清，维持原判。");
   });
   it("没理：象棋说亏了多少子，五子棋说落后多少；都不带数", () => {
-    expect(handWords("xiangqi", { ok: false, gap: 800, reason: "far" })).toBe("到头：比该走的亏了差不多一个车。");
-    expect(handWords("xiangqi", { ok: false, gap: 1000, reason: "far" })).toBe("到头：她已经有杀了。");
-    expect(handWords("gomoku", { ok: false, gap: 30, reason: "far" })).toBe("到头：比该走的落后一截。");
-    expect(handWords("gomoku", { ok: false, gap: 60, reason: "far" })).toBe("到头：比该走的差得远。");
-    expect(handWords("gomoku", { ok: false, gap: 120, reason: "far" })).toBe("到头：她已经赢定了。");
+    expect(handWords("xiangqi", { ok: false, gap: 800, reason: "far" })).toBe("判定：比该走的亏了差不多一个车。");
+    expect(handWords("xiangqi", { ok: false, gap: 1000, reason: "far" })).toBe("判定：她已有杀。");
+    expect(handWords("gomoku", { ok: false, gap: 30, reason: "far" })).toBe("判定：比该下的稍差。");
+    expect(handWords("gomoku", { ok: false, gap: 60, reason: "far" })).toBe("判定：比该下的差很多。");
+    expect(handWords("gomoku", { ok: false, gap: 120, reason: "far" })).toBe("判定：她已胜定。");
     for (const g of [30, 200, 800]) expect(handWords("xiangqi", { ok: false, gap: g, reason: "far" })).not.toMatch(/\d/);
   });
 });

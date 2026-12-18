@@ -229,7 +229,7 @@ export const runLineText = (r, ms) => `过了 ${r.passed.filter((p) => PLAY_TYPE
 /** 这一趟还能输几次的那一句：新的一趟写干粮，旧一趟写「再来一次」。 */
 export const livesText = (r) => (isV2(r) ? `干粮 ${r.rations ?? 0} 份` : `还能再来 ${r.retries} 次`);
 
-export const END_NAME = { clear: "打通了", fail: "这一趟到此为止", quit: "放弃了这一趟" };
+export const END_NAME = { clear: "通关", fail: "本趟结束", quit: "已放弃" };
 export const PLAY_TYPES = new Set(["start", "puzzle", "game", "defend", "elite", "odd", "boss"]);
 
 export const el = (tag, cls, text) => {
@@ -425,7 +425,7 @@ export function createJourneyUi(env) {
       return;
     }
     if (!d.open) {
-      box.append(el("p", "pr-title", "游历"), el("p", "pr-note", "你们再熟一点（到了「熟识」）她才带你去游历。先下几盘吧。"));
+      box.append(el("p", "pr-title", "游历"), el("p", "pr-note", "到「熟识」后开放游历。"));
       return;
     }
     if (!r) renderHome(box);
@@ -598,7 +598,7 @@ export function createJourneyUi(env) {
     }
     if (last.unlocked?.length) {
       const got = el("div", "jr-scroll-cards got");
-      got.append(el("small", "", "卡池多了"));
+      got.append(el("small", "", "新卡入池"));
       for (const id of last.unlocked) got.append(el("span", "jr-tag hot", cardById(id)?.name ?? ""));
       scroll.append(got);
     }
@@ -1018,9 +1018,9 @@ export function createJourneyUi(env) {
     four.append(el("i"), el("i"), el("i"), el("i"));
     const rations = r.rations ?? 0;
     row.append(
-      slip("win", "过了", four, "四选一", "必有一张少见的"),
+      slip("win", "过关", four, "四选一", "必有一张少见的"),
       cardBox(curse),
-      slip("lose", "输了", foodEl(rations), "照常吃一份干粮", `现在 ${rations} 份`),
+      slip("lose", "未过", foodEl(rations), "照常吃一份干粮", `现在 ${rations} 份`),
     );
     stage.append(row);
     stage.append(el("p", "jr-bet-only", "只管这一关，过了就放下"));
@@ -1032,12 +1032,12 @@ export function createJourneyUi(env) {
   }
 
   function renderDrop(box, r, done) {
-    box.append(el("p", "pr-note", "带满 5 张了：先扔一张。"));
+    box.append(el("p", "pr-note", "已带满 5 张：先弃一张。"));
     const row = el("div", "jr-cards small");
     for (const id of r.cards) row.append(cardBox(id, { on: () => done(id), grade: gradeIn(r, id) }));
     box.append(row);
     box.append(
-      btn("算了", "chip", () => {
+      btn("取消", "chip", () => {
         dropFor = null;
         ctx.render();
       }),
@@ -1094,7 +1094,7 @@ export function createJourneyUi(env) {
         sel = 0;
         ctx.render();
       },
-      can.length ? null : r.cards.some((id) => isFine(r, id)) && !cant.length ? "手上的都磨过了。" : "手上没有能磨的卡。",
+      can.length ? null : r.cards.some((id) => isFine(r, id)) && !cant.length ? "手上的卡都已磨过。" : "手上没有能磨的卡。",
     );
     slip(
       "去",
@@ -1133,7 +1133,7 @@ export function createJourneyUi(env) {
     panel.append(row);
     if (hone) {
       const cant = r.cards.filter((id) => !ids.includes(id) && !isFine(r, id));
-      if (cant.length) panel.append(el("p", "", `${cant.map((id) => `「${cardById(id)?.name}」`).join("")}磨不了。`));
+      if (cant.length) panel.append(el("p", "", `${cant.map((id) => `「${cardById(id)?.name}」`).join("")}不能磨。`));
     }
     box.append(panel);
     const acts = el("div", "jr-row");
@@ -1196,7 +1196,7 @@ export function createJourneyUi(env) {
     if (dropFor) return renderDrop(box, r, (drop) => stallTake(dropFor.id, drop));
     if (!r.offer.curse) {
       box.append(el("p", "pr-note", "摊子空着。"));
-      box.append(btn("走吧", "chip ink", () => stallTake(null)));
+      box.append(btn("离开", "chip ink", () => stallTake(null)));
       return;
     }
     box.append(el("p", "pr-note", "拿这张诅咒，换你挑的一张："));
@@ -1228,7 +1228,7 @@ export function createJourneyUi(env) {
       chips.append(el("span", "jr-tag", r.level?.spec.type === "puzzle" ? "从头来 · 题不换" : "从头来 · 她还是那样下"));
       if (r.level?.wager) chips.append(el("span", "jr-tag hot", `赌注「${cardById(r.level.wager)?.name}」还背着`));
       box.append(chips);
-      if (n === 1) box.append(el("p", "jr-lose-warn", "再输一关，这一趟就到头了。"));
+      if (n === 1) box.append(el("p", "jr-lose-warn", "再输一关，本趟结束。"));
       const acts = el("div", "jr-row jr-lose-acts");
       acts.append(
         btn("重来这一关", `chip ink${n === 1 ? " last" : ""}`, () => {
@@ -1251,7 +1251,7 @@ export function createJourneyUi(env) {
   }
 
   function renderEnd(box, r) {
-    box.append(el("p", "pr-title", END_NAME[r.end?.why] ?? "完了"));
+    box.append(el("p", "pr-title", END_NAME[r.end?.why] ?? "结束"));
   }
 
   // ── 侧边栏「游历」页的共用块 ─────────────────────────────

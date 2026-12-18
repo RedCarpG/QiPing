@@ -458,10 +458,10 @@ export function createGomokuPuzzle(ctx) {
   // ── 上沿、按钮 ─────────────────────────────
 
   function statusText() {
-    if (paused) return { text: "暂停了", win: false };
+    if (paused) return { text: "已暂停", win: false };
     if (!p || state === "wait") return { text: "残局 · 五子棋", win: false };
     if (state === "check") return { text: "残局 · 摆题", win: false };
-    if (state === "done") return { text: `残局 · 做完了`, win: true };
+    if (state === "done") return { text: `残局 · 已完成`, win: true };
     // 做着题时上沿左边不写（侧栏标题、题面都写着），读屏照旧念；右边「第 2 档 · 还有 3 手」照写
     return { text: `残局 · 你执${colorName()} · ${p.n} 手内连五`, win: false, quiet: true };
   }
@@ -477,8 +477,8 @@ export function createGomokuPuzzle(ctx) {
   /** 「下一步」主按钮（web/next-step.js，和启蒙同一个）：做完了「下一道 →」，看完演示「回到题上」；题还在做时没有。 */
   function nextStep() {
     const at = boardSide();
-    if (demo) return demo.done ? { label: "回到题上", lead: "摆完了", run: () => backFromDemo(), at } : null;
-    if (state === "done") return { label: "下一道 →", lead: rec && rec.level < 2 ? "做对了" : "做完了", run: () => next(), at };
+    if (demo) return demo.done ? { label: "回到题上", lead: "演示结束", run: () => backFromDemo(), at } : null;
+    if (state === "done") return { label: "下一道 →", lead: rec && rec.level < 2 ? "答对" : "已完成", run: () => next(), at };
     return null;
   }
 

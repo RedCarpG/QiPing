@@ -1,6 +1,6 @@
 // 认负另开、下完以后回到新局页（docs/board-games/new-game-design.md §11.3、§12）：
 //   下着时点上沿「玩法 · 难度」→「认负，另开一局」：那一局照常认负收尾，回到新局页（不直接开下一盘），
-//   标题底下一行「上一局认负了 · 看看」，点「看看」要那一局的记录、进复盘；下一次开局这一行就没了；
+//   标题底下一行「上一局认负 · 看看」，点「看看」要那一局的记录、进复盘；下一次开局这一行就没了；
 //   一局下完自动进了复盘，上沿「玩法 · 难度」照样点得动，点了收起复盘回新局页。
 // 覆盖 web/menu/sheet.js（newOverPlaying、backToNewPage、liveDoneReview、toggleSheet、renderSheet 里的 np-resigned）、
 // web/main.js（startGame_ 收掉那一行、上沿 plain）。
@@ -57,7 +57,7 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     await page.clock.runFor(3000);
   }
 
-  it("五子棋下着点上沿「认负，另开一局」：认负收尾、回到新局页（不直接开下一盘），标题底下「上一局认负了 · 看看」；看看 = 要那一局的记录进复盘；下一次开局就没了", async () => {
+  it("五子棋下着点上沿「认负，另开一局」：认负收尾、回到新局页（不直接开下一盘），标题底下「上一局认负 · 看看」；看看 = 要那一局的记录进复盘；下一次开局就没了", async () => {
     const page = await open({ motion: "normal", sides: { gomoku: "first" } });
     await playOne(page);
     expect(await sent(page, "game-start")).toHaveLength(1);
@@ -66,7 +66,7 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     await page.clock.runFor(500);
     expect((await sent(page, "game-start")).length).toBe(1);
     expect(await np(page)).toBe(true);
-    expect(await resignedLine(page)).toBe("上一局认负了 · 看看");
+    expect(await resignedLine(page)).toBe("上一局认负 · 看看");
     expect(await page.evaluate(() => document.activeElement.id)).toBe("sheet-go");
     await clickText(page, "看看");
     expect((await sent(page, "record")).at(-1)).toMatchObject({ id: "R1" });
@@ -86,7 +86,7 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     await clickText(page, "认负，另开一局");
     await page.clock.runFor(300);
     expect(await np(page)).toBe(true);
-    expect(await resignedLine(page)).toBe("上一局认负了 · 看看");
+    expect(await resignedLine(page)).toBe("上一局认负 · 看看");
     await page.click("#sheet-go");
     await page.clock.runFor(3000);
     await page.click("#act2");
@@ -126,7 +126,7 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     await clickText(page, "认负，另开一局");
     await page.clock.runFor(300);
     expect(await np(page)).toBe(true);
-    expect(await resignedLine(page)).toBe("上一局认负了 · 看看");
+    expect(await resignedLine(page)).toBe("上一局认负 · 看看");
     expect((await sent(page, "game-start")).length).toBe(1);
     await page.close();
   }, 30_000);

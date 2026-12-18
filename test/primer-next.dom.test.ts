@@ -84,7 +84,7 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     expect(await mainBtn(page)).toBeNull();
     expect(await pill(page)).toBeNull();
     await P(page, "open", 0, "go"); // 第一课 · 气，试试看：点出四口气
-    expect(await mainBtn(page)).toEqual({ text: "好了", disabled: true });
+    expect(await mainBtn(page)).toEqual({ text: "确定", disabled: true });
     expect(await pill(page)).toBeNull();
     await focusBoard(page);
     await page.keyboard.press("Enter");
@@ -98,7 +98,7 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     const page = await open("go");
     await P(page, "open", 0, "go");
     for (const c of ["E6", "D5"]) await P(page, "tap", c);
-    expect(await mainBtn(page)).toEqual({ text: "好了", disabled: false });
+    expect(await mainBtn(page)).toEqual({ text: "确定", disabled: false });
     // 题签开着：棋盘边上不再挂那一条（下一步就是题签里的朱签）
     expect(await pill(page)).toBeNull();
     for (const c of ["F5", "E4"]) await P(page, "tap", c);

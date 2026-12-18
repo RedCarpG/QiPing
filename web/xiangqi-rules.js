@@ -770,7 +770,7 @@ export const WHY = {
   advisorStep: "仕在九宫里斜走一格",
   bishopRiver: "相不能过河",
   bishopShape: "相走「田」字",
-  bishopEye: "象眼被塞住了",
+  bishopEye: "塞象眼，不能走",
   knightShape: "马走「日」字",
   knightLeg: "蹩马腿",
   rookLine: "车走直线",
@@ -786,8 +786,8 @@ export const WHY = {
   inCheck: "先解将",
   perpetualCheck: "长将不能三次，换一步",
   perpetualChase: "长捉不能三次，换一步",
-  over: "这一局已经完了",
-  cant: "这样走不了",
+  over: "本局已结束",
+  cant: "不能这样走",
 };
 
 const NAMES = [

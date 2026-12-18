@@ -38,7 +38,7 @@ export function pointLabel(kind: PointKind, ply: Ply): string {
   const head = `第 ${ply.turn} 手${ply.by === "her" ? "她" : ""} ${coord(ply.cell)}`;
   if (kind === "bad") return `${head} · ${missedReason(ply) || "大错"}`;
   if (kind === "good") return `${head} · ${LABEL_TEXT[ply.label]}`;
-  return `${head} · ${ply.score > 0 ? "她快输了" : "她快赢了"}`;
+  return `${head} · ${ply.score > 0 ? "她败势" : "她胜势"}`;
 }
 
 /** 叫不了模型时（今天的用完了、关着、聊天接口用不了）讲解换成这一句（算法拼的）。 */

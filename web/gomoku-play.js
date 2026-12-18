@@ -683,13 +683,13 @@ export function createGomoku(ctx) {
       const sd = sideOf(p, "gomoku");
       return { text: `${sd === "random" ? "先后随机" : sd === "first" ? "你执黑先下" : "你执白"} · ${LEVEL_NAME[p.level]}${p.mode === "guide" ? " · 指点" : ""}`, win: false };
     }
-    if (paused() && ctx.pauseShown?.() !== false) return { text: "暂停了", win: false };
-    if (hand?.done) return ctx.handStatus?.() ?? { text: "下完了", win: false };
+    if (paused() && ctx.pauseShown?.() !== false) return { text: "已暂停", win: false };
+    if (hand?.done) return ctx.handStatus?.() ?? { text: "亲手下 · 已结束", win: false };
     if (game.over) {
-      if (resigned) return { text: "你认输了，她赢了", win: false };
+      if (resigned) return { text: "你认输 · 她胜", win: false };
       if (agreedDraw) return { text: "求和 · 和棋", win: false };
       if (game.winner === 0) return { text: "和棋", win: false };
-      return game.winner === herColor ? { text: `她赢了（${game.moves.length} 手）`, win: false } : { text: `你赢了！（${game.moves.length} 手）`, win: true };
+      return game.winner === herColor ? { text: `她胜 · ${game.moves.length} 手`, win: false } : { text: `你胜 · ${game.moves.length} 手`, win: true };
     }
     // 第一格「第 N 手 · 你执黑 · 谁走」（执什么从第二格挪到这里，三种棋一样）
     const side = colorName(youColor());
