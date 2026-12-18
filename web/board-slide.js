@@ -66,13 +66,43 @@ export function armSlide(/** @type {number} */ ms, delay = 0) {
 export function slidePad() {
   if (!armed) return sliding() ? padNow : ZERO;
   const board = document.getElementById("board");
-  const card = board?.closest(".card") ?? document.documentElement;
   const now = board?.getBoundingClientRect();
   if (!now?.width) return ZERO;
+  return padBetween(armed.from, now);
+}
+
+/**
+ * 新局页上先按开局时要多画的那一截排（main.js 的 layout：光照画布一开始就是开局时那么大，开局那一帧不用重建画布）：
+ * 棋盘现在在新局页的位置，开局时排到往右 dx、边长 side 的地方（竖着照旧居中）。回四边要多画多少；量不到回全 0。
+ * @param {{ dx: number, side: number }} to
+ */
+export function prePad(to) {
+  const board = document.getElementById("board");
+  const now = board?.getBoundingClientRect();
+  if (!now?.width || !(to.side > 0)) return ZERO;
+  const top = now.top + (now.height - to.side) / 2;
+  const left = now.left + to.dx;
+  const next = { left, top, width: to.side, height: to.side, right: left + to.side, bottom: top + to.side };
+  const p = padBetween(now, next);
+  // 多留几像素：开局时真排出来的位置和这里估的差一两像素，也不用再长
+  return p === ZERO ? ZERO : { l: p.l + PRE_SLACK, t: p.t + PRE_SLACK, r: p.r + PRE_SLACK, b: p.b + PRE_SLACK };
+}
+/** prePad 每边多留多少（CSS 像素）。 */
+const PRE_SLACK = 8;
+
+/** 两个 pad 取每边大的。 @param {{ l: number, t: number, r: number, b: number }} a @param {{ l: number, t: number, r: number, b: number }} b */
+export const padMax = (a, b) => ({ l: Math.max(a.l, b.l), t: Math.max(a.t, b.t), r: Math.max(a.r, b.r), b: Math.max(a.b, b.b) });
+
+/**
+ * 棋盘从 from 滑到 now（都是屏幕上的位置）时画布四边要多画多少。
+ * @param {{ left: number, top: number, width: number, height: number }} from @param {{ left: number, top: number, width: number, height: number }} now
+ */
+function padBetween(from, now) {
+  const board = document.getElementById("board");
+  const card = board?.closest(".card") ?? document.documentElement;
   const c = card.getBoundingClientRect();
   // 上沿：画布只比 #wrap 高出一点（不伸到整张桌面），照 #wrap 算
   const top = (board?.closest("#wrap") ?? card).getBoundingClientRect().top;
-  const { from } = armed;
   const k = from.width / now.width;
   if (Math.abs(from.left - now.left) < 1 && Math.abs(from.top - now.top) < 1 && Math.abs(k - 1) < 0.005) return ZERO;
   // 画布左沿离棋盘左沿 a（没多画时）：挪完在 from.left - k·(a + pad)，要不超过桌面左沿
@@ -85,8 +115,7 @@ export function slidePad() {
     r: need(Math.max((c.right - from.left) / k - (c.right - now.left), -cx)),
     b: need(Math.max((c.bottom - from.top) / k - (c.bottom - now.top), -cy)),
   };
-}
-const ZERO = Object.freeze({ l: 0, t: 0, r: 0, b: 0 });
+}const ZERO = Object.freeze({ l: 0, t: 0, r: 0, b: 0 });
 
 /** 记下了还没滑：先停 ms 再滑（main.js：执子换了，两只罐要先提起来）。 */
 export function delaySlide(/** @type {number} */ ms) {

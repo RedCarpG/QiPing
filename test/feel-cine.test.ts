@@ -1,5 +1,6 @@
 // 关键时刻的镜头（web/feel-cine.js）：时间线、三档、终局停一下不超时长、开局自己转的 rAF（假的 rAF 和钟）、跳到最后、藏起来就收。
 import { describe, expect, it } from "vitest";
+import { ANIM_STEP } from "../web/anim-clock.js";
 import { CINE, CINE_END_DUR, CINE_OPEN_DUR, cineAt, cineK, createCine, holdOf } from "../web/feel-cine.js";
 import { END_DUR } from "../web/feel-end.js";
 
@@ -81,14 +82,19 @@ function setup() {
     caf: () => (next = null),
     doc: doc as never,
   });
+  /** 往前走 ms：一帧一帧（16 毫秒）走，和真的 rAF 一样（开局那一段一帧最多走 ANIM_STEP，一下跳一大截不算数）。 */
   const step = (ms: number) => {
+    for (let left = ms; left > 0; left -= 16) frame(Math.min(16, left));
+  };
+  /** 只走一帧（中间隔了 ms）。 */
+  const frame = (ms: number) => {
     t += ms;
     const f = next;
     next = null;
     f?.(t);
   };
   const bars = card.kids as ReturnType<typeof el>[];
-  return { cine, card, wrap, bars, step, doc, listeners, spinning: () => !!next };
+  return { cine, card, wrap, bars, step, frame, doc, listeners, spinning: () => !!next };
 }
 
 describe("接到页面上", () => {
@@ -135,6 +141,20 @@ describe("接到页面上", () => {
     expect(s.cine.live()).toBe(false);
     expect(s.spinning()).toBe(false);
     expect(done).toBe(2);
+  });
+  it("开局：主线程卡住的那一帧最多走 ANIM_STEP，卡完接着退，不跳过一截", () => {
+    const s = setup();
+    s.cine.open("normal");
+    s.step(CINE.open.stay + 100);
+    const before = Number(s.wrap.style.scale);
+    expect(before).toBeGreaterThan(1);
+    // 卡了 400 毫秒才来下一帧：只走 ANIM_STEP
+    s.frame(400);
+    const k = (Number(s.wrap.style.scale) - 1) / CINE.push;
+    expect(k).toBeCloseTo(cineK("open", CINE.open.stay + 100 + ANIM_STEP), 2);
+    expect(s.cine.live()).toBe(true);
+    s.step(CINE_OPEN_DUR);
+    expect(s.cine.live()).toBe(false);
   });
   it("开局：「关」、页面藏着时不播（直接 onDone）；播着时藏起来就收", () => {
     const s = setup();

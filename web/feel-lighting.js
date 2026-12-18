@@ -22,6 +22,7 @@
 
 import { setSceneLight } from "./feel-light.js";
 import { rand, rgba } from "./feel-material.js";
+import { createAnimClock } from "./anim-clock.js";
 import { DRIFT, GLASS_DOWN, SWAY, driftAt, driftMotes, rainSlides, rng, slideAt, slidesOf, swayAt, swayOf, windOf } from "./feel-drift.js";
 import { onMotion } from "./motion.js";
 import { FLAME, flameAt, flameDrift, flameIn, flameOf, flickerAll } from "./feel-flame.js";
@@ -1612,6 +1613,8 @@ export function createLighting(o) {
   let driftList = [];
   let driftDots = null;
   const driftStat = { ticks: 0, ms: 0, maxMs: 0, n: 0 };
+  /** 会飘的浮尘的钟：按 now() 走，一回最多走一小步，卡过一下不追（web/anim-clock.js）。 */
+  const driftClock = createAnimClock({ wall: () => now().getTime(), frameMs: 1000 / DRIFT.fps });
   let theme = readScene(board);
   let tick = 0;
   // 大小（CSS 像素）：光照画布 W × H，棋盘在里面的左上角 bx、by，边长 bs
@@ -1986,7 +1989,7 @@ export function createLighting(o) {
     const g = c.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
-    const T = now().getTime() / 1000;
+    const T = driftClock.now() / 1000;
     let n = 0;
     if (driftDots) {
       for (const m of driftList) {
@@ -2027,12 +2030,14 @@ export function createLighting(o) {
   const swayOk = (L = cfg()) => animBase() && ((hasGobo(L) && swayCfg().amp > 0) || !!flameIn(L));
   /** 噼啪响的那几刻（秒，now() 的钟；「环境」的 crackle 响时记下，火光跟着亮一下）。 */
   let flares = [];
+  /** 树影摇、火光跳、噼啪响记下的那几刻共用的钟（秒 × 1000）：按 now() 走，一回最多走一小步，卡过一下不追（web/anim-clock.js）。 */
+  const swayClock = createAnimClock({ wall: () => now().getTime(), frameMs: 1000 / SWAY.fps });
   const flameStat = { flares: 0, m: 1, d: [0, 0, 0], t: 0 };
   /** 这一刻的光（火光按这一刻跳到的亮度调过、光源挪到这一刻晃到的地方）。 */
   function liveCfg(L) {
     const kind = flameIn(L);
     if (!kind) return L;
-    const t = now().getTime() / 1000;
+    const t = swayClock.now() / 1000;
     const m = flameAt(kind, t, flares);
     const kk = k();
     const d = flameDrift(kind, t).map((v) => v * kk);
@@ -2044,7 +2049,7 @@ export function createLighting(o) {
   /** 给着色器的那一份（光照画布的 CSS 像素）。 */
   function swayArgs() {
     const kk = k();
-    const q = swayAt(swayCfg(), now().getTime() / 1000);
+    const q = swayAt(swayCfg(), swayClock.now() / 1000);
     return { x: q.x * kk, y: q.y * kk, ph: q.ph, f: (Math.PI * 2) / (260 * kk), root: bx + (REF.W + 20 - REF.x) * kk, span: 380 * kk };
   }
   function stopSway() {
@@ -3262,7 +3267,7 @@ export function createLighting(o) {
     crackle() {
       const L = sky && mode === "gl" ? cfg() : null;
       if (!L || flameIn(L) !== "brazier" || !swayOk(L)) return false;
-      const t = now().getTime() / 1000;
+      const t = swayClock.now() / 1000;
       flares = [...flares.filter((s) => t - s < 3), t].slice(-FLAME.flares);
       flameStat.flares++;
       return true;

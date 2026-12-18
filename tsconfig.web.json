@@ -19,6 +19,7 @@
     "web/advised.js",
     "web/ambient-idle.js",
     "web/ambient.js",
+    "web/anim-clock.js",
     "web/board-edge.js",
     "web/board-loading.js",
     "web/board-slide.js",

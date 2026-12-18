@@ -1,13 +1,15 @@
 // @ts-check
+import { animStep } from "./anim-clock.js";
 // 关键时刻的镜头（设计 docs/board-games-feel.md §16）：只在开局、终局那一下发生一次，播完就停，平常什么都没有。
 //   终局（胜、负，由最后一手定的）：决胜那一手落定以后先停 HOLD 毫秒（大字还不起，桌上静着），
 //     大字起来时上下压黑边（各占窗口高的 BARS）、棋盘那一栏推近 PUSH、四周的界面淡下去，停一会儿，收回。
 //     停的那一段算在大字的时长里（web/feel-end.js 把大字压短 HOLD），终局整段还是 ≤ 1.8 秒。
 //   开局（对弈、指点开出来、播开局墨雾的那一次）：一开始黑边压着、棋盘推近、界面淡着，停一下，退开。
 // 三档（web/motion.js）：正常全有；少 = 不压黑边、不推近、不停，只把四周的界面淡下去再淡回来；关（含系统减少动态效果）= 什么都没有。
-// 怎么动：只改 CSS——黑边两条 div 的 height、#wrap 的 scale（个别变换属性，和棋盘一颤的 transform 叠得上）、
-//   #card 上一个变量 --cine-fade（四周界面的 filter: opacity()，和它们自己的 opacity 相乘，不顶掉）；走合成器，每帧 JS 只是几个数。
-//   全是 t 的解析式（同一个 t 同一个样子）：假时钟逐帧录、真时钟播、跳到最后都一样。
+// 怎么动：压起来那一下给每样东西挂一段暂停着的动画（WAAPI）——黑边两条 div 的 scaleY（高度一开始定好）、#wrap 的 scale
+//   （个别变换属性，和棋盘一颤的 transform 叠得上）、四周界面各自的 filter: opacity()（和它们自己的 opacity 相乘，不顶掉）；
+//   每帧只把动画的 currentTime 拨到这一刻压到几成，合成器按新的数把画好的几层叠一遍，不改样式、不重排、不重画。
+//   全是 t 的解析式（同一个 t 同一个样子）：假时钟逐帧录、真时钟播、跳到最后都一样。开局那一段的 t 一帧最多走 ANIM_STEP（web/anim-clock.js）。
 // 推近时 #wrap 的 getBoundingClientRect 会跟着放大：终局时大字播完 main.js 本来就重摆一次（renderAgain）；开局这一下播完也叫 onDone 重摆。
 
 /** 参数（毫秒、比例）。 */
@@ -25,6 +27,8 @@ export const CINE = Object.freeze({
   /** 开局：压着停一下，再退开。 */
   open: Object.freeze({ stay: 250, out: 600 }),
 });
+/** 镜头挂在各样东西上的动画的 id（别处取消自己的动画时认它、别取消掉）。 */
+export const CINE_ANIM = "cine";
 /** 终局这一段多长（从大字起来算）。 */
 export const CINE_END_DUR = CINE.end.in + CINE.end.stay + CINE.end.out;
 /** 开局这一段多长。 */
@@ -96,6 +100,36 @@ export function createCine(o) {
   });
   let on = false;
   let centerWrap = false;
+  /**
+   * 压着的那一阵：每样东西一段暂停着的动画（WAAPI，0 → 1 秒对应 平常 → 压到最紧，线性），每帧只把 currentTime 拨到这一刻压到几成。
+   * 推近（#wrap 的 scale）、黑边（scaleY，高度一开始定好）、四周界面的 filter: opacity() 都是合成器自己动的属性：
+   * 不改样式、不重排、不重画，显卡只把已经画好的几层按新的数叠一遍。没有 animate（测试的假元素）退回直接改样式。
+   * @type {{ push: Animation | null, bars: Animation[], fade: Animation[], seen: Set<Element> } | null}
+   */
+  let anims = null;
+  const canAnimate = typeof (/** @type {any} */ (wrap).animate) === "function";
+  const KF = 1000;
+  /** 黑边动画里「刚压起来」那一刻（多出来那一条已经盖上）：0 是不压（「少」、收回），之后按压到几成线性长到 1。 */
+  const BAR_ON = 1e-4;
+  /** 四周跟着淡的那些界面。没有 animate 的环境（单元测试的假节点）只记一个 --cine-fade 给测试看，界面上不淡。 */
+  const FADE_SEL = "#bar, #herline, #slips, #chat, #ledger, #keyrow, #capmarks, #whomarks, #prop-hazes, #side, #text-backing > .backing";
+  /** @param {Element} el @param {Keyframe[]} kf */
+  const paused = (el, kf) => {
+    const a = el.animate(kf, { duration: KF, fill: "both", easing: "linear", id: CINE_ANIM });
+    a.pause();
+    a.currentTime = 0;
+    return a;
+  };
+  /** @param {Animation | null | undefined} a @param {number} k */
+  const seek = (a, k) => {
+    if (a) a.currentTime = Math.min(1, Math.max(0, k)) * KF;
+  };
+  function dropAnims() {
+    if (!anims) return;
+    anims.push?.cancel();
+    for (const a of [...anims.bars, ...anims.fade]) a.cancel();
+    anims = null;
+  }
 
   /** @param {{ bars: number, push: number, fade: number }} v */
   function apply(v) {
@@ -103,9 +137,11 @@ export function createCine(o) {
     if (idle) {
       if (!on) return;
       on = false;
+      dropAnims();
       for (const b of bars) b.style.height = "";
       wrap.style.scale = "";
       wrap.style.transformOrigin = "";
+      wrap.style.willChange = "";
       card.style.removeProperty("--cine-fade");
       delete card.dataset.cine;
       return;
@@ -118,6 +154,40 @@ export function createCine(o) {
       wrap.style.transformOrigin = `${(r.left - w.left + r.width / 2).toFixed(1)}px ${(r.top - w.top + r.height / 2).toFixed(1)}px`;
       card.dataset.cine = "";
       on = true;
+      if (canAnimate) {
+        // 黑边高度一开始定好（窗口高 × BARS），压多少靠 scaleY；四周界面一样一样各一段淡
+        // 固定画面（web/stage.js）多出来的那一条（--stage-y）一直盖着：scaleY 从 out / 全高 起，和改高度时一样按 k 线性长
+        const H = card.clientHeight;
+        const out = parseFloat(card.ownerDocument?.documentElement?.style?.getPropertyValue?.("--stage-y") ?? "") || 0;
+        const full = H * CINE.bars + out;
+        const s0 = full > 0 ? out / full : 0;
+        for (const b of bars) b.style.height = `${full.toFixed(2)}px`;
+        // 开局这一阵 #wrap 按开始那一下（推得最近）的像素叠、跟着退开缩回去，不每帧按新的倍数把里面的字和桌面重画一遍
+        // （开局显卡正忙）。终局从平常推近，照旧每帧按新的倍数画（先画好再放大会糊一点）
+        if (centerWrap) wrap.style.willChange = "scale";
+        anims = {
+          push: paused(wrap, [{ scale: "1" }, { scale: String(1 + CINE.push) }]),
+          bars: bars.map((b) => paused(b, [{ transform: "scaleY(0)", offset: 0 }, { transform: `scaleY(${s0.toFixed(5)})`, offset: BAR_ON }, { transform: "scaleY(1)", offset: 1 }])),
+          fade: [],
+          seen: new Set(),
+        };
+        for (const el of card.querySelectorAll(FADE_SEL)) {
+          anims.seen.add(el);
+          anims.fade.push(paused(el, [{ filter: "opacity(1)" }, { filter: `opacity(${1 - CINE.fade})` }]));
+        }
+      }
+    }
+    if (anims) {
+      // 字后面那一层是跟着字摆的，压着时也可能新冒出来：补上一段
+      for (const el of card.querySelectorAll("#text-backing > .backing"))
+        if (!anims.seen.has(el)) {
+          anims.seen.add(el);
+          anims.fade.push(paused(el, [{ filter: "opacity(1)" }, { filter: `opacity(${1 - CINE.fade})` }]));
+        }
+      seek(anims.push, (v.push - 1) / CINE.push);
+      for (const a of anims.bars) seek(a, v.bars > 0 ? BAR_ON + (1 - BAR_ON) * (v.bars / CINE.bars) : 0);
+      for (const a of anims.fade) seek(a, (1 - v.fade) / CINE.fade);
+      return;
     }
     const H = card.clientHeight;
     // 固定画面（web/stage.js）：黑边从窗口边压进来，多出来那一条（--stage-y）也要盖上
@@ -126,15 +196,20 @@ export function createCine(o) {
     wrap.style.scale = v.push > 1 ? v.push.toFixed(5) : "";
     card.style.setProperty("--cine-fade", v.fade.toFixed(4));
   }
-
   // 开局那一下自己转 rAF（终局跟着大字的帧走，见 at）
   let id = 0;
   let t0 = 0;
+  /** 开局这一段走到哪儿了（毫秒，按 animStep 走）。 */
+  let tOpen = 0;
   let mo = "normal";
   /** @type {(() => void) | undefined} */
   let after;
   function tick() {
-    const t = now() - t0;
+    // 一帧最多走一小步（web/anim-clock.js）：开局主线程卡过一下，镜头接着退，不一下跳过一截
+    const w = now();
+    tOpen += animStep(w - t0);
+    t0 = w;
+    const t = tOpen;
     apply(cineAt("open", t, mo));
     if (t < CINE_OPEN_DUR) id = raf(tick);
     else stop();
@@ -169,6 +244,7 @@ export function createCine(o) {
       after = onDone;
       centerWrap = true;
       t0 = now();
+      tOpen = 0;
       apply(cineAt("open", 0, mo));
       id = raf(tick);
     },

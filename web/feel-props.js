@@ -377,26 +377,50 @@ function segDist(/** @type {number} */ px, /** @type {number} */ py, /** @type {
  * 也不伸到杯的正上方（热气从那里冒）。ok 看壶（转过以后的）外框放不放得下。
  */
 function potBeside(/** @type {any} */ cup, /** @type {number} */ R, /** @type {number} */ seed, /** @type {number[]} */ degs, /** @type {boolean} */ low, /** @type {(b: Rect) => boolean} */ ok) {
-  const gap = Math.max(SPOUT_GAP_MIN, cup.r * SPOUT_GAP);
   for (const deg of degs) {
     const ang = Math.PI - (deg * Math.PI) / 180;
-    const sx = Math.cos(ang);
-    const sy = Math.sin(ang);
-    for (let up = low ? deg - POT_UP_STEP : deg; low ? up >= -POT_UP_MAX : up <= POT_UP_MAX; up += low ? -POT_UP_STEP : POT_UP_STEP) {
-      const a = (up * Math.PI) / 180;
-      // 往外挪到壶嘴（从壶身边到嘴尖那一段）离杯沿刚好留出 gap
-      for (let d = cup.r + gap + R; d < cup.r + gap + R * 3; d += 1) {
-        const x = cup.x + Math.cos(a) * d;
-        const y = cup.y - Math.sin(a) * d;
-        if (segDist(cup.x, cup.y, x + sx * R, y + sy * R, x + sx * R * 1.8, y + sy * R * 1.8) < cup.r + gap - 1e-9) continue;
-        if (overSteam(cup, x + sx * R, y + sy * R, x + sx * R * 1.8, y + sy * R * 1.8, R * 0.12)) break;
-        const pot = { type: "teapot", who: "her", x, y, R, ang, seed };
-        if (ok(/** @type {Rect} */ (tablePropBox(pot)))) return pot;
-        break;
-      }
+    for (const c of potSpots(cup.r, R, deg, low)) {
+      const x = cup.x + c.dx;
+      const y = cup.y - c.dy;
+      if (ok({ x0: x + c.x0, y0: y + c.y0, x1: x + c.x1, y1: y + c.y1 })) return { type: "teapot", who: "her", x, y, R, ang, seed };
     }
   }
   return null;
+}
+/**
+ * 壶能摆的那几处（按 potBeside 试的先后），相对杯心：壶心 (cup.x + dx, cup.y - dy)、外框各边相对壶心。
+ * 只跟杯、壶的大小和斜度有关（离杯沿、热气都按杯心量），和杯摆在哪无关：找杯的位置时一行行试几百处杯，壶的几何只算一次。
+ * @type {Map<string, { dx: number, dy: number, x0: number, y0: number, x1: number, y1: number }[]>}
+ */
+const POT_SPOTS = new Map();
+function potSpots(/** @type {number} */ r, /** @type {number} */ R, /** @type {number} */ deg, /** @type {boolean} */ low) {
+  const key = `${r}|${R}|${deg}|${low ? 1 : 0}`;
+  let got = POT_SPOTS.get(key);
+  if (got) return got;
+  got = [];
+  const gap = Math.max(SPOUT_GAP_MIN, r * SPOUT_GAP);
+  const ang = Math.PI - (deg * Math.PI) / 180;
+  const sx = Math.cos(ang);
+  const sy = Math.sin(ang);
+  const cup = { x: 0, y: 0, r };
+  for (let up = low ? deg - POT_UP_STEP : deg; low ? up >= -POT_UP_MAX : up <= POT_UP_MAX; up += low ? -POT_UP_STEP : POT_UP_STEP) {
+    const a = (up * Math.PI) / 180;
+    // 往外挪到壶嘴（从壶身边到嘴尖那一段）离杯沿刚好留出 gap
+    for (let d = r + gap + R; d < r + gap + R * 3; d += 1) {
+      const dx = Math.cos(a) * d;
+      const dy = Math.sin(a) * d;
+      const x = dx;
+      const y = -dy;
+      if (segDist(0, 0, x + sx * R, y + sy * R, x + sx * R * 1.8, y + sy * R * 1.8) < r + gap - 1e-9) continue;
+      if (overSteam(cup, x + sx * R, y + sy * R, x + sx * R * 1.8, y + sy * R * 1.8, R * 0.12)) break;
+      const b = /** @type {Rect} */ (tablePropBox({ type: "teapot", x: 0, y: 0, R, ang }));
+      got.push({ dx, dy, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 });
+      break;
+    }
+  }
+  if (POT_SPOTS.size > 64) POT_SPOTS.clear();
+  POT_SPOTS.set(key, got);
+  return got;
 }
 /** 壶嘴那一段（半宽 hw）伸没伸到杯的正上方（杯心以上、左右在杯沿以内）：热气从那里往上冒。 */
 function overSteam(/** @type {any} */ cup, /** @type {number} */ ax, /** @type {number} */ ay, /** @type {number} */ bx, /** @type {number} */ by, /** @type {number} */ hw) {

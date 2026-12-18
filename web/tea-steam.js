@@ -7,6 +7,7 @@
 //   画布在摆件（#props、光照层）上面、字底下（css/table.css 的 .steam）；字压到热气上时那一块擦掉（avoid）。
 // 位置：杯是 #wrap 里的 CSS 像素（feel-props.js 的 extrasFor 摆的），main.js 每次摆完桌面交进来（set）。
 
+import { animStep } from "./anim-clock.js";
 import { motion, onMotion } from "./motion.js";
 import { rand } from "./feel-material.js";
 
@@ -170,7 +171,8 @@ export function createSteam(root, env = {}) {
   function tick() {
     const t = now();
     const m = motion();
-    clock += (t - clockAt) * (m === "less" ? 0.5 : 1);
+    // 一帧最多走一小步（web/anim-clock.js）：卡过一下不追，热气不猛跳一截
+    clock += animStep(t - clockAt, m === "less" ? FRAME_MS.less : FRAME_MS.normal) * (m === "less" ? 0.5 : 1);
     clockAt = t;
     return clock;
   }

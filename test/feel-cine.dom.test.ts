@@ -62,8 +62,9 @@ describe.skipIf(!pw)("关键时刻的镜头（页面）", () => {
       return {
         live: window.__boardGamesCine.live() as boolean,
         bars,
-        scale: document.getElementById("wrap").style.scale as string,
-        fade: card.style.getPropertyValue("--cine-fade") as string,
+        // 推近、淡下去是挂在各样东西上的动画（web/feel-cine.js）：看算出来的样式，平常（没有、或停在 1）记成 ""
+        scale: ((v: string) => (v === "none" || v === "1" ? "" : v))((globalThis as any).getComputedStyle(document.getElementById("wrap")).scale),
+        fade: ((v: string) => (v === "none" ? "" : (/opacity\(([\d.]+)\)/.exec(v)?.[1] ?? v)))((globalThis as any).getComputedStyle(document.getElementById("bar")).filter),
         cineAttr: card.hasAttribute("data-cine") as boolean,
         hidden: bars.length === 2 && document.querySelector(".cine-bar").getAttribute("aria-hidden") === "true",
       };

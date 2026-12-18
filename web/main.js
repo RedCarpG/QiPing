@@ -11,7 +11,7 @@
 // 她的话、记录、局势折线怎么画 side.js；这里把它们接起来，再和插件的 sidecar 那一半说话：每一手报落子和算好的数，
 // 她说什么、记录、棋风笔记都在那边（页面只给数，你打的话是唯一的自由文字）。
 
-import { SLIDE_ID, delaySlide, onSlideEnd, playSlide, slideEnd, slidePad, sliding } from "./board-slide.js";
+import { SLIDE_ID, delaySlide, onSlideEnd, padMax, playSlide, prePad, slideEnd, slidePad, sliding } from "./board-slide.js";
 import { resumeAnalysis } from "./play/index.js";
 import { createBoardView } from "./board-view.js";
 import { finishPlays, motion, onMotion, play as playFx, setMotionPref, still } from "./motion.js";
@@ -36,7 +36,7 @@ import { pinSound } from "./feel-sound.js";
 import { playEnd, sealStyleOf, warmEnd, playBossMark } from "./feel-end.js";
 import { bandOf as skyBandOf, createLook } from "./cine-look.js";
 import { createIdle } from "./ambient-idle.js";
-import { createCine } from "./feel-cine.js";
+import { CINE_ANIM, createCine } from "./feel-cine.js";
 import { exportFull, exportWhere, NOT_SAVED, renameError, showFull } from "./bond-view.js";
 import { Q2, canUse, limitNow, onQ2 } from "./variants.js";
 import { fmt, limitOf, redAt, timeSeals } from "./timing.js";
@@ -1475,7 +1475,8 @@ function writeIn(el, text, vertical) {
   writeSeen.set(el, text);
   const m = motion();
   if (!text || m === "off" || !el.animate) return;
-  for (const a of el.getAnimations()) a.cancel();
+  // 镜头压着时挂的淡（web/feel-cine.js）不是这一句的，留着
+  for (const a of el.getAnimations()) if (a.id !== CINE_ANIM) a.cancel();
   if (m !== "normal") {
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: "ease-out" });
     return;
@@ -3842,6 +3843,8 @@ const deskMin = () => Math.max(230, Math.round(rootEm() * DESK_EM));
  * reach：题签、新局页开着时，下着时棋盘右沿到窗口右边有多宽（按那时的棋盘边长的几倍；没开是 null）。
  */
 let stageBase = /** @type {{ rx: number, free: boolean, reach: number | null } | null} */ (null);
+/** 新局页开着时：开局时棋盘往右挪多少、边长多少（layout 算的，光照画布先按它排）；没开是 null。 */
+let npTo = /** @type {{ dx: number, side: number } | null} */ (null);
 let shiftNow = 0;
 let shiftQuiet = true;
 /** 纸边离棋盘边上那一路的子至少多远；棋盘往左让，最多让掉左边桌面的这么多（她的罐 / 盒、她那一句还在那边）。 */
@@ -3932,8 +3935,11 @@ function layout() {
     // 题签、新局页让棋盘偏左：右边那一条的竹简、茶具照下着时（棋盘居中）那么宽的一条摆（按棋盘边长折算），开局滑回正中时不跳
     const play = dm ? place(0) : null;
     stageBase = { rx, free: !dm, reach: play ? (W - (lt + play.L + play.side)) / play.side : null };
+    // 新局页：开局时棋盘排到哪（往右挪多少、多大），光照画布一开始就按滑过去要多画的那一截排
+    npTo = S.npOn && play ? { dx: play.L - at.L, side: play.side } : null;
   } else {
     stageBase = null;
+    npTo = null;
     stage.style.marginLeft = "";
     stage.style.marginRight = `${rx + PANEL_GAP}px`;
     side = Math.floor(Math.min(W - rx - PANEL_GAP, H - ry) * inset);
@@ -3945,8 +3951,9 @@ function layout() {
   stage.style.marginTop = rt ? `${rt}px` : "";
   stage.style.marginBottom = ry || rb ? `${ry + rb}px` : "";
   view.resize(side);
-  // 棋盘马上要滑（新局页进出）：光照层整块跟着挪，四边多画一截，挪的时候窗口边上不露底
-  lighting.resize(slidePad());
+  // 棋盘马上要滑（新局页进出）：光照层整块跟着挪，四边多画一截，挪的时候窗口边上不露底。
+  // 新局页上先按开局时要多画的那一截排（画布只长不缩）：开局那一帧画布大小不变，不用重建、不用等显卡
+  lighting.resize(npTo && lighting.on() ? padMax(slidePad(), prePad(npTo)) : slidePad());
   feel.resize(side);
   warmEnd(side, feel.colors());
   go.resize(side);
