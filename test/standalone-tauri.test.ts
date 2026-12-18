@@ -301,10 +301,12 @@ describe("拖窗、关窗（desktopWindow）", () => {
 });
 
 describe("桌面版的窗口（tauri.conf.json）", () => {
-  it("最小 900×560：窄窗口的排法不再做，拉不到那么窄", () => {
+  it("最小 1100×690（固定画面整体缩放，再小字就太小），和 plugin.json 的小窗一样", () => {
     const conf = JSON.parse(readFileSync(new URL("../standalone/tauri/tauri.conf.json", import.meta.url), "utf8"));
     const w = conf.app.windows[0];
-    expect([w.minWidth, w.minHeight]).toEqual([900, 560]);
+    expect([w.minWidth, w.minHeight]).toEqual([1100, 690]);
+    const board = JSON.parse(readFileSync(new URL("../plugin.json", import.meta.url), "utf8")).contributes.windows[0];
+    expect([board.minWidth, board.minHeight]).toEqual([w.minWidth, w.minHeight]);
     expect(w.width).toBeGreaterThanOrEqual(w.minWidth);
     expect(w.height).toBeGreaterThanOrEqual(w.minHeight);
   });

@@ -8,7 +8,7 @@ import * as J from "../src/journey.js";
 import { cardsOf } from "../web/journey/cards.js";
 import { type LevelSpec, type Run } from "../web/journey/run.js";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageOffBrowser } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -43,7 +43,8 @@ let base = "";
 describe.skipIf(!pw)("游历的手牌卡签、按印、成路的大印、关主带的卡（页面）", () => {
   beforeAll(async () => {
     ({ server, base } = await serveWeb());
-    browser = (await launchBrowser(pw!.chromium, { lit: false })).browser;
+    // 这一组量的是按窗口尺寸排（窄窗、矮窗、几种宽度），固定画面开着时页面看到的窗口总在 1600 × 900 以上、走不到这几支：关掉固定画面测。
+    browser = stageOffBrowser((await launchBrowser(pw!.chromium, { lit: false })).browser);
   }, 30_000);
   afterAll(async () => {
     await browser?.close();

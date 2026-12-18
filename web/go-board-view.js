@@ -12,7 +12,7 @@
 
 const SCORE_MS = 600;
 import { LINE_STEP, SHOULD_ALPHA, STRUCK_ALPHA, drawFlash, drawHint, drawLast, drawLineStep, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
-import { coordBand, coordMargin, coordPx } from "./coord-label.js";
+import { coordBand, coordMargin, coordPx, coordsQuiet } from "./coord-label.js";
 import { litFor } from "./feel-lighting.js";
 import { motion, still } from "./motion.js";
 import { drawGood, goodMark } from "./feel-key.js";
@@ -243,6 +243,7 @@ export function createGoBoardView(canvas) {
 
   /** 坐标：四边都写（下沿留给盘边的按钮时不写下沿）。 */
   function drawCoords() {
+    if (coordsQuiet()) return;
     B.coordLabels(B.colors.coord, { cols: COLS, bottom: !slipEdge(), right: true });
   }
 

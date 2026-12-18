@@ -6,7 +6,7 @@ import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
 import { REACH } from "../web/feel-hand.js";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page, stageScale } from "./dom-setup.js";
 
 // 只在 page.evaluate 里（浏览器那边）用到；tsconfig 不带 DOM 库
 declare const window: any;
@@ -67,7 +67,8 @@ describe.skipIf(!pw)("拿起和落下（页面）", () => {
   const pt = async (page: Page, i: number) => {
     const r = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), i);
-    return [r.x + x, r.y + y] as [number, number];
+    const k = await stageScale(page);
+    return [r.x + x * k, r.y + y * k] as [number, number];
   };
   const fx = (page: Page) =>
     page.evaluate(() => {

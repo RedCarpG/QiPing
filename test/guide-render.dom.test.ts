@@ -6,7 +6,7 @@ import { join } from "node:path";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageScale } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 declare const window: any;
@@ -74,7 +74,8 @@ describe.skipIf(!pw)("五子棋指点：落一手少重画（页面）", () => {
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), cell);
     const box = (await page.locator("#board").boundingBox())!;
     const r0 = await renders(page);
-    await page.mouse.click(box.x + x, box.y + y);
+    const k = await stageScale(page);
+    await page.mouse.click(box.x + x * k, box.y + y * k);
     for (let k = 0; k < 300 && (await snap(page)).moves === 4 && !(await snap(page)).slip; k++) await page.clock.runFor(10);
     const s = await snap(page);
     expect(s.slip).toBe(false);

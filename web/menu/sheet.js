@@ -695,7 +695,7 @@ function paintRowVals() {
   const hv = /** @type {HTMLElement} */ ($("sheet-hc").querySelector(".row-val"));
   hv.textContent = hc ? `${S.prefs.goGiver === "you" ? "你让她" : "她让你"} ${hc} 子` : "不让";
   hv.classList.toggle("off", !hc);
-  // 象棋：让子写谁让谁、让什么（「她让你单马」「你让她先」）；揭棋的规则花样写开着的几样
+  // 象棋：让子写谁让谁、让什么（「她让你单马」「你让她先」）；揭棋的规则花样：开了一样写名字，两样以上写「启用 N 项」
   const xk = S.prefs.xqHandicap ?? "none";
   const xv = /** @type {HTMLElement} */ ($("sheet-xqhc").querySelector(".row-val"));
   const xb = $("sheet-xqhc").querySelector('.hc [aria-checked="true"]');
@@ -703,7 +703,10 @@ function paintRowVals() {
   xv.classList.toggle("off", xk === "none");
   const jq = [.../** @type {NodeListOf<HTMLElement>} */ ($("jq-set").querySelectorAll(".chips button"))].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
   const jv = /** @type {HTMLElement} */ ($("jq-set").querySelector(".row-val"));
-  jv.textContent = jq.length ? jq.join(" · ") : "不开";
+  // 开了一样写名字；两样以上写几项（中窗口一行放不下几个名字），名字挂在悬停上
+  jv.textContent = !jq.length ? "不开" : jq.length === 1 ? String(jq[0]) : `启用 ${jq.length} 项`;
+  if (jq.length > 1) jv.title = jq.join(" · ");
+  else jv.removeAttribute("title");
   jv.classList.toggle("off", !jq.length);
 }
 /**

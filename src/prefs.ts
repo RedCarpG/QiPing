@@ -21,6 +21,10 @@ export interface Prefs {
   mode: Mode | "primer" | "puzzle" | "journey" | "jieqi";
   /** 揭棋的细则「士象自由」（R5，新局笺）。 */
   jqFree?: boolean;
+  /** 揭棋的细则「过河兵」（新局页的花样）。 */
+  jqPawn?: boolean;
+  /** 揭棋的细则「马不蹩腿」（新局页的花样）。 */
+  jqLegless?: boolean;
   /** 难度；「跟着你」只有五子棋有（象棋、围棋选着它时按认真）。新装的默认「跟着你」，老玩家不改（§4.6）。 */
   level: Level | "adaptive";
   /**
@@ -38,6 +42,8 @@ export interface Prefs {
   bondSeen?: number;
   /** 哪天开过第一盘（本机日期 YYYY-MM-DD）：每天第一盘新局笺收起时盘中浮一个书法「请」字。 */
   openDay?: string;
+  /** 哪天挑过入场那一页（本机日期 YYYY-MM-DD，web/entrance.js）：每天第一次打开入场停着等你挑下哪样，同一天再打开直接淡掉。 */
+  entranceDay?: string;
   /** 小窗的字号（docs/board-games-ui.md「字号和窗口」）：小 · 中 · 大（默认大）。 */
   textSize?: "s" | "m" | "l";
   /** 字号迁移过（存着「中」的改成「大」，一次）；页面写 2。 */
@@ -157,11 +163,14 @@ export function cleanPrefs(raw: Record<string, unknown>): Partial<Prefs> {
   if (raw.tab === "game" || raw.tab === "review" || raw.tab === "bond" || raw.tab === "ai" || raw.tab === "settings" || raw.tab === "primer") out.tab = raw.tab;
   if (isMode(raw.mode) || raw.mode === "primer" || raw.mode === "puzzle" || raw.mode === "journey" || raw.mode === "jieqi") out.mode = raw.mode;
   if (typeof raw.jqFree === "boolean") out.jqFree = raw.jqFree;
+  if (typeof raw.jqPawn === "boolean") out.jqPawn = raw.jqPawn;
+  if (typeof raw.jqLegless === "boolean") out.jqLegless = raw.jqLegless;
   if (isLevel(raw.level) || raw.level === "adaptive") out.level = raw.level;
   if (typeof raw.sheetMore === "boolean") out.sheetMore = raw.sheetMore;
   const seen = int(raw.bondSeen, 4);
   if (seen !== null) out.bondSeen = seen;
   if (typeof raw.openDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.openDay)) out.openDay = raw.openDay;
+  if (typeof raw.entranceDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.entranceDay)) out.entranceDay = raw.entranceDay;
   const seenNew = cleanSeenNew(raw.seenNew);
   if (seenNew) out.seenNew = seenNew;
   if (Array.isArray(raw.hintsSeen)) {

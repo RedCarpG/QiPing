@@ -52,7 +52,7 @@ import { runSliced } from "./think.js";
 import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
 import { drawAnswer } from "./draw.js";
 import { HIDDEN, JQ_DEFAULT, JieqiSearch, dealFen, jieqiBalance, jieqiText, jieqiView, jieqiXr, newJieqi } from "./jieqi.js";
-import { jieqiRulesOf, variantsOfPrefs } from "./games/xiangqi/variants.js";
+import { JIEQI_KEYS, jieqiOfRecord, jieqiRulesOf, sheetVariants, variantsOfJieqi, variantsOfPrefs } from "./games/xiangqi/variants.js";
 import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { xiangqiFeatures } from "./mimic.js";
 import { freshState, paceOf, paceWait, restraintOf, temperOf, temperPick, xiangqiSurface } from "./temper.js";
@@ -323,7 +323,7 @@ export function createXiangqi(ctx) {
         ...(gameRung ? { rung: gameRung } : {}),
         ...(primer ? { primer: true } : {}),
         ...(strong ? { strong: true } : {}),
-        ...(jq ? { jieqi: { fen: game.startFen, free: !!jq.free, dark: !!jq.dark } } : {}),
+        ...(jq ? { jieqi: { fen: game.startFen, ...Object.fromEntries(JIEQI_KEYS.map((k) => [k, jq[k] === true])) } } : {}),
       });
     }
     schedule();
@@ -889,8 +889,10 @@ export function createXiangqi(ctx) {
     const lv = started ? level : p.level;
     const md = started ? mode : p.mode === "guide" ? "guide" : p.mode === "jieqi" ? "jieqi" : "play";
     if (md === "jieqi") {
-      const free = started ? !!jq?.free : !!p.jqFree;
-      return `揭棋 · ${LEVEL_NAME[lv === "adaptive" ? "normal" : lv] ?? "认真下"}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${free ? " · 士象自由" : ""}`;
+      // 开着的规则花样（士象自由、过河兵……）：下着时按这一局的，没开局按新局页上的
+      const on = new Set(started ? variantsOfJieqi(jq) : variantsOfPrefs(p, "jieqi"));
+      const names = sheetVariants("jieqi").filter((v) => on.has(v.id)).map((v) => ` · ${v.name}`).join("");
+      return `揭棋 · ${LEVEL_NAME[lv === "adaptive" ? "normal" : lv] ?? "认真下"}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${names}`;
     }
     const hc = s.kind !== "none" ? ` · ${s.who === "her" ? "她" : "你"}${HANDICAP_NAMES[s.kind]}` : "";
     const v = started ? vars : variantsFor("xiangqi", p, { mode: md, handicap: s.kind !== "none" });
@@ -1291,7 +1293,8 @@ export function createXiangqi(ctx) {
 
   /** 看以前的一局（对局记录）：从开局局面摆一遍，画最后的局面；at（「看那一手」）：只摆到第 at 步。 */
   function drawRecord(rec, at = null) {
-    const rj = rec.meta.jieqi ?? null;
+    // 现在的记录 jieqi 是 true、规则在 variants 里，旧记录是 { free, dark }：都走 jieqiOfRecord
+    const rj = jieqiOfRecord(rec.meta);
     const g = new Game({ fen: typeof rec.meta.fen === "string" ? rec.meta.fen : START_FEN, xr: rj ? jieqiXr(rj) : null });
     for (const m of at === null ? rec.moves : rec.moves.slice(0, at)) if (!g.play(m.cell)) break;
     view.draw({
@@ -1373,7 +1376,7 @@ export function createXiangqi(ctx) {
       you: youColor(),
       handicap,
       giver,
-      jieqi: jq ? { free: !!jq.free, dark: !!jq.dark } : null,
+      jieqi: jq ? { free: !!jq.free, dark: !!jq.dark, legless: !!jq.legless, pawn: !!jq.pawn } : null,
       meta: { mode, level, result: result?.result ?? null, reason: result?.reason ?? null, resigned: !!result?.youResigned, herResigned: !!result?.herResigned },
       raws: an.raws.slice(0, n + 1),
       stored: Array.from({ length: n }, (_, k) => ({ score: plies[k + 1]?.score ?? null, diff: plies[k + 1]?.loss ?? null })),
@@ -1567,7 +1570,7 @@ export function createXiangqi(ctx) {
     thaw(s) {
       stopThinking();
       gen++;
-      jq = s.mode === "jieqi" && s.jq && typeof s.jq === "object" ? { ...JQ_DEFAULT, free: !!s.jq.free, dark: !!s.jq.dark } : null;
+      jq = s.mode === "jieqi" && s.jq && typeof s.jq === "object" ? { ...JQ_DEFAULT, free: !!s.jq.free, dark: !!s.jq.dark, legless: !!s.jq.legless, pawn: !!s.jq.pawn } : null;
       game = new Game({ fen: typeof s.fen === "string" ? s.fen : START_FEN, xr: jq ? jieqiXr(jq) : null });
       clearTable();
       resetAnalysis();
@@ -1650,7 +1653,7 @@ export function createXiangqi(ctx) {
     snapshot: () => ({
       // 揭棋：快照（测试、截图读的）只给公开的局面，真身份另给（jieqiTruth）
       fen: jq ? game.pos.fen().replace(/\*([a-zA-Z])/g, (_, ch) => (ch === ch.toUpperCase() ? "X" : "x")) : game.pos.fen(),
-      jieqi: jq ? { free: !!jq.free, dark: !!jq.dark } : null,
+      jieqi: jq ? { free: !!jq.free, dark: !!jq.dark, legless: !!jq.legless, pawn: !!jq.pawn } : null,
       jieqiTruth: jq ? game.pos.fen() : null,
       moves: game.moves.length,
       texts: [...texts],

@@ -9,7 +9,7 @@ import * as J from "../src/journey.js";
 import { cardsOf } from "../web/journey/cards.js";
 import { type LevelSpec, type Run } from "../web/journey/run.js";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageScale } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -90,7 +90,8 @@ describe.skipIf(!pw)("游历：解局（页面）", () => {
   const pt = async (page: any, i: number) => {
     const r = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), i);
-    return [r.x + x, r.y + y] as [number, number];
+    const k = await stageScale(page);
+    return [r.x + x * k, r.y + y * k] as [number, number];
   };
   const snap = (page: any) => page.evaluate(() => window.__boardGamesPrimer.snapshot());
   async function openPuzzle(more: Partial<Run>) {
@@ -145,8 +146,9 @@ describe.skipIf(!pw)("游历：解局（页面）", () => {
       const b = document.querySelector(".jr-hcard.use")!.getBoundingClientRect();
       return [b.left + b.width / 2, b.top + 6];
     });
-    await page.mouse.move(box[0], box[1]);
-    await page.mouse.click(box[0], box[1]);
+    const k = await stageScale(page);
+    await page.mouse.move(box[0] * k, box[1] * k);
+    await page.mouse.click(box[0] * k, box[1] * k);
     await page.clock.runFor(100);
     const m = await marks(page);
     expect(m.map((x: any) => [x.n, x.color])).toEqual([

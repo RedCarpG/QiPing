@@ -15,6 +15,8 @@ import { SLIDE_ID, delaySlide, onSlideEnd, playSlide, slideEnd, slidePad, slidin
 import { resumeAnalysis } from "./play/index.js";
 import { createBoardView } from "./board-view.js";
 import { finishPlays, motion, onMotion, play as playFx, setMotionPref, still } from "./motion.js";
+import { LATE_MS, createEntrance, dayOf, shouldWait } from "./entrance.js";
+import { setCoordsQuiet } from "./coord-label.js";
 import { slipsAnim } from "./slips-anim.js";
 import { boardReach, setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
 import { bindFinish, createFeel } from "./feel.js";
@@ -32,7 +34,7 @@ import { createAmbient } from "./ambient.js";
 import { createMusic } from "./music.js";
 import { pinSound } from "./feel-sound.js";
 import { playEnd, sealStyleOf, warmEnd, playBossMark } from "./feel-end.js";
-import { createLook } from "./cine-look.js";
+import { bandOf as skyBandOf, createLook } from "./cine-look.js";
 import { createIdle } from "./ambient-idle.js";
 import { createCine } from "./feel-cine.js";
 import { exportFull, exportWhere, NOT_SAVED, renameError, showFull } from "./bond-view.js";
@@ -1085,10 +1087,13 @@ function answerAsk(answer) {
   S.primerAsking = false;
   primerNeed[S.kind] = false;
   send({ type: "primer-ask", game: S.kind, answer });
+  // 会下：不直接开局，收起这一问、露出新局笺（执子、难度照常挑，默认照存着的），焦点给「开始」
   if (answer === "play") {
     if (S.prefs.mode === "primer") S.prefs.mode = "play";
     savePrefs();
-    return startGame();
+    render();
+    sheetFocus();
+    return;
   }
   S.prefs.mode = "primer";
   S.prefs.tab = "primer";
@@ -1490,6 +1495,15 @@ function writeIn(el, text, vertical) {
   a.addEventListener("finish", done);
   a.addEventListener("cancel", done);
 }
+/**
+ * 她那一句上次写进去的是什么（renderHerline）、写完时最后一个子节点（缩字、分列会换掉它：换了就当没写过），
+ * 写过以后还没摆（herlineDirty）；摆的时候量过的那一组尺寸（herlinePlaced）：都没变就不再量。
+ */
+let herlineSaid = "";
+/** @type {ChildNode | null} */
+let herlineSaidAt = null;
+let herlineDirty = true;
+let herlinePlaced = "";
 function renderHerline() {
   const box = $("herline");
   const her = herNow();
@@ -1497,16 +1511,23 @@ function renderHerline() {
   box.hidden = (!her?.text && !her?.thinking && !offer) || !!pageNow() || S.deskOn;
   if (box.hidden) return;
   const say = $("herline-say");
-  say.textContent = "";
-  if (her?.thinking && !her.text) say.append(thinkingNode());
-  else if (her) richText(say, her.text);
-  // 开局的官话写上了、她的话还在路上：后面三个点
-  if (her?.thinking && her.text) say.append(thinkingNode(""));
-  writeIn(say, her?.text ?? "", true);
-  const plain = !!her?.text && !brushable(her.text);
-  say.classList.toggle("plain", plain);
-  // 长句竖着放不下：字小一号
-  say.classList.toggle("long", (her?.text?.length ?? 0) > 14);
+  // 这一句和上次摆好的一样（字、在不在想都没变）就不重写：重写了 placeSlips 得再缩字、分列量一遍，一次要好几回样式重算
+  const sayKey = JSON.stringify([her?.text ?? "", !!her?.thinking]);
+  if (sayKey !== herlineSaid || herlineSaidAt !== say.lastChild) {
+    herlineSaid = sayKey;
+    herlineDirty = true;
+    say.textContent = "";
+    if (her?.thinking && !her.text) say.append(thinkingNode());
+    else if (her) richText(say, her.text);
+    // 开局的官话写上了、她的话还在路上：后面三个点
+    if (her?.thinking && her.text) say.append(thinkingNode(""));
+    writeIn(say, her?.text ?? "", true);
+    const plain = !!her?.text && !brushable(her.text);
+    say.classList.toggle("plain", plain);
+    // 长句竖着放不下：字小一号
+    say.classList.toggle("long", (her?.text?.length ?? 0) > 14);
+    herlineSaidAt = say.lastChild;
+  }
   // 神色：带着性子下的那一局（三种棋）印她局里的情绪（web/temper.js，平不出印）；不带性子的照旧只在五子棋下着时出（moodOf 三种棋都会算）
   const tm = alt() === playNow() ? playNow()?.temper : null;
   const m = tm ? (TEMPER_STAMP[tm] ?? null) : alt() === gmNow() ? moodOf() : null;
@@ -2382,11 +2403,24 @@ new ResizeObserver(() => markOverflow()).observe($("side"));
  * 宽窗口上沿挤的时候：第一格带着「你执什么」放不下——第一格自己被截、把第二格挤成「对弈 · 棋…」、
  * 或者把右边的按钮挤出去——就退到不带执什么的那一份（悬停写全）。按钮都画完了再量。
  */
+/** 上沿上次量的那一组（字、窗口宽、哪几个藏着）和量出来退成了什么：一样就照抄，不再量（量一次就是一回样式重算）。 */
+let stripFit = { key: "", st: "", title: "", mb: "" };
 function fitStrip(s) {
   const st = $("status");
   st.title = st.dataset.tip ?? "";
   const mb = $("modeline");
   const bar = $("bar");
+  const key = JSON.stringify([s.text, s.short, s.quiet, st.textContent, mb.textContent, bar.textContent, [...bar.querySelectorAll("*")].map((e) => (/** @type {HTMLElement} */ (e).hidden ? 0 : 1)).join(""), bar.className, $("card").className, JSON.stringify($("card").dataset), innerWidth, innerHeight, S.prefs.textSize, !!S.review]);
+  if (key === stripFit.key) {
+    st.textContent = stripFit.st;
+    st.title = stripFit.title;
+    mb.textContent = stripFit.mb;
+    return;
+  }
+  fitStripNow(s, st, mb, bar);
+  stripFit = { key, st: st.textContent ?? "", title: st.title, mb: mb.textContent ?? "" };
+}
+function fitStripNow(s, st, mb, bar) {
   // 只给读屏的（.sr-only，1px 宽）不算挤
   const over = (e) => e.getClientRects().length > 0 && !e.classList.contains("sr-only") && e.scrollWidth > e.clientWidth + 1;
   const tight = () => over(st) || over(mb) || bar.scrollWidth > bar.clientWidth + 1;
@@ -2745,9 +2779,12 @@ function renderActs() {
   renderActs_();
   // 第三个是「求和」（三种棋下着时）：点了先问一句，不走新局那条路
   $("act3").dataset.act = $("act3").textContent === "求和" ? "draw" : "";
-  for (const b of [$("act1"), $("act2"), $("act3")]) {
+  const acts = [$("act1"), $("act2"), $("act3")];
+  for (const b of acts) {
     const t = b.textContent;
-    b.classList.toggle("red", /^(新局|开始|再来一局)$/.test(t));
+    // 别的按钮是这一条的主按钮（围棋点目的「定输赢」）时「新局」不再抢朱色
+    const other = acts.some((x) => x !== b && !x.hidden && x.classList.contains("ink"));
+    b.classList.toggle("red", /^(新局|开始|再来一局)$/.test(t) && !other);
     // 悔棋（3）：次数写成一个小圈（括号藏起来，字还是「悔棋（3）」，读屏照念）
     const n = /^悔棋（(\d+)）$/.exec(t);
     if (n) {
@@ -3281,6 +3318,8 @@ function renderRuleChips(vs) {
       box.append(b);
     }
     const on = !!S.prefs[v.sheet.pref];
+    // 悬停写这一样是什么（开着的那句说明就是规则本身）
+    b.title = v.sheet.on;
     b.setAttribute("aria-pressed", String(on));
     b.classList.toggle("on", on);
   }
@@ -3362,7 +3401,7 @@ function renderSettings() {
     setRadio(b, b.dataset.mode === (md === "guide" ? "play" : md));
     b.hidden = (b.dataset.mode === "primer" && !isXq && !isGo) || (b.dataset.mode === "puzzle" && (isXq || isGo)) || (b.dataset.mode === "journey" && !jOpen) || (b.dataset.mode === "jieqi" && !jqOpen);
   }
-  // 揭棋的细则：士象自由；让子不用（揭棋不让子）
+  // 揭棋的细则：规则花样（士象自由、过河兵……）；让子不用（揭棋不让子）
   $("jq-set").hidden = md !== "jieqi";
   /** @type {HTMLElement} */ ($("lbl-xqhc").parentElement).hidden = md === "jieqi";
   $("xqhc-note").hidden = md === "jieqi";
@@ -4140,6 +4179,13 @@ function placeSlips() {
     const textTop = Math.max(b.y + Math.min(24, b.s * 0.04), midBottom ? midBottom + 8 : 0);
     // 她那一句从罐 / 盒底下起，空一点（像落款）
     const propBottom = propsOn ? leftPropBottom(S.kind, b.s, b.y, b.x, rail) + Math.round(rootEm() * 0.8) : 0;
+    // 字和摆的地方都和上次一样：上次摆好的留着（缩字、分列要反复量，一次好几回样式重算）
+    const offers = OFFERS.map((id) => ($(id).hidden ? "" : $(id).textContent)).join("|");
+    const mood = $("herline-mood");
+    const placeKey = JSON.stringify([herlineSaid, b.x, b.y, b.s, W, H, bottom, minFs, lx, textTop, propBottom, rail?.right, rail?.bottom, mood.hidden ? "" : mood.textContent, offers, rootEm(), say.className.replace(/\s*\b(cut|split|beside)\b/g, "")]);
+    const placed = !herlineDirty && placeKey === herlinePlaced && herlineSaidAt === say.lastChild;
+    herlineDirty = false;
+    herlinePlaced = placeKey;
     const fitAt = (/** @type {number} */ top) => {
       // 提议照常跟在那一句下面；竖着放不下（那一句要截断）时，神色、那一句、提议横着排，那一句用整段高
       hl.classList.remove("beside");
@@ -4188,14 +4234,17 @@ function placeSlips() {
       hl.style.maxHeight = `${Math.round(Math.max(80, bottom - top))}px`;
       return top;
     };
-    const below = fitAt(Math.max(textTop, propBottom));
-    // 罐 / 盒底下几乎没地方（写不下六个字）、整句又要截断：往上挪到罐 / 盒上写放得下整句就挪（字描一圈晕，markOnProps）；
-    // 挪了还是截断就不挪。罐 / 盒底下写得下就留在底下，放不下的照常缩字、截断
-    if (say.classList.contains("cut") && below > textTop + 20 && bottom - below < 6 * minFs + 40) {
-      fitAt(textTop);
-      if (say.classList.contains("cut")) fitAt(below);
+    if (!placed) {
+      const below = fitAt(Math.max(textTop, propBottom));
+      // 罐 / 盒底下几乎没地方（写不下六个字）、整句又要截断：往上挪到罐 / 盒上写放得下整句就挪（字描一圈晕，markOnProps）；
+      // 挪了还是截断就不挪。罐 / 盒底下写得下就留在底下，放不下的照常缩字、截断
+      if (say.classList.contains("cut") && below > textTop + 20 && bottom - below < 6 * minFs + 40) {
+        fitAt(textTop);
+        if (say.classList.contains("cut")) fitAt(below);
+      }
+      herlineSaidAt = say.lastChild;
     }
-  }
+  } else herlinePlaced = "";
   // 两张纸（左「对话」、右「本局」）：纸签贴着窗沿、和棋盘竖着居中；展开的那张纸上下和棋盘齐。
   // 没有题签时棋盘在两条纸签之间居中，只是让开最左边那一列（layout 的 lt）往右挪了一点：两张纸一起压进棋盘的量和居中时一样，
   // 按两边的平均算（按窄的那边算，挪的那几十像素就把够宽的窗口算成一次一张）。有题签时棋盘故意偏左，按窄的那边算
@@ -4258,7 +4307,11 @@ function placeSlips() {
   const avoid = on ? propAvoid(wr) : [];
   const reach = stageBase?.reach != null ? stageBase.reach * b.s : null;
   const keep = on ? keepOut(wr, W, H) : [];
-  const placed = on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, incense, avoid, reach, keep, rail }) : [];
+  const entering = document.documentElement.classList.contains("entering");
+  const laid = on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps, you, incense, avoid, reach, keep, rail }) : [];
+  // 入场停着时（web/entrance.js）：一面墙上开个圆门（css/base.css「入场」），门对着棋盘，棋盘以外的摆件先不摆
+  const placed = entering ? laid.filter((p) => p.x < b.x + b.s) : laid;
+  if (entering) gateAt(wr, b);
   propsLast = placed;
   propsBoard = b;
   incenseLast = placed.find((p) => p.type === "incense") ?? null;
@@ -5867,21 +5920,68 @@ function resumeGame() {
   reviewTick();
 }
 
-// ── 加载页（index.html 的 #boot）───────────────────────────────────
-// 小窗一打开就盖着（只靠 CSS）；收到插件的第一份偏好、照它排好版（主题、字号、光影、动效都对了）再淡掉，免得先闪一下默认的样子。
-// 没有 cirra（直接开网页看）时脚本跑完就淡。只用 CSS 过渡和 transitionend 收：页面测试的假时钟停着时定时器、rAF 不走，盖子也不会卡住（它本来就点得穿）。
+// ── 入场（index.html 的 #boot，web/entrance.js）───────────────────────────────────
+// 小窗一打开就盖着（只靠 CSS）；脚本一跑就写上她那一句。收到插件的第一份偏好、照它排好版（主题、字号、光影、动效都对了）以后：
+// 每天第一次打开停着等你挑下哪样（挑了记 entranceDay），别的时候直接淡掉，免得先闪一下默认的样子。
+// 没有 cirra（直接开网页看）时脚本跑完就算好了。只用 CSS 过渡和 transitionend 收：页面测试的假时钟停着时定时器、rAF 不走，盖子也不会卡住。
+const entrance = createEntrance({
+  el: $("boot"),
+  still,
+  onPick(k) {
+    S.prefs.entranceDay = dayOf(new Date());
+    if (k !== S.prefs.game && KINDS.includes(k)) return pickKind(k);
+    savePrefs();
+    if (sheetShown()) sheetFocus();
+    else $("board").focus({ preventScroll: true });
+  },
+  onStage(on) {
+    setCoordsQuiet(on);
+    render();
+  },
+});
+entrance.write();
+/**
+ * 入场那面墙上的圆门（css/base.css「入场」的 --gate-x / --gate-y / --gate-r）：圆心在棋盘中心偏左；
+ * 半径把整块棋盘连四个角都圈进门里（墙和糊都不压棋盘），门上下出画也不管。
+ * @param {DOMRect} wr #wrap 在窗口里的位置
+ * @param {{ x: number, y: number, s: number }} b 棋盘（#wrap 里）
+ */
+function gateAt(wr, b) {
+  // 圆心比棋盘中心偏左一点：门框和墙压住棋盘右边一截，像从门外看进去；右边墙上留宽一些放字
+  const cx = wr.left + b.x + b.s * 0.36;
+  const cy = wr.top + b.y + b.s / 2;
+  const r = b.s * 0.74;
+  const st = document.documentElement.style;
+  st.setProperty("--gate-x", `${Math.round(cx)}px`);
+  st.setProperty("--gate-y", `${Math.round(cy)}px`);
+  st.setProperty("--gate-r", `${Math.round(r)}px`);
+  // 墙往左淡没：从右沿起拉到圆心再往左一点就透明（css/base.css「入场」.boot-scene）
+  st.setProperty("--gate-fade", `${Math.round((window.innerWidth - cx) * 1.12)}px`);
+}
+/** 入场那面墙的天色：深色主题一律夜里；浅色时光影跟着时间和天气就看几点（和 cine-look 同一套分段），只跟主题、关着就是白天。 */
+function entranceSky() {
+  if (document.documentElement.dataset.theme === "dark") return "night";
+  if (S.prefs.lighting !== "theme" && S.prefs.lighting !== "off") return skyBandOf(new Date().getHours());
+  return "day";
+}
+entrance.sky(entranceSky());
 let booting = true;
+/** 聊天里叫的、休息提醒叫的开局：入场不等你挑。 */
+let entranceSkip = false;
+/** 哪种棋有没下完的：现在这种正下着、封着的优先，再看别的棋封着的。 */
+function unfinishedKind() {
+  const k = S.prefs.game;
+  if ((S.kind === k && playingNow()) || sealed[k]) return k;
+  return /** @type {const} */ (["gomoku", "go", "xiangqi"]).find((g) => sealed[g]) ?? null;
+}
 function bootDone() {
   if (!booting) return;
   booting = false;
-  const el = $("boot");
-  if (!el) return;
-  if (still()) {
-    el.hidden = true;
-    return;
-  }
-  el.addEventListener("transitionend", () => (el.hidden = true), { once: true });
-  el.classList.add("gone");
+  entrance.sky(entranceSky());
+  entrance.mark(S.prefs.game, unfinishedKind());
+  const automated = typeof navigator !== "undefined" && !!navigator.webdriver;
+  const forced = typeof location !== "undefined" && new URLSearchParams(location.search).has("entrance");
+  entrance.ready(!entranceSkip && shouldWait({ today: dayOf(new Date()), seenDay: S.prefs.entranceDay, automated, forced, late: performance.now() > LATE_MS }));
 }
 
 // ── 和主线、sidecar ─────────────────────────────
@@ -6001,6 +6101,7 @@ if (cirra) {
       case "seals":
         // 封着的局（关了窗、Cirra 重开都还在；docs/board-games-ui.md U2）
         restoreSeals(m.seals);
+        if (entrance.state !== "gone" && !booting) entrance.mark(S.prefs.game, unfinishedKind());
         return;
       case "prefs":
         S.prefs = { ...S.prefs, ...m.prefs };
@@ -6190,6 +6291,11 @@ if (cirra) {
         else paintBondTab();
         return;
       case "start":
+        // 不是你自己打开的（聊天里叫的、休息提醒）：入场不等你挑
+        if (typeof m.by === "string" && m.by !== "you") {
+          entranceSkip = true;
+          if (entrance.state === "waiting") entrance.leave();
+        }
         // 休息提醒的「玩一局」（主线 game.breakRound）：不开整局，开一道五子棋的题（docs/board-games/bond.md §3.7）；正下着的不打断
         if (m.by === "break") {
           const busy = alt().inProgress(true);

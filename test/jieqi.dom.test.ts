@@ -109,7 +109,7 @@ describe.skipIf(!pw)("揭棋（页面）", () => {
     const after = await xq(page);
     expect(after.jieqiTruth).toBe(before.jieqiTruth);
     expect(after.texts).toEqual(before.texts);
-    expect(after.jieqi).toEqual({ free: false, dark: false });
+    expect(after.jieqi).toEqual({ free: false, dark: false, legless: false, pawn: false });
     await page.close();
     page = await open({ game: "xiangqi", mode: "jieqi" });
     await page.evaluate((s) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "seals", seals: { xiangqi: s } }), seal.snap as Msg);

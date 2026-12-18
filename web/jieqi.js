@@ -18,15 +18,16 @@
 import { MATE, PST, VALUE } from "./xiangqi-engine.js";
 import { toChinese } from "./xiangqi-notation.js";
 import { ADVISOR, BISHOP, BLACK, CANNON, Game, HIDDEN, KING, KNIGHT, PAWN, Position, RED, ROOK, START_FEN, colorOf, nameOf, piece, startRole, typeOf } from "./xiangqi-rules.js";
-import { jieqiRulesOf } from "./games/xiangqi/variants.js";
+import { JIEQI_XR_FLAGS, jieqiRulesOf } from "./games/xiangqi/variants.js";
 
 /** @typedef {import("./xiangqi-rules.js").XRules} XRules */
 
 export { HIDDEN };
 
 /**
- * 揭棋的规则开关：free 士象自由（双方，或 [红, 黑]），dark 暗着吃（被吃的暗子不翻），sides 哪方扣着（游历「翻她」只扣她那一方）。
- * free、dark 是象棋花样表里 layer "jieqi" 的那几条（web/games/xiangqi/variants.js），一条都不开就是下面这份。
+ * 揭棋的规则开关：free 士象自由（双方，或 [红, 黑]），dark 暗着吃（被吃的暗子不翻），legless 马不蹩腿（翻开的马，双方），pawn 过河兵（翻开的兵没过河也能横走，双方），
+ * sides 哪方扣着（游历「翻她」只扣她那一方）。
+ * free、dark 是象棋花样表里 layer "jieqi" 的那几条，legless、pawn 是 layer "xr"、for 写了 "jieqi" 的（web/games/xiangqi/variants.js），一条都不开就是下面这份。
  */
 export const JQ_DEFAULT = /** @type {Required<import("./jieqi.js").JieqiRules>} */ ({ ...jieqiRulesOf([]), sides: [true, true] });
 
@@ -74,7 +75,7 @@ export function dealFen(seed, { base = START_FEN, sides = [true, true] } = {}) {
 
 const ownHalf = (s, color) => (color === RED ? s < 45 : s >= 45);
 
-/** 揭棋给 Game 的规则开关（Position.xr）：士象自由；合上游历别的卡（xr 的 c 每方一份）。 */
+/** 揭棋给 Game 的规则开关（Position.xr）：士象自由、过河兵这类整盘的开关；合上游历别的卡（xr 的 c 每方一份）。 */
 /**
  * @param {import("./jieqi.js").JieqiRules} [rules]
  * @param {XRules | null} [xr]
@@ -82,8 +83,12 @@ const ownHalf = (s, color) => (color === RED ? s < 45 : s >= 45);
  */
 export function jieqiXr(rules = JQ_DEFAULT, xr = null) {
   const free = Array.isArray(rules.free) ? rules.free : [!!rules.free, !!rules.free];
-  if (!free[0] && !free[1]) return xr;
-  const c = [0, 1].map((k) => (free[k] ? { ...(xr?.c?.[k] ?? {}), free: true } : (xr?.c?.[k] ?? null)));
+  const both = JIEQI_XR_FLAGS.filter((f) => /** @type {Record<string, unknown>} */ (rules)[f] === true);
+  if (!free[0] && !free[1] && !both.length) return xr;
+  const c = [0, 1].map((k) => {
+    const add = Object.fromEntries([...(free[k] ? ["free"] : []), ...both].map((f) => [f, true]));
+    return Object.keys(add).length ? { ...(xr?.c?.[k] ?? {}), ...add } : (xr?.c?.[k] ?? null);
+  });
   return /** @type {XRules} */ ({ ...(xr ?? {}), c });
 }
 

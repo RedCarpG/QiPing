@@ -819,9 +819,10 @@ export function createGo(ctx) {
         over: phase === "over",
       });
     }
+    // 点目：出结果的那一下放在棋盘下面最前头（侧栏收着也找得到）；她判断不一样时换成「按她的算」
     if (counting_()) {
-      setBtn(a1, "接着下");
-      setBtn(a2, "", { on: false });
+      setBtn(a1, disputed ? "按她的算" : "定输赢", { disabled: phase !== "score", primary: true });
+      setBtn(a2, "接着下");
       setBtn(a3, "新局");
       return;
     }
@@ -849,7 +850,8 @@ export function createGo(ctx) {
     }
     if (started && phase === "over" && k === 1) return primer ? null : "review";
     if (counting_()) {
-      if (k === 1) resume();
+      if (k === 1 && phase === "score") disputed ? herWay() : agree();
+      if (k === 2) resume();
       return k === 3 ? "new" : null;
     }
     if (started && phase === "over" && primer && k === 3) {
@@ -902,7 +904,7 @@ export function createGo(ctx) {
     });
   }
 
-  /** 侧边栏「对局」页顶上那一块：下棋时提子、贴目；点目时数子的结果、死子，「就这样 · 按她的算 · 接着下」。 */
+  /** 侧边栏「对局」页顶上那一块：下棋时提子、贴目；点目时数子的结果、死子，「定输赢 · 按她的算 · 接着下」。 */
   function renderPanel(box) {
     box.textContent = "";
     if (!started) {
@@ -986,7 +988,7 @@ export function createGo(ctx) {
     if (phase === "score") {
       box.append(el("div", "go-line muted", dead.size ? `判死的子 ${dead.size} 颗（打 ×）。点棋子改死活。` : "没有死子。点棋子能把一块标成死的。"));
       const row = el("div", "go-acts");
-      const ok = el("button", "chip ink", "就这样");
+      const ok = el("button", "chip ink", "定输赢");
       ok.type = "button";
       ok.disabled = disputed;
       ok.addEventListener("click", agree);

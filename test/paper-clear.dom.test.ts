@@ -7,7 +7,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageOffBrowser } from "./dom-setup.js";
 import { G9_LOSSES, G9_MARGIN, G9_MOVES, G9_SCORES } from "./go-g4-game.js";
 
 type Msg = Record<string, unknown>;
@@ -36,7 +36,8 @@ type Geo = { bl: number; br: number; reach: number | null; ledger: { l: number }
 describe.skipIf(!pw)("只开「本局」时棋盘让开（页面）", () => {
   beforeAll(async () => {
     ({ server, base } = await serveWeb());
-    browser = (await launchBrowser(pw!.chromium)).browser;
+    // 这一组量的是按窗口尺寸排（窄窗、矮窗、几种宽度），固定画面开着时页面看到的窗口总在 1600 × 900 以上、走不到这几支：关掉固定画面测。
+    browser = stageOffBrowser((await launchBrowser(pw!.chromium)).browser);
   }, 30_000);
   afterAll(async () => {
     await browser?.close();

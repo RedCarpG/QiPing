@@ -10,7 +10,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser, launchSoft } from "./screens/launch.mjs";
-import { pauseClock, serveWeb, type Browser, type Page, pw } from "./dom-setup.js";
+import { pauseClock, serveWeb, type Browser, type Page, pw, stageScale } from "./dom-setup.js";
 
 declare const window: any;
 declare const document: any;
@@ -205,13 +205,14 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     const s0 = await stats(page);
     const box = await (await page.$("#board")).boundingBox();
     const [hx, hy] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), 140);
-    await page.mouse.move(box.x + hx, box.y + hy);
+    const k = await stageScale(page);
+    await page.mouse.move(box.x + hx * k, box.y + hy * k);
     await page.clock.runFor(300);
     await page.keyboard.press("ArrowLeft");
     await page.clock.runFor(100);
     expect((await stats(page)).composes).toBe(s0.composes);
     // 下一手：拿起、落下、放回棋盘，合成几次；落定以后不再动
-    await page.mouse.click(box.x + hx, box.y + hy);
+    await page.mouse.click(box.x + hx * k, box.y + hy * k);
     await page.evaluate(() => window.__boardGamesHush());
     await page.clock.runFor(200);
     await skip(page);
@@ -242,7 +243,8 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     const f0 = await page.evaluate(() => window.__rafN);
     const box = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), 140);
-    await page.mouse.click(box.x + x, box.y + y);
+    const k = await stageScale(page);
+    await page.mouse.click(box.x + x * k, box.y + y * k);
     await page.evaluate(() => window.__boardGamesHush());
     // 「关」不排 rAF，推多久都便宜；「少」会自己播完停下（这一条要看它自己停）
     await page.clock.runFor(1500);

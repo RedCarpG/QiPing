@@ -250,7 +250,7 @@ describe("插件那一半（src/xiangqi.ts、她的局面文字）", () => {
     const { boardText, pieceList, materialText } = await import("../src/xiangqi-talk-text.js");
     const fen = dealFen(77);
     const x = startXq({ herColor: "black", level: "normal", handicap: "none", giver: "her", jieqi: { fen, free: true, dark: false } });
-    expect(x.jieqi).toEqual({ free: true, dark: false });
+    expect(x.jieqi).toEqual({ free: true, dark: false, legless: false, pawn: false });
     expect(x.game.pos.xr?.c[0]?.free).toBe(true);
     const r = xqMove(x, 1, parseIccs("b2b9"), "you");
     expect(r?.text).toMatch(/^暗炮八进七（.）$/);
@@ -260,5 +260,23 @@ describe("插件那一半（src/xiangqi.ts、她的局面文字）", () => {
     expect(boardText(pos).split("\n")[1]).toMatch(/^ 9 x x x x k x x x x$|^ 9 x [A-Za-z] x x k x x x x$/);
     expect(text).toContain("扣着的暗子");
     expect(text).toContain("扣着的主人");
+  });
+
+  it("过河兵：插件那边双方都按开着验着法", async () => {
+    const { startXq } = await import("../src/xiangqi.js");
+    const x = startXq({ herColor: "black", level: "normal", handicap: "none", giver: "her", jieqi: { fen: dealFen(5), free: false, dark: false, pawn: true } });
+    expect(x.jieqi).toEqual({ free: false, dark: false, legless: false, pawn: true });
+    expect(x.game.pos.xr?.c[0]?.pawn).toBe(true);
+    expect(x.game.pos.xr?.c[1]?.pawn).toBe(true);
+    expect(x.game.pos.xr?.c[0]?.free).toBeFalsy();
+  });
+
+  it("开局消息里的过河兵：认 true，别的当没开", async () => {
+    const { parse } = await import("../src/protocol.js");
+    const start = (jieqi: unknown) => parse({ type: "game-start", game: "xiangqi", level: "normal", mode: "play", herColor: "black", jieqi }) as { jieqi?: { pawn: boolean } } | null;
+    expect(start({ fen: dealFen(5), free: false, dark: false, pawn: true })?.jieqi?.pawn).toBe(true);
+    expect(start({ fen: dealFen(5), free: false, dark: false, pawn: "yes" })?.jieqi?.pawn).toBe(false);
+    expect(start({ fen: dealFen(5), free: false, dark: false })?.jieqi?.pawn).toBe(false);
+    expect((start({ fen: dealFen(5), free: false, dark: false, legless: true })?.jieqi as { legless?: boolean } | undefined)?.legless).toBe(true);
   });
 });

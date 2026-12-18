@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageScale } from "./dom-setup.js";
 import { openPage } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
@@ -179,7 +179,8 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     const pt = async (i: number) => {
       const r = (await (await (page as any).$("#board"))!.boundingBox())!;
       const [x, y] = await page.evaluate((c: number) => (window as never as { __boardGamesPointOf(c: number): [number, number] }).__boardGamesPointOf(c), i);
-      return [r.x + x, r.y + y] as [number, number];
+      const k = await stageScale(page);
+      return [r.x + x * k, r.y + y * k] as [number, number];
     };
     const fx = () => page.evaluate(() => { const f = (window as never as { __boardGamesFeel: { busy(): boolean; spinning(): boolean } }).__boardGamesFeel; return { busy: f.busy(), spinning: f.spinning() }; });
     await (page as any).mouse.move(...(await pt(at15("A1"))));

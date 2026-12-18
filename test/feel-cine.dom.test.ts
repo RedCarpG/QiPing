@@ -4,7 +4,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page, stageScale } from "./dom-setup.js";
 import { CINE, CINE_END_DUR, CINE_OPEN_DUR } from "../web/feel-cine.js";
 import { END_DUR } from "../web/feel-end.js";
 import { KEY } from "../web/feel-moments.js";
@@ -33,7 +33,7 @@ describe.skipIf(!pw)("关键时刻的镜头（页面）", () => {
   });
 
   async function open(prefs: Record<string, unknown> = {}, reduced = false) {
-    const page = await browser.newPage({ viewport: { width: 1200, height: 780 }, reducedMotion: reduced ? "reduce" : "no-preference" });
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, reducedMotion: reduced ? "reduce" : "no-preference" });
     await pauseClock(page, new Date("2026-11-22T12:00:01+08:00"));
     await page.goto(base);
     await page.waitForFunction(() => !!window.__deliver);
@@ -49,7 +49,8 @@ describe.skipIf(!pw)("关键时刻的镜头（页面）", () => {
     await page.clock.runFor(50);
     const r = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), at15("G8"));
-    await page.mouse.click(r.x + x, r.y + y);
+    const k = await stageScale(page);
+    await page.mouse.click(r.x + x * k, r.y + y * k);
     await page.evaluate(() => window.__boardGamesHush());
     // 关键一手 +「敲」播完那一刻（大字从这之后起）
     return (await page.evaluate(() => window.__boardGamesFeel.remaining("lead"))) as number;
@@ -95,7 +96,7 @@ describe.skipIf(!pw)("关键时刻的镜头（页面）", () => {
     expect(await bigInk(page)).toBeGreaterThan(0);
     const c = await cam(page);
     expect(c.live).toBe(true);
-    expect(c.bars[0]).toBeCloseTo(780 * CINE.bars, 0);
+    expect(c.bars[0]).toBeCloseTo(900 * CINE.bars, 0);
     expect(Number(c.scale)).toBeCloseTo(1 + CINE.push, 4);
     expect(Number(c.fade)).toBeCloseTo(1 - CINE.fade, 3);
     // 镜头在大字播完以前就收回

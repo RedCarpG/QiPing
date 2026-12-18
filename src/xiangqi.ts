@@ -40,7 +40,7 @@ export const ILLEGAL_LINES: Record<string, string> = {
 export interface XqLive {
   game: Game;
   /** 揭棋（R5）：这一局的规则；开局 FEN（带真身份）是 game.startFen。不是揭棋没有。 */
-  jieqi?: { free: boolean; dark: boolean };
+  jieqi?: { free: boolean; dark: boolean; legless: boolean; pawn: boolean };
   herColor: Color;
   mode: "play" | "guide";
   level: "easy" | "normal" | "hard";
@@ -174,11 +174,11 @@ export function xqMoveFlags(fen: string | undefined, moves: number[]): { book: b
 }
 
 /** 开一局：让子局从拿掉子的局面开始（giver 是谁让）。 */
-export function startXq(o: { herColor: "red" | "black"; level: XqLive["level"]; handicap: Handicap; giver: "her" | "you"; mode?: "play" | "guide"; jieqi?: { fen: string; free: boolean; dark: boolean } }): XqLive {
+export function startXq(o: { herColor: "red" | "black"; level: XqLive["level"]; handicap: Handicap; giver: "her" | "you"; mode?: "play" | "guide"; jieqi?: { fen: string; free: boolean; dark: boolean; legless?: boolean; pawn?: boolean } }): XqLive {
   const her: Color = o.herColor === "red" ? RED : BLACK;
   const giverColor: Color = o.giver === "her" ? her : her === RED ? BLACK : RED;
   const fen = o.jieqi ? o.jieqi.fen : o.handicap === "none" ? START_FEN : handicapFen(o.handicap, giverColor);
-  const jq = o.jieqi ? { free: o.jieqi.free, dark: o.jieqi.dark } : undefined;
+  const jq = o.jieqi ? { free: o.jieqi.free, dark: o.jieqi.dark, legless: !!o.jieqi.legless, pawn: !!o.jieqi.pawn } : undefined;
   return {
     ...(jq ? { jieqi: jq } : {}),
     game: new Game({ fen, xr: jq ? jieqiXr(jq as JieqiRules) : null }),

@@ -35,6 +35,41 @@ export async function freezeAnimations(page: Page): Promise<void> {
 export const NO_LIGHT = { lighting: "off" } as const;
 
 /**
+ * 固定画面（web/stage.js）：整页按 1600 × 900 排、用 zoom 缩放到窗口。页面里量到的坐标（getBoundingClientRect）
+ * 是缩放前的，page.mouse 要的是窗口坐标：乘上这个数再点。窗口正好 1600 × 900 时是 1。
+ */
+export async function stageScale(page: Pick<Page, "evaluate">): Promise<number> {
+  return page.evaluate(() => (globalThis as unknown as { __qipingStage?: { k(): number } }).__qipingStage?.k() ?? 1);
+}
+
+/**
+ * 关掉固定画面（在 goto 之前叫）：按真实窗口尺寸排。测「窗口多大怎么排」的那几条用，
+ * 它们测的是 ?stage=0 时的排法（固定画面开着时页面看到的窗口总是至少 1600 × 900，走不到窄窗口那几支）。
+ */
+export async function stageOff(page: Pick<Page, "addInitScript">): Promise<void> {
+  await page.addInitScript(() => {
+    try {
+      (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem("qiping-stage", "0");
+    } catch {
+      // 拿不到 localStorage 就算了
+    }
+  });
+}
+
+/** 这个浏览器开的每一页都关掉固定画面（stageOff）：整个文件测按窗口尺寸排的时候用。 */
+export function stageOffBrowser(b: Browser): Browser {
+  return {
+    newPage: async (o?: unknown) => {
+      const p = await b.newPage(o);
+      await stageOff(p);
+      return p;
+    },
+    newContext: (o?: unknown) => b.newContext(o),
+    close: () => b.close(),
+  };
+}
+
+/**
  * 页面测试用到的那一截 Playwright 页面（playwright 不在依赖里，类型自己写；只写这些测试用到的）。
  * page.evaluate 里的函数在页面里跑，各文件照旧自己 declare window / document。
  */

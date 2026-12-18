@@ -267,8 +267,8 @@ export type FromPage =
       /** 象棋：让子（none 不让）、谁让谁。 */
       xqHandicap?: XqHandicap;
       giver?: "her" | "you";
-      /** 揭棋（R5）：开局 FEN（扣着的子带真身份）、士象自由、暗着吃。 */
-      jieqi?: { fen: string; free: boolean; dark: boolean };
+      /** 揭棋（R5）：开局 FEN（扣着的子带真身份）、士象自由、暗着吃、马不蹩腿、过河兵。 */
+      jieqi?: { fen: string; free: boolean; dark: boolean; legless: boolean; pawn: boolean };
       /** 「跟着你」（五子棋、象棋，docs/adaptive-level.md §4）：level 写成 normal，这里是 true；rung 是页面开局用的那一级。 */
       adaptive?: true;
       rung?: string;
@@ -439,7 +439,7 @@ export type FromPage =
 export const isJourneyMsg = (m: FromPage): m is JourneyMsg => m.type.startsWith("journey-");
 
 /** 页面给的揭棋开局：FEN 摆得出来、有暗子。 */
-function parseJieqi(raw: unknown): { fen: string; free: boolean; dark: boolean } | null {
+function parseJieqi(raw: unknown): { fen: string; free: boolean; dark: boolean; legless: boolean; pawn: boolean } | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.fen !== "string" || r.fen.length > 200 || !isJieqiFen(r.fen)) return null;
@@ -448,7 +448,7 @@ function parseJieqi(raw: unknown): { fen: string; free: boolean; dark: boolean }
   } catch {
     return null;
   }
-  return { fen: r.fen, free: r.free === true, dark: r.dark === true };
+  return { fen: r.fen, free: r.free === true, dark: r.dark === true, legless: r.legless === true, pawn: r.pawn === true };
 }
 const isColor = (v: unknown): v is "black" | "white" => v === "black" || v === "white";
 const isCell = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < 225;

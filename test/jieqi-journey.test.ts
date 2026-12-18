@@ -58,12 +58,12 @@ describe("一关揭棋", () => {
     const b = new XqLevelGame(oddSpec(), rules());
     expect(a.fen0).toBe(b.fen0);
     expect(a.game.pos.cells.filter((p) => p & HIDDEN).length).toBe(30);
-    expect(a.jq).toEqual({ sides: [true, true], free: [false, false], dark: false });
+    expect(a.jq).toEqual({ sides: [true, true], free: [false, false], dark: false, legless: false, pawn: false });
   });
 
   it("翻她：只扣她那一方；士象自由只给你；暗着吃", () => {
     const g = new XqLevelGame(oddSpec(), rules(["xReveal", "xFree", "xDark"]));
-    expect(jqRules(oddSpec(), rules(["xReveal", "xFree", "xDark"]))).toEqual({ sides: [false, true], free: [true, false], dark: true });
+    expect(jqRules(oddSpec(), rules(["xReveal", "xFree", "xDark"]))).toEqual({ sides: [false, true], free: [true, false], dark: true, legless: false, pawn: false });
     const red = g.game.pos.cells.filter((p) => p & HIDDEN && (p >> 3) % 2 === 0).length;
     const black = g.game.pos.cells.filter((p) => p & HIDDEN && (p >> 3) % 2 === 1).length;
     expect([red, black]).toEqual([0, 15]);

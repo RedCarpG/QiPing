@@ -15,7 +15,7 @@ import { BLACK, HIDDEN, KING, Position, RED, colorOf, faceOf, typeOf } from "./x
 
 const FLASH_MS = 500;
 import { LINE_STEP, PENDING_ALPHA, SHOULD_ALPHA, STRUCK_ALPHA, drawArrow, drawCursor, drawFlash, drawFrom, drawHint, drawHintMoves, drawLastRing, drawLineBadge, drawLineStep, drawPath as drawMarkPath, drawPending, drawPicked, drawShould, drawStrike, markColors } from "./marks.js";
-import { coordIndices, coordStride } from "./coord-label.js";
+import { coordIndices, coordStride, coordsQuiet } from "./coord-label.js";
 import { drawPress, drawRim, drawShadow, liftScale, tiltAt } from "./feel-light.js";
 import { haloOf, label, litFor, solid, reliefPiece } from "./feel-lighting.js";
 import { noteReach, noteSlipLine, slipEdge } from "./board-edge.js";
@@ -279,6 +279,7 @@ export function createXiangqiBoardView(canvas) {
 
   /** 纵线号（下面是你那边；字母坐标时左边加行号）。光照层开着时画在 #board 上（不受光）。 */
   function drawCoords() {
+    if (coordsQuiet()) return;
     // 光照层开着时（记号那一层）垫一圈晕：底下的光会变
     const halo = haloOn ? haloOf(colors.coord) : null;
     const { step, x0, y0, fs, off } = geometry();

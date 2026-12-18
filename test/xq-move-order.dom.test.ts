@@ -6,7 +6,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page, stageScale } from "./dom-setup.js";
 
 declare const window: any;
 declare const document: any;
@@ -43,7 +43,8 @@ describe.skipIf(!pw)("象棋走子：头一帧落点上没有子（页面）", (
   const pt = async (page: Page, i: number) => {
     const r = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), i);
-    return [r.x + x, r.y + y] as [number, number];
+    const k = await stageScale(page);
+    return [r.x + x * k, r.y + y * k] as [number, number];
   };
   /** 效果层上这一格中心附近画了多少（抽 9×9 像素的平均不透明度，0–255）。 */
   const fxInk = (page: Page, i: number) =>

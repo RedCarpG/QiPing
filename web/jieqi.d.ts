@@ -5,6 +5,10 @@ export interface JieqiRules {
   free?: boolean | [boolean, boolean];
   /** 暗着吃：被吃的暗子不翻。 */
   dark?: boolean;
+  /** 马不蹩腿：翻开的马不管蹩腿（双方）。 */
+  legless?: boolean;
+  /** 过河兵：翻开的兵、卒没过河也能横走（双方）。 */
+  pawn?: boolean;
   /** 哪方扣着（[红, 黑]）。 */
   sides?: [boolean, boolean];
 }

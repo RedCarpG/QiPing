@@ -9,7 +9,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageOffBrowser } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 declare const window: any;
@@ -45,7 +45,8 @@ let base = "";
 describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写长句（页面）", () => {
   beforeAll(async () => {
     ({ server, base } = await serveWeb(FAKE));
-    browser = (await launchBrowser(pw!.chromium)).browser;
+    // 这一组量的是按窗口尺寸排（窄窗、矮窗、几种宽度），固定画面开着时页面看到的窗口总在 1600 × 900 以上、走不到这几支：关掉固定画面测。
+    browser = stageOffBrowser((await launchBrowser(pw!.chromium)).browser);
   }, 30_000);
   afterAll(async () => {
     await browser?.close();
@@ -257,10 +258,15 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.click("#jq-free");
     await page.clock.runFor(100);
     expect(await page.textContent("#jq-set .row-val")).toBe("士象自由");
+    // 开了两样以上写几项，名字在悬停上
+    await page.click("#jq-pawn");
+    await page.clock.runFor(100);
+    expect(await page.textContent("#jq-set .row-val")).toBe("启用 2 项");
+    expect(await page.getAttribute("#jq-set .row-val", "title")).toBe("士象自由 · 过河兵");
     await page.keyboard.press("Escape");
     await page.click("#sheet-go");
     await page.clock.runFor(100);
-    expect(await startOf(page)).toMatchObject({ game: "xiangqi", jieqi: { free: true } });
+    expect(await startOf(page)).toMatchObject({ game: "xiangqi", jieqi: { free: true, pawn: true, legless: false } });
     await page.close();
   }, 30_000);
 
@@ -286,7 +292,7 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.clock.runFor(300);
     const start = await page.evaluate(() => window.__sent.filter((m: Msg) => m.type === "game-start").at(-1));
     expect(start).toMatchObject({ game: "gomoku", mode: "guide", level: "hard" });
-    expect(await page.textContent("#modeline")).toContain("全力以赴 · 指点"); // 上沿不写打头的「对弈 · 」
+    expect(await page.textContent("#modeline")).toContain("不留手 · 指点"); // 上沿不写打头的「对弈 · 」
     await page.close();
     // 关掉开关：下一局是对弈（开关开着的偏好重开一页，关了再点天元）
     const page2 = await open({ mode: "guide", level: "hard" });

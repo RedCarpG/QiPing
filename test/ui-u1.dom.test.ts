@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageOffBrowser } from "./dom-setup.js";
 import { clickKind, openPage, openSavedTab } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
@@ -27,7 +27,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
   beforeAll(async () => {
     ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层开着、真的在算光），拿不到显卡退回 swiftshader（test/screens/launch.mjs）
-    browser = (await launchBrowser(pw!.chromium)).browser;
+    // 这一组量的是按窗口尺寸排（窄窗、矮窗、几种宽度），固定画面开着时页面看到的窗口总在 1600 × 900 以上、走不到这几支：关掉固定画面测。
+    browser = stageOffBrowser((await launchBrowser(pw!.chromium)).browser);
   }, 30_000);
   afterAll(async () => {
     await browser?.close();
@@ -669,7 +670,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     // 她的话在「和她说话」那一页；页签换成菜单里的项（量菜单那一项的字）
     await openPage(page, "talk");
     const t = await sizes(page);
-    for (const k of ["status", "modeline", "act", "her", "old", "mv"] as const) expect(t[k], k).toBeGreaterThan(OLD[k]);
+    // 拉开的对话一列里，记手数那一行（.e.mv）故意用小一号的字（css/talk.css 的 .chat.stack .e.mv），不比
+    for (const k of ["status", "modeline", "act", "her", "old"] as const) expect(t[k], k).toBeGreaterThan(OLD[k]);
     await openPage(page, "settings");
     expect(await page.evaluate(() => parseFloat((window as unknown as { getComputedStyle(e: unknown): { fontSize: string } }).getComputedStyle((document as unknown as { querySelector(q: string): unknown }).querySelector('#menu [data-go="settings"]')).fontSize))).toBeGreaterThan(OLD.tab);
     expect(await coordPx(page)).toBeGreaterThan(OLD.coord);
@@ -902,6 +904,21 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
       expect(await page.textContent("#status")).toContain("启蒙");
       // 进启蒙就停在「启蒙」页
       expect(await page.evaluate(() => (document as never as { getElementById(i: string): { hidden: boolean } }).getElementById("p-primer").hidden)).toBe(false);
+      await page.close();
+    }
+  }, 40_000);
+
+  it("答「会，直接下」不直接开局：收起这一问、露出新局笺（执子、难度照常挑），焦点在「开始」", async () => {
+    for (const game of ["xiangqi", "go"]) {
+      const page = await open();
+      await page.evaluate((g) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "primer", game: g, needAsk: true, view: { asked: null, lessons: {}, current: null, suggest: [], doneAt: null, examPassed: false } }), game);
+      await clickKind(page, game);
+      await page.click('#sheet [data-ask="play"]');
+      expect((await sent(page, "primer-ask")).at(-1)).toMatchObject({ game, answer: "play" });
+      expect(await sent(page, "game-start"), game).toHaveLength(0);
+      expect(await page.isVisible("#sheet-ask")).toBe(false);
+      for (const id of ["#sheet-go", "#sheet-levels", "#sheet-side"]) expect(await page.isVisible(id), `${game} ${id}`).toBe(true);
+      expect(await page.evaluate(() => (document as unknown as { activeElement: { id: string } }).activeElement.id)).toBe("sheet-go");
       await page.close();
     }
   }, 40_000);

@@ -9,7 +9,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, type Browser, type Page, pw } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, type Browser, type Page, pw, stageScale } from "./dom-setup.js";
 import { CHECK_DUR, KEY } from "../web/feel-moments.js";
 import { END_DUR, STILL_MS } from "../web/feel-end.js";
 
@@ -174,7 +174,8 @@ describe.skipIf(!pw)("动画和局面的先后（页面）", () => {
   const pt = async (page: Page, i: number) => {
     const r = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), i);
-    return [r.x + x, r.y + y] as [number, number];
+    const k = await stageScale(page);
+    return [r.x + x * k, r.y + y * k] as [number, number];
   };
   /** 五子棋：摆好四颗，你下 G8 连五，停在落子那一刻。 */
   async function winGomoku(page: Page) {

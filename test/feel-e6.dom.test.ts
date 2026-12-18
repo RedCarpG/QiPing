@@ -5,7 +5,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, serveWeb, pw, type Browser, type Page } from "./dom-setup.js";
+import { pauseClock, serveWeb, pw, type Browser, type Page, stageScale } from "./dom-setup.js";
 
 // 只在 page.evaluate 里（浏览器那边）用到；tsconfig 不带 DOM 库
 declare const window: any;
@@ -125,13 +125,14 @@ const renders = (page: Page): Promise<number> => page.evaluate('import("/feel-ma
     const r0 = await renders(page);
     const box = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), sq("h1"));
-    await page.mouse.click(box.x + x, box.y + y);
+    const k = await stageScale(page);
+    await page.mouse.click(box.x + x * k, box.y + y * k);
     await page.clock.runFor(300);
     // 选着的子挂在效果层上呼吸（在转 rAF），画的还是落着时那张图
     expect(await page.evaluate(() => window.__boardGamesFeel.spinning())).toBe(true);
     expect(await renders(page)).toBe(r0);
     // 侧边栏「你吃的」：吃了黑炮写「砲」
-    await page.mouse.click(box.x + x, box.y + y);
+    await page.mouse.click(box.x + x * k, box.y + y * k);
     await xqTry(page, "h1h3");
     await page.clock.runFor(2000);
     const text = await page.evaluate(() => document.querySelector('[data-cap-slot="xq-you"] [data-cap-new]')?.textContent);
@@ -144,7 +145,8 @@ const renders = (page: Page): Promise<number> => page.evaluate('import("/feel-ma
     const q0 = await renders(g);
     const gb = await (await g.$("#board")).boundingBox();
     const [hx, hy] = await g.evaluate((c: number) => window.__boardGamesPointOf(c), 140);
-    await g.mouse.move(gb.x + hx, gb.y + hy);
+    const gk = await stageScale(g);
+    await g.mouse.move(gb.x + hx * gk, gb.y + hy * gk);
     await g.clock.runFor(300);
     expect(await g.evaluate(() => window.__boardGamesFeel.spinning())).toBe(true);
     expect(await renders(g)).toBe(q0);

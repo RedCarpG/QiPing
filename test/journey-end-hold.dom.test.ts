@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as J from "../src/journey.js";
 import { cardsOf } from "../web/journey/cards.js";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageScale } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -64,7 +64,8 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
   const pt = async (page: Page, i: number) => {
     const r = (await (await page.$("#board"))!.boundingBox())!;
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), i);
-    return [r.x + x, r.y + y] as [number, number];
+    const k = await stageScale(page);
+    return [r.x + x * k, r.y + y * k] as [number, number];
   };
 
   async function open(d: J.JourneyData, o: { moving?: boolean } = {}) {

@@ -830,8 +830,33 @@
     <script type="module" src="main.js"></script>
     <!-- 飞行层（web/feel.js 的 c.fly）：围棋被提的子飘进侧边栏时飞出棋盘，盖住整个窗口；点得穿、读屏不念，没在飘时是空的 -->
     <canvas id="fly" aria-hidden="true"></canvas>
-    <!-- 加载页：小窗一打开就盖着（只靠 CSS，不等脚本），
-         main.js 收到插件的第一份偏好、摆好棋盘后淡掉（bootDone）；点得穿（不挡页面测试），脚本出错时 CSS 自己 12 秒后淡掉 -->
-    <div id="boot" class="boot" role="status" aria-label="摆棋盘"><span class="boot-seal" aria-hidden="true">枰</span><span class="boot-say" aria-hidden="true">摆棋盘<i></i><i></i><i></i></span></div>
+    <!-- 入场（web/entrance.js）：小窗一打开就盖着（只靠 CSS，不等脚本）：左边露出棋桌，右边「棋枰」和印、她竖写的一句、
+         三枚签挑下哪样。main.js 一跑就写上她那一句；收到插件的第一份偏好、摆好棋盘后，每天第一次打开停着等你挑，别的时候直接淡掉（bootDone）。
+         加载中点得穿（不挡页面测试），脚本出错时 CSS 自己 12 秒后淡掉 -->
+    <div id="boot" class="boot" role="status" aria-label="摆棋盘">
+      <div class="boot-edge" aria-hidden="true"></div>
+      <div class="boot-near boot-near-left" aria-hidden="true"></div>
+      <div class="boot-scene" aria-hidden="true">
+        <div class="boot-garden"><i></i><b></b></div>
+        <div class="boot-gate"></div>
+        <div class="boot-near"></div>
+      </div>
+      <div class="boot-side">
+        <div class="boot-head">
+          <div class="boot-title" aria-hidden="true"><span class="boot-name">棋枰</span><span class="boot-seal">枰</span></div>
+          <p class="boot-line" aria-hidden="true"></p>
+          <span class="boot-full sr-only"></span>
+        </div>
+        <div class="boot-picks" role="group" aria-label="下哪样">
+          <button type="button" class="boot-pick" data-pick="gomoku" disabled>五子棋</button>
+          <button type="button" class="boot-pick" data-pick="go" disabled>围棋</button>
+          <button type="button" class="boot-pick" data-pick="xiangqi" disabled>象棋</button>
+        </div>
+        <p class="boot-foot">
+          <span class="boot-say" aria-hidden="true">摆棋盘<i></i><i></i><i></i></span>
+          <button type="button" class="boot-resume" hidden></button>
+        </p>
+      </div>
+    </div>
   </body>
 </html>

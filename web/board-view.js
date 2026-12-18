@@ -12,7 +12,7 @@
 // #board 上只画记号（坐标、最后一手、连五、提示、光标、虚影……），不受光；没开（没 WebGL、软件渲染、单元测试）照老样子全画在 #board 上。
 
 import { LINE_STEP, SHOULD_ALPHA, STRUCK_ALPHA, drawHint, drawLast, drawLastRing, drawLineStep, drawShould, drawStrike, markColors } from "./marks.js";
-import { coordBand, coordMargin, coordPx } from "./coord-label.js";
+import { coordBand, coordMargin, coordPx, coordsQuiet } from "./coord-label.js";
 import { dropStone, feelNow } from "./feel-hand.js";
 import { drawGood, goodMark, keyDrop } from "./feel-key.js";
 import { dropSound, keySound } from "./feel-sound.js";
@@ -170,6 +170,7 @@ export function createBoardView(canvas, spec) {
 
   /** 坐标：列 A–O、行从下往上 1–15（她说的 G9、J9 照这个找）；正常字体，数字不用书法。 */
   function drawCoords() {
+    if (coordsQuiet()) return;
     B.coordLabels(B.colors.muted, { cols: "ABCDEFGHIJKLMNO" });
   }
 

@@ -4,6 +4,13 @@
 //   不压线、不压子（边上的子半径另算进去）。格子太密、相邻两个字会挨上时，隔一个标一个（隔 k 个，头尾两个都标）。
 // 三个 board-view 都调这里，规则写在 docs/board-games-ui.md「playcheck 修」。
 
+/** 入场停着时（web/entrance.js）棋盘上不写坐标：只露棋盘本身。三个 board-view 的 drawCoords 先问它。 */
+let quiet = false;
+export const coordsQuiet = () => quiet;
+export function setCoordsQuiet(/** @type {boolean} */ on) {
+  quiet = on;
+}
+
 /** 坐标字最小多大（CSS 像素）。 */
 export const COORD_MIN_PX = 12;
 

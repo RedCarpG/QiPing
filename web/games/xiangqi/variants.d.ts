@@ -17,4 +17,6 @@ export function xrFlags(ids: readonly string[]): Record<string, boolean>;
 export function jieqiRulesOf(ids: readonly string[], who?: readonly boolean[] | null): Record<string, boolean | boolean[]>;
 export function variantsOfJieqi(rules: Record<string, unknown> | null | undefined): string[];
 export function variantsOfPrefs(prefs: Record<string, unknown> | null | undefined, mode: string): string[];
-export function jieqiOfRecord(meta: { jieqi?: unknown; variants?: unknown } | null | undefined): { free: boolean; dark: boolean } | null;
+export function jieqiOfRecord(meta: { jieqi?: unknown; variants?: unknown } | null | undefined): { free: boolean; dark: boolean; legless: boolean; pawn: boolean } | null;
+export const JIEQI_KEYS: string[];
+export const JIEQI_XR_FLAGS: string[];

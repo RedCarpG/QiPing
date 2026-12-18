@@ -7,9 +7,9 @@ import { openingName } from "./xiangqi-book.js";
 import { rounds, toChinese } from "./xiangqi-notation.js";
 import { BLACK, Game, START_FEN, iccs, parseIccs } from "./xiangqi-rules.js";
 import { jieqiText, jieqiXr } from "./jieqi.js";
-import { jieqiOfRecord } from "./games/xiangqi/variants.js";
+import { JIEQI_KEYS, jieqiOfRecord } from "./games/xiangqi/variants.js";
 
-// 揭棋（R5）：PGN 里 [Variant "Jieqi"]、[JieqiRules "free,dark"]，FEN 用棋枰自己的写法（扣着的子写「*」+ 真身份），
+// 揭棋（R5）：PGN 里 [Variant "Jieqi"]、[JieqiRules "free,dark,legless,pawn"]，FEN 用棋枰自己的写法（扣着的子写「*」+ 真身份），
 // 正文前一段注释说明——一般的象棋软件读不了（暗子按位置走、走完才翻），只有棋枰自己读得回来。
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -67,7 +67,7 @@ export function toText(meta, moves) {
   const r = replay(meta, moves);
   const { day, time } = dateOf(meta.startedAt);
   const mode = meta.mode === "guide" ? "指点" : `对弈（${LEVEL[meta.level] ?? "认真下"}）`;
-  const jqWords = r.jq ? [r.jq.free ? "士象自由" : "", r.jq.dark ? "暗着吃" : ""].filter(Boolean).join("、") : "";
+  const jqWords = r.jq ? [r.jq.free ? "士象自由" : "", r.jq.legless ? "马不蹩腿" : "", r.jq.pawn ? "过河兵" : "", r.jq.dark ? "暗着吃" : ""].filter(Boolean).join("、") : "";
   const head = [`${r.jq ? "揭棋" : "象棋"} · ${day.replace(/\./g, "-")} ${time}`, [mode, `你执${meta.you === "black" ? "黑" : "红"}`, handicapWords(meta), jqWords].filter(Boolean).join(" · ")];
   const name = r.fen === START_FEN ? openingName(r.moves) : null;
   if (name) head.push(`开局：${name}`);
@@ -96,7 +96,8 @@ export function toPgn(meta, moves) {
   ];
   const name = r.fen === START_FEN ? openingName(r.moves) : null;
   if (name) tags.push(tag("Opening", name));
-  if (r.jq) tags.push(tag("Variant", "Jieqi"), tag("JieqiRules", [r.jq.free ? "free" : "", r.jq.dark ? "dark" : ""].filter(Boolean).join(",") || "plain"));
+  const jq = r.jq;
+  if (jq) tags.push(tag("Variant", "Jieqi"), tag("JieqiRules", JIEQI_KEYS.filter((k) => /** @type {Record<string, unknown>} */ (jq)[k] === true).join(",") || "plain"));
   if (r.fen !== START_FEN) tags.push(tag("FEN", r.fen));
   tags.push(tag("Format", "ICCS"));
   const words = [];
@@ -143,7 +144,7 @@ export function parsePgn(text) {
   for (let k = 0; k < 8 && /\([^()]*\)/.test(body); k++) body = body.replace(/\([^()]*\)/g, " ");
   const fen = tags.FEN || START_FEN;
   const jr = tags.Variant === "Jieqi" ? String(tags.JieqiRules ?? "") : null;
-  const g = new Game({ fen, xr: jr !== null ? jieqiXr({ free: jr.includes("free") }) : null });
+  const g = new Game({ fen, xr: jr !== null ? jieqiXr(Object.fromEntries(JIEQI_KEYS.map((k) => [k, jr.split(",").includes(k)]))) : null });
   const moves = [];
   let result = "*";
   for (const raw of body.split(/\s+/)) {

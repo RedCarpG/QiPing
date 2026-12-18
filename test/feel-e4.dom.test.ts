@@ -5,7 +5,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page, stageScale } from "./dom-setup.js";
 import { END_DUR, STILL_MS } from "../web/feel-end.js";
 import { KEY } from "../web/feel-moments.js";
 
@@ -57,7 +57,8 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
   const pt = async (page: Page, i: number) => {
     const r = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), i);
-    return [r.x + x, r.y + y] as [number, number];
+    const k = await stageScale(page);
+    return [r.x + x * k, r.y + y * k] as [number, number];
   };
   /** 下 G8 连五（你胜）。 */
   async function win(page: Page) {

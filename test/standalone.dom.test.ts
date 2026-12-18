@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { listenSafe, pauseClock, NO_LIGHT, pw, type Page, type Browser } from "./dom-setup.js";
+import { listenSafe, pauseClock, NO_LIGHT, pw, type Page, type Browser, stageScale } from "./dom-setup.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 declare const window: any;
@@ -57,7 +57,8 @@ describe.skipIf(!pw)("单独运行的网页版（standalone-dist/，存档在 In
   async function tap(page: Page, cell: number) {
     const r = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), cell);
-    await page.mouse.click(r.x + x, r.y + y);
+    const k = await stageScale(page);
+  await page.mouse.click(r.x + x * k, r.y + y * k);
   }
   async function movesReach(page: Page, n: number) {
     for (let k = 0; k < 300 && (await state(page)).moves < n; k++) await page.clock.runFor(100);

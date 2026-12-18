@@ -4,7 +4,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageOffBrowser } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 declare const window: any;
@@ -55,7 +55,8 @@ const hit = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y
 describe.skipIf(!pw)("限时的香盒、小印不出窗口（页面）", () => {
   beforeAll(async () => {
     ({ server, base } = await serveWeb());
-    browser = (await launchBrowser(pw!.chromium)).browser;
+    // 这一组量的是按窗口尺寸排（窄窗、矮窗、几种宽度），固定画面开着时页面看到的窗口总在 1600 × 900 以上、走不到这几支：关掉固定画面测。
+    browser = stageOffBrowser((await launchBrowser(pw!.chromium)).browser);
   }, 30_000);
   afterAll(async () => {
     await browser?.close();

@@ -143,11 +143,12 @@ export function installTestHooks() {
   window.__boardGamesConfirm = (o) => H.primerCtx.confirm({ onYes: () => {}, ...o });
   // 围棋（截图、页面测试）：摆一盘（格子号，−1 停一手）、你想下哪一点（和点棋盘一样经过指点的拦）
   window.__boardGamesGo = {
-    setup: (moves, extra = {}) => {
+    // opts.score：摆完直接进点目
+    setup: (moves, extra = {}, opts = {}) => {
       S.prefs = { ...S.prefs, game: "go", ...extra };
       S.primerShown = false;
       H.setKind("go");
-      H.go.setup(moves);
+      H.go.setup(moves, opts);
       H.render();
     },
     try: (cell) => {

@@ -5,7 +5,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Browser, type Page, stageScale, stageOffBrowser } from "./dom-setup.js";
 import { openPage, openSavedTab } from "./helpers.js";
 
 // 只在 page.evaluate 里（浏览器那边）用到；tsconfig 不带 DOM 库
@@ -38,7 +38,8 @@ describe.skipIf(!pw)("声音（页面）", () => {
   beforeAll(async () => {
     ({ server, base } = await serveWeb());
     // 本机默认走显卡（光照层开着、真的在算光），拿不到显卡退回 swiftshader（test/screens/launch.mjs）
-    browser = (await launchBrowser(pw!.chromium)).browser;
+    // 这一组量的是按窗口尺寸排（窄窗、矮窗、几种宽度），固定画面开着时页面看到的窗口总在 1600 × 900 以上、走不到这几支：关掉固定画面测。
+    browser = stageOffBrowser((await launchBrowser(pw!.chromium)).browser);
   }, 30_000);
   afterAll(async () => {
     await browser?.close();
@@ -68,7 +69,8 @@ describe.skipIf(!pw)("声音（页面）", () => {
   const pt = async (page: Page, i: number) => {
     const r = await (await page.$("#board")).boundingBox();
     const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), i);
-    return [r.x + x, r.y + y] as [number, number];
+    const k = await stageScale(page);
+    return [r.x + x * k, r.y + y * k] as [number, number];
   };
   const st = (page: Page) => page.evaluate(() => window.__boardGamesSound.state());
   const made = (page: Page) => page.evaluate(() => window.__acMade as number);

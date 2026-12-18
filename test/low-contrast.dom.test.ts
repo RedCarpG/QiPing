@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as J from "../src/journey.js";
 import { nodeById } from "../web/journey/map.js";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageOffBrowser } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 type Got = { text: string; ratio: number; fg: number[]; alpha: number; under: number };
@@ -133,7 +133,8 @@ let base = "";
 describe.skipIf(!pw)("淡字的对比度（页面）", () => {
   beforeAll(async () => {
     ({ server, base } = await serveWeb());
-    browser = (await launchBrowser(pw!.chromium, { lit: false })).browser;
+    // 这一组量的是按窗口尺寸排（窄窗、矮窗、几种宽度），固定画面开着时页面看到的窗口总在 1600 × 900 以上、走不到这几支：关掉固定画面测。
+    browser = stageOffBrowser((await launchBrowser(pw!.chromium, { lit: false })).browser);
   }, 30_000);
   afterAll(async () => {
     await browser?.close();

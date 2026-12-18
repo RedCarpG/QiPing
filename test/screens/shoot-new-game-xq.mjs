@@ -41,6 +41,8 @@ const SCENES = {
   hcpop: { prefs: { xqHandicap: "knight", xqGiver: "her" }, click: "#sheet-xqhc .row-change" },
   jieqi: { prefs: { mode: "jieqi" } },
   jqpop: { prefs: { mode: "jieqi" }, click: "#jq-set .row-change" },
+  // 揭棋开着马不蹩腿、过河兵：花样那一行的值、小单子里两枚都开
+  jqpawn: { prefs: { mode: "jieqi", jqFree: true, jqLegless: true, jqPawn: true }, click: "#jq-set .row-change" },
   // 第一次下象棋：先在五子棋，插件说要问，再点「象」
   ask: { prefs: { game: "gomoku" }, ask: true },
 };

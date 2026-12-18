@@ -6,7 +6,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageScale } from "./dom-setup.js";
 import { openSavedTab } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
@@ -41,7 +41,7 @@ describe.skipIf(!pw)("子一直拿在手上（页面）", () => {
   const hands = (page: Page) => page.evaluate(() => (window as never as { __boardGamesHands(): Hand[] }).__boardGamesHands());
   /** 摆好局面（轮到你），回一个「第 i 格在窗口里的位置」和棋盘画布的框。motion：动效档位（默认正常）。 */
   async function open(game: "gomoku" | "go", motion?: "less" | "off") {
-    const page = await browser.newPage({ viewport: { width: 900, height: 640 } });
+    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }); // 固定画面的设计尺寸：缩放是 1，窗口坐标和页面里量到的一样
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await pauseClock(page, new Date("2026-11-17T12:00:01+08:00"));
     await page.goto(base);
@@ -55,7 +55,8 @@ describe.skipIf(!pw)("子一直拿在手上（页面）", () => {
     const box = (await page.locator("#board").boundingBox())!;
     const pt = async (i: number): Promise<[number, number]> => {
       const [x, y] = await page.evaluate((c) => (window as never as { __boardGamesPointOf(c: number): [number, number] }).__boardGamesPointOf(c), i);
-      return [box.x + x, box.y + y];
+      const k = await stageScale(page);
+      return [box.x + x * k, box.y + y * k];
     };
     const step = (await pt(1))[0] - (await pt(0))[0];
     return { page, box, pt, step };
