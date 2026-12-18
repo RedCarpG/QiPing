@@ -194,6 +194,6 @@ export function graduateTalk(game: BoardGame): { event: string; style: string } 
  */
 export const GUIDE_HOW = {
   gomoku: (rung: boolean) =>
-    `${rung ? "她照主人的水平下得强一点" : "她用「认真」那档的分析，在差不多好的几手里挑着下"}，不抢着赢；主人要下坏棋时她会拦一下。`,
-  xiangqi: (rung: boolean) => `${rung ? "她照主人的水平下得强一点" : "她用「手下留情」那档下"}，不抢着将死主人；主人要走坏棋时她会拦一下。`,
+    `${rung ? "她照主人的水平下得强一点" : "她用「认真下」那档的分析，在差不多好的几手里挑着下"}，不抢着赢；主人要下坏棋时她会拦一下。`,
+  xiangqi: (rung: boolean) => `${rung ? "她照主人的水平下得强一点" : "她用「陪你玩」那档下"}，不抢着将死主人；主人要走坏棋时她会拦一下。`,
 };

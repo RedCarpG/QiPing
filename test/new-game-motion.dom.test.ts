@@ -203,7 +203,8 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     expect((await sent(page, "move"))[0]).toMatchObject({ cell: 7 * 15 + 7 });
     await page.close();
     page = await open({ motion: "off", game: "go", sides: { go: "first" } });
-    expect(await hint(page)).toEqual(["点天元开局", "你执黑先下"]);
+    // 底下不再写「你执黑先下」（右边「执子」亮着「执黑」）
+    expect(await hint(page)).toEqual(["点天元开局", ""]);
     await page.click("#sheet-go");
     expect((await sent(page, "game-start")).at(-1)).toMatchObject({ game: "go", herColor: "white" });
     expect(await sent(page, "go-move")).toHaveLength(0);

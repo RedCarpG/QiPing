@@ -261,13 +261,14 @@ export const carryDur = (h0 = 0, motion = "normal") => (motion !== "normal" ? (h
 /**
  * 她这一手犹豫不犹豫（§10.6）：想得久（搜索用了 ≥ 1.5 秒），或前两个候选分差小（≤ 4 分），而且不是定了胜负的那一手。
  * 快棋不犹豫（fast：对弈的「快棋」花样；游历里有催子的关本来就不传犹豫点）。分都是她那一方看的百分制（-100 … 100）。
- * @param {{ ms?: number, best?: number | null, second?: number | null, fast?: boolean }} o
+ * loose：她的性子（web/temper.js 的 paceOf().doubt）：0 不犹豫（急、上头），大于 1 前两个候选差得多一点也犹豫（沉）。
+ * @param {{ ms?: number, best?: number | null, second?: number | null, fast?: boolean, loose?: number }} o
  */
-export function herDoubts({ ms = 0, best = null, second = null, fast = false } = {}) {
-  if (fast) return false;
+export function herDoubts({ ms = 0, best = null, second = null, fast = false, loose = 1 } = {}) {
+  if (fast || loose <= 0) return false;
   if (best !== null && Math.abs(best) >= DOUBT.decisive) return false;
   if (ms >= DOUBT.ms) return true;
-  return best !== null && second !== null && Math.abs(best - second) <= DOUBT.gap;
+  return best !== null && second !== null && Math.abs(best - second) <= DOUBT.gap * loose;
 }
 
 /**

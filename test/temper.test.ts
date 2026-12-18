@@ -3,10 +3,11 @@
 
 import { describe, expect, it } from "vitest";
 import { DELTA } from "../web/mimic.js";
-import { GAP, MAX_HOT, MAX_SWAPS, S_CAP, S_FLOOR, freshState, paceOf, restraintOf, situationOf, temperOf, temperPick, goSurface, xiangqiSurface } from "../web/temper.js";
+import { GAP, MAX_HOT, MAX_SWAPS, S_CAP, S_FLOOR, freshState, paceOf, paceWait, SLOW_MAX, TEMPER_STAMP, MOODS, restraintOf, situationOf, temperOf, temperPick, goSurface, xiangqiSurface } from "../web/temper.js";
 import { Game as GoGame } from "../web/go-rules.js";
 import { Position, moveOf } from "../web/xiangqi-rules.js";
 import { rng } from "./helpers.js";
+import { DOUBT, herDoubts } from "../web/feel-moves.js";
 
 /** 她视角的分序列（百分），最后一个是现在。 */
 const lead = (v: number[]) => v;
@@ -196,6 +197,38 @@ describe("paceOf", () => {
     expect(paceOf("急").doubt).toBe(0);
     expect(paceOf("沉").mul).toBeGreaterThan(1);
     expect(paceOf("沉").doubt).toBeGreaterThan(1);
+  });
+});
+
+describe("paceWait", () => {
+  it("平照 minMs；急、上头、得意不低于地板；沉慢一点、最多多想 SLOW_MAX", () => {
+    expect(paceWait("平", 350, 350)).toBe(350);
+    expect(paceWait("急", 350, 350)).toBe(350);
+    expect(paceWait("急", 2000, 350)).toBe(1000);
+    expect(paceWait("上头", 2000, 350)).toBe(400);
+    expect(paceWait("沉", 350, 350)).toBe(490);
+    expect(paceWait("沉", 5000, 350)).toBe(5000 + SLOW_MAX);
+  });
+  it("快棋只快不慢", () => {
+    expect(paceWait("沉", 350, 350, true)).toBe(350);
+    expect(paceWait("急", 2000, 350, true)).toBe(1000);
+  });
+});
+
+describe("犹豫跟着性子", () => {
+  it("急、上头不犹豫；沉在前两手差得多一点时也犹豫", () => {
+    const gap = DOUBT.gap * 1.4;
+    expect(herDoubts({ ms: DOUBT.ms + 1, loose: paceOf("急").doubt })).toBe(false);
+    expect(herDoubts({ best: 10, second: 10 - gap })).toBe(false);
+    expect(herDoubts({ best: 10, second: 10 - gap, loose: paceOf("沉").doubt })).toBe(true);
+    expect(herDoubts({ best: 10, second: 10 - gap, loose: paceOf("平").doubt })).toBe(false);
+  });
+});
+
+describe("神色小印", () => {
+  it("四种情绪各有一枚，平没有", () => {
+    for (const m of MOODS) expect(TEMPER_STAMP[m]?.ch).toHaveLength(1);
+    expect(TEMPER_STAMP.平).toBeUndefined();
   });
 });
 

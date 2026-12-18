@@ -16,7 +16,7 @@ const pad = (n) => String(n).padStart(2, "0");
 const RESULT_PGN = { red: "1-0", black: "0-1", draw: "1/2-1/2" };
 const REASON = { mate: "将死", stalemate: "困毙", resign: "认输", rule60: "60 回合没吃子", repetition: "三次重复", agreed: "双方同意", material: "双方都没有进攻的子" };
 const HC = { first: "让先", knight: "让单马", knights: "让双马", rook: "让单车", rookKnight: "让车马" };
-const LEVEL = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
+const LEVEL = { easy: "陪你玩", normal: "认真下", hard: "不留手", adaptive: "棋逢对手" };
 
 /**
  * meta：对局记录的 meta（game: "xiangqi"、fen、you: red / black、result: you / her / draw / null、reason、resigned、herResigned、
@@ -66,7 +66,7 @@ function handicapWords(meta) {
 export function toText(meta, moves) {
   const r = replay(meta, moves);
   const { day, time } = dateOf(meta.startedAt);
-  const mode = meta.mode === "guide" ? "指点" : `对弈（${LEVEL[meta.level] ?? "认真"}）`;
+  const mode = meta.mode === "guide" ? "指点" : `对弈（${LEVEL[meta.level] ?? "认真下"}）`;
   const jqWords = r.jq ? [r.jq.free ? "士象自由" : "", r.jq.dark ? "暗着吃" : ""].filter(Boolean).join("、") : "";
   const head = [`${r.jq ? "揭棋" : "象棋"} · ${day.replace(/\./g, "-")} ${time}`, [mode, `你执${meta.you === "black" ? "黑" : "红"}`, handicapWords(meta), jqWords].filter(Boolean).join(" · ")];
   const name = r.fen === START_FEN ? openingName(r.moves) : null;
@@ -88,7 +88,7 @@ export function toPgn(meta, moves) {
   const her = "Cirra";
   const tags = [
     tag("Game", "Chinese Chess"),
-    tag("Event", meta.mode === "guide" ? "棋枰 · 指点" : `棋枰 · ${LEVEL[meta.level] ?? "认真"}`),
+    tag("Event", meta.mode === "guide" ? "棋枰 · 指点" : `棋枰 · ${LEVEL[meta.level] ?? "认真下"}`),
     tag("Date", day),
     tag("Red", meta.you === "black" ? her : you),
     tag("Black", meta.you === "black" ? you : her),

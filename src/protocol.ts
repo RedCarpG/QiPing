@@ -97,6 +97,7 @@ export const TO_PAGE = [
   "bond",
   "bond-unlocks",
   "mimic",
+  "temper",
   "opening-named",
   "opening-rename",
   "wager",
@@ -213,6 +214,8 @@ interface ToPageFields {
   bond: { bond: ReturnType<typeof bondView>; items: ReturnType<typeof ledgerView>; openings: ReturnType<typeof openingsView>; pins: ReturnType<typeof pinView> };
   "bond-unlocks": { ids: string[] };
   mimic: { game: BoardGame; profile: Profile | null; rate: number };
+  /** 性子（web/temper.js）：on 照新局页那一行；temperament 沉稳到跳脱（本地版固定 0.5）；base 上一局带来的底色（还没接，null）。 */
+  temper: { on: boolean; temperament: number; base: { k: string; w: number } | null };
   "opening-named": { name: string; game: BoardGame };
   /** 改开局名：error 是 null 改成了。 */
   "opening-rename": { key: string; error: string | null };

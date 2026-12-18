@@ -3,7 +3,8 @@
 //   五子棋、围棋：一黑一白两只枣木棋罐，罐里满满的子；象棋：一只扁木棋盒，吃掉的子落进去（两方的都在里面）。
 //   她那只在棋盘左边那一条的上头，你那只在窗口右下角；桌面窄了就从画面边上半露进来。
 //   另有几样小摆件（web/table-props.js）：棋盘右边那一条靠下一卷竹简，桌子右上角她的紫砂壶和杯，棋盘左下角你的杯（extrasFor）。
-//   摆件的位置只看棋盘和窗口，不给字让路：字压到摆件上时，main.js 在字底下垫一层雾（renderMists）。
+//   罐 / 盒的位置只看棋盘和窗口，不给字让路：字压到罐上时字贴着笔画描一圈晕（main.js 的 markOnProps）。
+//   竹简、壶、杯不进右栏的字（禁放区 keep：新局页右栏、题签、菜单里点开的那一页，main.js 的 keepOut 量好给进来），放不下就不摆。
 // 怎么画：
 //   - 光照层开着（gl）：web/feel-lighting.js 合成底色、高度、材质三张图时用 litPainter 画，和桌子、棋盘、子一起算光和影子。
 //   - 光照层没开（2d / 关）：main.js 在 #props（#wrap 底下一张画布）上叫 paintProps2d，自己画一道软影子。
@@ -27,8 +28,8 @@ const FONT = `"Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", ser
  * 摆件放哪（#wrap 里的 CSS 像素）。kind：gomoku / go / xiangqi；board：棋盘（连木框）在 #wrap 里的位置；
  * slips：纸签那一块（现在不看它）；caps：象棋被吃的子（[{ face, red, dark }]）。没地方放（桌子太窄、棋盘藏着）回空。
  * incense：限时的局在下（棋盘右边加一只香盒，web/incense.js；放不下就不加）。
- * avoid、reach、words 照给 extrasFor。
- * 位置只按棋盘和窗口算，不看左上那一列、她那一句这些字：字压上来由字那边垫雾。新局页右栏、题签开着时她的壶和杯让开那一栏字（words）。
+ * avoid、reach、keep 照给 extrasFor。
+ * 罐 / 盒、香盒只按棋盘和窗口算，不看字：字压上来由字那边描晕。竹简、壶、杯不进禁放区（keep）。
  */
 const INCENSE_SEED = /** @type {Record<string, number>} */ ({ gomoku: 3, go: 7, xiangqi: 11 });
 export function propsFor(o) {
@@ -37,10 +38,10 @@ export function propsFor(o) {
   const q = o.incense ? incenseSpot({ W: o.W, H: o.H, board: o.board, bottom: rightPropTop(o.kind, o.board.s, o.H) }) : null;
   // 每种棋一炷样子略不同的香（seed）：同一局里不变
   const inc = q ? { ...q, seed: INCENSE_SEED[o.kind] ?? 1 } : null;
-  const extra = extrasFor({ kind: o.kind, W: o.W, H: o.H, board: o.board, incense: inc, avoid: o.avoid ?? [], reach: o.reach ?? null, words: o.words ?? [] });
+  const extra = extrasFor({ kind: o.kind, W: o.W, H: o.H, board: o.board, incense: inc, avoid: o.avoid ?? [], reach: o.reach ?? null, keep: o.keep ?? [], rail: o.rail ?? null });
   return [...list, ...(inc ? [inc] : []), ...extra];
 }
-function basicProps({ kind, W, H, board, caps = [], you = 1 }) {
+function basicProps({ kind, W, H, board, caps = [], you = 1, rail = null }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const { x: bx, y: by, s } = board;
   const left = bx;
@@ -49,7 +50,7 @@ function basicProps({ kind, W, H, board, caps = [], you = 1 }) {
   // 左边放得下整只就挨着棋盘放，放不下从画面边上露进来一截；右边同理（最少露出 0.45 只）
   const leftX = (half) => leftCenter(left, half);
   const rightX = (half) => (right >= 2 * half + 24 ? Math.min(W - right / 2, bx + s + half + 30) : Math.min(W + half * 0.45, Math.max(W - (right - half - 6), W - half * 0.55)));
-  const topY = Math.max(by, TOP_CLEAR);
+  const topY = leftTop(kind, s, bx, by, rail);
   const her = you === 1 ? 2 : 1;
   if (kind === "gomoku" || kind === "go") {
     const r = cornerSize(kind, s).r;
@@ -102,9 +103,26 @@ export function rightPropTop(kind, s, H) {
   return H;
 }
 
-/** 左上角她那只摆件的下沿（#wrap 里的 y；by 是棋盘上沿）：她竖写的那一句在同一边，从它底下起。 */
-export function leftPropBottom(kind, s, by) {
+/** 她那只摆件压着最左那一列（五 围 象、弈 启 / 残 / 游）时，从那一列底下多空出多少再起。横着叠进那一列不到 RAIL_TOUCH 的只是擦着边（圆的最左只有正中那一点），不挪。 */
+const RAIL_GAP = 14;
+const RAIL_TOUCH = 6;
+/**
+ * 左上角她那只摆件的上沿（#wrap 里的 y）：和棋盘上沿齐、最高到左上「枰」下面 TOP_CLEAR。
+ * rail：最左那一列在 #wrap 里的右沿、下沿（main.js 的 railBox）。棋盘偏左（新局页、题签）她那只只能从窗口边上露进来、横着压到那一列时，挪到那一列底下。
+ * @param {string} kind @param {number} s @param {number} bx @param {number} by @param {{ right: number, bottom: number } | null} [rail]
+ */
+function leftTop(kind, s, bx, by, rail = null) {
   const top = Math.max(by, TOP_CLEAR);
+  const span = rail ? leftPropSpan(kind, s, bx) : null;
+  return rail && span && span[0] < rail.right - RAIL_TOUCH && top < rail.bottom + RAIL_GAP ? rail.bottom + RAIL_GAP : top;
+}
+
+/**
+ * 左上角她那只摆件的下沿（#wrap 里的 y；by 是棋盘上沿，bx、rail 照 leftTop）：她竖写的那一句在同一边，从它底下起。
+ * @param {string} kind @param {number} s @param {number} by @param {number} [bx] @param {{ right: number, bottom: number } | null} [rail]
+ */
+export function leftPropBottom(kind, s, by, bx = 0, rail = null) {
+  const top = leftTop(kind, s, bx, by, rail);
   if (kind === "gomoku" || kind === "go") return top + 2 * cornerSize(kind, s).r;
   if (kind === "xiangqi") return top + cornerSize(kind, s).h;
   return top;
@@ -147,11 +165,14 @@ const inside = (/** @type {Rect} */ b, /** @type {Rect} */ area) => b.x0 >= area
  * avoid：不能压的地方（右上角那一排窗口按钮、左下「对话」那一行；main.js 量好给进来，round 的按圆算）。背景画上的月不让。
  * reach：右边那一条从棋盘右沿往右算多宽（不给就到窗口右边）。新局页、题签让棋盘偏左时 main.js 给下着时（棋盘居中）那么宽，
  *   右边空出来的一大块不算：竹简和下着时摆得一样（照棋盘），开局棋盘滑回正中不跳。
- * words：新局页右栏、题签那一栏的字（一样一样的外框）。给了就按整个窗口的右边给她的壶和杯找不压这些字的地方（壶的右边照样可以出窗口），
- *   找不到再照下着时的位置摆（字压上来描晕）。
- * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null, avoid?: Rect[], reach?: number | null, words?: Rect[] }} o
+ * keep：禁放区（右边一栏有字的页：那一栏的字框连上下留白，main.js 的 keepOut 量好给进来）。竹简、壶、杯一样都不进去：
+ *   照下着时的位置摆得开就照摆；碰上了，壶和杯先往右找一处不进禁放区、也不比照下着时摆的低的地方（壶的右边照样可以出窗口）；
+ *   还不行，竹简、壶和杯换到右栏字底下那块空桌面（棋盘右边、禁放区最下沿往下留白 KEEP_GAP，到你那只罐上面），整组不缩小；
+ *   那里也放不下才不摆。你的杯碰上了就不摆。
+ * rail：最左那一列（照 leftTop）：她那只摆件压着它就挪到它底下，你的杯跟着让。
+ * @param {{ kind: string, W: number, H: number, board: { x: number, y: number, s: number } | null, incense?: { x: number, y: number, w: number, h: number } | null, avoid?: Rect[], reach?: number | null, keep?: Rect[], rail?: { right: number, bottom: number } | null }} o
  */
-export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach = null, words = [] }) {
+export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach = null, keep = [], rail = null }) {
   if (!board || !(board.s > 0) || !(W > 0) || !(H > 0)) return [];
   const u = unitOf(board.s);
   const seed = EXTRA_SEED[kind] ?? 1;
@@ -162,22 +183,31 @@ export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach
   const out = [];
   const r = Math.round(u * CUP_K);
   const incBox = incense ? { x0: incense.x - incense.w / 2, y0: incense.y - incense.h / 2, x1: incense.x + incense.w / 2 + 30, y1: incense.y + incense.h / 2 } : null;
-  // 右边那一条、右上角（新局页、题签开着时也照放，字压上来由字那边垫雾）
-  const bam = bambooFor({ left, right, top, bottom, u, seed, incBox });
-  // 压着 avoid（「本局」那一栏开着时也算）就不放
-  if (bam && avoid.every((b) => apart(/** @type {Rect} */ (tablePropBox(bam)), b))) out.push(bam);
+  /** 这一样不进禁放区。 */
+  const kept = (/** @type {any} */ p) => keep.every((k) => apart(/** @type {Rect} */ (tablePropBox(p)), k, 0));
+  const clean = (/** @type {any} */ p) => !!p && avoid.every((b) => apart(/** @type {Rect} */ (tablePropBox(p)), b)) && kept(p);
+  // 右栏字底下那块空桌面（禁放区里横着伸到棋盘右边的那几块，最下沿往下留白）：照下着时的位置进了禁放区时的备选
+  const under = Math.max(-Infinity, ...keep.filter((k) => k.x1 > left).map((k) => k.y1));
+  const spare = under > -Infinity ? { left, right: W - STRIP_EDGE, top: Math.max(top, Math.round(under + u * KEEP_GAP)) } : null;
+  // 右边那一条靠下：竹简。压着 avoid（「本局」那一栏开着时也算）、进了禁放区就换到备选那一块，也不行就不放
+  const bam0 = bambooFor({ left, right, top, bottom, u, seed, incBox });
+  const bam = clean(bam0) ? bam0 : spare && bam0 && !kept(bam0) ? bambooFor({ ...spare, bottom, u, seed, incBox }) : null;
+  if (clean(bam)) out.push(bam);
   const blocked = [...out.map((p) => /** @type {Rect} */ (tablePropBox(p))), ...(incBox ? [incBox] : []), ...avoid];
   // 「本局」那一条的签在右沿、和棋盘正中齐：比它高的地方杯可以挨着窗口右边放
   const tabTop = board.y + board.s / 2 - u * 1.6;
   const tea = { left, top, bottom, u, r, seed, tabTop };
   const here = teaSetFor({ ...tea, right, blocked });
-  // 让字的那一组只往右挪：整组不比照下着时摆的低（掉到右边那一条中间不像桌角的茶具），不然照下着时摆
-  const moved = words.length && here ? teaSetFor({ ...tea, right: W - STRIP_EDGE, blocked: [...blocked, ...words] }) : null;
-  const set = moved && teaLow(moved) <= teaLow(here) + u * 0.3 ? moved : here;
+  // 进了禁放区：先往右找（整组不比照下着时摆的低），再换到右栏字底下那一块，都不行就不摆
+  const clear = !here || (kept(here.cup) && (!here.pot || kept(here.pot)));
+  const moved = clear ? null : teaSetFor({ ...tea, right: W - STRIP_EDGE, blocked: [...blocked, ...keep] });
+  const near = clear ? here : moved && teaLow(moved) <= teaLow(/** @type {any} */ (here)) + u * 0.3 ? moved : null;
+  // 往右也让不开：换到备选那一块（不压竹简），整组不缩小
+  const set = near ?? (spare && here ? teaSetFor({ ...tea, ...spare, blocked: [...blocked, ...keep] }) : null);
   if (set?.pot) out.unshift(set.pot);
   if (set) out.push(set.cup);
   // 棋盘左下角：你的杯
-  const area = { x0: 6, y0: leftPropBottom(kind, board.s, board.y) + 10, x1: board.x - 4, y1: H - 4 };
+  const area = { x0: 6, y0: leftPropBottom(kind, board.s, board.y, board.x, rail) + 10, x1: board.x - 4, y1: H - 4 };
   const base = Math.min(board.y + board.s, H - CORNER_PAD);
   const myCup = [base - r - u * 0.1, ...avoid.filter((b) => !b.round).map((b) => b.y0 - 8 - r)]
     .map((y) => ({ type: "cup", who: "you", x: board.x - STRIP_GAP - r - u * 0.15, y, r, tea: TEA.you, seed }))
@@ -185,10 +215,13 @@ export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach
       const cb = /** @type {Rect} */ (tablePropBox(c));
       return inside(cb, area) && avoid.every((b) => apart(cb, b));
     });
-  if (myCup) out.push(myCup);
+  // 你的杯进了禁放区就不放
+  if (myCup && kept(myCup)) out.push(myCup);
   return out;
 }
 
+/** 备选那一块离右栏字的最下沿再空出多少（按罐的半径的几倍）。 */
+const KEEP_GAP = 0.3;
 /** 茶具那一组的下沿。 */
 const teaLow = (/** @type {{ cup: any, pot: any }} */ g) => Math.max(...[g.cup, g.pot].filter(Boolean).map((p) => /** @type {Rect} */ (tablePropBox(p)).y1));
 

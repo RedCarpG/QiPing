@@ -198,6 +198,9 @@ export function createXiangqiBoardView(canvas) {
     canvas.width = canvas.height = Math.round(px * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     colors = readColors();
+    // 键盘焦点框贴着盘面画（竖盘比方画布窄，框画在画布外沿会穿进右边「本局」）：web/css/board.css 用这个左右收进去
+    const { step, x0 } = geometry();
+    canvas.parentElement?.style.setProperty("--xq-focus-x", `${Math.max(0, Math.round(x0 - step * 0.75))}px`);
     if (state) paint();
   }
 

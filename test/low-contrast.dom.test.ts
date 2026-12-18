@@ -165,11 +165,11 @@ describe.skipIf(!pw)("淡字的对比度（页面）", () => {
       const farCap = await measure(page, "span.jr-node:not(.boss):not(.done) .jr-cap");
       const openCap = await measure(page, "button.jr-node.open .jr-cap");
       const openSeal = await measure(page, "button.jr-node.open .jr-seal");
+      // 印下面和印同字的格名（题、局、守）不写，两个字的只头一趟写：这里量印和还在的格名
       expect(far.length).toBeGreaterThan(4);
-      expect(openCap.length).toBeGreaterThan(0);
       for (const x of far) expect(x.ratio, x.text).toBeGreaterThanOrEqual(3);
       // 背后的山深浅不一，层级按墨的浓淡比（同一种墨，走不到的透明度低）
-      expect(Math.max(...farCap.map((x) => x.alpha))).toBeLessThan(Math.min(...openCap.map((x) => x.alpha)));
+      if (farCap.length && openCap.length) expect(Math.max(...farCap.map((x) => x.alpha))).toBeLessThan(Math.min(...openCap.map((x) => x.alpha)));
       // 能去的印是朱字（红明显多过绿），走不到的是墨（灰，红绿差不多）
       for (const x of openSeal) expect(x.fg[0] - x.fg[1]).toBeGreaterThan(60);
       for (const x of far) expect(Math.abs(x.fg[0] - x.fg[1])).toBeLessThan(20);
@@ -192,7 +192,7 @@ describe.skipIf(!pw)("淡字的对比度（页面）", () => {
     }, 20_000);
 
   // 菜单那一行（「设置」页开着时；键盘打开菜单时焦点在「新局」）：白字铺在朱笔刷上，字的上半截、小字的末尾不能落到纸上
-  const ROW = '#menu .menu-items button:is([aria-current="page"], :focus-visible) > :is(span, small)';
+  const ROW = '#menu .menu-items button:is([aria-current="page"], :focus-visible) > :is(span, small:not(:empty))';
   for (const dark of [false, true])
     it(`菜单当前那一行笔刷上的字和小字（${dark ? "深" : "浅"}色，宽、中、矮窗口）≥ 3:1`, async () => {
       for (const size of [WIDE, { width: 900, height: 640 }, { width: 844, height: 390 }])
@@ -213,7 +213,8 @@ describe.skipIf(!pw)("淡字的对比度（页面）", () => {
           await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish()));
           const row = await measure(page, ROW);
           const where = `${size.width}x${size.height} ${go ?? "new"}`;
-          expect(row.length, where).toBeGreaterThanOrEqual(2);
+          // 「新局」后面有小字（玩法），「设置」后面没有（目录不写）
+          expect(row.length, where).toBeGreaterThanOrEqual(go ? 1 : 2);
           for (const x of row) {
             expect(x.ratio, `${where} ${x.text}`).toBeGreaterThanOrEqual(3);
             expect(x.under, `${where} ${x.text}（笔画底下最差的 5%）`).toBeGreaterThanOrEqual(3);

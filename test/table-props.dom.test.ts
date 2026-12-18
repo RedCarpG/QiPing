@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import * as J from "../src/journey.js";
 import { launchBrowser } from "./screens/launch.mjs";
 import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
 
@@ -93,7 +94,7 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     }
   }, 40_000);
 
-  it("复盘「本局」开着：她的壶、杯和竹简让开那一栏字（放不下就不放），不压棋盘、不出窗口；两只罐不动（跟着棋盘）", async () => {
+  it("复盘「本局」开着：她的壶、杯和竹简让开那一栏字（放不下就不放），不压棋盘、不出窗口；两只罐不躲字（跟着棋盘），只有压到最左那一列时挪到那一列底下", async () => {
     for (const [w, h] of [
       [1200, 780],
       [900, 640],
@@ -107,6 +108,10 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       for (let k = 0; k < 160 && !(await page.evaluate(() => document.getElementById("ledger").classList.contains("rv"))); k++) await page.clock.runFor(100);
       await page.clock.runFor(400);
       const { props, board } = await state(page);
+      const railBottom = await page.evaluate(() => {
+        const wr = document.getElementById("wrap").getBoundingClientRect();
+        return Math.max(...["menubtn", "kinds", "modes"].map((id) => document.getElementById(id).getBoundingClientRect().bottom - wr.top));
+      });
       const col = await page.evaluate(() => {
         const wr = document.getElementById("wrap").getBoundingClientRect();
         const r = document.getElementById("ledger-panel").getBoundingClientRect();
@@ -123,7 +128,9 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       const now = rel(props, board);
       expect(now.map((r) => r[0]), `${w}`).toEqual(before.map((r) => r[0]));
       now.forEach((r, i) => {
-        expect(r[2], `${w} y`).toBe(before[i]![2]);
+        // 棋盘往左让、她那只只能从窗口边上露进来压着最左那一列：挪到那一列底下（feel-props.js 的 leftTop），别的不动
+        if (r[2] !== before[i]![2]) expect(r[2] + board.y, `${w} y 只往最左那一列底下挪`).toBeGreaterThanOrEqual(railBottom + 10);
+        else expect(r[2], `${w} y`).toBe(before[i]![2]);
         expect(Math.abs(r[1] - before[i]![1]), `${w} x`).toBeLessThanOrEqual(8);
       });
       await page.close();
@@ -185,7 +192,7 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       .map((p) => `${p.type}:${Math.round(p.x0 - o.board.x)},${Math.round(p.y0 - o.board.y)},${Math.round(p.x1 - p.x0)}`)
       .sort();
 
-  it("新局页、残局：右边那一条的竹简照放，相对棋盘和下着时摆得一样（棋盘偏左、右边空出来的不算）；她的壶和杯右上角让不开字时也照下着时摆", async () => {
+  it("新局页、残局：竹简摆的话相对棋盘和下着时一样（棋盘偏左、右边空出来的不算），进了右栏字的禁放区就不摆；壶和杯不压字", async () => {
     for (const [w, h] of [
       [1200, 780],
       [844, 390],
@@ -198,18 +205,15 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
         const page = await openPage(w, h, which);
         const st = await state(page);
         const got = rel(st);
-        expect(got.filter((t) => t.startsWith("bamboo")), `${w} ${which}`).toEqual(want.filter((t) => t.startsWith("bamboo")));
-        // 五子棋新局页右边让得开：壶和杯挪到右栏字的右边，不压字；题签让不开，照下着时摆
-        if (which === "newpage") {
-          expect(got, `${w} ${which}`).not.toEqual(want);
-          expect((await teaOnText(page)).hits, `${w} ${which}`).toEqual([]);
-        } else expect(got, `${w} ${which}`).toEqual(want);
+        const bam = got.filter((t) => t.startsWith("bamboo"));
+        if (bam.length) expect(bam, `${w} ${which}`).toEqual(want.filter((t) => t.startsWith("bamboo")));
+        expect((await teaOnText(page)).hits, `${w} ${which}`).toEqual([]);
         await page.close();
       }
     }
   }, 60_000);
 
-  it("新局页右栏、残局题签的字压在壶、杯、竹简上：压着的那几样字标上 data-on-prop、用足墨、贴着笔画描晕（最里面几层 3px 以内，题签外面一圈柔和阴影；垫了纸签的那一行不描）；没压着的不标；摆件不糊", async () => {
+  it("新局页右栏、残局题签的字压在摆件上时（竹简、壶、杯进不来，压着罐时）：标上 data-on-prop 的字用足墨、贴着笔画描晕（最里面几层 3px 以内，题签外面一圈柔和阴影）；竹简、壶、杯不进那一栏，没有字因为它们被标上；摆件不糊", async () => {
     for (const [which, sel] of [
       ["newpage", "#sheet .sheet-col"],
       ["puzzle", "#prdesk"],
@@ -220,23 +224,33 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
         const wr = document.getElementById("wrap").getBoundingClientRect();
         const box = (r: any) => ({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top });
         const col = document.querySelector(sel);
+        // 竹简、壶、杯进不了这一栏：标着的字只能是压着罐的；再挑一行字手动标上，看描晕的样子
+        const before = [...col.querySelectorAll("[data-on-prop]")].map((e: any) => text0(e));
+        const leaf = [...col.querySelectorAll("*")].find((e: any) => e.id !== "sheet-line" && e.offsetWidth > 0 && [...e.childNodes].some((n: any) => n.nodeType === 3 && n.textContent.trim()));
+        leaf.setAttribute("data-on-prop", "");
         const marked = [...col.querySelectorAll("[data-on-prop]")];
+        function text0(e: any) {
+          const rg = document.createRange();
+          rg.selectNodeContents(e);
+          return box(rg.getBoundingClientRect());
+        }
         const text = (e: any) => {
           const rg = document.createRange();
           rg.selectNodeContents(e);
           return box(rg.getBoundingClientRect());
         };
         return {
+          before,
           marked: marked.filter((e) => e.id !== "sheet-line").map((e) => ({ r: text(e), shadow: getComputedStyle(e).textShadow, color: getComputedStyle(e).color })),
           ink: getComputedStyle(document.documentElement).getPropertyValue("--text").trim(),
           blurred: document.querySelectorAll("#prop-hazes, .prop-haze").length,
         };
       }, sel);
       expect(o.marked.length, which).toBeGreaterThan(0);
-      const right = props.filter((p) => p.type === "bamboo" || p.type === "teapot" || (p.type === "cup" && p.who === "her"));
+      const right = props.filter((p) => p.type === "bamboo" || p.type === "teapot" || p.type === "cup");
+      // 原来就标着的字压着的不是竹简、壶、杯
+      for (const r of o.before) expect(right.some((p) => p.x0 < r.x1 && r.x0 < p.x1 && p.y0 < r.y1 && r.y0 < p.y1), which).toBe(false);
       for (const m of o.marked) {
-        // 标上的字压着一样右边的摆件
-        expect(right.some((p) => p.x0 < m.r.x1 && m.r.x0 < p.x1 && p.y0 < m.r.y1 && m.r.y0 < p.y1), which).toBe(true);
         // 贴着笔画的窄晕：至少四层在 3px 以内（外面再跟一圈软晕：新局页 --lift 最宽 8px，题签那圈柔和阴影最宽 12px）
         expect(m.shadow, which).not.toBe("none");
         const blurs = [...m.shadow.matchAll(/(\d+(?:\.\d+)?)px\s*(?:,|$)/g)].map((x) => Number(x[1]));
@@ -446,6 +460,179 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       await page.close();
     }
   }, 60_000);
+
+  /** 右边一栏有字的页（禁放区，feel-props.js 的 keep）：各页怎么摆出来。 */
+  const BOND = {
+    type: "bond",
+    bond: { stage: 2, name: "棋友", line: "她开始挑你的毛病了。", unlocked: ["评语：一个月一次，她说说你的棋风", "快棋：每手限时，开新局时「细则」里能开"], ids: ["recall", "mimic", "naming", "wager", "series", "blitz", "critique"], more: true },
+    items: [
+      { id: "m9", date: "11-17", text: "你兑现了赌注", kind: "en", tag: "恩", game: "gomoku", rec: "20261117-201500-a1b2" },
+      { id: "m7", date: "11-15", text: "第 31 手翻盘，她到现在不服", kind: "chou", tag: "仇", game: "gomoku", rec: "20261115-210000-abcd" },
+    ],
+    openings: [{ key: "gomoku:black:a", game: "gomoku", name: "天外飞星", desc: "五子棋 · 你执黑，前三手从天元起", by: "her" }],
+  };
+  const ROW = (id: string, game: string, k: number) => ({ id, game, ...(game === "go" ? { size: 9 } : {}), startedAt: Date.parse("2026-12-01T20:00:00") - k * 3600e3, mode: "play", level: "normal", you: "black", result: k % 2 ? "her" : "you", turns: 20 + k * 7, herSaid: 5, youAsked: 1, reviewed: false });
+  const RECORDS = { type: "records", offset: 0, total: 6, rows: ["a", "b", "c", "d", "e", "f"].map((id, k) => ROW(id, ["gomoku", "xiangqi", "go"][k % 3], k)) };
+  const KIT = { gomoku: J.GOMOKU_KIT, xiangqi: J.XIANGQI_KIT, go: J.GO_KIT } as const;
+  type Setup = (page: Page) => Promise<void>;
+  /** 24 格里右边至少还摆着几样（竹简、壶、她的杯）。 */
+  const SHOWN_MIN = 20;
+  const send = (page: Page, ms: Msg[]) => page.evaluate((l: Msg[]) => l.forEach((m) => window.__deliver(m)), ms);
+  const withPrefs = (prefs: Record<string, unknown>, more: Msg[] = []): Setup => (page) => send(page, [{ type: "prefs", prefs: { ...PREFS, ...prefs }, talkLevel: "normal" }, LEFT, ACCESS, ...more]);
+  const menu = (go: string, more: Msg[]): Setup => async (page) => {
+    await withPrefs({}, more)(page);
+    await page.evaluate((g: string) => {
+      if (document.getElementById("menu").hidden) document.getElementById("menubtn").click();
+      document.querySelector(`#menu [data-go="${g}"]`).click();
+    }, go);
+  };
+  const lesson = (game: string, n: number): Setup => async (page) => {
+    await withPrefs({ tab: "primer", mode: "primer", game }, [{ type: "primer", game, needAsk: false, view: { asked: "teach", lessons: {}, current: null, suggest: [], doneAt: null, examPassed: false } }])(page);
+    await page.evaluate(([i, g]: [number, string]) => window.__boardGamesPrimer.open(i, g), [n, game] as [number, string]);
+  };
+  const journeyLevel = (game: "gomoku" | "xiangqi"): Setup => async (page) => {
+    const d = J.emptyJourney();
+    d.stats = { ...d.stats, walked: 2, cleared: 1, seriousMax: 2 };
+    const ctx = { at: 0, stage: 2, seed: () => 7 };
+    J.handle(d, { type: "journey-start", serious: 0, game }, ctx);
+    J.handle(d, { type: "journey-pick", id: null, drop: null, game }, ctx);
+    J.handle(d, { type: "journey-choose", node: d.active!.map.layers[0][0].id, game }, ctx);
+    const view = () => ({ type: "journey", game, view: { ...J.journeyView(d, 2, KIT[game]), last: null } });
+    await withPrefs({ tab: "primer", mode: "journey", level: "adaptive", game }, [view()])(page);
+    await page.evaluate((g: string) => window.__boardGamesPrimer.journey(g), game);
+    // 页面要题、报进度的，照插件那样接一下再推一次
+    for (let k = 0; k < 4; k++) {
+      await page.clock.runFor(250);
+      const sent = await page.evaluate(() => window.__sent.splice(0).filter((m: any) => typeof m.type === "string" && m.type.startsWith("journey-")));
+      for (const m of sent) J.handle(d, m, ctx);
+      if (sent.length) await send(page, [view()]);
+    }
+  };
+  const KEEP_PAGES: [string, Setup][] = [
+    ["新局页 五子棋", withPrefs({})],
+    ["新局页 围棋", withPrefs({ game: "go" })],
+    ["新局页 象棋", withPrefs({ game: "xiangqi" })],
+    ["启蒙 围棋第一课", lesson("go", 0)],
+    ["启蒙 象棋第四课", lesson("xiangqi", 3)],
+    ["残局", async (page) => {
+      await withPrefs({ tab: "primer", mode: "puzzle", level: "adaptive" })(page);
+      await page.evaluate(() => window.__boardGamesPrimer.puzzle("page"));
+      await send(page, [{ type: "puzzle", view: { level: PUZ.level, done: 12, own: 9, total: BANK.length, puzzle: PUZ, brk: false } }]);
+    }],
+    ["游历一关 五子棋", journeyLevel("gomoku")],
+    ["游历一关 象棋", journeyLevel("xiangqi")],
+    ["棋缘", menu("bond", [BOND])],
+    ["棋录", menu("old", [RECORDS])],
+    ["设置", menu("settings", [BOND])],
+    ["对手", menu("ai", [BOND])],
+  ];
+  /** 看得见的按钮的框和竹简、壶、杯相交的；那一栏的字（含标题和紧跟的一行）压在壶、杯底下的。 */
+  const keepHits = (page: Page) =>
+    page.evaluate(() => {
+      const wr = document.getElementById("wrap").getBoundingClientRect();
+      const props = window.__boardGamesProps().filter((p: any) => ["bamboo", "teapot", "cup"].includes(p.type));
+      const seen = (e: any) => {
+        for (let n = e; n && n.nodeType === 1; n = n.parentElement) {
+          const cs = getComputedStyle(n);
+          if (n.hidden || cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.05) return false;
+        }
+        return true;
+      };
+      const box = (r: any) => ({ x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top });
+      const cross = (a: any, b: any) => Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0) && Math.min(a.y1, b.y1) > Math.max(a.y0, b.y0);
+      const name = (e: any) => `${e.tagName.toLowerCase()}${e.id ? "#" + e.id : ""}「${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 10)}」`;
+      const buttons: string[] = [];
+      for (const e of document.querySelectorAll("button, [role=button], a[href], input, select, summary, .chip")) {
+        if (e.closest("#fx, #fly, .sr-only, .vh, #board, #keytip") || !seen(e)) continue;
+        const r = e.getBoundingClientRect();
+        if (!(r.width > 0 && r.height > 0)) continue;
+        for (const p of props) if (cross(box(r), p)) buttons.push(`${name(e)} × ${p.type}`);
+      }
+      const tea = props.filter((p: any) => p.type === "teapot" || (p.type === "cup" && p.who === "her"));
+      const words: string[] = [];
+      const col = document.querySelector("#sheet[data-np] .sheet-col, #prdesk:not([hidden]), #side > .page:not([hidden])");
+      for (const e of col ? col.querySelectorAll("*") : []) {
+        if (![...e.childNodes].some((n: any) => n.nodeType === 3 && n.textContent.trim()) || !seen(e)) continue;
+        const rg = document.createRange();
+        rg.selectNodeContents(e);
+        const r = rg.getBoundingClientRect();
+        if (!(r.width > 0 && r.height > 0)) continue;
+        for (const p of tea) if (cross(box(r), p)) words.push(`${name(e)} × ${p.type}`);
+      }
+      // 她那只罐 / 盒不压最左那一列（枰、五 围 象、弈 启 / 残 / 游）
+      const rail: string[] = [];
+      const corner = window.__boardGamesProps().filter((p: any) => p.type === "bowl" || p.type === "box");
+      for (const e of document.querySelectorAll("#menubtn, #kinds button, #modes [data-rail]")) {
+        const r = e.getBoundingClientRect();
+        if (!seen(e) || !(r.width > 0)) continue;
+        const g = box(r);
+        for (const p of corner) if (cross({ x0: g.x0 - 4, y0: g.y0 - 4, x1: g.x1 + 4, y1: g.y1 + 4 }, p)) rail.push(`${name(e)} × ${p.type}`);
+      }
+      return { buttons, words, rail, right: props.filter((p: any) => p.who !== "you").length };
+    });
+
+  it("右边一栏有字的页（新局页三种棋、启蒙一课、残局、游历一关、棋缘、棋录、设置、对手）：所有按钮的框不和竹简、壶、杯相交，那一栏的字不压在壶、杯底下；她那只罐 / 盒不压最左那一列", async () => {
+    let shown = 0;
+    for (const [w, h] of [
+      [1200, 780],
+      [900, 640],
+    ]) {
+      for (const [label, setup] of KEEP_PAGES) {
+        const page = await browser.newPage({ viewport: { width: w, height: h } });
+        await pauseClock(page, new Date("2026-12-08T15:00:01+08:00"));
+        await page.goto(base);
+        await page.waitForFunction(() => !!window.__deliver);
+        await setup(page);
+        await page.clock.runFor(1500);
+        await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish?.()));
+        await page.clock.runFor(100);
+        const o = await keepHits(page);
+        expect(o.buttons, `${w} ${label}`).toEqual([]);
+        expect(o.words, `${w} ${label}`).toEqual([]);
+        expect(o.rail, `${w} ${label}`).toEqual([]);
+        shown += o.right;
+        await page.close();
+      }
+    }
+    // 照下着时的位置摆不开的换到右栏字底下那一块：不是靠一样都不摆过关的
+    expect(shown).toBeGreaterThan(SHOWN_MIN);
+  }, 150_000);
+
+  it("围棋下着提了子：罐边「提 N」写在罐沿外面（1200×780、900×640，你那只靠窗口右边时写在左下）", async () => {
+    for (const [w, h] of [
+      [1200, 780],
+      [900, 640],
+    ]) {
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      await pauseClock(page, new Date("2026-12-08T15:00:01+08:00"));
+      await page.goto(base);
+      await page.waitForFunction(() => !!window.__deliver);
+      await send(page, [{ type: "prefs", prefs: { ...PREFS, game: "go" }, talkLevel: "normal" }, LEFT, ACCESS]);
+      await page.evaluate(() => window.__boardGamesScene("go-capture", { act: true }));
+      await page.clock.runFor(3000);
+      await page.evaluate(() => document.getAnimations().forEach((a: any) => a.effect?.getComputedTiming().endTime !== Infinity && a.finish?.()));
+      await page.clock.runFor(100);
+      const o = await page.evaluate(() => {
+        const wr = document.getElementById("wrap").getBoundingClientRect();
+        const bowls = window.__boardGamesProps().filter((p: any) => p.type === "bowl");
+        return [...document.querySelectorAll("#capmarks .capmark:not(.zero)")].map((m: any) => {
+          const r = m.getBoundingClientRect();
+          const gap = Math.min(...bowls.map((b: any) => {
+            const cx = b.x + wr.left;
+            const cy = b.y + wr.top;
+            return Math.hypot(Math.max(r.left - cx, 0, cx - r.right), Math.max(r.top - cy, 0, cy - r.bottom)) - b.r;
+          }));
+          return { t: m.textContent.trim(), gap, inWin: r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight };
+        });
+      });
+      expect(o.length, `${w}`).toBeGreaterThan(0);
+      for (const m of o) {
+        expect(m.gap, `${w} ${m.t}`).toBeGreaterThan(0);
+        expect(m.inWin, `${w} ${m.t}`).toBe(true);
+      }
+      await page.close();
+    }
+  }, 40_000);
 
   it("1200×780：字不压摆件就不标、不描晕", async () => {
     const page = await open(1200, 780);

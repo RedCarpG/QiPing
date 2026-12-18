@@ -224,7 +224,7 @@ describe("导出棋谱", () => {
     const t = toText({ ...meta, xqHandicap: undefined }, GAME);
     const lines = t.split("\n");
     expect(lines[0]).toBe("象棋 · 2026-11-17 21:40");
-    expect(lines[1]).toBe("对弈（认真） · 你执红");
+    expect(lines[1]).toBe("对弈（认真下） · 你执红");
     expect(lines[2]).toBe("开局：中炮过河车对屏风马左马盘河");
     expect(lines[3]).toBe("结果：她胜（将死） · 一共 44 步");
     expect(lines[5]).toBe("  1. 炮二平五 马8进7");

@@ -103,16 +103,14 @@ function slideOn(was) {
 }
 
 /**
- * 页底那一行：引擎还在逐手分析这一局时只写「分析中」加三个跳的点（小字；不写几 / 几，也不说成她在看），算完了换成 text。
- * 字没变就不重画（三个点的动画不被每次重画打断）。
+ * 页底那一行：引擎还在逐手分析这一局时空着（「分析中…」写在这一手的标签上，同一屏不写两处），算完了换成 text。
  */
 function setNote(busy, text) {
   const note = $("rv-note");
-  const same = busy ? !!note.querySelector(":scope > .think") : !note.classList.contains("busy") && note.textContent === text;
+  const same = note.classList.contains("busy") === busy && note.textContent === (busy ? "" : text);
   if (same) return;
   note.classList.toggle("busy", busy);
   note.textContent = busy ? "" : text;
-  if (busy) note.append(thinkingNode("分析中"));
 }
 
 /** 「更多」：里面有东西才出这个圆钮；点开了才出那一排。 */
@@ -542,14 +540,14 @@ function renderReviewBody() {
   lineBtn.setAttribute("aria-pressed", String(rv.show === "line"));
   lineBtn.classList.toggle("on", rv.show === "line");
   // 总评：她说的（短的用书法），没有就是算法的一句
-  renderSum(rv, `这一局 ${n} 手，${rv.points ? (rv.points.length ? `有 ${rv.points.length} 个转折点` : "没什么大起大落") : "她在看"}。`);
+  renderSum(rv, "");
   const gmLabel = (p) => {
     const m = src[p.turn - 1];
     const ply = rv.plies[p.turn];
     return contestLabel(rv, p, ply ? pointLabel(p.kind, ply) : `第 ${p.turn} 手${m.by === "her" ? "她" : ""} ${coordOf(m.cell)} · ${p.kind === "bad" ? "大错" : p.kind === "good" ? "好棋" : m.score > 0 ? "她快输了" : "她快赢了"}`);
   };
   const gmPoints = (rv.points ?? []).map((p) => ({ ...p, dot: contestKind(rv, p, p.kind) }));
-  renderChart($("rv-chart"), src, gmPoints.map((p) => ({ ...p, kind: p.dot })), { at: rv.at, onPick: (k) => setAt(k) });
+  renderChart($("rv-chart"), src, gmPoints.map((p) => ({ ...p, kind: p.dot })), { at: rv.at, onPick: (k) => setAt(k), label: !!rv.firstTime });
   renderRecord(rv, { texts: rv.moves.map((c) => coordOf(c)), side: (j) => (src[j]?.by === "her" ? "h" : "y"), points: gmPoints, label: gmLabel, unit: "手" });
   // 这一手：算法的一行；转折点先写是什么转折点，再是她讲的（讲过的直接显示）；你在这一手问的
   const entries = [];
@@ -582,7 +580,9 @@ function renderSum(rv, plain) {
   sum.className = "sum";
   sum.removeAttribute("title");
   if (s0?.thinking && !s0.text) return sum.append(thinkingNode("她在看这一局"));
+  // 没有她的话也没有算法那一句时空着：手数、转折点几处下面一行就写着
   const text = s0?.text || (s0?.plain ?? plain);
+  if (!text) return;
   if (!s0?.text) sum.classList.add("plain");
   const cut = sumHead(text);
   if (!cut) {
@@ -613,7 +613,7 @@ export function renderXqReview(rv) {
   const src = reviewMoves(rv);
   const n = rv.moves.length;
   const opening = rv.fen === XQ_START ? openingNameOf(rv.moves) : null;
-  renderSum(rv, `这一局 ${n} 步${opening ? `，${opening}` : ""}，${rv.points ? (rv.points.length ? `有 ${rv.points.length} 个转折点` : "没什么大起大落") : "她在看"}。`);
+  renderSum(rv, "");
   const points = rv.points ?? [];
   const xqLabel = (p) => {
     const m = src[p.turn - 1];
@@ -621,7 +621,7 @@ export function renderXqReview(rv) {
     return contestLabel(rv, p, xqPointLabel({ turn: p.turn, text: rv.texts[p.turn - 1], by: m.by, kind: p.kind, loss: m.diff, score: m.score, captured: rv.caps[p.turn - 1], capName: capName(rv, p.turn), why: ply?.why, mate: ply?.mate }));
   };
   const xqPoints = points.map((p) => ({ ...p, dot: contestKind(rv, p, dotClass(p.kind)) }));
-  renderChart($("rv-chart"), src, xqPoints.map((p) => ({ ...p, kind: p.dot })), { at: rv.at, onPick: (k) => setAt(k) });
+  renderChart($("rv-chart"), src, xqPoints.map((p) => ({ ...p, kind: p.dot })), { at: rv.at, onPick: (k) => setAt(k), label: !!rv.firstTime });
   const blackFirst = new XqGame({ fen: rv.fen }).turn === XQ_BLACK;
   // 栏色照这一步是红走的还是黑走的（黑先时第一步在右栏）
   renderRecord(rv, { texts: rv.texts, lead: blackFirst ? 1 : 0, side: (j) => ((j + (blackFirst ? 1 : 0)) % 2 ? "b" : "r"), points: xqPoints, label: xqLabel, unit: "步" });
@@ -713,7 +713,7 @@ export function renderGoReview(rv) {
   const src = reviewMoves(rv);
   const n = rv.moves.length;
   const trusted = rv.size === 9;
-  renderSum(rv, `这一局 ${n} 手，${rv.points ? (rv.points.length ? `有 ${rv.points.length} 个转折点` : "没什么大起大落") : "她在看"}。`);
+  renderSum(rv, "");
   const points = rv.points ?? [];
   // 13、19 路的胜率只当方向：折线压扁（只看往哪边偏）
   const chart = trusted ? src : src.map((m) => ({ ...m, score: m.score === null ? null : Math.sign(m.score) * Math.min(40, Math.abs(m.score) * 0.4) }));
@@ -722,7 +722,7 @@ export function renderGoReview(rv) {
     return goPointLabel({ turn: p.turn, cell: f.cell, size: rv.size, by: f.by, kind: p.kind, errors: f.errors, good: f.good, captured: f.captured });
   };
   const goPoints = points.map((p) => ({ ...p, dot: goDotClass(p.kind) }));
-  renderChart($("rv-chart"), chart, goPoints.map((p) => ({ ...p, kind: p.dot })), { at: rv.at, onPick: (k) => setAt(k) });
+  renderChart($("rv-chart"), chart, goPoints.map((p) => ({ ...p, kind: p.dot })), { at: rv.at, onPick: (k) => setAt(k), label: !!rv.firstTime });
   renderRecord(rv, { texts: rv.moves.map((c) => (c < 0 ? "停" : goCoord(c, rv.size))), side: (j) => (rv.byAt[j] === "her" ? "h" : "y"), points: goPoints, label: goLabel, unit: "手" });
   const entries = [];
   const k = rv.at;

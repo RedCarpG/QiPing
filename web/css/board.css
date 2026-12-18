@@ -171,6 +171,20 @@
 #board:focus-visible {
   box-shadow: 0 0 0 1px var(--edge);
 }
+/* 象棋竖盘比方画布窄：焦点框（sheet.css 那道墨框）不画在画布外沿（会穿进右边「本局」的字），
+   左右收到盘面外半格多（xiangqi-board-view.js 给 --xq-focus-x），样子同那道墨框 */
+:root[data-game="xiangqi"] #board:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+:root[data-game="xiangqi"] #stage:has(> #board:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 0 var(--xq-focus-x, 0);
+  outline: 0.2rem solid var(--accent);
+  outline-offset: 0.2rem;
+  pointer-events: none;
+}
 #board.thinking {
   cursor: progress;
 }

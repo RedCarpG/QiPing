@@ -104,10 +104,16 @@ export function createLook(o) {
 
   return {
     place(board, lit) {
-      const W = wrap.clientWidth || 1;
-      const H = wrap.clientHeight || 1;
-      root.style.setProperty("--look-cx", `${(((board.x + board.w / 2) / W) * 100).toFixed(2)}%`);
-      root.style.setProperty("--look-cy", `${(((board.y + board.h / 2) / H) * 100).toFixed(2)}%`);
+      // 暗角那一层固定画面时伸到整个窗口（比 #wrap 大）：中心按那一层自己的框换算
+      const lk = /** @type {HTMLElement | null} */ (wrap.querySelector(".look"));
+      const wr = wrap.getBoundingClientRect();
+      const lr = lk?.getBoundingClientRect() ?? wr;
+      const W = lr.width || wrap.clientWidth || 1;
+      const H = lr.height || wrap.clientHeight || 1;
+      const ox = wr.left - lr.left;
+      const oy = wr.top - lr.top;
+      root.style.setProperty("--look-cx", `${(((ox + board.x + board.w / 2) / W) * 100).toFixed(2)}%`);
+      root.style.setProperty("--look-cy", `${(((oy + board.y + board.h / 2) / H) * 100).toFixed(2)}%`);
       const v = lit ? "on" : "off";
       if (card.dataset.lit !== v) card.dataset.lit = v;
     },

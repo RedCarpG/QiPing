@@ -113,6 +113,43 @@ html {
   --text-k: 1;
   font-size: clamp(calc(10px * var(--text-k)), calc(min(1.1556vw, 1.6774vh) * var(--text-k)), calc(17px * var(--text-k)));
 }
+/* 固定画面（web/stage.js）：棋盘、摆件、字排在 1600 × 900 的安全区（.card）里，字号就是高 900 时上面那条算出来的值（1.6774vh × 900），
+   整体缩放交给 <html> 的 zoom。窗口比例不同时多出来的边：氛围层（底色、宣纸、远山）伸到窗口边，光照层的桌面也画到窗口边
+   （feel-lighting.js 的 edgesOf），卡片不裁、不收圆角 */
+html[data-stage="fixed"] {
+  font-size: calc(15.1px * var(--text-k));
+  background: var(--bg-grad);
+}
+html[data-stage="fixed"] body {
+  position: relative;
+}
+html[data-stage="fixed"] .card {
+  position: absolute;
+  left: var(--stage-x, 0px);
+  top: var(--stage-y, 0px);
+  width: 1600px;
+  height: 900px;
+  overflow: visible;
+  /* 底色交给伸出去的氛围层，卡片自己再铺一层会在安全区边上看出一道接缝 */
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-stage="fixed"] .card > .atmo,
+html[data-stage="fixed"] #wrap > .look {
+  inset: calc(-1 * var(--stage-y, 0px)) calc(-1 * var(--stage-x, 0px));
+}
+/* 开局、终局压的黑边也压到窗口边 */
+html[data-stage="fixed"] .cine-bar {
+  left: calc(-1 * var(--stage-x, 0px));
+  right: calc(-1 * var(--stage-x, 0px));
+}
+html[data-stage="fixed"] .cine-bar[data-at="top"] {
+  top: calc(-1 * var(--stage-y, 0px));
+}
+html[data-stage="fixed"] .cine-bar[data-at="bottom"] {
+  bottom: calc(-1 * var(--stage-y, 0px));
+}
 html[data-text="s"] {
   --text-k: 0.9;
 }

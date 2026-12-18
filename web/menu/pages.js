@@ -16,6 +16,11 @@ import { KIND_NAME } from "../kinds.js";
 import { handFeed } from "../review/contest.js";
 import { GAME } from "../games/index.js";
 
+/** 今日还能说几句以内才在对话笺头写出来。 */
+const LEFT_FEW = 10;
+/** 棋录存了多少局起写「留最近 200 局」。 */
+const OLDS_NEAR = 180;
+
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 /** 落款、盖印一共多久（style.css 的 st-write、st-stamp、st-bleed）。 */
@@ -352,7 +357,9 @@ function renderMood() {
     void box.offsetWidth;
     box.classList.add("turn");
   }
-  $("mood-say").textContent = m.say;
+  // 小字不写在印旁边，放进印的悬停（同棋盘上沿 #herline-mood）
+  $("mood-say").textContent = "";
+  box.title = m.say;
 }
 
 /**
@@ -421,17 +428,17 @@ function renderGamePage() {
     l.title = modelNote();
     l.classList.remove("low");
   } else if (shown === "old") {
-    // 棋录：只说留多少局；「今天还能说」是对话页的
-    l.textContent = "留最近 200 局";
+    // 棋录：只说留多少局；「今天还能说」是对话页的。快到 200 局（180 起）才写，几十局时用不上
+    l.textContent = (S.records?.total ?? 0) >= OLDS_NEAR ? "留最近 200 局" : "";
     l.classList.remove("low");
-  } else if (S.modelAvailable && S.left && S.left.dayMax > 0) {
-    // 笺头右上一枚小印式的数：数字大、两边小字（字连起来还是「今日还能说 N 句」）
+  } else if (S.modelAvailable && S.left && S.left.dayMax > 0 && S.left.day <= LEFT_FEW) {
+    // 剩得不多才写（对手页那一行一直写）。笺头右上一枚小印式的数：数字大、两边小字（字连起来还是「今日还能说 N 句」）
     const n = document.createElement("b");
     n.textContent = String(S.left.day);
     l.replaceChildren("今日还能说 ", n, " 句");
     l.classList.add("count");
     l.classList.toggle("low", !!S.left.low);
-  } else l.textContent = shown === "old" ? `留最近 200 局` : "";
+  } else l.textContent = "";
   // 记谱、吃子、形势（#gopanel）在右边「本局」那张纸里（main.js renderLedgerShown 画）
   // 赌注那一行：这一局在下、没在看别的局
   const wbox = $("wager");

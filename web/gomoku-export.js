@@ -6,7 +6,7 @@
 import { SIZE, coordName } from "./gomoku-rules.js";
 
 const pad = (n) => String(n).padStart(2, "0");
-const LEVEL = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
+const LEVEL = { easy: "陪你玩", normal: "认真下", hard: "不留手", adaptive: "棋逢对手" };
 
 /** 文本：头几行（# 开头）+ 一行十手「1. H8 2. I9 ……」。 */
 export function toText(meta, moves) {

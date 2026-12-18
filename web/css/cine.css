@@ -16,6 +16,6 @@
   bottom: 0;
 }
 /* 四周的界面：filter 的 opacity 和它们自己的 opacity 相乘（不顶掉原来的淡入淡出）；只在镜头压着时挂 */
-#card[data-cine] :is(#bar, #herline, #slips, #chat, #ledger, #keyrow, #capmarks, #whomarks, #prop-hazes, #side) {
+#card[data-cine] :is(#bar, #herline, #slips, #chat, #ledger, #keyrow, #capmarks, #prop-hazes, #side) {
   filter: opacity(var(--cine-fade, 1));
 }

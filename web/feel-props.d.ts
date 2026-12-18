@@ -23,10 +23,12 @@ export function propsFor(o: {
   avoid?: Box[];
   /** 右边那一条从棋盘右沿往右算多宽（新局页、题签让棋盘偏左时给下着时那么宽；不给到窗口右边）。 */
   reach?: number | null;
-  /** 新局页右栏、题签里的字：她的壶和杯让开它们（按整个窗口的右边找地方）。 */
-  words?: Box[];
+  /** 禁放区（右边一栏有字的页那一栏的字框连上下留白）：竹简、壶、杯不进去，放不下就不摆。 */
+  keep?: Box[];
+  /** 最左那一列（五 围 象、弈 启 / 残 / 游）的右沿、下沿：她那只摆件压着它就挪到它底下。 */
+  rail?: { right: number; bottom: number } | null;
 }): Prop[];
-export function extrasFor(o: { kind: string; W: number; H: number; board: { x: number; y: number; s: number } | null; incense?: { x: number; y: number; w: number; h: number } | null; avoid?: Box[]; reach?: number | null; words?: Box[] }): Prop[];
+export function extrasFor(o: { kind: string; W: number; H: number; board: { x: number; y: number; s: number } | null; incense?: { x: number; y: number; w: number; h: number } | null; avoid?: Box[]; reach?: number | null; keep?: Box[]; rail?: { right: number; bottom: number } | null }): Prop[];
 export function propBox(p: Prop): Box;
 export function propsKey(list: Prop[]): string;
 export function litPainter(c?: { black: string; white: string }): {
@@ -45,6 +47,6 @@ export function rightPropTop(kind: string, s: number, H: number): number;
 export function leftPropSpan(kind: string, s: number, bx: number): [number, number] | null;
 /** 左上「枰」占多高：她那只默认从这下面放。 */
 export const TOP_CLEAR: number;
-export function leftPropBottom(kind: string, s: number, by: number): number;
+export function leftPropBottom(kind: string, s: number, by: number, bx?: number, rail?: { right: number; bottom: number } | null): number;
 /** 她的壶嘴往下斜多少（弧度，正数），按 seed 定。 */
 export function potTilt(seed: number): number;

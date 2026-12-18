@@ -42,10 +42,10 @@ describe("题跋笺的字", () => {
     expect(endHead({ game: "go", result: "draw", agreed: true, margin: null, moves: 40 })).toBe("求和 · 和棋");
     expect(endHead({ ...xq, result: "draw", reason: "agreed", moves: 40 })).toBe("求和 · 和棋");
   });
-  it("小字那一行：几手 · 几分钟 · 玩法难度（不写默契的数；不到半分钟不写分钟）", () => {
-    expect(endFacts({ ...gomoku, moves: 9 }, 4 * 60_000)).toBe("9 手 · 4 分钟 · 对弈 · 认真");
-    expect(endFacts({ ...xq, moves: 41, mode: "guide" }, 20_000)).toBe("41 步 · 指点");
-    expect(endFacts({ ...xq, moves: 41, jieqi: true }, null)).toBe("41 步 · 揭棋 · 棋逢对手");
+  it("小字那一行：几分钟 · 玩法难度（手数不写，落款、题头里有；不写默契的数；不到半分钟不写分钟）", () => {
+    expect(endFacts({ ...gomoku, moves: 9 }, 4 * 60_000)).toBe("4 分钟 · 对弈 · 认真下");
+    expect(endFacts({ ...xq, moves: 41, mode: "guide" }, 20_000)).toBe("指点");
+    expect(endFacts({ ...xq, moves: 41, jieqi: true }, null)).toBe("揭棋 · 棋逢对手");
   });
 });
 

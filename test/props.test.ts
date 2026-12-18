@@ -282,6 +282,69 @@ describe("竹简、茶杯、茶壶", () => {
     }
     expect(extrasFor({ kind: "gomoku", W: 1200, H: 780, board: null })).toEqual([]);
   });
+
+  it("禁放区（keep）：竹简、壶、杯一样都不进去；照下着时摆得开就照摆，碰上了壶和杯先往右找不更低的地方，再换到右栏字底下那块空桌面，都不行才不摆，不缩小", () => {
+    for (const [name, o] of Object.entries(SIZES)) {
+      const free = extrasFor({ kind: "gomoku", ...o });
+      // 禁放区不碰任何摆件：一样不变
+      expect(propsKey(extrasFor({ kind: "gomoku", ...o, keep: [{ x0: -50, y0: -50, x1: -10, y1: -10 }] })), name).toBe(propsKey(free));
+      // 右边那一条从棋盘右沿起整条都是禁放区：右边一样都不放，你的杯照旧
+      const strip = { x0: o.board.x + o.board.s, y0: 0, x1: o.W, y1: o.H };
+      const none = extrasFor({ kind: "gomoku", ...o, keep: [strip] });
+      expect(types(none), name).toEqual(["cup"]);
+      expect(mineOf(none).length, name).toBe(1);
+      // 右上角一块（像右栏的标题和下一行）：壶、杯、竹简都不进去，放了的和原来一样大
+      const head = { x0: o.board.x + o.board.s + 10, y0: 40, x1: o.board.x + o.board.s + 240, y1: 200 };
+      const got = extrasFor({ kind: "gomoku", ...o, keep: [head] });
+      for (const p of got) expect(hit(propBox(p), head), `${name} ${p.type}`).toBe(false);
+      for (const p of got) {
+        const was = free.find((q) => q.type === p.type && ("who" in q ? q.who : "") === ("who" in p ? p.who : ""));
+        if (was && "r" in was && "r" in p) expect(p.r, `${name} ${p.type} 不缩小`).toBe(was.r);
+        if (was && "R" in was && "R" in p) expect(p.R, `${name} ${p.type} 不缩小`).toBe(was.R);
+      }
+      // 换到字底下的：整只在禁放区最下沿以下，留白至少罐半径的 0.3 倍，不压你那只罐
+      const u = Math.min(72, Math.max(40, o.board.s * 0.1));
+      const yours = bowls(propsFor({ kind: "gomoku", ...o })).find((b) => b.color === 1)!;
+      for (const p of got.filter((q) => q.type !== "cup" || q.who === "her")) {
+        const b = propBox(p);
+        if (b.y0 < head.y1) continue;
+        expect(b.y0, `${name} ${p.type}`).toBeGreaterThanOrEqual(head.y1 + 0.3 * u - 1);
+        expect(hit(b, propBox(yours)), `${name} ${p.type} 压罐`).toBe(false);
+      }
+    }
+  });
+
+  it("禁放区占满右上（像新局页、题签）：1200×780 宽窗口茶具换到右栏字底下那一块整组摆下，和不禁时一样大", () => {
+    const o = { W: 1200, H: 780, board: { x: 92, y: 46, s: 698 } };
+    const rows = [60, 115, 170, 230, 290, 350].map((y) => ({ x0: 800, y0: y, x1: 1160, y1: y + 46 }));
+    const got = extrasFor({ kind: "go", ...o, keep: rows });
+    const free = extrasFor({ kind: "go", ...o });
+    const her = hersOf(got);
+    expect(her.map((p) => p.type).sort()).toEqual(["cup", "teapot"]);
+    for (const p of her) {
+      expect(propBox(p).y0).toBeGreaterThan(396);
+      const was = hersOf(free).find((q) => q.type === p.type)!;
+      expect(propBox(p).x1 - propBox(p).x0).toBeCloseTo(propBox(was).x1 - propBox(was).x0, 5);
+    }
+  });
+
+  it("她那只罐 / 盒横着压到最左那一列（rail）时挪到那一列底下；不压时不动；你的杯跟着让", () => {
+    // 棋盘偏左（新局页）：她那只只能从窗口边上露进来，压着最左那一列
+    const o = { W: 1200, H: 780, board: { x: 92, y: 46, s: 698 } };
+    const rail = { right: 48, bottom: 262 };
+    for (const kind of ["gomoku", "go", "xiangqi"]) {
+      const l = propsFor({ kind, ...o, rail });
+      const her = l.find((p) => (p.type === "bowl" && p.color === 2) || (p.type === "box" && p.who === "her"))!;
+      expect(propBox(her).y0, kind).toBeGreaterThanOrEqual(rail.bottom + 10);
+      expect(leftPropBottom(kind, o.board.s, o.board.y, o.board.x, rail), kind).toBeCloseTo(propBox(her).y1, 0);
+      const mine = mineOf(l);
+      for (const c of mine) expect(hit(propBox(c), propBox(her)), kind).toBe(false);
+    }
+    // 下着（棋盘居中）：左边放得下整只、不压那一列，照旧和棋盘上沿齐
+    const play = SIZES["1200x780"];
+    const top = (rl: typeof rail | null) => propBox(propsFor({ kind: "go", ...play, rail: rl }).find((p) => p.type === "bowl" && p.color === 2)!).y0;
+    expect(top(rail)).toBe(top(null));
+  });
 });
 
 describe("罐、盒不给字让路", () => {

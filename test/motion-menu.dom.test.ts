@@ -115,11 +115,11 @@ describe.skipIf(!pw)("菜单和设置的动效：笔刷、换页、分段按钮�
     return page.evaluate(() => window.__raf) as Promise<number>;
   }
 
-  it("笔刷（正常）：键盘挑到下一行，遮罩从 18% 长到 100%（0.24 秒），目录小字晚 0.08 秒淡出；播完是铺满的样子；闲下来不要帧", async () => {
+  it("笔刷（正常）：键盘挑到下一行，遮罩从 18% 长到 100%（0.24 秒）；播完是铺满的样子；闲下来不要帧", async () => {
     const page = await open("normal");
     await menu(page);
     await freezeAnimations(page);
-    // 打开菜单时焦点在「新局」：往下挑到「棋录」（有目录小字）
+    // 打开菜单时焦点在「新局」：往下挑到「棋录」
     expect(await focused(page)).toBe("new");
     await page.keyboard.press("ArrowDown");
     expect(await focused(page)).toBe("old");
@@ -133,12 +133,8 @@ describe.skipIf(!pw)("菜单和设置的动效：笔刷、换页、分段按钮�
     const mid = parseFloat(await pseudo(page, row, "maskSize"));
     expect(mid).toBeGreaterThan(18);
     expect(mid).toBeLessThan(100);
-    // 目录小字：过渡晚 0.08 秒起
-    const toc = await anims(page, ["opacity"]);
-    expect(toc.some((a) => a.el === "SMALL" && a.delay === 80)).toBe(true);
-    await seek(page, ["mi-sweep", "opacity"], Infinity);
+    await seek(page, ["mi-sweep"], Infinity);
     expect(await pseudo(page, row, "maskSize")).toBe("100% 100%");
-    expect(await page.evaluate((s: string) => getComputedStyle(document.querySelector(`${s} small.menu-toc`)).opacity, row)).toBe("1");
     expect(await idleFrames(page)).toBe(0);
     await page.close();
   }, 60_000);

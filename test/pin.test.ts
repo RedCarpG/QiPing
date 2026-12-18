@@ -19,7 +19,7 @@ describe("九品和八道门", () => {
     for (const p of PINS) expect(p.words.length).toBeGreaterThan(3);
   });
 
-  it("每种棋八道门：都在梯子上、分从低到高、最后一道是「全力以赴」那一级；13、19 路没有", () => {
+  it("每种棋八道门：都在梯子上、分从低到高、最后一道是「不留手」那一级；13、19 路没有", () => {
     for (const kind of ["gomoku", "xiangqi", "go9"] as const) {
       const cfg = CONFIGS[kind]!;
       const gates = gatesOf(kind)!;
@@ -35,7 +35,7 @@ describe("九品和八道门", () => {
 
 describe("rankOf：照水平分是哪一品", () => {
   it("用保守值 μ − σ：正好过门才算，把握低时不升", () => {
-    // G6（认真）= 1500 是第六道门 → 具体（6）
+    // G6（认真下）= 1500 是第六道门 → 具体（6）
     expect(rankOf(st({ mu: 1580, sigma: 80 }), G)).toBe(6);
     expect(rankOf(st({ mu: 1579, sigma: 80 }), G)).toBe(5);
     // μ 一样、把握低：掉两品

@@ -18,7 +18,7 @@ import { openPause, sideOf, turnLine, youFirst } from "./kinds.js";
 import { drawAnswer } from "./draw.js";
 import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { goFeatures } from "./mimic.js";
-import { freshState, goSurface, restraintOf, temperOf, temperPick } from "./temper.js";
+import { freshState, goSurface, paceOf, paceWait, restraintOf, temperOf, temperPick } from "./temper.js";
 import GO_GAME from "./games/go/index.js";
 import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, createPlay, sealOf } from "./play/index.js";
 
@@ -122,6 +122,12 @@ export function createGo(ctx) {
   let mimicUsed = 0;
   // 性子（web/temper.js）：这一局的迟滞、换了几次
   let temperSt = freshState();
+  // 这一局开局时性子开着没有（新局页「性子」那一行；下着时改了下一局起用）
+  let temperGame = false;
+  /** 这一局她带着性子下：开局时开着、对弈、棋逢对手，镜子局等不带的除外（docs/board-games/f4-design.md §2.5）。 */
+  const temperLive = () => mode === "play" && temperGame && level === "adaptive" && !vars.mirror;
+  /** 她现在的情绪（不带性子时一直是「平」）。 */
+  const moodNow = () => (temperLive() ? temperSt.mood : "平");
   let lockUndo = false;
   // 壳（web/play/）：每个局面的分析（an.raws[k] 是下了 k 手以后的局面，轮到你时算，她在想时不算，不抢她的时间）、限时的钟
   /** @type {import("./play/index.js").Play<GoRaw>} */
@@ -193,6 +199,7 @@ export function createGo(ctx) {
     lockUndo = !primer && !branch && noUndo(mode, !!handicap);
     mimicUsed = 0;
     temperSt = freshState();
+    temperGame = Q2.temper.on;
     clock.stop();
     // 指点局她用「手下留情」那档下（go.md §3.2）；有水平分时比你高 2 级（插件推来的 guide，9 路）。
     const lv = play.levels(p, { mode, primer, branch });
@@ -268,7 +275,7 @@ export function createGo(ctx) {
     const top = (raw?.top ?? []).filter((t) => t.cell !== cell && t.cell >= 0 && !game.cells[t.cell]);
     const best = raw?.top?.[0] ? toPct(raw.top[0].winrate) : null;
     const second = top[0] ? toPct(top[0].winrate) : null;
-    if (cell < 0 || !herDoubts({ ms, best, second, fast: vars.blitz })) return null;
+    if (cell < 0 || !herDoubts({ ms, best, second, fast: vars.blitz, loose: paceOf(moodNow()).doubt })) return null;
     if (top[0]) return top[0].cell;
     const n = game.size;
     const x = cell % n;
@@ -475,7 +482,8 @@ export function createGo(ctx) {
     const rung = level === "adaptive" ? findRung("go", gameRung) : mode === "guide" && guideRung ? findRung("go", guideRung) : null;
     const onBest = (best) => {
       const ms = performance.now() - t0;
-      const wait = Math.max(0, minMs - ms);
+      // 性子：急、上头落得快，沉慢一点（web/temper.js 的 paceWait；情绪是她上一手定下的）
+      const wait = Math.max(0, paceWait(moodNow(), minMs, MIN_THINK_MS, vars.blitz) - ms);
       const timer = setTimeout(() => {
         thinking = null;
         if (g !== gen) return;
@@ -655,7 +663,7 @@ export function createGo(ctx) {
       // 访问太少的胜率不准：只看访问数到最多那一点十分之一的
       const cands = top.filter((t) => t.visits >= most / 10 && t.cell >= 0).map((t) => ({ move: t.cell, score: t.winrate }));
       // 性子：先性子，没换再看学你（同一手只换一次）
-      if (mode === "play" && Q2.temper.on && level === "adaptive" && !vars.mirror && raw && !raw.over) {
+      if (temperLive() && raw && !raw.over) {
         const g0s = startOf(game);
         const moverAt = [];
         for (let j = 0; j <= k; j++) {
@@ -1267,6 +1275,10 @@ export function createGo(ctx) {
     },
     get thinking() {
       return !!thinking || !!counting;
+    },
+    /** 性子：这一局带不带（开局时定）、她现在的情绪；不带是 null（神色小印照旧）。 */
+    get temper() {
+      return started && temperLive() ? temperSt.mood : null;
     },
     get moves() {
       return game.moves.length;

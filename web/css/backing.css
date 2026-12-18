@@ -123,6 +123,10 @@
 .card .sheet[data-np] #sheet-line:empty {
   display: none;
 }
+/* 新局页标题底下棋种名不显示（menu/sheet.js 的 renderNewPage）：位置留着，下面几行不挪 */
+.card .sheet[data-np] #sheet-line[data-gone] {
+  visibility: hidden;
+}
 
 /* 镜头压着时（web/feel-cine.js）跟四周的界面一起淡：挂在每一层自己身上，不挂在 #text-backing 上 */
 #card[data-cine] #text-backing > .backing {

@@ -55,7 +55,7 @@ import { HIDDEN, JQ_DEFAULT, JieqiSearch, dealFen, jieqiBalance, jieqiText, jieq
 import { jieqiRulesOf, variantsOfPrefs } from "./games/xiangqi/variants.js";
 import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { xiangqiFeatures } from "./mimic.js";
-import { freshState, restraintOf, temperOf, temperPick, xiangqiSurface } from "./temper.js";
+import { freshState, paceOf, paceWait, restraintOf, temperOf, temperPick, xiangqiSurface } from "./temper.js";
 import XQ_GAME from "./games/xiangqi/index.js";
 import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, createPlay, sealOf } from "./play/index.js";
 
@@ -159,6 +159,12 @@ export function createXiangqi(ctx) {
   let mimicUsed = 0;
   // 性子（web/temper.js）：这一局的迟滞、换了几次
   let temperSt = freshState();
+  // 这一局开局时性子开着没有（新局页「性子」那一行；下着时改了下一局起用）
+  let temperGame = false;
+  /** 这一局她带着性子下：开局时开着、对弈、棋逢对手，镜子局等不带的除外（docs/board-games/f4-design.md §2.5）。 */
+  const temperLive = () => mode === "play" && temperGame && level === "adaptive" && !vars.mirror && !jq && gameRung !== XIANGQI_RUNGS.at(-1)?.id;
+  /** 她现在的情绪（不带性子时一直是「平」）。 */
+  const moodNow = () => (temperLive() ? temperSt.mood : "平");
   let lockUndo = false;
 
   const youColor = () => (herColor === RED ? BLACK : RED);
@@ -242,6 +248,7 @@ export function createXiangqi(ctx) {
     lockUndo = !primer && !branch && noUndo(s.mode, s.kind !== "none");
     mimicUsed = 0;
     temperSt = freshState();
+    temperGame = Q2.temper.on;
     clock.stop();
     handicap = s.kind;
     giver = s.who;
@@ -336,7 +343,7 @@ export function createXiangqi(ctx) {
     const b = raw?.best ?? [];
     const best = b[0] ? toPct(b[0].score, raw?.mate ?? 0) : null;
     const second = b[1] ? toPct(b[1].score) : null;
-    return herDoubts({ ms, best, second, fast: vars.blitz });
+    return herDoubts({ ms, best, second, fast: vars.blitz, loose: paceOf(moodNow()).doubt });
   }
 
   function commit(m, after, doubt = false) {
@@ -557,7 +564,7 @@ export function createXiangqi(ctx) {
       let nth = 0;
       for (let k = 0; k < n; k++) if (moverAt(k) === herColor) nth++;
       // 性子：先性子，没换再看学你（同一手只换一次）。最强那一级不带
-      if (mode === "play" && Q2.temper.on && level === "adaptive" && !vars.mirror && !jq && gameRung !== XIANGQI_RUNGS.at(-1)?.id) {
+      if (temperLive()) {
         const pcts = [];
         for (let k = Math.max(0, n - 5); k <= n; k++) {
           const r = an.raws[k];
@@ -623,7 +630,8 @@ export function createXiangqi(ctx) {
     //Cirra 替你开的那一盘（聊天里叫的、邀约……，firstWait > 0）
     // 她先：等你在小窗里点一下或按个键（main.js 的 waitSeat），再停 firstWait 落第一手；开局的墨雾在播时也等它散完
     if (ctx.waitSeat?.(firstWait > 0, () => g === gen && herMove())) return;
-    const minMs = Math.max(MIN_THINK_MS, firstWait);
+    // 性子：急、上头落得快，沉慢一点（web/temper.js 的 paceWait；情绪是她上一手定下的）
+    const minMs = paceWait(moodNow(), Math.max(MIN_THINK_MS, firstWait), MIN_THINK_MS, vars.blitz);
     firstWait = 0;
     let cancelWait = null;
     const onBest = (best) => {
@@ -882,7 +890,7 @@ export function createXiangqi(ctx) {
     const md = started ? mode : p.mode === "guide" ? "guide" : p.mode === "jieqi" ? "jieqi" : "play";
     if (md === "jieqi") {
       const free = started ? !!jq?.free : !!p.jqFree;
-      return `揭棋 · ${LEVEL_NAME[lv === "adaptive" ? "normal" : lv] ?? "认真"}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${free ? " · 士象自由" : ""}`;
+      return `揭棋 · ${LEVEL_NAME[lv === "adaptive" ? "normal" : lv] ?? "认真下"}${started ? "" : s.random ? " · 先后随机" : ` · 你执${s.her === RED ? "黑" : "红"}`}${free ? " · 士象自由" : ""}`;
     }
     const hc = s.kind !== "none" ? ` · ${s.who === "her" ? "她" : "你"}${HANDICAP_NAMES[s.kind]}` : "";
     const v = started ? vars : variantsFor("xiangqi", p, { mode: md, handicap: s.kind !== "none" });
@@ -897,7 +905,7 @@ export function createXiangqi(ctx) {
   function engineTag(st) {
     const e = ctx.engine;
     if (!e || !st) return "";
-    return e.usable() ? "" : " · Pikafish 用不了，先用全力以赴";
+    return e.usable() ? "" : " · Pikafish 用不了，先用不留手";
   }
 
   /** 这局的分析是谁算的（X4，侧边栏形势那一行）：最近一次用的那个；还没算过照现在能不能用。 */
@@ -1098,7 +1106,8 @@ export function createXiangqi(ctx) {
       paintSlot(pcs);
       return r;
     };
-    box.append(row("你吃的", c.mine, "you"), row("她吃的", c.hers, "her"));
+    // 谁都还没吃过子时这一块不出（两行横杠只占地方）；第一次吃子时出来
+    if (c.mine.length || c.hers.length) box.append(row("你吃的", c.mine, "you"), row("她吃的", c.hers, "her"));
     //子力差那一行不写了（吃的子两行看得出），求和只留棋盘左边纸签那一个
     const left = game.roundsToRule60();
     if (!over && left <= 10) box.append(el("div", "go-line", `再 ${left} 回合不吃子就和了`));
@@ -1424,6 +1433,10 @@ export function createXiangqi(ctx) {
     },
     get thinking() {
       return !!thinking;
+    },
+    /** 性子：这一局带不带（开局时定）、她现在的情绪；不带是 null（神色小印照旧）。 */
+    get temper() {
+      return started && temperLive() ? temperSt.mood : null;
     },
     get moves() {
       return game.moves.length;

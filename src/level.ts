@@ -696,7 +696,7 @@ export function markShift(st: KindState, dir: ShiftDir, now: number, cfg: KindCo
 }
 
 type Tier = "easy" | "normal" | "hard";
-const TIER_NAME: Record<Tier, string> = { easy: "手下留情", normal: "认真", hard: "全力以赴" };
+const TIER_NAME: Record<Tier, string> = { easy: "陪你玩", normal: "认真下", hard: "不留手" };
 
 /**
  * 水平说成和她三档比的话（§6.3；不带数）：按 μ 落在梯子上「手下留情」「认真」「全力以赴」那三级的哪里。

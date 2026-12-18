@@ -32,7 +32,7 @@ export function carry(
   o: { fx: number; fy: number; tx: number; ty: number; h0?: number; motion?: Motion },
 ): { x: number; y: number; h: number; squash: number; impact: number; done: boolean };
 export function carryDur(h0?: number, motion?: Motion): number;
-export function herDoubts(o?: { ms?: number; best?: number | null; second?: number | null; fast?: boolean }): boolean;
+export function herDoubts(o?: { ms?: number; best?: number | null; second?: number | null; fast?: boolean; loose?: number }): boolean;
 export function createSpring(o?: { k?: number; c?: number }): {
   at(t: number): { x: number; y: number; vx: number; vy: number; still: boolean };
   place(t: number, x: number, y: number): void;

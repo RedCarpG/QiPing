@@ -16,6 +16,7 @@ import { closeMenu } from "./index.js";
 import { renderNoModel } from "./pages.js";
 import { TIERS, limitOf, tierLabel, tierNote } from "../timing.js";
 import { closeRows, initRows } from "./row.js";
+import { hintSeen, markHint } from "../hints.js";
 import { backToReview } from "../review/branch.js";
 import { dropReview } from "../review/index.js";
 
@@ -358,6 +359,7 @@ function npBegin(after = () => {}) {
   const youFirst = kind === "gomoku" && (go.dataset.side === "first" || go.dataset.reveal === "you");
   const place = m !== "off" ? leaveGhost(/** @type {"normal" | "less"} */ (m), youFirst) : undefined;
   after();
+  if (markHint(S.prefs, "tengen")) H.savePrefs();
   // 右栏收了棋盘挪回正中：从现在的位置滑过去（web/board-slide.js），不跳
   if (m !== "off") armSlide(SLIDE_MS[/** @type {"normal" | "less"} */ (m)]);
   S.riteQuiet++;
@@ -753,6 +755,7 @@ function renderNewPage(np, sheet) {
       go.className = "chip ink big";
     }
     $("np-hint").hidden = true;
+    $("sheet-line").removeAttribute("data-gone");
     $("lbl-mode").textContent = "玩法";
     $("lbl-jq").textContent = "揭棋";
     return;
@@ -762,9 +765,13 @@ function renderNewPage(np, sheet) {
   sheet.setAttribute("role", "group");
   sheet.removeAttribute("aria-labelledby");
   sheet.setAttribute("aria-label", `新局 · ${KIND_NAME[S.kind]}`);
-  // 标题底下一行：五子棋「五子棋 · 15 路」；象棋只写「象棋」「揭棋」（执子、让子各有一行）
+  // 标题底下一行：棋种名不显示（左列亮着哪种、棋盘长什么样已经说了；五子棋只有 15 路）；揭棋照写「揭棋」（玩法不同）。
+  // 不显示的那一行位置留着（data-gone，看不见、读屏不念），下面几行不往上挪（右上壶、杯照这个版面摆）。
+  // 围棋那一行藏着，路数在「围棋 · 9 路」那一行
   const xq = S.kind === "xiangqi";
-  $("sheet-line").textContent = xq ? (S.prefs.mode === "jieqi" ? "揭棋" : KIND_NAME.xiangqi) : sheetLine(S.kind, S.prefs, { first: null }).split(" · ").slice(0, 2).join(" · ");
+  const jq = xq && S.prefs.mode === "jieqi";
+  $("sheet-line").textContent = jq ? "揭棋" : xq ? KIND_NAME.xiangqi : sheetLine(S.kind, S.prefs, { first: null }).split(" · ").slice(0, 2).join(" · ");
+  $("sheet-line").toggleAttribute("data-gone", !jq);
   // 揭棋的规则开关在新局页上就是这一盘的「花样」
   $("lbl-jq").textContent = "花样";
 
@@ -782,7 +789,8 @@ function renderNewPage(np, sheet) {
     youw: [`你让她 ${hc} 子`, "点天元，落下第一子", `你让她 ${hc} 子，你执白先下`],
   }[eff];
   // 围棋：点天元只是开局，第一子你自己挑地方下（五子棋的第一子就落在天元）
-  if (S.kind === "go" && eff === "first") text = ["点天元开局", "你执黑先下", "执黑，你先下"];
+  // 底下不再写「你执黑先下」：右边「执子」一行亮着「执黑」，子也是黑的
+  if (S.kind === "go" && eff === "first") text = ["点天元开局", "", "执黑，你先下"];
   if (S.kind === "go" && eff === "youw") text = [`你让她 ${hc} 子`, "点天元开局，你执白先下", `你让她 ${hc} 子，你执白先下`];
   let side = eff;
   if (xq) [side, text] = xqCenter(first);
@@ -800,7 +808,10 @@ function renderNewPage(np, sheet) {
   go.setAttribute("aria-label", first ? `赌注：${first === "you" ? "你" : "她"}先下，${text[2]}` : text[2]);
   go.title = "";
   const hint = $("np-hint");
-  hint.hidden = false;
+  // 从天元开过一局就知道悬着的子能点：只是执黑执白的不再写；赌注、让子、猜先讲的是这一盘的规矩，照写
+  const xqK = xq ? (S.prefs.mode === "jieqi" ? "none" : (S.prefs.xqHandicap ?? "none")) : "none";
+  const plain = !first && !hc && xqK === "none" && (side === "first" || side === "second");
+  hint.hidden = plain && hintSeen(S.prefs, "tengen");
   const [b, sub] = /** @type {HTMLElement[]} */ ([...hint.children]);
   b.textContent = first ? `赌注：这一盘${first === "you" ? "你" : "她"}先下` : text[0];
   sub.textContent = first ? "点天元开局" : text[1];

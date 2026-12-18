@@ -264,8 +264,9 @@ export function renameOld(text: string): string {
   return text
     .replace("指导局里你从劣势下回来了", "指点局里你从劣势下回来了")
     .replace("你连着三盘指导没让她拦过", "你连着三盘指点没让她拦过")
-    .replace(/([「（])全力([」）])/, "$1全力以赴$2")
-    .replace(/([「（])让着你([」）])/, "$1手下留情$2");
+    .replace(/([「（])(?:全力|全力以赴)([」）])/, "$1不留手$2")
+    .replace(/([「（])(?:让着你|手下留情)([」）])/, "$1陪你玩$2")
+    .replace(/([「（])认真([」）])/, "$1认真下$2");
 }
 
 export function parseLedger(raw: unknown): LedgerData {

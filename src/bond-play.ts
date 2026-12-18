@@ -93,7 +93,7 @@ export interface Q2Deps {
   access(): Access;
   ledger: LedgerStore;
   records: Records;
-  prefs(): VariantPrefs & { goSize?: number };
+  prefs(): VariantPrefs & { goSize?: number; temper?: import("./prefs.js").Temper };
   post(data: ToPage): void;
   /** 说一句台词（回她说的；说不了回 null）。 */
   sayLine(id: string, values?: Record<string, string | number>): string | null;
@@ -238,6 +238,20 @@ export function bondPlay(d: Q2Deps) {
     }
   }
 
+  /** 上一次推给页面的性子（onlyChanged 时比一比）。 */
+  let temperSent = "";
+  /**
+   * 推「性子」给页面：新局页「性子」那一行（prefs.temper，没有就是随她）。
+   * 只给开不开；难度是不是棋逢对手、是不是对弈、镜子局，页面落子前自己看（三个 *-play.js）。
+   */
+  function sendTemper(onlyChanged = false) {
+    const msg = { type: "temper" as const, on: (d.prefs().temper ?? "her") === "her", temperament: 0.5, base: null };
+    const key = JSON.stringify(msg);
+    if (onlyChanged && temperSent === key) return;
+    temperSent = key;
+    d.post(msg);
+  }
+
   /** 欠一句到哪一档（「老对手」「知己」各多两句）。 */
   const tier = () => (d.access().can("wager3") ? 2 : d.access().can("wager2") ? 1 : 0);
   /** 能赌哪几样（「老对手」以后多三样）。 */
@@ -268,6 +282,7 @@ export function bondPlay(d: Q2Deps) {
 
   function sendAll() {
     sendMimic();
+    sendTemper();
     sendWager();
     sendSeries();
   }
@@ -729,6 +744,7 @@ export function bondPlay(d: Q2Deps) {
       sendSeries();
     }
     sendMimic(undefined, true);
+    sendTemper(true);
   }
 
   /** 清掉棋缘以后：缓存也清。 */

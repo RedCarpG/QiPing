@@ -558,10 +558,11 @@ export function createPrimerShell(ctx, o) {
 
   function statusText() {
     if (paused) return { text: "暂停了", win: false };
-    if (mode === "list") return { text: `启蒙 · ${o.name} · 课表`, win: false };
+    // 课表、题页上沿不写（大标题、侧栏标题就在旁边），读屏照旧念；题页只留右边「第 1 / 6 题」
+    if (mode === "list") return { text: `启蒙 · ${o.name} · 课表`, win: false, quiet: true };
     if (mode === "exam") return { text: examScope === "all" ? `启蒙 · ${o.name} · 结业题` : `启蒙 · ${o.name} · 考一道`, win: false };
     const k = LESSONS.findIndex((l) => l.id === run.lesson);
-    return { text: `启蒙 · ${o.name} · ${lessonTitle(k)}`, win: false };
+    return { text: `启蒙 · ${o.name} · ${lessonTitle(k)}`, win: false, quiet: true };
   }
 
   function modeLine() {
@@ -611,10 +612,10 @@ export function createPrimerShell(ctx, o) {
 
   function renderActs(a1, a2, a3, setBtn) {
     if (mode === "list") {
+      // 课表：「接着学 / 开始学 / 再学一遍」就在选着的那一课底下，盘边那一排不再写一个
       setBtn(a1, "", { on: false });
       setBtn(a2, "", { on: false });
-      const st = lessonState(LESSONS[sel]?.id);
-      setBtn(a3, st === "learning" ? "接着学" : st === "todo" ? "开始学" : "再学一遍", { primary: true });
+      setBtn(a3, "", { on: false });
       return;
     }
     if (run.phase === "talk") {
@@ -779,7 +780,10 @@ export function createPrimerShell(ctx, o) {
       const suggest = (data.suggest ?? []).includes(l.id) && st !== "done" ? "建议学一下" : "";
       const stLine = learning ? stText : st === "todo" ? suggest : [stText, suggest].filter(Boolean).join(" · ");
       const ord = lessonTitle(k).split(" · ")[0];
-      head.append(el("span", `pr-st ${st}`, k === sel ? [ord, learning ? "正在学" : stLine || STATE_TEXT[st]].join(" · ") : stLine));
+      // 选着的那一课：学过、正在学不写（上面一排课印的样子分得出，正在学的还带「接着学」），读屏照旧念；「考过了，没学」照写
+      const plainSel = k === sel && (learning || st === "done");
+      head.append(el("span", `pr-st ${st}`, k === sel ? (plainSel ? ord : [ord, stLine || STATE_TEXT[st]].join(" · ")) : stLine));
+      if (plainSel) head.append(el("span", "sr-only", ` · ${stText}`));
       li.append(head);
       if (k === sel && learning) {
         // 学到第几题：一排小圆点（做过的实心、正在做的朱圈）
@@ -846,7 +850,8 @@ export function createPrimerShell(ctx, o) {
       const st = nextStep();
       if (st) box.append(nextStepNode(st, ctx));
     } else {
-      box.append(el("div", "lbl", run.phase === "try" ? "试试看" : "这一题"));
+      // 试试看那一题不再挂「试试看」小标签（上沿写着「第 1 / 6 题 · 试试看」）
+      if (run.phase !== "try") box.append(el("div", "lbl", "这一题"));
       box.append(el("p", "pr-ask", q.ask));
       const opts = optionsOf();
       if (opts.length && !run.record.done) {

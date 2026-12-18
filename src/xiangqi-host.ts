@@ -205,7 +205,7 @@ export function createXiangqiHost(d: XiangqiDeps) {
           turn: 0,
           state: [xqStateText(xqView(x), { notes: n }), ...b.state].join("\n"),
           event: m.primer
-            ? `这是启蒙第十课：主人刚学完前面几课（或者考过了），和她下一盘指点局${hc}，下完就算学完启蒙；她用「手下留情」那档下，主人要走坏棋时她会拦一下。`
+            ? `这是启蒙第十课：主人刚学完前面几课（或者考过了），和她下一盘指点局${hc}，下完就算学完启蒙；她用「陪你玩」那档下，主人要走坏棋时她会拦一下。`
             : m.mode === "guide"
               ? `开了一局象棋指点${hc}：${GUIDE_HOW.xiangqi(!!plans.xiangqi?.guide)}`
               : `开了一局${x.jieqi ? "揭棋" : "象棋"}（${m.strong ? "最强：她每步用本机的 Pikafish 引擎下，远强过人" : LEVEL_NAME[adaptive ? "adaptive" : m.level]}${hc}），${m.by === "chat" ? "是主人在聊天里叫的" : "主人开的"}。${strongOffer ? "她已经问过主人要不要让一个车。" : ""}${afterPrimer ? "主人刚学完启蒙，这是学完以后的第一盘对弈：她先看看主人怎么下。" : ""}${mood?.event ?? ""}`,

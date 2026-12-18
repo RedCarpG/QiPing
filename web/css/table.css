@@ -458,6 +458,23 @@
 .herline-mood[hidden] {
   display: none;
 }
+/* 性子（web/temper.js）：同一枚方印，只变印法和墨色。得意照上面的朱文；急白文；上头破边；沉墨色淡 */
+.herline-mood[data-temper="急"] {
+  background: var(--vermilion);
+  color: var(--halo);
+  text-shadow: 0 0 0.5px currentColor;
+}
+.herline-mood[data-temper="上头"] {
+  border-style: dashed;
+  border-width: 2.5px;
+  text-shadow: 1.5px 1px 0 color-mix(in srgb, var(--vermilion) 45%, transparent);
+}
+.herline-mood[data-temper="沉"] {
+  border-color: var(--table-text);
+  color: var(--table-text);
+  background: none;
+  opacity: 0.55;
+}
 .herline-say {
   margin: 0;
   writing-mode: vertical-rl;
@@ -947,33 +964,19 @@
     0 0 7px var(--halo);
   white-space: nowrap;
 }
+/* 还没提过子（含新局页、开局前）：不写「提 0」；字透明、位置留着，第一次提子时子照样飞进来、数字出来（feel-capture.js 摘掉 .zero） */
+/* 窗口右半边的罐：「提 N」在罐左下外面，按右边对齐到 left 那一点 */
+.capmark.west {
+  translate: -100% 0;
+}
 .capmark.zero {
-  opacity: 0.5;
+  color: transparent;
+  text-shadow: none;
 }
 /* 让子局：盒边「她让的马」（让掉的子在这只盒里） */
 .capmark.gift {
   font-size: var(--fs-100);
   opacity: 0.8;
-}
-/* 新局页罐 / 盒边的「你」「她」：淡淡一个字，开局时淡去（.gone） */
-.capmark.who {
-  font-size: var(--fs-100);
-  opacity: 0.7;
-}
-.capmark.who[data-who="you"] {
-  transform: translateY(-50%);
-}
-.capmark.who[data-who="her"] {
-  transform: translateX(-50%);
-}
-.whomarks {
-  transition: opacity 0.25s;
-}
-.whomarks.gone {
-  opacity: 0;
-}
-:root[data-motion="less"] .whomarks {
-  transition-duration: 0.15s;
 }
 .capmark small {
   font-size: 0.85em;
@@ -1220,6 +1223,10 @@
   font-size: var(--fs-130);
   color: var(--text);
   margin-bottom: calc(0.7rem - 0.15rem * 1.45);
+}
+/* 残局的「这一题」不显示（gomoku-puzzle.js），位置留着 */
+#prdesk .pr-page > .lbl[data-gone] {
+  visibility: hidden;
 }
 .card #prdesk .pr-page > :is(.e, .lbl, .pr-ask, .note),
 .card #prdesk .pr-page > :is(.e, .lbl, .pr-ask, .note) * {

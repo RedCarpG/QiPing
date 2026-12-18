@@ -277,12 +277,11 @@ export function renderBond(box, data, { onOpen, onForget, onRename, onDropName, 
     const sec = bondSection(box, "new", "新得", { count: `${bond.unlocked.length} 样`, tip: bond.more ? "还有几样她没提，等她自己说。" : "" });
     const gained = el("div", "bond-new");
     for (const t of bond.unlocked) gained.append(el("p", "bond-u", t));
-    if (bond.more) gained.append(el("p", "note", "还有几样她没提，等她自己说。"));
+    // 「还有几样她没提」只在节名的悬停里（写在页上像吊胃口）
     sec.append(gained);
   }
 
-  // 空着的几节不各写一句「还没有」，合成一行
-  if (empty.length) box.append(el("p", "note bond-none", `还没有${empty.join("、")}。`));
+  // 空着的几节不写「还没有」：有了那一节自己出来
 }
 
 /**

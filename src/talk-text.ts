@@ -7,7 +7,7 @@ import { LONG } from "./style-parts.js";
 export type Mode = "play" | "guide";
 /** 五子棋多一档「跟着你」（docs/adaptive-level.md §4；象棋、围棋 9 路后来也接上了）。 */
 export type Level = "easy" | "normal" | "hard" | "adaptive";
-export const LEVEL_NAME: Record<Level, string> = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
+export const LEVEL_NAME: Record<Level, string> = { easy: "陪你玩", normal: "认真下", hard: "不留手", adaptive: "棋逢对手" };
 export const MODE_NAME: Record<Mode, string> = { play: "对弈", guide: "指点" };
 
 /** 这一局现在的样子（插件攒的）。 */
@@ -59,7 +59,7 @@ export const ADAPT_STYLE = "别说「难度」「档」「让你」这类词，�
 export function lettingTalk(level: Level, adapt: string | null): { event: string; style: string; plain: string } {
   if (level === "easy")
     return {
-      event: "主人问她是不是让着他。照实说：这盘是主人选的「手下留情」：她确实让着主人下。",
+      event: "主人问她是不是让着他。照实说：这盘是主人选的「陪你玩」：她确实让着主人下。",
       style: "一两句。大方承认这盘是让着主人下的，嘴硬一下就过。别报数。",
       plain: "让了。这盘本来就是让着你的",
     };

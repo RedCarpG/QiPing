@@ -4,7 +4,7 @@
 import { adaptLine, type Level } from "./talk-text.js";
 
 /** 围棋 9 路有「棋逢对手」（docs/adaptive-level.md，13、19 路按认真下，level 是 normal）。 */
-export const GO_LEVEL_NAME: Record<Level, string> = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
+export const GO_LEVEL_NAME: Record<Level, string> = { easy: "陪你玩", normal: "认真下", hard: "不留手", adaptive: "棋逢对手" };
 
 export interface GoView {
   size: number;
@@ -58,7 +58,7 @@ export function goStateText(
   const lines = [
     rulesLine(v),
     v.mode === "guide"
-      ? `主人执${youName}，她执${herName}；这是指点局：${v.guideStrong ? "她照主人的水平下得强一点" : "她用「手下留情」那档下"}，主人要下战术上的错（送吃、该逃没逃、逃征子、填眼）她会先拦一下（用的是插件自带的引擎）`
+      ? `主人执${youName}，她执${herName}；这是指点局：${v.guideStrong ? "她照主人的水平下得强一点" : "她用「陪你玩」那档下"}，主人要下战术上的错（送吃、该逃没逃、逃征子、填眼）她会先拦一下（用的是插件自带的引擎）`
       : v.level === "adaptive"
         ? `主人执${youName}，她执${herName}（用的是插件自带的引擎）；${adaptLine({ mode: "play", level: "adaptive", adapt: v.adapt })}`
         : `主人执${youName}，她执${herName}；她的难度：${GO_LEVEL_NAME[v.level]}（用的是插件自带的引擎）`,

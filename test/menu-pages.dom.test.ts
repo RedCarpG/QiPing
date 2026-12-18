@@ -150,6 +150,7 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     let s = await shown(page);
     // 玩法在最左边一列，新局页上没有玩法那一行、没有「细则」
     expect(s).toMatchObject({ page: null, sheet: true, modesRow: false, level: true, hand: true, coach: true, coachOn: false, more: false });
+    // 标题底下的棋种名不显示（位置留着，data-gone）
     expect(s.line).toBe("五子棋 · 15 路");
     // 指点是对弈里的开关，难度那一行照旧在（各管各的）
     await page.click("#coach-sw");
@@ -319,38 +320,26 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.close();
   }, 30_000);
 
-  it("菜单每项后面的小字：是目录的（棋录、对手、设置）平时不出，键盘挑到、悬停才出；状态（新局后面的玩法）一直在；读屏照旧念", async () => {
+  it("菜单每项后面的小字：只写状态（新局后面的玩法），那一页的目录不写；底下按键那行在菜单里按过方向键才出", async () => {
     const page = await open();
     await playing(page);
     await page.keyboard.press("Escape");
     await page.clock.runFor(300);
-    // 小字出来时淡入（menu.css 的过渡）：量的是播完的样子
     const look = () =>
-      page.evaluate(() =>
-        Object.fromEntries(
-          (document.getAnimations().forEach((a: any) => a.effect.getComputedTiming().endTime !== Infinity && a.finish()), [...document.querySelectorAll("#menu .menu-items button")])
-            .filter((b: any) => !b.hidden && b.querySelector("small")?.textContent.trim())
-            .map((b: any) => {
-              const s = b.querySelector("small");
-              return [b.dataset.go, { toc: s.classList.contains("menu-toc"), op: Number(getComputedStyle(s).opacity), text: s.textContent }];
-            }),
-        ),
-      );
+      page.evaluate(() => ({
+        smalls: Object.fromEntries([...document.querySelectorAll("#menu .menu-items button")].filter((b: any) => !b.hidden).map((b: any) => [b.dataset.go, b.querySelector("small")?.textContent.trim() ?? ""])),
+        keys: getComputedStyle(document.querySelector("#menu .menu-keys")).visibility,
+        toc: document.querySelectorAll("#menu .menu-toc").length,
+        kinds: document.querySelector("#menu .menu-kinds").getAttribute("aria-label"),
+      }));
     const before = await look();
-    expect(before.new).toMatchObject({ toc: false, op: 1 });
-    expect(before.new.text).toContain("认真");
-    for (const go of ["old", "ai", "settings"]) expect(before[go], go).toMatchObject({ toc: true, op: 0 });
-    // 只藏样子：字还在按钮里，读屏的名字照旧带着
-    expect(before.settings.text).toContain("画面");
-    for (let k = 0; k < 12 && (await page.evaluate(() => document.activeElement?.dataset?.go)) !== "settings"; k++) await page.keyboard.press("ArrowDown");
-    const keyed = await look();
-    expect(keyed.settings.op).toBe(1);
-    expect(keyed.ai.op).toBe(0);
-    expect(keyed.new.op).toBe(1);
-    await page.hover('#menu [data-go="ai"]');
-    const hovered = await look();
-    expect(hovered.ai.op).toBe(1);
-    expect(hovered.old.op).toBe(0);
+    expect(before.smalls.new).toContain("认真下");
+    for (const go of ["old", "ai", "settings"]) expect(before.smalls[go], go).toBe("");
+    expect(before.toc).toBe(0);
+    expect(before.kinds).toBe("换棋");
+    expect(before.keys).toBe("hidden");
+    await page.keyboard.press("ArrowDown");
+    expect((await look()).keys).toBe("visible");
     await page.close();
   }, 30_000);
 
@@ -602,9 +591,9 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     expect(await down("#menu .menu-items")).toBe(true);
     await page.click('#menu [data-go="old"]');
     await page.clock.runFor(100);
-    await page.evaluate(() => window.__deliver({ type: "records", offset: 0, total: 1, rows: [{ id: "a", game: "gomoku", startedAt: Date.parse("2026-11-20T20:00:00"), mode: "play", level: "normal", you: "black", result: "you", turns: 20, herSaid: 5, youAsked: 1, reviewed: false }] }));
+    await page.evaluate(() => window.__deliver({ type: "records", offset: 0, total: 190, rows: [{ id: "a", game: "gomoku", startedAt: Date.parse("2026-11-20T20:00:00"), mode: "play", level: "normal", you: "black", result: "you", turns: 20, herSaid: 5, youAsked: 1, reviewed: false }] }));
     await page.clock.runFor(100);
-    // 页上「留最近 200 局」那一行字上能拖；那一局（按钮）上不拖
+    // 页上「留最近 200 局」那一行字上能拖（180 局起才写）；那一局（按钮）上不拖
     const textSel = await page.evaluate(() => {
       const t = [...document.querySelectorAll("#p-game *")].find((e: any) => e.children.length === 0 && /留最近/.test(e.textContent) && e.getClientRects().length);
       t.id = t.id || "keep-note";

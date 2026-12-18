@@ -8,7 +8,7 @@
 import { findRung } from "../rungs.js";
 import { createClock, variantsFor } from "../variants.js";
 
-export const LEVEL_NAME = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
+export const LEVEL_NAME = { easy: "陪你玩", normal: "认真下", hard: "不留手", adaptive: "棋逢对手" };
 /** 一局能悔几次（null 不限）。「棋逢对手」照认真。 */
 export const UNDOS = { easy: null, normal: 3, hard: 1, adaptive: 3 };
 /** 她一手至少想这么久（太快了像没想）。 */
@@ -199,7 +199,7 @@ export function createPlay(game, ctx, hooks) {
 
   /** 上沿第二行打头那一段：「对弈 · 认真」「对弈 · 认真 · 指点」；name 给了就替掉难度的名字（象棋的「最强」）。 */
   function levelLine({ guide, level, guideLevel = level, name = null }) {
-    return guide ? `对弈 · ${LEVEL_NAME[guideLevel] ?? "认真"} · 指点` : `对弈 · ${name ?? LEVEL_NAME[level] ?? "认真"}`;
+    return guide ? `对弈 · ${LEVEL_NAME[guideLevel] ?? "认真下"} · 指点` : `对弈 · ${name ?? LEVEL_NAME[level] ?? "认真下"}`;
   }
 
   // ── 下沿三个按钮 ──────

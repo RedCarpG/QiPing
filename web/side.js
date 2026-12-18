@@ -232,7 +232,7 @@ export function whenText(ts, now = Date.now()) {
   return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${hm}`;
 }
 
-const LEVEL = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
+const LEVEL = { easy: "陪你玩", normal: "认真下", hard: "不留手", adaptive: "棋逢对手" };
 export const modeText = (mode, level) => (mode === "guide" ? "指点" : `对弈 ${LEVEL[level] ?? ""}`);
 export function resultText(row, liveId, sealedIds) {
   if (row.id === liveId && row.result === null) return { text: "下着", cls: "muted" };
@@ -360,9 +360,10 @@ const svg = (tag, attrs) => {
  * @param {HTMLElement} box
  * @param {any[]} moves
  * @param {any[]} points
- * @param {{ width?: number, height?: number, at?: number | null, onPick?: ((turn: number) => void) | null }} [o]
+ * label：左上角写不写「对你有利」（复盘看过一次以后不写，放进折线的悬停）。
+ * @param {{ width?: number, height?: number, at?: number | null, onPick?: ((turn: number) => void) | null, label?: boolean }} [o]
  */
-export function renderChart(box, moves, points, { width = 0, height = 0, at = null, onPick = null } = {}) {
+export function renderChart(box, moves, points, { width = 0, height = 0, at = null, onPick = null, label = true } = {}) {
   box.textContent = "";
   if (!width) width = Math.round(box.clientWidth) || 242;
   // 复盘那张纸上（有 at）矮一点（给转折点、她讲的那张小笺让地方）
@@ -400,9 +401,15 @@ export function renderChart(box, moves, points, { width = 0, height = 0, at = nu
     s.append(svg("circle", { cx: x(p.turn - 1), cy: y(v), r: p.kind === "bad" ? 5.6 : 4.4, class: `dot ${p.kind}` }));
   }
   if (at !== null && at >= 1 && at <= scores.length) s.append(svg("line", { x1: x(at - 1), y1: 2, x2: x(at - 1), y2: height, class: "at" }));
-  const lab = svg("text", { x: 2, y: 10, class: "tick" });
-  lab.textContent = "对你有利";
-  s.append(lab);
+  if (label) {
+    const lab = svg("text", { x: 2, y: 10, class: "tick" });
+    lab.textContent = "对你有利";
+    s.append(lab);
+  } else {
+    const tip = svg("title", {});
+    tip.textContent = "上面对你有利";
+    s.prepend(tip);
+  }
   if (onPick) {
     // 点哪一手跳到哪一手（键盘用转折点列表、左右键）
     s.classList.add("pick");

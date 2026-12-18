@@ -78,7 +78,9 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     // 不是对话框，不盖别的；菜单那一列也不跟着出来
     expect(await page.getAttribute("#sheet", "role")).toBe("group");
     expect(await page.isVisible("#menu")).toBe(false);
+    // 标题底下的棋种名不显示（位置留着、看不见）
     expect(await page.textContent("#sheet-line")).toBe("五子棋 · 15 路");
+    expect(await page.evaluate('getComputedStyle(document.getElementById("sheet-line")).visibility')).toBe("hidden");
     // 执黑：天元上一颗黑子、底下写「点天元，落下第一子」，按钮的名字报给读屏
     expect(await page.getAttribute("#sheet-go", "aria-label")).toBe("执黑，落下第一子");
     expect(await page.textContent("#np-hint b")).toBe("点天元，落下第一子");

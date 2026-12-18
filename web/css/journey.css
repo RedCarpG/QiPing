@@ -97,6 +97,10 @@
   border-radius: 3px;
   cursor: pointer;
 }
+/* 舆图上写成字的朱（能去的印、关主、挑着的小字、她带的卡名）：落在浅色远山上纯朱不到 3:1，往墨里压一点；框、底照旧纯朱 */
+.jr {
+  --jm-red: color-mix(in srgb, var(--vermilion) 60%, var(--text));
+}
 .jr-chip small {
   font-size: 0.85em;
   color: var(--muted);
@@ -110,7 +114,7 @@
   border-color: color-mix(in srgb, var(--vermilion) 55%, transparent);
 }
 .jr-chip.hot b {
-  color: var(--vermilion);
+  color: var(--jm-red, var(--vermilion));
 }
 .jr-chip.on,
 .jr-chip:hover,
@@ -228,7 +232,7 @@ button.jr-node.open {
 button.jr-node.open .jr-seal {
   border: 0.15rem solid var(--vermilion);
   background: color-mix(in srgb, var(--jm-paper) 72%, transparent);
-  color: var(--vermilion);
+  color: var(--jm-red);
 }
 button.jr-node.open:hover .jr-seal {
   background: color-mix(in srgb, var(--vermilion) 12%, var(--jm-paper));
@@ -245,7 +249,7 @@ button.jr-node.open:hover .jr-seal {
 }
 .jr button.jr-node.sel .jr-cap,
 .jr button.jr-node:focus-visible .jr-cap {
-  color: var(--vermilion);
+  color: var(--jm-red);
   opacity: 1;
 }
 /* 关主：山尖上一枚大朱框印，名字一个字一行（高度和 sheet.js 的 bossSealRem 对上：每字 1.8rem + 0.7rem） */
@@ -261,10 +265,10 @@ button.jr-node.open:hover .jr-seal {
   background: color-mix(in srgb, var(--jm-paper) 78%, transparent);
   font-size: var(--fs-175);
   line-height: 1.8rem;
-  color: var(--vermilion);
+  color: var(--jm-red);
 }
 .jr-node.boss .jr-cap {
-  color: var(--vermilion);
+  color: var(--jm-red);
   letter-spacing: var(--ls-title);
   margin-right: -0.3em;
 }

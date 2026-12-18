@@ -9,7 +9,7 @@
 
 import { marginText } from "./go-rules.js";
 
-const LEVEL_NAME = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
+const LEVEL_NAME = { easy: "陪你玩", normal: "认真下", hard: "不留手", adaptive: "棋逢对手" };
 const DIGIT = "〇一二三四五六七八九";
 /** 落款用到的字（fonts/subset.py 的 seal 照这个切进马善政；test/fonts.test.ts 查）。 */
 export const COLOPHON_CHARS = "〇一二三四五六七八九十百初廿卅月子丑寅卯辰巳午未申酉戌亥时执红黑白手步胜负和认";
@@ -80,9 +80,9 @@ export function endHead(d) {
   return `${nth(n, "手")} · ${d.result === "you" ? "连五" : "她连五"}`;
 }
 
-/** 题跋笺的小字那一行：几手 · 几分钟 · 玩法难度（不到半分钟不写分钟）。 */
+/** 题跋笺的小字那一行：几分钟 · 玩法难度（不到半分钟不写分钟）。手数不写：落款、题头、上沿都写着。 */
 export function endFacts(d, ms = null) {
-  const parts = [`${d.moves ?? 0} ${unitOf(d)}`];
+  const parts = [];
   if (ms != null && ms >= 30_000) parts.push(`${Math.max(1, Math.round(ms / 60_000))} 分钟`);
   const lv = LEVEL_NAME[d.level];
   parts.push(d.mode === "guide" ? "指点" : d.jieqi ? `揭棋${lv ? ` · ${lv}` : ""}` : `对弈${lv ? ` · ${lv}` : ""}`);

@@ -13,6 +13,9 @@ export const LEAD: Record<string, { high: number; full: number; swing: number; b
 export const R_BASE: Record<string, [number, number]>;
 export const TEMPER_PREF: Record<string, (f: { heat: number; act: string }) => number>;
 export function paceOf(mood: string): { mul: number; doubt: number };
+export const SLOW_MAX: number;
+export function paceWait(mood: string, minMs: number, floor: number, blitz?: boolean): number;
+export const TEMPER_STAMP: Record<string, { ch: string; say: string }>;
 export function restraintOf(game: string, idx: number, count: number): number;
 export function situationOf(game: string, pcts: number[]): { lead: number; swing: number; bite: boolean; tempo: number };
 export type TemperState = { mood: string; held: number; hot: number; swaps: number; hotSwaps: number; lastSwap: number; leads: number[] };
@@ -38,3 +41,4 @@ export function temperPick(
     rng?: () => number;
   },
 ): { move: any; swapped: boolean; state: TemperState };
+export const TEMPER_NOTE: { her: string; calm: string };

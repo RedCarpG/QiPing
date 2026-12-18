@@ -6,7 +6,7 @@
 import { BLACK, Game, PASS, WHITE, handicapPoints } from "./go-rules.js";
 
 const pad = (n) => String(n).padStart(2, "0");
-const LEVEL = { easy: "手下留情", normal: "认真", hard: "全力以赴", adaptive: "棋逢对手" };
+const LEVEL = { easy: "陪你玩", normal: "认真下", hard: "不留手", adaptive: "棋逢对手" };
 const A = "a".charCodeAt(0);
 
 /** 格子号 → SGF 坐标（列从左、行从上，a 起）；停一手是空的。 */
@@ -67,7 +67,7 @@ export function toSgf(meta, moves, comments = {}) {
   const you = "我";
   const her = "Cirra";
   const youBlack = youOf(meta) === BLACK;
-  const mode = meta.mode === "guide" ? "指点" : (LEVEL[meta.level] ?? "认真");
+  const mode = meta.mode === "guide" ? "指点" : (LEVEL[meta.level] ?? "认真下");
   const hc = g.handicap;
   const head = [
     "GM[1]",

@@ -240,11 +240,6 @@ button.icon::after {
 .input:focus-within {
   border-bottom-color: var(--accent);
 }
-.input .k {
-  /* 去掉 opacity 0.7（叠上去只有 2.6:1）；只用 --muted，三份主题方案浅深色都 ≥ 4.2:1 */
-  font-size: var(--fs-115);
-  color: var(--muted);
-}
 .slow {
   margin: var(--sp-04) 0 0;
   font-size: var(--fs-115);

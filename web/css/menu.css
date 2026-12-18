@@ -223,13 +223,6 @@
 .menu-items button:focus-visible small {
   color: rgb(255 250 242 / 0.94);
 }
-/* 是那一页目录的小字（往局、画面 · 声响 ……）平时不出，挑到那一项才出；只藏样子，读屏照旧念。状态（新局后面的「对弈 · 认真」）一直在 */
-.menu-items small.menu-toc {
-  opacity: 0;
-}
-.menu-items button:is(:hover, :focus-visible, [aria-current="page"]) small.menu-toc {
-  opacity: 1;
-}
 .menu-items [hidden] {
   display: none;
 }
@@ -237,6 +230,10 @@
   height: 1px;
   margin: var(--sp-10) 0 var(--sp-06);
   background: linear-gradient(90deg, color-mix(in srgb, var(--table-text) 40%, transparent), transparent);
+}
+/* 在菜单里按过方向键才出（data-keyed），位置一直留着 */
+.menu:not([data-keyed]) .menu-keys {
+  visibility: hidden;
 }
 .menu-keys {
   margin: 1.4rem 0 0;
@@ -617,14 +614,8 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
 .menu-items button:is([aria-current="page"], :focus-visible, :hover)::before {
   animation: mi-sweep 0.24s cubic-bezier(0.3, 0.55, 0.25, 1);
 }
-.menu-items button:is(:hover, :focus-visible, [aria-current="page"]) small.menu-toc {
-  transition: opacity 0.16s ease-out 0.08s;
-}
 :root[data-motion="less"] .menu-items button:is([aria-current="page"], :focus-visible, :hover)::before {
   animation: mi-fade 0.12s ease-out;
-}
-:root[data-motion="less"] .menu-items button:is(:hover, :focus-visible, [aria-current="page"]) small.menu-toc {
-  transition: opacity 0.12s ease-out;
 }
 .menu-modes {
   gap: var(--sp-06) 0;

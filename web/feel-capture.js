@@ -462,6 +462,8 @@ export function goCapture(A, { cells, color, slot: slotKey, at = 0, from = -1, c
   const pts = cells.map((i) => ({ i, ...A.point(i) }));
   if (F) pts.sort((a, b) => Math.hypot(a.x - F.x, a.y - F.y) - Math.hypot(b.x - F.x, b.y - F.y) || a.i - b.i);
   const slot = m === "normal" ? slotTarget(slotKey) : null;
+  // 还没提过子时「提 0」藏着（main.js 的 .capmark.zero，字透明、位置在）：第一颗飘进去时露出来
+  slot?.el()?.closest(".zero")?.classList.remove("zero");
   const fly = !!slot;
   const plan = floatPlan(n);
   const dur = at + (fly ? plan.total : FADE.max);

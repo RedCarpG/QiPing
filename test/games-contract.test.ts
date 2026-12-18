@@ -417,7 +417,7 @@ describe("对弈页的壳只吃登记和各棋的钩子", () => {
     expect(play.rungs({ level: "adaptive", mode: "play", guideOwn: false, plan: { rung: "T9" }, fallback: "T1" })).toEqual({ gameRung: "T1", guideRung: null });
     expect(play.undosLeft({ mode: "play", level: "normal", lockUndo: false, used: 1 })).toBe(2);
     expect(play.undosLeft({ mode: "guide", level: "normal", lockUndo: true, used: 9 })).toBeNull();
-    expect(play.levelLine({ guide: true, level: "easy", guideLevel: "hard" })).toBe("对弈 · 全力以赴 · 指点");
+    expect(play.levelLine({ guide: true, level: "easy", guideLevel: "hard" })).toBe("对弈 · 不留手 · 指点");
 
     // 下沿三个按钮：下着、下完
     const btns: string[] = [];

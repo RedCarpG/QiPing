@@ -5,6 +5,8 @@
     <title>棋枰</title>
     <!-- Cirra 主线给的小库：cirra.send / onMessage / drag / close / onPause / onResume，颜色变量和 data-theme -->
     <script src="/_/window.js"></script>
+    <!-- 固定画面：整张桌子按 1440 × 900 排、整体缩放（web/stage.js，要在别的脚本之前） -->
+    <script src="stage.js"></script>
     <!-- 版式、控件、动效（web/css/，B3 从 style.css 按区域拆开）：按这个顺序叠，后面的盖前面的，别换顺序；新加文件也要写在这里（test/style-braces.test.ts 查） -->
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/board.css" />
@@ -228,8 +230,8 @@
                 <div class="lbl" id="lbl-level">难度</div>
                 <span class="row-val"></span>
                 <div class="seg levels" role="radiogroup" aria-labelledby="lbl-level">
-                  <button data-level="adaptive" role="radio" id="lv-adaptive">棋逢对手</button><button data-level="easy" role="radio">手下留情</button
-                  ><button data-level="normal" role="radio">认真</button><button data-level="hard" role="radio">全力以赴</button
+                  <button data-level="adaptive" role="radio" id="lv-adaptive">棋逢对手</button><button data-level="easy" role="radio">陪你玩</button
+                  ><button data-level="normal" role="radio">认真下</button><button data-level="hard" role="radio">不留手</button
                   ><button data-level="strong" role="radio" id="lv-strong" hidden>最强</button>
                 </div>
                 <button class="row-change link" type="button" aria-expanded="false" aria-haspopup="true" aria-label="换难度" title="换难度"><svg class="wi" aria-hidden="true"><use href="#wi-swap" /></svg></button>
@@ -367,8 +369,6 @@
           <!-- 桌上一整块字（新局页右栏、题签、她那一句、左上那一簇）后面的一层：把身后的桌面压平一点（main.js 的 renderBacking 摆，css/backing.css） -->
           <div id="text-backing" class="text-backing" aria-hidden="true"></div>
           <div id="capmarks" class="capmarks" aria-hidden="true"></div>
-          <!-- 新局页上两只罐（象棋两只盒）边上的「你」「她」：main.js 的 renderWho -->
-          <div id="whomarks" class="capmarks whomarks" aria-hidden="true"></div>
           <!-- 她最新那一句（整窗一张棋桌第二步）：竖写在棋盘边的桌面上，上面一枚神色小印，下面跟她的提议。读屏：这一句念出来（侧边栏的记录这时藏着） -->
           <div id="herline" class="herline" hidden>
             <span id="herline-mood" class="herline-mood" aria-hidden="true"></span>
@@ -460,7 +460,6 @@
             <p id="askmove" class="askmove" hidden><span id="askmove-t"></span><button id="askmove-x" type="button" aria-label="不问这一手了" title="不问这一手了">×</button></p>
             <form id="askform" class="input" autocomplete="off">
               <input id="ask" maxlength="200" placeholder="和她说…" aria-label="和她说" enterkeyhint="send" />
-              <span class="k" aria-hidden="true">回车</span>
             </form>
             <p id="slow" class="slow" hidden></p>
           </div>
@@ -617,6 +616,14 @@
             </div>
             <div class="note fold-note">开着时：你关掉棋盘窗口过一会儿，她在桌面上提一句刚才那盘。全屏、打游戏、你在忙的时候不说，一天最多 3 次。</div>
           </div>
+          <!-- 性子（docs/board-games/f4-design.md §2.8）：随她（默认）· 收着；三种棋共用一个，只在难度是棋逢对手的对弈里起作用 -->
+          <div>
+            <div class="lbl" id="lbl-temper">性子</div>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-temper">
+              <button data-temper="her" role="radio">随她</button><button data-temper="calm" role="radio">收着</button>
+            </div>
+            <div class="note fold-note" id="temper-note"></div>
+          </div>
           <!-- 邀约（docs/board-games/bond.md §3.8）：「老对手」以后才出现 -->
           <div id="invite-set" hidden>
             <div class="lbl" id="lbl-invite">她约你下棋</div>
@@ -684,8 +691,8 @@
           <div>
             <div class="lbl" id="lbl-ai-level">难度</div>
             <div class="seg levels" role="radiogroup" aria-labelledby="lbl-ai-level">
-              <button data-level="adaptive" role="radio">棋逢对手</button><button data-level="easy" role="radio">手下留情</button
-              ><button data-level="normal" role="radio">认真</button><button data-level="hard" role="radio">全力以赴</button
+              <button data-level="adaptive" role="radio">棋逢对手</button><button data-level="easy" role="radio">陪你玩</button
+              ><button data-level="normal" role="radio">认真下</button><button data-level="hard" role="radio">不留手</button
               ><button data-level="strong" role="radio" id="ai-lv-strong" hidden>最强</button>
             </div>
             <div class="note fold-note" id="ai-level-note"></div>
@@ -796,25 +803,25 @@
       <div id="veil" class="veil" hidden></div>
       <div id="menu" class="menu" role="dialog" aria-modal="true" aria-labelledby="menu-h" hidden>
         <div class="menu-head"><h2 id="menu-h" class="menu-h">棋枰</h2><span class="menu-seal" aria-hidden="true">枰</span></div>
-        <div class="menu-lbl" id="menu-kinds-h">换棋</div>
-        <div class="menu-kinds" role="group" aria-labelledby="menu-kinds-h">
+        <div class="menu-kinds" role="group" aria-label="换棋">
           <button type="button" data-mk="gomoku" aria-label="五子棋">五</button><button type="button" data-mk="go" aria-label="围棋">围</button><button type="button" data-mk="xiangqi" aria-label="象棋">象</button>
         </div>
         <div class="menu-lbl" id="menu-modes-h">玩法</div>
         <div class="menu-modes" role="group" aria-labelledby="menu-modes-h"></div>
         <div class="menu-rule" aria-hidden="true"></div>
-        <!-- 每项后面的小字：small.menu-toc 是那一页的目录，平时不出、挑到（选着、键盘聚焦、悬停）那一项才出；别的是状态，一直在 -->
+        <!-- 每项后面的小字是状态（新局后面的「对弈 · 认真」、棋缘的阶段），一直在；那一页的目录不写（打开那一页节名都看得见） -->
         <ul class="menu-items">
           <li><button type="button" data-go="back"><svg class="mi" aria-hidden="true"><use href="#mi-back" /></svg><span id="menu-back-name">续弈</span><small>Esc</small></button></li>
           <li><button type="button" data-go="new"><svg class="mi" aria-hidden="true"><use href="#mi-new" /></svg><span>新局</span><small id="menu-new-sub"></small></button></li>
           <li><button type="button" data-go="review"><svg class="mi" aria-hidden="true"><use href="#mi-review" /></svg><span>复盘本局</span><small></small></button></li>
           <li><button type="button" data-go="primer" hidden><svg class="mi" aria-hidden="true"><use href="#mi-primer" /></svg><span id="menu-primer-name">启蒙</span><small></small></button></li>
-          <li><button type="button" data-go="old"><svg class="mi" aria-hidden="true"><use href="#mi-old" /></svg><span>棋录</span><small class="menu-toc">往局</small></button></li>
+          <li><button type="button" data-go="old"><svg class="mi" aria-hidden="true"><use href="#mi-old" /></svg><span>棋录</span><small></small></button></li>
           <li><button type="button" data-go="bond"><svg class="mi" aria-hidden="true"><use href="#mi-bond" /></svg><span>棋缘</span><small id="menu-bond-sub"></small></button></li>
-          <li><button type="button" data-go="ai"><svg class="mi" aria-hidden="true"><use href="#mi-ai" /></svg><span>对手</span><small class="menu-toc">下棋 · 分析 · 说话</small></button></li>
-          <li><button type="button" data-go="settings"><svg class="mi" aria-hidden="true"><use href="#mi-settings" /></svg><span>设置</span><small class="menu-toc">画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记</small></button></li>
+          <li><button type="button" data-go="ai"><svg class="mi" aria-hidden="true"><use href="#mi-ai" /></svg><span>对手</span><small></small></button></li>
+          <li><button type="button" data-go="settings"><svg class="mi" aria-hidden="true"><use href="#mi-settings" /></svg><span>设置</span><small></small></button></li>
           <li><button type="button" data-go="debug" hidden><svg class="mi" aria-hidden="true"><use href="#mi-debug" /></svg><span>调试</span><small></small></button></li>
         </ul>
+        <!-- 键盘提示：在菜单里按过方向键才出（用鼠标的人用不上），#menu[data-keyed] -->
         <p class="menu-keys" aria-hidden="true">Esc 回到棋桌 · ↑ ↓ 挑 · 回车</p>
       </div>
       <!-- 开局的墨雾和「请」（web/feel-open.js）：盖满整个小窗，播完藏起来 -->

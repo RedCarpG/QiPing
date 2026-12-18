@@ -57,11 +57,11 @@ describe.skipIf(!pw)("复盘页底的分析进度（页面）", () => {
       };
     });
 
-  it("算着时页底写「分析中」，算完了就没有，也不写「她在看这一局」", async () => {
+  it("算着时页底空着（「分析中…」只写在这一手的标签上），算完了也没有，不写「她在看这一局」", async () => {
     const page = await openReview();
     const busy = await state(page);
     expect(busy.left).toBeGreaterThan(0);
-    expect(busy.note).toEqual({ busy: true, dots: 3, text: "分析中" });
+    expect(busy.note).toEqual({ busy: true, dots: 0, text: "" });
     for (let k = 0; k < 100 && (await state(page)).left! > 0; k++) await page.clock.runFor(100);
     await page.clock.runFor(100);
     expect(await state(page)).toEqual({ left: 0, note: { busy: false, dots: 0, text: "" } });

@@ -361,7 +361,8 @@ export function createJourneyShell(ctx, o) {
       // （fresh：这一关刚开，不是关了再开接着下的）
       const boss = l.spec.boss ? { name: o.boss(r.boss.id)?.name ?? "", pin: bossPinName(o.pin, l.spec.engine?.rung ?? ""), key: l.key, fresh: !resumed, ready: l.state === "ready" } : null;
       if (l.state === "check") return { text: `游历 · ${levelName(l.node)} · 摆题`, win: false, boss };
-      return { boss, text: `游历 · ${levelName(l.node)}`, win: l.state.startsWith("over") && (l.g?.result === "win" || l.pz?.result === "win") };
+      // 一关里上沿左边不写（侧栏大标题就是这一关），读屏照旧念；右边「还有 1 步」照写。关主那一关照写（上沿是关主的名帖）
+      return { boss, text: `游历 · ${levelName(l.node)}`, win: l.state.startsWith("over") && (l.g?.result === "win" || l.pz?.result === "win"), quiet: !boss };
     }
     if (r.phase === "failed") return { text: "游历 · 这一关没过", win: false };
     if (r.phase === "pick") return { text: "游历 · 拿一张卡", win: false };
@@ -487,8 +488,9 @@ export function createJourneyShell(ctx, o) {
       box.append(el("div", `e jr-levelname${l.spec.boss ? " jr-bossname" : ""}`, levelName(l.node)));
       // 窄了放不下就省掉后面的：干粮写在最前（新的一趟；旧一趟「还能再来几次」在 runLine 里）
       const sub = el("p", "note jr-subline", isV2(r) ? `${livesText(r)} · ` : "");
-      // 关主那一关：关主的名字朱色（同上沿的名帖）
-      sub.append(el("span", l.spec.boss ? "jr-bossname" : "", `关主「${boss?.name ?? ""}」`), ` · ${runLine(r)}`);
+      // 关主那一关：关主的名字朱色（同上沿的名帖）。过了几关、几分钟走到一半用不上，放进这一行的悬停
+      sub.append(el("span", l.spec.boss ? "jr-bossname" : "", `关主「${boss?.name ?? ""}」`));
+      sub.title = runLine(r);
       box.append(sub);
       box.append(el("p", "pr-ask", o.levelAsk(true)));
       // 进这一关她说的就是题面的短说法（levelAsk()）：题面下面再写一遍是重复，不写

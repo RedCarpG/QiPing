@@ -35,10 +35,10 @@ describe("转折点", () => {
       { kind: "bad", ply: PLIES[8] },
       { kind: "near", ply: PLIES[9] },
     ]);
-    expect(s.event).toContain("对弈（认真） · 一共 12 手 · 她赢了");
+    expect(s.event).toContain("对弈（认真下） · 一共 12 手 · 她赢了");
     expect(s.event).toContain("第 9 手 F8 大错（没挡活三，差 102 分，该下 J9）；第 10 手她 J9 成活四（她快赢了）");
     expect(s.plain).toContain("有 2 个转折点");
-    expect(summaryText({ ...meta, result: "draw" }, 225, []).plain).toBe("对弈（认真） · 一共 225 手 · 下满了，和棋，没什么大起大落。");
+    expect(summaryText({ ...meta, result: "draw" }, 225, []).plain).toBe("对弈（认真下） · 一共 225 手 · 下满了，和棋，没什么大起大落。");
     expect(resultLine({ ...meta, resigned: true }, 10)).toContain("主人认输，她赢了");
   });
 

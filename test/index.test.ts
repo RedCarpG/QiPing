@@ -55,8 +55,8 @@ describe("开局", () => {
     f.page({ type: "ready" });
     //  prefs 后面多一条 seals（封着的局，docs/board-games-ui.md U2）；游历三份（五子棋、象棋、围棋）
     // 「bond」后面跟一条 access（能不能用某样，src/access.ts；调试模式）
-    expect(f.posts.map((p) => p.type)).toEqual(["stats", "bond", "access", "prefs", "sky", "seals", "journey", "journey", "journey", "mimic", "mimic", "mimic", "wager", "series", "album", "invite", "adapt", "adapt", "adapt", "left", "primer", "primer", "start"]);
-    expect(f.posts[19]).toMatchObject({ available: true, left: { day: 78, dayMax: 100 } });
+    expect(f.posts.map((p) => p.type)).toEqual(["stats", "bond", "access", "prefs", "sky", "seals", "journey", "journey", "journey", "mimic", "mimic", "mimic", "temper", "wager", "series", "album", "invite", "adapt", "adapt", "adapt", "left", "primer", "primer", "start"]);
+    expect(f.posts[20]).toMatchObject({ available: true, left: { day: 78, dayMax: 100 } });
     f.begin({ by: "chat", level: "hard", herColor: "black" });
     // 开局只说一句：不先说台词，叫 opening，台词 open-chat 当退路
     expect(f.reacts).toHaveLength(0);
@@ -128,7 +128,7 @@ describe("下着棋", () => {
     f.play(3);
     const last = f.contexts.at(-1)!;
     expect(last.turn).toBe(3);
-    expect(last.line).toMatch(/^在和主人下五子棋（对弈·认真），第 3 手，轮到她/);
+    expect(last.line).toMatch(/^在和主人下五子棋（对弈·认真下），第 3 手，轮到她/);
     expect(last.full).toContain("走子：1.H8 2.H9 3.I7");
     expect(last.full).not.toContain("棋风笔记");
     f.page(end({ moves: 3 }));
@@ -359,7 +359,7 @@ describe("你问的", () => {
     expect(f.index()[0]).toMatchObject({ youAsked: 1 });
   });
 
-  it("对弈（认真）里问「我下哪」：不给推荐，逗他一句", () => {
+  it("对弈（认真下）里问「我下哪」：不给推荐，逗他一句", () => {
     const f = fake();
     f.begin();
     f.play(8);
@@ -491,6 +491,22 @@ describe("桌宠输入框、对话记录、设置", () => {
     expect(mimics()).toBe(before);
     f.page({ type: "ready" });
     expect(mimics()).toBeGreaterThanOrEqual(before + 3);
+  });
+
+  it("性子：没设过是随她（推 on），换成收着推一条 off、存进偏好，别的设置不再推", () => {
+    const f = fake();
+    f.page({ type: "ready" });
+    const tempers = () => f.posts.filter((p) => p.type === "temper");
+    expect(tempers().at(-1)).toMatchObject({ on: true, temperament: 0.5, base: null });
+    const n = tempers().length;
+    f.page({ type: "prefs", prefs: { temper: "calm" } });
+    expect(tempers().length).toBe(n + 1);
+    expect(tempers().at(-1).on).toBe(false);
+    expect(JSON.parse(readFileSync(join(f.dir, "prefs.json"), "utf8")).temper).toBe("calm");
+    f.page({ type: "prefs", prefs: { tab: "settings" } });
+    expect(tempers().length).toBe(n + 1);
+    f.page({ type: "prefs", prefs: { temper: "wild" } });
+    expect(JSON.parse(readFileSync(join(f.dir, "prefs.json"), "utf8")).temper).toBe("calm");
   });
 
   it("偏好（收没收起、哪一页、玩法）存在插件数据里", () => {
@@ -646,8 +662,8 @@ describe("结束、胜负", () => {
 
   it("小结：写清是哪一档、主人执什么、谁赢的，最多 80 字", () => {
     const s = emptyStats();
-    expect(summary(parse(end())! as never, s)).toBe("五子棋（认真）：主人执黑，下到第 41 手连五，赢了你");
-    expect(summary(parse(end({ result: "her", herColor: "black", undos: 2 }))! as never, s)).toBe("五子棋（认真）：主人执白，第 41 手被你连五，你赢了（悔棋 2 次）");
+    expect(summary(parse(end())! as never, s)).toBe("五子棋（认真下）：主人执黑，下到第 41 手连五，赢了你");
+    expect(summary(parse(end({ result: "her", herColor: "black", undos: 2 }))! as never, s)).toBe("五子棋（认真下）：主人执白，第 41 手被你连五，你赢了（悔棋 2 次）");
     expect(summary(parse(end({ result: "draw" }))! as never, s).length).toBeLessThanOrEqual(80);
   });
 
@@ -905,9 +921,9 @@ describe("象棋（docs/xiangqi.md X1）", () => {
     f.page(xqStart());
     expect(openLine(f)?.kind).toBe("xq-open-normal");
     expect(f.calls.map((c) => c.req.kind)).toEqual(["opening"]);
-    expect(f.calls[0].req.state).toContain("棋枰 · 象棋 · 对弈（认真） · 主人执红（大写），她执黑（小写） · 还没走，轮到主人");
+    expect(f.calls[0].req.state).toContain("棋枰 · 象棋 · 对弈（认真下） · 主人执红（大写），她执黑（小写） · 还没走，轮到主人");
     expect(f.contexts.at(-1)).toMatchObject({ turn: 1 });
-    expect(f.contexts.at(-1)!.line).toContain("在和主人下象棋（对弈·认真），第 1 回合，轮到主人");
+    expect(f.contexts.at(-1)!.line).toContain("在和主人下象棋（对弈·认真下），第 1 回合，轮到主人");
     expect(f.index()[0]).toMatchObject({ game: "xiangqi", you: "red", result: null });
   });
 
@@ -1014,14 +1030,14 @@ describe("象棋（docs/xiangqi.md X1）", () => {
       { name: "最快将死她", value: 21, better: "lower", unit: "步" },
     ]);
     expect(endLineOf(f)?.kind).toBe("xq-you-won");
-    expect(f.rounds[0].summary).toBe("象棋（认真）：主人执红，41 步，主人赢了（将死）；她记下了：主人第一次在「认真」赢她");
+    expect(f.rounds[0].summary).toBe("象棋（认真下）：主人执红，41 步，主人赢了（将死）；她记下了：主人第一次在「认真下」赢她");
     expect(f.index()[0]).toMatchObject({ game: "xiangqi", result: "you" });
     const s = tally(tally(emptyStats(), parse(xqEnd({ undos: 1, yourMoves: 9 })) as never), parse(xqEnd({ handicap: "knight", yourMoves: 8 })) as never);
     expect(s.xiangqi!.fastestMate).toBeNull();
     const draw = parse(xqEnd({ result: "draw", reason: "rule60" })) as never;
     expect(endKind(draw)).toBe("xq-draw");
     expect(summary(parse(xqEnd({ result: "her", resigned: true, reason: "resign", handicap: "rook", level: "hard" })) as never, emptyStats())).toBe(
-      "象棋（全力以赴，她让主人单车）：主人执红，41 步，主人认输，她赢了",
+      "象棋（不留手，她让主人单车）：主人执红，41 步，主人认输，她赢了",
     );
   });
 
@@ -1150,20 +1166,20 @@ describe("棋缘（docs/board-games/plan-done.md Q1）", () => {
     JSON.stringify({ v: 1, total: 150, carry: 150, flow: [], days: ["2026-11-01"], played: 40, stage: 2, stages: [], told: 2, firsts: [], streak: {}, recent: [], reviewed: [], today: { day: "", games: 0, points: 0 }, unlocked: [], lastGameAt: Date.now() - DAY, ...o });
   const memories = JSON.stringify({ v: 1, games: 10, seq: 1, items: [{ id: "m1", at: Date.now() - 3 * DAY, game: "gomoku", kind: "chou", key: "comeback", text: "第 31 手翻盘，她到现在不服", rec: "20261109-210000-abcd", told: 0 }] });
 
-  it("下完一局：默契记进 bond.json（不发给页面）、她记下第一次赢「认真」；「她和你」页没有数", () => {
+  it("下完一局：默契记进 bond.json（不发给页面）、她记下第一次赢「认真下」；「她和你」页没有数", () => {
     const f = fake();
     f.page({ type: "ready" });
     f.begin();
     f.play(10);
     f.page(end({ moves: 10, yourMoves: 5, thinkMs: 5 * 4000 }));
     const b = bondFile(f);
-    // 下完一局 3 + 第一次赢「认真」3 + 第一次下完五子棋 3（这一局前 10 手她到过必胜，你「赢了」还算翻盘 2）
+    // 下完一局 3 + 第一次赢「认真下」3 + 第一次下完五子棋 3（这一局前 10 手她到过必胜，你「赢了」还算翻盘 2）
     const evs = b.flow.map((e: { ev: string; pts: number }) => `${e.ev}:${e.pts}`);
     expect(evs).toEqual(["game:3", "comeback:2", "first:3", "first:3"]);
     expect(b.total).toBe(b.flow.reduce((s: number, e: { pts: number }) => s + e.pts, 0));
     const view = lastBond(f);
     expect(view.bond).toMatchObject({ name: "初识", line: "她还在看你怎么下。" });
-    expect(view.items.map((x: { tag: string; text: string }) => `${x.tag} ${x.text}`).sort()).toEqual(["仇 第 8 手翻盘，她到现在不服", "恩 你第一次在「认真」赢她"].sort());
+    expect(view.items.map((x: { tag: string; text: string }) => `${x.tag} ${x.text}`).sort()).toEqual(["仇 第 8 手翻盘，她到现在不服", "恩 你第一次在「认真下」赢她"].sort());
     expect(view.items[0].rec).toBe(f.index()[0].id);
     expect(JSON.stringify(view)).not.toMatch(/total|flow|"points"/);
   });
@@ -1775,7 +1791,7 @@ describe("水平突变", () => {
     playLong(f, 31, 0);
     f.page(end({ level: "easy", moves: 31, yourMoves: 16 }));
     deepDone(f, 0);
-    expect(shiftSaid(f)!.event).toContain("要不要换成「认真」");
+    expect(shiftSaid(f)!.event).toContain("要不要换成「认真下」");
     expect(shiftSaid(f)!.fallback).toEqual({ kind: "adapt-up-2" });
     expect(f.posts.filter((p) => p.type === "shift-offer")).toEqual([{ type: "shift-offer", game: "gomoku", dir: "up", level: "normal" }]);
     expect(ledgerOf(f).find((i: { key: string }) => i.key === "shift-up")).toMatchObject({ kind: "chou", text: "你突然变强，她到现在不服" });
@@ -1804,7 +1820,7 @@ describe("水平突变", () => {
     expect(e.event).toContain("很晚了");
     expect(e.event).toContain("今天已经连着下了 4 盘");
     expect(e.event).toContain("现在 01:00");
-    expect(e.event).toContain("要不要先换成「手下留情」");
+    expect(e.event).toContain("要不要先换成「陪你玩」");
     expect(e.style).toContain("不要说他变差了、不要笑他");
     expect(e.fallback).toEqual({ kind: "adapt-down-0" });
     expect(f.posts.find((p) => p.type === "shift-offer")).toEqual({ type: "shift-offer", game: "gomoku", dir: "down", level: "easy" });
@@ -2858,7 +2874,7 @@ describe("棋缘 Q3（docs/board-games/bond.md §3.4、§3.7、§3.8）", () => 
     const offer = lastOf(f, "album").offer;
     const id = f.index()[0].id;
     expect(offer).toMatchObject({ recordId: id, game: "gomoku", full: false });
-    expect(offer.reasons).toContain("第一次在「认真」赢她");
+    expect(offer.reasons).toContain("第一次在「认真下」赢她");
     // 小结里带着她记下的事
     expect(f.rounds[0].summary).toContain("；她记下了：第 8 手翻盘，她到现在不服");
     f.page({ type: "album-add", recordId: id });
@@ -3019,7 +3035,7 @@ describe("残局", async () => {
 });
 
 describe("事迹（接口 1.37，src/deeds.ts）", () => {
-  it("第一次赢她「认真」：报 first-win，再赢不报；「手下留情」赢不报", () => {
+  it("第一次赢她「认真下」：报 first-win，再赢不报；「陪你玩」赢不报", () => {
     // （测试的 rng 是常数：同一秒里第二局的记录 id 会撞，所以让时间走起来）
     let t = Date.UTC(2026, 10, 17, 12);
     const f = fake({ deeds: true, now: () => (t += 60_000) });
@@ -3030,7 +3046,7 @@ describe("事迹（接口 1.37，src/deeds.ts）", () => {
     f.begin();
     playLong(f, 32);
     f.page(end({ result: "you" }));
-    expect(f.deeds.filter((d) => d.kind === "first-win")).toEqual([{ kind: "first-win", weight: "medium", text: "第一次在五子棋里赢了她「认真」那一档。", ref: "gomoku:normal" }]);
+    expect(f.deeds.filter((d) => d.kind === "first-win")).toEqual([{ kind: "first-win", weight: "medium", text: "第一次在五子棋里赢了她「认真下」那一档。", ref: "gomoku:normal" }]);
     f.begin();
     playLong(f, 33);
     f.page(end({ result: "you" }));
@@ -3048,7 +3064,7 @@ describe("事迹（接口 1.37，src/deeds.ts）", () => {
     expect(f.deeds.filter((d) => d.kind === "album")).toEqual([]);
     f.page({ type: "album-add", recordId: id });
     expect(f.posts.filter((p) => p.type === "album-added").at(-1)).toEqual({ type: "album-added", recordId: id, id });
-    expect(f.deeds.filter((d) => d.kind === "album")).toEqual([{ kind: "album", weight: "small", text: "把一盘五子棋收进了棋谱本（第一次在「认真」赢她）。", ref: id }]);
+    expect(f.deeds.filter((d) => d.kind === "album")).toEqual([{ kind: "album", weight: "small", text: "把一盘五子棋收进了棋谱本（第一次在「认真下」赢她）。", ref: id }]);
     // 已经在本子里：收不进，不再报
     f.page({ type: "album-add", recordId: id });
     expect(f.deeds.filter((d) => d.kind === "album")).toHaveLength(1);
@@ -3131,6 +3147,19 @@ describe("封盘（docs/board-games-ui.md U2）", () => {
     const rows = f.index();
     expect(rows[0]).toMatchObject({ id, turns: 6, result: "you" });
     expect(rows).toHaveLength(1);
+  });
+
+  it("来回换棋种：同一盘切回来几次，她只提一句「接着下」", () => {
+    const f = fake();
+    f.page({ type: "ready" });
+    f.begin();
+    f.play(4);
+    const said = f.reacts.length;
+    for (let k = 0; k < 3; k++) {
+      f.page({ type: "seal", game: "gomoku", snap: SNAP(4) });
+      f.page({ type: "unseal", game: "gomoku" });
+    }
+    expect(f.reacts.slice(said).filter((r) => r.line?.kind === "seal-back")).toHaveLength(1);
   });
 
   it("封着五子棋去下象棋：象棋另开一份记录，五子棋那份不动；象棋下完不碰五子棋封着的那盘", () => {
@@ -3309,7 +3338,7 @@ describe("调试模式（docs/board-games/debug-mode.md「调试模式」）", (
     expect(f.index()[1].debug).toBe(true);
   });
 
-  it("关掉以后第一次赢她「认真」照常报事迹（Proxy 记到了）", () => {
+  it("关掉以后第一次赢她「认真下」照常报事迹（Proxy 记到了）", () => {
     const f = fake({ deedProxy: true, now: ticking() });
     f.page({ type: "ready" });
     f.page({ type: "prefs", prefs: { debug: { on: true, as: null } } });

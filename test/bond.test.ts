@@ -62,7 +62,7 @@ describe("默契怎么攒（§3.1）", () => {
     }
   });
 
-  it("第一次：赢她（每种棋每一档一次）、第一次下完一种棋，各 3；她第一次赢你「认真」是 0 分的记号", () => {
+  it("第一次：赢她（每种棋每一档一次）、第一次下完一种棋，各 3；她第一次赢你「认真下」是 0 分的记号", () => {
     const d = emptyBond();
     const o = addGame(d, game({ result: "you" }));
     expect(o.firsts).toEqual(["win:gomoku:normal", "game:gomoku"]);
@@ -179,7 +179,7 @@ describe("阶段（§3.2）", () => {
     expect(stageFor(d)).toBe(1);
   });
 
-  it("老对手还要双方各赢过对方一盘「认真」以上", () => {
+  it("老对手还要双方各赢过对方一盘「认真下」以上", () => {
     const d = emptyBond();
     d.total = 400;
     d.days = Array.from({ length: 30 }, (_, k) => `2026-10-${String(k + 1).padStart(2, "0")}`);
@@ -296,7 +296,7 @@ describe("她记下的事（§3.3）", () => {
 
   it("恩：第一次在「认真 / 全力」赢她；零大错的胜局；连输还接着下（她嘴上不说）", () => {
     const { g, out } = counted(game({ result: "you", level: "hard" }));
-    expect(eventsOf(g, out).map((e) => [e.kind, e.text])).toEqual([["en", "你第一次在「全力以赴」赢她"]]);
+    expect(eventsOf(g, out).map((e) => [e.kind, e.text])).toEqual([["en", "你第一次在「不留手」赢她"]]);
     const d = emptyBond();
     d.firsts = ["win:gomoku:normal", "game:gomoku"];
     const c = counted(game({ result: "you", blunders: 0 }), d);
@@ -349,7 +349,7 @@ describe("她记下的事（§3.3）", () => {
   it("每局最多提一件、1/3 的机会；同种棋、最近的优先；最近 5 局提过的、嘴上不说的、删了的、过去了的不挑", () => {
     const l = emptyLedger();
     record(l, [{ kind: "chou", key: "comeback", text: "第 31 手翻盘，她到现在不服" }], { at: T0, game: "gomoku", rec: "r1" });
-    record(l, [{ kind: "en", key: "first-win-hard", text: "你第一次在「全力以赴」赢她" }], { at: T0 + DAY, game: "go" });
+    record(l, [{ kind: "en", key: "first-win-hard", text: "你第一次在「不留手」赢她" }], { at: T0 + DAY, game: "go" });
     record(l, [{ kind: "en", key: "kept-on", text: "你连输了 3 盘还接着下", quiet: true }], { at: T0 + 2 * DAY, game: "gomoku" });
     expect(pickRecall(l, "gomoku", () => 0.5)).toBeNull();
     const x = pickRecall(l, "gomoku", () => 0.1);
@@ -358,7 +358,7 @@ describe("她记下的事（§3.3）", () => {
     // 接下来 4 局只剩围棋那件
     for (let k = 0; k < 4; k++) expect(pickRecall(l, "gomoku", () => 0)?.key).toBe("first-win-hard");
     expect(pickRecall(l, "gomoku", () => 0)?.key).toBe("comeback");
-    expect(recallText(l.items[1], "gomoku").state).toMatch(/^可以提的一件旧事（围棋）：11-02 你第一次在「全力以赴」赢她/);
+    expect(recallText(l.items[1], "gomoku").state).toMatch(/^可以提的一件旧事（围棋）：11-02 你第一次在「不留手」赢她/);
     expect(remove(l, x!.id)).toBe(true);
     record(l, [{ kind: "qu", key: "welsh", text: "你赖了赌注", crack: true }], { at: T0 + 9 * DAY, game: "gomoku" });
     settle(l);
@@ -399,6 +399,6 @@ describe("改名（wording.md）：存的数据不改键名，旧文件照读", 
       { id: "m3", at: T0, kind: "en", key: "first-win-hard", text: "你第一次在「全力」赢她", game: "xiangqi" },
       { id: "m4", at: T0, kind: "en", key: "clean", text: "你一局零大错赢了她（让着你）", game: "gomoku" },
     ] });
-    expect(old.items.map((x) => x.text)).toEqual(["你第一次在「全力以赴」赢她", "你一局零大错赢了她（手下留情）"]);
+    expect(old.items.map((x) => x.text)).toEqual(["你第一次在「不留手」赢她", "你一局零大错赢了她（陪你玩）"]);
   });
 });

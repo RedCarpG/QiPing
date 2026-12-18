@@ -51,7 +51,7 @@ describe("棋盘坐标字（coord-label.js）", () => {
   });
 });
 
-describe("「回车」小标签（.input .k）", () => {
+describe("侧边栏的淡字（--muted）", () => {
   const lin = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const lum = ([r, g, b]: number[]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   const over = (fg: number[], a: number, bg: number[]) => fg.map((v, i) => v * a + bg[i] * (1 - a));
@@ -70,11 +70,6 @@ describe("「回车」小标签（.input .k）", () => {
     return css.slice(k, css.indexOf("\n}", k));
   };
   const val = (text: string, name: string) => new RegExp(`${name}:\\s*([^;]+);`).exec(text)?.[1].trim() ?? "";
-
-  it("不再叠 opacity（叠上去只有 2.6:1）", () => {
-    const css = layoutCss();
-    expect(block(css, ".input .k")).not.toMatch(/^\s*opacity\s*:/m);
-  });
 
   const OPT = "docs/minigames/board-games/options";
   const files = ["web/theme.css", ...readdirSync(join(ROOT, OPT)).filter((f) => f.endsWith(".css")).map((f) => `${OPT}/${f}`)];

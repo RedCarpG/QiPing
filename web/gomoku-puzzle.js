@@ -462,7 +462,8 @@ export function createGomokuPuzzle(ctx) {
     if (!p || state === "wait") return { text: "残局 · 五子棋", win: false };
     if (state === "check") return { text: "残局 · 摆题", win: false };
     if (state === "done") return { text: `残局 · 做完了`, win: true };
-    return { text: `残局 · 你执${colorName()} · ${p.n} 手内连五`, win: false };
+    // 做着题时上沿左边不写（侧栏标题、题面都写着），读屏照旧念；右边「第 2 档 · 还有 3 手」照写
+    return { text: `残局 · 你执${colorName()} · ${p.n} 手内连五`, win: false, quiet: true };
   }
 
   function modeLine() {
@@ -599,7 +600,11 @@ export function createGomokuPuzzle(ctx) {
     } else if (state === "check") {
       box.append(el("p", "pr-ask", "她在摆题……"));
     } else {
-      box.append(el("div", "lbl", "这一题"));
+      // 「这一题」小标签不显示（下面紧跟着就是题），位置留着：后面几行不往上挪
+      const lbl = el("div", "lbl", "这一题");
+      lbl.dataset.gone = "";
+      lbl.setAttribute("aria-hidden", "true");
+      box.append(lbl);
       box.append(el("p", "pr-ask", `你执${colorName()}，${p.n} 手内连五。`));
       box.append(el("p", "pr-rule", p.kind === "vcf" ? "每一手都要冲四。她每一步都挑最难缠的挡法。" : "每一手都要逼她：冲四或者做活三。她每一步都挑最难缠的挡法。"));
       // 「提示」在题目下面（以前在盘边那一排）；H 键照旧

@@ -32,6 +32,8 @@ export interface Prefs {
   sheetMore?: boolean;
   /** 看过的花样：不在这里、又能用的是刚解锁的——新局笺的细则自动展开一次、按钮带小点；页面看过了写回来（src/access.ts 的 SHEET_VARIANTS）。 */
   seenNew?: string[];
+  /** 学会了就不再写的提示（`web/hints.js` 的 HINTS：从天元开过局、复盘过）。 */
+  hintsSeen?: string[];
   /** 棋缘页手卷上看过的那一段：比它高的那一段第一次看时落款、盖印；没有就当看过现在这一段（老玩家不补播）。 */
   bondSeen?: number;
   /** 哪天开过第一盘（本机日期 YYYY-MM-DD）：每天第一盘新局笺收起时盘中浮一个书法「请」字。 */
@@ -99,6 +101,11 @@ export interface Prefs {
    * 以前按总时间存的也是这四个字，照同名的每手档读，不用迁移。没记过的：五子棋看老存档的 blitz（开着当 fast），其余不限时（web/timing.js 的 limitOf）。
    */
   limit?: Partial<Record<GameId, Limit>>;
+  /**
+   * 性子（新局页「棋逢对手」下面那一行；docs/board-games/f4-design.md §2.8）：her 随她（带情绪下）· calm 收着（只照你的水平下）。
+   * 三种棋共用一个；没有就是随她。只在难度是「棋逢对手」的对弈里起作用（web/temper.js）。
+   */
+  temper?: Temper;
   /** 调试模式（设置最底下「调试（Debug）」；docs/board-games/debug-mode.md「调试模式」）：按棋缘解锁的都能用、把棋缘当作某一段；不改存档。 */
   debug: DebugPrefs;
 }
@@ -106,6 +113,10 @@ export interface Prefs {
 /** 限时的档。 */
 export const LIMITS = ["off", "fast", "mid", "slow"] as const;
 export type Limit = (typeof LIMITS)[number];
+
+/** 性子的两档：随她 · 收着。 */
+export const TEMPERS = ["her", "calm"] as const;
+export type Temper = (typeof TEMPERS)[number];
 
 /** 新局页的执子：随机 · 执先走的 · 执后走的。 */
 export const SIDES = ["random", "first", "second"] as const;
@@ -153,6 +164,10 @@ export function cleanPrefs(raw: Record<string, unknown>): Partial<Prefs> {
   if (typeof raw.openDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.openDay)) out.openDay = raw.openDay;
   const seenNew = cleanSeenNew(raw.seenNew);
   if (seenNew) out.seenNew = seenNew;
+  if (Array.isArray(raw.hintsSeen)) {
+    const hs = [...new Set(raw.hintsSeen.filter((x): x is string => typeof x === "string" && /^[a-z-]{1,24}$/.test(x)))].slice(0, 16);
+    if (hs.length) out.hintsSeen = hs;
+  }
   if (raw.textSize === "s" || raw.textSize === "m" || raw.textSize === "l") out.textSize = raw.textSize;
   if (raw.textV === 2) out.textV = 2;
   if (raw.motion === "normal" || raw.motion === "less" || raw.motion === "off") out.motion = raw.motion;
@@ -195,6 +210,7 @@ export function cleanPrefs(raw: Record<string, unknown>): Partial<Prefs> {
     for (const [k, v] of Object.entries(raw.limit as Record<string, unknown>)) if (isGame(k) && (LIMITS as readonly unknown[]).includes(v)) lm[k] = v as Limit;
     out.limit = lm;
   }
+  if ((TEMPERS as readonly unknown[]).includes(raw.temper)) out.temper = raw.temper as Temper;
   if (typeof raw.xqBar === "boolean") out.xqBar = raw.xqBar;
   if (typeof raw.xqStrong === "boolean") out.xqStrong = raw.xqStrong;
   if (typeof raw.afterTalk === "boolean") out.afterTalk = raw.afterTalk;

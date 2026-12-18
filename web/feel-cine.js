@@ -120,7 +120,9 @@ export function createCine(o) {
       on = true;
     }
     const H = card.clientHeight;
-    for (const b of bars) b.style.height = v.bars > 0 ? `${(H * v.bars).toFixed(2)}px` : "";
+    // 固定画面（web/stage.js）：黑边从窗口边压进来，多出来那一条（--stage-y）也要盖上
+    const out = parseFloat(card.ownerDocument?.documentElement?.style?.getPropertyValue?.("--stage-y") ?? "") || 0;
+    for (const b of bars) b.style.height = v.bars > 0 ? `${(H * v.bars + out).toFixed(2)}px` : "";
     wrap.style.scale = v.push > 1 ? v.push.toFixed(5) : "";
     card.style.setProperty("--cine-fade", v.fade.toFixed(4));
   }

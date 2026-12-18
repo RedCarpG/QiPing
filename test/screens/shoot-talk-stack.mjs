@@ -1,5 +1,6 @@
 // 宽、中窗口的「对话」：左下一行、开着从左下往上一列（css/talk.css，main.js renderChat / talkBox）的静帧。
 // node test/screens/shoot-talk-stack.mjs <输出目录> [场景,场景]（要 Playwright；仓库根目录跑）。场景名「尺寸-状态-深浅」：
+// 第三个参数（可选）：逗号隔开的几个 CSS 文件，截之前贴进页面（试样子用，比如另做的一版对话面板样式）。
 // 尺寸 wide 1200×780、big 1440×900、mid 900×640；状态 open 拉开、clear 拉开且指在上面（整列清楚）、closed 收着（她新说了两句）。图不进 git。
 import { createRequire } from "node:module";
 import { join, dirname } from "node:path";
@@ -25,6 +26,8 @@ const SAYS = [
 ];
 const LATER = [her("e", "嗯？想好了再下。", 8), her("f", "我等你。", 8)];
 const SCENES = (process.argv[3] || "wide-open-light,wide-open-dark,wide-clear-light,wide-closed-light,big-open-light,mid-open-light,mid-open-dark,mid-closed-dark").split(",");
+const { readFileSync } = await import("node:fs");
+const CSS = (process.argv[4] || "").split(",").filter(Boolean).map((f) => readFileSync(f, "utf8")).join("\n");
 const SIZE = { wide: [1200, 780], big: [1440, 900], mid: [900, 640] };
 const browser = await chromium.launch();
 for (const sc of SCENES) {
@@ -37,6 +40,7 @@ for (const sc of SCENES) {
   await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black", game: "gomoku" }), window.__boardGamesHush()), GOMOKU);
   await page.evaluate((l) => l.forEach((m) => window.__deliver(m)), [{ type: "record-id", id: "20261117-201500-a1b2" }, ...SAYS]);
   await page.waitForTimeout(600);
+  if (CSS) await page.addStyleTag({ content: CSS });
   await page.evaluate(() => document.getElementById("chat-toggle").click());
   await page.waitForTimeout(400);
   if (state === "closed") {

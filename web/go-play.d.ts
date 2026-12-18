@@ -20,6 +20,8 @@ export interface GoPlay {
   freeze(): Record<string, unknown> | null;
   thaw(s: Record<string, unknown>): void;
   readonly thinking: boolean;
+  /** 性子：带着性子下时她现在的情绪，不带是 null。 */
+  readonly temper: string | null;
   /** 页面要动画都停下（换页、收起时）。 */
   halt(): void;
   resize(px: number): void;

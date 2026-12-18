@@ -29,7 +29,7 @@ describe("「你是不是让我了」按难度分三种", () => {
     expect(a.style).toContain("别报任何数");
   });
 
-  it("口气里不放示例句（以前的示例和「手下留情」的事实相反）；叫不了模型时那句放得进 20 字", () => {
+  it("口气里不放示例句（以前的示例和「陪你玩」的事实相反）；叫不了模型时那句放得进 20 字", () => {
     for (const lv of levels) {
       const t = lettingTalk(lv, null);
       expect(t.style).not.toContain("我要是让你");

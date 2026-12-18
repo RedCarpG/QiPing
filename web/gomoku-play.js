@@ -11,7 +11,7 @@ import { herDoubts } from "./feel-moves.js";
 import { gomokuFocus, gomokuGood } from "./feel-moments.js";
 import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } from "./variants.js";
 import { DELTA, gomokuFeatures } from "./mimic.js";
-import { freshState, gomokuSurface, restraintOf, temperOf, temperPick } from "./temper.js";
+import { freshState, gomokuSurface, paceOf, paceWait, restraintOf, temperOf, temperPick } from "./temper.js";
 import { FORBID_NAME, forbidden } from "./renju.js";
 import { Search, WON, newMemory } from "./gomoku-ai.js";
 import { Analysis, buildPly, guidePick, reviewMove, suggest, threats, toPct } from "./gomoku-analysis.js";
@@ -63,6 +63,12 @@ export function createGomoku(ctx) {
   let mimicUsed = 0;
   // 性子（web/temper.js）：这一局的迟滞、换了几次
   let temperSt = freshState();
+  // 这一局开局时性子开着没有（新局页「性子」那一行；下着时改了下一局起用）
+  let temperGame = false;
+  /** 这一局她带着性子下：开局时开着、对弈、棋逢对手，镜子局等不带的除外（docs/board-games/f4-design.md §2.5）。 */
+  const temperLive = () => gameMode === "play" && !hand && temperGame && gameLevel === "adaptive" && !gameV.mirror;
+  /** 她现在的情绪（不带性子时一直是「平」）。 */
+  const moodNow = () => (temperLive() ? temperSt.mood : "平");
   // 开局前照新局页的默认（main.js 那时的 prefs 还没到：棋逢对手、对弈）；start、thaw 才定
   let gameLevel = "adaptive";
   let gameMode = "play";
@@ -198,6 +204,7 @@ export function createGomoku(ctx) {
     gameV = variantsFor("gomoku", p, { mode: gameMode });
     mimicUsed = 0;
     temperSt = freshState();
+    temperGame = Q2.temper.on;
     clock.stop();
     const adaptPlan = ctx.gomokuAdaptPlan?.() ?? null;
     // 「跟着你」：照插件推来的那一级下（还没推来时先用让着你）；指导里她落子用插件给的那一级（没有就照旧）
@@ -273,7 +280,7 @@ export function createGomoku(ctx) {
     const top = an.raws[n]?.ranked?.[0];
     const best = top ? toPct(top.score) : null;
     const second = r[0] ? toPct(r[0].score) : null;
-    if (!herDoubts({ ms, best, second, fast: gameV.blitz })) return null;
+    if (!herDoubts({ ms, best, second, fast: gameV.blitz, loose: paceOf(moodNow()).doubt })) return null;
     if (r[0]) return r[0].i;
     // 没有第二个候选：旁边一个空着的点
     const x = i % SIZE;
@@ -414,7 +421,7 @@ export function createGomoku(ctx) {
     let dropped = false;
     // 棋风学你（docs/board-games/bond.md §3.3）：对弈里照比例（镜子局每一手）等这个局面的分析，在差不多好的几手里挑像你的
     const landLike = (i, note) => {
-      const temperOn = gameMode === "play" && !hand && Q2.temper.on && gameLevel === "adaptive" && !gameV.mirror;
+      const temperOn = temperLive();
       if (gameMode !== "play" || hand || (!temperOn && !Q2.mimic.gomoku?.profile)) return land(i, note);
       const n = game.moves.length;
       // 五子棋招法紧：浅分析看着差不多的，换之前再用深一点的分析（根上带上这一步）核一次，还在 Δ 以内才换（bench/mimic-sim.mjs --verify 5）
@@ -483,7 +490,8 @@ export function createGomoku(ctx) {
       const ms = performance.now() - t0;
       // 等最短思考时间的这一会儿，先把落点上那张打过光的小图算上
       view.warmCell(i, herColor);
-      const wait = Math.max(0, minMs - ms);
+      // 性子：急、上头落得快，沉慢一点（web/temper.js 的 paceWait）
+      const wait = Math.max(0, paceWait(moodNow(), minMs, MIN_THINK_MS, gameV.blitz) - ms);
       const timer = setTimeout(() => {
         thinking = null;
         if (g !== gen) return;
@@ -877,6 +885,10 @@ export function createGomoku(ctx) {
     },
     get thinking() {
       return !!thinking;
+    },
+    /** 性子：这一局带不带（开局时定）、她现在的情绪；不带是 null（神色小印照旧）。 */
+    get temper() {
+      return started && temperLive() ? temperSt.mood : null;
     },
     get moves() {
       return game.moves.length;

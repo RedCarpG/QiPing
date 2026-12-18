@@ -31,7 +31,7 @@ const BOND = {
   },
   items: [
     { id: "a", date: "11-15", text: "第 31 手翻盘，她到现在不服", kind: "chou", tag: "仇", game: "gomoku", rec: "r1", stage: 3 },
-    { id: "b", date: "11-12", text: "你第一次在「全力以赴」赢她", kind: "en", tag: "恩", game: "xiangqi", rec: "r2", stage: 2 },
+    { id: "b", date: "11-12", text: "你第一次在「不留手」赢她", kind: "en", tag: "恩", game: "xiangqi", rec: "r2", stage: 2 },
     { id: "c", date: "11-11", text: "你一局悔了 5 次棋", kind: "qu", tag: "趣", game: "gomoku", stage: 2 },
     { id: "d", date: "11-10", text: "她连赢了你 3 盘", kind: "qu", tag: "趣", game: "gomoku", stage: 2 },
   ],

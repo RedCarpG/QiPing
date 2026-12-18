@@ -44,7 +44,7 @@ export const TEMPER_PREF = {
   沉: () => 0,
 };
 
-/** 落子节奏：minMs 的倍数、犹豫概率的倍数。（页面里改 wait 时用，这一版还没接。） */
+/** 落子节奏：minMs 的倍数、犹豫的倍数（0 不犹豫；大于 1 前两个候选差得更多也犹豫）。三个 *-play.js 的 land 用 paceWait。 */
 const PACE = {
   平: { mul: 1, doubt: 1 },
   得意: { mul: 0.7, doubt: 1 },
@@ -55,6 +55,36 @@ const PACE = {
 export function paceOf(mood) {
   return PACE[mood] ?? PACE.平;
 }
+
+/** 沉的时候最多多想这么久（毫秒）。 */
+export const SLOW_MAX = 1500;
+
+/**
+ * 她这一手要停够多久（毫秒，从开始想算起）：照情绪把 minMs 乘上 PACE 的倍数，不低于 floor（MIN_THINK_MS），最多多想 SLOW_MAX。
+ * 快棋（blitz）只快不慢：钟本来就短，情绪不加长她想的时间。搜索本身不改，所以只动得了「搜完以后还要等多久」。
+ */
+export function paceWait(mood, minMs, floor, blitz = false) {
+  const mul = paceOf(mood).mul;
+  if (mul >= 1 && blitz) return minMs;
+  return Math.max(floor, Math.min(minMs + SLOW_MAX, Math.round(minMs * mul)));
+}
+
+/** 设置「棋伴」里「性子」两档的说明（docs/wording.md「性子」）。 */
+export const TEMPER_NOTE = {
+  her: "随她：难度是棋逢对手时，她下棋带点脾气：领先了会松一口气，被追急了会赶，上头了先吃了再说。棋力还是你这一档的，只是下法像人。下着时改了，下一局起用。",
+  calm: "收着：她只照你的水平下，不带情绪。下着时改了，下一局起用。",
+};
+
+/**
+ * 神色小印（棋盘右边那一条上头，docs/board-games/f4-design.md §2.7、§6 的 B：同一枚方印，只变印法和墨色）。
+ * ch 印上的字，say 悬停那一句；平不出印。
+ */
+export const TEMPER_STAMP = {
+  得意: { ch: "得", say: "她松了一口气" },
+  急: { ch: "急", say: "她有点急了" },
+  上头: { ch: "冲", say: "她只看得见子了" },
+  沉: { ch: "沉", say: "她沉得住气" },
+};
 
 const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 

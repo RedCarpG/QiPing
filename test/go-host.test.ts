@@ -91,7 +91,7 @@ describe("围棋（docs/go.md G1）", () => {
     f.page(goEnd({ result: "you", margin: 5.5 }));
     expect(endLineOf(f)).toEqual({ kind: "go-you-won", values: { margin: "2¾ 子", moves: 61 } });
     expect(f.records.at(-1)).toMatchObject({ name: "围棋 9 路最长连胜", value: 1, better: "higher" });
-    expect(f.rounds[0].summary).toBe("围棋 9 路（认真）：主人执黑，61 手，数子主人胜 2¾ 子（5.5 目）；她记下了：主人第一次在「认真」赢她");
+    expect(f.rounds[0].summary).toBe("围棋 9 路（认真下）：主人执黑，61 手，数子主人胜 2¾ 子（5.5 目）；她记下了：主人第一次在「认真下」赢她");
     expect(f.calls.at(-1)!.req).toMatchObject({ kind: "ending" });
     expect(f.calls.at(-1)!.req.state).toContain("结果：数子主人胜 2¾ 子（5.5 目）");
     const stats = JSON.parse(readFileSync(join(f.dir, "stats.json"), "utf8"));

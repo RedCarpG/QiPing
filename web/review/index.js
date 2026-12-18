@@ -23,6 +23,7 @@ import { WON } from "../gomoku-ai.js";
 import { Analysis, buildPly } from "../gomoku-analysis.js";
 import { turningPoints } from "../side.js";
 import { retryLive } from "./retry.js";
+import { markHint } from "../hints.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
 const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -218,6 +219,8 @@ function openReview(rv) {
   rv.retry = !gameEntry(rv.game).review.retry || rv.jieqi ? null : {};
   // 棋缘：真复盘过（停过 2 个转折点，或者开着、有操作 60 秒）告诉插件一次
   Object.assign(rv, { visited: new Set(), openedAt: performance.now(), lastAct: performance.now(), bondSent: false });
+  // 第一次复盘：「左右键一步步走」「对你有利」写出来；以后收进悬停（savePrefs 在下面）
+  rv.firstTime = markHint(S.prefs, "review");
   S.review = rv;
   S.prefs.tab = "review";
   // 复盘在右边「本局」那张纸里（压在记谱上面）：收起菜单、拉开那张纸

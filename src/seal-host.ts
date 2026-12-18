@@ -28,6 +28,9 @@ export function createSealHost(d: SealDeps) {
   const { S, records, seals, now, pushContext, sayLine, startGame, xqYou } = d;
   const parked: Partial<Record<SealGame, { live: Live | GoLive | XqLive; recordId: string | null; start: Extract<FromPage, { type: "game-start" }> | null }>> = {};
 
+  /** 这次 Cirra 开着时已经提过「接着下」的那几盘（按记录 id）：来回换棋种，同一盘只提一句。 */
+  const greeted = new Set<string>();
+
   const activeOf = (g: SealGame): Live | GoLive | XqLive | null => (g === "go" ? S.goLive : g === "xiangqi" ? S.xqLive : S.live);
   /** 那一局又成了现在这一局（别的棋这时都已经封了或者下完了：只留它一个，「悔棋」这些按哪局走才不会认错）。 */
   function setActive(g: SealGame, l: Live | GoLive | XqLive | null) {
@@ -58,6 +61,7 @@ export function createSealHost(d: SealDeps) {
   function unpark(game: SealGame) {
     const p = parked[game];
     const e = seals.get(game);
+    const rid = p?.recordId ?? e?.recordId ?? null;
     if (p) {
       setActive(game, p.live);
       records.resume(p.recordId);
@@ -67,6 +71,8 @@ export function createSealHost(d: SealDeps) {
     seals.delete(game);
     S.viewingLive = true;
     pushContext();
+    if (rid !== null && greeted.has(rid)) return;
+    if (rid !== null) greeted.add(rid);
     sayLine("seal-back", { game: GAMES[game] });
   }
 

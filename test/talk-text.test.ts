@@ -12,7 +12,7 @@ const plies = GAME.map((c, j) => parsePly(buildPly({ moves: GAME, k: j + 1, cell
 const view: GameView = { mode: "play", level: "normal", you: "black", moves: GAME, plies };
 const NOTES = ["主人常漏看横线上的活三（10 局 4 次）", "喜欢开局下天元右下", "最近 10 局 3 胜 7 负"];
 
-const EXAMPLE = `棋枰 · 五子棋 · 对弈（认真） · 主人执黑（X），她执白（O） · 第 9 手刚下完，轮到她
+const EXAMPLE = `棋枰 · 五子棋 · 对弈（认真下） · 主人执黑（X），她执白（O） · 第 9 手刚下完，轮到她
 
    A B C D E F G H I J K L M N O
 15 . . . . . . . . . . . . . . .
@@ -50,11 +50,11 @@ describe("§3.1 的例子", () => {
 
   it("桌宠输入框的一行：第 9 手，轮到她，局势对她有利（她必胜）", () => {
     const at9 = { ...view, moves: GAME.slice(0, 9), plies: plies.slice(0, 9) };
-    expect(contextLine(at9)).toBe("在和主人下五子棋（对弈·认真），第 9 手，轮到她，局势对她有利（她必胜）");
+    expect(contextLine(at9)).toBe("在和主人下五子棋（对弈·认真下），第 9 手，轮到她，局势对她有利（她必胜）");
     expect(contextLine(at9).length).toBeLessThanOrEqual(80);
   });
 
-  it("桌宠输入框的全文：不带棋风笔记；对弈（认真）里不带「现在下哪」的推荐", () => {
+  it("桌宠输入框的全文：不带棋风笔记；对弈（认真下）里不带「现在下哪」的推荐", () => {
     const full = contextFull(view);
     expect(full).not.toContain("棋风笔记");
     expect(full).not.toContain("推荐（现在");

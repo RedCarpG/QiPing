@@ -710,6 +710,8 @@ export function createJourneyUi(env) {
     // 每层的天（docs/board-games/gufeng-refs.md §5）：左边一列墨线小记号，提前看得到前面什么天；光影关着也画
     const skies = journeySkies(r.seed, r.game ?? env.game, L, r.serious ?? 0);
     const places = placeNames(r.seed, r.game ?? env.game, skies);
+    // 印下面的字：和印同字的（题、局、守）不写；两个字的（开局、精英、茶歇、棋摊、奇遇、关主）只在头一趟写，走过一趟以后只留印（悬停有全名）
+    const firstTrip = !data()?.history?.length;
     for (let l = 0; l < L; l++) {
       const ys = r.map.layers[l].map((n) => lay.pos[n.id]?.y).filter(Number.isFinite);
       if (!ys.length) continue;
@@ -752,9 +754,14 @@ export function createJourneyUi(env) {
         seal.setAttribute("aria-hidden", "true");
         for (const ch of isBoss ? [...(bossName || "主")] : [SEAL[n.type] ?? label[0]]) seal.append(el("span", "", ch));
         seal.style.rotate = `${p.rot}deg`;
-        const cap = el("span", "jr-cap", isBoss ? "关主" : label);
-        cap.setAttribute("aria-hidden", "true");
-        b.append(seal, cap);
+        const capText = isBoss ? "关主" : label;
+        const sealCh = isBoss ? "" : (SEAL[n.type] ?? label[0]);
+        b.append(seal);
+        if (capText !== sealCh && firstTrip) {
+          const cap = el("span", "jr-cap", capText);
+          cap.setAttribute("aria-hidden", "true");
+          b.append(cap);
+        }
         b.style.left = `${p.x}px`;
         b.style.top = `${p.y}px`;
         // 往上能到哪（以前窄窗口每格下面写一行「↑ 局 / 题」；现在路都画着，读屏照样念）

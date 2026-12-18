@@ -86,7 +86,9 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     await openPage(page, "talk");
     expect(await shown(page, "#mood")).toBe(true);
     expect("静思疑喜急").toContain(await page.evaluate(() => document.getElementById("mood-ch").textContent));
-    expect((await page.evaluate(() => document.getElementById("mood-say").textContent)).length).toBeGreaterThan(3);
+    // 神色那行小字不写在印旁边，在印的悬停里
+    expect(await page.evaluate(() => document.getElementById("mood-say").textContent)).toBe("");
+    expect((await page.evaluate(() => document.getElementById("mood").title)).length).toBeGreaterThan(3);
     // 下着时没有复盘——
     // 以前这里从菜单「复盘本局」进去看这一局的势（一笔水墨的线、转折点）；现在菜单里没有这一项，右边「本局」里也没有去复盘的地方
     await openPage(page, "review");
@@ -108,7 +110,8 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
       rows: document.querySelectorAll("#recs li").length,
       left: document.getElementById("left").textContent,
     }));
-    expect(log).toMatchObject({ olds: true, feed: true, on: "棋录", rows: 2, left: "留最近 200 局" });
+    // 「留最近 200 局」快到 200 局（180 起）才写，两局时不写
+    expect(log).toMatchObject({ olds: true, feed: true, on: "棋录", rows: 2, left: "" });
     // 一局一行：棋种小字印、输赢一枚印（赢朱底、输墨框），按天分组；不再写她说几句、你问几句
     const look = await page.evaluate(() => ({
       text: document.getElementById("recs").textContent,

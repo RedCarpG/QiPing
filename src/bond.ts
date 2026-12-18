@@ -11,7 +11,7 @@ export type BoardGame = "gomoku" | "go" | "xiangqi";
 export type BondLevel = "easy" | "normal" | "hard";
 export const BOARD_GAMES: readonly BoardGame[] = ["gomoku", "go", "xiangqi"];
 export const GAME_NAME: Record<BoardGame, string> = { gomoku: "五子棋", go: "围棋", xiangqi: "象棋" };
-export const LEVEL_TEXT: Record<BondLevel, string> = { easy: "手下留情", normal: "认真", hard: "全力以赴" };
+export const LEVEL_TEXT: Record<BondLevel, string> = { easy: "陪你玩", normal: "认真下", hard: "不留手" };
 
 /** §3.1 那张表：一件事加多少。Q1 用到 game、review、good、comeback、first；别的是以后的（邀约、赌注、闯关）。mark 是 0 分的记号（她赢过你「认真」）。 */
 /** teach：指导局里「她教你」的一件（docs/board-games/coaching.md §3.9、decisions.md §12 第 1 条：每件 +1，一局最多 2）。 */

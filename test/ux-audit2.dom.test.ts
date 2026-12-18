@@ -253,7 +253,7 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     expect(await page.evaluate(() => [...document.querySelectorAll("#p-ai .set-h")].map((e: any) => e.textContent.trim()))).toEqual(["下棋", "分析", "说话"]);
     // 设置那一页不再有这些
     expect(await page.evaluate(() => ["lbl-talk", "xq-engine", "day"].filter((i) => document.getElementById(i).closest("#p-settings")))).toEqual([]);
-    // 难度：点这里的「全力以赴」，新局页那一排跟着亮
+    // 难度：点这里的「不留手」，新局页那一排跟着亮
     await page.click('#p-ai [data-level="hard"]');
     const sent = await page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs").at(-1));
     expect(sent.prefs.level).toBe("hard");

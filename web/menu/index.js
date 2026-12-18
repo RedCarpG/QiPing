@@ -311,6 +311,7 @@ $("menu").addEventListener("keydown", (e) => {
     return;
   }
   if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  $("menu").dataset.keyed = "";
   const list = [...$("menu").querySelectorAll("button")].filter((b) => !b.hidden && b.offsetParent);
   const i = list.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
   const j = (i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length;

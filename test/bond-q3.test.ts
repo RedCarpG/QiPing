@@ -77,13 +77,13 @@ describe("棋谱本：收录规则（§3.4）", () => {
   });
   it("第一次赢她（每一档）、翻盘、零大错的胜局、≥ 2 次好棋、赌注局、出师", () => {
     const keys = (f: Partial<AlbumFacts>) => albumReasons(facts(f)).map((r) => r.key);
-    expect(albumReasons(facts({ firsts: ["win:gomoku:hard", "game:gomoku"] }))).toEqual([{ key: "first-win", text: "第一次在「全力以赴」赢她" }]);
+    expect(albumReasons(facts({ firsts: ["win:gomoku:hard", "game:gomoku"] }))).toEqual([{ key: "first-win", text: "第一次在「不留手」赢她" }]);
     // 别的棋的「第一次」不算到这一局
     expect(keys({ firsts: ["win:xiangqi:normal"] })).toEqual([]);
     expect(albumReasons(facts({ game: "xiangqi", comeback: { turn: 31 } }))[0].text).toBe("第 31 步翻盘");
     expect(albumReasons(facts({ result: "draw", comeback: { turn: 20 } }))[0].text).toBe("第 20 手翻盘，扳成了和棋");
     expect(keys({ blunders: 0 })).toEqual(["clean"]);
-    // 零大错要「认真」以上、对弈、赢了、你下了 ≥ 10 手
+    // 零大错要「认真下」以上、对弈、赢了、你下了 ≥ 10 手
     expect(keys({ blunders: 0, level: "easy" })).toEqual([]);
     expect(keys({ blunders: 0, mode: "guide" })).toEqual([]);
     expect(keys({ blunders: 0, yourMoves: 9 })).toEqual([]);
@@ -135,7 +135,7 @@ describe("棋谱本：存副本、对局记录删了还在、导出读回", () =
     records.end("you", false);
     records.flush(true);
     const album = new AlbumStore(join(dir, "album.json"), join(dir, "album"), { report: () => {} });
-    const r = album.add({ record: records.load(rec.id)!, reasons: [{ key: "first-win", text: "第一次在「认真」赢她" }], key: 9, stage: 1 });
+    const r = album.add({ record: records.load(rec.id)!, reasons: [{ key: "first-win", text: "第一次在「认真下」赢她" }], key: 9, stage: 1 });
     expect(r.ok).toBe(true);
     expect(album.add({ record: records.load(rec.id)!, reasons: [], key: null, stage: 1 })).toEqual({ ok: false, why: "have" });
     // 清掉对局记录（开着的插件里这一局已经下完，换一个新的 Records 当作下次打开）
@@ -146,7 +146,7 @@ describe("棋谱本：存副本、对局记录删了还在、导出读回", () =
     const again = new AlbumStore(join(dir, "album.json"), join(dir, "album"), { report: () => {} });
     const page = again.page(rec.id)!;
     expect(page.record.moves.map((m) => m.cell)).toEqual(GAME.slice(0, 9));
-    expect(pageView(page, false)).toMatchObject({ head: "五子棋 · 对弈 · 认真 · 执黑", result: "你赢", moves: 9, unit: "手", reasons: ["第一次在「认真」赢她"], key: 9, there: false });
+    expect(pageView(page, false)).toMatchObject({ head: "五子棋 · 对弈 · 认真下 · 执黑", result: "你赢", moves: 9, unit: "手", reasons: ["第一次在「认真下」赢她"], key: 9, there: false });
     // 放回对局记录
     const back = new Records(join(dir, "records"));
     expect(back.restore(page.record)).toBe(true);
@@ -248,10 +248,10 @@ describe("不再自己写长期记忆", () => {
 describe("一局完了的小结带棋缘的事（§3.7 round）", () => {
   const item = (kind: LedgerItem["kind"], text: string, quiet = false): LedgerItem => ({ id: "m1", at: 0, game: "gomoku", kind, key: kind, text, told: 0, ...(quiet ? { quiet } : {}) });
   it("她记下的一件（仇先）、赌的什么、到了新的一段；放不下 80 字的不带", () => {
-    const ex = roundExtras({ kept: [item("en", "你第一次在「认真」赢她"), item("chou", "第 31 手翻盘，她到现在不服")], bet: "输的人下一盘执后手", out: { stageUp: 2 } as never });
+    const ex = roundExtras({ kept: [item("en", "你第一次在「认真下」赢她"), item("chou", "第 31 手翻盘，她到现在不服")], bet: "输的人下一盘执后手", out: { stageUp: 2 } as never });
     expect(ex).toEqual(["她记下了：第 31 手翻盘，她到现在不服", "这局赌的是输的人下一盘执后手", "交情到了「棋友」"]);
     expect(roundExtras({ kept: [item("en", "你连输了 4 盘还接着下", true)], bet: null, out: null })).toEqual([]);
-    expect(roundSummary("五子棋（认真）：主人执黑，下到第 41 手连五，赢了你", ex)).toBe("五子棋（认真）：主人执黑，下到第 41 手连五，赢了你；她记下了：第 31 手翻盘，她到现在不服；这局赌的是输的人下一盘执后手；交情到了「棋友」");
+    expect(roundSummary("五子棋（认真下）：主人执黑，下到第 41 手连五，赢了你", ex)).toBe("五子棋（认真下）：主人执黑，下到第 41 手连五，赢了你；她记下了：第 31 手翻盘，她到现在不服；这局赌的是输的人下一盘执后手；交情到了「棋友」");
     // 放不下的那一段跳过，后面短的照带
     expect(roundSummary("一".repeat(45), ex)).toBe(`${"一".repeat(45)}；她记下了：第 31 手翻盘，她到现在不服；交情到了「棋友」`);
     expect([...roundSummary("一".repeat(70), ex)].length).toBeLessThanOrEqual(80);

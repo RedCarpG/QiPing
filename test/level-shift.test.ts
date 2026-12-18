@@ -119,14 +119,14 @@ describe("冷却、判了以后", () => {
 describe("给她的话（§6.3）", () => {
   it("水平说成和三档比：五子棋手下留情 G2、认真 G6、全力以赴 G8", () => {
     const r = (id: string) => CFG.ladder.find((x) => x.id === id)!.rating;
-    expect(tierWords(r("G2") - 100, CFG)).toBe("比手下留情还弱一点");
-    expect(tierWords(r("G2"), CFG)).toBe("和手下留情差不多");
-    expect(tierWords(r("G4"), CFG)).toBe("在手下留情和认真之间");
-    expect(tierWords(r("G6") - 70, CFG)).toBe("快到认真了");
-    expect(tierWords(r("G6"), CFG)).toBe("和认真差不多");
-    expect(tierWords(r("G8") + 100, CFG)).toBe("比全力以赴还强");
+    expect(tierWords(r("G2") - 100, CFG)).toBe("比陪你玩还弱一点");
+    expect(tierWords(r("G2"), CFG)).toBe("和陪你玩差不多");
+    expect(tierWords(r("G4"), CFG)).toBe("在陪你玩和认真下之间");
+    expect(tierWords(r("G6") - 70, CFG)).toBe("快到认真下了");
+    expect(tierWords(r("G6"), CFG)).toBe("和认真下差不多");
+    expect(tierWords(r("G8") + 100, CFG)).toBe("比不留手还强");
     // 象棋 X2 / X12 / X14
-    expect(tierWords(XQ.ladder.find((x) => x.id === "X12")!.rating, XQ)).toBe("和认真差不多");
+    expect(tierWords(XQ.ladder.find((x) => x.id === "X12")!.rating, XQ)).toBe("和认真下差不多");
   });
 
   it("下滑的由头：深夜在前、连着几盘其次，最多两件；隔了很久只在别的都没有时", () => {
@@ -138,30 +138,30 @@ describe("给她的话（§6.3）", () => {
 
   const SCORE = /\d{3,}|水平分|难度|升档|降档/;
   it("飞跃：不带数、不说难度；手动选档的提一句换高一档，「棋逢对手」不提；全力以赴没有更高的", () => {
-    const a = shiftTalk({ dir: "up", before: "和手下留情差不多", after: "快到认真了", stage: 1, manual: null, reasons: [] });
-    expect(a.event).toContain("她原来觉得主人和手下留情差不多，现在快到认真了");
+    const a = shiftTalk({ dir: "up", before: "和陪你玩差不多", after: "快到认真下了", stage: 1, manual: null, reasons: [] });
+    expect(a.event).toContain("她原来觉得主人和陪你玩差不多，现在快到认真下了");
     expect(a.event).not.toMatch(/\d/);
     expect(a.event).not.toMatch(SCORE);
     expect(a.event).not.toContain("换成");
     expect(a.style).toContain("偷偷练了");
     expect(a.fallback).toBe("adapt-up-1");
-    const m = shiftTalk({ dir: "up", before: "和认真差不多", after: "和认真差不多", stage: 3, manual: { level: "normal", offer: "hard" }, reasons: [] });
+    const m = shiftTalk({ dir: "up", before: "和认真下差不多", after: "和认真下差不多", stage: 3, manual: { level: "normal", offer: "hard" }, reasons: [] });
     expect(m.event).toContain("强了一截");
-    expect(m.event).toContain("要不要换成「全力以赴」");
+    expect(m.event).toContain("要不要换成「不留手」");
     expect(m.style).toContain("下战书");
-    expect(shiftTalk({ dir: "up", before: "a", after: "b", stage: 0, manual: { level: "hard", offer: null }, reasons: [] }).event).toContain("已经是「全力以赴」");
+    expect(shiftTalk({ dir: "up", before: "a", after: "b", stage: 0, manual: { level: "hard", offer: null }, reasons: [] }).event).toContain("已经是「不留手」");
   });
 
   it("下滑：温和、照由头问是不是累了；不笑他、不说变差、不说让着他；不写和三档比的话；开局说过好久没下就不再说", () => {
-    const d = shiftTalk({ dir: "down", before: "和认真差不多", after: "在手下留情和认真之间", stage: 4, manual: null, reasons: ["现在 00:40，很晚了", "今天已经连着下了 5 盘"] });
+    const d = shiftTalk({ dir: "down", before: "和认真下差不多", after: "在陪你玩和认真下之间", stage: 4, manual: null, reasons: ["现在 00:40，很晚了", "今天已经连着下了 5 盘"] });
     expect(d.event).toBe("（插件判断）主人最近这几盘下得比平常差不少。现在 00:40，很晚了；今天已经连着下了 5 盘。");
     expect(d.event).not.toMatch(SCORE);
-    expect(d.event).not.toContain("手下留情");
+    expect(d.event).not.toContain("陪你玩");
     expect(d.style).toContain("不要说他变差了、不要笑他、不要说你会让着他");
     expect(d.fallback).toBe("adapt-down-4");
     const m = shiftTalk({ dir: "down", before: "", after: "", stage: 2, manual: { level: "hard", offer: "normal" }, reasons: ["这几盘之前有 20 天没下了，手生"], awaySaid: true });
     expect(m.event).not.toContain("没下了");
-    expect(m.event).toContain("要不要先换成「认真」");
+    expect(m.event).toContain("要不要先换成「认真下」");
     expect(m.style).toContain("开局已经说过好久没下了");
   });
 

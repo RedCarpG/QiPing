@@ -145,7 +145,7 @@ export function createXiangqiJourney(ctx) {
   function levelAsk(full = false) {
     if (!lv) return "";
     const s = lv.spec;
-    if (s.type === "puzzle") return lv.p ? (full ? `你执红，${lv.p.n} 步杀：每一步都要将军，她每一步挑最难缠的应法。` : `${lv.p.n} 步杀。`) : "她在摆题……";
+    if (s.type === "puzzle") return lv.p ? (full ? `你执红，${lv.p.n} 步杀。` : `${lv.p.n} 步杀。`) : "她在摆题……";
     if (s.boss) return `关主「${xqBossById(s.boss)?.name}」：${full ? "你执红，" : ""}${s.limit} 步内赢下来${s.herFirst ? "（她先走）" : ""}。`;
     if (!full) {
       if (s.jieqi) return `揭棋：${s.limit} 步内将死她，或吃子多 ${s.jieqi.lead} 分。`;

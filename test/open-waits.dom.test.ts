@@ -12,13 +12,13 @@ import { openSavedTab } from "./helpers.js";
 type Msg = Record<string, unknown>;
 declare const window: unknown;
 
-// 执子随机（没挑过），难度「认真」（不等插件推「跟着你」那一级）
+// 执子随机（没挑过），难度「认真下」（不等插件推「跟着你」那一级）
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: false, adaptSeen: true, game: "gomoku", goSize: 9, goHandicap: 0, goGiver: "her", xqSide: "red", xqHandicap: "none", xqGiver: "her" };
 const KINDS = ["gomoku", "go", "xiangqi"] as const;
 type Kind = (typeof KINDS)[number];
 const MOVE: Record<Kind, string> = { gomoku: "move", go: "go-move", xiangqi: "xq-move" };
 const HER_FIRST: Record<Kind, string> = { gomoku: "black", go: "black", xiangqi: "red" };
-// 围棋她的搜索按模拟次数算，假时钟停着时一段切片算满步数上限，「认真」那档一手要真时间几十秒：用「让着你」（测的是什么时候落，不是落哪）
+// 围棋她的搜索按模拟次数算，假时钟停着时一段切片算满步数上限，「认真下」那档一手要真时间几十秒：用「让着你」（测的是什么时候落，不是落哪）
 const LEVEL: Record<Kind, string> = { gomoku: "normal", go: "easy", xiangqi: "normal" };
 
 let server: Server;

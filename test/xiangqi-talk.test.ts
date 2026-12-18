@@ -62,7 +62,7 @@ describe("给模型的文字（§3.3）", () => {
     const { g, texts } = line(DESIGN);
     const v: XqView = { mode: "play", level: "normal", you: RED, startFen: START_FEN, moves: g.moves, texts, plies: [], handicap: "none", giver: "her" };
     const s = xqStateText(v);
-    expect(s).toContain("棋枰 · 象棋 · 对弈（认真） · 主人执红（大写），她执黑（小写） · 第 20 步刚下完（第 10 回合），轮到主人");
+    expect(s).toContain("棋枰 · 象棋 · 对弈（认真下） · 主人执红（大写），她执黑（小写） · 第 20 步刚下完（第 10 回合），轮到主人");
     expect(s).toContain("开局：中炮过河车对屏风马平炮兑车");
     expect(s).toContain("记谱：1. 炮二平五 马8进7");
     expect(s).toContain("最后一步：她 马8进7（h5→g3），吃了主人的三路兵（g3）");
@@ -70,7 +70,7 @@ describe("给模型的文字（§3.3）", () => {
     expect(s).toContain("（这一步的分析还在算：别评价谁好谁坏）");
     expect(s).toContain("马 g3（7 路，过河）、c7（3 路）");
     expect(xqRound(v, 20)).toBe(10);
-    expect(xqContextLine(v)).toBe("在和主人下象棋（对弈·认真），第 10 回合，轮到主人，主人少一个兵");
+    expect(xqContextLine(v)).toBe("在和主人下象棋（对弈·认真下），第 10 回合，轮到主人，主人少一个兵");
   });
 
   it("有了分析：形势、威胁、主人上一步、她这一步；对弈里不给推荐，指导里给", () => {

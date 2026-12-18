@@ -83,10 +83,10 @@ describe("收进棋谱本", () => {
   it("为什么收取第一条算法写的；只有「你自己收的」不写理由", () => {
     const h = host();
     reportAlbum(h.cirra, { id: "a", game: "gomoku", reasons: [{ key: "you", text: "你自己收的" }] });
-    reportAlbum(h.cirra, { id: "b", game: "gomoku", reasons: [{ key: "first-win", text: "第一次在「认真」赢她" }, { key: "goods", text: "这局下出了 3 次好棋" }] });
+    reportAlbum(h.cirra, { id: "b", game: "gomoku", reasons: [{ key: "first-win", text: "第一次在「认真下」赢她" }, { key: "goods", text: "这局下出了 3 次好棋" }] });
     expect(h.got.map((d) => [d.ref, d.text])).toEqual([
       ["a", "把一盘五子棋收进了棋谱本。"],
-      ["b", "把一盘五子棋收进了棋谱本（第一次在「认真」赢她）。"],
+      ["b", "把一盘五子棋收进了棋谱本（第一次在「认真下」赢她）。"],
     ]);
   });
 
@@ -102,7 +102,7 @@ describe("收进棋谱本", () => {
 });
 
 describe("第一次赢她", () => {
-  it("只认「认真」和「全力以赴」两档，手下留情、别的 key 不报", () => {
+  it("只认「认真下」和「不留手」两档，手下留情、别的 key 不报", () => {
     const h = host();
     reportFirstWins(h.cirra, ["win:gomoku:easy", "win:go:normal", "game:go", "lost:go:hard", "win:xiangqi:hard"]);
     expect(h.got.map((d) => d.ref)).toEqual(["go:normal", "xiangqi:hard"]);

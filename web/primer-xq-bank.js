@@ -106,7 +106,7 @@ export const PUZZLES = [
     expect: 9,
     fen: START,
     squares: ["d0", "e0", "f0", "d1", "e1", "f1", "d2", "e2", "f2"],
-    ask: "点出红方九宫的 9 个点（点错了再点一下取消），点完按「好了」。",
+    ask: "点出红方九宫的 9 个点。",
     hints: ["九宫是下面画叉的那一块：三条竖线、三条横线交出来 9 个点。", { mark: ["e1"] }, {}],
   },
   {
@@ -118,7 +118,7 @@ export const PUZZLES = [
     expect: 5,
     place: "Ke0 Ad0 Af0 Bc0 Bg0 Nb0 Nh0 Ra0 Ri0 Cb2 Ch2 ke9 ad9 af9 bc9 bg9 nb9 nh9 ra9 ri9 cb7 ch7 pa6 pc6 pe6 pg6 pi6",
     squares: ["a3", "c3", "e3", "g3", "i3"],
-    ask: "红兵都拿走了。点出开局时五个红兵站的点，点完按「好了」。",
+    ask: "红兵都拿走了。点出开局时五个红兵站的点。",
     hints: ["和对面黑卒对着看：隔着河，一边五个，隔一条线一个。", { mark: ["a3"] }, {}],
   },
   {
@@ -154,7 +154,7 @@ export const PUZZLES = [
     expect: 2,
     fen: START,
     squares: ["b2", "h2"],
-    ask: "点出红方的两个炮，点完按「好了」。",
+    ask: "点出红方的两个炮。",
     hints: ["炮在兵后面一排，离边上隔一条线。", { mark: ["b2", "h2"] }, {}],
   },
   { id: "xq-pan-x", lesson: "pan", role: "exam", kind: "square", fen: START, squares: ["e8"], ask: "点出黑方九宫正中间那一点。", hints: ["九宫三横三竖，正中间就是两条斜线交叉的地方。", { mark: ["e8"] }, {}] },
@@ -179,7 +179,7 @@ export const PUZZLES = [
     from: "c4",
     expect: 11,
     place: "Kd0 kf9 Rc4 Pf4 pc7",
-    ask: "点出这个车能去的所有点（能吃的子也算），点完按「好了」。",
+    ask: "点出这个车能去的所有点（能吃的子也算）。",
     hints: ["上下左右四个方向一直走，碰到子就停：对方的子能吃，自己的子过不去。", { mark: ["c7", "e4"] }, {}],
   },
   {
@@ -251,7 +251,7 @@ export const PUZZLES = [
     from: "e4",
     expect: 8,
     place: "Kd0 kf9 Ne4",
-    ask: "点出这匹马能跳到的点，点完按「好了」。",
+    ask: "点出这匹马能跳到的点。",
     hints: ["先直着走一格，再往外斜着走一格：四个方向，每个方向两个点。", { mark: ["d6", "f6"] }, {}],
   },
   {
@@ -262,7 +262,7 @@ export const PUZZLES = [
     from: "a4",
     expect: 4,
     place: "Kd0 kf9 Na4",
-    ask: "马在边上。点出它能跳到的点，点完按「好了」。",
+    ask: "马在边上。点出它能跳到的点。",
     hints: ["靠着边，往外那一边跳不出去，点就少了。", { mark: ["b6", "c5"] }, {}],
   },
   {
@@ -364,7 +364,7 @@ export const PUZZLES = [
     capturesOnly: true,
     expect: 3,
     place: "Kd0 kf9 Ce4 Pe5 ne7 pf4 rh4 cc4 pa4",
-    ask: "点出这个炮现在能吃的子，点完按「好了」。",
+    ask: "点出这个炮现在能吃的子。",
     hints: ["四个方向各看一遍：隔正好一个子的那个，才吃得到。", { mark: ["e7"] }, {}],
   },
   {
@@ -387,7 +387,7 @@ export const PUZZLES = [
     quiet: true,
     expect: 8,
     place: "Kd0 kf9 Cc2 Nf2 pc5",
-    ask: "不吃子的时候，这个炮能走到哪？点出来，点完按「好了」。",
+    ask: "不吃子的时候，这个炮能走到哪？点出来。",
     hints: ["不吃子时炮和车一样：直着走，碰到子就停。", { mark: ["c4", "e2"] }, {}],
   },
   {
@@ -422,7 +422,7 @@ export const PUZZLES = [
     from: "e2",
     expect: 4,
     place: "Kd0 Be2 kf9 pa6",
-    ask: "点出这个相能去的点，点完按「好了」。",
+    ask: "点出这个相能去的点。",
     hints: ["相走「田」字：斜着走两格。", { mark: ["c0", "g4"] }, {}],
   },
   {
@@ -461,7 +461,7 @@ export const PUZZLES = [
     from: "e1",
     expect: 4,
     place: "Ke0 Ae1 kd9 pa6",
-    ask: "点出这个仕能去的点，点完按「好了」。",
+    ask: "点出这个仕能去的点。",
     hints: ["仕在九宫里斜着走一格。", { mark: ["d2"] }, {}],
   },
   {
@@ -501,8 +501,8 @@ export const PUZZLES = [
   },
 
   // ── 第六课 · 兵 ──
-  { id: "xq-bing-1", lesson: "bing", role: "try", kind: "targets", from: "e3", expect: 1, place: "Kd0 kf9 Pe3", ask: "点出这个兵能走的点，点完按「好了」。", hints: ["兵还没过河。", { mark: ["e4"] }, {}] },
-  { id: "xq-bing-2", lesson: "bing", role: "drill", kind: "targets", from: "e6", expect: 3, place: "Kd0 kf9 Pe6", ask: "这个兵过河了。点出它能走的点，点完按「好了」。", hints: ["过了河，往前、往左、往右各一格。", { mark: ["d6", "f6"] }, {}] },
+  { id: "xq-bing-1", lesson: "bing", role: "try", kind: "targets", from: "e3", expect: 1, place: "Kd0 kf9 Pe3", ask: "点出这个兵能走的点。", hints: ["兵还没过河。", { mark: ["e4"] }, {}] },
+  { id: "xq-bing-2", lesson: "bing", role: "drill", kind: "targets", from: "e6", expect: 3, place: "Kd0 kf9 Pe6", ask: "这个兵过河了。点出它能走的点。", hints: ["过了河，往前、往左、往右各一格。", { mark: ["d6", "f6"] }, {}] },
   {
     id: "xq-bing-3",
     lesson: "bing",
@@ -540,7 +540,7 @@ export const PUZZLES = [
     ask: "三步把兵拱到黑方九宫的角上（圈着的那一点，她不动）。",
     hints: ["兵一次一格，一直往前。", { mark: ["d5"] }, { demo: ["d4d5", "d5d6", "d6d7"] }],
   },
-  { id: "xq-bing-x", lesson: "bing", role: "exam", kind: "targets", from: "a6", expect: 2, place: "Kd0 kf9 Pa6", ask: "这个兵在边上。点出它能走的点，点完按「好了」。", hints: ["过了河：往前、往旁边；边上只有一边。", { mark: ["a7", "b6"] }, {}] },
+  { id: "xq-bing-x", lesson: "bing", role: "exam", kind: "targets", from: "a6", expect: 2, place: "Kd0 kf9 Pa6", ask: "这个兵在边上。点出它能走的点。", hints: ["过了河：往前、往旁边；边上只有一边。", { mark: ["a7", "b6"] }, {}] },
 
   // ── 第七课 · 帅 ──
   {
@@ -551,7 +551,7 @@ export const PUZZLES = [
     from: "e1",
     expect: 3,
     place: "Ke1 kd9 Ra5",
-    ask: "点出帅能走的点，点完按「好了」。",
+    ask: "点出帅能走的点。",
     hints: ["帅在九宫里横竖走一格；有一格走过去会和黑将脸对脸。", { mark: ["e0", "f1"] }, {}],
   },
   {
