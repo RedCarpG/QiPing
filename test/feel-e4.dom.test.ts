@@ -109,7 +109,7 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
     expect(s.remaining).toBeGreaterThan(FULL - 100);
     expect(s.seal).toBe("你胜");
     expect(s.sealOpacity).toBe(0);
-    expect(s.status).toContain("你赢了");
+    expect(s.status).toContain("你胜");
     for (const v of Object.values(END_DUR)) expect(v).toBeLessThanOrEqual(1800);
     await page.clock.runFor(KEY.dur + 400);
     expect(await bigInk(page)).toBeGreaterThan(0);
@@ -118,7 +118,7 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
     expect(s).toMatchObject({ busy: false, spinning: false, seal: "你胜", sealClass: "solid", bigInline: "" });
     expect(s.sealOpacity).toBeGreaterThan(0.8);
     expect(await bigInk(page)).toBe(0);
-    // 大字和印播完，右边的笺拉开、停一下换到复盘这一局，上沿换成复盘那一行（以前这里还是「你赢了」）；播的时候是结果（上面那一句）
+    // 大字和印播完，右边的笺拉开、停一下换到复盘这一局，上沿换成复盘那一行（以前这里还是结果那一句）；播的时候是结果（上面那一句）
     expect(s.status).toBe("复盘 · 第 9 / 9 手");
     await page.close();
   });
@@ -180,7 +180,7 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
     expect(s.seal).toBe("你胜");
     // 静着的字撤掉就是播完了，动效「关」直接进复盘这一局，上沿换成复盘那一行（以前和开始时一样）；读屏念的结果开始时已经念了
     expect(s.status).toBe("复盘 · 第 9 / 9 手");
-    expect(status).toContain("你赢了");
+    expect(status).toContain("你胜");
     await page.close();
   });
 

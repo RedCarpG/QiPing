@@ -66,6 +66,8 @@ describe.skipIf(!pw)("「对话」打开、下完、来新话时滚到哪（页�
     }
   };
   /** 离底还有多少像素；能不能滚（一列放不下才有意义）；最后一行是谁。 */
+  /** 「在最底」差多少以内：固定画面缩放以后 scrollTop 按窗口的真像素取整，到了底也可能差一两个 CSS 像素 */
+  const BOTTOM = 3;
   const where = (page: Page) =>
     page.evaluate(() => {
       const f = document.getElementById("feed");
@@ -107,7 +109,7 @@ describe.skipIf(!pw)("「对话」打开、下完、来新话时滚到哪（页�
       const s = await where(page);
       expect(s.open, `${w}`).toBe(true);
       expect(s.over, `${w}：一列放得下就测不出来`).toBeGreaterThan(40);
-      expect(s.gap, `${w}`).toBeLessThan(2);
+      expect(s.gap, `${w}`).toBeLessThan(BOTTOM);
       expect(s.last, `${w}`).toContain("急了");
       await page.close();
     }
@@ -123,7 +125,7 @@ describe.skipIf(!pw)("「对话」打开、下完、来新话时滚到哪（页�
     await toggle(page);
     const s = await where(page);
     expect(s.over).toBeGreaterThan(40);
-    expect(s.gap).toBeLessThan(2);
+    expect(s.gap).toBeLessThan(BOTTOM);
     expect(s.last).toContain("第 14 句");
     await page.close();
   }, 30_000);
@@ -153,16 +155,16 @@ describe.skipIf(!pw)("「对话」打开、下完、来新话时滚到哪（页�
       const page = await open({ motion });
       await say(page, SAYS.slice(0, 12));
       await toggle(page);
-      expect((await where(page)).gap, `${motion}`).toBeLessThan(2);
+      expect((await where(page)).gap, `${motion}`).toBeLessThan(BOTTOM);
       await say(page, SAYS.slice(12));
       if (motion === "off") {
         // 不做平滑滚动：这一帧就到底
         await page.clock.runFor(50);
-        expect((await where(page)).gap, "关：直接到底").toBeLessThan(2);
+        expect((await where(page)).gap, "关：直接到底").toBeLessThan(BOTTOM);
       }
       await settle(page);
       const s = await where(page);
-      expect(s.gap, `${motion}`).toBeLessThan(2);
+      expect(s.gap, `${motion}`).toBeLessThan(BOTTOM);
       expect(s.last, `${motion}`).toContain("第 14 句");
       await page.close();
     }

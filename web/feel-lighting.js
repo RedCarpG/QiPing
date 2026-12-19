@@ -46,7 +46,9 @@ export function edgesOf(wrap) {
   // 固定画面（web/stage.js）：卡片只是中间那块安全区，桌面铺到整个窗口，四边都伸到窗口边
   if (wrap.ownerDocument?.documentElement?.dataset.stage === "fixed") {
     const win = wrap.ownerDocument.defaultView;
-    return { l: out(w.left), t: out(w.top), r: out((win?.innerWidth ?? w.right) - w.right), b: out((win?.innerHeight ?? w.bottom) - w.bottom) };
+    // 入场收走后整桌往右滑回原位（main.js onStage）：滑的那一截先往右多铺上
+    const slide = Number(wrap.dataset?.slide) || 0;
+    return { l: out(w.left), t: out(w.top), r: out((win?.innerWidth ?? w.right) - w.right + slide), b: out((win?.innerHeight ?? w.bottom) - w.bottom) };
   }
   const c = card.getBoundingClientRect();
   return { l: out(w.left - c.left), t: EXT, r: out(c.right - w.right), b: out(c.bottom - w.bottom) };

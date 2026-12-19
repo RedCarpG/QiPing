@@ -539,6 +539,10 @@ body {
   -webkit-mask: url("../img/garden/bamboo.svg") center / 100% 100% no-repeat;
   mask: url("../img/garden/bamboo.svg") center / 100% 100% no-repeat;
 }
+/* 入场时整桌往左挪，棋盘中心落在窗口左起 0.382（main.js gateAt 量好挂 --entry-dx）；挑了棋往右滑回原位（main.js onStage） */
+:root.entering #wrap {
+  translate: var(--entry-dx, 0px) 0;
+}
 :root.entering #bar,
 :root.entering #wrap > :not(#props, #stage, .look, #steam),
 :root.entering .card > .side {

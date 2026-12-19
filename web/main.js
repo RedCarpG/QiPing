@@ -14,7 +14,7 @@
 import { SLIDE_ID, delaySlide, onSlideEnd, padMax, playSlide, prePad, slideEnd, slidePad, sliding } from "./board-slide.js";
 import { resumeAnalysis } from "./play/index.js";
 import { createBoardView } from "./board-view.js";
-import { finishPlays, motion, onMotion, play as playFx, setMotionPref, still } from "./motion.js";
+import { finishPlays, full, motion, onMotion, play as playFx, setMotionPref, still } from "./motion.js";
 import { LATE_MS, createEntrance, dayOf, shouldWait } from "./entrance.js";
 import { setCoordsQuiet } from "./coord-label.js";
 import { slipsAnim } from "./slips-anim.js";
@@ -80,6 +80,11 @@ import { TEMPER_NOTE, TEMPER_STAMP } from "./temper.js";
 import { bondHidden, gomokuBest, modelNote, moodOf, paintBondTab, renderBondPage, renderDesk, renderSide, setNote } from "./menu/pages.js";
 import { retryClick, retryFound, retryGiveUp, retryLive, setRetryHover } from "./review/retry.js";
 import { installTestHooks, sceneApi } from "./test-hooks.js";
+/** 入场时棋盘中心在窗口左起的几成（黄金分割）；挑了棋以后整桌往右滑回原位，滑多久（毫秒） */
+const ENTRY_GOLD = 0.382;
+const ENTRY_SLIDE_MS = 760;
+/** 入场时 #wrap 往左挪了多少（px，负数）；不在入场时是 0 */
+let entryDx = 0;
 
 const cirra = window.cirra;
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
@@ -2421,9 +2426,10 @@ function fitStrip(s) {
   const bar = $("bar");
   const key = JSON.stringify([s.text, s.short, s.quiet, st.textContent, mb.textContent, bar.textContent, [...bar.querySelectorAll("*")].map((e) => (/** @type {HTMLElement} */ (e).hidden ? 0 : 1)).join(""), bar.className, $("card").className, JSON.stringify($("card").dataset), innerWidth, innerHeight, S.prefs.textSize, !!S.review]);
   if (key === stripFit.key) {
-    st.textContent = stripFit.st;
+    // 上次没退（字一样）就不重写：上沿里有关主名帖这类子节点，重写 textContent 会把它们抹成一串字
+    if (st.textContent !== stripFit.st) st.textContent = stripFit.st;
     st.title = stripFit.title;
-    mb.textContent = stripFit.mb;
+    if (mb.textContent !== stripFit.mb) mb.textContent = stripFit.mb;
     return;
   }
   fitStripNow(s, st, mb, bar);
@@ -4515,7 +4521,8 @@ function carveSlips(b, wr) {
   // 浅色主题光影开着的夜里不刻：一处火照着的盘边明暗不匀，墨刻进去暗的那头看不出（量下来 1.6–2.7:1），
   // 这时字照光影关时那样写在按钮上，墨色跟着桌上的字换成浅的（css/table.css 的 data-lit-table="night"）
   const litNight = document.documentElement.dataset.litTable === "night" && document.documentElement.dataset.theme !== "dark";
-  const carved = lighting.on() && !litNight && !moving.length && !listShown() && !$("board").hidden && !slips.hidden;
+  // 入场停着时（:root.entering）按钮那一行藏着，盘边上也不刻它的字
+  const carved = lighting.on() && !litNight && !moving.length && !listShown() && !$("board").hidden && !slips.hidden && !document.documentElement.classList.contains("entering");
   slips.classList.toggle("carved", carved);
   const cv = carved ? carveOf(slips, b, wr) : [];
   return /** @type {any} */ (lighting).setCarve(cv, JSON.stringify(cv));
@@ -5898,7 +5905,17 @@ const entrance = createEntrance({
   },
   onStage(on) {
     setCoordsQuiet(on);
+    const dx = on ? 0 : entryDx;
+    if (!on) entryDx = 0;
+    // 往右滑回原位：光照画布右边先多铺滑的那一截（feel-lighting edgesOf 读 data-slide），滑的时候右沿不露空
+    const slide = dx !== 0 && full();
+    if (slide) $("wrap").dataset.slide = String(-dx);
     render();
+    if (!slide) return;
+    const a = $("wrap").animate([{ translate: `${dx}px 0` }, { translate: "0px 0" }], { duration: ENTRY_SLIDE_MS, easing: "cubic-bezier(0.33, 0, 0.2, 1)" });
+    const done = () => delete $("wrap").dataset.slide;
+    a.onfinish = done;
+    a.oncancel = done;
   },
 });
 entrance.write();
@@ -5909,11 +5926,15 @@ entrance.write();
  * @param {{ x: number, y: number, s: number }} b 棋盘（#wrap 里）
  */
 function gateAt(wr, b) {
+  // 入场时整个 #wrap 往左挪（:root.entering 的 --entry-dx），棋盘中心落在窗口左起 0.382（黄金分割）；量到的 wr 已经带着上次挪的那截，先扣掉
+  const left = wr.left - entryDx;
+  entryDx = Math.round(window.innerWidth * ENTRY_GOLD - (left + b.x + b.s / 2));
   // 圆心比棋盘中心偏左一点：门框和墙压住棋盘右边一截，像从门外看进去；右边墙上留宽一些放字
-  const cx = wr.left + b.x + b.s * 0.36;
+  const cx = left + entryDx + b.x + b.s * 0.36;
   const cy = wr.top + b.y + b.s / 2;
   const r = b.s * 0.74;
   const st = document.documentElement.style;
+  st.setProperty("--entry-dx", `${entryDx}px`);
   st.setProperty("--gate-x", `${Math.round(cx)}px`);
   st.setProperty("--gate-y", `${Math.round(cy)}px`);
   st.setProperty("--gate-r", `${Math.round(r)}px`);

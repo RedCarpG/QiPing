@@ -129,7 +129,7 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     // 空着：虚线印位 +「开一局」，点了打开新局笺
     await deliver(page, [{ type: "records", offset: 0, total: 0, rows: [] }]);
     await page.clock.runFor(50);
-    expect(await page.textContent("#recs .empty")).toContain("还没有记录");
+    expect(await page.textContent("#recs .empty")).toContain("暂无记录");
     await page.click("#recs .rec-new");
     await page.clock.runFor(100);
     // 棋录收起：空盘时露出新局页（五子棋空盘的新局页 card 上不写 data-page），下着时问认负
