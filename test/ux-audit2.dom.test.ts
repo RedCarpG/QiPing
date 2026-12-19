@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, stageOff, type Page, type Browser } from "./dom-setup.js";
 import { openPage, openSavedTab } from "./helpers.js";
 
 type Msg = Record<string, unknown>;
@@ -43,8 +43,10 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
   });
   let query = "";
 
-  async function open(prefs: Msg = {}, { size = WIDE, msgs = [] as Msg[] } = {}) {
+  async function open(prefs: Msg = {}, { size = WIDE, msgs = [] as Msg[], realSize = false } = {}) {
     const page = await browser.newPage({ viewport: size });
+    // 测「窗口多大怎么排」的：关掉固定画面，按真实窗口排（固定画面里页面看到的窗口总是 1600 × 900 起）
+    if (realSize) await stageOff(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await pauseClock(page, new Date("2026-11-22T12:00:01"));
     await page.goto(`${base}${query}`);
@@ -69,7 +71,8 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
   const clipped = (page: Page, sel: string) =>
     page.evaluate((s) => {
       const e = document.querySelector(s);
-      return !!e && e.getClientRects().length > 0 && e.scrollWidth > e.clientWidth + 1;
+      // 只给读屏的（.sr-only，1px 宽：做题时上沿左边不写）不算截，和页面 fitStrip 的量法一样
+      return !!e && e.getClientRects().length > 0 && !e.classList.contains("sr-only") && e.scrollWidth > e.clientWidth + 1;
     }, sel);
   async function puzzle(page: Page) {
     const p = BANK.find((x) => x.kind === "vct" && x.n === 3 && x.level === 2) ?? BANK[0];
@@ -135,8 +138,11 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     await deliver(page, [{ type: "left", available: true, left: { round: 2, day: 40, dayMax: 100, low: false, ready: false, level: "normal" } }]);
     expect(await text(page, "#left")).toBe("她现在只说台词");
     expect(await page.getAttribute("#left", "title")).toContain("现在叫不了模型");
+    // 叫得了：剩得多时不写，剩得不多（10 句以内）才写「今日还能说 N 句」
     await deliver(page, [{ type: "left", available: true, left: { round: 2, day: 40, dayMax: 100, low: false, ready: true, level: "normal" } }]);
-    expect(await text(page, "#left")).toBe("今日还能说 40 句"); // 用词：今天 → 今日
+    expect(await text(page, "#left")).toBe("");
+    await deliver(page, [{ type: "left", available: true, left: { round: 2, day: 8, dayMax: 100, low: false, ready: true, level: "normal" } }]);
+    expect(await text(page, "#left")).toBe("今日还能说 8 句");
     await page.close();
   }, 30_000);
 
@@ -309,7 +315,7 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     await page.evaluate(() => window.__boardGamesScene("gomoku-five", { act: true }));
     await page.clock.runFor(20);
     // 字已经写了（读屏马上念），只是看不见
-    expect(await text(page, "#status")).toContain("你赢了");
+    expect(await text(page, "#status")).toMatch(/^胜 · \d+ 手$/);
     expect(await page.evaluate(() => document.getElementById("status").classList.contains("hold"))).toBe(true);
     // 播完：先拉开对话
     const done = () => page.evaluate(() => document.getElementById("chat").classList.contains("open") || document.getElementById("ledger").classList.contains("open"));
@@ -432,7 +438,7 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
       // 很矮（窗口拖到最矮）：下面那一列要滚
       { width: 760, height: 330 },
     ];
-    const page = await open({ textSize: "l", textV: 2 });
+    const page = await open({ textSize: "l", textV: 2 }, { realSize: true });
     await page.evaluate((m) => (window.__boardGamesSetup(m, { you: "black" }), window.__boardGamesHush()), ["H8", "H9", "I7", "G9"].map(at));
     await page.evaluate(() => document.getElementById("board")?.blur());
     await page.keyboard.press("Escape");

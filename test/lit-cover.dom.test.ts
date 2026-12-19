@@ -6,7 +6,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, serveWeb, pw, type Browser } from "./dom-setup.js";
+import { pauseClock, serveWeb, pw, stageOff, type Browser } from "./dom-setup.js";
 
 declare const window: any;
 declare const document: any;
@@ -33,6 +33,8 @@ describe.skipIf(!pw)("光照画布盖满窗口（页面）", () => {
 
   it("下完进复盘、棋盘为「本局」往左让了：光照画布照让完的位置盖满 #wrap", { timeout: 60_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 900, height: 640 } });
+    // 按真实窗口排（固定画面里 1600 × 900 的桌面够宽，「本局」那张纸不压子、棋盘不让，测不到让完的位置）
+    await stageOff(page);
     await pauseClock(page, new Date("2026-11-22T12:00:01+08:00"));
     await page.goto(litQuery ? `${base}?${litQuery}` : base);
     await page.waitForFunction(() => !!window.__deliver);

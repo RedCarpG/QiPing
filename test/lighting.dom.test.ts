@@ -10,7 +10,7 @@
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { launchBrowser, launchSoft } from "./screens/launch.mjs";
-import { pauseClock, serveWeb, type Browser, type Page, pw, stageScale } from "./dom-setup.js";
+import { pauseClock, serveWeb, type Browser, type Page, pw, stageOff, stageScale } from "./dom-setup.js";
 
 declare const window: any;
 declare const document: any;
@@ -53,13 +53,14 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     server?.close();
   });
 
-  async function open({ prefs = {}, soft: soft_ = true, noGl = false, at = "2026-11-22T12:00:00", reduce = false }: { prefs?: Record<string, unknown>; soft?: boolean; noGl?: boolean; at?: string; reduce?: boolean } = {}) {
+  async function open({ prefs = {}, soft: soft_ = true, noGl = false, at = "2026-11-22T12:00:00", reduce = false, realSize = false }: { prefs?: Record<string, unknown>; soft?: boolean; noGl?: boolean; at?: string; reduce?: boolean; realSize?: boolean } = {}) {
     // 能测到要测的东西的最小窗口（720 × 480 也是宽版式）、1 倍像素：软件渲染算一次光、合成都便宜。
     // 本机跑这一组用 --maxWorkers=1：每个 swiftshader 的浏览器约 1 GB
     // soft: false 是测退路：另起一个 swiftshader 的浏览器，地址不带 litsoft
     if (!soft_ && !soft) soft = await launchSoft(pw!.chromium);
     const page = await (soft_ ? browser : soft!).newPage({ viewport: { width: 720, height: 480 }, deviceScaleFactor: 1 });
     if (reduce) await page.emulateMedia({ reducedMotion: "reduce" });
+    if (realSize) await stageOff(page);
     if (noGl)
       await page.addInitScript(() => {
         const get = HTMLCanvasElement.prototype.getContext;
@@ -160,7 +161,9 @@ describe.skipIf(!pw)("光照层（页面）", () => {
 
   it.each(["gomoku", "go", "xiangqi"])("%s：走光照层；同一局面算两次，整张图逐像素一样；静着 0 次 rAF、不再算", { timeout: 120_000 }, async (game) => {
     // 动效「少」：窗外的树影不摇（动效「正常」时每秒摇 12 回，隔几秒的两张图本来就不一样），这里比的是同一个光算两次
-    const page = await open({ prefs: { game, motion: "less" } });
+    // 按真实窗口排（不缩放）：固定画面把 1600 × 900 缩到这个小窗口时，围棋那一局作废缓存重算后约 0.07% 的像素差 > 8
+    // （从固定画面那次改动起才有，五子棋、象棋没有）；这一条比的是同一个光算两次，缩放的事不在这里测
+    const page = await open({ prefs: { game, motion: "less" }, realSize: true });
     await setup(page, game);
     await settle(page);
     expect(await mode(page)).toEqual({ mode: "gl", lit: true });
