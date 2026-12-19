@@ -1994,15 +1994,13 @@ button.jr-card:not([disabled]):hover,
   color: var(--muted);
   opacity: 0.8;
 }
-/* 宽窗口：落款贴在右下角 */
-@media (min-width: 900px) {
-  .primer-list.jr:has(> .jr-route:not(.jr-walked)) {
-    position: relative;
-  }
-  .primer-list.jr:has(> .jr-route:not(.jr-walked)) > .jr-stats {
-    position: absolute;
-    right: 0.6rem;
-    bottom: 0.6rem;
-    margin: 0;
-  }
+/* 落款贴在右下角 */
+.primer-list.jr:has(> .jr-route:not(.jr-walked)) {
+  position: relative;
+}
+.primer-list.jr:has(> .jr-route:not(.jr-walked)) > .jr-stats {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  margin: 0;
 }

@@ -333,9 +333,9 @@ export function createGomokuJourney(ctx) {
       report();
       watch();
       if (g.placing) askPlace();
-      else if (!placing) sayIt("石头放下了。接着下这一手。", "plain");
+      else if (!placing) sayIt("石头落定。接着下这一手。", "plain");
       else if (g.turn === g.her) herTurn();
-      else sayIt(g.seq.length ? "放好了，接着下。" : `摆好了。${levelAsk()}`, "plain");
+      else sayIt(g.seq.length ? "落定了，接着下。" : `摆好了。${levelAsk()}`, "plain");
       ctx.render();
       return true;
     }
@@ -506,7 +506,7 @@ export function createGomokuJourney(ctx) {
     const g = lv.g;
     if (!g.yourTurn || g.placing || g.tossLeft <= 0 || g.doubling === 1) return;
     tossing = !tossing;
-    sayIt(tossing ? "投石：点一个空格放石头，放完再下这一手。再按一次是算了。" : "不投了。", "plain");
+    sayIt(tossing ? "投石：点一个空格放石头，放完再下这一手。再按一次就不投。" : "不投。", "plain");
     ctx.render();
   }
 

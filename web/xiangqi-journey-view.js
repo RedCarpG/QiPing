@@ -62,7 +62,7 @@ export function createXiangqiJourney(ctx) {
     ticks: (l) => l.kind === "game" && l.spec.clockMs,
     timeout: () => {
       lv.state = "over";
-      sayIt("超时了。", "no");
+      sayIt("时辰到。", "no");
       finish("lose", "超时");
     },
     levelBits,

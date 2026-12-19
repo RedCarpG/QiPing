@@ -241,23 +241,6 @@
   letter-spacing: var(--ls-label);
   color: color-mix(in srgb, var(--table-text) 74%, transparent);
 }
-/* 中窗口（宽不到 900）：字小一点，放得下 */
-@media (max-width: 899px) {
-  .menu {
-    width: 30rem;
-  }
-  .menu-h {
-    font-size: 3.6rem;
-  }
-  .menu-items button {
-    font-size: var(--fs-150);
-    padding: var(--sp-03) 0;
-    --mi-pad: 0.28rem;
-  }
-  .menu-head {
-    margin-bottom: var(--sp-08);
-  }
-}
 
 /* ── 点进去的页（#side）：菜单里点进去的那一页（棋录、棋缘、对手、设置……）在蒙层右边；窄窗口整屏，菜单收起来。
    没点进去、或者点的是「新局」（那一页是新局笺 #sheet）时不出 ── */
@@ -283,10 +266,6 @@
   width: calc(var(--panel-w, 40vw) - 2.4rem);
   right: 1.2rem;
   top: 3.6rem;
-}
-/* 矮窗口（main.js 的 SHORT_H）：页的底停在你那只罐 / 盒上面（main.js 量好给 --side-bottom），罐不压页里的字 */
-.card[data-short-win="1"][data-page]:not([data-page="new"]):not([data-page="talk"]):not([data-page="review"]) > .side {
-  bottom: var(--side-bottom, 2rem);
 }
 /* 换页：棋录、棋缘、对手、设置那一页各段淡入、往上浮 8 像素，0.22 秒，一段比一段晚 30 毫秒（第五段起一起，最晚 0.34 秒播完）。
    web/menu/index.js 只在真换了页时挂 data-enter、播完收掉；「少」只淡入 0.15 秒不浮；「关」不挂 */
@@ -584,14 +563,9 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
   opacity: 1;
   right: -3rem;
 }
-/* 笔刷比原来那一笔高一点，字上下离笔刷边那一圈飞白远一点；字小的窗口（窄于 900）行距里放得下，再高一点 */
+/* 笔刷比原来那一笔高一点，字上下离笔刷边那一圈飞白远一点 */
 .menu-items button:is([aria-current="page"], :focus-visible, :hover)::before {
   height: 2em;
-}
-@media (max-width: 899px) {
-  .menu-items button:is([aria-current="page"], :focus-visible, :hover)::before {
-    height: 2.1em;
-  }
 }
 /* 笔刷刷出来：一行变成当前、键盘挑到、悬停时，笔刷从起笔那头往右长满（遮罩从 18% 宽拉到 100%，先快后慢），
    后面那行目录小字晚一点淡出来。同一行换状态（悬停 → 挑到）笔刷不重画。
@@ -659,10 +633,4 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
 .menu-items button:focus-visible .mi {
   filter: none;
   --vermilion: #fff1e6;
-}
-@media (max-width: 899px) {
-  .menu-items .mi {
-    width: 1.2em;
-    height: 1.2em;
-  }
 }

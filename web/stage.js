@@ -33,6 +33,8 @@
     root.style.zoom = String(k);
     root.style.setProperty("--stage-x", `${Math.max(0, (vw() / k - W0) / 2)}px`);
     root.style.setProperty("--stage-y", `${Math.max(0, (vh() / k - H0) / 2)}px`);
+    // 不跟着缩放的东西（网页版请人横过来的那张纸）用它倒算回原大
+    root.style.setProperty("--stage-k", String(k));
   };
   root.dataset.stage = "fixed";
   fit();

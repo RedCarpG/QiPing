@@ -1,15 +1,17 @@
 /* 方向 B「宣纸水墨」：一张宣纸，墨线的棋盘，远处淡淡几笔水墨山，角上一团晕开的淡墨；子是墨石和白瓷；
-   赢了一笔浓墨穿过五颗子，盖一方朱印。深色是「夜墨」：同一张纸在灯下的样子，墨线变成淡的骨白。
+   赢了一笔浓墨穿过五颗子，盖一方朱印。深色是「夜墨」：桌上的字、山变成灯下淡的骨白；五子棋的盘还是那块木头在灯下（文件末尾）。
    主题文件：浅色在 :root，深色在 [data-theme="dark"]；要给的变量见 plugins/board-games/web/theme.css 开头。 */
 
 :root {
   /* 光照层（web/feel-lighting.js；docs/board-games-lighting.md §5 第 5、7 条）：
-     桌子（浅色老榆木、深色老红木，纹比样片深一档）；盘的底板（浅色木棋墩、深色纸面盘裱在薄板上）、底板多厚（像素，按 400 宽的盘） */
-  --lit-table: #c9ad84;
-  --lit-table-grain: rgb(104 72 40);
-  --lit-table-alpha: 0.196;
-  --lit-slab: #d9b57b;
-  --lit-slab-grain: rgb(130 86 40);
+     桌子（浅色胡桃色的榆木，比盘深一档，一眼先看到盘；深色老红木）；盘的底板（浅色亮的榧木棋墩；深色见文件末尾）、底板多厚（像素，按 400 宽的盘）。
+     桌子颜色偏深，木纹贴图按深浅自动挑会挑成红木，所以写明榆木 */
+  --lit-table: #82634a;
+  --lit-table-grain: rgb(70 46 24);
+  --lit-table-alpha: 0.26;
+  --lit-table-wood: elm;
+  --lit-slab: #edc888;
+  --lit-slab-grain: rgb(150 98 42);
   --lit-slab-kind: wood;
   --lit-slab-h: 14;
   color-scheme: light;
@@ -98,7 +100,7 @@
 }
 
 :root[data-theme="dark"] {
-  /* 光照层：老红木桌；五子棋、象棋是纸面盘（夜墨，同一张纸），薄板 */
+  /* 光照层：老红木桌；这里是纸面盘、薄板（象棋用；五子棋夜里是木盘，见文件末尾） */
   --lit-table: #2e1915;
   --lit-table-grain: rgb(10 3 2);
   --lit-table-alpha: 0.21;
@@ -166,4 +168,53 @@
   --cursor-glow: rgb(169 200 255 / 0.18);
   --hint: #7fc0ad;
   --hint-glow: rgb(127 192 173 / 0.16);
+}
+
+/* 五子棋夜里的盘：不翻成深色纸面、浅色线，还是那块榧木在灯下（暗、暖一些），线照白天用墨色；
+   黑子在木头上分得出，不描淡边。围棋、象棋有自己的主题，不吃这一块 */
+:root[data-theme="dark"]:not([data-game="go"]):not([data-game="xiangqi"]) {
+  --lit-slab: #8f6c48;
+  --lit-slab-grain: rgb(70 42 16);
+  --lit-slab-hi: #b8946a;
+  --lit-slab-kind: wood;
+  --lit-slab-wood: kaya;
+  --lit-slab-h: 14;
+  /* 盘面是浅色木头：盘边刻的按钮字照浅色主题刻墨（main.js carveOf） */
+  --slab-light: 1;
+  /* 光影关着时盘底下那块也是木色 */
+  --plate: linear-gradient(160deg, #a77a45, #94683a 55%, #835a31);
+  --plate-filter: none;
+  --plate-radius: 6px;
+  --plate-shadow: 0 2px 4px rgb(0 0 0 / 0.5), 0 22px 48px rgb(0 0 0 / 0.55);
+  --plate-ink: 0;
+  --grid: rgb(30 18 8 / 0.7);
+  --frame: rgb(26 15 6 / 0.88);
+  --star: rgb(26 15 6 / 0.9);
+  --stone-black-rim: rgb(0 0 0 / 0);
+  --stone-white-rim: rgb(60 40 20 / 0.45);
+  --mat-surface: wood;
+  --mat-fiber: 0.16;
+  --mat-fiber-ink: rgb(60 36 14);
+  --mat-sheen: rgb(255 220 170 / 0.06);
+  --mat-bleed: 0;
+  --win: #1a0f06;
+  --win-under: rgb(255 236 200 / 0.55);
+  --mark: #d8442a;
+}
+/* 盘上的坐标、天元下那两行字写在木头上：用深色字（别处夜里是浅色字） */
+:root[data-theme="dark"]:not([data-game="go"]):not([data-game="xiangqi"]) :is(#board, #np-hint) {
+  --muted: rgb(36 22 10 / 0.75);
+  --text: #20140a;
+}
+:root[data-theme="dark"]:not([data-game="go"]):not([data-game="xiangqi"]) #np-hint {
+  color: #20140a;
+  text-shadow: none;
+}
+/* 光影关着时盘边的按钮字（DOM 里写的）也用深色墨 */
+:root[data-theme="dark"]:not([data-game="go"]):not([data-game="xiangqi"]) .slips {
+  --carve-ink: rgb(36 22 10 / 0.8);
+  --carve-hi: rgb(255 228 186 / 0.3);
+  --carve-lo: rgb(30 16 6 / 0.45);
+  --carve-red: #a8321b;
+  --carve-off: rgb(60 40 22 / 0.4);
 }

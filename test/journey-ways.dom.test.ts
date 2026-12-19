@@ -211,10 +211,10 @@ describe.skipIf(!pw)("游历的路数：路数印、侧边栏按路数排、会�
     // 投石：按 T，点一个空格放石头；这一手还是你的
     await press(page, "t");
     v = await look(page);
-    expect([v.say, v.acts[2]]).toEqual(["投石：点一个空格放石头，放完再下这一手。再按一次是算了。", "不投了"]);
+    expect([v.say, v.acts[2]]).toEqual(["投石：点一个空格放石头，放完再下这一手。再按一次就不投。", "不投了"]);
     await press(page, "ArrowDown", "Enter");
     v = await look(page);
-    expect(v.say).toBe("石头放下了。接着下这一手。");
+    expect(v.say).toBe("石头落定。接着下这一手。");
     expect(await lastLog(page)).toEqual([["p", 112], ["p", 114], ["t", 129]]);
     expect(v.acts[2]).toBe("");
     await press(page, "ArrowLeft", "Enter");

@@ -415,7 +415,7 @@ export function createGoJourney(ctx) {
       if (!lv || lv.key !== key) return;
       lv.state = "ready";
       if (!r) {
-        sayIt("那里下不了。透视还在。", "plain");
+        sayIt("那里下不得。透视还在。", "plain");
         ctx.render();
         return;
       }
@@ -431,7 +431,7 @@ export function createGoJourney(ctx) {
   function usePeek() {
     if (!lv || lv.state !== "ready" || lv.kind !== "puzzle" || lv.pz.peekLeft <= 0) return;
     peeking = !peeking;
-    sayIt(peeking ? "透视：点一手，看她怎么应（不算下了）。" : "不透视了。", "hint");
+    sayIt(peeking ? "透视：点一手，看她怎么应（不算下了）。" : "透视收起。", "hint");
     ctx.render();
   }
 

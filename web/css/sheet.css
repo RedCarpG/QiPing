@@ -935,12 +935,6 @@ textarea {
     animation: none;
   }
 }
-/* 矮窗口不放大字（让给她的话） */
-@media (max-height: 600px) {
-  .card .mood {
-    display: none;
-  }
-}
 #left.yield {
   display: none;
 }

@@ -458,6 +458,20 @@
 .herline-mood[hidden] {
   display: none;
 }
+/* 竖着排时小印挂在那一句右上角外边（像引首章），不占列高、不算进这一块的宽：那一句照没有印时一样长、一样居中。
+   main.js 摆的时候给它留出地方：右边挨着棋盘挂不下就挂左边（data-mood-side） */
+.herline:not(.beside) {
+  overflow: visible;
+}
+.herline:not(.beside) > .herline-mood {
+  position: absolute;
+  top: 0;
+  left: calc(100% + var(--sp-06));
+}
+.herline[data-mood-side="left"]:not(.beside) > .herline-mood {
+  left: auto;
+  right: calc(100% + var(--sp-06));
+}
 /* 性子（web/temper.js）：同一枚方印，只变印法和墨色。得意照上面的朱文；急白文；上头破边；沉墨色淡 */
 .herline-mood[data-temper="急"] {
   background: var(--vermilion);
@@ -1200,21 +1214,6 @@
 }
 :root[data-theme="dark"] .modes button.sealed::before {
   background: #1e1a16;
-}
-
-/* ── 矮窗口（手机横屏，main.js 的 SHORT_H）：状态和玩法 · 难度挂在左上「枰」右边，不占上沿正中；
-   main.js 的 placeMid 挂 .off-top、给 left 和 max-width（到棋盘左沿为止），放不下折成两行、再不够截「……」 ── */
-.card #bar .mid.off-top {
-  bottom: auto;
-  transform: none;
-  flex-wrap: wrap;
-  row-gap: 0;
-  column-gap: var(--sp-06);
-}
-.card #bar .mid.off-top > * {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* 题签：「这一题」大一档、用足墨；题签上的大字、「这一题」、题面、「做过几道」那圈窄晕放宽成贴着笔画的柔和阴影（不垫块）。

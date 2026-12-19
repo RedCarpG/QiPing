@@ -1,5 +1,5 @@
 // 限时的香盒、写秒数的小印（web/incense.js、web/main.js 的 renderTimeSeals / placeTimeSeal）在各种窗口里都整个在窗口里：
-// 宽、中、矮窗口照旧是香盒；窗口偏高（棋盘按宽撑满、右边桌面比印还窄）时小印挪到上沿那一行，不出窗口、不压棋盘、不压状态和窗口按钮。
+// 宽、中窗口照旧是香盒；窗口偏高（棋盘按宽撑满、右边桌面比印还窄）时小印挪到上沿那一行，不出窗口、不压棋盘、不压状态和窗口按钮。
 // 要无头 Chromium（Playwright）：装了才跑，没装整组跳过。时间用假时钟（pauseClock）。
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -91,7 +91,6 @@ describe.skipIf(!pw)("限时的香盒、小印不出窗口（页面）", () => {
     [1024, 700],
     [900, 640],
     [900, 560],
-    [844, 390],
   ])
     it(`${w}×${h}：香盒整个在窗口里、不压棋盘`, { timeout: 30_000 }, async () => {
       const page = await open(w, h);

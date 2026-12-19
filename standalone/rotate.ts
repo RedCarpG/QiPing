@@ -78,7 +78,7 @@ export function installRotateHint(win: any, doc: any): RotateHint | null {
     el.setAttribute("role", "alert");
     el.setAttribute("aria-live", "assertive");
     el.style.cssText =
-      "position:fixed;inset:0;z-index:2147483645;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;" +
+      "position:fixed;inset:0;z-index:2147483645;zoom:calc(1 / var(--stage-k, 1));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;" +
       "padding:24px;text-align:center;box-sizing:border-box;" +
       // 跟页面的主题走（web/theme.css 的宣纸 / 夜墨），变量没载到时退回浅色的纸
       "background:var(--bg-grad, #f0e8d7);color:var(--text, #231c16);" +

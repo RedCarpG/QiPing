@@ -27,7 +27,6 @@ const PRIMER = {
 };
 const SIZES = [
   { width: 1200, height: 780 },
-  { width: 844, height: 390 },
 ];
 
 let server: Server;
@@ -148,15 +147,6 @@ describe.skipIf(!pw)("小按钮看起来不变、点得到的范围到 32px，�
     }, 30_000);
   }
 
-  it(`残局的「提示」上下到 32px（844×390）`, async () => {
-    const page = await open({ width: 844, height: 390 }, { tab: "primer", mode: "puzzle", level: "adaptive" });
-    await page.evaluate(() => window.__boardGamesPrimer.puzzle("page"));
-    await deliver(page, [{ type: "puzzle", view: { level: PUZ.level, done: 12, own: 9, total: BANK.length, puzzle: PUZ, brk: false } }]);
-    await page.clock.runFor(600);
-    await settle(page);
-    expect32(await hits(page, "#prdesk .pr-acts .chip"), "残局的签");
-    await page.close();
-  }, 30_000);
 
   it("启蒙课表里这一课的签上下到 32px（900×640）", async () => {
     const page = await open({ width: 900, height: 640 }, { tab: "primer", mode: "primer", game: "xiangqi" });

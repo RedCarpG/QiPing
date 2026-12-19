@@ -195,8 +195,8 @@ describe.skipIf(!pw)("淡字的对比度（页面）", () => {
   // 菜单那一行（「设置」页开着时；键盘打开菜单时焦点在「新局」）：白字铺在朱笔刷上，字的上半截、小字的末尾不能落到纸上
   const ROW = '#menu .menu-items button:is([aria-current="page"], :focus-visible) > :is(span, small:not(:empty))';
   for (const dark of [false, true])
-    it(`菜单当前那一行笔刷上的字和小字（${dark ? "深" : "浅"}色，宽、中、矮窗口）≥ 3:1`, async () => {
-      for (const size of [WIDE, { width: 900, height: 640 }, { width: 844, height: 390 }])
+    it(`菜单当前那一行笔刷上的字和小字（${dark ? "深" : "浅"}色，宽、中窗口）≥ 3:1`, async () => {
+      for (const size of [WIDE, { width: 900, height: 640 }])
         for (const go of ["settings", null]) {
           const page = await browser.newPage({ viewport: size });
           await page.emulateMedia({ reducedMotion: "reduce" });

@@ -616,12 +616,6 @@ body {
   align-items: center;
   gap: calc(var(--S) / 3.33 / 1.618);
 }
-/* 矮窗口：标题小一档，一列放得下 */
-@media (max-height: 520px) {
-  .boot-side {
-    --S: 4.8rem;
-  }
-}
 /* 三枚签：写在墙上的墨字，不加框、不垫底。没挑的淡一档；上回那种（.last）墨色足、字下一笔两头尖的墨线；指上去墨色提起来 */
 .boot-pick {
   position: relative;

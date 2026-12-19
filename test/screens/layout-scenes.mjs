@@ -106,6 +106,8 @@ const journeyMap = async (p, game) => {
 };
 
 export default {
+  // 尺寸写在这里，不靠 layout-check 的默认值（默认是桌面、手机两档）；对比度用默认：正文 4.5:1、24px 以上 3:1
+  sizes: ["1200x780", "900x640", "844x390"],
   setup: async () => {
     const { server, base } = await serveWeb(FAKE, { web });
     return { base, close: async () => server.close() };

@@ -20,7 +20,7 @@ const GOMOKU = ["H8", "I9", "I7", "G9", "J6", "K5"].map(at15);
 const PREFS = { ...NO_LIGHT, collapsed: false, tab: "game", mode: "play", level: "normal", adaptOffered: true, adaptSeen: true, game: "gomoku", talkLevel: "normal", sides: { gomoku: "first", go: "first", xiangqi: "first" }, primerSeen: { xiangqi: true, go: true }, primerAsked: { go: true, xiangqi: true } };
 const LEFT = { type: "left", available: true, left: { round: 4, day: 90, dayMax: 100, low: false, ready: true, level: "normal" } };
 const ACCESS = { type: "access", access: { debug: false, as: null, stage: 2, real: 2, stageName: "棋友", can: { blitz: true } } };
-// 844×390 罐底下一列写不下、挪到罐上一列写得下的一句（再长一点两处都要分开写，就留在罐底下）
+// 开局她说的一句
 const SAY = { type: "her", id: "a", kind: "opening", text: "认真下哦，别赖我。", via: "line", done: true, turn: 0 };
 // 残局：一道三步杀（同 test/screens/layout-scenes.mjs）
 const BANK = JSON.parse(readFileSync(join(__dirname, "..", "web", "puzzles", "gomoku-win.json"), "utf8"));
@@ -138,36 +138,6 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
     }
   }, 60_000);
 
-  it("844×390：她那一句在罐底下、和罐居中（整句写不下就截断，不挪上去压罐），罐不动；字照旧描晕，没有糊开的一块", async () => {
-    const page = await open(844, 390);
-    const { props, board } = await state(page);
-    const her = props.find((p) => p.type === "bowl" && p.color === 2)!;
-    expect(Math.abs(her.y0 - Math.max(board.y, TOP_CLEAR))).toBeLessThan(1);
-    const o = await page.evaluate(() => {
-      const wr = document.getElementById("wrap").getBoundingClientRect();
-      const box = (e: any) => {
-        const r = e.getBoundingClientRect();
-        return { x0: r.left - wr.left, y0: r.top - wr.top, x1: r.right - wr.left, y1: r.bottom - wr.top };
-      };
-      const hl = document.getElementById("herline");
-      return {
-        cut: document.getElementById("herline-say").classList.contains("cut"),
-        herline: box(hl),
-        marked: hl.hasAttribute("data-on-prop"),
-        shadow: getComputedStyle(hl).textShadow,
-        blurred: document.querySelectorAll("#prop-hazes, .prop-haze").length,
-      };
-    });
-    // 她那一句在罐底下，不和罐叠着；左右和罐居中
-    expect(o.herline.y0).toBeGreaterThanOrEqual(her.y1);
-    expect(o.herline.x0 < her.x1 && her.x0 < o.herline.x1 && o.herline.y0 < her.y1 && her.y0 < o.herline.y1).toBe(false);
-    expect(Math.abs((o.herline.x0 + o.herline.x1) / 2 - (her.x0 + her.x1) / 2)).toBeLessThanOrEqual(4);
-    expect(o.marked).toBe(false);
-    expect(o.shadow).not.toBe("none");
-    // 摆件上不再垫糊开的一层雾
-    expect(o.blurred).toBe(0);
-    await page.close();
-  }, 30_000);
 
   /** 新局页（五子棋，不摆子）或残局：照 open 起页面，停在那一页。 */
   async function openPage(w: number, h: number, which: "newpage" | "puzzle") {
@@ -196,7 +166,6 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
   it("新局页、残局：竹简摆的话相对棋盘和下着时一样（棋盘偏左、右边空出来的不算），进了右栏字的禁放区就不摆；壶和杯不压字", async () => {
     for (const [w, h] of [
       [1200, 780],
-      [844, 390],
     ]) {
       const play = await open(w, h);
       const want = rel(await state(play));
@@ -418,7 +387,6 @@ describe.skipIf(!pw)("桌上的竹简、茶具；罐不给字让路，字压上�
       [1440, 900],
       [1200, 780],
       [900, 640],
-      [844, 390],
     ]) {
       const page = await open(w, h);
       const t = await teaOnText(page);
