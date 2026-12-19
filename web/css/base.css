@@ -251,8 +251,8 @@ body {
   border: 0;
 }
 
-/* ── 入场（#boot，web/entrance.js）：小窗一打开就盖着，和卡片同一个圆角。一面园林粉墙开个圆门，门里是棋桌（只留棋盘和摆件），
-   门右边墙上一列：大字「棋枰」和印、她竖写的一句（main.js 一跑就写上，.said 淡出来）、三枚签竖着叠、底下「摆棋盘」三个点（好了换成「接着下」那一行）。
+/* ── 入场（#boot，web/entrance.js）：小窗一打开就盖着，和卡片同一个圆角。左边一扇大月洞窗，窗里是棋桌（只留棋盘和摆件），
+   右边素墙上一列：大字「棋枰」和印、她竖写的一句（main.js 一跑就写上，.said 淡出来）、三枚签竖着叠、底下「摆棋盘」三个点（好了换成「接着下」那一行）。
    好了（.wait，每天第一次打开）：签能点、整页接住点击；挑了（.gone）整页淡，淡完 hidden。加载中点得穿（不挡页面测试点按钮）。
    脚本出错收不到偏好时，boot-fail 12 秒后自己淡掉。动效「关」：pages.css 停掉所有动画、过渡，三个点就静着，淡掉时直接藏 ── */
 .boot {
@@ -287,30 +287,36 @@ body {
 .boot.wait::before {
   opacity: 0;
 }
-/* 好了以后像站在园子里：一面粉墙（.boot-garden）开个圆门（.boot-gate），墙往左淡没（圆心往左看不见，.boot-scene），整块糊一点当前景，门里是棋桌，门右边墙上写字。
-   门：圆心对着棋盘、半径照棋盘（main.js gateAt 量好挂 :root 的 --gate-x / --gate-y / --gate-r，墙往左淡没的横半径 --gate-fade；没量之前照下面的默认），墙用一个圆遮罩挖空。
-   墙：天色的底，右上一团椭圆的光、四角椭圆地暗下去（不拉横竖的渐变）；压一层纸纹当墙皮；竹影（img/garden/bamboo.svg 当遮罩）糊开、慢慢晃。
-   颜色和棋桌同一路暖色（白天米黄、傍晚褐黄、夜里深褐），和门里的桌面、棋盘不打架。右下角一丛近处的竹子（.boot-near）糊得最开。
+/* 好了以后像站在园子里：右边一面素墙（.boot-wall），左边开一扇大月洞窗，圆的左半边出画；窗洞外圈一圈灯笼锦（.boot-lattice），中间空着，窗里是棋桌。
+   窗：圆心在棋盘中心往左 0.33 个棋盘，半径差不多一个棋盘（main.js gateAt 量好挂 :root 的 --gate-x / --gate-y / --gate-r；没量之前照下面的默认），
+   墙用一个圆遮罩挖空；格子、窗框、石边都画在一张 SVG 里（半径 1000 个单位），跟着半径缩放。
+   对焦：加载中墙和窗清楚、窗里那张糊着的棋桌（.boot-ghost）当远景；好了（.wait）墙和窗糊成前景，棋桌对上焦。
+   影子（.boot-shade 窗里桌上、.boot-wall > b 墙上）：按季节换（data-season：orchid 春兰、bamboo 夏竹、chrys 秋菊、plum 冬梅，web/entrance.js seasonOf），
+   春天三种兰按日期轮换（data-orchid）。窗里的淡、厚、糊得开（同一个形状错开叠五层再糊），夜里是月光，更淡更糊；墙上的大一些、清楚一些。
    天色挂在 #boot 的 data-sky（day 白天 · dusk 傍晚 · night 夜里；main.js entranceSky：深色主题是夜里，浅色时光影跟着时间就看几点），
-   墙、门框、竹影、字、签的底都跟着换；没挂的照深浅色（浅 = 白天，深 = 夜里）。颜色都不到纯白纯黑 */
+   墙、窗、影子、字、签的底都跟着换；没挂的照深浅色（浅 = 白天，深 = 夜里）。颜色都不到纯白纯黑。
+   视差：鼠标一动，墙和窗、字、窗里各挪一点（web/entrance.js 挂 --px / --py，-1 到 1），字挪得最多，窗里往反方向挪；墙四边多铺 30px，挪到头不露缝 */
 .boot {
-  /* 没量之前照固定画面 1600 × 900 里棋盘的位置（左上 315, 75，边长 760）先摆，量好了门不跳 */
-  --gx: var(--gate-x, calc(var(--stage-x, 0px) + 589px));
+  /* 没量之前照固定画面 1600 × 900 里入场时棋盘的位置（中心 611, 455，边长 760）先摆，量好了窗不跳 */
+  --gx: var(--gate-x, calc(var(--stage-x, 0px) + 360px));
   --gy: var(--gate-y, calc(var(--stage-y, 0px) + 455px));
-  --gr: var(--gate-r, 562px);
-  --gf: var(--gate-fade, 1132px);
-  --wall: #c9bba0;
-  --wall-lit: #dccdb0;
-  --wall-dim: rgb(104 86 62 / 0.4);
-  --wall-shade: rgb(78 64 46 / 0.5);
-  --near: rgb(48 38 26 / 0.7);
-  --edge-dim: rgb(40 28 16 / 0.32);
+  --gr: var(--gate-r, 740px);
+  --wall: #ddd5c6;
+  --wall-dim: #b7ab96;
+  --wall-lit: #f3ede1;
+  --rim: #8f877a;
+  --rim-lit: #b7ae9e;
+  --bar: #3e2c1f;
+  --bar-lit: #7a5c43;
+  --bar-shade: rgb(15 9 5 / 0.45);
+  --shade: rgb(40 30 18);
+  --shade-a: 0.22;
+  --shade-blur: 15px;
+  --shade-near: 7px;
+  --wshade: rgb(60 48 34 / 0.3);
   --ghost-table: #c2ab86;
   --ghost-board: #e2c995;
   --ghost-line: rgb(70 48 24 / 0.4);
-  --rim: #8a7a63;
-  --rim-lit: #a5967f;
-  --gate-deep: rgb(52 38 24 / 0.5);
   --sky-ink: #2b231b;
   --sky-say: #3a2c20;
   --sky-slip: rgb(226 214 190 / 0.62);
@@ -319,18 +325,22 @@ body {
 :root[data-theme="dark"] .boot:not([data-sky]),
 :root[data-boot-sky="night"] .boot:not([data-sky]),
 .boot[data-sky="night"] {
-  --wall: #3f3229;
-  --wall-lit: #5c4a3a;
-  --wall-dim: rgb(16 10 6 / 0.5);
-  --wall-shade: rgb(20 13 8 / 0.55);
-  --near: rgb(10 6 4 / 0.8);
-  --edge-dim: rgb(8 5 3 / 0.45);
+  --wall: #4a3e34;
+  --wall-dim: #2a221c;
+  --wall-lit: rgb(255 190 120 / 0.16);
+  --rim: #2e2620;
+  --rim-lit: #564a3e;
+  --bar: #1c140e;
+  --bar-lit: #4a3626;
+  --bar-shade: rgb(6 4 2 / 0.55);
+  --shade: rgb(10 6 3);
+  --shade-a: 0.17;
+  --shade-blur: 24px;
+  --shade-near: 11px;
+  --wshade: rgb(8 5 3 / 0.46);
   --ghost-table: #4a3020;
   --ghost-board: #7a5030;
   --ghost-line: rgb(240 200 140 / 0.3);
-  --rim: #2d231c;
-  --rim-lit: #4e3f33;
-  --gate-deep: rgb(12 8 5 / 0.6);
   --sky-ink: #e8d9bf;
   --sky-say: #d2bf9f;
   --sky-slip: rgb(46 36 28 / 0.6);
@@ -338,49 +348,68 @@ body {
 }
 :root[data-boot-sky="dusk"] .boot:not([data-sky]),
 .boot[data-sky="dusk"] {
-  --wall: #a68b6a;
-  --wall-lit: #c4a57c;
-  --wall-dim: rgb(62 44 28 / 0.45);
-  --wall-shade: rgb(64 44 26 / 0.5);
-  --near: rgb(40 26 14 / 0.75);
-  --edge-dim: rgb(34 22 12 / 0.38);
+  --wall: #c4b097;
+  --wall-dim: #8f7b64;
+  --wall-lit: rgb(246 214 168 / 0.7);
+  --rim: #74685a;
+  --rim-lit: #9c8e7b;
+  --bar: #33241a;
+  --bar-lit: #6a4e38;
+  --bar-shade: rgb(12 7 4 / 0.5);
+  --shade: rgb(30 20 10);
+  --shade-a: 0.2;
+  --shade-blur: 18px;
+  --shade-near: 9px;
+  --wshade: rgb(50 36 24 / 0.36);
   --ghost-table: #9a7c5a;
   --ghost-board: #cfae78;
   --ghost-line: rgb(60 38 18 / 0.4);
-  --rim: #6e5a44;
-  --rim-lit: #8f7a60;
-  --gate-deep: rgb(44 30 18 / 0.55);
   --sky-ink: #2a1a10;
   --sky-say: #3a2416;
   --sky-slip: rgb(212 192 160 / 0.55);
   --sky-edge: rgb(58 32 18 / 0.28);
 }
 .boot[data-sky="day"] {
-  --wall: #c9bba0;
-  --wall-lit: #dccdb0;
-  --wall-dim: rgb(104 86 62 / 0.4);
-  --wall-shade: rgb(78 64 46 / 0.5);
-  --near: rgb(48 38 26 / 0.7);
-  --edge-dim: rgb(40 28 16 / 0.32);
+  --wall: #ddd5c6;
+  --wall-dim: #b7ab96;
+  --wall-lit: #f3ede1;
+  --rim: #8f877a;
+  --rim-lit: #b7ae9e;
+  --bar: #3e2c1f;
+  --bar-lit: #7a5c43;
+  --bar-shade: rgb(15 9 5 / 0.45);
+  --shade: rgb(40 30 18);
+  --shade-a: 0.22;
+  --shade-blur: 15px;
+  --shade-near: 7px;
+  --wshade: rgb(60 48 34 / 0.3);
   --ghost-table: #c2ab86;
   --ghost-board: #e2c995;
   --ghost-line: rgb(70 48 24 / 0.4);
-  --rim: #8a7a63;
-  --rim-lit: #a5967f;
-  --gate-deep: rgb(52 38 24 / 0.5);
   --sky-ink: #2b231b;
   --sky-say: #3a2c20;
   --sky-slip: rgb(226 214 190 / 0.62);
   --sky-edge: rgb(58 44 30 / 0.24);
 }
-/* 加载中门里先有一张糊着的棋桌（.boot-ghost）：桌面、棋盘的木色和格子都照天色，摆在固定画面里棋盘的位置；
+/* 视差挪的几层（--px / --py 没挂时是 0，不挪） */
+.boot-ghost,
+.boot-shade {
+  translate: calc(var(--px, 0) * 4px) calc(var(--py, 0) * 3px);
+}
+.boot-scene {
+  translate: calc(var(--px, 0) * -14px) calc(var(--py, 0) * -9px);
+}
+.boot-side {
+  translate: calc(var(--px, 0) * -26px) calc(var(--py, 0) * -16px);
+}
+/* 加载中窗里先有一张糊着的棋桌（.boot-ghost）：桌面、棋盘的木色和格子都照天色，摆在固定画面里入场时棋盘的位置；
    真的棋桌摆好了（.wait）它淡掉，像镜头对上焦。木纹是 img/wood 的灰度图正片叠底在底色上 */
 .boot-ghost {
   position: absolute;
   inset: -2%;
   background: url("../img/wood/elm-c.webp") 0 0 / 768px, var(--ghost-table);
   background-blend-mode: soft-light;
-  filter: blur(7px);
+  filter: blur(9px);
   transition: opacity 0.7s ease;
 }
 .boot.wait .boot-ghost {
@@ -388,7 +417,7 @@ body {
 }
 .boot-ghost > i {
   position: absolute;
-  left: calc(var(--stage-x, 0px) + 315px + 2%);
+  left: calc(var(--stage-x, 0px) + 231px + 2%);
   top: calc(var(--stage-y, 0px) + 75px + 2%);
   width: 760px;
   aspect-ratio: 1;
@@ -406,138 +435,246 @@ body {
     linear-gradient(90deg, var(--ghost-line) 1.5px, transparent 1.5px) 0 0 / calc(100% / 14) 100%;
   box-shadow: inset 0 0 0 1.5px var(--ghost-line);
 }
-/* 最左边（.boot-edge）：棋桌靠窗沿那一截压暗、糊开，像景深的边；往中间椭圆地淡没，棋盘那一块清楚 */
-.boot-edge {
+/* 窗里桌上的影子：一层装两丛（> i），整层糊、整层淡（叠五层的地方不会更深）；好了以后跟着棋桌对上焦一些。
+   每丛的遮罩是同一张剪影错开叠五层（mask 默认相加），细叶子也成一团软影，糊开了不会没了。
+   位置是固定画面里的坐标（左上角对着安全区的左上角） */
+.boot-shade {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--edge-dim);
-  -webkit-backdrop-filter: blur(5px);
-  backdrop-filter: blur(5px);
-  -webkit-mask: radial-gradient(ellipse calc(var(--gx) - var(--gr) * 0.35) 130% at 0% 50%, #000 0%, rgb(0 0 0 / 0.7) 40%, rgb(0 0 0 / 0.25) 72%, transparent 100%);
-  mask: radial-gradient(ellipse calc(var(--gx) - var(--gr) * 0.35) 130% at 0% 50%, #000 0%, rgb(0 0 0 / 0.7) 40%, rgb(0 0 0 / 0.25) 72%, transparent 100%);
-  opacity: 0;
-  transition: opacity 0.5s ease;
+  left: var(--stage-x, 0px);
+  top: var(--stage-y, 0px);
+  width: 1600px;
+  height: 900px;
+  opacity: var(--shade-a);
+  filter: blur(var(--shade-blur));
+  transition: filter 0.6s ease;
 }
-.boot.wait .boot-edge {
-  opacity: 1;
+.boot.wait .boot-shade {
+  filter: blur(var(--shade-near));
 }
-/* 左边窗沿外一丛近处的竹子（.boot-near-left）：糊得很开，左边不空；只在停着等你挑时出来 */
-.boot-near.boot-near-left {
-  /* 右沿贴着棋盘左沿（棋盘左沿 = 圆心往左 0.36 个棋盘 = 门半径 × 0.486，main.js gateAt），竹叶那段对着门的高度 */
-  left: calc(var(--gx) - var(--gr) * 0.486 - 500px);
-  right: auto;
-  top: calc(var(--gy) - 560px);
-  bottom: auto;
-  height: 1250px;
-  opacity: 0;
-  scale: -1 1;
-  transition: opacity 0.6s ease;
-  animation-duration: 12s;
+.boot-shade > i,
+.boot-wall > b {
+  position: absolute;
+  display: none;
+  transform-origin: 50% 50%;
 }
-.boot.wait .boot-near.boot-near-left {
-  opacity: 0.85;
+.boot-shade > i {
+  background: var(--shade);
+  --m5: var(--m) 0 0 / 100% 100% no-repeat, var(--m) 9px 3px / 100% 100% no-repeat, var(--m) -7px 6px / 100% 100% no-repeat,
+    var(--m) 3px -8px / 100% 100% no-repeat, var(--m) -4px -4px / 100% 100% no-repeat;
+  -webkit-mask: var(--m5);
+  mask: var(--m5);
 }
-/* 墙、门框、近处的竹子装在一起（.boot-scene）：整块往左淡没（一个横着拉长的大椭圆，右边实、到圆心往左就透明），
-   整块再糊一点：墙是前景，焦点在门里的棋盘上 */
+.boot[data-orchid="1"] {
+  --orch-a: url("../img/garden/orchid-1.svg");
+  --orch-b: url("../img/garden/orchid-2.svg");
+}
+.boot[data-orchid="2"] {
+  --orch-a: url("../img/garden/orchid-2.svg");
+  --orch-b: url("../img/garden/orchid-3.svg");
+}
+.boot[data-orchid="3"] {
+  --orch-a: url("../img/garden/orchid-3.svg");
+  --orch-b: url("../img/garden/orchid-1.svg");
+}
+/* 春兰：左下角两丛，一丛斜着往右伸、一丛往上长 */
+.boot[data-season="orchid"] .boot-shade > i:nth-child(1) {
+  display: block;
+  --m: var(--orch-a, url("../img/garden/orchid-1.svg"));
+  left: -1040px;
+  top: 180px;
+  width: 1900px;
+  height: 970px;
+  transform: rotate(28deg);
+  transform-origin: 50% 100%;
+}
+.boot[data-season="orchid"] .boot-shade > i:nth-child(2) {
+  display: block;
+  --m: var(--orch-b, url("../img/garden/orchid-2.svg"));
+  left: -900px;
+  top: -40px;
+  width: 1500px;
+  height: 900px;
+  transform: rotate(62deg);
+  transform-origin: 50% 100%;
+}
+/* 夏竹：左下角两竿 */
+.boot[data-season="bamboo"] .boot-shade > i {
+  display: block;
+  --m: url("../img/garden/bamboo.svg");
+  left: -140px;
+  top: -40px;
+  width: 540px;
+  height: 1350px;
+  transform: rotate(14deg);
+}
+.boot[data-season="bamboo"] .boot-shade > i:nth-child(2) {
+  left: 60px;
+  top: 120px;
+  width: 380px;
+  height: 950px;
+  transform: rotate(22deg);
+}
+/* 秋菊：左下角一丛 */
+.boot[data-season="chrys"] .boot-shade > i:nth-child(1) {
+  display: block;
+  --m: url("../img/garden/chrys.svg");
+  left: -80px;
+  top: -60px;
+  width: 720px;
+  height: 1160px;
+  transform: rotate(12deg);
+}
+/* 冬梅：左上角垂下来一枝 */
+.boot[data-season="plum"] .boot-shade > i:nth-child(1) {
+  display: block;
+  --m: url("../img/garden/plum.svg");
+  left: -260px;
+  top: -640px;
+  width: 1150px;
+  height: 1470px;
+  transform: scaleY(-1) rotate(-28deg);
+}
+/* 墙、窗装在一起（.boot-scene）当前景：好了以后整块糊开 */
 .boot-scene {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  filter: blur(1.4px);
-  -webkit-mask: radial-gradient(ellipse var(--gf) 170% at 100% 46%, #000 40%, rgb(0 0 0 / 0.75) 60%, rgb(0 0 0 / 0.3) 78%, transparent 94%);
-  mask: radial-gradient(ellipse var(--gf) 170% at 100% 46%, #000 40%, rgb(0 0 0 / 0.75) 60%, rgb(0 0 0 / 0.3) 78%, transparent 94%);
+  transition: filter 0.6s ease;
 }
-.boot-garden {
+.boot.wait .boot-scene {
+  filter: blur(4px);
+}
+/* 素墙：右上一团椭圆的光、往四边暗下去（不拉横竖的渐变），压一层纸纹当墙皮；四边多铺 30px 给视差，圆遮罩跟着挪 30px */
+.boot-wall {
   position: absolute;
-  inset: 0;
+  inset: -30px;
   overflow: hidden;
-  border-radius: inherit;
   background:
-    radial-gradient(ellipse 62% 78% at 82% 24%, var(--wall-lit), transparent 72%),
-    radial-gradient(ellipse 120% 100% at 60% 40%, transparent 52%, var(--wall-dim) 100%),
-    var(--wall);
-  -webkit-mask: radial-gradient(circle var(--gr) at var(--gx) var(--gy), transparent calc(100% - 0.5px), #000 100%);
-  mask: radial-gradient(circle var(--gr) at var(--gx) var(--gy), transparent calc(100% - 0.5px), #000 100%);
-  transition: background 0.6s ease;
+    radial-gradient(ellipse 50% 70% at 88% 20%, var(--wall-lit), transparent 70%),
+    radial-gradient(ellipse 90% 110% at 85% 50%, var(--wall) 40%, var(--wall-dim) 100%);
+  -webkit-mask: radial-gradient(circle var(--gr) at calc(var(--gx) + 30px) calc(var(--gy) + 30px), transparent calc(100% - 0.5px), #000 100%);
+  mask: radial-gradient(circle var(--gr) at calc(var(--gx) + 30px) calc(var(--gy) + 30px), transparent calc(100% - 0.5px), #000 100%);
 }
-/* 墙皮：纸纹叠一层 */
-.boot-garden > i {
+.boot-wall > i {
   position: absolute;
   inset: 0;
   background: var(--paper-tex, url("../img/paper/xuan.webp") 0 0 / 512px);
-  mix-blend-mode: soft-light;
-  opacity: 0.7;
+  mix-blend-mode: multiply;
+  opacity: 0.1;
 }
-/* 竹影：右边一丛；墙脚那头慢慢晃。
-   遮罩在里层（::before），糊开在外层：filter 先于 mask 算，同一层上糊不开遮罩的边 */
-.boot-garden > b {
-  position: absolute;
-  top: -8%;
-  height: 116%;
-  aspect-ratio: 2 / 5;
-  filter: blur(4px);
+/* 墙上的影子：同一季，比窗里的大、清楚；墙脚那头慢慢晃（有节制的循环，动效「关」停）。
+   遮罩在里层（::before），糊开在外层：filter 先于 mask 算，同一层上糊不开遮罩的边。坐标是固定画面里的（墙多铺的 30px 加回去） */
+.boot-wall > b {
+  filter: blur(3.5px);
   transform-origin: 50% 100%;
+  margin: calc(var(--stage-y, 0px) + 30px) 0 0 calc(var(--stage-x, 0px) + 30px);
   animation: boot-sway 11s ease-in-out infinite alternate;
 }
-.boot-garden > b::before {
+.boot-wall > b::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--wall-shade);
-  -webkit-mask: url("../img/garden/bamboo.svg") center / 100% 100% no-repeat;
-  mask: url("../img/garden/bamboo.svg") center / 100% 100% no-repeat;
+  background: var(--wshade);
+  -webkit-mask: var(--m) center / 100% 100% no-repeat;
+  mask: var(--m) center / 100% 100% no-repeat;
+  transform: var(--flip, none);
+  transform-origin: var(--flip-at, 50% 50%);
 }
-.boot-garden > b {
-  right: -8%;
-  opacity: 0.85;
+.boot[data-season="orchid"] .boot-wall > b {
+  display: block;
+  --m: var(--orch-a, url("../img/garden/orchid-1.svg"));
+  left: 1000px;
+  top: 440px;
+  width: 1300px;
+  height: 660px;
+  --flip: scaleX(-1) rotate(22deg);
+  --flip-at: 50% 100%;
+}
+.boot[data-season="bamboo"] .boot-wall > b {
+  display: block;
+  --m: url("../img/garden/bamboo.svg");
+  left: 1120px;
+  top: -140px;
+  width: 700px;
+  height: 1300px;
+}
+.boot[data-season="chrys"] .boot-wall > b {
+  display: block;
+  --m: url("../img/garden/chrys.svg");
+  left: 1180px;
+  top: 80px;
+  width: 620px;
+  height: 1000px;
+  --flip: scaleX(-1) rotate(8deg);
+}
+.boot[data-season="plum"] .boot-wall > b {
+  display: block;
+  --m: url("../img/garden/plum.svg");
+  left: 940px;
+  top: -760px;
+  width: 1100px;
+  height: 1400px;
+  --flip: scale(-1, -1) rotate(-24deg);
 }
 @keyframes boot-sway {
   from {
-    transform: skewX(-1.4deg);
+    transform: skewX(-1.2deg);
   }
   to {
-    transform: skewX(1.6deg);
+    transform: skewX(1.4deg);
   }
 }
-/* 门框：右半圈灰石，里侧有墙的厚度（右上投下来的影）、门里四周暗一点，看着是往里走的一处 */
-.boot-gate {
+/* 窗：外圈一道石边、里面一圈灯笼锦（格子只在外圈那一带，中间空着看棋桌），格子内沿一道木框；格子底下投一层影 */
+.boot-lattice {
   position: absolute;
-  --rw: calc(var(--gr) * 0.05);
-  left: calc(var(--gx) - var(--gr) - var(--rw));
-  top: calc(var(--gy) - var(--gr) - var(--rw));
-  width: calc((var(--gr) + var(--rw)) * 2);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  clip-path: inset(-10% -10% -10% 50%);
-  border: var(--rw) solid var(--rim);
-  box-shadow:
-    0 0 0 1px var(--rim-lit),
-    inset 0 0 0 1px var(--rim-lit),
-    inset calc(var(--gr) * -0.04) calc(var(--gr) * 0.05) calc(var(--gr) * 0.1) var(--gate-deep),
-    inset 0 0 calc(var(--gr) * 0.3) var(--gate-deep),
-    0 calc(var(--gr) * 0.02) calc(var(--gr) * 0.08) var(--wall-dim);
-  transition: border-color 0.6s ease;
+  left: calc(var(--gx) - var(--gr) * 1.1);
+  top: calc(var(--gy) - var(--gr) * 1.1);
+  width: calc(var(--gr) * 2.2);
+  height: calc(var(--gr) * 2.2);
+  overflow: visible;
+  fill: none;
 }
-/* 近处的竹子：右下角门前一丛，糊得最开，像景深的前景；遮罩在里层，糊在外层 */
-.boot-near {
-  position: absolute;
-  right: -9%;
-  bottom: -46%;
-  height: 150%;
-  aspect-ratio: 2 / 5;
-  filter: blur(11px);
-  opacity: 0.75;
-  transform-origin: 50% 100%;
-  animation: boot-sway 9s ease-in-out -2s infinite alternate;
+.boot-lattice .lat {
+  stroke: var(--bar);
+  stroke-width: 11;
 }
-.boot-near::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--near);
-  -webkit-mask: url("../img/garden/bamboo.svg") center / 100% 100% no-repeat;
-  mask: url("../img/garden/bamboo.svg") center / 100% 100% no-repeat;
+.boot-lattice .lat-hi {
+  stroke: var(--bar-lit);
+  stroke-width: 1.6;
+  opacity: 0.7;
+}
+.boot-lattice path.lat-s {
+  stroke: var(--bar-shade);
+  stroke-width: 15;
+}
+.boot-lattice circle.lat-s {
+  stroke: var(--bar-shade);
+}
+.boot-lattice .lat-deep {
+  stroke: var(--bar-shade);
+  stroke-width: 54;
+}
+.boot-lattice .frame {
+  stroke: var(--bar);
+  stroke-width: 22;
+}
+.boot-lattice .frame-hi {
+  stroke: var(--bar-lit);
+  stroke-width: 2;
+  opacity: 0.7;
+}
+.boot-lattice .rim {
+  stroke: var(--rim);
+  stroke-width: 62;
+}
+.boot-lattice .rim-hi {
+  stroke: var(--rim-lit);
+  stroke-width: 4;
+  opacity: 0.7;
+}
+.boot-lattice .rim-in {
+  stroke: rgb(0 0 0 / 0.3);
+  stroke-width: 5;
 }
 /* 入场时整桌往左挪，棋盘中心落在窗口左起 0.382（main.js gateAt 量好挂 --entry-dx）；挑了棋往右滑回原位（main.js onStage） */
 :root.entering #wrap {
@@ -548,7 +685,7 @@ body {
 :root.entering .card > .side {
   opacity: 0;
 }
-/* 门框外那块墙（.boot-side）上的题字，照黄金分割排（φ ≈ 1.618）：
+/* 窗外那块墙（.boot-side）上的题字，照黄金分割排（φ ≈ 1.618）：
    大小：「棋枰」S = 6.4rem 为主；印 S/φ²；她那一句 S/φ³（陪衬，颜色也淡一档）；三枚签 S/φ^2.5。
    位置：竖的主轴在这块墙左起 0.618 处，「棋枰」顶在高 1/φ⁴（0.146）处；她那一句竖成一列贴在主轴左边，起头低于标题 0.382 个字；
    三枚签从高 0.618 那条线起，和标题同一根轴；「接着下」那一行在底下 1/φ⁴ 处 */
@@ -556,9 +693,9 @@ body {
   --S: 6.4rem;
   position: absolute;
   z-index: 1;
-  /* 左沿在门框外，右沿是安全区的右沿（固定画面下不跑到宽屏多出来的边上） */
+  /* 左沿在窗的石边外，右沿是安全区的右沿（固定画面下不跑到宽屏多出来的边上） */
   top: var(--stage-y, 0px);
-  left: calc(var(--gx) + var(--gr) * 1.05 + var(--sp-24));
+  left: calc(var(--gx) + var(--gr) * 1.068);
   right: calc(var(--stage-x, 0px) + var(--sp-32));
   bottom: var(--stage-y, 0px);
 }

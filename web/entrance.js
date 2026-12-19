@@ -6,6 +6,7 @@
 //     同一天再打开，好了就和以前一样直接淡掉。聊天里叫的、休息提醒叫的开局（start 的 by 不是 you）不等，直接淡掉。
 //   自动化的浏览器（页面测试、截图脚本；navigator.webdriver）不等，免得挡着点按钮；截图要看入场时在地址上加 ?entrance。
 // 她那一句按时辰挑（ENTRANCE_LINES），是固定的几句，不问模型（这时候插件还没起来）。竖着题在墙上，不带标点，一列一句。
+// 窗里桌上、墙上的影子按季节换（seasonOf，挂 data-season、data-orchid）；鼠标一动几层各挪一点（视差，挂 --px / --py），动效「关」不挪。
 
 /** 时辰分六段（小时，含头不含尾）。 */
 export const BANDS = /** @type {const} */ ([
@@ -47,6 +48,25 @@ export function dayOf(d) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** 季节的影子：春兰（3–5 月）、夏竹（6–8）、秋菊（9–11）、冬梅（12–2）。 */
+export const SEASONS = /** @type {const} */ (["plum", "plum", "orchid", "orchid", "orchid", "bamboo", "bamboo", "bamboo", "chrys", "chrys", "chrys", "plum"]);
+
+/** 春兰几种（css/base.css「入场」的 data-orchid 1–3）。 */
+export const ORCHIDS = 3;
+
+/**
+ * 这一天投哪一丛影子：季节看月份；兰按日子轮换，同一天不变。
+ * @param {Date} d
+ * @returns {{ season: (typeof SEASONS)[number], orchid: number }}
+ */
+export function seasonOf(d) {
+  const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000);
+  return { season: SEASONS[d.getMonth()], orchid: (day % ORCHIDS) + 1 };
+}
+
+/** 视差：每帧往鼠标那头追几成（越大跟得越紧）。 */
+export const PARALLAX_EASE = 0.12;
+
 /** 等了这么久才好（毫秒）：CSS 的保险（boot-fail，12 秒）已经把盖子淡掉了，不再拿纸笺出来等。 */
 export const LATE_MS = 11_500;
 
@@ -81,6 +101,32 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
   const full = /** @type {HTMLElement | null} */ (el.querySelector(".boot-full"));
   const picks = /** @type {HTMLButtonElement[]} */ ([...el.querySelectorAll(".boot-pick")]);
   let state = /** @type {"loading" | "waiting" | "gone"} */ ("loading");
+  const sea = seasonOf(now());
+  el.dataset.season = sea.season;
+  el.dataset.orchid = String(sea.orchid);
+  /** 视差：鼠标在窗口里的位置（-1 到 1）和现在挪到哪；只在追的时候排帧 */
+  const aim = { x: 0, y: 0 };
+  const at = { x: 0, y: 0 };
+  let frame = 0;
+  const win = doc.defaultView;
+  const drift = () => {
+    frame = 0;
+    at.x += (aim.x - at.x) * PARALLAX_EASE;
+    at.y += (aim.y - at.y) * PARALLAX_EASE;
+    const near = Math.abs(aim.x - at.x) < 0.002 && Math.abs(aim.y - at.y) < 0.002;
+    if (near) Object.assign(at, aim);
+    el.style.setProperty("--px", at.x.toFixed(3));
+    el.style.setProperty("--py", at.y.toFixed(3));
+    if (!near) frame = win?.requestAnimationFrame(drift) ?? 0;
+  };
+  /** @param {PointerEvent} e */
+  const onMove = (e) => {
+    if (state === "gone" || still() || !win) return;
+    aim.x = Math.max(-1, Math.min(1, (e.clientX / win.innerWidth) * 2 - 1));
+    aim.y = Math.max(-1, Math.min(1, (e.clientY / win.innerHeight) * 2 - 1));
+    if (!frame) frame = win.requestAnimationFrame(drift);
+  };
+  doc.addEventListener("pointermove", onMove, { passive: true });
   /** 上回下的那种（回车、Esc 进它）。 */
   let current = "gomoku";
   const hide = () => {
@@ -100,6 +146,9 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
     }
     doc.removeEventListener("keydown", onKey, true);
     doc.removeEventListener("focusin", onFocus, true);
+    doc.removeEventListener("pointermove", onMove);
+    if (frame) win?.cancelAnimationFrame(frame);
+    frame = 0;
     for (const b of picks) b.disabled = true;
     if (still()) return hide();
     // transitionend 收；页面测试的假时钟停着时它照样来（CSS 过渡不走定时器）

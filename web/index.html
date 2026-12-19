@@ -832,17 +832,37 @@
     <script type="module" src="main.js"></script>
     <!-- 飞行层（web/feel.js 的 c.fly）：围棋被提的子飘进侧边栏时飞出棋盘，盖住整个窗口；点得穿、读屏不念，没在飘时是空的 -->
     <canvas id="fly" aria-hidden="true"></canvas>
-    <!-- 入场（web/entrance.js）：小窗一打开就盖着（只靠 CSS，不等脚本）：左边露出棋桌，右边「棋枰」和印、她竖写的一句、
-         三枚签挑下哪样。main.js 一跑就写上她那一句；收到插件的第一份偏好、摆好棋盘后，每天第一次打开停着等你挑，别的时候直接淡掉（bootDone）。
+    <!-- 入场（web/entrance.js）：小窗一打开就盖着（只靠 CSS，不等脚本）：左边一扇大月洞窗（窗洞外圈一圈灯笼锦，中间空），窗里是棋桌，
+         右边素墙上「棋枰」和印、她竖写的一句、三枚签挑下哪样；窗里桌上、墙上各投一丛这一季的影子（春兰、夏竹、秋菊、冬梅）。
+         main.js 一跑就写上她那一句；收到插件的第一份偏好、摆好棋盘后，每天第一次打开停着等你挑，别的时候直接淡掉（bootDone）。
          加载中点得穿（不挡页面测试），脚本出错时 CSS 自己 12 秒后淡掉 -->
     <div id="boot" class="boot" role="status" aria-label="摆棋盘">
       <div class="boot-ghost" aria-hidden="true"><i></i></div>
-      <div class="boot-edge" aria-hidden="true"></div>
-      <div class="boot-near boot-near-left" aria-hidden="true"></div>
+      <div class="boot-shade" aria-hidden="true"><i></i><i></i></div>
       <div class="boot-scene" aria-hidden="true">
-        <div class="boot-garden"><i></i><b></b></div>
-        <div class="boot-gate"></div>
-        <div class="boot-near"></div>
+        <div class="boot-wall"><i></i><b></b></div>
+        <svg class="boot-lattice" viewBox="-1100 -1100 2200 2200">
+          <defs>
+            <pattern id="boot-lat" width="84" height="84" x="-42" y="-42" patternUnits="userSpaceOnUse">
+              <path class="lat" d="M0 0H84M0 0V84M23.5 23.5H60.5V60.5H23.5ZM42 0V23.5M42 60.5V84M0 42H23.5M60.5 42H84" />
+              <path class="lat-hi" d="M0 0H84M0 0V84M23.5 23.5H60.5V60.5H23.5ZM42 0V23.5M42 60.5V84M0 42H23.5M60.5 42H84" transform="translate(-3.4 -3.4)" />
+            </pattern>
+            <pattern id="boot-lat-s" width="84" height="84" x="-31" y="-26" patternUnits="userSpaceOnUse"><path class="lat-s" d="M0 0H84M0 0V84M23.5 23.5H60.5V60.5H23.5ZM42 0V23.5M42 60.5V84M0 42H23.5M60.5 42H84" /></pattern>
+            <mask id="boot-band"><circle r="1000" fill="#fff" /><circle r="841" fill="#000" /></mask>
+            <filter id="boot-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7" /></filter>
+          </defs>
+          <g mask="url(#boot-band)">
+            <rect class="lat-s" x="-1000" y="-1000" width="2000" height="2000" fill="url(#boot-lat-s)" filter="url(#boot-soft)" />
+            <rect x="-1000" y="-1000" width="2000" height="2000" fill="url(#boot-lat)" />
+            <circle class="lat-deep" r="1000" filter="url(#boot-soft)" />
+          </g>
+          <circle class="lat-s" r="841" transform="translate(11 16)" stroke-width="30" filter="url(#boot-soft)" />
+          <circle class="frame" r="841" />
+          <circle class="frame-hi" r="849" />
+          <circle class="rim" r="1031" />
+          <circle class="rim-hi" r="1058" />
+          <circle class="rim-in" r="1004" />
+        </svg>
       </div>
       <div class="boot-side">
         <div class="boot-head">

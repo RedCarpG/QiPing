@@ -3,8 +3,32 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BANDS, ENTRANCE_LINES, LEAVE_MS, bandOf, dayOf, entranceLine, shouldWait } from "../web/entrance.js";
+import { BANDS, ENTRANCE_LINES, LEAVE_MS, ORCHIDS, SEASONS, bandOf, dayOf, entranceLine, seasonOf, shouldWait } from "../web/entrance.js";
 import { cleanPrefs } from "../src/prefs.js";
+
+describe("入场：季节的影子", () => {
+  it("春兰、夏竹、秋菊、冬梅按月份", () => {
+    expect(SEASONS).toHaveLength(12);
+    expect(seasonOf(new Date(2027, 0, 10)).season).toBe("plum");
+    expect(seasonOf(new Date(2027, 2, 1)).season).toBe("orchid");
+    expect(seasonOf(new Date(2027, 6, 1)).season).toBe("bamboo");
+    expect(seasonOf(new Date(2027, 9, 31)).season).toBe("chrys");
+    expect(seasonOf(new Date(2026, 11, 1)).season).toBe("plum");
+  });
+  it("兰每天换一种，同一天里不变，几天轮一圈", () => {
+    const morning = seasonOf(new Date(2027, 3, 5, 0, 10)).orchid;
+    expect(seasonOf(new Date(2027, 3, 5, 23, 50)).orchid).toBe(morning);
+    const days = [5, 6, 7].map((d) => seasonOf(new Date(2027, 3, d, 12)).orchid);
+    expect(new Set(days).size).toBe(ORCHIDS);
+    for (const o of days) expect(o).toBeGreaterThanOrEqual(1);
+    expect(seasonOf(new Date(2027, 3, 8, 12)).orchid).toBe(days[0]);
+  });
+  it("每种兰、每季的剪影样式里都有", () => {
+    const css = readFileSync(join(__dirname, "../web/css/base.css"), "utf8");
+    for (let k = 1; k <= ORCHIDS; k++) expect(css).toContain(`.boot[data-orchid="${k}"]`);
+    for (const s of new Set(SEASONS)) expect(css).toContain(`.boot[data-season="${s}"] .boot-shade`);
+  });
+});
 
 describe("入场：她那一句", () => {
   it("六段时辰接得上、盖满一天", () => {

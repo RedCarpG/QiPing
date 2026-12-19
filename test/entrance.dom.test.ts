@@ -105,4 +105,21 @@ describe.skipIf(!pw)("入场（页面）", () => {
     expect(await savedDay(page)).toBe(null);
     await page.close();
   });
+  it("季节的影子挂上；鼠标一动几层跟着挪，动效关着不挪", { timeout: 30_000 }, async () => {
+    const page = await open(false);
+    await deliver(page, { ...PREFS, motion: "normal" });
+    const px = () => page.evaluate(() => Number(document.getElementById("boot").style.getPropertyValue("--px") || 0));
+    expect(await page.evaluate(() => [document.getElementById("boot").dataset.season, document.getElementById("boot").dataset.orchid])).toEqual(["plum", "1"]);
+    await page.mouse.move(1199, 390);
+    await page.clock.runFor(3_000);
+    expect(await px()).toBeCloseTo(1, 1);
+    expect(await page.evaluate(() => window.getComputedStyle(document.querySelector("#boot .boot-side")).translate)).toMatch(/^-2\d(\.\d+)?px/);
+    await page.close();
+    const still = await open(true);
+    await deliver(still);
+    await still.mouse.move(1199, 390);
+    await still.clock.runFor(3_000);
+    expect(await still.evaluate(() => document.getElementById("boot").style.getPropertyValue("--px"))).toBe("");
+    await still.close();
+  });
 });

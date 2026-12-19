@@ -83,6 +83,9 @@ import { installTestHooks, sceneApi } from "./test-hooks.js";
 /** 入场时棋盘中心在窗口左起的几成（黄金分割）；挑了棋以后整桌往右滑回原位，滑多久（毫秒） */
 const ENTRY_GOLD = 0.382;
 const ENTRY_SLIDE_MS = 760;
+/** 入场的月洞窗：圆心比棋盘中心往左几个棋盘、半径几个棋盘（css/base.css「入场」没量之前的默认照这两个数算）。 */
+const GATE_SHIFT = 0.33;
+const GATE_R = 0.974;
 /** 入场时 #wrap 往左挪了多少（px，负数）；不在入场时是 0 */
 let entryDx = 0;
 
@@ -5920,8 +5923,8 @@ const entrance = createEntrance({
 });
 entrance.write();
 /**
- * 入场那面墙上的圆门（css/base.css「入场」的 --gate-x / --gate-y / --gate-r）：圆心在棋盘中心偏左；
- * 半径把整块棋盘连四个角都圈进门里（墙和糊都不压棋盘），门上下出画也不管。
+ * 入场那面墙上的月洞窗（css/base.css「入场」的 --gate-x / --gate-y / --gate-r）：圆心在棋盘中心往左 0.33 个棋盘，
+ * 半径差不多一个棋盘：窗的左半边出画，右边那圈格子压住棋盘最右一截，右边墙上留宽一些放字。
  * @param {DOMRect} wr #wrap 在窗口里的位置
  * @param {{ x: number, y: number, s: number }} b 棋盘（#wrap 里）
  */
@@ -5929,17 +5932,14 @@ function gateAt(wr, b) {
   // 入场时整个 #wrap 往左挪（:root.entering 的 --entry-dx），棋盘中心落在窗口左起 0.382（黄金分割）；量到的 wr 已经带着上次挪的那截，先扣掉
   const left = wr.left - entryDx;
   entryDx = Math.round(window.innerWidth * ENTRY_GOLD - (left + b.x + b.s / 2));
-  // 圆心比棋盘中心偏左一点：门框和墙压住棋盘右边一截，像从门外看进去；右边墙上留宽一些放字
-  const cx = left + entryDx + b.x + b.s * 0.36;
+  const cx = left + entryDx + b.x + b.s * (0.5 - GATE_SHIFT);
   const cy = wr.top + b.y + b.s / 2;
-  const r = b.s * 0.74;
+  const r = b.s * GATE_R;
   const st = document.documentElement.style;
   st.setProperty("--entry-dx", `${entryDx}px`);
   st.setProperty("--gate-x", `${Math.round(cx)}px`);
   st.setProperty("--gate-y", `${Math.round(cy)}px`);
   st.setProperty("--gate-r", `${Math.round(r)}px`);
-  // 墙往左淡没：从右沿起拉到圆心再往左一点就透明（css/base.css「入场」.boot-scene）
-  st.setProperty("--gate-fade", `${Math.round((window.innerWidth - cx) * 1.12)}px`);
 }
 /** 入场那面墙的天色：深色主题一律夜里；浅色时光影跟着时间和天气就看几点（和 cine-look 同一套分段），只跟主题、关着就是白天。 */
 function entranceSky() {
