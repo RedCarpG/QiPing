@@ -546,9 +546,8 @@ export function renderAlbumList(box, album, { onPick, onExportAll, exported, hid
     // 一行放不下时末尾省略号（以前硬切），悬停写全
     b.title = `看这一页：${p.date} ${GAME_FULL[p.game] ?? ""} · ${p.result} — ${p.why}`;
     if (bare) {
-      // 前面一枚小印写哪种棋（五 / 围 / 象），后面日子、结果、为什么收
-      const seal = el("span", "memo-seal k-game", (GAME_FULL[p.game] ?? "").slice(0, 1));
-      seal.setAttribute("aria-label", GAME_FULL[p.game] ?? "");
+      // 前面一枚小印写哪种棋（五子棋 / 围棋 / 象棋），后面日子、结果、为什么收
+      const seal = el("span", "memo-seal k-game", GAME_FULL[p.game] ?? "");
       b.append(seal, el("span", "memo-d", p.date), document.createTextNode(` ${p.result}`), el("span", "memo-tag", ` — ${p.why}`));
     } else b.append(el("span", "memo-d", p.date), document.createTextNode(` ${GAME_FULL[p.game] ?? ""} · ${p.result}`), el("span", "memo-tag", ` — ${p.why}`));
     b.addEventListener("click", () => onPick?.(p.id));

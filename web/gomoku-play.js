@@ -686,10 +686,10 @@ export function createGomoku(ctx) {
     if (paused() && ctx.pauseShown?.() !== false) return { text: "已暂停", win: false };
     if (hand?.done) return ctx.handStatus?.() ?? { text: "亲手下 · 已结束", win: false };
     if (game.over) {
-      if (resigned) return { text: "你认输 · 她胜", win: false };
+      if (resigned) return { text: "认输 · 负", win: false };
       if (agreedDraw) return { text: "求和 · 和棋", win: false };
       if (game.winner === 0) return { text: "和棋", win: false };
-      return game.winner === herColor ? { text: `她胜 · ${game.moves.length} 手`, win: false } : { text: `你胜 · ${game.moves.length} 手`, win: true };
+      return game.winner === herColor ? { text: `负 · ${game.moves.length} 手`, win: false } : { text: `胜 · ${game.moves.length} 手`, win: true };
     }
     // 第一格「第 N 手 · 你执黑 · 谁走」（执什么从第二格挪到这里，三种棋一样）
     const side = colorName(youColor());
@@ -764,7 +764,7 @@ export function createGomoku(ctx) {
 
   function seal() {
     if (!started || !game.over || branchFrom !== null) return "";
-    return resigned ? "她胜" : game.winner === 0 ? "和棋" : game.winner === herColor ? "她胜" : "你胜";
+    return resigned ? "负" : game.winner === 0 ? "和棋" : game.winner === herColor ? "负" : "胜";
   }
 
   /** 被拦时亮哪几颗：她最凶的那条线上要紧的三颗、她能连的两点；算一次记在这一次拦上。 */

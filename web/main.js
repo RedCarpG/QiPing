@@ -2341,7 +2341,7 @@ function modeLine() {
   if (S.branch) return "接着下 · 指点（不算成绩）";
   if (S.viewing) {
     const m = S.viewing.meta;
-    const res = m.result === null ? "没下完" : m.result === "draw" ? "和棋" : m.result === "you" ? "你胜" : "她胜";
+    const res = m.result === null ? "没下完" : m.result === "draw" ? "和棋" : m.result === "you" ? "胜" : "负";
     const head = gameEntry(m.game).recordHead(m);
     return `${head}${modeText(m.mode, m.level).replace(" ", " · ")} · ${res}（${S.viewing.moves.length} ${gameEntry(m.game).unit}）`;
   }
@@ -2797,7 +2797,7 @@ function renderActs() {
   const acts = [$("act1"), $("act2"), $("act3")];
   for (const b of acts) {
     const t = b.textContent;
-    // 别的按钮是这一条的主按钮（围棋点目的「定输赢」）时「新局」不再抢朱色
+    // 别的按钮是这一条的主按钮（围棋点目的「定胜负」）时「新局」不再抢朱色
     const other = acts.some((x) => x !== b && !x.hidden && x.classList.contains("ink"));
     b.classList.toggle("red", /^(新局|开始|再来一局)$/.test(t) && !other);
     // 悔棋（3）：次数写成一个小圈（括号藏起来，字还是「悔棋（3）」，读屏照念）
@@ -2863,7 +2863,7 @@ function renderActs_() {
 // ── 印章、再来一盘、终局卡、「确定吗？」小笺 ───────────────────
 
 /**
- * 一局完了右上角盖一方印：你胜（白文朱印）、她胜、和棋（墨框印）。
+ * 一局完了右上角盖一方印：胜（白文朱印）、负、和棋（墨框印）。
  * 正在下的那一局（对弈、指点）刚下完时，先起终局大字（web/feel-end.js），印是大字化开时压下去的那一方；
  * 复盘、看以前的局、换一手试试、启蒙里的那一盘、封盘回来都不播，印直接在。
  */
@@ -2948,10 +2948,10 @@ function renderSeal_() {
   let text = "";
   if (S.review) {
     const r = S.review.meta.result;
-    if (S.review.at === S.review.moves.length) text = r === "you" ? "你胜" : r === "her" ? "她胜" : r === "draw" ? "和棋" : "";
+    if (S.review.at === S.review.moves.length) text = r === "you" ? "胜" : r === "her" ? "负" : r === "draw" ? "和棋" : "";
   } else if (S.viewing) {
     const r = S.viewing.meta.result;
-    text = r === "you" ? "你胜" : r === "her" ? "她胜" : r === "draw" ? "和棋" : "";
+    text = r === "you" ? "胜" : r === "her" ? "负" : r === "draw" ? "和棋" : "";
   } else text = alt().seal();
   // 游历一关刚下完：照对局终局一样起大字（印写「过关」「未过」，打通这一趟「通关」）
   const jEnd = primerOn() ? (alt().takeEnd?.() ?? null) : null;
@@ -3768,7 +3768,7 @@ function statsText() {
     if (!total) return `${head}：还没下过`;
     const streak = !strong && lvXq !== "easy" && g.streak >= 2 ? ` · ${g.streak} 连胜` : "";
     const fast = g.fastestMate ? ` · 最快 ${g.fastestMate} 步将死她` : "";
-    return `${head}：你赢 ${s.you}、她赢 ${s.her}${s.draw ? `、和 ${s.draw}` : ""}，胜率 ${Math.round((s.you / total) * 100)}%${streak}${fast}`;
+    return `${head}：胜 ${s.you}、负 ${s.her}${s.draw ? `、和 ${s.draw}` : ""}，胜率 ${Math.round((s.you / total) * 100)}%${streak}${fast}`;
   }
   if (S.prefs.game === "go") {
     // 9 路「棋逢对手」单独一栏；13、19 路按认真那一栏
@@ -3779,18 +3779,18 @@ function statsText() {
     const head = `围棋 ${S.prefs.goSize} 路 · ${LEVEL_NAME[lvGo]}`;
     if (!total) return `${head}：还没下过`;
     const streak = lvGo !== "easy" && g.streak >= 2 ? ` · ${g.streak} 连胜` : "";
-    return `${head}：你赢 ${s.you}、她赢 ${s.her}${s.draw ? `、和 ${s.draw}` : ""}，胜率 ${Math.round((s.you / total) * 100)}%${streak}`;
+    return `${head}：胜 ${s.you}、负 ${s.her}${s.draw ? `、和 ${s.draw}` : ""}，胜率 ${Math.round((s.you / total) * 100)}%${streak}`;
   }
   if (S.prefs.mode === "guide") {
     const g = stats.guide ?? { you: 0, her: 0, draw: 0 };
-    return g.you + g.her + g.draw ? `指点：你赢 ${g.you}、她赢 ${g.her}${g.draw ? `、和 ${g.draw}` : ""}（不算成绩）` : "指点：还没下过";
+    return g.you + g.her + g.draw ? `指点：胜 ${g.you}、负 ${g.her}${g.draw ? `、和 ${g.draw}` : ""}（不算成绩）` : "指点：还没下过";
   }
   const s = stats.levels[S.prefs.level] ?? { you: 0, her: 0, draw: 0 };
   const total = s.you + s.her + s.draw;
   const rate = total ? `，胜率 ${Math.round((s.you / total) * 100)}%` : "";
   const streak = S.prefs.level !== "easy" && stats.streak >= 2 ? ` · ${stats.streak} 连胜` : "";
   return total
-    ? `${LEVEL_NAME[S.prefs.level]}：你赢 ${s.you}、她赢 ${s.her}${s.draw ? `、和 ${s.draw}` : ""}${rate}${streak}`
+    ? `${LEVEL_NAME[S.prefs.level]}：胜 ${s.you}、负 ${s.her}${s.draw ? `、和 ${s.draw}` : ""}${rate}${streak}`
     : `${LEVEL_NAME[S.prefs.level]}：还没下过`;
 }
 

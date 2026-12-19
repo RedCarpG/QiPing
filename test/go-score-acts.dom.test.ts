@@ -1,4 +1,4 @@
-// 围棋点目：出结果的「定输赢」在棋盘下面最前头（侧栏收着也找得到），「接着下」「新局」跟在后面。
+// 围棋点目：出结果的「定胜负」在棋盘下面最前头（侧栏收着也找得到），「接着下」「新局」跟在后面。
 // 要无头 Chromium（Playwright）：装了才跑。时间一律用假时钟（pauseClock）。
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -43,10 +43,10 @@ describe.skipIf(!pw)("围棋点目的下沿按钮（页面）", () => {
   const acts = (page: Page) =>
     page.evaluate(() => ["act1", "act2", "act3"].map((id) => { const b = document.getElementById(id); return b.hidden ? null : { text: b.textContent, disabled: b.disabled }; }));
 
-  it("点目时下沿是「定输赢 · 接着下 · 新局」，点「定输赢」出结果", async () => {
+  it("点目时下沿是「定胜负 · 接着下 · 新局」，点「定胜负」出结果", async () => {
     const page = await scoring();
     expect(await acts(page)).toEqual([
-      { text: "定输赢", disabled: false },
+      { text: "定胜负", disabled: false },
       { text: "接着下", disabled: false },
       { text: "新局", disabled: false },
     ]);

@@ -60,7 +60,7 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
     const k = await stageScale(page);
     return [r.x + x * k, r.y + y * k] as [number, number];
   };
-  /** 下 G8 连五（你胜）。 */
+  /** 下 G8 连五（胜）。 */
   async function win(page: Page) {
     await page.mouse.click(...(await pt(page, at15("G8"))));
     await page.evaluate(() => window.__boardGamesHush());
@@ -107,15 +107,15 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
     expect(s.busy).toBe(true);
     expect(s.remaining).toBeLessThanOrEqual(FULL + 30);
     expect(s.remaining).toBeGreaterThan(FULL - 100);
-    expect(s.seal).toBe("你胜");
+    expect(s.seal).toBe("胜");
     expect(s.sealOpacity).toBe(0);
-    expect(s.status).toContain("你胜");
+    expect(s.status).toContain("胜 · ");
     for (const v of Object.values(END_DUR)) expect(v).toBeLessThanOrEqual(1800);
     await page.clock.runFor(KEY.dur + 400);
     expect(await bigInk(page)).toBeGreaterThan(0);
     await page.clock.runFor(FULL);
     s = await state(page);
-    expect(s).toMatchObject({ busy: false, spinning: false, seal: "你胜", sealClass: "solid", bigInline: "" });
+    expect(s).toMatchObject({ busy: false, spinning: false, seal: "胜", sealClass: "solid", bigInline: "" });
     expect(s.sealOpacity).toBeGreaterThan(0.8);
     expect(await bigInk(page)).toBe(0);
     // 大字和印播完，右边的笺拉开、停一下换到复盘这一局，上沿换成复盘那一行（以前这里还是结果那一句）；播的时候是结果（上面那一句）
@@ -134,7 +134,7 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
       else await page.keyboard.press("Escape");
       await page.clock.runFor(20);
       const s = await state(page);
-      expect(s).toMatchObject({ busy: false, spinning: false, seal: "你胜", bigInline: "" });
+      expect(s).toMatchObject({ busy: false, spinning: false, seal: "胜", bigInline: "" });
       expect(s.sealOpacity).toBeGreaterThan(0.8);
       expect(await bigInk(page)).toBe(0);
       await page.close();
@@ -177,10 +177,10 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
     s = await state(page);
     expect(s.busy).toBe(false);
     expect(await bigInk(page)).toBe(0);
-    expect(s.seal).toBe("你胜");
+    expect(s.seal).toBe("胜");
     // 静着的字撤掉就是播完了，动效「关」直接进复盘这一局，上沿换成复盘那一行（以前和开始时一样）；读屏念的结果开始时已经念了
     expect(s.status).toBe("复盘 · 第 9 / 9 手");
-    expect(status).toContain("你胜");
+    expect(status).toContain("胜 · ");
     await page.close();
   });
 
@@ -209,13 +209,13 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
     );
     await p2.clock.runFor(100);
     s = await state(p2);
-    expect(s.seal).toBe("你胜");
+    expect(s.seal).toBe("胜");
     expect(s.busy).toBe(false);
     expect(await bigInk(p2)).toBe(0);
     await p2.close();
   });
 
-  it("三种棋都起：象棋和棋是墨框印「和棋」，五子棋认输是「她胜」墨框印；她认输照「胜」", { timeout: 40_000 }, async () => {
+  it("三种棋都起：象棋和棋是墨框印「和棋」，五子棋认输是「负」墨框印；她认输照「胜」", { timeout: 40_000 }, async () => {
     const page = await open();
     await page.evaluate((m: number[]) => (window.__boardGamesSetup(m, { game: "xiangqi" }), window.__boardGamesHush()), XQ);
     await page.clock.runFor(1200);
@@ -239,7 +239,7 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
     await go.clock.runFor(400);
     expect((await state(go)).busy).toBe(true);
     await go.clock.runFor(END_DUR.win + 100);
-    expect(await state(go)).toMatchObject({ busy: false, seal: "你胜", sealClass: "solid" });
+    expect(await state(go)).toMatchObject({ busy: false, seal: "胜", sealClass: "solid" });
     await go.close();
 
     const gz = await open();
@@ -249,7 +249,7 @@ describe.skipIf(!pw)("终局大字（页面）", () => {
     expect((await state(gz)).busy).toBe(true);
     await gz.clock.runFor(END_DUR.resign + 100);
     s = await state(gz);
-    expect(s).toMatchObject({ busy: false, seal: "她胜", sealClass: "line" });
+    expect(s).toMatchObject({ busy: false, seal: "负", sealClass: "line" });
     expect(s.status).toContain("认输");
     await gz.close();
   });

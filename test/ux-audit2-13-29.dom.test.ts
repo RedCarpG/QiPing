@@ -112,7 +112,7 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     }));
     // 「留最近 200 局」快到 200 局（180 起）才写，两局时不写
     expect(log).toMatchObject({ olds: true, feed: true, on: "棋录", rows: 2, left: "" });
-    // 一局一行：棋种小字印、输赢一枚印（赢朱底、输墨框），按天分组；不再写她说几句、你问几句
+    // 一局一行：棋种小字印（全名）、胜负一枚印（胜朱底、负墨框），按天分组；不再写她说几句、你问几句
     const look = await page.evaluate(() => ({
       text: document.getElementById("recs").textContent,
       kinds: [...document.querySelectorAll("#recs .k")].map((e) => e.textContent),
@@ -121,8 +121,8 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
       more: document.getElementById("more").className,
     }));
     expect(look.text).not.toMatch(/她说|你问/);
-    expect(look.kinds).toEqual(["五", "五"]);
-    expect(look.seals).toEqual(["赢:win", "输:lose"]);
+    expect(look.kinds).toEqual(["五子棋", "五子棋"]);
+    expect(look.seals).toEqual(["胜:win", "负:lose"]);
     // 两局同一天：只一个小节头
     expect(look.days).toHaveLength(1);
     expect(look.more).toContain("chip");

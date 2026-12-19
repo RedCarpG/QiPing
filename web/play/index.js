@@ -18,8 +18,8 @@ export const SAFE_PCT = 90;
 /** 试探局要换的一级：局面不平静最多顺延几手（§4.7）。 */
 export const SWITCH_DELAY = 6;
 
-/** 下完了的印（「你胜」「她胜」「和棋」）。 */
-export const sealOf = (result) => (!result ? "" : result.result === "you" ? "你胜" : result.result === "her" ? "她胜" : "和棋");
+/** 下完了的印（「胜」「负」「和棋」）。 */
+export const sealOf = (result) => (!result ? "" : result.result === "you" ? "胜" : result.result === "her" ? "负" : "和棋");
 
 /** 等着的分析（ctx.analysisHeld 说先别算时排上的）：resumeAnalysis 叫了再接着排。 */
 const heldAn = new Set();

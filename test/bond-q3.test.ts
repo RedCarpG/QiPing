@@ -146,7 +146,7 @@ describe("棋谱本：存副本、对局记录删了还在、导出读回", () =
     const again = new AlbumStore(join(dir, "album.json"), join(dir, "album"), { report: () => {} });
     const page = again.page(rec.id)!;
     expect(page.record.moves.map((m) => m.cell)).toEqual(GAME.slice(0, 9));
-    expect(pageView(page, false)).toMatchObject({ head: "五子棋 · 对弈 · 认真下 · 执黑", result: "你赢", moves: 9, unit: "手", reasons: ["第一次在「认真下」赢她"], key: 9, there: false });
+    expect(pageView(page, false)).toMatchObject({ head: "五子棋 · 对弈 · 认真下 · 执黑", result: "胜", moves: 9, unit: "手", reasons: ["第一次在「认真下」赢她"], key: 9, there: false });
     // 放回对局记录
     const back = new Records(join(dir, "records"));
     expect(back.restore(page.record)).toBe(true);

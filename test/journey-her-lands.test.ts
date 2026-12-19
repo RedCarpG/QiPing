@@ -67,9 +67,9 @@ describe("游历：她算完了等你那一步落定再落", () => {
 });
 
 describe("游历终局的印和大字（web/feel-end.js）", () => {
-  it("过关、通关和你胜一样是白文朱印；未过、她胜、和棋是墨框印；「过」在大字的字里", async () => {
+  it("过关、通关和胜一样是白文朱印；未过、负、和棋是墨框印；「过」在大字的字里", async () => {
     const { sealStyleOf, BIG_TEXT } = await import("../web/feel-end.js");
-    expect(["你胜", "过关", "通关", "未过", "她胜", "和棋"].map(sealStyleOf)).toEqual(["solid", "solid", "solid", "line", "line", "line"]);
+    expect(["胜", "过关", "通关", "未过", "负", "和棋"].map(sealStyleOf)).toEqual(["solid", "solid", "solid", "line", "line", "line"]);
     expect(BIG_TEXT.pass).toBe("过");
     expect(BIG_TEXT.win).toBe("胜");
   });

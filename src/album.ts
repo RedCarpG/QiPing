@@ -479,7 +479,7 @@ const md = (t: number) => {
   const d = new Date(t);
   return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
-const RESULT_TEXT = { you: "你赢", her: "她赢", draw: "和棋" } as const;
+const RESULT_TEXT = { you: "胜", her: "负", draw: "和棋" } as const;
 const MODE_TEXT = { play: "对弈", guide: "指点" } as const;
 const LEVEL_NAME: Record<string, string> = { easy: "陪你玩", normal: "认真下", hard: "不留手", adaptive: "棋逢对手" };
 const SIDE: Record<string, string> = { black: "执黑", white: "执白", red: "执红" };

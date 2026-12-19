@@ -240,7 +240,7 @@ export function resultText(row, liveId, sealedIds) {
   if (row.result === null && sealedIds?.has(row.id)) return { text: "封盘", cls: "muted" };
   if (row.result === null) return { text: "没下完", cls: "muted" };
   if (row.result === "draw") return { text: "和", cls: "muted" };
-  return row.result === "you" ? { text: "赢", cls: "win" } : { text: "输", cls: "lose" };
+  return row.result === "you" ? { text: "胜", cls: "win" } : { text: "负", cls: "lose" };
 }
 
 /** 这一局是哪一天（棋录按天分组的小节头）：今天、昨天，再早写月-日。 */
@@ -253,12 +253,12 @@ export function dayText(ts, now = Date.now()) {
   return `${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** 棋种那枚小字印：五 / 围 / 象（揭棋写「揭」）。 */
-export const kindSeal = (r) => (r.game === "go" ? "围" : r.game === "xiangqi" ? (r.jieqi ? "揭" : "象") : "五");
+/** 棋种那枚小字印写全名：五子棋 / 围棋 / 象棋（揭棋写「揭棋」）。 */
+export const kindSeal = (r) => (r.game === "go" ? "围棋" : r.game === "xiangqi" ? (r.jieqi ? "揭棋" : "象棋") : "五子棋");
 
 /**
  * 以前的对局：按天分组（同一天的头一条上面一行日期），一局一行：左边棋种小字印，中间几点、玩法、执什么几手，
- * 右边输赢一枚小印（赢朱底、输墨框、和淡；没下完的只写字）。onNew：空着时「开一局」打开新局笺。
+ * 右边胜负一枚小印（胜朱底、负墨框、和淡；没下完的只写字）。onNew：空着时「开一局」打开新局笺。
  */
 export function renderRecords(ul, rows, { selected, liveId, sealedIds, now, onPick, onNew }) {
   ul.textContent = "";

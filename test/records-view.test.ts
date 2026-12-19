@@ -11,9 +11,9 @@ describe("棋录按天分组、棋种小字印", () => {
     expect(dayText(new Date(2026, 0, 3, 12, 0).getTime(), now)).toBe("01-03");
   });
   it("五 / 围 / 象，揭棋写「揭」", () => {
-    expect(kindSeal({ game: "gomoku" })).toBe("五");
-    expect(kindSeal({ game: "go" })).toBe("围");
-    expect(kindSeal({ game: "xiangqi" })).toBe("象");
-    expect(kindSeal({ game: "xiangqi", jieqi: true })).toBe("揭");
+    expect(kindSeal({ game: "gomoku" })).toBe("五子棋");
+    expect(kindSeal({ game: "go" })).toBe("围棋");
+    expect(kindSeal({ game: "xiangqi" })).toBe("象棋");
+    expect(kindSeal({ game: "xiangqi", jieqi: true })).toBe("揭棋");
   });
 });

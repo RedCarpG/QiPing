@@ -432,7 +432,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     expect(await page.isVisible("#confirm")).toBe(false);
     await page.click("#act2");
     await page.click("#confirm-yes");
-    expect(await page.textContent("#status")).toBe("你认输 · 她胜");
+    expect(await page.textContent("#status")).toBe("认输 · 负");
     await page.close();
     // 围棋、象棋：开一盘、走一步，认输一样先问
     for (const game of ["go", "xiangqi"]) {

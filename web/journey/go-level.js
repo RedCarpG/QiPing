@@ -163,7 +163,7 @@ export class GoLevelGame {
     this.final = c;
     const need = this.need;
     const win = c.mine >= need && c.mine > 0;
-    const text = c.mine > 0 ? `你赢 ${c.mine} 目` : c.mine < 0 ? `你输 ${-c.mine} 目` : "和了";
+    const text = c.mine > 0 ? `胜 ${c.mine} 目` : c.mine < 0 ? `负 ${-c.mine} 目` : "和了";
     return this.end(win ? "win" : "lose", `${why}：${text}${win || c.mine <= 0 ? "" : `（要赢 ${need} 目以上）`}`);
   }
 

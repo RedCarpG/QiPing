@@ -858,11 +858,11 @@ export function createXiangqi(ctx) {
 
   function resultText() {
     if (!result) return "";
-    if (result.youResigned) return "你认输 · 她胜";
-    if (result.herResigned) return "她认输 · 你胜";
+    if (result.youResigned) return "认输 · 负";
+    if (result.herResigned) return "她认输 · 胜";
     const why = { mate: "将死", stalemate: "困毙", rule60: "60 回合没吃子", repetition: "三次重复", agreed: "双方同意", material: "双方都没有进攻的子" }[result.reason] ?? "";
     if (result.result === "draw") return `和棋 · ${why}`;
-    return result.result === "her" ? `她胜 · ${why}` : `你胜 · ${why}`;
+    return result.result === "her" ? `负 · ${why}` : `胜 · ${why}`;
   }
 
   function statusText() {

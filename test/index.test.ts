@@ -2879,7 +2879,7 @@ describe("棋缘 Q3（docs/board-games/bond.md §3.4、§3.7、§3.8）", () => 
     expect(f.rounds[0].summary).toContain("；她记下了：第 8 手翻盘，她到现在不服");
     f.page({ type: "album-add", recordId: id });
     expect(lastOf(f, "album-added")).toEqual({ type: "album-added", recordId: id, id });
-    expect(lastOf(f, "album").list).toMatchObject([{ id, game: "gomoku", result: "你赢" }]);
+    expect(lastOf(f, "album").list).toMatchObject([{ id, game: "gomoku", result: "胜" }]);
     expect(lastOf(f, "album").offer).toBeNull();
     const ask = f.calls.at(-1)!;
     expect(ask.req).toMatchObject({ kind: "review", windowOnly: true, filler: false });

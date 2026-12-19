@@ -317,7 +317,7 @@ button.icon::after {
   color: var(--muted);
   font-size: max(1.05rem, 12px);
 }
-/* 输赢：下完了的一枚小印（赢朱底、输墨框、和淡）；下着、封盘、没下完只写淡字 */
+/* 胜负：下完了的一枚小印（胜朱底、负墨框、和淡）；下着、封盘、没下完只写淡字 */
 .recs .r {
   font: var(--fs-115)/var(--lh-ui) var(--font-song);
   letter-spacing: var(--ls-text);
@@ -2063,7 +2063,7 @@ button.memo-t:hover {
   color: var(--muted);
   letter-spacing: var(--ls-label);
 }
-/* 每件前一枚小印：恩 / 仇 / 趣 / 师（字写出来，不只靠颜色；仇是朱底），棋谱本那一行是棋种（五 / 围 / 象） */
+/* 每件前一枚小印：恩 / 仇 / 趣 / 师（字写出来，不只靠颜色；仇是朱底），棋谱本那一行是棋种（五子棋 / 围棋 / 象棋） */
 .memo-seal {
   display: inline-grid;
   place-items: center;
@@ -2084,8 +2084,14 @@ button.memo-t:hover {
   opacity: 0.92;
 }
 .memo-seal.k-game {
+  /* 棋种写全名（五子棋 / 围棋 / 象棋）：横的小签，宽度按三个字定死，后面那列字才对得齐 */
+  width: auto;
+  min-width: calc(3em + 0.7rem);
+  padding: 0 0.35rem;
   font-family: var(--font-song);
   font-size: var(--fs-100);
+  letter-spacing: 0;
+  white-space: nowrap;
   color: var(--muted);
   border-color: var(--edge);
 }

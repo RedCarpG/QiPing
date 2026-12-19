@@ -760,12 +760,12 @@ export function createGo(ctx) {
 
   function resultText() {
     if (!result) return "";
-    if (result.youResigned) return "你认输 · 她胜";
-    if (result.herResigned) return "她认输 · 你胜";
+    if (result.youResigned) return "认输 · 负";
+    if (result.herResigned) return "她认输 · 胜";
     if (result.agreed) return "求和 · 和棋";
     if (result.result === "draw") return "和棋";
     const m = marginText(result.margin);
-    return result.result === "her" ? `她胜 ${m}` : `你胜 ${m}`;
+    return result.result === "her" ? `负 ${m}` : `胜 ${m}`;
   }
 
   function statusText() {
@@ -821,7 +821,7 @@ export function createGo(ctx) {
     }
     // 点目：出结果的那一下放在棋盘下面最前头（侧栏收着也找得到）；她判断不一样时换成「按她的算」
     if (counting_()) {
-      setBtn(a1, disputed ? "按她的算" : "定输赢", { disabled: phase !== "score", primary: true });
+      setBtn(a1, disputed ? "按她的算" : "定胜负", { disabled: phase !== "score", primary: true });
       setBtn(a2, "接着下");
       setBtn(a3, "新局");
       return;
@@ -904,7 +904,7 @@ export function createGo(ctx) {
     });
   }
 
-  /** 侧边栏「对局」页顶上那一块：下棋时提子、贴目；点目时数子的结果、死子，「定输赢 · 按她的算 · 接着下」。 */
+  /** 侧边栏「对局」页顶上那一块：下棋时提子、贴目；点目时数子的结果、死子，「定胜负 · 按她的算 · 接着下」。 */
   function renderPanel(box) {
     box.textContent = "";
     if (!started) {
@@ -983,12 +983,12 @@ export function createGo(ctx) {
     if (s.dame) tbl.append(el("span", "muted", "单官（各算一半）"), el("b", "num muted", String(s.dame)));
     box.append(head, tbl);
     box.append(el("div", "go-line muted", `黑要过 ${zi(s.need)} 子才赢`));
-    const who = s.winner === 0 ? "和棋" : `${s.winner === herColor ? "她" : "你"}胜 ${marginText(s.margin)}`;
+    const who = s.winner === 0 ? "和棋" : `${s.winner === herColor ? "负" : "胜"} ${marginText(s.margin)}`;
     box.append(el("div", "go-result", phase === "over" ? resultText() || who : who));
     if (phase === "score") {
       box.append(el("div", "go-line muted", dead.size ? `判死的子 ${dead.size} 颗（打 ×）。点棋子改死活。` : "没有死子。点棋子能把一块标成死的。"));
       const row = el("div", "go-acts");
-      const ok = el("button", "chip ink", "定输赢");
+      const ok = el("button", "chip ink", "定胜负");
       ok.type = "button";
       ok.disabled = disputed;
       ok.addEventListener("click", agree);
