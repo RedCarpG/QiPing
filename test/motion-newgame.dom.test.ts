@@ -119,6 +119,9 @@ describe.skipIf(!pw)("新局页和桌上换东西的动效（页面）", () => {
     await page.close();
 
     const less = await open({ motion: "less" });
+    // 偏好送到时从「照常」换成「少」，没选的几档 --np-u 正在从朱淡到透明（真时间走）：先放完再停时间轴，
+    // 不然停在半路（还是朱色），点 second 那一档时 --np-u 前后一样、不起过渡
+    await finishAll(less);
     await freezeAnimations(less);
     await less.click('#sheet-side [data-side="second"]');
     const lessAnims = await anims(less, '#sheet-side [data-side="second"]');
@@ -162,6 +165,9 @@ describe.skipIf(!pw)("新局页和桌上换东西的动效（页面）", () => {
     await page.close();
 
     const less = await open({ motion: "less" });
+    // 偏好送到时从「照常」换成「少」，没选的几档 --np-u 正在从朱淡到透明（真时间走）：先放完再停时间轴，
+    // 不然停在半路（还是朱色），点 second 那一档时 --np-u 前后一样、不起过渡
+    await finishAll(less);
     await freezeAnimations(less);
     await less.click("#sheet-levels .row-change");
     expect(await anims(less, "#sheet-levels > .seg")).toEqual(["np-pop-item"]);
