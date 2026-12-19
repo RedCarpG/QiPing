@@ -314,6 +314,7 @@ body {
   --shade-blur: 15px;
   --shade-near: 7px;
   --wshade: rgb(60 48 34 / 0.3);
+  --vignette: rgb(38 26 14 / 0.5);
   --ghost-table: #c2ab86;
   --ghost-board: #e2c995;
   --ghost-line: rgb(70 48 24 / 0.4);
@@ -338,6 +339,7 @@ body {
   --shade-blur: 24px;
   --shade-near: 11px;
   --wshade: rgb(8 5 3 / 0.46);
+  --vignette: rgb(4 2 1 / 0.66);
   --ghost-table: #4a3020;
   --ghost-board: #7a5030;
   --ghost-line: rgb(240 200 140 / 0.3);
@@ -361,6 +363,7 @@ body {
   --shade-blur: 18px;
   --shade-near: 9px;
   --wshade: rgb(50 36 24 / 0.36);
+  --vignette: rgb(30 18 8 / 0.58);
   --ghost-table: #9a7c5a;
   --ghost-board: #cfae78;
   --ghost-line: rgb(60 38 18 / 0.4);
@@ -383,6 +386,7 @@ body {
   --shade-blur: 15px;
   --shade-near: 7px;
   --wshade: rgb(60 48 34 / 0.3);
+  --vignette: rgb(38 26 14 / 0.5);
   --ghost-table: #c2ab86;
   --ghost-board: #e2c995;
   --ghost-line: rgb(70 48 24 / 0.4);
@@ -390,6 +394,15 @@ body {
   --sky-say: #3a2c20;
   --sky-slip: rgb(226 214 190 / 0.62);
   --sky-edge: rgb(58 44 30 / 0.24);
+}
+/* 暗角：四周椭圆地暗下去（不拉横竖的渐变），压在墙、窗、棋桌上、字底下；不跟视差挪。夜里重一些 */
+.boot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(ellipse 72% 78% at 52% 48%, transparent 42%, var(--vignette) 100%);
 }
 /* 视差挪的几层（--px / --py 没挂时是 0，不挪） */
 .boot-ghost,
@@ -456,6 +469,16 @@ body {
   position: absolute;
   display: none;
   transform-origin: 50% 50%;
+}
+/* 季节是脚本一跑才挂上的（data-season）：影子挂上时慢慢淡进来，不一下子跳出来 */
+.boot-shade > i,
+.boot-wall > b::before {
+  animation: boot-shade-in 1.2s ease both;
+}
+@keyframes boot-shade-in {
+  from {
+    opacity: 0;
+  }
 }
 .boot-shade > i {
   background: var(--shade);
