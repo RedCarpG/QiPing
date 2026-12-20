@@ -7,5 +7,7 @@ export function createOpenProbe(o: { info: () => Record<string, any>; lit: () =>
   synced(): void;
   slid(): void;
   landed(): void;
+  readonly on: boolean;
+  enable(): void;
   lines(): string[];
 };

@@ -954,7 +954,7 @@ const playOf = (k) => PLAY[k];
  * 摆局面（截图、页面测试的 __boardGamesSetup）不播。
  */
 S.riteQuiet = 0;
-// 开局耗时记录（web/open-probe.js）：点「开始」以后量 5 秒，Ctrl+Alt+L 复制最近几局，一局一行
+// 开局耗时记录（web/open-probe.js）：按 Ctrl+Alt+L 开始记，之后每次点「开始」量 5 秒；再按复制最近几局，一局一行
 const openProbe = createOpenProbe({
   info: () => ({ kind: S.kind, lit: lighting.mode() === "gl" ? "开" : "关", quality: lighting.mode() === "gl" ? lighting.quality() : "", motion: motion(), w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 }),
   lit: () => (lighting.mode() === "gl" ? /** @type {any} */ (lighting).stats() : null),
@@ -965,9 +965,14 @@ document.addEventListener(
     if (!(e.ctrlKey && e.altKey && !e.shiftKey && e.code === "KeyL")) return;
     e.preventDefault();
     e.stopPropagation();
+    // 第一次按：开始记；以后按：复制记下的几局
+    if (!openProbe.on) {
+      openProbe.enable();
+      return probeNote("开始记开局耗时：开几局，再按一次 Ctrl+Alt+L 复制");
+    }
     const lines = openProbe.lines();
-    const text = lines.length ? lines.join("\n") : "还没有开过局（点「开始」以后才记）";
-    copyText(text).then((ok) => probeNote(ok && lines.length ? `已复制 ${lines.length} 局的开局耗时` : ok ? text : "没复制上"));
+    if (!lines.length) return probeNote("还没记到：点「开始」开一局再按");
+    copyText(lines.join("\n")).then((ok) => probeNote(ok ? `已复制 ${lines.length} 局的开局耗时` : "没复制上"));
   },
   true,
 );

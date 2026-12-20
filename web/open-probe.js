@@ -1,7 +1,7 @@
 // @ts-check
-// 开局耗时记录：点「开始」以后 OPEN_PROBE_MS 里，量主线程堵了多久、画面掉了几帧、光照层重算了几遍，
-// 按一下 Ctrl+Alt+L 把最近几局的数复制出来（一局一行），拿去对照着找开局卡在哪。
-// 不发到任何地方，只在内存里留最近 KEEP 局；不量的时候什么都不挂（没有常驻的 rAF、观察器）。
+// 开局耗时记录：按一下 Ctrl+Alt+L 开始记（这次打开窗口里一直记着），之后每次点「开始」量 OPEN_PROBE_MS：
+// 主线程堵了多久、画面掉了几帧、光照层重算了几遍；再按 Ctrl+Alt+L 把最近几局的数复制出来（一局一行），拿去对照着找开局卡在哪。
+// 不发到任何地方，只在内存里留最近 KEEP 局；没开着、不在量的时候什么都不挂（没有 rAF、观察器）。
 
 /** 点了「开始」以后量多久（毫秒）：滑完、镜头收回都在里面。 */
 export const OPEN_PROBE_MS = 5000;
@@ -46,6 +46,7 @@ export function createOpenProbe({ info, lit }) {
   const done = [];
   /** @type {null | { t0: number, rec: Record<string, any>, gaps: number[], last: number, raf: number, obs: PerformanceObserver | null, lit0: Record<string, number> | null, timer: any }} */
   let run = null;
+  let on = false;
 
   function finish() {
     if (!run) return;
@@ -64,6 +65,7 @@ export function createOpenProbe({ info, lit }) {
   return {
     /** 点了「开始」（同步的那一段跑之前叫）。 */
     start() {
+      if (!on) return;
       finish();
       const t0 = performance.now();
       const d = new Date();
@@ -103,6 +105,14 @@ export function createOpenProbe({ info, lit }) {
     /** 滑完了。 */
     landed() {
       if (run && run.rec.toSlide != null && run.rec.slide == null) run.rec.slide = performance.now() - run.t0 - run.rec.toSlide;
+    },
+    /** 开着没有（按过 Ctrl+Alt+L）。 */
+    get on() {
+      return on;
+    },
+    /** 开始记。 */
+    enable() {
+      on = true;
     },
     /** 最近几局，一局一行（量着的那一局先收掉）。 */
     lines() {
