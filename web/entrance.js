@@ -2,7 +2,8 @@
 // 入场（index.html 的 #boot）：小窗一打开先是这一页。左边就是棋桌（棋盘、罐盒和茶；界面上的字、窗、盘上的坐标先藏着，挑了再淡进来），
 // 右边大字「棋枰」和印、她竖写的一句、三枚签挑下哪样（五子棋 · 围棋 · 象棋，上回下的那种字下一笔墨线），哪种有没下完的局，那枚签右边盖一枚「续」。
 //   加载中：只靠 CSS 就盖着（不等脚本）；她那一句脚本一跑就写上、淡出来；签是灰的、底下「摆棋盘」三个点。点得穿。
-//   好了：每天第一次打开（偏好的 entranceDay 不是今天）停着等你挑：点一枚签就进那种棋，回车、Esc 进上回那种；整页淡掉，记下今天。
+//   好了：每天第一次打开（偏好的 entranceDay 不是今天）停着等你挑：指着（或方向键走到）一枚签停一会儿，左边棋桌就换成那种棋（preview）；
+//     点一枚签就进那种棋，回车、Esc 进现在摆着的那种：先在左边换好（prepare，换完才往下走），整页往右淡出去，淡完棋桌再滑回原位；记下今天。
 //     同一天再打开，好了就和以前一样直接淡掉。聊天里叫的、休息提醒叫的开局（start 的 by 不是 you）不等，直接淡掉。
 //   自动化的浏览器（页面测试、截图脚本；navigator.webdriver）不等，免得挡着点按钮；截图要看入场时在地址上加 ?entrance。
 // 她那一句按时辰挑（ENTRANCE_LINES），是固定的几句，不问模型（这时候插件还没起来）。竖着题在墙上，不带标点，一列一句。
@@ -85,6 +86,12 @@ export function shouldWait({ today, seenDay, automated, forced, late }) {
 /** 淡掉多久（毫秒；和 css/base.css「入场」一致）。 */
 export const LEAVE_MS = 420;
 
+/** 指着一枚签停多久才换左边的棋桌（毫秒）：划过去的不换。 */
+export const PREVIEW_MS = 220;
+
+/** 挑了以后最多等左边换好多久（毫秒）：过了照样走。 */
+export const PREPARE_MAX_MS = 4000;
+
 /** 停着时藏起来的界面（和 css/base.css「入场」的 :root.entering 一致）：上沿和左列、#wrap 里除了棋盘、摆件、热气、光影的（新局笺、她那一句、纸签……）、侧边栏。 */
 export const STAGED = "#bar, #wrap > :not(#props, #stage, .look, #steam), .card > .side";
 
@@ -92,15 +99,17 @@ export const STAGED = "#bar, #wrap > :not(#props, #stage, .look, #steam), .card 
 export const KIND_NAMES = { gomoku: "五子棋", go: "围棋", xiangqi: "象棋" };
 
 /**
- * @param {{ el: HTMLElement, still: () => boolean, onPick?: (kind: string) => void, onStage?: (on: boolean) => void, doc?: Document, now?: () => Date }} o
- *   el：#boot；still：动效「关」（直接藏，不淡）；onPick：你挑了哪种棋（停着等的时候才叫；记今天、换棋种）；
- *   onStage：停着（true）、收走（false）时叫，main.js 拿它把盘上的坐标藏起来、写回去
+ * @param {{ el: HTMLElement, still: () => boolean, onPick?: (kind: string) => void, onStage?: (on: boolean) => void,
+ *   preview?: (kind: string) => void, prepare?: (kind: string, done: () => void) => void, doc?: Document, now?: () => Date }} o
+ *   el：#boot；still：动效「关」（直接藏，不淡）；onPick：你挑了哪种棋（停着等的时候才叫；记今天）；
+ *   onStage：停着（true）、收走（false）时叫，main.js 拿它把盘上的坐标藏起来、写回去，收走时棋桌滑回原位；
+ *   preview：指着一枚签停了一会儿，左边换成那种棋；prepare：挑了，左边换成那种棋，换好叫 done（可以同步叫），这一页才收走
  */
-export function createEntrance({ el, still, onPick = () => {}, onStage = () => {}, doc = document, now = () => new Date() }) {
+export function createEntrance({ el, still, onPick = () => {}, onStage = () => {}, preview = () => {}, prepare = (_k, done) => done(), doc = document, now = () => new Date() }) {
   const line = /** @type {HTMLElement | null} */ (el.querySelector(".boot-line"));
   const full = /** @type {HTMLElement | null} */ (el.querySelector(".boot-full"));
   const picks = /** @type {HTMLButtonElement[]} */ ([...el.querySelectorAll(".boot-pick")]);
-  let state = /** @type {"loading" | "waiting" | "gone"} */ ("loading");
+  let state = /** @type {"loading" | "waiting" | "picking" | "gone"} */ ("loading");
   const sea = seasonOf(now());
   el.dataset.season = sea.season;
   el.dataset.orchid = String(sea.orchid);
@@ -132,36 +141,87 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
   const hide = () => {
     el.hidden = true;
   };
-  /** 淡掉：动效「关」直接藏；别的加 .gone，淡完藏。 */
+  /** 停过的话：界面露出来、棋桌滑回原位（动效开着时等这一页淡完才叫）。 */
+  const unstage = () => {
+    const root = doc.documentElement;
+    if (!root.classList.contains("entering")) return;
+    root.classList.remove("entering");
+    onStage(false);
+    // 界面淡进来（WAAPI，不给 .main 挂 transition，免得和它自己的过渡打架）
+    if (!still()) for (const n of doc.querySelectorAll(STAGED)) n.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: LEAVE_MS, easing: "ease" });
+  };
+  /** 淡掉：动效「关」直接藏；别的加 .gone（停过的往右淡出去），淡完藏，再让棋桌滑回原位。 */
   const leave = () => {
     if (state === "gone") return;
     state = "gone";
     el.classList.remove("wait");
-    const root = doc.documentElement;
-    if (root.classList.contains("entering")) {
-      root.classList.remove("entering");
-      onStage(false);
-      // 棋桌淡进来（只在停过的时候；WAAPI，不给 .main 挂 transition，免得和它自己的过渡打架）
-      if (!still()) for (const n of doc.querySelectorAll(STAGED)) n.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: LEAVE_MS, easing: "ease" });
-    }
+    if (hover) win?.clearTimeout(hover);
+    hover = 0;
     doc.removeEventListener("keydown", onKey, true);
     doc.removeEventListener("focusin", onFocus, true);
     doc.removeEventListener("pointermove", onMove);
     if (frame) win?.cancelAnimationFrame(frame);
     frame = 0;
     for (const b of picks) b.disabled = true;
-    if (still()) return hide();
-    // transitionend 收；页面测试的假时钟停着时它照样来（CSS 过渡不走定时器）
-    el.addEventListener("transitionend", (e) => e.target === el && hide());
+    if (still()) {
+      unstage();
+      return hide();
+    }
+    // transitionend 收（淡和挪各来一次，收一次）；页面测试的假时钟停着时它照样来（CSS 过渡不走定时器）
+    let out = false;
+    const off = () => {
+      if (out) return;
+      out = true;
+      hide();
+      unstage();
+    };
+    el.addEventListener("transitionend", (e) => e.target === el && off());
+    if (doc.documentElement.classList.contains("entering")) el.classList.add("out");
     el.classList.add("gone");
   };
+  /** 挑了：先在左边换好，再收走这一页。 */
   const pick = (/** @type {string} */ k) => {
     if (state !== "waiting") return;
-    leave();
-    onPick(k);
+    state = "picking";
+    if (hover) win?.clearTimeout(hover);
+    hover = 0;
+    for (const b of picks) b.setAttribute("aria-disabled", "true");
+    let fired = false;
+    /** @type {any} */
+    let guard = 0;
+    const go = () => {
+      if (fired) return;
+      fired = true;
+      if (guard) win?.clearTimeout(guard);
+      for (const b of picks) b.removeAttribute("aria-disabled");
+      leave();
+      onPick(k);
+    };
+    guard = win?.setTimeout(go, PREPARE_MAX_MS) ?? 0;
+    prepare(k, go);
+  };
+  /** 指着、走到哪一枚签：停一会儿再换左边的棋桌。 */
+  let hover = 0;
+  const aimAt = (/** @type {HTMLButtonElement} */ b) => {
+    const k = b.dataset.pick;
+    if (state !== "waiting" || !k) return;
+    if (hover) win?.clearTimeout(hover);
+    hover =
+      win?.setTimeout(() => {
+        hover = 0;
+        if (state !== "waiting") return;
+        // 指着换过去的：焦点也挪过去（不描框），回车进的就是左边摆着的那种
+        if (doc.activeElement !== b) b.focus(/** @type {FocusOptions} */ ({ preventScroll: true, focusVisible: false }));
+        preview(k);
+      }, PREVIEW_MS) ?? 0;
   };
   /** 等着时：回车、Esc 进上回那种；别的键照常（Tab、上下左右在签之间走），只是不漏到底下的棋盘。 @param {KeyboardEvent} e */
   function onKey(e) {
+    // 挑了、左边正换着：键都不漏到底下的棋桌
+    if (state === "picking") {
+      if (e.key !== "Tab") e.stopPropagation();
+      return;
+    }
     if (state !== "waiting") return;
     if (e.key === "Escape" || (e.key === "Enter" && !(/** @type {Element} */ (e.target)?.closest?.(".boot-pick")))) {
       e.preventDefault();
@@ -183,10 +243,14 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
     (picks.find((b) => b.dataset.pick === current) ?? picks[0])?.focus(/** @type {FocusOptions} */ ({ preventScroll: true, focusVisible: false }));
   /** 等着时焦点留在这一页（底下的棋桌开局时会抢焦点，棋盘就描上焦点框）。 @param {FocusEvent} e */
   function onFocus(e) {
-    if (state !== "waiting" || el.contains(/** @type {Node} */ (e.target))) return;
+    if ((state !== "waiting" && state !== "picking") || el.contains(/** @type {Node} */ (e.target))) return;
     focusCurrent();
   }
-  for (const b of picks) b.addEventListener("click", () => pick(b.dataset.pick ?? current));
+  for (const b of picks) {
+    b.addEventListener("click", () => pick(b.dataset.pick ?? current));
+    b.addEventListener("pointerenter", () => aimAt(b));
+    b.addEventListener("focus", () => aimAt(b));
+  }
   return {
     /** 写上她那一句（脚本一跑就叫；淡出来是 CSS）。 */
     write(text = entranceLine(now())) {
@@ -211,6 +275,10 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
         else b.removeAttribute("aria-description");
       }
     },
+    /** 左边正换棋种：糊着的棋桌盖上来（像镜头失焦），换好了再揭开（对上焦）。 */
+    veil(/** @type {boolean} */ on) {
+      el.classList.toggle("boot-swap", on && state !== "gone");
+    },
     /** 摆好了：wait 停着等你挑，不然直接淡掉。 */
     ready(/** @type {boolean} */ wait) {
       if (state !== "loading") return;
@@ -229,7 +297,7 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
     },
     /** 不等你了（聊天里叫的开局）：直接淡掉，不记今天。 */
     leave,
-    /** @returns {"loading" | "waiting" | "gone"} */
+    /** @returns {"loading" | "waiting" | "picking" | "gone"} */
     get state() {
       return state;
     },

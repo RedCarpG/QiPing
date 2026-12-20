@@ -13,6 +13,8 @@ export const PARALLAX_EASE: number;
 export const LATE_MS: number;
 export function shouldWait(o: { today: string; seenDay?: unknown; automated: boolean; forced: boolean; late: boolean }): boolean;
 export const LEAVE_MS: number;
+export const PREVIEW_MS: number;
+export const PREPARE_MAX_MS: number;
 export const STAGED: string;
 export const KIND_NAMES: { gomoku: string; go: string; xiangqi: string };
 export function createEntrance(o: {
@@ -20,13 +22,16 @@ export function createEntrance(o: {
   still: () => boolean;
   onPick?: (kind: string) => void;
   onStage?: (on: boolean) => void;
+  preview?: (kind: string) => void;
+  prepare?: (kind: string, done: () => void) => void;
   doc?: Document;
   now?: () => Date;
 }): {
   write(text?: string): void;
   sky(band: "day" | "dusk" | "night"): void;
   mark(kind: string, unfinished?: string | null): void;
+  veil(on: boolean): void;
   ready(wait: boolean): void;
   leave(): void;
-  readonly state: "loading" | "waiting" | "gone";
+  readonly state: "loading" | "waiting" | "picking" | "gone";
 };

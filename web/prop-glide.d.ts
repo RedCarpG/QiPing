@@ -21,3 +21,4 @@ export function createPropGlide(o: {
   busy(): boolean;
   has(p: Prop): boolean;
 };
+export function splitFar(moves: Move[], max: number): Move[];

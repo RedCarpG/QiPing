@@ -12,7 +12,7 @@
 // 她说什么、记录、棋风笔记都在那边（页面只给数，你打的话是唯一的自由文字）。
 
 import { SLIDE_ID, delaySlide, onSlideEnd, onSlidePlay, padMax, playSlide, prePad, slideEnd, slidePad, sliding } from "./board-slide.js";
-import { SETTLE_MS, createPropGlide, planGlide } from "./prop-glide.js";
+import { SETTLE_MS, createPropGlide, planGlide, splitFar } from "./prop-glide.js";
 import { resumeAnalysis } from "./play/index.js";
 import { createBoardView } from "./board-view.js";
 import { finishPlays, full, motion, onMotion, play as playFx, setMotionPref, still } from "./motion.js";
@@ -4714,10 +4714,14 @@ function glideProps(/** @type {any[]} */ list, /** @type {{ x: number, y: number
   else if (!propGlide.busy() && settles(prev, glideAt)) {
     // 没在滑：只有照窗口摆的竹简、壶、杯会自己换地方（罐、盒、香盒照棋盘摆）
     const extra = (/** @type {typeof glideAt} */ g) => ({ props: g.props.filter((p) => EXTRA_PROPS.has(p.type)), board: g.board });
-    propGlide.settle(planGlide(extra(prev), extra(glideAt)), prev.board, glideAt.board, motion() === "less" ? SETTLE_MS / 2 : SETTLE_MS);
+    // 挪得远的（超过四分之一个棋盘）在原处淡掉、新处淡出来，不横穿过字
+    const moves = splitFar(planGlide(extra(prev), extra(glideAt)), glideAt.board.s * FAR_GLIDE);
+    propGlide.settle(moves, prev.board, glideAt.board, motion() === "less" ? SETTLE_MS / 2 : SETTLE_MS);
   }
   return propGlide.busy() ? list.filter((p) => !propGlide.has(p)) : list;
 }
+/** 没在滑时摆件挪多远（按棋盘边长算）以内平移过去，再远的淡出淡入。 */
+const FAR_GLIDE = 0.25;
 /** 照窗口摆的那几样（会在棋盘没动时自己换地方）。 */
 const EXTRA_PROPS = new Set(["bamboo", "cup", "teapot"]);
 /**
@@ -6035,9 +6039,18 @@ function resumeGame() {
 const entrance = createEntrance({
   el: $("boot"),
   still,
-  onPick(k) {
+  // 指着哪枚签停了一会儿：左边的棋桌换成那种棋（换棋种那一下的交叉淡入）；回车、Esc 也进这一种
+  preview(k) {
+    if (k === S.prefs.game || !KINDS.includes(k)) return;
+    entranceSwap(k);
+  },
+  // 挑了：还没换成那种棋的先换，换完（淡入也走完）这一页才收走
+  prepare(k, done) {
+    if (k !== S.prefs.game && KINDS.includes(k)) entranceSwap(k);
+    boardSwap.after(done);
+  },
+  onPick() {
     S.prefs.entranceDay = dayOf(new Date());
-    if (k !== S.prefs.game && KINDS.includes(k)) return pickKind(k);
     savePrefs();
     if (sheetShown()) sheetFocus();
     else $("board").focus({ preventScroll: true });
@@ -6084,7 +6097,16 @@ function entranceSky() {
   return "day";
 }
 entrance.sky(entranceSky());
+/** 入场停着时换棋种：糊着的棋桌先盖上（动效关着不盖），换好了揭开。 */
+function entranceSwap(/** @type {string} */ k) {
+  if (!still()) entrance.veil(true);
+  pickKind(k, true);
+  entrance.mark(k, bootUnfinished);
+  boardSwap.after(() => entrance.veil(false));
+}
 let booting = true;
+/** 好了那一刻哪种棋有没下完的（入场那枚「续」；指着别的签换过去时不跟着变）。 @type {string | null} */
+let bootUnfinished = null;
 /** 聊天里叫的、休息提醒叫的开局：入场不等你挑。 */
 let entranceSkip = false;
 /** 哪种棋有没下完的：现在这种正下着、封着的优先，再看别的棋封着的。 */
@@ -6097,7 +6119,8 @@ function bootDone() {
   if (!booting) return;
   booting = false;
   entrance.sky(entranceSky());
-  entrance.mark(S.prefs.game, unfinishedKind());
+  bootUnfinished = unfinishedKind();
+  entrance.mark(S.prefs.game, bootUnfinished);
   const automated = typeof navigator !== "undefined" && !!navigator.webdriver;
   const forced = typeof location !== "undefined" && new URLSearchParams(location.search).has("entrance");
   entrance.ready(!entranceSkip && shouldWait({ today: dayOf(new Date()), seenDay: S.prefs.entranceDay, automated, forced, late: performance.now() > LATE_MS }));

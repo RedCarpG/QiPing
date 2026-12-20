@@ -87,12 +87,29 @@ describe.skipIf(!pw)("入场（页面）", () => {
     await page.close();
   });
 
-  it("动效照常：挑了先淡（.gone），淡完藏起来", { timeout: 30_000 }, async () => {
+  it("指着一枚签停一会儿：左边换成那种棋，回车进的就是它", { timeout: 30_000 }, async () => {
+    const page = await open();
+    await deliver(page);
+    await page.hover('#boot .boot-pick[data-pick="go"]');
+    await page.clock.runFor(100);
+    expect(await page.evaluate(() => window.__boardGames().kind)).toBe("gomoku");
+    await page.clock.runFor(200);
+    expect(await page.evaluate(() => window.__boardGames().kind)).toBe("go");
+    expect(await look(page)).toMatchObject({ wait: true, entering: true, last: ["go"], focus: "go" });
+    await page.keyboard.press("Enter");
+    expect(await look(page)).toMatchObject({ hidden: true, entering: false });
+    expect(await page.evaluate(() => window.__boardGames().kind)).toBe("go");
+    await page.close();
+  });
+
+  it("动效照常：挑了先往右淡出去（.gone .out），淡完藏起来，棋桌这时才滑回原位", { timeout: 30_000 }, async () => {
     const page = await open(false);
     await deliver(page, { ...PREFS, motion: "normal" });
     await page.click('#boot .boot-pick[data-pick="gomoku"]');
-    expect(await page.evaluate(() => document.getElementById("boot").classList.contains("gone"))).toBe(true);
+    expect(await page.evaluate(() => [...document.getElementById("boot").classList].filter((c: string) => c === "gone" || c === "out"))).toEqual(["out", "gone"]);
+    expect((await look(page)).entering).toBe(true);
     await page.waitForFunction(() => document.getElementById("boot").hidden, null, { timeout: 5_000 });
+    expect((await look(page)).entering).toBe(false);
     await page.close();
   });
 

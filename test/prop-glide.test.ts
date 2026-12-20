@@ -1,7 +1,7 @@
 // 开局滑的那一下哪些摆件另挪（web/prop-glide.js 的 planGlide）：照棋盘摆的跟着棋盘滑就对，不另挪；
 // 照窗口摆的（壶、杯）离棋盘远近变了的另挪；这一下才摆上的淡进来、收走的淡出去。
 import { describe, expect, it } from "vitest";
-import { planGlide, propId } from "../web/prop-glide.js";
+import { planGlide, propId, splitFar } from "../web/prop-glide.js";
 
 const np = { x: 295, y: 46, s: 818 };
 const play = { x: 406, y: 46, s: 818 };
@@ -50,5 +50,14 @@ describe("planGlide", () => {
 
   it("propId 照种类和取整的位置认", () => {
     expect(propId({ type: "cup", x: 10.4, y: 20.6 })).toBe("cup:10,21");
+  });
+});
+
+describe("挪得远的淡出淡入", () => {
+  it("超过 max 的拆成原处淡掉、新处淡出来，近的照旧平移", () => {
+    const near = { from: { type: "cup", x: 10, y: 10 }, to: { type: "cup", x: 30, y: 10 } };
+    const far = { from: { type: "cup", x: 10, y: 800 }, to: { type: "cup", x: 10, y: 300 } };
+    const fresh = { from: null, to: { type: "bamboo", x: 5, y: 5 } };
+    expect(splitFar([near, far, fresh], 100)).toEqual([near, { from: far.from, to: null }, { from: null, to: far.to }, fresh]);
   });
 });

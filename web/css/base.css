@@ -273,6 +273,13 @@ body {
 .boot.gone {
   opacity: 0;
 }
+/* 停过、挑了：整页往右淡出去（main.js 等它淡完再让棋桌滑回原位） */
+.boot.out {
+  translate: 4% 0;
+  transition:
+    opacity 0.42s ease,
+    translate 0.42s cubic-bezier(0.4, 0, 1, 1);
+}
 /* 加载中整页一张纸（::before）；好了（.wait）它退掉，露出棋桌：桌面、棋盘、罐盒和茶留着，界面上的字和窗都藏着
    （:root.entering，web/entrance.js 挂：上沿和左列、#wrap 里除了棋盘、摆件、热气、光影的都藏（新局笺、她那一句、纸签……）、侧边栏；盘上的坐标 setCoordsQuiet 不写）；
    挑了（.gone）入场淡掉、那些淡进来 */
@@ -317,7 +324,6 @@ body {
   --vignette: rgb(38 26 14 / 0.5);
   --ghost-table: #c2ab86;
   --ghost-board: #e2c995;
-  --ghost-line: rgb(70 48 24 / 0.4);
   --sky-ink: #2b231b;
   --sky-say: #3a2c20;
   --sky-slip: rgb(226 214 190 / 0.62);
@@ -342,7 +348,6 @@ body {
   --vignette: rgb(4 2 1 / 0.66);
   --ghost-table: #4a3020;
   --ghost-board: #7a5030;
-  --ghost-line: rgb(240 200 140 / 0.3);
   --sky-ink: #e8d9bf;
   --sky-say: #d2bf9f;
   --sky-slip: rgb(46 36 28 / 0.6);
@@ -366,7 +371,6 @@ body {
   --vignette: rgb(30 18 8 / 0.58);
   --ghost-table: #9a7c5a;
   --ghost-board: #cfae78;
-  --ghost-line: rgb(60 38 18 / 0.4);
   --sky-ink: #2a1a10;
   --sky-say: #3a2416;
   --sky-slip: rgb(212 192 160 / 0.55);
@@ -389,7 +393,6 @@ body {
   --vignette: rgb(38 26 14 / 0.5);
   --ghost-table: #c2ab86;
   --ghost-board: #e2c995;
-  --ghost-line: rgb(70 48 24 / 0.4);
   --sky-ink: #2b231b;
   --sky-say: #3a2c20;
   --sky-slip: rgb(226 214 190 / 0.62);
@@ -415,7 +418,16 @@ body {
 .boot-side {
   translate: calc(var(--px, 0) * -26px) calc(var(--py, 0) * -16px);
 }
-/* 加载中窗里先有一张糊着的棋桌（.boot-ghost）：桌面、棋盘的木色和格子都照天色，摆在固定画面里入场时棋盘的位置；
+/* 墙上的字等书法字体到了（boot-sky.js 挂 data-boot-font）再淡出来：不先用别的字排一遍再换 */
+.boot-side {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+:root[data-boot-font] .boot-side {
+  opacity: 1;
+}
+/* 加载中窗里先有一张糊着的棋桌（.boot-ghost）：桌面、棋盘的木色照天色，摆在固定画面里入场时棋盘的位置；不画格子（这时还不知道是哪种棋）。
+   两张木纹图到了（boot-sky.js 挂 data-boot-wood）才淡出来，不先露一块平的颜色再换上纹理；
    真的棋桌摆好了（.wait）它淡掉，像镜头对上焦。木纹是 img/wood 的灰度图正片叠底在底色上 */
 .boot-ghost {
   position: absolute;
@@ -423,10 +435,19 @@ body {
   background: url("../img/wood/elm-c.webp") 0 0 / 768px, var(--ghost-table);
   background-blend-mode: soft-light;
   filter: blur(9px);
+  opacity: 0;
   transition: opacity 0.7s ease;
+}
+:root[data-boot-wood] .boot-ghost {
+  opacity: 1;
 }
 .boot.wait .boot-ghost {
   opacity: 0;
+}
+/* 停着时指着别的签、换棋种（.boot-swap，entrance.veil 挂）：糊着的棋桌盖回来，底下换好了再揭开，不露出换的那一半 */
+.boot.wait.boot-swap .boot-ghost {
+  opacity: 1;
+  transition-duration: 0.3s;
 }
 .boot-ghost > i {
   position: absolute;
@@ -438,15 +459,6 @@ body {
   background: url("../img/wood/kaya-c.webp") 0 0 / 768px, var(--ghost-board);
   background-blend-mode: soft-light;
   box-shadow: 0 1.4rem 2.6rem rgb(20 12 6 / 0.35);
-}
-.boot-ghost > i::before {
-  content: "";
-  position: absolute;
-  inset: 8%;
-  background:
-    linear-gradient(var(--ghost-line) 1.5px, transparent 1.5px) 0 0 / 100% calc(100% / 14),
-    linear-gradient(90deg, var(--ghost-line) 1.5px, transparent 1.5px) 0 0 / calc(100% / 14) 100%;
-  box-shadow: inset 0 0 0 1.5px var(--ghost-line);
 }
 /* 窗里桌上的影子：一层装两丛（> i），整层糊、整层淡（叠五层的地方不会更深）；好了以后跟着棋桌对上焦一些。
    每丛的遮罩是同一张剪影错开叠五层（mask 默认相加），细叶子也成一团软影，糊开了不会没了。

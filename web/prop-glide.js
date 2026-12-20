@@ -61,6 +61,16 @@ export function planGlide(prev, next) {
   return out;
 }
 
+/**
+ * 没在滑时挪得远的（「对话」拉开，杯子要从左下挪到纸的上头）不横穿过去：在原处淡掉、在新处淡出来。
+ * 像有人把它拿开再放下，不从字上划过去。max：挪多远以内照旧平移（CSS 像素）。
+ * @param {Move[]} moves @param {number} max
+ * @returns {Move[]}
+ */
+export function splitFar(moves, max) {
+  return moves.flatMap((m) => (m.from && m.to && Math.hypot(m.from.x - m.to.x, m.from.y - m.to.y) > max ? [{ from: m.from, to: null }, { from: null, to: m.to }] : [m]));
+}
+
 /** 要另挪的里开局后还在桌上的那几样的身份。 @param {Move[]} moves */
 const idsOf = (moves) => new Set(moves.flatMap((m) => (m.to ? [propId(m.to)] : [])));
 

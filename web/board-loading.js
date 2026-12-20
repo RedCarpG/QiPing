@@ -34,12 +34,21 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
   let rect = null;
   let t0 = 0;
   const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
-  const settle = () => {
+  /** @type {(() => void)[]} */
+  let waiting = [];
+  const settle = (done = true) => {
     if (fin !== null) timers.clearTimeout(fin);
     fin = null;
     wrap.classList.remove("bs-in");
     ghost?.remove();
     ghost = null;
+    if (done && out === null) flush();
+  };
+  /** 换完了（淡入也走完了）：叫等着的。 */
+  const flush = () => {
+    const fns = waiting;
+    waiting = [];
+    for (const f of fns) f();
   };
   const unarm = () => {
     lines?.remove();
@@ -57,15 +66,16 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
         if (out !== null) timers.clearTimeout(out);
         out = null;
         pending = null;
-        settle();
+        settle(false);
         unarm();
         before();
         swap();
+        flush();
         return;
       }
       pending = swap;
       if (out === null) {
-        settle();
+        settle(false);
         t0 = now();
         rect = board();
         ghost = copyOf(wrap);
@@ -89,6 +99,11 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
           fin = timers.setTimeout(settle, SWAP_IN_MS);
         }
       }, SWAP_OUT_MS);
+    },
+    /** 换完、淡入也走完了再叫 fn（没在换就马上叫）。 */
+    after(/** @type {() => void} */ fn) {
+      if (out === null && fin === null) return fn();
+      waiting.push(fn);
     },
     /** 还没换上（淡到一半那一段）。 */
     get busy() {
