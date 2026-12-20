@@ -474,10 +474,14 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
 
   it("棋盘的焦点框：在「开始」上按回车、焦点交回棋盘时不画；方向键按在棋盘上才画，点一下棋盘收起", async () => {
     const page = await open({ level: "normal" });
-    const ring = () => page.evaluate(() => getComputedStyle(document.getElementById("board")!).outlineStyle);
+    const ring = () =>
+      page.evaluate(() => {
+        const w = window as unknown as { getComputedStyle(e: unknown): { outlineStyle: string }; document: { getElementById(i: string): unknown } };
+        return w.getComputedStyle(w.document.getElementById("board")).outlineStyle;
+      });
     await page.focus("#sheet-go");
     await page.keyboard.press("Enter");
-    await page.waitForFunction(() => document.activeElement?.id === "board");
+    await page.waitForFunction(() => (document as unknown as { activeElement: { id: string } | null }).activeElement?.id === "board");
     expect(await ring()).toBe("none");
     await page.keyboard.press("ArrowLeft");
     expect(await ring()).toBe("solid");
