@@ -1266,38 +1266,38 @@
   border-radius: 4px;
   background: #f3ede1;
   color: #2b231b;
-  font-size: var(--fs-100, 1rem);
-  box-shadow: 0 0.3rem 1rem rgb(0 0 0 / 0.35);
+  font-size: var(--fs-100);
+  box-shadow: 0 var(--sp-03) var(--sp-10) rgb(0 0 0 / 0.35);
 }
 .probe-note {
-  bottom: 2rem;
-  padding: 0.5rem 1rem;
+  bottom: var(--sp-20);
+  padding: var(--sp-04) var(--sp-10);
   pointer-events: none;
 }
 .probe-sheet {
-  bottom: 1.5rem;
+  bottom: var(--sp-16);
   width: min(92vw, 64rem);
-  padding: 0.8rem;
+  padding: var(--sp-08);
   display: grid;
-  gap: 0.6rem;
+  gap: var(--sp-06);
 }
 .probe-sheet textarea {
   width: 100%;
   resize: none;
-  font: 0.85rem/1.5 ui-monospace, Consolas, monospace;
+  font: var(--fs-085)/var(--lh-ui) ui-monospace, Consolas, monospace;
   color: #2b231b;
   background: #fffaf0;
   border: 1px solid #b7ab96;
   border-radius: 3px;
-  padding: 0.4rem;
+  padding: var(--sp-04);
 }
 .probe-sheet > div {
   display: flex;
   justify-content: flex-end;
-  gap: 0.6rem;
+  gap: var(--sp-06);
 }
 .probe-sheet button {
-  padding: 0.25rem 1rem;
+  padding: var(--sp-03) var(--sp-10);
   color: #2b231b;
   background: #e2d6bf;
   border: 1px solid #b7ab96;
