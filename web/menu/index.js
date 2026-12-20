@@ -18,7 +18,7 @@ const $ = (id) => /** @type {HTMLElement} */ (document.getElementById(id));
 
 /**
  * Esc 菜单：整窗一层蒙层，左边一列；点进去的页是侧边栏原来那几页（#side 挪到蒙层右边）。
- *   menuOpen：菜单开着；menuPage：点进去的那一页（talk 和她说话 · review 复盘 · old 棋录 · bond 棋缘 · settings 设置 · primer 启蒙 / 残局 / 游历 · debug 调试）；
+ *   menuOpen：菜单开着；menuPage：点进去的那一页（talk 和她说话 · review 复盘 · old 棋录 · stats 战绩 · bond 棋缘 · settings 设置 · primer 启蒙 / 残局 / 游历 · debug 调试）；
  *   新局笺开着（sheetShown）就是「新局」那一页（开局前一直是）。和她说话、复盘要看着棋盘：不糊，菜单那一列收起来。
  *   Esc 一层层退：页 → 菜单 → 棋桌；什么都没开时 Esc 开菜单。
  */
@@ -89,12 +89,14 @@ export function openPage(p) {
   else {
     S.prefs.tab = p;
     H.savePrefs();
+    // 战绩的走势取棋录里最近的几局：进这一页时要一次
+    if (p === "stats") H.send({ type: "records", offset: 0 });
   }
   if (relayout) H.layout();
   else H.render();
-  // 焦点进那一页：第一个能点的（和她说话：输入框）
+  // 焦点进那一页：第一个能点的（和她说话：输入框）；设置页左边的分组目录不算，焦点落在第一项设置上（目录往回按 Tab 就到）
   const side = $("side");
-  const into = p === "talk" && !H.noModel() ? $("ask") : side.querySelector(".page:not([hidden]) :is(button, input, select, [tabindex='0']):not([hidden]):not(:disabled)");
+  const into = p === "talk" && !H.noModel() ? $("ask") : side.querySelector(".page:not([hidden]) :is(button, input, select, [tabindex='0']):not([hidden]):not(:disabled):not(.set-toc *)");
   into?.focus();
 }
 /** 退一层：页 → 菜单（和她说话、复盘直接回棋桌）；菜单 → 棋桌。回 true 表示接住了。 */
@@ -145,7 +147,7 @@ function primerName() {
  * 换到这几页时，页里各段淡入、往上浮一点（menu.css 的 #side[data-enter]）。只在真换了页时挂一下，同一页重画不播；
  * 播完（最晚 0.34 秒）收掉，免得以后重画出来的段又播一遍。窗口藏起来时直接收掉（直接是最后的样子）。
  */
-const ENTER_PAGES = ["old", "bond", "ai", "settings"];
+const ENTER_PAGES = ["old", "stats", "bond", "ai", "settings"];
 const ENTER_MS = 400;
 /** @type {string | null} */
 let pageWas = null;

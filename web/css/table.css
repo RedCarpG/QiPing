@@ -202,6 +202,10 @@
   margin: 0;
   color: var(--muted);
 }
+/* 长的说明一个分句一个 span：整句放不下时在分句之间折行 */
+.keys-all dd span {
+  display: inline-block;
+}
 
 /* ══ 没有上沿、侧边栏，整个窗口就是桌面 ══
    左上「枰」（菜单，Esc 也开）+ 五 · 围 · 象 + 状态一行淡字；右上 ×；侧边栏的页挪进 Esc 菜单（#menu、#veil），

@@ -66,7 +66,7 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     // 用词：接着下 → 续弈、复盘这一局 → 复盘本局
     // 下着时菜单里没有「复盘本局」（以前下着时点进去看这一局的势）
     // 「对手」一页（AI 的设置，docs/standalone.md §14）；没有「暂停」：菜单开着棋就停着，「续弈」收起菜单接着下
-    expect(items).toEqual(["续弈", "新局", "棋录", "棋缘", "对手", "设置"]);
+    expect(items).toEqual(["续弈", "新局", "棋录", "战绩", "棋缘", "对手", "设置"]);
     expect(await page.evaluate(() => document.activeElement.dataset.go)).toBe("back");
     await page.keyboard.press("ArrowDown");
     expect(await page.evaluate(() => document.activeElement.dataset.go)).toBe("new");
@@ -112,7 +112,7 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     }));
     // 「留最近 200 局」快到 200 局（180 起）才写，两局时不写
     expect(log).toMatchObject({ olds: true, feed: true, on: "棋录", rows: 2, left: "" });
-    // 一局一行：棋种小字印（全名）、胜负一枚印（胜朱底、负墨框），按天分组；不再写她说几句、你问几句
+    // 一局一行：最左胜负一枚印（胜朱底、负墨框），再是棋种，按天分组；页头一行近几局、胜几负几；不再写她说几句、你问几句
     const look = await page.evaluate(() => ({
       text: document.getElementById("recs").textContent,
       kinds: [...document.querySelectorAll("#recs .k")].map((e) => e.textContent),
@@ -122,6 +122,7 @@ describe.skipIf(!pw)("侧边栏分页、关主登场（页面）", () => {
     }));
     expect(look.text).not.toMatch(/她说|你问/);
     expect(look.kinds).toEqual(["五子棋", "五子棋"]);
+    expect(await page.textContent("#recs-sum")).toBe("近 2 局胜1负1");
     expect(look.seals).toEqual(["胜:win", "负:lose"]);
     // 两局同一天：只一个小节头
     expect(look.days).toHaveLength(1);

@@ -264,11 +264,41 @@ button.icon::after {
   flex: none;
   scrollbar-width: thin;
 }
+/* 页头一行：近几局、胜几负几（数字大一档，胜的数是朱色），底下一道实一点的线和列表分开 */
+.recs-sum {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-16);
+  margin: 0 0 var(--sp-12);
+  padding: 0 var(--sp-06) var(--sp-06);
+  border-bottom: 1px solid var(--edge);
+  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
+  color: var(--muted);
+}
+.recs-sum .sum-n {
+  margin-right: auto;
+  color: var(--text);
+}
+.recs-sum .sum-k {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--sp-04);
+}
+.recs-sum b {
+  font: 400 var(--fs-175)/1 var(--font-song);
+  letter-spacing: 0;
+  color: var(--text);
+}
+.recs-sum .win b {
+  color: var(--vermilion);
+}
 .recs button {
   width: 100%;
   display: grid;
-  /* 棋种小字印 · 几点、玩法 / 执什么几手 · 输赢那枚印 */
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* 胜负那枚印 · 棋种 · 玩法 · 执什么几手 · 几点：几列上下对齐，胜负顺着最左一列往下看 */
+  grid-template-columns: 3.4rem 3.8rem minmax(0, 17.6rem) minmax(0, 1fr) 3.6rem;
   align-items: center;
   gap: 0 var(--sp-08);
   padding: var(--sp-04) var(--sp-06);
@@ -281,47 +311,54 @@ button.icon::after {
 .recs button::after {
   display: none;
 }
+.recs button:hover {
+  background: var(--accent-soft);
+}
 .recs button.on {
   background: var(--accent-soft);
   box-shadow: inset 0.2rem 0 0 var(--accent);
 }
-/* 按天分组：同一天的头一条上面一行日期（小节头），一道细线 */
+/* 按天分组：同一天的头一条上面一行日期（小节头），一道细线；两天之间空得比行距大 */
 .recs li.first:not(:first-child) {
-  margin-top: var(--sp-06);
+  margin-top: var(--sp-16);
 }
 .rec-day {
-  margin: 0 var(--sp-06) var(--sp-02);
+  margin: 0 var(--sp-06) var(--sp-03);
   padding-bottom: var(--sp-02);
   border-bottom: 1px solid var(--hair, var(--edge));
-  font: 400 var(--fs-100)/var(--lh-ui) var(--font-song);
+  /* 和一行里的小字同一档：最小窗口（1100×690）下也到 12px，靠淡色和细线跟记录分开 */
+  font: 400 var(--fs-115)/var(--lh-ui) var(--font-song);
   letter-spacing: var(--ls-label);
   color: var(--muted);
 }
-.recs .k {
-  margin: 0;
-}
-.recs .tm {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
 .recs .t {
-  font-family: var(--font-song);
   /* 放不下时省略号、悬停写全（和复盘转折点一样） */
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.recs .m {
+.recs :is(.m, .h) {
   color: var(--muted);
-  font-size: max(1.05rem, 12px);
+  font-size: var(--fs-115);
+  white-space: nowrap;
+}
+.recs .m {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recs .h {
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 /* 胜负：下完了的一枚小印（胜朱底、负墨框、和淡）；下着、封盘、没下完只写淡字 */
 .recs .r {
-  font: var(--fs-115)/var(--lh-ui) var(--font-song);
+  justify-self: start;
+  font: var(--fs-100)/var(--lh-ui) var(--font-song);
   letter-spacing: var(--ls-text);
   color: var(--muted);
+  white-space: nowrap;
 }
 .recs .r.seal {
   display: inline-grid;
@@ -1089,22 +1126,154 @@ span.dot {
   margin-top: var(--sp-04);
   line-height: var(--lh-read);
 }
-/* 设置：每项一行——项名 +「?」在左，选项靠右、一样宽；放不下（窄窗口、字号大）时选项折到下一行占满。
+/* 设置页：左边一列分组目录（.set-toc，跟着滚、点了跳到那一组），右边一组一段：大标题、底下一道线，组和组隔得比项和项远三倍。
+   每项一行：项名 +「?」在左，选项靠右、一样宽；放不下（字号大）时选项折到下一行占满。
    说明不常驻：点「?」才出（web/fold.js 的 hintNotes），悬停看全文 */
-#p-settings div:has(> .seg),
-#p-settings .saves {
+/* 「对手」页用同一套排法，只是没有目录：左边照样让出那一条，两页的内容落在同一列、一样宽 */
+:is(#p-settings, #p-ai).set {
+  --toc-w: calc(var(--sp-32) * 2);
+  position: relative;
+  gap: var(--sp-12);
+  padding-left: calc(var(--toc-w) + var(--sp-24));
+  padding-right: var(--sp-04);
+  /* 这一页的字直接落在桌面上（底下是淡掉的棋盘）：和菜单一样，字四周一圈桌色的晕；带框的选项自己有底，不要 */
+  text-shadow:
+    0 0 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 12px var(--halo);
+}
+:is(#p-settings, #p-ai) .seg {
+  text-shadow: none;
+}
+/* 目录自己不占高度（height: 0，里面那一列垂下来），挂在左边让出的那一条里；页面滚它不动 */
+.set-toc {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  width: var(--toc-w);
+  height: 0;
+  margin: 0 0 calc(-1 * var(--sp-12)) calc(-1 * (var(--toc-w) + var(--sp-24)));
+}
+.set-toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* 组名和右边的大标题同一种字（题头的字），小一档；不在的那几组淡一点，但压在棋盘上也要读得清。
+   一项高 3.2rem，整行都点得到（墨签只是画在里面的一小块） */
+.set-toc button {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--sp-32);
+  padding: 0 0 0 var(--sp-08);
+  font: 400 var(--fs-150)/var(--lh-tight) var(--font-scene);
+  letter-spacing: var(--ls-wide);
+  text-align: left;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  transition: color 0.15s ease-out;
+}
+.set-toc button:hover:not(:disabled) {
+  color: var(--text);
+}
+/* 现在在哪一组：一枚墨底、纸色字的签（同上沿选中的棋签）。签只裹住两个字、比一项矮一圈，
+   比右边带框的选项小得多、四周留着空，不和它们排成一排控件 */
+.set-toc button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: var(--sp-06);
+  bottom: var(--sp-06);
+  /* 两个字 + 字距 + 两边各 0.8rem */
+  width: calc(2.2em + 2 * var(--sp-08));
+  border-radius: 0.2rem;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+.set-toc button[aria-current="true"] {
+  color: var(--bg-solid, #f6f0e3);
+  text-shadow: none;
+}
+:root[data-theme="dark"] .set-toc button[aria-current="true"] {
+  color: #1a1613;
+}
+.set-toc button[aria-current="true"]::before {
+  opacity: 1;
+}
+/* 全局的悬停下划线（button::after）这里不要 */
+.set-toc button::after {
+  display: none;
+}
+/* 往下滚过了上沿渐隐（menu.css 的 data-more-above）：目录那一条不跟着淡 */
+#p-settings[data-more-above] {
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to bottom, transparent, #000 2.4rem);
+  mask-image: linear-gradient(#000, #000), linear-gradient(to bottom, transparent, #000 2.4rem);
+  -webkit-mask-size:
+    calc(var(--toc-w) + var(--sp-12)) 100%,
+    100% 100%;
+  mask-size:
+    calc(var(--toc-w) + var(--sp-12)) 100%,
+    100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+#p-settings[data-more-above][data-more-below] {
+  -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to bottom, transparent, #000 2.4rem, #000 calc(100% - 5rem), transparent calc(100% - 2rem));
+  mask-image: linear-gradient(#000, #000), linear-gradient(to bottom, transparent, #000 2.4rem, #000 calc(100% - 5rem), transparent calc(100% - 2rem));
+}
+/* 一组的标题：比项名大两档，底下一道实一点的线；点目录跳过来时这道线变成墨色亮一下 */
+:is(#p-settings, #p-ai) .set-h {
+  margin: var(--sp-24) 0 0;
+  padding-bottom: var(--sp-04);
+  font-size: var(--fs-175);
+  border-bottom-color: var(--edge);
+  transition: border-color 0.3s ease-out;
+}
+#p-settings > .set-toc + .set-h,
+#p-settings .set-debug > .set-h,
+#p-ai > .set-h:first-child {
+  margin-top: 0;
+}
+#p-settings .set-h[data-hit] {
+  border-bottom-color: var(--accent);
+}
+#p-settings .set-debug {
+  margin-top: var(--sp-24);
+}
+#p-settings .set-debug > * + * {
+  margin-top: var(--sp-12);
+}
+/* 项名：和选项一样大、正文的墨色（找的时候读的是它） */
+:is(#p-settings, #p-ai) .lbl,
+#p-settings .tog > span:first-child {
+  font-size: var(--fs-130);
+  color: var(--text);
+  letter-spacing: var(--ls-label);
+}
+:is(#p-settings, #p-ai) div:has(> .seg),
+#p-settings .saves,
+#p-settings #volume-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 0.5rem;
+  column-gap: var(--sp-06);
   row-gap: var(--sp-04);
 }
-#p-settings div:has(> .seg) > .lbl,
-#p-settings .saves > .lbl {
+:is(#p-settings, #p-ai) div:has(> .seg) > .lbl,
+#p-settings .saves > .lbl,
+#p-settings #volume-row > .lbl {
   flex: none;
   margin-bottom: 0;
 }
-#p-settings div:has(> .seg) > .seg {
+:is(#p-settings, #p-ai) div:has(> .seg) > .seg,
+#p-settings #volume-row > .vol-slide {
   flex: 1 1 16rem;
   max-width: 22rem;
   min-width: 0;
@@ -1112,50 +1281,119 @@ span.dot {
 }
 #p-settings .saves > .links {
   flex: none;
+  display: flex;
+  gap: var(--sp-08);
   margin: 0 0 0 auto;
 }
-#p-settings div:has(> .seg) > :not(.lbl, .set-hint, .seg),
+:is(#p-settings, #p-ai) div:has(> .seg) > :not(.lbl, .set-hint, .seg),
 #p-settings .saves > :not(.lbl, .set-hint, .links) {
   flex: 0 0 100%;
 }
 #p-settings .saves > .note:empty {
   display: none;
 }
-/* 「声音」那一组（声音 · 音量 · 音效 · 环境 · 曲）是一个块：里面每一项和外面的项隔得一样远，不挤成一团 */
-#p-settings.set {
-  gap: var(--sp-16);
-}
+/* 「声音」开着时底下那几项（音量 · 音效 · 环境 · 曲）是它的下一级：往里缩、左边一道竖线连着 */
 #p-settings :is(#volume-row, #sfx-row, #ambient-row, #music-row) {
-  margin-top: calc(1.6rem - 0.4rem);
+  box-sizing: border-box;
+  margin: 0 0 0 var(--sp-04);
+  padding: var(--sp-06) 0 var(--sp-06) var(--sp-12);
+  border-left: 1px solid var(--edge);
+  flex-basis: calc(100% - var(--sp-04));
 }
-#p-settings .set-h {
-  margin-top: 1.4rem;
-  margin-bottom: -0.2rem;
+#p-settings #volume-row {
+  margin-top: var(--sp-06);
 }
-#p-settings .set-h:first-child {
-  margin-top: 0;
+/* 竖线连成一道：把这一项里行和行之间的空（row-gap）收回去 */
+#p-settings :is(#sfx-row, #ambient-row, #music-row) {
+  margin-top: calc(-1 * var(--sp-04));
 }
-/* 「对手」页：项名和「?」同一行，下面照常（选项、状态、说明各占一行） */
-#p-ai div:has(> .set-hint) {
+/* 折起来的一节（快捷键、清理）的名字、清理里的每一行：和项名一样大 */
+#p-settings .set-fold > summary,
+#p-settings .clears li {
+  font-size: var(--fs-130);
+  letter-spacing: var(--ls-label);
+}
+#p-settings .clears {
+  margin-top: var(--sp-06);
+  gap: var(--sp-06);
+}
+/* 点开的说明带内边距和左边一道线：算进这一行的宽里，不顶出右边 */
+:is(#p-settings, #p-ai) .note.hint-note[data-hint="open"] {
+  box-sizing: border-box;
+}
+/* 要读的字（点开的说明、快捷键表、清理里的补充、音量的数）和项名一样大，靠颜色分主次：
+   窗口缩到 900 宽时小一档的字不到 12px */
+:is(#p-settings, #p-ai) .note,
+#p-settings .clears small,
+#p-settings .keys-all,
+#p-settings .vol-num {
+  font-size: var(--fs-130);
+}
+#p-settings .clears small {
+  letter-spacing: var(--ls-text);
+}
+#p-settings .keys-all {
+  margin-top: var(--sp-06);
+}
+/* 清理、存档的小按钮：一样的字号，高到 32px */
+#p-settings :is(.clears, .links) .chip {
+  min-height: 32px;
+  padding: var(--sp-01) var(--sp-10);
+  font-size: var(--fs-130);
+  color: var(--text);
+}
+#p-settings :is(.clears .chip.sure, #saves-import.sure) {
+  color: var(--vermilion);
+}
+/* 「对手」页：和设置页同一套（大标题、项名和选项同一行、选项靠右），没有左边的目录。
+   难度有四五格，放宽一点；引擎那一块里项名、「?」、开关排第一行，状态、路径、怎么装照旧一行一样排在下面 */
+#p-ai div:has(> .seg) > .seg.levels {
+  max-width: 30rem;
+}
+#p-ai .xq-engine {
+  flex-direction: row;
+  row-gap: var(--sp-06);
+}
+#p-ai .xq-engine > :not(.lbl, .set-hint, .seg) {
+  order: 1;
+}
+/* 项名带「?」、没有选项的几行（今天、起不了程序时的引擎）：项名和「?」同一行，下面照常 */
+#p-ai div:has(> .set-hint):not(:has(> .seg)) {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: 0.5rem;
-  row-gap: var(--sp-03);
+  column-gap: var(--sp-06);
+  row-gap: var(--sp-04);
 }
-#p-ai div:has(> .set-hint) > .lbl {
+#p-ai div:has(> .set-hint):not(:has(> .seg)) > .lbl {
   flex: none;
   margin-bottom: 0;
 }
-#p-ai div:has(> .set-hint) > :not(.lbl, .set-hint) {
+#p-ai div:has(> .set-hint):not(:has(> .seg)) > :not(.lbl, .set-hint) {
   flex: 0 0 100%;
+}
+/* 路径框、今天还能说几句、「怎么装」「找一下 · 检查」：和项名一样大；框算进这一行的宽里，不顶出右边 */
+#p-ai :is(#day, .low, .eng-more, .eng-path, .eng-path input) {
+  font-size: var(--fs-130);
+}
+#p-ai :is(.seg, .input, .note, .bar) {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+}
+#p-ai .eng-how {
+  padding-left: var(--sp-20);
+}
+/* 「怎么装 ›」是行内的字链接：靠左，不撑满一行 */
+#p-ai .xq-engine > .eng-more {
+  flex: none;
+  margin: 0 auto 0 0;
 }
 /* 起不了程序时引擎那一行：「象棋引擎 ? 自带」排一行 */
 #p-ai div:has(> .set-hint) > .eng-val {
   flex: none;
-  margin-left: var(--sp-06);
-  font-size: var(--fs-115);
+  margin-left: auto;
+  font-size: var(--fs-130);
   color: var(--text);
 }
 .set .note.hint-note[data-hint="closed"] {
@@ -2404,4 +2642,209 @@ button.memo-t:hover {
 }
 .rv-tag .seal.good {
   background: var(--good);
+}
+
+/* ── 战绩页（web/score-view.js）：三种棋各一段（题头一道线，棋种小印挂在左边外面 · 一排数 · 最近几局的走势），
+   下面图例，最下面一行总计；空着时一个印位 + 一句 +「开一局」 ── */
+.score {
+  /* 左边让出挂小印的一条（能滚的块会裁掉出去的东西，所以整页往左挪、再用内边距让回来） */
+  --score-hang: 2.4rem;
+  margin-left: calc(-1 * var(--score-hang));
+  padding-left: var(--score-hang);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  /* 这一页的字直接落在桌面上（底下是淡掉的棋盘）：和菜单、设置页一样，字四周一圈桌色的晕 */
+  text-shadow:
+    0 0 2px var(--halo),
+    0 0 6px var(--halo),
+    0 0 12px var(--halo);
+}
+.score-seal {
+  text-shadow: none;
+}
+.score-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-24);
+  padding-bottom: var(--sp-06);
+}
+.score-kind {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-10);
+}
+.score-h {
+  position: relative;
+  margin: 0;
+}
+/* 棋种小印：墨底、纸色的字（同上沿选中的棋签），挂在标题左边外面，标题和下面的数左边对齐 */
+.score-seal {
+  position: absolute;
+  right: calc(100% + var(--sp-06));
+  top: 50%;
+  translate: 0 calc(-50% - var(--sp-02));
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 0.2rem;
+  background: var(--accent);
+  color: var(--bg-solid, #f6f0e3);
+  font: 400 var(--fs-130)/1 var(--font-song);
+  letter-spacing: 0;
+}
+:root[data-theme="dark"] .score-seal {
+  color: #1a1613;
+}
+/* 一排：胜率（大一档）· 局数 · 胜 · 负 · 和 · 竖线 · 连胜 · 最近几局。项名一行、数一行（数按基线对齐）；
+   最后一格按十局留宽，三段的列对得上 */
+.score-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)) 1px minmax(0, 1.5fr) 14rem;
+  grid-template-rows: auto auto;
+  align-items: baseline;
+  gap: var(--sp-02) var(--sp-12);
+  margin: 0;
+}
+/* 连胜前面那道竖线：自己占一列、两行通高 */
+.score-row::before {
+  content: "";
+  grid-column: 6;
+  grid-row: 1 / span 2;
+  align-self: stretch;
+  margin: var(--sp-02) 0;
+  border-left: 1px solid var(--hair);
+}
+.score-cell {
+  display: contents;
+}
+.score-cell dt {
+  font: 400 var(--fs-130)/var(--lh-ui) var(--font-song);
+  font-variant-numeric: lining-nums;
+  letter-spacing: var(--ls-label);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.score-cell dd {
+  margin: 0;
+  font: 400 var(--fs-175)/var(--lh-tight) var(--font-num);
+  font-variant-numeric: lining-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+.score-cell dd small {
+  margin-left: var(--sp-04);
+  font-size: var(--fs-130);
+  letter-spacing: var(--ls-text);
+  color: var(--muted);
+}
+.score-cell.rate dd {
+  font-size: var(--fs-300);
+}
+.score-cell.rate dd small {
+  margin-left: var(--sp-01);
+  font-size: var(--fs-130);
+}
+/* 连着胜了两局起，连胜的数是朱色（「最长 N」照旧淡） */
+.score-cell.streak.hot dd {
+  color: var(--vermilion);
+}
+/* 最近几局：旧的在左，中间一道线。胜在线上面（实心朱点），负在线下面（空心墨圈），和压在线上（小淡点）：
+   位置、形状都不同，不只靠颜色 */
+.score-cell dd.score-dots {
+  align-self: center;
+  line-height: 0;
+}
+.score-trend {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.score-trend .base {
+  stroke: color-mix(in srgb, var(--text) 30%, transparent);
+  stroke-width: 1;
+}
+:is(.score-trend, .score-key) .w {
+  fill: var(--vermilion);
+}
+:is(.score-trend, .score-key) .l {
+  fill: none;
+  stroke: color-mix(in srgb, var(--text) 72%, transparent);
+  stroke-width: 1.4;
+}
+:is(.score-trend, .score-key) .d {
+  fill: var(--muted);
+}
+.score-nil {
+  font: 400 var(--fs-130)/var(--lh-ui) var(--font-song);
+  color: var(--muted);
+}
+.score-none {
+  margin: 0;
+}
+.score-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-16);
+  margin: 0;
+  padding-top: var(--sp-06);
+  border-top: 1px solid var(--hair);
+  font: 400 var(--fs-130)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
+  color: var(--muted);
+}
+/* 图例的字用正文色：这一行在中窗口里落在棋盘上，淡字不够清楚 */
+.score-key {
+  display: flex;
+  gap: var(--sp-12);
+  color: var(--text);
+}
+.score-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-03);
+}
+.score-key svg {
+  width: 1rem;
+  height: 1rem;
+}
+/* 最下面一行总计：共几局、几胜几负几和（数大一档，同上面各段的数） */
+.score-total {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-04);
+  margin: calc(-1 * var(--sp-08)) 0 0;
+  font: 400 var(--fs-130)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-label);
+  color: var(--muted);
+}
+.score-total b {
+  font: 400 var(--fs-175)/var(--lh-tight) var(--font-num);
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0;
+  color: var(--text);
+}
+.score-total span + b {
+  margin-left: var(--sp-08);
+}
+.score-total span:first-child + b {
+  margin-left: 0;
+}
+.score-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-12);
+  padding: var(--sp-10) var(--sp-06);
+}
+.score-empty p {
+  margin: 0 0 var(--sp-06);
+  font-size: var(--fs-130);
+  color: var(--muted);
+}
+.score-new {
+  padding: var(--sp-03) var(--sp-16);
+  letter-spacing: var(--ls-label);
+  border-color: color-mix(in srgb, var(--vermilion) 55%, var(--edge));
 }

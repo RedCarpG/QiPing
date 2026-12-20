@@ -256,9 +256,35 @@ export function dayText(ts, now = Date.now()) {
 /** 棋种那枚小字印写全名：五子棋 / 围棋 / 象棋（揭棋写「揭棋」）。 */
 export const kindSeal = (r) => (r.game === "go" ? "围棋" : r.game === "xiangqi" ? (r.jieqi ? "揭棋" : "象棋") : "五子棋");
 
+/** 棋录页头那一行的数：下完了的几局里胜、负、和各几局（下着、封盘、没下完的不算）。 */
+export function recordTally(rows) {
+  const t = { n: 0, win: 0, lose: 0, draw: 0 };
+  for (const r of rows) {
+    if (r.result === null || r.result === undefined) continue;
+    t.n++;
+    t[r.result === "draw" ? "draw" : r.result === "you" ? "win" : "lose"]++;
+  }
+  return t;
+}
+
+/** 页头那一行：「近 6 局」+ 胜 / 负（有和棋才写和）；一局下完的都没有时收起。 */
+export function renderTally(box, rows) {
+  const t = recordTally(rows);
+  box.textContent = "";
+  box.hidden = !t.n;
+  if (!t.n) return;
+  box.append(el("span", "sum-n", `近 ${t.n} 局`));
+  for (const [cls, name, n] of [["win", "胜", t.win], ["lose", "负", t.lose], ["draw", "和", t.draw]]) {
+    if (cls === "draw" && !n) continue;
+    const s = el("span", `sum-k ${cls}`);
+    s.append(el("span", "", name), el("b", "", String(n)));
+    box.append(s);
+  }
+}
+
 /**
- * 以前的对局：按天分组（同一天的头一条上面一行日期），一局一行：左边棋种小字印，中间几点、玩法、执什么几手，
- * 右边胜负一枚小印（胜朱底、负墨框、和淡；没下完的只写字）。onNew：空着时「开一局」打开新局笺。
+ * 以前的对局：按天分组（同一天的头一条上面一行日期），一局一行排成几列：最左胜负一枚小印（胜朱底、负墨框、和淡；
+ * 没下完的只写字），再是棋种、玩法、执什么几手，最右几点。onNew：空着时「开一局」打开新局笺。
  */
 export function renderRecords(ul, rows, { selected, liveId, sealedIds, now, onPick, onNew }) {
   ul.textContent = "";
@@ -299,7 +325,6 @@ export function renderRecords(ul, rows, { selected, liveId, sealedIds, now, onPi
           ? `${XQ_HC[r.xqHandicap]} · `
           : "";
     const hm = whenText(r.startedAt, now).split(" ").at(-1);
-    const head = `${hm} · ${what}${modeText(r.mode, r.level)}`;
     const meta = [
       `执${r.you === "black" ? "黑" : r.you === "red" ? "红" : "白"}`,
       `${r.turns} ${r.game === "xiangqi" ? "步" : "手"}`,
@@ -310,13 +335,15 @@ export function renderRecords(ul, rows, { selected, liveId, sealedIds, now, onPi
     const full = `${whenText(r.startedAt, now)} · ${kindName} · ${what}${modeText(r.mode, r.level)}`;
     b.title = full;
     b.setAttribute("aria-label", `${full} · ${res.text} · ${meta.join(" · ")}`);
-    const k = el("span", `k memo-seal k-game`, kindSeal(r));
-    k.setAttribute("aria-hidden", "true");
-    const mid = el("span", "tm");
-    mid.append(el("span", "t", head), el("span", "m", meta.join(" · ")));
     // 下完了的盖一枚印（和是淡的）；下着、封盘、没下完只写字
     const cls = res.cls === "win" || res.cls === "lose" ? `${res.cls} seal` : r.result === "draw" ? "draw seal" : res.cls;
-    b.append(k, mid, el("span", `r ${cls}`, res.text));
+    b.append(
+      el("span", `r ${cls}`, res.text),
+      el("span", "k", kindName),
+      el("span", "t", `${what}${modeText(r.mode, r.level)}`),
+      el("span", "m", meta.join(" · ")),
+      el("span", "h", hm),
+    );
     b.addEventListener("click", () => onPick(r.id));
     li.append(b);
     ul.append(li);

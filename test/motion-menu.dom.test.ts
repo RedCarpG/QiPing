@@ -229,7 +229,8 @@ describe.skipIf(!pw)("菜单和设置的动效：笔刷、换页、分段按钮�
     await go(page, "settings");
     expect(await anims(page, ["side-in"])).toEqual([]);
     const fades = await anims(page, ["mi-fade"]);
-    expect(fades.some((a) => a.el === "H3" && a.end === 150)).toBe(true);
+    // 各组的标题带 id（分组目录跳过去用）：按 id 找「画面」那个标题
+    expect(fades.some((a) => a.el === "set-h-view" && a.end === 150)).toBe(true);
     await seek(page, ["mi-fade"], 0);
     expect(await page.evaluate(() => getComputedStyle(document.querySelector("#p-settings > h3")).translate)).toBe("none");
     await seek(page, ["mi-fade"], Infinity);

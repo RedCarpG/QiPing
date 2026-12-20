@@ -4,7 +4,7 @@
 
 import { H, S } from "../page-state.js";
 import { Q2 } from "../variants.js";
-import { pointLabel, renderFeed, renderRecords } from "../side.js";
+import { pointLabel, renderFeed, renderRecords, renderTally } from "../side.js";
 import { moveName, renderReview, rvTalkEntries } from "../review/page.js";
 import { askingMove } from "../review/index.js";
 import { foldFocusKey, foldLong, measureFolds } from "../fold.js";
@@ -13,6 +13,7 @@ import { openPage, pageNow, showTabPage, sidePageShown } from "./index.js";
 import { motion, still } from "../motion.js";
 import { renderAlbumList, renderAlbumOffer, renderAlbumPage, renderBond, renderWager } from "../bond-view.js";
 import { KIND_NAME } from "../kinds.js";
+import { renderScore } from "../score-view.js";
 import { handFeed } from "../review/contest.js";
 import { GAME } from "../games/index.js";
 
@@ -43,6 +44,7 @@ export function renderSide() {
   $("p-review").hidden = tabNow !== "review";
   $("p-primer").hidden = tabNow !== "primer";
   $("p-bond").hidden = tabNow !== "bond";
+  $("p-stats").hidden = tabNow !== "stats";
   $("p-settings").hidden = tabNow !== "settings";
   $("p-ai").hidden = tabNow !== "ai";
   $("p-debug").hidden = tabNow !== "debug";
@@ -59,6 +61,7 @@ export function renderSide() {
     foldLong(page, { onToggle: H.markOverflow, focusKey });
   }
   if (S.prefs.tab === "bond") renderBondPage();
+  if (tabNow === "stats") renderScore($("score"), S.stats, S.records.rows, { onNew: () => openPage("new") });
   H.renderSettings();
 }
 
@@ -504,6 +507,7 @@ function renderGamePage() {
     /** @type {HTMLInputElement} */ ($("ask")).disabled = !live && !am;
     /** @type {HTMLInputElement} */ ($("ask")).placeholder = am ? "问她这一手…" : live ? "和她说…" : "开一局再和她说";
   } else {
+    renderTally($("recs-sum"), S.records.rows);
     renderRecords($("recs"), S.records.rows, {
       selected: S.viewing?.id,
       liveId: H.alt().started && !H.alt().over ? S.recordId : null,

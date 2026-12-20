@@ -24,6 +24,8 @@ export function renderFeed(box: HTMLElement, entries: any[], o?: { stickBottom?:
 export function whenText(ts: number, now?: number): string;
 export function modeText(mode: string, level: any): string;
 export function renderRecords(ul: HTMLElement, rows: any[], o: { selected?: any; liveId?: any; sealedIds?: any; now?: number; onPick?: any; onNew?: any }): void;
+export function recordTally(rows: any[]): { n: number; win: number; lose: number; draw: number };
+export function renderTally(box: HTMLElement, rows: any[]): void;
 export function turningPoints(moves: any[]): any[];
 export function renderChart(box: HTMLElement, moves: any[], points: any[], o?: { width?: number; height?: number; at?: number | null; onPick?: ((i: number) => void) | null; label?: boolean }): void;
 export function coordOf(i: number): string;

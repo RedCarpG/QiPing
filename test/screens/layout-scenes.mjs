@@ -1,6 +1,6 @@
 // 场景表：给 frontend-verification 技能的 layout-check.mjs 用（不要 Playwright，只要 Node 22+ 和本机 Chrome / Edge）。
 //   node <frontend-verification>/scripts/layout-check.mjs --config test/screens/layout-scenes.mjs [--only <场景名的一段>] [--out <目录>]
-// 在仓库根目录跑。主要的页各摆一遍（本局、下完复盘、新局笺、菜单、设置、棋缘、旧事、启蒙、残局、游历舆图），
+// 在仓库根目录跑。主要的页各摆一遍（本局、下完复盘、新局笺、菜单、设置、棋缘、旧事、战绩、启蒙、残局、游历舆图），
 // 宽 1200×780、中 900×640、手机横屏 844×390 × 浅、深；光影关着，动效照产品默认（脚本量之前 finish() 所有动画）。
 // 假数据照 shoot-overlap.mjs（那边还多几样：象棋赌注、围棋、对手页、游历的一关），两边对照着跑。
 // 有意的、量出来不算问题的写在下面 ignore，为什么写在 DESIGN.md「截图检查」。
@@ -51,6 +51,28 @@ const BOND = {
 };
 const ROW = (id, game, result, turns) => ({ id, game, ...(game === "go" ? { size: 9 } : {}), startedAt: Date.parse("2026-11-20T20:00:00") - turns * 3600e3, mode: "play", level: "normal", you: "black", result, turns, herSaid: 5, youAsked: 1, reviewed: false });
 const RECORDS = { type: "records", offset: 0, total: 6, rows: ["a", "b", "c", "d", "e", "f"].map((id, k) => ROW(id, ["gomoku", "xiangqi", "go"][k % 3], k % 2 ? "her" : "you", 20 + k * 7)) };
+// 战绩页：三种棋都下过若干局、有胜有负（围棋两种路数）；走势取棋录里最近的局（新的在前）
+const wdl = (you, her, draw = 0) => ({ you, her, draw });
+const STATS = {
+  type: "stats",
+  stats: {
+    levels: { easy: wdl(4, 1), normal: wdl(11, 7, 1), hard: wdl(2, 5), adaptive: wdl(6, 5) },
+    guide: wdl(3, 2),
+    streak: 3,
+    bestStreak: 5,
+    go: {
+      9: { levels: { easy: wdl(2, 1), normal: wdl(5, 8), hard: wdl(0, 2), adaptive: wdl(3, 3) }, streak: 0, bestStreak: 2 },
+      13: { levels: { easy: wdl(0, 0), normal: wdl(1, 4), hard: wdl(0, 0) }, streak: 1, bestStreak: 1 },
+    },
+    xiangqi: { levels: { easy: wdl(3, 0), normal: wdl(7, 6, 2), hard: wdl(1, 3), adaptive: wdl(0, 0) }, streak: 1, bestStreak: 4, fastestMate: 23 },
+  },
+};
+const TRENDS = { gomoku: "her you her you draw you her you you you", go: "you her her you her her you her", xiangqi: "you you her draw her you her you" };
+const STAT_ROWS = Object.entries(TRENDS)
+  .flatMap(([game, seq]) => seq.split(" ").map((result, k, all) => ({ game, result, ago: (all.length - k) * 3 + ["gomoku", "go", "xiangqi"].indexOf(game) })))
+  .sort((a, b) => a.ago - b.ago)
+  .map((r, k) => ({ ...ROW(`s${k}`, r.game, r.result, 30 + (k % 5) * 6), startedAt: Date.parse("2026-11-20T20:00:00") - r.ago * 5 * 3600e3 }));
+const STAT_RECORDS = { type: "records", offset: 0, total: STAT_ROWS.length, rows: STAT_ROWS };
 const BANK = JSON.parse(readFileSync(join(web, "puzzles", "gomoku-win.json"), "utf8"));
 const PUZ = BANK.find((p) => p.kind === "vct" && p.n === 3 && p.level === 2) ?? BANK[0];
 const PRIMER = {
@@ -79,6 +101,8 @@ const menuPage = (p, go) =>
     if (document.getElementById("menu").hidden) document.getElementById("menubtn").click();
     document.querySelector(`#menu [data-go="${g}"]`).click();
   }, go);
+// 鼠标点菜单那一项时焦点就在它上面；这里是脚本点的，把焦点也放过去（不然还停在菜单头一项上）
+const statsPage = async (p) => (await menuPage(p, "stats"), await p.eval(() => document.querySelector('#menu [data-go="stats"]').focus()));
 const openChat = (p) =>
   p.eval(() => {
     if (document.getElementById("chat-panel")?.inert !== false) document.getElementById("chat-toggle").click();
@@ -130,6 +154,8 @@ export default {
     settings: { url: "?theme={theme}", steps: async (p) => (await base(p), await menuPage(p, "settings")) },
     bond: { url: "?theme={theme}", steps: async (p) => (await base(p), await menuPage(p, "bond")) },
     olds: { url: "?theme={theme}", steps: async (p) => (await base(p, {}, [RECORDS]), await menuPage(p, "old")) },
+    // 战绩：三种棋都有若干局、有胜有负
+    stats: { url: "?theme={theme}", steps: async (p) => (await base(p, {}, [BOND, STATS, STAT_RECORDS]), await statsPage(p)) },
     primer: {
       url: "?theme={theme}",
       steps: async (p) => (await base(p, { tab: "primer", mode: "primer", game: "xiangqi" }, [PRIMER]), await p.eval(() => window.__boardGamesPrimer.open())),
@@ -173,6 +199,8 @@ export default {
     ...["#fx", "#fly", ".lit-over", ".lit-drift", "#keytip", ".sr-only", ".vh", "#side-more"],
     ...["low:canvas#board", "small:canvas#board"],
     ...["target:.set-hint", "target:#prdesk .pr-acts .chip", "target:#primer-list :is(.pr-acts, .pr-foot) .chip", "target:.bond-sec > summary"],
+    // 战绩页的棋种小印：墨底纸色字，脚本把背景取到了印外面的桌面上（量出 1.1:1 这种数），实际是纸色压墨底
+    ...["low:.score-seal"],
   ],
   wait: 800,
 };

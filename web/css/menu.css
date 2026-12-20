@@ -275,22 +275,22 @@
     translate: 0 8px;
   }
 }
-#side[data-enter] :is(:is(#p-settings, #p-ai, #bond) > *, #olds > :not(.recs), #recs > li) {
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #score) > *, #olds > :not(.recs), #recs > li) {
   animation: side-in 0.22s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
-#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #olds) > *, #recs > li):nth-child(2) {
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #score, #olds) > *, #recs > li):nth-child(2) {
   animation-delay: 30ms;
 }
-#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #olds) > *, #recs > li):nth-child(3) {
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #score, #olds) > *, #recs > li):nth-child(3) {
   animation-delay: 60ms;
 }
-#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #olds) > *, #recs > li):nth-child(4) {
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #score, #olds) > *, #recs > li):nth-child(4) {
   animation-delay: 90ms;
 }
-#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #olds) > *, #recs > li):nth-child(n + 5) {
+#side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #score, #olds) > *, #recs > li):nth-child(n + 5) {
   animation-delay: 120ms;
 }
-:root[data-motion="less"] #side[data-enter] :is(:is(#p-settings, #p-ai, #bond) > *, #olds > :not(.recs), #recs > li) {
+:root[data-motion="less"] #side[data-enter] :is(:is(#p-settings, #p-ai, #bond, #score) > *, #olds > :not(.recs), #recs > li) {
   animation: mi-fade 0.15s ease-out;
 }
 /* 新局笺：菜单里「新局」那一页（开局前一直是这一页） */

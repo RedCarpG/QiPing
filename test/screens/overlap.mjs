@@ -7,7 +7,7 @@
 //   cut    字被 overflow 不是 visible、也不能滚的祖先裁掉一截（text-overflow: ellipsis 的不算）
 //   off    字有一截在窗口外面（在能滚的那一层里、滚过去看得见的不算）
 //   under  字被一块不透明的小东西盖住（不是它的祖先；那一层里有一大块不透明的——一张纸、一页——是有意的浮层，不算）
-// 规矩：看不见的（display none、visibility hidden、透明度 < 0.05、整块在窗口外或被祖先裁没了）都不查；aria-hidden 的照查（看得见）。
+// 规矩：看不见的（display none、visibility hidden、透明度 < 0.05、收起的 <details> 里的、整块在窗口外或被祖先裁没了）都不查；aria-hidden 的照查（看得见）。
 export function scanLayout(opts = {}) {
   const ignore = opts.ignore ?? [];
   const vw = innerWidth;
@@ -28,6 +28,8 @@ export function scanLayout(opts = {}) {
     const s = cs(e);
     if (s.display === "none" || s.visibility === "hidden" || s.visibility === "collapse") ok = false;
     else if (+s.opacity < 0.05) ok = false;
+    // 收起的 <details> 里的内容（summary 除外）：高度收成 0 裁掉了，量得到位置但看不见
+    else if (e.parentElement?.tagName === "DETAILS" && !e.parentElement.open && e.tagName !== "SUMMARY") ok = false;
     else if (e.parentElement) ok = visible(e.parentElement);
     visCache.set(e, ok);
     return ok;

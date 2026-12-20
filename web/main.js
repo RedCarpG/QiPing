@@ -55,7 +55,7 @@ import { positionAt as xqPos } from "./xiangqi-review.js";
 import { exportName as xqExportName, toPgn as xqPgn, toText as xqText } from "./xiangqi-export.js";
 import { createGoPrimer } from "./go-primer.js";
 import { runStep } from "./next-step.js";
-import { hintNotes, measureFolds } from "./fold.js";
+import { hintNotes, measureFolds, setToc } from "./fold.js";
 import { createGomokuPuzzle } from "./gomoku-puzzle.js";
 import { createGomokuJourney } from "./journey-view.js";
 import { createXiangqiJourney } from "./xiangqi-journey-view.js";
@@ -775,6 +775,8 @@ S.recordId = null;
 /** 侧边栏「对局」页上面：这一局 / 以前的。 */
 S.sub = "live";
 S.records = { rows: [], total: 0 };
+/** 攒着的胜负（插件推来的那份，战绩页用）。 */
+S.stats = null;
 /** 正在看的以前的那一局（棋盘换成它的终局）。 */
 S.viewing = null;
 /** 「看那一手」：看记录时棋盘停在第几步（围棋用；五子棋、象棋进复盘）；等着记录回来再跳的那一手（{ recordId, turn }）。 */
@@ -2353,7 +2355,7 @@ function modeLine() {
 }
 
 // ── 菜单里的页放不下（那时是侧边栏）：能滚的那块底下渐隐，浮一个「往下还有」 ──
-const SCROLLERS = ["#feed", ".recs", "#p-review", "#rv-points", "#p-settings", "#p-ai", ".bond", "#primer-page"];
+const SCROLLERS = ["#feed", ".recs", "#p-review", "#rv-points", "#p-settings", "#p-ai", ".bond", "#p-stats", "#primer-page"];
 /** 「往下还有」的 top：贴着滚动区底边（相对侧边栏），落在底下全透明的那 2rem 里（以前在底下让出的一条里）。 */
 const moreTop = (bottom, h) => bottom - h - 2;
 let moreFor = null;
@@ -6059,6 +6061,7 @@ if (cirra) {
       }
       case "stats":
         stats = m.stats;
+        S.stats = m.stats;
         render();
         return;
       case "adapt":
@@ -6430,6 +6433,8 @@ const warmup = createWarmup({
 });
 // 设置里的说明收进项名旁的「?」：字不变，开页时包一次
 hintNotes($("p-settings"), { onToggle: markOverflow });
+// 设置左边那一列分组目录：跟着滚、点了跳到那一组
+setToc($("p-settings"));
 // 「对手」页同一套：引擎的许可说明、分析说明、她的话、今天的额度收进项名旁的「?」；引擎的状态行、难度那一句照常摆着
 hintNotes($("p-ai"), { onToggle: markOverflow, selector: ".note.fold-note, #gmeng-note, #xqeng-note, #ai-ana-note" });
 layout();

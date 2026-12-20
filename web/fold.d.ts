@@ -1,0 +1,11 @@
+export const FOLD_SELECTOR: string;
+export const SET_FOLD_SELECTOR: string;
+export const foldLabel: (open: boolean) => string;
+export function foldLong(box: HTMLElement, o?: { onToggle?: (() => void) | null; focusKey?: string | null; selector?: string }): void;
+export function measureFolds(box: HTMLElement): void;
+export function foldFocusKey(box: HTMLElement): string | null;
+export const resetFolds: () => void;
+export const hintLabel: (name: string, open: boolean) => string;
+export function hintNotes(box: HTMLElement, o?: { onToggle?: (() => void) | null; selector?: string }): void;
+export function tocIndexAt(tops: number[], top: number, view: number, full: number): number;
+export function setToc(box: HTMLElement): void;

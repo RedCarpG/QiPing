@@ -46,6 +46,8 @@
       <symbol id="mi-primer" viewBox="0 0 24 24"><path d="M12 6.6C9.8 5 6.8 4.6 3 5v13.6c3.8-.4 6.8 0 9 1.6 2.2-1.6 5.2-2 9-1.6V5c-3.8-.4-6.8 0-9 1.6zM12 6.6v13.6" /></symbol>
       <!-- 棋录：一册线装书 -->
       <symbol id="mi-old" viewBox="0 0 24 24"><rect x="5" y="3" width="14.5" height="18" rx=".8" /><path d="M8.6 3v18" /><path d="M5 7.2h3.6M5 12h3.6M5 16.8h3.6" /></symbol>
+      <!-- 战绩：一道往上走的折线，三个落点 -->
+      <symbol id="mi-stats" viewBox="0 0 24 24"><path d="M3.5 20.5h17" /><path d="M5 15.5l4.6-4.4 4 2.8L19 6.5" /><circle cx="9.6" cy="11.1" r="1.3" fill="currentColor" stroke="none" /><circle cx="13.6" cy="13.9" r="1.3" fill="currentColor" stroke="none" /><circle cx="19" cy="6.5" r="1.3" fill="currentColor" stroke="none" /></symbol>
       <!-- 棋缘：一颗心 -->
       <symbol id="mi-bond" viewBox="0 0 24 24"><path d="M12 19.6S4.2 15 4.2 9.3A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7.8 1.7c0 5.7-7.8 10.3-7.8 10.3z" /></symbol>
       <!-- 对手：一个挽髻的人像 -->
@@ -448,6 +450,7 @@
           <!-- 棋谱本（docs/board-games/bond.md §3.4）：一局完了值得留的，她问「这盘……收进本子？」，你点「收下」才收 -->
           <div id="album-offer" class="wager album-offer" hidden role="group" aria-label="收进棋谱本" aria-live="polite"></div>
           <div id="olds" class="olds" hidden>
+            <p id="recs-sum" class="recs-sum" hidden></p>
             <ul id="recs" class="recs" aria-label="往局"></ul>
             <p id="recs-more" class="recs-more" hidden><button id="more" class="chip" type="button">再看 30 局</button></p>
             <!-- 棋缘藏着（没有模型，docs/standalone.md §15）：棋谱本挂在这里（main.js 的 renderOldAlbum）；不藏时空着 -->
@@ -515,10 +518,27 @@
           <div id="bond" class="bond-box"></div>
         </section>
 
+        <!-- 战绩：按棋种看局数、胜负和、胜率、连胜、最近几局的走势（web/score-view.js；数是插件攒的 stats，走势取棋录） -->
+        <section id="p-stats" class="page score" hidden aria-label="战绩">
+          <div id="score" class="score-box"></div>
+        </section>
+
         <!-- 设置只留「一直这样」的（docs/board-games-ui.md §4）：棋盘 · 她 · 记录。开局前要定的（玩法、难度、路数、让子、执红执黑、花样）在新局笺里 -->
         <section id="p-settings" class="page set" hidden>
-          <!-- 设置的分组：画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记 · 调试；每项一行，说明不常驻：项名旁一个小「?」点开、悬停看（web/fold.js 的 hintNotes） -->
-          <h3 class="set-h">画面</h3>
+          <!-- 设置的分组：画面 · 声响 · 行棋 · 棋伴 · 按键 · 旧记 · 调试；一组一个大标题，左边一列目录；每项一行（项名在左、选项靠右），说明不常驻：项名旁一个小「?」点开、悬停看（web/fold.js 的 hintNotes） -->
+          <!-- 分组目录：左边一列，跟着页面滚；点了跳到那一组（web/fold.js 的 setToc）。藏着的组（棋伴、调试）这里跟着藏 -->
+          <nav class="set-toc" aria-label="设置分组">
+            <ol>
+              <li><button type="button" data-to="set-h-view">画面</button></li>
+              <li><button type="button" data-to="set-h-sound">声响</button></li>
+              <li><button type="button" data-to="set-game-h">行棋</button></li>
+              <li><button type="button" data-to="set-h-companion">棋伴</button></li>
+              <li><button type="button" data-to="set-h-keys">按键</button></li>
+              <li><button type="button" data-to="set-h-old">旧记</button></li>
+              <li><button type="button" data-to="debug-set">调试</button></li>
+            </ol>
+          </nav>
+          <h3 class="set-h" id="set-h-view">画面</h3>
           <div>
             <div class="lbl" id="lbl-textsize">字号</div>
             <div class="seg" role="radiogroup" aria-labelledby="lbl-textsize">
@@ -549,7 +569,7 @@
             </div>
             <div class="note fold-note">打开棋枰时窗口铺满屏幕，两边的纸都拉开也不压棋盘。你把窗口还原了（拖下来、双击上沿、点右上的按钮），下回就按小窗打开；再放大，下回又放大。</div>
           </div>
-          <h3 class="set-h">声响</h3>
+          <h3 class="set-h" id="set-h-sound">声响</h3>
           <div>
             <div class="lbl" id="lbl-sound">声音</div>
             <div class="seg" role="radiogroup" aria-labelledby="lbl-sound">
@@ -634,13 +654,13 @@
             </div>
             <div class="note fold-note" id="invite-note"></div>
           </div>
-          <h3 class="set-h">按键</h3>
-          <!-- 棋盘上不摆按键提示，全的写在这里；默认折成一行 -->
+          <h3 class="set-h" id="set-h-keys">按键</h3>
+          <!-- 棋盘上不摆按键提示，全的写在这里；默认折成一行。长的说明按分句包成 span：一行放不下时在分句之间折，不在词中间折 -->
           <details class="set-fold" id="keys-fold">
             <summary>快捷键</summary>
             <dl class="keys-all" aria-label="按键">
               <dt>方向键 + 回车</dt><dd>挪到哪一点、下子（象棋：先挑子再挑落点）</dd>
-              <dt>Esc</dt><dd>放下拿起的子；收起新局笺、确认；启蒙：回课表</dd>
+              <dt>Esc</dt><dd><span>放下拿起的子；</span><span>收起新局笺、确认；</span><span>启蒙：回课表</span></dd>
               <dt>空格</dt><dd>启蒙要点几个点的题：点一个点，再按一次取消</dd>
               <dt>U / Ctrl+Z</dt><dd>悔棋（这一档能悔的时候）</dd>
               <dt>P</dt><dd>围棋：停一手</dd>
@@ -651,11 +671,11 @@
               <dt>T</dt><dd>象棋指点：标出你被捉的子、她叫杀的线</dd>
               <dt>← →</dt><dd>复盘：一步步走</dd>
               <dt>Alt+1 / 2 / 3</dt><dd>换五子棋、围棋、象棋</dd>
-              <dt>回车</dt><dd>下完了：再来一局；启蒙、残局：下一步（好了、下一题、下一课）</dd>
-              <dt>游历的卡</dt><dd>有那张卡时：五子棋 D 双子、F 预判、T 投石；围棋 V 透视、T 连下；象棋 W 预知</dd>
+              <dt>回车</dt><dd><span>下完了：再来一局；</span><span>启蒙、残局：下一步</span><span>（好了、下一题、下一课）</span></dd>
+              <dt>游历的卡</dt><dd><span>有那张卡时：</span><span>五子棋 D 双子、F 预判、T 投石；</span><span>围棋 V 透视、T 连下；</span><span>象棋 W 预知</span></dd>
             </dl>
           </details>
-          <h3 class="set-h">旧记</h3>
+          <h3 class="set-h" id="set-h-old">旧记</h3>
           <!-- 会删东西的折在「清理」里，一行一个：左边清掉什么，右边一个小按钮；点一下变朱色的「确定……？」，再点才清 -->
           <details class="set-fold" id="clears-fold">
             <summary>清理</summary>
@@ -672,7 +692,7 @@
           <!-- 存档导出、导入（docs/standalone.md §16）：Cirra 里和单独运行时都有；导入点两次、选文件，下次起来时换上（先备份） -->
           <div class="saves">
             <div class="lbl" id="lbl-saves">存档</div>
-            <div class="note links"><button id="saves-export" class="link" type="button">导出存档</button> · <button id="saves-import" class="link" type="button">导入存档</button></div>
+            <div class="links"><button id="saves-export" class="chip" type="button">导出存档</button><button id="saves-import" class="chip" type="button">导入存档</button></div>
             <input type="file" id="saves-file" accept=".json,application/json" hidden />
             <div class="note fold-note">导出：对局记录、棋谱本、棋缘、设置都打进一个文件，能搬到另一台电脑、或者 Cirra 和网页版之间搬。导入：换掉现在的存档，不合并；换之前先备份一份。</div>
             <div class="note" id="saves-note" aria-live="polite"></div>
@@ -818,6 +838,7 @@
           <li><button type="button" data-go="review"><svg class="mi" aria-hidden="true"><use href="#mi-review" /></svg><span>复盘本局</span><small></small></button></li>
           <li><button type="button" data-go="primer" hidden><svg class="mi" aria-hidden="true"><use href="#mi-primer" /></svg><span id="menu-primer-name">启蒙</span><small></small></button></li>
           <li><button type="button" data-go="old"><svg class="mi" aria-hidden="true"><use href="#mi-old" /></svg><span>棋录</span><small></small></button></li>
+          <li><button type="button" data-go="stats"><svg class="mi" aria-hidden="true"><use href="#mi-stats" /></svg><span>战绩</span><small></small></button></li>
           <li><button type="button" data-go="bond"><svg class="mi" aria-hidden="true"><use href="#mi-bond" /></svg><span>棋缘</span><small id="menu-bond-sub"></small></button></li>
           <li><button type="button" data-go="ai"><svg class="mi" aria-hidden="true"><use href="#mi-ai" /></svg><span>对手</span><small></small></button></li>
           <li><button type="button" data-go="settings"><svg class="mi" aria-hidden="true"><use href="#mi-settings" /></svg><span>设置</span><small></small></button></li>

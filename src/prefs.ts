@@ -16,7 +16,7 @@ import { GO_SIZES, type GameId, type Level, isLevel, isMode, int, isGame } from 
 
 export interface Prefs {
   collapsed: boolean;
-  tab: "game" | "review" | "bond" | "ai" | "settings" | "primer";
+  tab: "game" | "review" | "bond" | "stats" | "ai" | "settings" | "primer";
   /** 玩法：对弈、指点、启蒙（象棋、围棋）、残局（五子棋，R1）；别的棋选着别人的那一样按对弈。 */
   mode: Mode | "primer" | "puzzle" | "journey" | "jieqi";
   /** 揭棋的细则「士象自由」（R5，新局笺）。 */
@@ -160,7 +160,7 @@ export const defaultPrefs = (): Prefs => ({
 export function cleanPrefs(raw: Record<string, unknown>): Partial<Prefs> {
   const out: Partial<Prefs> = {};
   if (typeof raw.collapsed === "boolean") out.collapsed = raw.collapsed;
-  if (raw.tab === "game" || raw.tab === "review" || raw.tab === "bond" || raw.tab === "ai" || raw.tab === "settings" || raw.tab === "primer") out.tab = raw.tab;
+  if (raw.tab === "game" || raw.tab === "review" || raw.tab === "bond" || raw.tab === "stats" || raw.tab === "ai" || raw.tab === "settings" || raw.tab === "primer") out.tab = raw.tab;
   if (isMode(raw.mode) || raw.mode === "primer" || raw.mode === "puzzle" || raw.mode === "journey" || raw.mode === "jieqi") out.mode = raw.mode;
   if (typeof raw.jqFree === "boolean") out.jqFree = raw.jqFree;
   if (typeof raw.jqPawn === "boolean") out.jqPawn = raw.jqPawn;

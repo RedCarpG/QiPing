@@ -138,3 +138,82 @@ export function hintNotes(box, { onToggle, selector = SET_FOLD_SELECTOR } = {}) 
     else a.at.after(btn);
   }
 }
+
+// ── 设置页的分组目录 ──
+// 左边一列组名（.set-toc，index.html），每个按钮的 data-to 是那一组开头那个元素的 id（#p-settings 的直接子元素）。
+// 滚到哪一组，目录上那一个标着（aria-current）；点一个，页面直接跳到那一组，那一组的标题亮一下。
+
+/** 标题亮多久（毫秒）。 */
+const TOC_HIT_MS = 900;
+
+/**
+ * 滚到 top 时算在哪一组：量线随着滚动从页顶挪到页底（滚到底时最后一组也轮得到），取量线以上最后一组。
+ * @param {number[]} tops 各组开头离内容顶多远（从小到大）
+ * @param {number} top 滚了多少
+ * @param {number} view 看得见多高
+ * @param {number} full 内容一共多高
+ * @returns {number} 第几组（没有组是 -1）
+ */
+export function tocIndexAt(tops, top, view, full) {
+  const max = Math.max(0, full - view);
+  const line = top + (max > 0 ? Math.min(1, top / max) : 0) * view;
+  let at = tops.length ? 0 : -1;
+  for (let i = 0; i < tops.length; i++) if (tops[i] <= line + 1) at = i;
+  return at;
+}
+
+/**
+ * 接上设置页的分组目录。
+ * @param {HTMLElement} box 能滚的那一页（#p-settings）
+ */
+export function setToc(box) {
+  const nav = box.querySelector(".set-toc");
+  if (!nav) return;
+  /** @type {{ btn: HTMLButtonElement, to: HTMLElement }[]} */
+  const items = [];
+  for (const btn of /** @type {NodeListOf<HTMLButtonElement>} */ (nav.querySelectorAll("button[data-to]"))) {
+    const to = document.getElementById(btn.dataset.to ?? "");
+    if (to) items.push({ btn, to });
+  }
+  /** 点目录跳过去以后，停在点的那一组上，直到自己再滚 */
+  let pinned = null;
+  let hitTimer = 0;
+  const shown = () => items.filter((x) => !x.to.hidden);
+  const mark = (cur) => {
+    for (const x of items) {
+      if (x === cur) x.btn.setAttribute("aria-current", "true");
+      else x.btn.removeAttribute("aria-current");
+    }
+  };
+  const sync = () => {
+    // 值变了才写：写一次 hidden 就会再叫一次这里（下面的 MutationObserver）
+    for (const x of items) {
+      const li = /** @type {HTMLElement} */ (x.btn.parentElement);
+      if (li.hidden !== x.to.hidden) li.hidden = x.to.hidden;
+    }
+    const live = shown();
+    if (pinned && live.includes(pinned)) return mark(pinned);
+    pinned = null;
+    mark(live[tocIndexAt(live.map((x) => x.to.offsetTop), box.scrollTop, box.clientHeight, box.scrollHeight)] ?? null);
+  };
+  for (const x of items)
+    x.btn.addEventListener("click", () => {
+      pinned = x;
+      box.scrollTop = x.to.offsetTop;
+      mark(x);
+      const head = x.to.matches(".set-h") ? x.to : x.to.querySelector(".set-h");
+      for (const h of box.querySelectorAll(".set-h[data-hit]")) h.removeAttribute("data-hit");
+      head?.setAttribute("data-hit", "");
+      clearTimeout(hitTimer);
+      hitTimer = setTimeout(() => head?.removeAttribute("data-hit"), TOC_HIT_MS);
+    });
+  // 自己滚（滚轮、拖滚动条、触摸、键盘）才松开点的那一组；目录按钮上的按键、点击不算
+  const unpin = (e) => {
+    if (!nav.contains(/** @type {Node} */ (e.target))) pinned = null;
+  };
+  for (const type of ["wheel", "touchmove", "pointerdown", "keydown"]) box.addEventListener(type, unpin, { passive: true });
+  box.addEventListener("scroll", sync, { passive: true });
+  // 哪一组藏着由 main.js 定（棋伴、调试），这一页露出来时也要重算一次
+  new MutationObserver(sync).observe(box, { attributes: true, attributeFilter: ["hidden"], subtree: true });
+  sync();
+}
