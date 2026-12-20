@@ -15,12 +15,13 @@ describe("开局耗时记录", () => {
     expect(line).toContain("掉3 最长140ms");
     expect(line).toContain("光照合成5次90ms");
   });
-  it("最卡一帧：时长、排版绘制、最费时的三段脚本", () => {
+  it("卡帧：时长、排版绘制、最费时的三段脚本", () => {
     const t = loafText({ startTime: 100, duration: 300, styleAndLayoutStart: 360, scripts: [
-      { sourceFunctionName: "a", sourceURL: "http://x/web/main.js", sourceCharPosition: 12, duration: 50 },
-      { sourceFunctionName: "", invoker: "FrameRequestCallback", sourceURL: "http://x/web/feel-lighting.js", sourceCharPosition: 7, duration: 200 },
+      { sourceFunctionName: "a", sourceURL: "http://x/web/main", sourceCharPosition: 12, duration: 50 },
+      { sourceFunctionName: "", invoker: "FrameRequestCallback", sourceURL: "http://x/web/lighting", sourceCharPosition: 7, duration: 200 },
     ] });
-    expect(t).toBe("300ms（排版绘制40ms） 脚本 FrameRequestCallback@feel-lighting.js:7 200ms，a@main.js:12 50ms");
+    expect(t).toBe("300ms（排版绘制40ms） 脚本 FrameRequestCallback@lighting:7 200ms，a@main:12 50ms");
     expect(probeLine({ composes: 2, composeMs: -5, renders: 1, renderMs: 0, sprites: 0 })).toContain("光照合成2次?ms");
+    expect(probeLine({ composes: 0, composeMs: 0, renders: 0, renderMs: 0, sprites: 0, worstFrames: [{ ms: 300, text: "A" }, { ms: 120, text: "B" }] })).toContain("最卡几帧 A；B");
   });
 });

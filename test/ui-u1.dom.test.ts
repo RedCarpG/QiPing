@@ -464,6 +464,21 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.close();
   }, 20_000);
 
+  it("棋盘的焦点框：在「开始」上按回车、焦点交回棋盘时不画；方向键按在棋盘上才画，点一下棋盘收起", async () => {
+    const page = await open({ level: "normal" });
+    const ring = () => page.evaluate(() => getComputedStyle(document.getElementById("board")!).outlineStyle);
+    await page.focus("#sheet-go");
+    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => document.activeElement?.id === "board");
+    expect(await ring()).toBe("none");
+    await page.keyboard.press("ArrowLeft");
+    expect(await ring()).toBe("solid");
+    await page.mouse.click(5, 5);
+    await page.focus("#board");
+    expect(await ring()).toBe("none");
+    await page.close();
+  }, 20_000);
+
   it("新局笺「开始」：三种棋、对弈 · 指点，game-start 照笺上挑的（和棋盘上回车走的是同一个）", async () => {
     // 围棋 13 路让 2 子、指点
     let page = await open();

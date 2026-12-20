@@ -2,7 +2,7 @@
 export const OPEN_PROBE_MS: number;
 export function frameStats(gaps: number[]): { frames: number; drops: number; worst: number; p95: number };
 export function probeLine(r: Record<string, any>): string;
-export function loafText(e: any): string;
+export function loafText(e: any, most?: number): string;
 export function createOpenProbe(o: { info: () => Record<string, any>; lit: () => Record<string, number> | null }): {
   start(): void;
   synced(): void;

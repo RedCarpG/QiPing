@@ -781,8 +781,8 @@
   border-color: color-mix(in srgb, var(--vermilion) 60%, transparent);
   background: color-mix(in srgb, var(--vermilion) 8%, transparent);
 }
-/* 棋盘的键盘焦点：和别处一样一道看得见的墨框（以前只有 1px 的边色） */
-#board:focus-visible {
+/* 棋盘的键盘焦点：和别处一样一道看得见的墨框（以前只有 1px 的边色）；只在真用键盘时（main.js 给 .kbd） */
+#board.kbd:focus-visible {
   outline: 0.2rem solid var(--accent);
   outline-offset: 0.2rem;
 }

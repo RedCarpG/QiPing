@@ -15,6 +15,7 @@ import { HEIGHT } from "./feel-light.js";
 import { drawSmoke, prepareSmoke } from "./feel-smoke.js";
 import { DUST, landDust, surfaceKind } from "./feel-dust.js";
 import { DUR, breath, carry, carryDur, clamp, createSpring, doubtDrop, goApproach, goDrop, gomokuDrop, nearKick, nearOf, putDown, selectPose } from "./feel-moves.js";
+import { idleQuiet } from "./idle-quiet.js";
 
 /** @type {import("./feel.js").Feel | null} */
 let current = null;
@@ -490,7 +491,7 @@ function warmSmoke(A, cell) {
  * 闲下来再预热（board-view 画完一次就叫；都预热过、已经排着都不再排）：拿起和落下两样（rehearse 的 flat、tilt），再烟（warmSmoke），再图层（warmLayer）。
  * 一次空闲只做一样（各自几毫秒到几十毫秒；flat、tilt 各画在自己的离屏画布上，挤在同一帧也不碍事）。
  * spec() 到时候再取（光照层开没开可能变了）；正在播（warm 不画）、烟还在后台编就下次再试，最多试 40 次。
- * 空闲用 requestIdleCallback（最多等 2 秒），没有就 setTimeout。
+ * 空闲用 idleQuiet（最多等 2 秒；开局那一下在动时往后挪）。
  * @param {object} A @param {() => ({ kind: "gomoku" | "go" | "xiangqi", cell: number, pieces: number[], look: string, to?: number } | null)} spec
  */
 export function rehearseSoon(A, spec) {
@@ -499,7 +500,7 @@ export function rehearseSoon(A, spec) {
   const s0 = spec();
   const allDone = (s) => stonesDone(s) && warmed.has("smoke") && warmed.has("layers");
   if (!s0 || allDone(s0)) return;
-  const idle = typeof requestIdleCallback === "function" ? (f) => requestIdleCallback(f, { timeout: 2000 }) : (f) => setTimeout(f, 300);
+  const idle = (f) => idleQuiet(f, 2000);
   let tries = 0;
   const go = () => {
     const s = spec();

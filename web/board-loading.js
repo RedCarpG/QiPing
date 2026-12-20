@@ -8,6 +8,8 @@
 //   动效「少」同样的时长、只淡（线直接是画好的样子）；「关」（没挑过、系统开了减少动态效果也是）直接同步换，什么都不挂。
 //   都是有尽头的动画，换完页面上什么都不留；等着时 #wrap 挂 aria-busy。样子在 css/board.css「换棋种」。
 
+import { idleQuiet } from "./idle-quiet.js";
+
 /** 淡到一半多久、交叉淡入多久、等多久才画兜底的线（毫秒；和 css/board.css 一致）。 */
 export const SWAP_OUT_MS = 300;
 export const SWAP_IN_MS = 500;
@@ -212,10 +214,9 @@ export function createWarmup({ kinds, current, warm, idle = idleOnce, hidden = (
   };
 }
 
-/** 等一次空闲（最多等 2 秒）；没有 requestIdleCallback 就隔 300 毫秒。 */
+/** 等一次空闲（最多等 2 秒；开局那一下在动时往后挪，见 idle-quiet.js）。 */
 function idleOnce(/** @type {() => void} */ fn) {
-  if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout: 2000 });
-  else setTimeout(fn, 300);
+  idleQuiet(() => fn(), 2000);
 }
 
 /** 窗口再露出来时叫一次。 */

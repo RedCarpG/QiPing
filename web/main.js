@@ -82,6 +82,7 @@ import { TEMPER_NOTE, TEMPER_STAMP } from "./temper.js";
 import { bondHidden, gomokuBest, modelNote, moodOf, paintBondTab, renderBondPage, renderDesk, renderSide, setNote } from "./menu/pages.js";
 import { retryClick, retryFound, retryGiveUp, retryLive, setRetryHover } from "./review/retry.js";
 import { installTestHooks, sceneApi } from "./test-hooks.js";
+import { setBusy as setIdleBusy } from "./idle-quiet.js";
 /** 入场时棋盘中心在窗口左起的几成（黄金分割）；挑了棋以后整桌往右滑回原位，滑多久（毫秒） */
 const ENTRY_GOLD = 0.382;
 const ENTRY_SLIDE_MS = 760;
@@ -435,6 +436,8 @@ const opening = createOpening({
 let ritePending = false;
 // 开局时罐收走、棋盘滑到正中、罐再进来（web/bowl-swap.js、web/board-slide.js）：她的第一手也等这一整下
 const riteHold = () => ritePending || opening.mode() === "mist" || sliding() || bowlSwap.busy();
+// 空闲时的预热（落子的手、终局大字……）在开局这一下动着时往后挪（web/idle-quiet.js）
+setIdleBusy(() => opening.mode() === "mist" || sliding() || bowlSwap.busy());
 /** 排着的里面能走的走掉（坐好了、墨雾散了） */
 function flushSeat() {
   if (!seatQueue.length || riteHold()) return;
@@ -5070,7 +5073,17 @@ function reviewKey(e) {
   setAt(to);
   return true;
 }
+// 棋盘的焦点框只在真用键盘下棋时画（board.css 的 #board.kbd）：方向键、回车、空格按在棋盘上，或用 Tab 走到棋盘。
+// 代码里把焦点交回棋盘（开局、收起纸、关菜单、暂停回来）时浏览器常把它算成 :focus-visible，
+// 那时用鼠标的人看到的是一圈莫名的红框；点一下棋盘、焦点离开就收起
+let tabbed = false;
+document.addEventListener("keydown", (e) => (tabbed = e.key === "Tab"), true);
+document.addEventListener("pointerdown", () => (tabbed = false), true);
+board.addEventListener("focus", () => board.classList.toggle("kbd", tabbed));
+board.addEventListener("blur", () => board.classList.remove("kbd"));
+board.addEventListener("pointerdown", () => board.classList.remove("kbd"));
 board.addEventListener("keydown", (e) => {
+  if (KEYS[e.key] || e.key === "Enter" || e.key === " ") board.classList.add("kbd");
   if (S.review && !(endFx?.live() && (e.key === "Enter" || e.key === " "))) return reviewKey(e);
   // 终局大字在播时回车、空格只用来跳到最后（和点棋盘一样，结果没看清就开了新局）
   if (endFx?.live() && (e.key === "Enter" || e.key === " ")) {

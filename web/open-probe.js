@@ -9,6 +9,8 @@ export const OPEN_PROBE_MS = 5000;
 const KEEP = 8;
 /** 两帧隔多久算掉帧（毫秒）。 */
 const DROP_MS = 34;
+/** 每局留几帧最卡的。 */
+const WORST_FRAMES = 4;
 
 /**
  * 一串帧间隔的统计：帧数、掉帧数、最长一帧、第 95 百分位。
@@ -34,20 +36,21 @@ export function probeLine(r) {
     `帧${r.frames} 掉${r.drops} 最长${n(r.worst)}ms p95 ${n(r.p95)}ms`,
     `长任务${r.long} 共${n(r.longMs)}ms 最长${n(r.longMax)}ms`,
     `光照合成${r.composes}次${r.composeMs < 0 ? "?" : n(r.composeMs)}ms 重画${r.renders}次${r.renderMs < 0 ? "?" : n(r.renderMs)}ms 小图${r.sprites}`,
-    ...(r.worstFrame ? [`最卡一帧${r.worstFrame}`] : []),
+    ...(r.worstFrames?.length ? [`最卡几帧 ${r.worstFrames.map((/** @type {{ text: string }} */ f) => f.text).join("；")}`] : []),
   ].join(" | ");
 }
 
 /**
- * 最卡的那一帧（long-animation-frame）写成一段：多长、样式排版多久、最费时的三段脚本（函数名@文件:位置 时长）。
+ * 一帧长帧（long-animation-frame）写成一段：多长、样式排版多久、最费时的几段脚本（函数名@文件:位置 时长）。
  * @param {any} e PerformanceLongAnimationFrameTiming
+ * @param {number} [most] 写几段脚本
  */
-export function loafText(e) {
+export function loafText(e, most = 3) {
   const n = (/** @type {number} */ v) => Math.round(v);
   const layout = e.styleAndLayoutStart ? n(e.startTime + e.duration - e.styleAndLayoutStart) : 0;
   const scripts = [...(e.scripts ?? [])]
     .sort((a, b) => b.duration - a.duration)
-    .slice(0, 3)
+    .slice(0, most)
     .map((s) => `${s.sourceFunctionName || s.invoker || "?"}@${String(s.sourceURL || "").split("/").pop()}:${s.sourceCharPosition ?? "?"} ${n(s.duration)}ms`);
   return `${n(e.duration)}ms（排版绘制${layout}ms）${scripts.length ? ` 脚本 ${scripts.join("，")}` : ""}`;
 }
@@ -92,13 +95,16 @@ export function createOpenProbe({ info, lit }) {
       let obs = null;
       /** @type {PerformanceObserver | null} */
       let loaf = null;
-      let worst = 0;
       try {
+        // 留最长的 WORST_FRAMES 帧（按时长排），每帧写两段最费时的脚本
+        rec.worstFrames = [];
         loaf = new PerformanceObserver((list) => {
           for (const e of list.getEntries()) {
-            if (e.duration <= worst) continue;
-            worst = e.duration;
-            rec.worstFrame = loafText(e);
+            const top = rec.worstFrames;
+            if (top.length >= WORST_FRAMES && e.duration <= top[top.length - 1].ms) continue;
+            top.push({ ms: e.duration, text: loafText(e, 2) });
+            top.sort((/** @type {{ ms: number }} */ a, /** @type {{ ms: number }} */ b) => b.ms - a.ms);
+            top.length = Math.min(top.length, WORST_FRAMES);
           }
         });
         loaf.observe({ type: "long-animation-frame" });

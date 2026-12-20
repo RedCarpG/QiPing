@@ -17,6 +17,7 @@ import { drawEndHaze } from "./feel-haze.js";
 import { DUST, darkNow, drawGrains, grains } from "./feel-dust.js";
 import { holdOf } from "./feel-cine.js";
 import { motion as currentMotion } from "./motion.js";
+import { idleQuiet } from "./idle-quiet.js";
 
 /** 大字用的字（fonts/subset.py 的 BIG 照这个切；test/fonts.test.ts 查）。 */
 /** pass：游历一关过了（照「胜」的样子播，换这个字；打通整趟才是「胜」）。 */
@@ -655,7 +656,7 @@ export function warmEnd(W, colors) {
     glyph(BIG_TEXT.resign, W * 0.36, ink, { seed: 9, dry: 0.3, angle: Math.PI / 2, halo: colors.winUnder });
     glyph(BIG_TEXT.check, W * CHECK_MARK.size, colors.vermilion, CHECK_GLYPH(colors));
   };
-  const idle = (f) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: 3000 }) : setTimeout(f, 300));
+  const idle = (f) => idleQuiet(f, 3000);
   const go = () => idle(() => (fontReady() ? run() : undefined));
   if (fontReady()) return void go();
   document.fonts
