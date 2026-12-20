@@ -13,6 +13,7 @@
 
 import { SLIDE_ID, delaySlide, onSlideEnd, onSlidePlay, padMax, playSlide, prePad, slideEnd, slidePad, sliding } from "./board-slide.js";
 import { SETTLE_MS, createPropGlide, planGlide, splitFar } from "./prop-glide.js";
+import { createOpenProbe } from "./open-probe.js";
 import { resumeAnalysis } from "./play/index.js";
 import { createBoardView } from "./board-view.js";
 import { finishPlays, full, motion, onMotion, play as playFx, setMotionPref, still } from "./motion.js";
@@ -445,6 +446,7 @@ function flushSeat() {
 }
 // 棋盘滑完（或不用滑）：等着的第一手接着走，开局时压着的分析接着算
 onSlideEnd(() => {
+  openProbe.landed();
   propGlide.finish();
   flushSeat();
   resumeAnalysis();
@@ -952,11 +954,38 @@ const playOf = (k) => PLAY[k];
  * 摆局面（截图、页面测试的 __boardGamesSetup）不播。
  */
 S.riteQuiet = 0;
+// 开局耗时记录（web/open-probe.js）：点「开始」以后量 5 秒，Ctrl+Alt+L 复制最近几局，一局一行
+const openProbe = createOpenProbe({
+  info: () => ({ kind: S.kind, lit: lighting.mode() === "gl" ? "开" : "关", quality: lighting.mode() === "gl" ? lighting.quality() : "", motion: motion(), w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 }),
+  lit: () => (lighting.mode() === "gl" ? /** @type {any} */ (lighting).stats() : null),
+});
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (!(e.ctrlKey && e.altKey && !e.shiftKey && e.code === "KeyL")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const lines = openProbe.lines();
+    const text = lines.length ? lines.join("\n") : "还没有开过局（点「开始」以后才记）";
+    copyText(text).then((ok) => probeNote(ok && lines.length ? `已复制 ${lines.length} 局的开局耗时` : ok ? text : "没复制上"));
+  },
+  true,
+);
+/** 复制完在窗口底下提一句，两秒后收走。 */
+function probeNote(/** @type {string} */ text) {
+  const n = document.createElement("div");
+  n.className = "probe-note";
+  n.setAttribute("role", "status");
+  n.textContent = text;
+  document.body.append(n);
+  setTimeout(() => n.remove(), 2000);
+}
 /** 这一次开局收了子（再来一局）：不播「请」，收子、摆子就是开场。 */
 let relayed = false;
 /** 玩法签换过去的（goMode）：去残局、游历、启蒙那一页，上一盘下完的子不收（不是再来一局）。 */
 let modeHop = false;
 function startGame(by = "page") {
+  if (by === "page") openProbe.start();
   relayed = false;
   const want = !S.riteQuiet && by !== "break";
   ritePending = want && motion() === "normal";
@@ -966,6 +995,7 @@ function startGame(by = "page") {
   } finally {
     ritePending = false;
   }
+  openProbe.synced();
   if (want && !relayed && !primerOn() && !asking() && !S.viewing && !S.review && !S.branch && alt().started && !alt().over && !$("board").hidden) {
     opening.play(() => flushSeat());
     // 推近时 #wrap 的量法跟着放大：退开以后重摆一次
@@ -4760,7 +4790,10 @@ const propGlide = createPropGlide({
     return got;
   },
 });
-onSlidePlay((t) => propGlide.play(t));
+onSlidePlay((t) => {
+  openProbe.slid();
+  propGlide.play(t);
+});
 /** 摆件那一次排的棋盘（#wrap 里的位置），换位时算罐打光的样子用。 */
 let propsBoard = { x: 0, y: 0, s: 0 };
 /**

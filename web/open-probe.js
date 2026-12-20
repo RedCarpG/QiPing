@@ -1,0 +1,113 @@
+// @ts-check
+// 开局耗时记录：点「开始」以后 OPEN_PROBE_MS 里，量主线程堵了多久、画面掉了几帧、光照层重算了几遍，
+// 按一下 Ctrl+Alt+L 把最近几局的数复制出来（一局一行），拿去对照着找开局卡在哪。
+// 不发到任何地方，只在内存里留最近 KEEP 局；不量的时候什么都不挂（没有常驻的 rAF、观察器）。
+
+/** 点了「开始」以后量多久（毫秒）：滑完、镜头收回都在里面。 */
+export const OPEN_PROBE_MS = 5000;
+/** 留最近几局。 */
+const KEEP = 8;
+/** 两帧隔多久算掉帧（毫秒）。 */
+const DROP_MS = 34;
+
+/**
+ * 一串帧间隔的统计：帧数、掉帧数、最长一帧、第 95 百分位。
+ * @param {number[]} gaps
+ */
+export function frameStats(gaps) {
+  const s = [...gaps].sort((a, b) => a - b);
+  const p95 = s.length ? s[Math.min(s.length - 1, Math.floor(s.length * 0.95))] : 0;
+  return { frames: gaps.length, drops: gaps.filter((g) => g > DROP_MS).length, worst: s.length ? s[s.length - 1] : 0, p95 };
+}
+
+/**
+ * 一局写成一行。
+ * @param {Record<string, any>} r
+ */
+export function probeLine(r) {
+  const n = (/** @type {number} */ v) => Math.round(v);
+  return [
+    `${r.at} ${r.kind} 光影${r.lit}${r.quality ? `/${r.quality}` : ""} 动效${r.motion} ${r.w}x${r.h}@${r.dpr}`,
+    `点下去同步${n(r.sync)}ms`,
+    `到滑起来${r.toSlide == null ? "-" : n(r.toSlide)}ms`,
+    `滑${r.slide == null ? "-" : n(r.slide)}ms`,
+    `帧${r.frames} 掉${r.drops} 最长${n(r.worst)}ms p95 ${n(r.p95)}ms`,
+    `长任务${r.long} 共${n(r.longMs)}ms 最长${n(r.longMax)}ms`,
+    `光照合成${r.composes}次${n(r.composeMs)}ms 重画${r.renders}次${n(r.renderMs)}ms 小图${r.sprites}`,
+  ].join(" | ");
+}
+
+/**
+ * @param {{ info: () => Record<string, any>, lit: () => Record<string, number> | null }} o
+ *   info：这一局的棋种、光影、动效、窗口大小；lit：光照层的累计数（feel-lighting 的 stats()，没有光照层回 null）
+ */
+export function createOpenProbe({ info, lit }) {
+  /** @type {Record<string, any>[]} */
+  const done = [];
+  /** @type {null | { t0: number, rec: Record<string, any>, gaps: number[], last: number, raf: number, obs: PerformanceObserver | null, lit0: Record<string, number> | null, timer: any }} */
+  let run = null;
+
+  function finish() {
+    if (!run) return;
+    const r = run;
+    run = null;
+    cancelAnimationFrame(r.raf);
+    clearTimeout(r.timer);
+    r.obs?.disconnect();
+    const l1 = lit();
+    const d = (/** @type {string} */ k) => (l1 && r.lit0 ? (l1[k] ?? 0) - (r.lit0[k] ?? 0) : 0);
+    Object.assign(r.rec, frameStats(r.gaps), { composes: d("composes"), composeMs: d("composeMs"), renders: d("renders"), renderMs: d("renderMs"), sprites: d("sprites") });
+    done.push(r.rec);
+    if (done.length > KEEP) done.shift();
+  }
+
+  return {
+    /** 点了「开始」（同步的那一段跑之前叫）。 */
+    start() {
+      finish();
+      const t0 = performance.now();
+      const d = new Date();
+      const p = (/** @type {number} */ v) => String(v).padStart(2, "0");
+      const rec = { at: `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`, ...info(), sync: 0, toSlide: null, slide: null, long: 0, longMs: 0, longMax: 0 };
+      /** @type {PerformanceObserver | null} */
+      let obs = null;
+      try {
+        obs = new PerformanceObserver((list) => {
+          for (const e of list.getEntries()) {
+            rec.long++;
+            rec.longMs += e.duration;
+            rec.longMax = Math.max(rec.longMax, e.duration);
+          }
+        });
+        obs.observe({ type: "longtask" });
+      } catch {
+        obs = null;
+      }
+      run = { t0, rec, gaps: [], last: t0, raf: 0, obs, lit0: lit(), timer: setTimeout(finish, OPEN_PROBE_MS) };
+      const tick = (/** @type {number} */ now) => {
+        if (!run) return;
+        run.gaps.push(now - run.last);
+        run.last = now;
+        run.raf = requestAnimationFrame(tick);
+      };
+      run.raf = requestAnimationFrame(tick);
+    },
+    /** 点下去那一段同步的跑完了。 */
+    synced() {
+      if (run) run.rec.sync = performance.now() - run.t0;
+    },
+    /** 棋盘真开始滑（board-slide 的 onSlidePlay）。 */
+    slid() {
+      if (run && run.rec.toSlide == null) run.rec.toSlide = performance.now() - run.t0;
+    },
+    /** 滑完了。 */
+    landed() {
+      if (run && run.rec.toSlide != null && run.rec.slide == null) run.rec.slide = performance.now() - run.t0 - run.rec.toSlide;
+    },
+    /** 最近几局，一局一行（量着的那一局先收掉）。 */
+    lines() {
+      finish();
+      return done.map(probeLine);
+    },
+  };
+}

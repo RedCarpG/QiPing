@@ -116,6 +116,7 @@
     "web/music.js",
     "web/next-step.js",
     "web/num-fade.js",
+    "web/open-probe.js",
     "web/page-state.js",
     "web/pins.js",
     "web/play/index.js",

@@ -1255,3 +1255,19 @@
     0 0 7px color-mix(in srgb, var(--glyph-halo) 75%, transparent),
     0 1px 12px color-mix(in srgb, var(--glyph-halo) 50%, transparent);
 }
+
+/* 开局耗时复制完的那一句（main.js probeNote，Ctrl+Alt+L） */
+.probe-note {
+  position: fixed;
+  left: 50%;
+  bottom: var(--sp-32, 2rem);
+  translate: -50% 0;
+  z-index: 200;
+  padding: 0.4rem 0.9rem;
+  border-radius: 4px;
+  background: var(--paper, #f3ede1);
+  color: var(--text, #2b231b);
+  font-size: var(--fs-100, 1rem);
+  box-shadow: 0 0.3rem 1rem rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}

@@ -1,0 +1,18 @@
+// 开局耗时记录（web/open-probe.js）：帧间隔怎么数、一局怎么写成一行。
+import { describe, expect, it } from "vitest";
+import { frameStats, probeLine } from "../web/open-probe.js";
+
+describe("开局耗时记录", () => {
+  it("帧间隔：超过 34ms 算掉帧，记最长一帧和第 95 百分位", () => {
+    const gaps = [...Array(19).fill(16), 120];
+    expect(frameStats(gaps)).toEqual({ frames: 20, drops: 1, worst: 120, p95: 120 });
+    expect(frameStats([])).toEqual({ frames: 0, drops: 0, worst: 0, p95: 0 });
+  });
+  it("一局一行：没滑的写「-」", () => {
+    const line = probeLine({ at: "21:05:03", kind: "gomoku", lit: "开", quality: "high", motion: "normal", w: 1600, h: 900, dpr: 1.5, sync: 82.4, toSlide: null, slide: null, frames: 200, drops: 3, worst: 140.2, p95: 18, long: 2, longMs: 230, longMax: 180, composes: 5, composeMs: 90, renders: 40, renderMs: 120, sprites: 6 });
+    expect(line).toContain("gomoku 光影开/high 动效normal 1600x900@1.5");
+    expect(line).toContain("到滑起来-ms");
+    expect(line).toContain("掉3 最长140ms");
+    expect(line).toContain("光照合成5次90ms");
+  });
+});
