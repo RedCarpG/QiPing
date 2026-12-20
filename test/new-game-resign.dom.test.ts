@@ -1,6 +1,8 @@
 // 认负另开、下完以后回到新局页（docs/board-games/new-game-design.md §11.3、§12）：
 //   下着时点上沿「玩法 · 难度」→「认负，另开一局」：那一局照常认负收尾，回到新局页（不直接开下一盘），
 //   标题底下一行「上一局认负 · 看看」，点「看看」要那一局的记录、进复盘；下一次开局这一行就没了；
+//   认负那一下照常播终局大字和印，播完才洗盘回新局页；
+//   只落了点天元开局的那一子（她应了一手、你还没再下）时另开一局不算认负，直接回新局页；
 //   一局下完自动进了复盘，上沿「玩法 · 难度」照样点得动，点了收起复盘回新局页。
 // 覆盖 web/menu/sheet.js（newOverPlaying、backToNewPage、liveDoneReview、toggleSheet、renderSheet 里的 np-resigned）、
 // web/main.js（startGame_ 收掉那一行、上沿 plain）。
@@ -51,11 +53,19 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     page.evaluate((t: string) => [...document.querySelectorAll("button")].find((b: any) => b.textContent.trim() === t && b.offsetParent).click(), t);
 
   /** 五子棋执黑点天元开局（第一子落在天元），记录 id 是 R1，等她应一手。 */
-  async function playOne(page: Page) {
+  async function openTengen(page: Page) {
     await page.click("#sheet-go");
     await page.evaluate(() => window.__deliver({ type: "record-id", id: "R1" }));
     await page.clock.runFor(3000);
   }
+  /** 点天元开局、她应一手以后你自己再下一手（左上空处），等她再应。 */
+  async function playOne(page: Page) {
+    await openTengen(page);
+    const box = (await page.locator("#board").boundingBox())!;
+    await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2);
+    await page.clock.runFor(3000);
+  }
+  const confirmShown = (page: Page) => page.evaluate(() => !document.getElementById("confirm").hidden);
 
   it("五子棋下着点上沿「认负，另开一局」：认负收尾、回到新局页（不直接开下一盘），标题底下「上一局认负 · 看看」；看看 = 要那一局的记录进复盘；下一次开局就没了", async () => {
     const page = await open({ motion: "normal", sides: { gomoku: "first" } });
@@ -64,6 +74,10 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     await page.click("#modeline");
     await clickText(page, "认负，另开一局");
     await page.clock.runFor(500);
+    // 先播认负的终局：印「负」出来，还在棋盘上，没回新局页
+    expect(await np(page)).toBe(false);
+    expect(await page.evaluate(() => document.getElementById("seal").hidden)).toBe(false);
+    await page.clock.runFor(2500);
     expect((await sent(page, "game-start")).length).toBe(1);
     expect(await np(page)).toBe(true);
     expect(await resignedLine(page)).toBe("上一局认负 · 看看");
@@ -84,7 +98,7 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     await playOne(page);
     await page.click("#modeline");
     await clickText(page, "认负，另开一局");
-    await page.clock.runFor(300);
+    await page.clock.runFor(1500);
     expect(await np(page)).toBe(true);
     expect(await resignedLine(page)).toBe("上一局认负 · 看看");
     await page.click("#sheet-go");
@@ -93,6 +107,17 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     await clickText(page, "认负");
     await page.clock.runFor(300);
     await page.click("#modeline");
+    expect(await np(page)).toBe(true);
+    expect(await resignedLine(page)).toBe(null);
+    await page.close();
+  }, 30_000);
+
+  it("只落了点天元开局的那一子、她应了一手：另开一局不问认负，直接回新局页，没有「上一局认负」那一行", async () => {
+    const page = await open({ motion: "off", sides: { gomoku: "first" } });
+    await openTengen(page);
+    await page.click("#modeline");
+    await page.clock.runFor(300);
+    expect(await confirmShown(page)).toBe(false);
     expect(await np(page)).toBe(true);
     expect(await resignedLine(page)).toBe(null);
     await page.close();
@@ -124,7 +149,7 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     await page.clock.runFor(3000);
     await page.click("#modeline");
     await clickText(page, "认负，另开一局");
-    await page.clock.runFor(300);
+    await page.clock.runFor(1500);
     expect(await np(page)).toBe(true);
     expect(await resignedLine(page)).toBe("上一局认负 · 看看");
     expect((await sent(page, "game-start")).length).toBe(1);

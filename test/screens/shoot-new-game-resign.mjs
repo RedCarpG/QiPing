@@ -32,7 +32,7 @@ const LEFT = { type: "left", available: true, left: { round: 4, day: 90, dayMax:
 const SIZES = { wide: [1200, 780], mid: [900, 640] };
 /** 场景：名字 → 偏好、怎么走到那一步。 */
 const SCENES = {
-  // 五子棋执黑点天元开局，她应一手，点上沿「认负，另开一局」
+  // 五子棋执黑点天元开局，她应一手，你再下一手（天元那一子不算下过），点上沿「认负，另开一局」
   resign: { prefs: { sides: { gomoku: "first" } }, resign: true },
   // 围棋 9 路执黑，下一手再认负另开
   "go-resign": { prefs: { game: "go", sides: { go: "first" } }, resign: true, go: true },
@@ -65,17 +65,21 @@ for (const theme of ["light", "dark"])
       if (sc.resign || sc.over) {
         await page.click("#sheet-go");
         await page.evaluate(() => window.__deliver({ type: "record-id", id: "R1" }));
-        await page.clock.runFor(1500);
-        if (sc.go) {
-          const b = await page.locator("#board").boundingBox();
-          await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.3);
-        }
+        await page.clock.runFor(3000);
+        // 围棋：下一手；五子棋：天元那一子是点开局落的，再下一手才算下着
+        const b = await page.locator("#board").boundingBox();
+        await page.mouse.click(b.x + b.width * (sc.go ? 0.3 : 0.2), b.y + b.height * (sc.go ? 0.3 : 0.2));
+        await page.clock.runFor(200);
+        // 上一下没落上（轮到她、点在子上）时补一下；落上了这一下轮到她，不算
+        await page.mouse.click(b.x + b.width * 0.8, b.y + b.height * 0.8);
         await page.clock.runFor(3000);
         if (sc.resign) {
           // 窄窗口上沿那一格叫「玩法」
           await page.click("#modeline");
           await page.clock.runFor(200);
           await clickText("认负，另开一局");
+          // 认负的终局大字和印播完才回新局页（动效关是 1.2 秒）
+          await page.clock.runFor(1500);
         } else {
           await page.click("#act2");
           await clickText("认负");

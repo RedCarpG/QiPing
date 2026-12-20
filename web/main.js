@@ -214,6 +214,9 @@ host({
   renderExport,
   renderSettings,
   resignNow,
+  afterEnd: (/** @type {() => void} */ fn) => {
+    endThen = fn;
+  },
   get REVIEW() {
     return REVIEW;
   },
@@ -1057,6 +1060,7 @@ function startGame_(by = "page") {
   if (by !== "page") seatFrom = performance.now();
   startSeq++;
   autoReviewArm = false;
+  endThen = null;
   S.chatUnseen = false;
   // 新局页上「上一局认负了 · 看看」只留到下一次开局
   S.npResigned = null;
@@ -3101,11 +3105,19 @@ function renderAgain() {
   const done = over && !primerOn() && !S.primerGame && !(S.review && S.review.src !== "live") && !S.viewing && !S.branch && !S.xqBranch && !S.goBranch && !endFx?.live() && !$("seal").classList.contains("waiting");
   renderEndCard(done && endCard?.game === S.kind ? endCard : null);
   renderGoHint();
-  if (done && autoReviewArm) {
+  if (done && endThen) {
+    // 认负另开：大字和印播完回新局页，不去复盘
+    const then = endThen;
+    endThen = null;
+    autoReviewArm = false;
+    queueMicrotask(then);
+  } else if (done && autoReviewArm) {
     autoReviewArm = false;
     queueMicrotask(autoReview);
   }
 }
+/** 这一局下完、大字和印播完以后接着做的（认负另开回新局页，menu/sheet.js）；开新局时作废。 */
+let endThen = null;
 
 /**
  * 一盘下完的收尾：

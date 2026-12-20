@@ -174,16 +174,20 @@ function newOverPlaying() {
     from: $("act3"),
     onYes: () => {
       const id = S.recordId;
-      // 认负、清盘、回新局页攒成一次重画：认负那一下的终局（揭棋整盘翻开、终局印）不画出来，马上就被洗掉；棋盘早一点滑
-      H.heldRender(() => {
-        H.resignNow();
-        // 认负的那一局照常收尾进了棋录；回到新局页挑下一盘，标题底下留一行「上一局认负了 · 看看」，点错了一步回得去
-        S.npResigned = { kind: S.kind, recordId: id };
-        // 这一局不再是「刚下完的那一局」：棋录里点开它照以前的局看（openRecord 不当成回到这一盘）
-        S.recordId = null;
-        clearToNewPage();
+      const kind = S.kind;
+      // 认负照常收尾：终局大字「负 · 认输」和印播完（被点掉、动效关也一样）再洗盘回新局页，不直接跳过去
+      H.afterEnd(() => {
+        if (S.kind !== kind || !H.alt().over || S.viewing || S.review || S.branch) return;
+        H.heldRender(() => {
+          // 认负的那一局照常收尾进了棋录；回到新局页挑下一盘，标题底下留一行「上一局认负了 · 看看」，点错了一步回得去
+          S.npResigned = { kind, recordId: id };
+          // 这一局不再是「刚下完的那一局」：棋录里点开它照以前的局看（openRecord 不当成回到这一盘）
+          S.recordId = null;
+          clearToNewPage();
+        });
+        focusNewPage();
       });
-      focusNewPage();
+      H.resignNow();
     },
   });
 }

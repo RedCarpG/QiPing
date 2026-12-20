@@ -667,9 +667,9 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.clock.runFor(100);
     await page.click('#menu [data-go="new"]');
     await page.clock.runFor(100);
-    // 不盖笺，直接问（菜单已经收了）；问的那张小笺在桌上。认负以后回到新局页，焦点在天元
+    // 不盖笺，直接问（菜单已经收了）；问的那张小笺在桌上。认负的终局大字和印播完回到新局页，焦点在天元
     await page.click("#confirm-yes");
-    await page.clock.runFor(300);
+    await page.clock.runFor(3000);
     expect(await afterStart(page)).toEqual({ menu: false, veil: false, sheet: true, focus: "sheet-go" });
     await page.close();
 

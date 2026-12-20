@@ -307,11 +307,17 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
       const page = await open({ motion, sides: { gomoku: "first" } });
       await page.click("#sheet-go");
       await page.clock.runFor(3000);
+      // 点天元落的那一子不算下过：自己再下一手，才算下着
+      const box = (await page.locator("#board").boundingBox())!;
+      await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2);
+      await page.clock.runFor(3000);
       await page.click("#menubtn");
       await page.click('#menu [data-go="new"]');
       await page.evaluate(() => [...document.querySelectorAll("button")].find((b: any) => b.textContent.trim() === "认负，另开一局" && b.offsetParent).click());
+      // 先播认负的终局，播完才洗盘回新局页
+      expect(await page.getAttribute("#sheet", "data-np")).toBe(null);
+      for (let k = 0; k < 60 && (await page.getAttribute("#sheet", "data-np")) === null; k++) await page.clock.runFor(100);
       expect(await page.getAttribute("#sheet", "data-np")).toBe("");
-      await page.clock.runFor(100);
       const got = await page.evaluate(() => ({
         wash: document.querySelectorAll(".board-wash").length,
         slide: document.getElementById("stage").getAnimations().filter((a: any) => a.id === "start-slide").length,
@@ -321,7 +327,7 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     }
   }, 30_000);
 
-  it("揭棋下着认负、回新局页：一次重画（不播终局整盘翻开）；棋盘开始滑那一刻 #props 盖住窗口左沿（窗外那半只盒挪进来是整的）", async () => {
+  it("揭棋下着认负、回新局页：终局播完再滑；棋盘开始滑那一刻 #props 盖住窗口左沿（窗外那半只盒挪进来是整的）", async () => {
     const page = await open({ motion: "normal", game: "xiangqi", mode: "jieqi", level: "easy", sides: { xiangqi: "first" } });
     await page.evaluate(() => window.__deliver({ type: "access", access: { can: { jieqi: true } } }));
     await page.click("#sheet-go");
@@ -335,8 +341,8 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await freezeAnimations(page);
     await page.click('#modes [data-rail="play"]');
     await page.evaluate(() => [...document.querySelectorAll("button")].find((b: any) => b.textContent.trim() === "认负，另开一局" && b.offsetParent).click());
+    for (let k = 0; k < 80 && (await page.getAttribute("#sheet", "data-np")) === null; k++) await page.clock.runFor(100);
     expect(await page.getAttribute("#sheet", "data-np")).toBe("");
-    await page.clock.runFor(50);
     const got = await page.evaluate(() => {
       const st = document.getElementById("stage").getAnimations().find((a: any) => a.id === "start-slide");
       const pr = document.getElementById("props").getAnimations().find((a: any) => a.id === "start-slide");
@@ -347,14 +353,12 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
       }
       const card = document.getElementById("card").getBoundingClientRect();
       const props = document.getElementById("props").getBoundingClientRect();
-      const xq = (window.__boardGames() as { xiangqi: { revealed: { plays: number } } }).xiangqi;
-      return { slide: !!st && !!pr, gapL: Math.round(props.left - card.left), gapR: Math.round(card.right - props.right), plays: xq.revealed.plays };
+      return { slide: !!st && !!pr, gapL: Math.round(props.left - card.left), gapR: Math.round(card.right - props.right) };
     });
     expect(got.slide).toBe(true);
     // 以前 #props 照棋盘正中整块往右挪，左边露出一条：窗外那半只盒在那条边上被切出一道硬边
     expect(got.gapL).toBeLessThanOrEqual(0);
     expect(got.gapR).toBeLessThanOrEqual(0);
-    expect(got.plays).toBe(0);
     await page.close();
   }, 40_000);
 

@@ -139,6 +139,9 @@ export function createGomoku(ctx) {
 
   const paused = () => !!ctx.paused();
   const youColor = () => (herColor === BLACK ? WHITE : BLACK);
+  /** 这一局第一子是新局页点天元开局落下的（不算你下过，inProgress）。 */
+  let openStone = false;
+  let openAt = -1;
   const colorName = (c) => (c === BLACK ? "黑" : "白");
   const yourTurn = () => !ctx.busy() && started && !game.over && game.turn === youColor() && !thinking && !paused();
   const cellsAt = (k) => {
@@ -201,6 +204,7 @@ export function createGomoku(ctx) {
    * 摆好前 from 手接着下（指点，认真，不限悔棋）。
    */
   function start(by = "page", opts = {}) {
+    openStone = false;
     stopThinking();
     resetAnalysis();
     if (opts.branch) return startBranch(opts.branch);
@@ -903,9 +907,15 @@ export function createGomoku(ctx) {
     return false;
   }
 
-  /** 正下着、你下过子了（换棋要先封盘、开新局要先了结）。any：她下过也算（休息提醒、设置里换棋看这个）。 */
+  /**
+   * 正下着、你下过子了（换棋要先封盘、开新局要先了结）。any：她下过也算（休息提醒、设置里换棋看这个）。
+   * 新局页点天元开局落下的那一子（placeAt，openStone）不算你下过：只有它的时候另开一局不算认负。
+   */
   function inProgress(any = false) {
-    return started && !game.over && game.moves.length > (any ? 0 : herColor === BLACK ? 1 : 0);
+    if (!started || game.over) return false;
+    if (any) return game.moves.length > 0;
+    const yours = game.moves.filter((_, k) => colorAt(k) === youColor()).length;
+    return yours > (openStone && game.moves[0] === openAt ? 1 : 0);
   }
 
   function resume() {
@@ -917,6 +927,8 @@ export function createGomoku(ctx) {
     start,
     /** 新局页点天元（你执黑先下）：第一子落在这一点，同你点棋盘。 */
     placeAt(x, y) {
+      openStone = game.moves.length === 0;
+      openAt = y * SIZE + x;
       place(x, y);
     },
     get started() {

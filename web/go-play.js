@@ -1471,8 +1471,8 @@ export function createGo(ctx) {
     syncClock,
     timeUp,
     setup,
-    /** 正下着、还没下完（换棋要等下一局）。 */
-    inProgress: () => started && phase !== "over" && game.moves.length > 0,
+    /** 正下着、还没下完（换棋要等下一局）。默认要你下过一手（停一手也算）：她先下的那一手不算，另开一局不算认负；any：她下过也算。 */
+    inProgress: (any = false) => started && phase !== "over" && (any ? game.moves.length > 0 : game.moves.some((m) => m.color === youColor())),
     /** 你执哪一色（桌上你那只罐放右下角）。 */
     youColor,
     /** 插件说试探局要换一级（rung-switch）。 */

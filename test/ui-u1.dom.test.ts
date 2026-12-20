@@ -175,9 +175,12 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.evaluate(() => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "access", access: { debug: false, as: null, stage: 2, real: 2, stageName: "棋友", can: { blitz: true } } }));
     await page.click("#sheet-go");
     // 下一手（没下子的局不算下着，切走就不要了）；她接着下完，轮到你、这一手的表从头走（老存档的 blitz 当「快」，每手 20 秒）
+    // 点「开始」（执黑）落下的天元那一子不算你下过：等她应了，自己再下一手
     await page.evaluate(() => (window as never as { __boardGamesTry(c: number): void }).__boardGamesTry(7 * 15 + 7));
     for (let k = 0; k < 40 && ((await state(page)).moves as number) < 2; k++) await page.clock.runFor(250);
-    expect((await state(page)).moves).toBe(2);
+    await page.evaluate(() => (window as never as { __boardGamesTry(c: number): void }).__boardGamesTry(2 * 15 + 2));
+    for (let k = 0; k < 40 && ((await state(page)).moves as number) < 4; k++) await page.clock.runFor(250);
+    expect((await state(page)).moves).toBe(4);
     await page.clock.runFor(5000);
     const left = (await state(page)).clockLeft as number;
     expect(left).toBeGreaterThan(12_000);
@@ -303,7 +306,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     for (const game of ["go", "xiangqi"]) {
       page = await open({ game });
       if (game === "go") await page.evaluate(() => (window as never as { __boardGamesSetup(m: number[], o: Msg): void }).__boardGamesSetup([40, 41], { game: "go", size: 9 }));
-      else await page.evaluate(() => (window as never as { __boardGamesSetup(m: number[], o: Msg): void }).__boardGamesSetup([(7 + 2 * 9) | ((4 + 2 * 9) << 7)], { game: "xiangqi" }));
+      // 两步：你走了一步（只有她那一步不算下着，求和灰着）
+      else await page.evaluate(() => (window as never as { __boardGamesSetup(m: number[], o: Msg): void }).__boardGamesSetup([(7 + 2 * 9) | ((4 + 2 * 9) << 7), (1 + 7 * 9) | ((4 + 7 * 9) << 7)], { game: "xiangqi" }));
       expect(await page.textContent("#act3"), game).toBe("求和");
       // 象棋「本局」里不再有求和按钮、子力那一行，求和只在纸签上
       if (game === "xiangqi")
@@ -337,6 +341,9 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await openPage(page, "new");
     await page.click("#confirm-yes");
     expect((await sent(page, "game-end")).at(-1)).toMatchObject({ game: "gomoku", result: "her", resigned: true });
+    // 先播认负的终局大字和印，播完才清盘
+    expect((await state(page)).moves).toBe(4);
+    await page.clock.runFor(3000);
     expect(await sent(page, "game-start")).toHaveLength(n);
     expect((await state(page)).moves).toBe(0);
     expect(await page.getAttribute("#sheet", "data-np")).toBe("");
@@ -438,7 +445,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     for (const game of ["go", "xiangqi"]) {
       page = await open({ game });
       if (game === "go") await page.evaluate(() => (window as never as { __boardGamesSetup(m: number[], o: Msg): void }).__boardGamesSetup([40, 41], { game: "go", size: 9 }));
-      else await page.evaluate(() => (window as never as { __boardGamesSetup(m: number[], o: Msg): void }).__boardGamesSetup([(7 + 2 * 9) | ((4 + 2 * 9) << 7)], { game: "xiangqi" }));
+      // 两步：你走了一步（只有她那一步不算下着，求和灰着）
+      else await page.evaluate(() => (window as never as { __boardGamesSetup(m: number[], o: Msg): void }).__boardGamesSetup([(7 + 2 * 9) | ((4 + 2 * 9) << 7), (1 + 7 * 9) | ((4 + 7 * 9) << 7)], { game: "xiangqi" }));
       expect(await page.textContent("#act2"), game).toBe("认负");
       await page.dblclick("#act2");
       expect(await page.isVisible("#confirm"), game).toBe(true);
