@@ -563,8 +563,13 @@ svg.incense:not(.lit) .tip {
   flex: 1;
 }
 .slip-why {
+  display: flex;
+  justify-content: space-between;
   margin-top: 0.5rem;
-  text-align: right;
+}
+/* 没有「退出指点」（启蒙那一盘、换一手）时「为什么？」照旧靠右 */
+.slip-why #slip-why {
+  margin-left: auto;
 }
 button.why {
   font: var(--fs-115)/var(--lh-ui) var(--font-song);

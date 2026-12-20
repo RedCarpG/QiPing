@@ -2822,6 +2822,7 @@ function renderActs_() {
   // 没开局（新局笺在）：上沿不放灰着的悔棋、认输和第二个「开始」
   $("bar").toggleAttribute("data-idle", sheetIdle() && !primerOn());
   $("act4").hidden = true;
+  $("act5").hidden = true;
   const stepEl = $("act-step");
   stepEl.hidden = true;
   if (S.review) {
@@ -2859,6 +2860,8 @@ function renderActs_() {
   const ps = alt().passSlip?.() ?? null;
   $("act4").hidden = !ps;
   /** @type {HTMLButtonElement} */ ($("act4")).disabled = !!ps?.disabled;
+  // 指点局下着：多一枚「退出指点」
+  $("act5").hidden = !alt().canLeaveGuide?.();
   // 启蒙、残局：「下一课」「下一题」侧边栏有大按钮、棋盘边上有一行，上沿不再放第三个
   const st = primerOn() && !S.viewing && !S.review ? pp().nextStep?.() : null;
   if (st && !st.disabled) {
@@ -3099,6 +3102,8 @@ function renderSlip() {
   const slip = $("slip");
   const say = /** @type {HTMLElement} */ (slip.querySelector(".slip-say"));
   say.textContent = "确定吗？";
+  // 拦下来那张小笺左下的「退出指点」：只在能退的指点局（启蒙那一盘、换一手没有）
+  $("slip-leave").hidden = !alt().canLeaveGuide?.();
   if (SLIP[S.kind]) return SLIP[S.kind](slip, say);
   $("slip-go").textContent = "就下这里";
   const at = !S.viewing ? gmNow().slip() : null;
@@ -5123,6 +5128,28 @@ $("act4").addEventListener("click", () => {
   alt().pass?.();
   render();
 });
+/**
+ * 退出指点（棋盘边的纸签、「确定吗？」小笺上那个）：先问一句；退了这一盘接着下，她照平常那一档（各棋的 leaveGuide），
+ * 偏好也改回对弈（指点是新局笺上的开关，下一局起不再开）。
+ */
+function askLeaveGuide(from) {
+  if (!alt().canLeaveGuide?.()) return;
+  confirmAsk({
+    say: "退出指点？这一盘她不再拦你、不给提示，照平常的难度下。",
+    yes: "退出指点",
+    no: "接着指点",
+    from,
+    onYes: () => {
+      if (!alt().leaveGuide?.()) return;
+      if (S.prefs.mode === "guide") {
+        S.prefs.mode = "play";
+        savePrefs();
+      }
+    },
+  });
+}
+$("act5").addEventListener("click", () => askLeaveGuide($("act5")));
+$("slip-leave").addEventListener("click", () => askLeaveGuide($("slip-leave")));
 $("act3").addEventListener("click", () => {
   if ($("act3").dataset.act === "draw") return askDrawSlip();
   if (S.review?.src === "old") return closeRecord(true);

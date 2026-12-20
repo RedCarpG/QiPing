@@ -35,6 +35,7 @@ export const LINES: BoardLine[] = [
   { id: "followed", label: "指点：你照她的提示下了", vars: [], emotion: "happy", defaults: ["挡得对。", "嗯，就是这里。", "对。"] },
   { id: "guide-graduate", label: "指点：出师了", vars: [], emotion: "happy", moment: "applaud", defaults: ["……不用我看着了。", "出师了。下回来真的。"] },
   { id: "confirm", label: "指点里拦一下（确定吗？）", vars: [], emotion: "surprised", defaults: ["确定？", "确定下这里？", "再看看？"] },
+  { id: "guide-off", label: "指点：你中途退出指点", vars: [], emotion: "neutral", defaults: ["行，不拦你了。这盘照常下。", "好，你自己来。", "不用我看着了？那就认真下。"] },
   { id: "hint-plain", label: "提示（说不了话时）", vars: ["why"], emotion: "neutral", defaults: ["看这里：{why}", "{why}"] },
   { id: "ask-plain", label: "你问的（说不了话时）", vars: ["why"], emotion: "neutral", defaults: ["说不了话……{why}", "嗯……{why}"] },
   { id: "ask-slow", label: "问得太快", vars: [], emotion: "neutral", defaults: ["慢些，我还在想上一句。"] },

@@ -142,6 +142,17 @@ describe("出师（§12 第 4、5 条）", () => {
     expect(back.guideRun).toEqual(d.guideRun);
   });
 
+  it("中途退出指点的那一盘不算出师：连着的盘数不加也不清", () => {
+    const d = emptyBond();
+    addGame(d, game());
+    addGame(d, game());
+    expect(addGame(d, game({ guideOff: true })).graduated).toBeUndefined();
+    expect(d.guideRun.gomoku).toBe(2);
+    expect(addGame(d, game({ guideOff: true, intercepts: 2 })).graduated).toBeUndefined();
+    expect(d.guideRun.gomoku).toBe(2);
+    expect(addGame(d, game()).graduated).toBe(true);
+  });
+
   it("太短不算的局不动连着的盘数", () => {
     const d = emptyBond();
     addGame(d, game());

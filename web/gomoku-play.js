@@ -66,7 +66,7 @@ export function createGomoku(ctx) {
   // 这一局开局时性子开着没有（新局页「性子」那一行；下着时改了下一局起用）
   let temperGame = false;
   /** 这一局她带着性子下：开局时开着、对弈、棋逢对手，镜子局等不带的除外（docs/board-games/f4-design.md §2.5）。 */
-  const temperLive = () => gameMode === "play" && !hand && temperGame && gameLevel === "adaptive" && !gameV.mirror;
+  const temperLive = () => gameMode === "play" && !leftGuide && !hand && temperGame && gameLevel === "adaptive" && !gameV.mirror;
   /** 她现在的情绪（不带性子时一直是「平」）。 */
   const moodNow = () => (temperLive() ? temperSt.mood : "平");
   // 开局前照新局页的默认（main.js 那时的 prefs 还没到：棋逢对手、对弈）；start、thaw 才定
@@ -75,6 +75,8 @@ export function createGomoku(ctx) {
   /** 「跟着你」：这一局她用的那一级、漏看的记忆、等着换的那一级。 */
   let gameRung = null;
   let guideRung = null;
+  /** 指点局中途退出了（leaveGuide）：之后照对弈下、不拦不提示；终局、复盘还按指点局记（前面用过帮助，不算成绩）。 */
+  let leftGuide = false;
   let rungMemory = null;
   let rungSwitch = null;
   let undosLeft = UNDOS[gameLevel];
@@ -198,6 +200,7 @@ export function createGomoku(ctx) {
     agreedDraw = false;
     gameLevel = p.level;
     gameMode = p.mode;
+    leftGuide = false;
     // 赌注：上一盘输的人这一盘执后手（docs/board-games/bond.md §3.3）
     const fb = firstBy(gameMode, false);
     if (fb) herColor = fb === "you" ? WHITE : BLACK;
@@ -242,6 +245,7 @@ export function createGomoku(ctx) {
     // 亲手下：她全力以赴（对弈那一档，不学你的棋风）；换一手照旧是指点、认真
     gameMode = hand ? "play" : "guide";
     gameLevel = hand ? "hard" : "normal";
+    leftGuide = false;
     undosLeft = null;
     undosUsed = 0;
     started = true;
@@ -422,7 +426,7 @@ export function createGomoku(ctx) {
     // 棋风学你（docs/board-games/bond.md §3.3）：对弈里照比例（镜子局每一手）等这个局面的分析，在差不多好的几手里挑像你的
     const landLike = (i, note) => {
       const temperOn = temperLive();
-      if (gameMode !== "play" || hand || (!temperOn && !Q2.mimic.gomoku?.profile)) return land(i, note);
+      if (gameMode !== "play" || leftGuide || hand || (!temperOn && !Q2.mimic.gomoku?.profile)) return land(i, note);
       const n = game.moves.length;
       // 五子棋招法紧：浅分析看着差不多的，换之前再用深一点的分析（根上带上这一步）核一次，还在 Δ 以内才换（bench/mimic-sim.mjs --verify 5）
       const verified = (move, onSwap) => {
@@ -588,7 +592,8 @@ export function createGomoku(ctx) {
       type: "game-end",
       game: "gomoku",
       level: gameLevel,
-      mode: gameMode,
+      mode: leftGuide ? "guide" : gameMode,
+      ...(leftGuide ? { guideOff: true } : {}),
       result,
       resigned: gaveUp,
       moves: game.moves.length,
@@ -655,6 +660,28 @@ export function createGomoku(ctx) {
       ctx.render();
       ctx.ask("提示", "hint");
     });
+  }
+
+  /** 下着的指点局（不是换一手、亲手下）能退出指点。 */
+  const canLeaveGuide = () => started && !game.over && gameMode === "guide" && branchFrom === null && !hand;
+
+  /**
+   * 退出指点：这一盘接着下，她照平常那一档下（挑了「棋逢对手」的照插件推来的那一级），不再拦、不再给提示，
+   * 悔棋照那一档的次数从现在算；下一局起也是对弈（main.js 把偏好改回 play）。
+   */
+  function leaveGuide() {
+    if (!canLeaveGuide()) return false;
+    leftGuide = true;
+    gameMode = "play";
+    guideRung = null;
+    gameRung = gameLevel === "adaptive" ? (ctx.gomokuAdaptPlan?.()?.rung ?? "G2") : null;
+    undosLeft = noUndo("play", false) ? 0 : UNDOS[gameLevel];
+    pendingMove = null;
+    hints = [];
+    help = new Set();
+    send({ type: "guide-off", game: "gomoku" });
+    ctx.render();
+    return true;
   }
 
   /** 求和：她那边的形势看最近一个算完的局面（下了 k 手，该下的那一方看的分），没算出来当均势。 */
@@ -900,6 +927,8 @@ export function createGomoku(ctx) {
     get mode() {
       return gameMode;
     },
+    canLeaveGuide,
+    leaveGuide,
     get level() {
       return gameLevel;
     },
@@ -1058,6 +1087,7 @@ export function createGomoku(ctx) {
         undosUsed,
         gameRung,
         guideRung,
+        ...(leftGuide ? { leftGuide: true } : {}),
         mimicUsed,
         thinkMs,
         clockLeft: clock.left,
@@ -1074,6 +1104,7 @@ export function createGomoku(ctx) {
       herColor = s.herColor === "black" ? BLACK : WHITE;
       gameLevel = LEVEL_NAME[s.level] ? s.level : "normal";
       gameMode = s.mode === "guide" ? "guide" : "play";
+      leftGuide = gameMode === "play" && s.leftGuide === true;
       gameV = s.vars && typeof s.vars === "object" ? { mirror: !!s.vars.mirror, blitz: !!s.vars.blitz, series: !!s.vars.series, renju: !!s.vars.renju } : { ...NO_VARS };
       undosLeft = s.undosLeft === null || typeof s.undosLeft === "number" ? s.undosLeft : UNDOS[gameLevel];
       undosUsed = Number(s.undosUsed) || 0;
@@ -1104,7 +1135,7 @@ export function createGomoku(ctx) {
       return {
         moves: [...game.moves],
         you: youColor(),
-        meta: { mode: gameMode, level: gameLevel, result, resigned },
+        meta: { mode: leftGuide ? "guide" : gameMode, level: gameLevel, result, resigned },
         stored: game.moves.map((_, k) => ({ score: plies[k + 1]?.score ?? null, diff: plies[k + 1]?.diff ?? null })),
         an: an.raws.slice(),
         plies: plies.slice(),

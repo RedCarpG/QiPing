@@ -106,6 +106,8 @@ export function createGo(ctx) {
   /** 「棋逢对手」（9 路）：这一局她用的那一级、漏看的记忆、等着换的那一级 { rung, at }；指点里她落子用的那一级。 */
   let gameRung = null;
   let guideRung = null;
+  /** 指点局中途退出了（leaveGuide）：{ level 开局那一档, undos 那时悔过几次 }；之后照对弈下，终局、复盘还按指点局记。 */
+  let leftGuide = null;
   // 指点局：新局页上挑的难度（「棋逢对手」的指点局 level 是 easy，上沿照挑的写）
   let shownLevel = null;
   let rungMemory = null;
@@ -125,7 +127,7 @@ export function createGo(ctx) {
   // 这一局开局时性子开着没有（新局页「性子」那一行；下着时改了下一局起用）
   let temperGame = false;
   /** 这一局她带着性子下：开局时开着、对弈、棋逢对手，镜子局等不带的除外（docs/board-games/f4-design.md §2.5）。 */
-  const temperLive = () => mode === "play" && temperGame && level === "adaptive" && !vars.mirror;
+  const temperLive = () => mode === "play" && !leftGuide && temperGame && level === "adaptive" && !vars.mirror;
   /** 她现在的情绪（不带性子时一直是「平」）。 */
   const moodNow = () => (temperLive() ? temperSt.mood : "平");
   let lockUndo = false;
@@ -153,7 +155,7 @@ export function createGo(ctx) {
   const an = play.an;
   const clock = play.clock;
   // 19 路每 50 手多给 1 次（§1.6）
-  const undosLeft = () => play.undosLeft({ mode, level, lockUndo, used: undosUsed, bonus: game.size === 19 ? Math.floor(game.moves.length / 50) : 0 });
+  const undosLeft = () => play.undosLeft({ mode, level, lockUndo, used: undosUsed - (leftGuide?.undos ?? 0), bonus: game.size === 19 ? Math.floor(game.moves.length / 50) : 0 });
   const twoStep = () => {
     const how = ctx.prefs().goPlace;
     return how === "two" || (how !== "one" && view.step() < TWO_STEP_PX);
@@ -176,6 +178,7 @@ export function createGo(ctx) {
     const br = opts.branch ?? null;
     branch = !!br;
     mode = primer || branch || p.mode === "guide" ? "guide" : "play";
+    leftGuide = null;
     const n = br ? br.size : primer ? 9 : GO_SIZES.includes(p.goSize) ? p.goSize : 9;
     const k = br ? br.handicap : primer ? 4 : Math.min(MAX_HANDICAP[n], Number(p.goHandicap) || 0);
     const handicap = k >= 2 ? k : 0;
@@ -407,6 +410,30 @@ export function createGo(ctx) {
   /** 推荐：访问最多的、和它差不多的（≥ 40%），最多两个。 */
   const topCells = (raw) => raw.top.filter((t, k) => t.cell >= 0 && (k === 0 || t.visits >= raw.top[0].visits * 0.4)).slice(0, 2).map((t) => t.cell);
 
+  /** 下着的指点局（不是启蒙那一盘、换一手）能退出指点。 */
+  const canLeaveGuide = () => started && phase === "play" && !game.over && mode === "guide" && !primer && !branch;
+
+  /**
+   * 退出指点：这一盘接着下，她照平常那一档下（play.leaveLevel），不再拦、不再给提示；拦着的那一手收回。
+   * 悔棋照那一档的次数从现在算；下一局起也是对弈（main.js 把偏好改回 play）。
+   */
+  function leaveGuide() {
+    if (!canLeaveGuide()) return false;
+    leftGuide = { level, undos: undosUsed };
+    mode = "play";
+    const plan = game.size === 9 ? (ctx.goAdaptPlan?.() ?? null) : null;
+    ({ level, gameRung } = play.leaveLevel(ctx.prefs(), { plan, fallback: EASY_RUNG, size: game.size }));
+    guideRung = null;
+    shownLevel = null;
+    rungSwitch = null;
+    slip = null;
+    hints = [];
+    help = new Set();
+    send({ type: "guide-off", game: "go" });
+    ctx.render();
+    return true;
+  }
+
   /** 提示：标 1–2 个推荐点（虚线圈 + 1、2），侧边栏她讲为什么。 */
   function hint() {
     if (!yourTurn() || mode !== "guide" || slip) return;
@@ -617,8 +644,9 @@ export function createGo(ctx) {
     send({
       type: "game-end",
       game: "go",
-      level,
-      mode,
+      level: leftGuide?.level ?? level,
+      mode: leftGuide ? "guide" : mode,
+      ...(leftGuide ? { guideOff: true } : {}),
       result: res,
       resigned: youResigned,
       herResigned,
@@ -648,7 +676,7 @@ export function createGo(ctx) {
 
   /** 棋风学你（docs/board-games/bond.md §3.3）：对弈里照比例（镜子局每一手）等这个局面的分析，在差不多好的几点里挑像你的。 */
   function likeYou(engine, done) {
-    if (mode !== "play" || primer || engine < 0) return done(engine);
+    if (mode !== "play" || leftGuide || primer || engine < 0) return done(engine);
     const k = game.moves.length;
     const g0 = gen;
     let dead_ = false;
@@ -1223,8 +1251,8 @@ export function createGo(ctx) {
       moves: game.moves.map((m) => m.cell),
       you,
       meta: {
-        mode,
-        level,
+        mode: leftGuide ? "guide" : mode,
+        level: leftGuide?.level ?? level,
         result: result?.result ?? null,
         resigned: !!result?.youResigned,
         herResigned: !!result?.herResigned,
@@ -1292,6 +1320,8 @@ export function createGo(ctx) {
     act,
     /** 棋桌边的「停一手」纸签（main.js 的 act4）：下着时才有；不是你走时灰着。null 是不出。 */
     passSlip: () => (started && phase === "play" && !branch ? { disabled: !yourTurn() } : null),
+    canLeaveGuide,
+    leaveGuide,
     pass,
     seal,
     drawBoard,
@@ -1380,7 +1410,7 @@ export function createGo(ctx) {
         handicap: game.handicap,
         komi: game.komi,
         moves: game.moves.map((m) => m.cell),
-        ...play.freezeCommon({ herColor, level, mode, primer, vars, lockUndo, gameRung, guideRung, undosUsed, intercepts, mimicUsed, lowRun }),
+        ...play.freezeCommon({ herColor, level, mode, primer, vars, lockUndo, gameRung, guideRung, undosUsed, intercepts, mimicUsed, lowRun, leftGuide }),
         youFirstNext,
       };
     },
@@ -1396,7 +1426,7 @@ export function createGo(ctx) {
       mode = s.mode === "guide" ? "guide" : "play";
       branch = false;
       // 难度、梯子、花样、悔了几次、钟（web/play/ 的 thawCommon）
-      ({ level, primer, vars, lockUndo, gameRung, guideRung, rungMemory, undosUsed, intercepts, mimicUsed, lowRun } = play.thawCommon(s, { fallback: EASY_RUNG }));
+      ({ level, primer, vars, lockUndo, gameRung, guideRung, rungMemory, undosUsed, intercepts, mimicUsed, lowRun, leftGuide } = play.thawCommon(s, { fallback: EASY_RUNG }));
       rungSwitch = null;
       if (typeof s.youFirstNext === "boolean") youFirstNext = s.youFirstNext;
       started = true;

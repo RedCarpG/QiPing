@@ -174,7 +174,7 @@
             <div id="slip" class="slip" hidden role="dialog" aria-label="确定吗？">
               <p class="slip-say">确定吗？</p>
               <div class="slip-row"><button id="slip-go" class="chip">就下这里</button><button id="slip-back" class="chip ink">收回</button></div>
-              <div class="slip-why"><button id="slip-why" class="why">为什么？</button></div>
+              <div class="slip-why"><button id="slip-leave" class="why leave" type="button">退出指点</button><button id="slip-why" class="why">为什么？</button></div>
             </div>
             <div id="seal" hidden aria-hidden="true"><span></span><span></span></div>
             <!-- 关主那一关：关主名字的朱印，登场时按在大字「关主」左下，化开以后落到盘左上角；读屏不念（上沿写了） -->
@@ -367,6 +367,8 @@
             <button id="act4" title="停一手（P）" hidden>停一手</button>
             <button id="act2">认输</button>
             <button id="act3">新局</button>
+            <!-- 指点局下着时：退出指点（这一盘接着下，她照平常那一档；下一局起也是对弈） -->
+            <button id="act5" title="这一盘她不再拦你、不给提示，照平常的难度下" hidden>退出指点</button>
           </div>
           <!-- 吃子落进哪（整窗一张棋桌第三步）：围棋棋罐旁边那个「提 N」（被提的子飘进这里，web/feel-capture.js 找 data-cap-slot），
                象棋棋盒里新进来的那一颗（从淡到实落进盒子；落定以后由光照层的棋盒画）。placeSlips 摆 -->

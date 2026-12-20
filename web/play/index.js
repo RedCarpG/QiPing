@@ -190,6 +190,23 @@ export function createPlay(game, ctx, hooks) {
     };
   }
 
+  /**
+   * 指点局中途退出（围棋、象棋的 leaveGuide）：她照平常那一档下——新局页挑的那一档；挑了「棋逢对手」的照插件推来的那一级。
+   * size：围棋「棋逢对手」只有 9 路，别的路数按认真。
+   */
+  function leaveLevel(prefs, { plan, fallback, size = 9 }) {
+    let level = prefs.level in LEVEL_NAME ? prefs.level : "normal";
+    if (kind === "go" && level === "adaptive" && size !== 9) level = "normal";
+    const { gameRung } = rungs({ level, mode: "play", guideOwn: false, plan, fallback });
+    return { level, gameRung };
+  }
+
+  /** 摆回来的 leftGuide（退出指点时记的：开局那一档、那时悔过几次）；不像样的当没退出过。 */
+  function thawLeft(s) {
+    const l = s?.leftGuide;
+    return l && typeof l === "object" && l.level in LEVEL_NAME ? { level: l.level, undos: Number(l.undos) || 0 } : null;
+  }
+
   /** 还能悔几次（null 不限）：指点不限；不许悔棋的花样是 0；bonus：围棋 19 路每 50 手多给的。 */
   function undosLeft({ mode, level, lockUndo, used, bonus = 0 }) {
     const base = mode === "guide" ? null : lockUndo ? 0 : UNDOS[level];
@@ -263,6 +280,7 @@ export function createPlay(game, ctx, hooks) {
       intercepts: s.intercepts,
       mimicUsed: s.mimicUsed,
       lowRun: s.lowRun,
+      ...(s.leftGuide ? { leftGuide: s.leftGuide } : {}),
       clockLeft: clock.left,
     };
   }
@@ -283,10 +301,11 @@ export function createPlay(game, ctx, hooks) {
       intercepts: Number(s.intercepts) || 0,
       mimicUsed: Number(s.mimicUsed) || 0,
       lowRun: Number(s.lowRun) || 0,
+      leftGuide: s.mode === "guide" ? null : thawLeft(s),
     };
   }
 
   const newMemory = () => /** @type {{ newMemory?: () => unknown }} */ (game.engine)?.newMemory?.() ?? null;
 
-  return { kind, an, clock, syncClock, levels, rungs, undosLeft, levelLine, renderActs, branchActs, act, branchAct, freezeCommon, thawCommon, newMemory };
+  return { kind, an, clock, syncClock, levels, rungs, leaveLevel, undosLeft, levelLine, renderActs, branchActs, act, branchAct, freezeCommon, thawCommon, newMemory };
 }

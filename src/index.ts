@@ -1191,6 +1191,11 @@ export function activate(
         sayLine("confirm");
       }
     },
+    "guide-off": (m) => {
+      // 指点局中途退出：她应一句（马上，不叫模型）；这一盘终局还按指点局记（页面带 guideOff，不算出师）
+      const on = m.game === "go" ? S.goLive?.mode === "guide" && !S.goLive.over : m.game === "xiangqi" ? S.xqLive?.mode === "guide" && !S.xqLive.over : S.live?.view.mode === "guide" && !S.live.over;
+      if (on) sayLine("guide-off");
+    },
     prefs: (m) => {
       const was = S.prefs.debug;
       S.prefs = { ...S.prefs, ...m.prefs };

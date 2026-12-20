@@ -330,6 +330,8 @@ export type FromPage =
       thinkMs?: number;
       /** 五子棋、围棋：你求和、她接了（象棋用 reason: "agreed"）。 */
       agreed?: true;
+      /** 指点局中途退出了指点（mode 还是 guide）：不算出师。 */
+      guideOff?: true;
       /** 「跟着你」（五子棋、象棋；level 写成 normal）；probe 是插件自己补的（试探局，§4.7：成绩不算最快、连胜，棋缘按让着你）。 */
       adaptive?: true;
       probe?: true;
@@ -347,6 +349,8 @@ export type FromPage =
     }
   | { type: "ask"; text: string; preset?: AskPreset; ply?: Ply }
   | { type: "confirm"; cell: number }
+  /** 指点局中途退出指点（页面的「退出指点」）：这一盘接着下，她照平常那一档；终局还按指点局记，带 guideOff。 */
+  | { type: "guide-off"; game: GameId }
   | { type: "prefs"; prefs: Partial<Prefs> }
   | { type: "talk-level"; level: PluginTalkLevel }
   | { type: "view"; live: boolean }
@@ -857,6 +861,7 @@ export function parse(raw: unknown): FromPage | null {
         ...(int(m.mimic, 999) ? { mimic: int(m.mimic, 999)! } : {}),
         ...(m.timeout === true && m.result === "her" ? { timeout: true as const } : {}),
         ...(m.agreed === true && m.result === "draw" && !xq ? { agreed: true as const } : {}),
+        ...(m.guideOff === true && m.mode === "guide" ? { guideOff: true as const } : {}),
         ...(m.game === "go" ? goEndExtra(m) : {}),
         ...(xq ? xqEndExtra(m) : {}),
       };
@@ -870,6 +875,8 @@ export function parse(raw: unknown): FromPage | null {
     }
     case "confirm":
       return isCell(m.cell) ? { type: "confirm", cell: m.cell } : null;
+    case "guide-off":
+      return isGame(m.game) ? { type: "guide-off", game: m.game } : null;
     case "prefs":
       return m.prefs && typeof m.prefs === "object" ? { type: "prefs", prefs: cleanPrefs(m.prefs as Record<string, unknown>) } : null;
     case "talk-level":

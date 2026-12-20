@@ -323,6 +323,17 @@ describe("下着棋", () => {
     for (let k = 0; k < 7; k++) f.page({ type: "confirm", cell: 110 });
     expect(f.reacts.filter((r) => r.line?.kind === "confirm")).toHaveLength(5);
   });
+
+  it("指点局中途退出指点：她应一句（不叫模型）；对弈里发来的不理", () => {
+    const f = fake();
+    f.begin({ mode: "guide" });
+    f.page({ type: "guide-off", game: "gomoku" });
+    expect(f.reacts.at(-1)?.line?.kind).toBe("guide-off");
+    const g = fake();
+    g.begin();
+    g.page({ type: "guide-off", game: "gomoku" });
+    expect(g.reacts.filter((r) => r.line?.kind === "guide-off")).toHaveLength(0);
+  });
 });
 
 describe("你问的", () => {
@@ -707,6 +718,11 @@ describe("页面发来的照外来的数据查", () => {
     expect(parse(end({ level: "insane" }))).toBeNull();
     expect(parse(end({ moves: "lots" }))).toBeNull();
     expect(parse(end({ moves: 9999 }))).toMatchObject({ moves: 225 });
+    // 退出指点：只在指点局的终局上留着
+    expect(parse(end({ mode: "guide", guideOff: true }))).toMatchObject({ mode: "guide", guideOff: true });
+    expect(parse(end({ mode: "play", guideOff: true }))).not.toHaveProperty("guideOff");
+    expect(parse({ type: "guide-off", game: "go" })).toEqual({ type: "guide-off", game: "go" });
+    expect(parse({ type: "guide-off", game: "chess" })).toBeNull();
     expect(parse({ type: "move", turn: 1, cell: 225, by: "you" })).toBeNull();
     expect(parse({ type: "move", turn: 1, cell: 112, by: "me" })).toBeNull();
     expect(parse({ type: "ply", ply: { ...PLIES[0], cell: -1 } })).toBeNull();

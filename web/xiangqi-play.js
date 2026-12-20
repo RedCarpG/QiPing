@@ -150,6 +150,8 @@ export function createXiangqi(ctx) {
   /** 「跟着你」：这一局她用的那一级、漏看的记忆、等着换的那一级 { rung, at }；指导里她落子用的那一级。 */
   let gameRung = null;
   let guideRung = null;
+  /** 指点局中途退出了（leaveGuide）：{ level 开局那一档, undos 那时悔过几次 }；之后照对弈下，终局、复盘还按指点局记。 */
+  let leftGuide = null;
   // 指点局：新局页上挑的难度（「棋逢对手」的指点局 level 是 easy，上沿照挑的写）
   let shownLevel = null;
   let rungMemory = null;
@@ -162,7 +164,7 @@ export function createXiangqi(ctx) {
   // 这一局开局时性子开着没有（新局页「性子」那一行；下着时改了下一局起用）
   let temperGame = false;
   /** 这一局她带着性子下：开局时开着、对弈、棋逢对手，镜子局等不带的除外（docs/board-games/f4-design.md §2.5）。 */
-  const temperLive = () => mode === "play" && temperGame && level === "adaptive" && !vars.mirror && !jq && gameRung !== XIANGQI_RUNGS.at(-1)?.id;
+  const temperLive = () => mode === "play" && !leftGuide && temperGame && level === "adaptive" && !vars.mirror && !jq && gameRung !== XIANGQI_RUNGS.at(-1)?.id;
   /** 她现在的情绪（不带性子时一直是「平」）。 */
   const moodNow = () => (temperLive() ? temperSt.mood : "平");
   let lockUndo = false;
@@ -202,7 +204,7 @@ export function createXiangqi(ctx) {
   const an = play.an;
   const clock = play.clock;
   // 揭棋不许悔棋：退回去就知道下面扣着的是什么了
-  const undosLeft = () => (jq ? 0 : play.undosLeft({ mode, level, lockUndo, used: undosUsed }));
+  const undosLeft = () => (jq ? 0 : play.undosLeft({ mode, level, lockUndo, used: undosUsed - (leftGuide?.undos ?? 0) }));
   const side = (c) => (c === RED ? "red" : "black");
   const herFirst = () => new Game({ fen: game.startFen }).turn === herColor;
 
@@ -259,6 +261,7 @@ export function createXiangqi(ctx) {
     resetAnalysis();
     const p = ctx.prefs();
     mode = s.mode;
+    leftGuide = null;
     // 指导：她用「让着你」那档下（不走杀棋），悔棋不限；有水平分时她落子用插件给的那一级（还是不走杀棋）
     const lv = play.levels(p, { mode, primer, branch });
     shownLevel = lv.shownLevel;
@@ -539,6 +542,30 @@ export function createXiangqi(ctx) {
     });
   }
 
+  /** 下着的指点局（不是启蒙那一盘、接着走、亲手下）能退出指点。 */
+  const canLeaveGuide = () => started && !over && mode === "guide" && !primer && !branch && !hand;
+
+  /**
+   * 退出指点：这一盘接着下，她照平常那一档下（play.leaveLevel；不换成「最强」），不再拦、不再给提示、威胁标记收起；
+   * 拦着的那一步收回。悔棋照那一档的次数从现在算；下一局起也是对弈（main.js 把偏好改回 play）。
+   */
+  function leaveGuide() {
+    if (!canLeaveGuide()) return false;
+    leftGuide = { level, undos: undosUsed };
+    mode = "play";
+    ({ level, gameRung } = play.leaveLevel(ctx.prefs(), { plan: ctx.adaptPlan?.() ?? null, fallback: "X2" }));
+    guideRung = null;
+    shownLevel = null;
+    rungSwitch = null;
+    pending = null;
+    hints = [];
+    showThreats = false;
+    help = new Set();
+    send({ type: "guide-off", game: "xiangqi" });
+    ctx.render();
+    return true;
+  }
+
   function toggleThreats() {
     if (mode !== "guide" || !started || over) return;
     showThreats = !showThreats;
@@ -548,7 +575,7 @@ export function createXiangqi(ctx) {
 
   /** 棋风学你（docs/board-games/bond.md §3.3）：对弈里照比例（镜子局每一步）等这个局面的分析，在差不多好的几步里挑像你的。 */
   function likeYou(engine, done) {
-    if (mode !== "play" || primer || strong || hand) return done(engine);
+    if (mode !== "play" || leftGuide || primer || strong || hand) return done(engine);
     const n = game.moves.length;
     const g0 = gen;
     let dead = false;
@@ -759,8 +786,9 @@ export function createXiangqi(ctx) {
     send({
       type: "game-end",
       game: "xiangqi",
-      level,
-      mode: jq ? "play" : mode,
+      level: leftGuide?.level ?? level,
+      mode: jq ? "play" : leftGuide ? "guide" : mode,
+      ...(leftGuide ? { guideOff: true } : {}),
       ...(jq ? { jieqi: true } : {}),
       result: res,
       reason: r.reason,
@@ -1377,7 +1405,7 @@ export function createXiangqi(ctx) {
       handicap,
       giver,
       jieqi: jq ? { free: !!jq.free, dark: !!jq.dark, legless: !!jq.legless, pawn: !!jq.pawn } : null,
-      meta: { mode, level, result: result?.result ?? null, reason: result?.reason ?? null, resigned: !!result?.youResigned, herResigned: !!result?.herResigned },
+      meta: { mode: leftGuide ? "guide" : mode, level: leftGuide?.level ?? level, result: result?.result ?? null, reason: result?.reason ?? null, resigned: !!result?.youResigned, herResigned: !!result?.herResigned },
       raws: an.raws.slice(0, n + 1),
       stored: Array.from({ length: n }, (_, k) => ({ score: plies[k + 1]?.score ?? null, diff: plies[k + 1]?.loss ?? null })),
     };
@@ -1456,6 +1484,8 @@ export function createXiangqi(ctx) {
     slipBack,
     slipWhy,
     toggleThreats,
+    canLeaveGuide,
+    leaveGuide,
     get mode() {
       return mode;
     },
@@ -1556,7 +1586,7 @@ export function createXiangqi(ctx) {
       return {
         fen: game.startFen,
         moves: game.moves.slice(),
-        ...play.freezeCommon({ herColor, level, mode, primer, vars, lockUndo, gameRung, guideRung, undosUsed, intercepts, mimicUsed, lowRun }),
+        ...play.freezeCommon({ herColor, level, mode, primer, vars, lockUndo, gameRung, guideRung, undosUsed, intercepts, mimicUsed, lowRun, leftGuide }),
         jq,
         strong,
         handicap,
@@ -1582,7 +1612,7 @@ export function createXiangqi(ctx) {
       }
       herColor = s.herColor === RED ? RED : BLACK;
       // 难度、梯子、花样、悔了几次、钟（web/play/ 的 thawCommon）
-      ({ level, primer, vars, lockUndo, gameRung, guideRung, rungMemory, undosUsed, intercepts, mimicUsed, lowRun } = play.thawCommon(s, { fallback: "X2" }));
+      ({ level, primer, vars, lockUndo, gameRung, guideRung, rungMemory, undosUsed, intercepts, mimicUsed, lowRun, leftGuide } = play.thawCommon(s, { fallback: "X2" }));
       mode = s.mode === "guide" ? "guide" : jq ? "jieqi" : "play";
       strong = !!s.strong;
       handicap = typeof s.handicap === "string" ? s.handicap : "none";

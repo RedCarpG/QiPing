@@ -415,6 +415,10 @@ describe("对弈页的壳只吃登记和各棋的钩子", () => {
     expect(play.levels({ level: "adaptive" }, { mode: "guide" })).toEqual({ level: "easy", shownLevel: "adaptive", guideOwn: false });
     expect(play.levels({ level: "hard" }, { mode: "guide" })).toEqual({ level: "hard", shownLevel: "hard", guideOwn: true });
     expect(play.rungs({ level: "adaptive", mode: "play", guideOwn: false, plan: { rung: "T9" }, fallback: "T1" })).toEqual({ gameRung: "T1", guideRung: null });
+    // 退出指点：照新局页挑的那一档；「棋逢对手」照插件推来的那一级（新棋没有梯子用保底）
+    expect(play.leaveLevel({ level: "hard" }, { plan: null, fallback: "T1" })).toEqual({ level: "hard", gameRung: null });
+    expect(play.leaveLevel({ level: "adaptive" }, { plan: { rung: "T9" }, fallback: "T1" })).toEqual({ level: "adaptive", gameRung: "T1" });
+    expect(play.leaveLevel({}, { plan: null, fallback: "T1" })).toEqual({ level: "normal", gameRung: null });
     expect(play.undosLeft({ mode: "play", level: "normal", lockUndo: false, used: 1 })).toBe(2);
     expect(play.undosLeft({ mode: "guide", level: "normal", lockUndo: true, used: 9 })).toBeNull();
     expect(play.levelLine({ guide: true, level: "easy", guideLevel: "hard" })).toBe("对弈 · 不留手 · 指点");

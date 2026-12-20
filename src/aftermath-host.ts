@@ -115,6 +115,7 @@ export function createAftermathHost(d: AftermathDeps) {
         blunders: game.blunders,
         goods: game.goods,
         intercepts: game.intercepts,
+        ...(m.guideOff ? { guideOff: true } : {}),
         undos: m.undos,
         scores: gomokuEnd.scores(game),
         moves: [...game.view.moves],

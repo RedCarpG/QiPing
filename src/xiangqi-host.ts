@@ -374,6 +374,7 @@ export function createXiangqiHost(d: XiangqiDeps) {
         blunders: x.blunders,
         goods: x.goods,
         intercepts: x.intercepts,
+        ...(m.guideOff ? { guideOff: true } : {}),
         undos: m.undos,
         scores: xiangqiEnd.scores(x),
         moves: [...x.game.moves],

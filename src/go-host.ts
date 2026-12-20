@@ -379,6 +379,7 @@ export function createGoHost(d: GoDeps) {
         blunders: g.blunders,
         goods: g.goods,
         intercepts: g.intercepts,
+        ...(m.guideOff ? { guideOff: true } : {}),
         undos: m.undos,
         scores: goEnd.scores(g),
         moves: [...g.view.moves],

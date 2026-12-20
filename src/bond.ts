@@ -230,6 +230,8 @@ export interface BondGame {
   goods: number;
   /** 指导里被拦了几次（出师要 0）。 */
   intercepts?: number;
+  /** 指点局中途退出了指点：不算出师（连着的盘数不加也不清）。 */
+  guideOff?: boolean;
   undos: number;
   /** 每一手下了以后的局势分（对你：正的你好，±100 是必胜）；没算完的是 null。没有分析的棋给空的。 */
   scores: (number | null)[];
@@ -419,7 +421,7 @@ export function addGame(d: BondData, g: BondGame): GameOutcome {
     out.streakAfter = s;
   }
   // 出师（§3.9）：同一种棋连着 3 盘指导一次没被拦、没有大错
-  if (g.mode === "guide") {
+  if (g.mode === "guide" && !g.guideOff) {
     const clean = g.blunders === 0 && (g.intercepts ?? 0) === 0;
     const run = clean ? (d.guideRun[key] ?? 0) + 1 : 0;
     d.guideRun = { ...d.guideRun, [key]: run };

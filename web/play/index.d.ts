@@ -46,6 +46,7 @@ export interface Play<R = unknown> {
   syncClock(): void;
   levels(prefs: Record<string, unknown>, o: { mode: string; primer?: boolean; branch?: boolean }): { level: string; shownLevel: string | null; guideOwn: boolean };
   rungs(o: { level: string; mode: string; guideOwn: boolean; plan: { rung?: string; guide?: string } | null; fallback: string | null }): { gameRung: string | null; guideRung: string | null };
+  leaveLevel(prefs: Record<string, unknown>, o: { plan: { rung?: string; guide?: string } | null; fallback: string | null; size?: number }): { level: string; gameRung: string | null };
   undosLeft(o: { mode: string; level: string; lockUndo: boolean; used: number; bonus?: number }): number | null;
   levelLine(o: { guide: boolean; level: string; guideLevel?: string; name?: string | null }): string;
   renderActs(a1: unknown, a2: unknown, a3: unknown, setBtn: SetBtn, s: Record<string, unknown>): void;
