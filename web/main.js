@@ -3109,6 +3109,7 @@ function renderSlip() {
   const at = !S.viewing ? gmNow().slip() : null;
   slip.hidden = !at;
   if (!at) return;
+  if (at.why) say.append(Object.assign(document.createElement("span"), { className: "slip-reason", textContent: `${at.why}。` }));
   const { x, y, step } = view.pointOf(at.cell);
   const side = $("board").clientWidth;
   const w = slip.offsetWidth || 150;
@@ -3145,6 +3146,7 @@ function renderXqSlip(slip) {
   slip.hidden = !at;
   if (!at) return;
   $("slip-go").textContent = "就走这步";
+  if (at.why) slip.querySelector(".slip-say")?.append(Object.assign(document.createElement("span"), { className: "slip-reason", textContent: `${at.why}。` }));
   // pointOf 是画布的 CSS 像素（画布按 devicePixelRatio 放大过，坐标没变）
   const [px, py] = xqNow().pointOf(at.to);
   const step = xqNow().step() || 40;

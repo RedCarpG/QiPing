@@ -74,7 +74,7 @@ export interface XiangqiDeps extends Ctx {
 }
 
 export function createXiangqiHost(d: XiangqiDeps) {
-  const { post, now, rng, S, records, talk, access, sayLine, speak, pushContext, q2, plans, recording, bondOpening, save, savePrefs } = d;
+  const { post, now, rng, S, records, talk, access, sayLine, speak, answerNow, pushContext, q2, plans, recording, bondOpening, save, savePrefs } = d;
   const { adaptCheck } = d.adapt;
   const { moodFor } = d.after;
   const { endGameWith } = d.game;
@@ -313,6 +313,8 @@ export function createXiangqiHost(d: XiangqiDeps) {
     if (!x) return;
     const v = xqView(x);
     const a = xqAskText(m.preset, m.text, v, m.preset === "why" ? x.hypo : null);
+    // 「提示」「为什么」：算法那一句马上说，不叫模型
+    if (a.instant) return answerNow(a.kind, a.question, a.plain);
     const plainLine = a.kind === "hint" ? "hint-plain" : "ask-plain";
     speak(
       {

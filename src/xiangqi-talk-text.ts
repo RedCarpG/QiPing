@@ -492,13 +492,20 @@ export function xqMomentText(m: XqMoment, v: XqView, ply: XqPly): { event: strin
 
 export type XqAskPreset = "this-move" | "losing" | "hint" | "why";
 
+/** 「提示」马上说的那一句：走哪一步、为什么（标签），第二个推荐带一句。 */
+function hintPlain(pos: Position, next: XqPly["best"]): string {
+  const [a, b] = next;
+  const what = labelsText(a.labels, pos.cells[a.move >> 7] ? pos.roleAt(a.move >> 7) : 0, pos.side as Color);
+  return `走 ${toChinese(pos.cells, a.move)}${what ? `，${what}` : ""}${b ? `；${toChinese(pos.cells, b.move)} 也行` : ""}。`;
+}
+
 /** 你问的：event、style、问不到模型时算法的一句（ask-plain / hint-plain 的 {why}）、带不带推荐。 */
 export function xqAskText(
   preset: XqAskPreset | undefined,
   text: string,
   v: XqView,
   hypo: XqPly | null = null,
-): { kind: "asked" | "hint"; question: string; event: string; style: string; plain: string; recommend: boolean; maxChars: number } {
+): { kind: "asked" | "hint"; question: string; event: string; style: string; plain: string; recommend: boolean; maxChars: number; instant?: true } {
   const at = v.moves.length;
   const last = [...v.plies].reverse().find((p) => p);
   const lastYou = [...v.plies].reverse().find((p) => p?.by === "you");
@@ -512,9 +519,11 @@ export function xqAskText(
       question: text || "提示",
       event: top ? `主人要提示：推荐 ${suggestText(pos, next.slice(0, 2))}。棋盘上已经标出来了（1、2）。` : "主人要提示，算法还没算完这一步。",
       style: "说为什么，提一个记谱就够。",
-      plain: top ? `${toChinese(pos.cells, top.move)}：${labelsText(top.labels, pos.cells[top.move >> 7] ? pos.roleAt(top.move >> 7) : 0, pos.side as Color)}` : "我还在看……",
+      plain: top ? hintPlain(pos, next.slice(0, 2)) : "我还在看……",
       recommend: true,
       maxChars: 80,
+      // 算法那一句马上说，不叫模型
+      instant: true,
     };
   }
   if (preset === "why" && hypo) {
@@ -526,9 +535,10 @@ export function xqAskText(
       question: text || "为什么这步不好",
       event: `主人想走第 ${hypo.turn} 步，还没落子。${moveLine(hv, hypo)}${best.length ? `；该走 ${suggestText(before, best)}（棋盘上标了 1、2）` : ""}。`,
       style: "说为什么这步不好、该走哪，最多两个记谱。",
-      plain: hypo.why === "allowMate" ? "走了这步，我就有杀" : `${lossWords(hypo.loss ?? 0)}${hypo.net <= -300 ? "，白送子" : ""}`,
+      plain: `${hypo.why === "allowMate" ? (hypo.mate < 0 ? `走了这步，我有 ${-hypo.mate} 步杀` : "走了这步，我就有杀") : `${lossWords(hypo.loss ?? 0)}${hypo.net <= -300 ? "，白送子" : ""}`}${best.length ? `，走 ${toChinese(before.cells, best[0].move)} 好（标了 1）` : ""}。`,
       recommend: true,
       maxChars: 100,
+      instant: true,
     };
   }
   if (!preset && v.mode === "play" && LETTING.test(text)) {

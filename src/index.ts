@@ -293,6 +293,7 @@ export function activate(
     sendBond: () => sendBond(),
     sayLine: (...a) => sayLine(...a),
     speak: (req, extra) => speak(req, extra),
+    answerNow: (kind, question, text) => answerNow(kind, question, text),
     pushContext: () => pushContext(),
   };
   // 象棋引擎（X4，src/pikafish.ts）：你自己装的 Pikafish；设置存在 engine.json，用到时才起
@@ -496,6 +497,25 @@ export function activate(
     post({ type: "her", id: `l${++seq}`, kind, text: said.said, via: said.via, done: true, turn: turnNow(), ...(lead ? { lead } : {}) });
     return said.said;
   };
+
+  /**
+   * 「为什么」「提示」（指点里你要的那两样）：算法已经知道答案（没挡活三、送吃、走了被将死……），马上说那一句，不叫模型——
+   * 不用等、话短、不占每天的说话次数。你自己打字问的还是走 speak。上一问没回完的停掉；记进对局记录、写进小窗。
+   */
+  function answerNow(kind: "asked" | "hint", question: string, text: string) {
+    if (S.replaying) return;
+    if (asking) {
+      asking.superseded = true;
+      asking.cancel();
+      asking = null;
+    }
+    const turn = turnNow();
+    if (recording()) {
+      records.addTalk({ turn, who: "you", via: "sidebar", text: question });
+      records.addTalk({ turn, who: "her", via: "line", kind, text });
+    }
+    post({ type: "her", id: `t${++seq}`, kind, text, via: "line", done: true, turn });
+  }
 
   /** 下完的一局交给主线的局面（没有就不交）。 */
   const endedContext = (e: EndedCtx | undefined, turn: number) => (e ? { line: e.line, full: e.full, turn } : null);
@@ -896,6 +916,7 @@ export function activate(
     if (!S.live) return;
     const view = S.live.view;
     const a = askText(m.preset, m.text, view, { hypo: m.ply });
+    if (a.instant) return answerNow(a.kind === "hint" ? "hint" : "asked", a.question, a.plain);
     // 「为什么？」：讲的是还没落的那一手，局面里先摆上它
     const stateView =
       m.ply && m.preset === "why" ? { ...view, moves: [...view.moves, m.ply.cell], plies: [...view.plies.slice(0, view.moves.length), m.ply] } : view;

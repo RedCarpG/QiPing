@@ -42,6 +42,8 @@ export interface Ctx {
   sendBond(): void;
   /** 说一句台词（lines.ts），记进这一局。 */
   sayLine(id: string, values?: Record<string, string | number>, kind?: string, record?: boolean, face?: Face, lead?: string): string | null;
+  /** 「为什么」「提示」：算法那一句马上说，不叫模型（index.ts 的 answerNow）。 */
+  answerNow(kind: "asked" | "hint", question: string, text: string): void;
   /** 叫她用模型说一句。 */
   speak(req: Omit<PluginTalkRequest, "onText">, extra?: SpeakExtra): void;
   /** 把局面推给主线（桌宠输入框里问到棋时她看得到）。 */

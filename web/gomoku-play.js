@@ -26,6 +26,21 @@ import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, UNDOS, createPlay } f
 /** 指导里拦一下的线、一局最多拦几次（和 src/moments.ts 的 THRESHOLDS 一样）。 */
 const CONFIRM_DIFF = 35;
 const INTERCEPTS = 5;
+/** 拦下来那张小笺上写的原因：算法看的最好那一手是什么（没有可说的不写，只问「确定吗？」）。 */
+const SLIP_WHY = {
+  five: "这里能连五",
+  "block-four": "她冲四了，不挡就输",
+  "block-three": "她有活三，得先挡",
+  open4: "错过了成活四",
+  "four-three": "错过了四三",
+  "double-three": "错过了双活三",
+};
+/** 拦下来那一手（pendingMove.ply）的原因；最好那一手没有可说的、下了她必胜时说「下了她就赢定了」。 */
+function slipWhyText(ply) {
+  const best = ply?.best?.find((s) => s.cell !== ply.cell);
+  const why = best ? SLIP_WHY[best.label] : null;
+  return why ?? (ply && ply.score <= -100 && ply.before > -100 ? "下了她就赢定了" : "");
+}
 const KEYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 /** 记谱的列名（同棋盘上沿的字）。 */
 const COLS = "ABCDEFGHIJKLMNO";
@@ -1010,7 +1025,7 @@ export function createGomoku(ctx) {
     slipBack,
     slipWhy,
     /** 拦下来的那一手（main.js 摆「确定吗？」小笺）。 */
-    slip: () => (pendingMove?.phase === "ask" ? { cell: pendingMove.cell } : null),
+    slip: () => (pendingMove?.phase === "ask" ? { cell: pendingMove.cell, why: slipWhyText(pendingMove.ply) } : null),
     timeUp,
     syncClock,
     /** 不在棋盘上时（下别的棋、在残局游历里）：封着就停着（留着剩的），没有封着的就清掉。 */

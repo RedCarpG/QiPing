@@ -21,6 +21,8 @@ import {
   leaningSaid,
   lettingTalk,
   whySaid,
+  whyNow,
+  hintNow,
   helpText,
 } from "./talk-text.js";
 
@@ -85,7 +87,7 @@ export function askText(
   text: string,
   view: GameView,
   opts: { hypo?: Ply } = {},
-): { kind: PluginTalkKind; question: string; event: string; style: string; plain: string; recommend: boolean; maxChars: number } {
+): { kind: PluginTalkKind; question: string; event: string; style: string; plain: string; recommend: boolean; maxChars: number; instant?: true } {
   const last = [...view.plies].reverse().find((p) => p);
   const lastYou = [...view.plies].reverse().find((p) => p?.by === "you");
   const strict = view.mode === "play" && view.level !== "easy";
@@ -101,9 +103,11 @@ export function askText(
         ? `主人要提示：推荐 ${next.map((s) => `${coord(s.cell)}（${LABEL_TEXT[s.label]}）`).join("、")}。棋盘上已经标出来了。`
         : "主人要提示，算法还没算完这一手。",
       style: "说为什么，提一个坐标就够。",
-      plain: top ? `${coord(top.cell)} 这里能${LABEL_TEXT[top.label].replace(/^挡/, "挡住")}` : "我还在看……",
+      plain: hintNow(next),
       recommend: true,
       maxChars: 80,
+      // 算法那一句马上说，不叫模型
+      instant: true,
     };
   }
   if (preset === "why" && opts.hypo) {
@@ -114,9 +118,10 @@ export function askText(
       question: text || "为什么这步不好",
       event: `主人想下第 ${h.turn} 手 ${coord(h.cell)}，还没落子：${moveLine(h)}${best.length ? `；该下 ${best.join(" 或 ")}（棋盘上标了 1、2）` : ""}。`,
       style: "说为什么这步不好、该下哪，最多两个坐标。",
-      plain: whySaid(h),
+      plain: whyNow(h),
       recommend: true,
       maxChars: 100,
+      instant: true,
     };
   }
   if (!preset && view.mode === "play" && LETTING.test(text)) {

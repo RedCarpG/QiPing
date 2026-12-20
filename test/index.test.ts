@@ -380,54 +380,61 @@ describe("你问的", () => {
     expect(a.req.state).not.toContain("推荐");
   });
 
-  it("提示（指导）：kind hint，带推荐点；说不了话时台词是算法拼的一句", () => {
+  it("提示（指导）：不叫模型，算法那一句马上说（下哪、为什么），记进小窗", () => {
     const f = fake();
     f.begin({ mode: "guide" });
     f.play(8);
+    const n = f.calls.length;
     f.page({ type: "ask", text: "提示", preset: "hint" });
-    const h = f.calls.at(-1)!;
-    expect(h.req.kind).toBe("hint");
-    expect(h.req.event).toContain("推荐 J9（挡活三）");
-    expect(h.req.fallback).toEqual({ kind: "hint-plain", values: { why: "J9 这里能挡住活三" } });
+    expect(f.calls).toHaveLength(n);
+    const her = [...f.posts].reverse().find((p) => p.type === "her")!;
+    expect(her).toMatchObject({ kind: "hint", via: "line", done: true });
+    expect(her.text).toMatch(/^下 J9，挡活三/);
   });
 
   // 点了提示后她还在想，下完一手再点提示，不能把上一问读完再读新的
-  it("再点一次提示：上一问停掉（主线不再念），小窗里已经出的字留着；回完了的也停语音", async () => {
+  it("再问一句：上一问停掉（主线不再念），小窗里已经出的字留着；回完了的也停语音；点提示也停", async () => {
     const f = fake();
     f.begin({ mode: "guide" });
     f.play(8);
-    f.page({ type: "ask", text: "提示", preset: "hint" });
+    f.page({ type: "ask", text: "这步怎么样", preset: "this-move" });
     const first = f.calls.at(-1)!;
-    first.req.onText!("J9 这里");
-    f.page({ type: "ask", text: "提示", preset: "hint" });
+    first.req.onText!("这一手");
+    f.page({ type: "ask", text: "我是不是要输了", preset: "losing" });
     const second = f.calls.at(-1)!;
     expect(first.cancelled).toBe(true);
     expect(second.cancelled).toBe(false);
     await Promise.resolve();
     await Promise.resolve();
-    // 被顶掉的那句：不 dropped（页面留着已经出的「J9 这里」）
-    const done1 = f.posts.find((p) => p.type === "her" && p.done && p.id === f.posts.find((q) => q.type === "her" && q.delta === "J9 这里")!.id)!;
+    // 被顶掉的那句：不 dropped（页面留着已经出的「这一手」）
+    const done1 = f.posts.find((p) => p.type === "her" && p.done && p.id === f.posts.find((q) => q.type === "her" && q.delta === "这一手")!.id)!;
     expect(done1).toMatchObject({ text: null });
     expect(done1.dropped).toBeUndefined();
+    // 点提示（不叫模型）也停掉还在说的上一问
+    f.page({ type: "ask", text: "这步怎么样", preset: "this-move" });
+    const third = f.calls.at(-1)!;
+    f.page({ type: "ask", text: "提示", preset: "hint" });
+    expect(third.cancelled).toBe(true);
+    f.page({ type: "ask", text: "这步怎么样", preset: "this-move" });
+    const fourth = f.calls.at(-1)!;
     // 回完了的上一问：语音可能还在念，再问也停它
-    second.resolve({ status: "said", text: "挡这里。" });
+    fourth.resolve({ status: "said", text: "挡这里。" });
     await Promise.resolve();
     await Promise.resolve();
     f.page({ type: "ask", text: "我是不是要输了", preset: "losing" });
-    expect(second.retracted).toBe(true);
+    expect(fourth.retracted).toBe(true);
     expect(f.calls.at(-1)!.cancelled).toBe(false);
   });
 
-  it("「为什么？」：讲的是还没落的那一手，局面里先摆上它", () => {
+  it("「为什么？」：不叫模型，算法那一句马上说（要紧的威胁、该下哪）", () => {
     const f = fake();
     f.begin({ mode: "guide" });
     f.play(8);
+    const n = f.calls.length;
     f.page({ type: "ask", text: "为什么？", preset: "why", ply: PLIES[8] });
-    const w = f.calls.at(-1)!;
-    expect(w.req.kind).toBe("asked");
-    expect(w.req.state).toContain("最后一手：主人 F8");
-    expect(w.req.event).toContain("还没落子");
-    expect(w.req.event).toContain("该下 J9");
+    expect(f.calls).toHaveLength(n);
+    const her = [...f.posts].reverse().find((p) => p.type === "her")!;
+    expect(her).toMatchObject({ kind: "asked", via: "line", done: true, text: "我有活三，得先挡，下 J9（标了 1）。" });
   });
 
   it("今天的用完了：说一次「今天说太多啦」", async () => {
@@ -1115,10 +1122,10 @@ describe("象棋（docs/xiangqi.md X1）", () => {
     const confirm = { type: "xq-confirm", turn: 1, move: iccsMove("a3a4"), before: raw(30, [["h2e2", 30]]), after: raw(400, []) };
     f.page(confirm);
     expect(f.reacts.at(-1)!.line?.kind).toBe("confirm");
+    const n = f.calls.length;
     f.page({ type: "ask", text: "为什么？", preset: "why" });
-    const why = f.calls.at(-1)!.req;
-    expect(why.event).toContain("主人想走第 1 步，还没落子。主人上一步（第 1 步 兵九进一）");
-    expect(why.event).toContain("该走 炮二平五（架中炮）");
+    expect(f.calls).toHaveLength(n);
+    expect([...f.posts].reverse().find((p) => p.type === "her")!.text).toContain("走 炮二平五 好（标了 1）。");
     for (let k = 0; k < 6; k++) f.page(confirm);
     expect(f.reacts.filter((r) => r.line?.kind === "confirm")).toHaveLength(5);
     f.page(xqEnd({ mode: "guide", level: "easy" }));
@@ -2279,7 +2286,7 @@ describe("围棋启蒙、指点局（docs/primer.md §3、docs/go.md G2）", asy
       f.page({ type: "go-ply", turn: k + 1, before: { winrate: 0.5, top: [{ cell: 40, visits: 900, winrate: 0.55 }] }, after: { winrate: 0.5, top: [{ cell: 40, visits: 900, winrate: 0.55 }, { cell: 31, visits: 800, winrate: 0.54 }] } });
     });
     f.page({ type: "ask", text: "提示", preset: "hint" });
-    expect(f.calls.at(-1)!.req).toMatchObject({ kind: "hint", event: expect.stringContaining("推荐 E5、E6") });
+    expect([...f.posts].reverse().find((p) => p.type === "her")).toMatchObject({ kind: "hint", via: "line", text: "下 E5（标了 1）；E6 也行。" });
     f.page({ type: "ask", text: "这步怎么样", preset: "this-move" });
     expect(f.calls.at(-1)!.req.event).toMatch(/主人问自己第 1 手（.+）怎么样：/);
     expect(f.calls.at(-1)!.req.style).toContain("别说目数");

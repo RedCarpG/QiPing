@@ -345,6 +345,31 @@ export function leaningSaid(score: number): string {
 /** 叫不了模型时这一手怎么样（不报分）。 */
 export const GRADE_SAID: Record<ReturnType<typeof grade>, string> = { 大错: "这手亏大了", 缓手: "有点缓", 还行: "还行，差一点", 好: "没什么问题" };
 
+/** 「为什么？」马上说的那一句里，最好的那一手是什么（她的口气：「我」是她）。 */
+const WHY_NOW: Partial<Record<Label, string>> = {
+  five: "你这里能连五",
+  "block-four": "我冲四了，不挡就输",
+  "block-three": "我有活三，得先挡",
+  open4: "你能成活四",
+  "four-three": "你能做四三",
+  "double-three": "你能做双活三",
+};
+
+/** 「为什么？」（指点里被拦下以后）：算法马上说的一句——要紧的威胁或机会、该下哪（棋盘上标的 1）。 */
+export function whyNow(ply: Ply): string {
+  const best = ply.best.find((s) => s.cell !== ply.cell);
+  const lost = ply.score <= -100 && ply.before > -100;
+  const head = (best && WHY_NOW[best.label]) ?? (lost ? "下这里我就赢定了" : GRADE_SAID[grade(ply.diff ?? 0)]);
+  return best ? `${head}，下 ${coord(best.cell)}（标了 1）。` : `${head}。`;
+}
+
+/** 「提示」：算法马上说的一句——下哪、为什么，第二个推荐带一句。 */
+export function hintNow(next: Ply["best"]): string {
+  const [a, b] = next;
+  if (!a) return "我还在看……";
+  return `下 ${coord(a.cell)}，${LABEL_TEXT[a.label]}${b ? `；${coord(b.cell)} 也行` : ""}。`;
+}
+
 /** 叫不了模型时「为什么这手不好」：好坏 + 错过了什么（她换成「我」）。 */
 export function whySaid(ply: Ply): string {
   const why = missedReason(ply).replace(/她/g, "我");

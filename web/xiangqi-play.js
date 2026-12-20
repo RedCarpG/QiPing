@@ -66,6 +66,12 @@ const RESIGN_RUN = 3;
 const DRAW_FLAT = 8;
 /** 指导里一局最多拦几次（和 src/xiangqi-moments.ts 一样）。 */
 const INTERCEPTS = 5;
+/** 拦下来那一步小笺上写的原因：走了她有杀、白送子；别的不写（只问「确定吗？」）。 */
+function slipWhyText(ply) {
+  if (!ply) return "";
+  if (ply.why === "allowMate") return ply.mate < 0 ? `走了她有 ${-ply.mate} 步杀` : "走了她就有杀";
+  return ply.net <= -300 ? "这步白送子" : "";
+}
 /** 最强（X4）：Pikafish 每步多久。 */
 const STRONG_MS = 1000;
 export const XQ_HANDICAPS = HANDICAPS;
@@ -1497,7 +1503,8 @@ export function createXiangqi(ctx) {
       if (started && !over && !game.over && level === "adaptive" && findRung("xiangqi", rung)) rungSwitch = { rung, at: game.moves.length };
     },
     /** 被拦住、等你答的那一步（小笺放在它旁边）：{ to } 或者 null。 */
-    slip: () => (pending?.phase === "ask" ? { to: pending.move >> 7 } : null),
+    /** 拦下来那一步（main.js 摆「确定吗？」小笺）：落点、小笺上写的原因（走了被将死、白送子；别的不写）。 */
+    slip: () => (pending?.phase === "ask" ? { to: pending.move >> 7, why: slipWhyText(pending.ply) } : null),
     /** 截图、测试：她先别想（摆好局面再让她下指定的一手）；her(cell, doubt) 替她下这一手。 */
     hush: () => (stopThinking(), stopAnalysis()),
     /** 截图、页面测试：照真的那样结束这一局（认输、和棋），走 finish()（game-end、印、终局大字都和真的一样）。 */

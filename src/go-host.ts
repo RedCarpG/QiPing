@@ -67,7 +67,7 @@ export interface GoDeps extends Ctx {
 }
 
 export function createGoHost(d: GoDeps) {
-  const { post, now, rng, S, records, sayLine, speak, pushContext, q2, plans, recording, bondOpening, save, notes } = d;
+  const { post, now, rng, S, records, sayLine, speak, answerNow, pushContext, q2, plans, recording, bondOpening, save, notes } = d;
   const { adaptCheck } = d.adapt;
   const { moodFor } = d.after;
   const { endGameWith } = d.game;
@@ -472,14 +472,14 @@ export function createGoHost(d: GoDeps) {
       kind = "hint";
       event = names.length ? `主人要提示：推荐 ${names.join("、")}（棋盘上标了 1、2）。` : "主人要提示，算法还没算完这一步。";
       style = "说为什么下那里（连、逃、叫吃、补、围空），一两句，提一个坐标就够；别说目数。";
-      plain = names.length ? `看 ${names[0]}` : "我还在看……";
+      plain = names.length ? `下 ${names[0]}（标了 1）${names[1] ? `；${names[1]} 也行` : ""}。` : "我还在看……";
     } else if (m.preset === "why" && g.hypo !== null && g.hypo !== undefined) {
       const before = goGameAt(v, at);
       const t = before && before.whyIllegal(g.hypo) === null ? tactics(before, g.hypo) : null;
       const errs = t ? plyText({ errors: t.errors, good: [], grade: "blunder" } as unknown as GoPly).replace(/^大错；?/, "") : "";
       event = `主人想下 ${coordName(g.hypo, v.size)}，她拦了一下。规则查出来的：${errs || "这手有战术上的错"}。${names.length ? `更好的：${names.join("、")}（标了 1、2）。` : ""}`;
       style = "一两句，像师姐讲：这手哪里不对（照事实说），该下哪；别说目数。";
-      plain = errs ? errs.split("（")[0] : "这手有点问题";
+      plain = `${errs ? errs.split("（")[0] : "这手有点问题"}${names.length ? `，下 ${names[0]} 好（标了 1）` : ""}。`;
     } else if (!m.preset && g.mode === "play" && LETTING.test(question)) {
       // 「你是不是让我了」：照实答（§4.4），按难度分三种（和五子棋、象棋一样）
       ({ event, style, plain } = lettingTalk(v.level, adaptLine({ mode: "play", level: v.level, adapt: v.adapt })));
@@ -493,6 +493,8 @@ export function createGoHost(d: GoDeps) {
       style = "一两句，照这一手的档说（大错、亏了、没问题），别说目数。";
       plain = plyText(lastYou).split("；")[0];
     }
+    // 「提示」「为什么」：算法那一句马上说，不叫模型
+    if (m.preset === "hint" || (m.preset === "why" && g.hypo !== null && g.hypo !== undefined)) return answerNow(kind, question, plain);
     speak(
       {
         kind,
