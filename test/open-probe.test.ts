@@ -1,6 +1,6 @@
 // 开局耗时记录（web/open-probe.js）：帧间隔怎么数、一局怎么写成一行。
 import { describe, expect, it } from "vitest";
-import { frameStats, probeLine } from "../web/open-probe.js";
+import { frameStats, loafText, probeLine } from "../web/open-probe.js";
 
 describe("开局耗时记录", () => {
   it("帧间隔：超过 34ms 算掉帧，记最长一帧和第 95 百分位", () => {
@@ -14,5 +14,13 @@ describe("开局耗时记录", () => {
     expect(line).toContain("到滑起来-ms");
     expect(line).toContain("掉3 最长140ms");
     expect(line).toContain("光照合成5次90ms");
+  });
+  it("最卡一帧：时长、排版绘制、最费时的三段脚本", () => {
+    const t = loafText({ startTime: 100, duration: 300, styleAndLayoutStart: 360, scripts: [
+      { sourceFunctionName: "a", sourceURL: "http://x/web/main.js", sourceCharPosition: 12, duration: 50 },
+      { sourceFunctionName: "", invoker: "FrameRequestCallback", sourceURL: "http://x/web/feel-lighting.js", sourceCharPosition: 7, duration: 200 },
+    ] });
+    expect(t).toBe("300ms（排版绘制40ms） 脚本 FrameRequestCallback@feel-lighting.js:7 200ms，a@main.js:12 50ms");
+    expect(probeLine({ composes: 2, composeMs: -5, renders: 1, renderMs: 0, sprites: 0 })).toContain("光照合成2次?ms");
   });
 });

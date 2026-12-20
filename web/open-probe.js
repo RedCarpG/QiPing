@@ -33,8 +33,23 @@ export function probeLine(r) {
     `滑${r.slide == null ? "-" : n(r.slide)}ms`,
     `帧${r.frames} 掉${r.drops} 最长${n(r.worst)}ms p95 ${n(r.p95)}ms`,
     `长任务${r.long} 共${n(r.longMs)}ms 最长${n(r.longMax)}ms`,
-    `光照合成${r.composes}次${n(r.composeMs)}ms 重画${r.renders}次${n(r.renderMs)}ms 小图${r.sprites}`,
+    `光照合成${r.composes}次${r.composeMs < 0 ? "?" : n(r.composeMs)}ms 重画${r.renders}次${r.renderMs < 0 ? "?" : n(r.renderMs)}ms 小图${r.sprites}`,
+    ...(r.worstFrame ? [`最卡一帧${r.worstFrame}`] : []),
   ].join(" | ");
+}
+
+/**
+ * 最卡的那一帧（long-animation-frame）写成一段：多长、样式排版多久、最费时的三段脚本（函数名@文件:位置 时长）。
+ * @param {any} e PerformanceLongAnimationFrameTiming
+ */
+export function loafText(e) {
+  const n = (/** @type {number} */ v) => Math.round(v);
+  const layout = e.styleAndLayoutStart ? n(e.startTime + e.duration - e.styleAndLayoutStart) : 0;
+  const scripts = [...(e.scripts ?? [])]
+    .sort((a, b) => b.duration - a.duration)
+    .slice(0, 3)
+    .map((s) => `${s.sourceFunctionName || s.invoker || "?"}@${String(s.sourceURL || "").split("/").pop()}:${s.sourceCharPosition ?? "?"} ${n(s.duration)}ms`);
+  return `${n(e.duration)}ms（排版绘制${layout}ms）${scripts.length ? ` 脚本 ${scripts.join("，")}` : ""}`;
 }
 
 /**
@@ -44,7 +59,7 @@ export function probeLine(r) {
 export function createOpenProbe({ info, lit }) {
   /** @type {Record<string, any>[]} */
   const done = [];
-  /** @type {null | { t0: number, rec: Record<string, any>, gaps: number[], last: number, raf: number, obs: PerformanceObserver | null, lit0: Record<string, number> | null, timer: any }} */
+  /** @type {null | { t0: number, rec: Record<string, any>, gaps: number[], last: number, raf: number, obs: PerformanceObserver | null, loaf: PerformanceObserver | null, lit0: Record<string, number> | null, timer: any }} */
   let run = null;
   let on = false;
 
@@ -55,6 +70,7 @@ export function createOpenProbe({ info, lit }) {
     cancelAnimationFrame(r.raf);
     clearTimeout(r.timer);
     r.obs?.disconnect();
+    r.loaf?.disconnect();
     const l1 = lit();
     const d = (/** @type {string} */ k) => (l1 && r.lit0 ? (l1[k] ?? 0) - (r.lit0[k] ?? 0) : 0);
     Object.assign(r.rec, frameStats(r.gaps), { composes: d("composes"), composeMs: d("composeMs"), renders: d("renders"), renderMs: d("renderMs"), sprites: d("sprites") });
@@ -70,9 +86,25 @@ export function createOpenProbe({ info, lit }) {
       const t0 = performance.now();
       const d = new Date();
       const p = (/** @type {number} */ v) => String(v).padStart(2, "0");
+      /** @type {Record<string, any>} */
       const rec = { at: `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`, ...info(), sync: 0, toSlide: null, slide: null, long: 0, longMs: 0, longMax: 0 };
       /** @type {PerformanceObserver | null} */
       let obs = null;
+      /** @type {PerformanceObserver | null} */
+      let loaf = null;
+      let worst = 0;
+      try {
+        loaf = new PerformanceObserver((list) => {
+          for (const e of list.getEntries()) {
+            if (e.duration <= worst) continue;
+            worst = e.duration;
+            rec.worstFrame = loafText(e);
+          }
+        });
+        loaf.observe({ type: "long-animation-frame" });
+      } catch {
+        loaf = null;
+      }
       try {
         obs = new PerformanceObserver((list) => {
           for (const e of list.getEntries()) {
@@ -85,7 +117,7 @@ export function createOpenProbe({ info, lit }) {
       } catch {
         obs = null;
       }
-      run = { t0, rec, gaps: [], last: t0, raf: 0, obs, lit0: lit(), timer: setTimeout(finish, OPEN_PROBE_MS) };
+      run = { t0, rec, gaps: [], last: t0, raf: 0, obs, loaf, lit0: lit(), timer: setTimeout(finish, OPEN_PROBE_MS) };
       const tick = (/** @type {number} */ now) => {
         if (!run) return;
         run.gaps.push(now - run.last);
