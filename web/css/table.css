@@ -1256,18 +1256,50 @@
     0 1px 12px color-mix(in srgb, var(--glyph-halo) 50%, transparent);
 }
 
-/* 开局耗时复制完的那一句（main.js probeNote，Ctrl+Alt+L） */
-.probe-note {
+/* 开局耗时记录（main.js probeNote、probeSheet，Ctrl+Alt+L）：调试用，颜色写死（不跟主题，深色下也看得清） */
+.probe-note,
+.probe-sheet {
   position: fixed;
   left: 50%;
-  bottom: var(--sp-32, 2rem);
   translate: -50% 0;
   z-index: 200;
-  padding: 0.4rem 0.9rem;
   border-radius: 4px;
-  background: var(--paper, #f3ede1);
-  color: var(--text, #2b231b);
+  background: #f3ede1;
+  color: #2b231b;
   font-size: var(--fs-100, 1rem);
-  box-shadow: 0 0.3rem 1rem rgb(0 0 0 / 0.25);
+  box-shadow: 0 0.3rem 1rem rgb(0 0 0 / 0.35);
+}
+.probe-note {
+  bottom: 2rem;
+  padding: 0.5rem 1rem;
   pointer-events: none;
+}
+.probe-sheet {
+  bottom: 1.5rem;
+  width: min(92vw, 64rem);
+  padding: 0.8rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.probe-sheet textarea {
+  width: 100%;
+  resize: none;
+  font: 0.85rem/1.5 ui-monospace, Consolas, monospace;
+  color: #2b231b;
+  background: #fffaf0;
+  border: 1px solid #b7ab96;
+  border-radius: 3px;
+  padding: 0.4rem;
+}
+.probe-sheet > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+.probe-sheet button {
+  padding: 0.25rem 1rem;
+  color: #2b231b;
+  background: #e2d6bf;
+  border: 1px solid #b7ab96;
+  border-radius: 3px;
 }

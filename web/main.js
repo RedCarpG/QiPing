@@ -956,7 +956,7 @@ const playOf = (k) => PLAY[k];
 S.riteQuiet = 0;
 // 开局耗时记录（web/open-probe.js）：按 Ctrl+Alt+L 开始记，之后每次点「开始」量 5 秒；再按复制最近几局，一局一行
 const openProbe = createOpenProbe({
-  info: () => ({ kind: S.kind, lit: lighting.mode() === "gl" ? "开" : "关", quality: lighting.mode() === "gl" ? lighting.quality() : "", motion: motion(), w: innerWidth, h: innerHeight, dpr: devicePixelRatio || 1 }),
+  info: () => ({ kind: S.kind, lit: lighting.mode() === "gl" ? "开" : "关", quality: lighting.mode() === "gl" ? lighting.quality() : "", motion: motion(), w: Math.round(innerWidth), h: Math.round(innerHeight), dpr: Math.round((devicePixelRatio || 1) * 100) / 100 }),
   lit: () => (lighting.mode() === "gl" ? /** @type {any} */ (lighting).stats() : null),
 });
 document.addEventListener(
@@ -965,25 +965,60 @@ document.addEventListener(
     if (!(e.ctrlKey && e.altKey && !e.shiftKey && e.code === "KeyL")) return;
     e.preventDefault();
     e.stopPropagation();
-    // 第一次按：开始记；以后按：复制记下的几局
+    // 第一次按：开始记；以后按：摊开记下的几局（能选、能点「复制」）
     if (!openProbe.on) {
       openProbe.enable();
-      return probeNote("开始记开局耗时：开几局，再按一次 Ctrl+Alt+L 复制");
+      return probeNote("开始记开局耗时了：开几局，再按一次 Ctrl+Alt+L 看数");
     }
     const lines = openProbe.lines();
-    if (!lines.length) return probeNote("还没记到：点「开始」开一局再按");
-    copyText(lines.join("\n")).then((ok) => probeNote(ok ? `已复制 ${lines.length} 局的开局耗时` : "没复制上"));
+    if (!lines.length) return probeNote("还没记到：点「开始」开一局，再按 Ctrl+Alt+L");
+    probeSheet(lines.join("\n"));
   },
   true,
 );
-/** 复制完在窗口底下提一句，两秒后收走。 */
+/** 按快捷键以后在窗口底下提一句，几秒后收走。 */
 function probeNote(/** @type {string} */ text) {
+  document.querySelector(".probe-note")?.remove();
   const n = document.createElement("div");
   n.className = "probe-note";
   n.setAttribute("role", "status");
   n.textContent = text;
   document.body.append(n);
-  setTimeout(() => n.remove(), 2000);
+  setTimeout(() => n.remove(), 4000);
+}
+/** 记下的几局摊开在一张小纸上：字能选，「复制」复制全部，「关」或 Esc 收起。 */
+function probeSheet(/** @type {string} */ text) {
+  document.querySelector(".probe-sheet")?.remove();
+  const box = document.createElement("div");
+  box.className = "probe-sheet";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", "开局耗时");
+  const area = document.createElement("textarea");
+  area.readOnly = true;
+  area.value = text;
+  area.rows = Math.min(10, text.split("\n").length + 1);
+  const row = document.createElement("div");
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.textContent = "复制";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "关";
+  row.append(copy, close);
+  box.append(area, row);
+  document.body.append(box);
+  const shut = () => box.remove();
+  copy.addEventListener("click", () => {
+    area.select();
+    copyText(text).then((ok) => (copy.textContent = ok ? "已复制" : "没复制上，手动选中复制"));
+  });
+  close.addEventListener("click", shut);
+  box.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") shut();
+  });
+  area.focus();
+  area.select();
 }
 /** 这一次开局收了子（再来一局）：不播「请」，收子、摆子就是开场。 */
 let relayed = false;
