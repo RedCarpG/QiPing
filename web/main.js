@@ -6198,8 +6198,17 @@ function bootDone() {
   entrance.mark(S.prefs.game, bootUnfinished);
   const automated = typeof navigator !== "undefined" && !!navigator.webdriver;
   const forced = typeof location !== "undefined" && new URLSearchParams(location.search).has("entrance");
-  entrance.ready(!entranceSkip && shouldWait({ today: dayOf(new Date()), seenDay: S.prefs.entranceDay, automated, forced, late: performance.now() > LATE_MS }));
+  entrance.ready(!entranceSkip && shouldWait({ today: dayOf(new Date()), seenDay: S.prefs.entranceDay, now: Date.now(), leftAt: S.prefs.leftAt, automated, forced, late: performance.now() > LATE_MS }));
 }
+
+/** 窗口藏起来、页面卸掉时记下这一刻（偏好的 leftAt）：隔 30 分钟以上再打开，入场停着等你挑。偏好还没到时不发（不拿默认的盖掉插件的）。 */
+function markLeft() {
+  if (booting) return;
+  S.prefs.leftAt = Date.now();
+  savePrefs();
+}
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && markLeft());
+window.addEventListener("pagehide", markLeft);
 
 // ── 和主线、sidecar ─────────────────────────────
 

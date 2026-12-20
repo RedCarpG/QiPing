@@ -2,9 +2,9 @@
 // 入场（index.html 的 #boot）：小窗一打开先是这一页。左边就是棋桌（棋盘、罐盒和茶；界面上的字、窗、盘上的坐标先藏着，挑了再淡进来），
 // 右边大字「棋枰」和印、她竖写的一句、三枚签挑下哪样（五子棋 · 围棋 · 象棋，上回下的那种字下一笔墨线），哪种有没下完的局，那枚签右边盖一枚「续」。
 //   加载中：只靠 CSS 就盖着（不等脚本）；她那一句脚本一跑就写上、淡出来；签是灰的、底下「摆棋盘」三个点。点得穿。
-//   好了：每天第一次打开（偏好的 entranceDay 不是今天）停着等你挑：指着（或方向键走到）一枚签停一会儿，左边棋桌就换成那种棋（preview）；
+//   好了：关掉 30 分钟以上再打开（偏好的 leftAt；没记过就看今天挑过没有）停着等你挑：指着（或方向键走到）一枚签停一会儿，左边棋桌就换成那种棋（preview）；
 //     点一枚签就进那种棋，回车、Esc 进现在摆着的那种：先在左边换好（prepare，换完才往下走），整页往右淡出去，淡完棋桌再滑回原位；记下今天。
-//     同一天再打开，好了就和以前一样直接淡掉。聊天里叫的、休息提醒叫的开局（start 的 by 不是 you）不等，直接淡掉。
+//     刚关又开的，好了就和以前一样直接淡掉。聊天里叫的、休息提醒叫的开局（start 的 by 不是 you）不等，直接淡掉。
 //   自动化的浏览器（页面测试、截图脚本；navigator.webdriver）不等，免得挡着点按钮；截图要看入场时在地址上加 ?entrance。
 // 她那一句按时辰挑（ENTRANCE_LINES），是固定的几句，不问模型（这时候插件还没起来）。竖着题在墙上，不带标点，一列一句。
 // 窗里桌上、墙上的影子按季节换（seasonOf，挂 data-season、data-orchid）；鼠标一动几层各挪一点（视差，挂 --px / --py），动效「关」不挪。
@@ -71,15 +71,20 @@ export const PARALLAX_EASE = 0.12;
 /** 等了这么久才好（毫秒）：CSS 的保险（boot-fail，12 秒）已经把盖子淡掉了，不再拿纸笺出来等。 */
 export const LATE_MS = 11_500;
 
+/** 关掉多久以后再打开，入场停着等你挑（毫秒）。 */
+export const AWAY_MS = 30 * 60_000;
+
 /**
- * 好了以后要不要停着等你点「入座」。
- * 动效「关」也停着等：入座这一下不是动效，只是收走时没有动画。
- * @param {{ today: string, seenDay?: unknown, automated: boolean, forced: boolean, late: boolean }} o
- *   seenDay：偏好里的 entranceDay；automated：navigator.webdriver；forced：地址上有 ?entrance；late：过了 LATE_MS 才好
+ * 好了以后要不要停着等你挑。
+ * 隔了 AWAY_MS 以上再打开停着；刚关又开的直接淡掉，进上回那盘。没记过关掉的时刻（leftAt）照旧按天：今天还没挑过就停。
+ * 动效「关」也停着等：挑这一下不是动效，只是收走时没有动画。
+ * @param {{ today: string, seenDay?: unknown, now?: number, leftAt?: unknown, automated: boolean, forced: boolean, late: boolean }} o
+ *   seenDay：偏好里的 entranceDay；now、leftAt：现在、偏好里上回关掉的时刻（毫秒）；automated：navigator.webdriver；forced：地址上有 ?entrance；late：过了 LATE_MS 才好
  */
-export function shouldWait({ today, seenDay, automated, forced, late }) {
+export function shouldWait({ today, seenDay, now, leftAt, automated, forced, late }) {
   if (forced) return true;
   if (automated || late) return false;
+  if (typeof leftAt === "number" && typeof now === "number") return now - leftAt > AWAY_MS;
   return seenDay !== today;
 }
 

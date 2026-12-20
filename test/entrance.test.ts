@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BANDS, ENTRANCE_LINES, LEAVE_MS, ORCHIDS, SEASONS, bandOf, dayOf, entranceLine, seasonOf, shouldWait } from "../web/entrance.js";
+import { AWAY_MS, BANDS, ENTRANCE_LINES, LEAVE_MS, ORCHIDS, SEASONS, bandOf, dayOf, entranceLine, seasonOf, shouldWait } from "../web/entrance.js";
 import { cleanPrefs } from "../src/prefs.js";
 
 describe("入场：季节的影子", () => {
@@ -68,6 +68,14 @@ describe("入场：要不要停着等你挑", () => {
     expect(shouldWait({ ...base })).toBe(true);
     expect(shouldWait({ ...base, seenDay: "2026-12-17" })).toBe(true);
     expect(shouldWait({ ...base, seenDay: "2026-12-18" })).toBe(false);
+  });
+  it("记过关掉的时刻：隔 30 分钟以上再打开才停，刚关又开不停（不看今天挑过没有）", () => {
+    const now = Date.parse("2026-12-18T21:00:00");
+    expect(shouldWait({ ...base, seenDay: "2026-12-18", now, leftAt: now - AWAY_MS - 1000 })).toBe(true);
+    expect(shouldWait({ ...base, now, leftAt: now - 5 * 60_000 })).toBe(false);
+    expect(shouldWait({ ...base, now, leftAt: now - AWAY_MS - 1000, automated: true })).toBe(false);
+    expect(cleanPrefs({ leftAt: now }).leftAt).toBe(now);
+    expect(cleanPrefs({ leftAt: "昨天" }).leftAt).toBeUndefined();
   });
   it("自动化的浏览器、太晚才好的不停；地址上 ?entrance 一定停", () => {
     expect(shouldWait({ ...base, automated: true })).toBe(false);

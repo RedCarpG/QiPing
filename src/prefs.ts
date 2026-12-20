@@ -44,6 +44,8 @@ export interface Prefs {
   openDay?: string;
   /** 哪天挑过入场那一页（本机日期 YYYY-MM-DD，web/entrance.js）：每天第一次打开入场停着等你挑下哪样，同一天再打开直接淡掉。 */
   entranceDay?: string;
+  /** 上回关掉（窗口藏起来、页面卸掉）的时刻（毫秒时间戳，web/main.js 记）：隔 30 分钟以上再打开，入场停着等你挑。 */
+  leftAt?: number;
   /** 小窗的字号（docs/board-games-ui.md「字号和窗口」）：小 · 中 · 大（默认大）。 */
   textSize?: "s" | "m" | "l";
   /** 字号迁移过（存着「中」的改成「大」，一次）；页面写 2。 */
@@ -171,6 +173,7 @@ export function cleanPrefs(raw: Record<string, unknown>): Partial<Prefs> {
   if (seen !== null) out.bondSeen = seen;
   if (typeof raw.openDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.openDay)) out.openDay = raw.openDay;
   if (typeof raw.entranceDay === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.entranceDay)) out.entranceDay = raw.entranceDay;
+  if (typeof raw.leftAt === "number" && Number.isFinite(raw.leftAt) && raw.leftAt > 0) out.leftAt = Math.round(raw.leftAt);
   const seenNew = cleanSeenNew(raw.seenNew);
   if (seenNew) out.seenNew = seenNew;
   if (Array.isArray(raw.hintsSeen)) {
