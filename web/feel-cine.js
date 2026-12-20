@@ -111,8 +111,12 @@ export function createCine(o) {
   const KF = 1000;
   /** 黑边动画里「刚压起来」那一刻（多出来那一条已经盖上）：0 是不压（「少」、收回），之后按压到几成线性长到 1。 */
   const BAR_ON = 1e-4;
-  /** 四周跟着淡的那些界面。没有 animate 的环境（单元测试的假节点）只记一个 --cine-fade 给测试看，界面上不淡。 */
-  const FADE_SEL = "#bar, #herline, #slips, #chat, #ledger, #keyrow, #capmarks, #whomarks, #prop-hazes, #side, #text-backing > .backing";
+  /**
+   * 四周跟着淡的那些界面。没有 animate 的环境（单元测试的假节点）只记一个 --cine-fade 给测试看，界面上不淡。
+   * 上沿那一条淡的是它里面的每一样（#bar > *），不是 #bar 本身：#bar 挂上 filter 就成了里面 position: fixed 的窗口按钮（.acts）的定位框，
+   * 按钮从窗口右上角跳到 #bar 的右上角（往左七十多像素、往下十像素），镜头收了又跳回去；桌上的茶具躲着按钮摆，也跟着挪。
+   */
+  const FADE_SEL = "#bar > *, #herline, #slips, #chat, #ledger, #keyrow, #capmarks, #whomarks, #prop-hazes, #side, #text-backing > .backing";
   /** @param {Element} el @param {Keyframe[]} kf */
   const paused = (el, kf) => {
     const a = el.animate(kf, { duration: KF, fill: "both", easing: "linear", id: CINE_ANIM });

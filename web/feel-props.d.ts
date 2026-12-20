@@ -41,6 +41,15 @@ export function bowlSprite(p: { color: number; r: number }): {
   albedo: (g: CanvasRenderingContext2D, x: number, y: number, r: number) => void;
   relief: (hg: any, mg: any, e: any, top: number, x: number, y: number, r: number) => void;
 };
+/** 竹简、茶杯、茶壶单独打光的样子（以外框正中 cx、cy 为中心）；别的摆件 null。 */
+export function propSprite(p: any): {
+  key: string;
+  r: number;
+  cx: number;
+  cy: number;
+  albedo: (g: CanvasRenderingContext2D, x: number, y: number) => void;
+  relief: (hg: any, mg: any, e: any, top: number, x: number, y: number) => void;
+} | null;
 export function paintProps2d(g: CanvasRenderingContext2D, list: Prop[], o?: { dark?: boolean; light?: number[] }): void;
 export function boxSlots(p: Prop): (Cap & { x: number; y: number; r: number })[];
 export function rightPropTop(kind: string, s: number, H: number): number;

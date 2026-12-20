@@ -49,6 +49,19 @@
 .props[hidden] {
   display: none;
 }
+/* 开局滑的时候另挪的壶、杯、竹简（web/prop-glide.js）：和 #props 一样盖住 #wrap，一样摆件一张小图 */
+.props-glide {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.props-glide[hidden] {
+  display: none;
+}
+.props-glide > canvas {
+  position: absolute;
+}
 /* 两只罐换位（web/bowl-swap.js）：提起来的罐从棋盘、新局页的字和纸签上方过，压在它们上面（菜单、提示照旧在它上面） */
 #props-fly {
   z-index: 5;

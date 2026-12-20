@@ -127,6 +127,7 @@
     "web/primer-xq.js",
     "web/primer.js",
     "web/primer/view-shell.js",
+    "web/prop-glide.js",
     "web/renju.js",
     "web/retry.js",
     "web/review/branch.js",

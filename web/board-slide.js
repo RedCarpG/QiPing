@@ -25,6 +25,15 @@ let endAt = 0;
 /** @type {() => void} */
 let onEnd = () => {};
 
+/** @type {Set<(t: { ms: number, delay: number, ease: string, dx: number, dy: number }) => void>} */
+const onPlay = new Set();
+/**
+ * 真开始滑的那一刻叫 f（web/prop-glide.js：位置变了的摆件跟着同一下挪）：滑多久、先停多久、缓动、棋盘正中挪了多少（从旧位置到新位置）。回取消的函数。
+ */
+export function onSlidePlay(/** @type {(t: { ms: number, delay: number, ease: string, dx: number, dy: number }) => void} */ f) {
+  onPlay.add(f);
+  return () => onPlay.delete(f);
+}
 /** 滑完了叫（main.js：她的第一手接着走）。 */
 export const onSlideEnd = (/** @type {() => void} */ f) => {
   onEnd = f;
@@ -176,4 +185,5 @@ export function playSlide() {
     el.getAnimations().forEach((a) => a.id === SLIDE_ID && a.cancel());
     el.animate([{ transform: `translate(${cx}px, ${cy}px)` }, { transform: "none" }], { duration: ms, delay, easing: EASE, id: SLIDE_ID, fill: "backwards" });
   }
+  for (const f of onPlay) f({ ms, delay, ease: EASE, dx: -cx, dy: -cy });
 }

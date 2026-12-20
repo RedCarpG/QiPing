@@ -621,6 +621,26 @@ export function bowlSprite(/** @type {{ color: number, r: number }} */ p) {
     relief: (/** @type {any} */ hg, /** @type {any} */ mg, /** @type {any} */ e, /** @type {number} */ _top, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) => bowlRelief(hg, mg, e, { ...p, type: "bowl", x, y, r }),
   };
 }
+/**
+ * 竹简、茶杯、茶壶单独打光（web/prop-glide.js 开局滑的时候它们离开光照层，画在小图上）：以外框正中为中心画，
+ * r 是外框对角线的一半；要给 litSprite 的 at（棋盘坐标）由叫的人补上。别的摆件回 null。
+ */
+export function propSprite(/** @type {any} */ p) {
+  if (!EXTRA.has(p.type)) return null;
+  const b = /** @type {{ x0: number, y0: number, x1: number, y1: number }} */ (tablePropBox(p));
+  const cx = (b.x0 + b.x1) / 2;
+  const cy = (b.y0 + b.y1) / 2;
+  const r = Math.ceil(Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2) + 1;
+  const at = (/** @type {number} */ x, /** @type {number} */ y) => ({ ...p, x: p.x - cx + x, y: p.y - cy + y });
+  return {
+    key: `prop|${tablePropKey({ ...p, x: 0, y: 0 })}`,
+    r,
+    cx,
+    cy,
+    albedo: (/** @type {CanvasRenderingContext2D} */ g, /** @type {number} */ x, /** @type {number} */ y) => tablePropAlbedo(g, at(x, y), "lit"),
+    relief: (/** @type {any} */ hg, /** @type {any} */ mg, /** @type {any} */ e, /** @type {number} */ _top, /** @type {number} */ x, /** @type {number} */ y) => tablePropRelief(hg, mg, e, at(x, y)),
+  };
+}
 /** 罐的高度：罐身是个圆鼓（口沿最高），罐口往下凹，子堆在里面。 */
 function bowlRelief(hg, mg, e, p) {
   const { x, y, r } = p;

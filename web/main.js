@@ -11,7 +11,8 @@
 // 她的话、记录、局势折线怎么画 side.js；这里把它们接起来，再和插件的 sidecar 那一半说话：每一手报落子和算好的数，
 // 她说什么、记录、棋风笔记都在那边（页面只给数，你打的话是唯一的自由文字）。
 
-import { SLIDE_ID, delaySlide, onSlideEnd, padMax, playSlide, prePad, slideEnd, slidePad, sliding } from "./board-slide.js";
+import { SLIDE_ID, delaySlide, onSlideEnd, onSlidePlay, padMax, playSlide, prePad, slideEnd, slidePad, sliding } from "./board-slide.js";
+import { SETTLE_MS, createPropGlide, planGlide } from "./prop-glide.js";
 import { resumeAnalysis } from "./play/index.js";
 import { createBoardView } from "./board-view.js";
 import { finishPlays, full, motion, onMotion, play as playFx, setMotionPref, still } from "./motion.js";
@@ -26,7 +27,7 @@ import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
 import { createBowlSwap, SWAP_MS } from "./bowl-swap.js";
 import { createSteam } from "./tea-steam.js";
-import { bowlSprite, boxSlots, leftPropBottom, leftPropSpan, litPainter, paintProps2d, propBox, propsFor, propsKey, rightPropTop } from "./feel-props.js";
+import { bowlSprite, boxSlots, leftPropBottom, leftPropSpan, litPainter, paintProps2d, propBox, propSprite, propsFor, propsKey, rightPropTop } from "./feel-props.js";
 import { useBowls, useBoxes, useFeel, warmLayers } from "./feel-hand.js";
 import { createSound, cue, useSound } from "./sound.js";
 import { VOLUME_DEFAULT, cleanVolume, volumeIcon } from "./volume.js";
@@ -444,6 +445,7 @@ function flushSeat() {
 }
 // 棋盘滑完（或不用滑）：等着的第一手接着走，开局时压着的分析接着算
 onSlideEnd(() => {
+  propGlide.finish();
   flushSeat();
   resumeAnalysis();
 });
@@ -3867,6 +3869,9 @@ const SHIFT_MAX_K = 0.5;
 /** 上次 layout 给那一簇让的那一条（rt）和算它用的量：那一簇的字变长了（游历「过了 0 关 · 0 分钟 · 干粮 3 份」这类在 layout 之后才写上），重算一次 */
 let layoutTop = null;
 function layout() {
+  unpushed(layout_);
+}
+function layout_() {
   card.dataset.layout = "wide";
   placeOffers();
   renderSide();
@@ -4021,7 +4026,30 @@ function talkBox(b, W, H, rail) {
   const w = Math.round(own ? desk + 14 : Math.min(W * TALK_MAX_K, Math.max(TALK_MIN, desk + 150)));
   return { left: TALK_LEFT, top, bottom, w };
 }
+/** 摆盘边的纸签、桌上的摆件、她那一句……（placeSlips_）：推近的时候照不推近量（unpushed）。 */
 function placeSlips() {
+  unpushed(placeSlips_);
+}
+/**
+ * 开局、终局镜头推近时（web/feel-cine.js 给 #wrap 挂一段暂停着的 scale）量位置、排版：先把那一段拨回不推近（currentTime 0），
+ * 排完再拨回去（同一段脚本里，画面上看不出）。推着的时候量到的都被放大了（最左边那一列按没放大的量、#wrap 按放大的量，差出十来像素），
+ * 照它排棋盘、摆件，画的时候又整栏一起放大：推近那一阵棋盘、摆件挪开一截，退开又跳回来，每挪一次光照层还要重新合成一遍。
+ * @param {() => void} fn
+ */
+function unpushed(fn) {
+  const push = $("wrap")
+    .getAnimations()
+    .find((a) => a.id === CINE_ANIM && a.playState === "paused" && Number(a.currentTime) > 0);
+  if (!push) return fn();
+  const t = push.currentTime;
+  push.currentTime = 0;
+  try {
+    fn();
+  } finally {
+    push.currentTime = t;
+  }
+}
+function placeSlips_() {
   const wrap = $("wrap");
   const W = wrap.clientWidth;
   const H = wrap.clientHeight;
@@ -4288,8 +4316,9 @@ function placeSlips() {
   incenseLast = placed.find((p) => p.type === "incense") ?? null;
   renderTimeSeals();
   // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
-  const list = swapBowls(placed, you);
+  const list = glideProps(swapBowls(placed, you), b, on, W, H);
   if (on && S.npOn) prefetchBowls(placed, b);
+  if (on && S.npOn) prefetchProps(placed, b, () => (npTo ? propsFor({ kind: S.kind, W, H, board: { x: b.x + npTo.dx, y: b.y + (b.s - npTo.side) / 2, s: npTo.side }, slips: { x: sx + npTo.dx, y: sy, w: sw, h: sh }, caps, you, incense, avoid, reach: null, keep: [], rail }) : []));
   const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, avoid, reach, keep, rail }) : list;
   markOnProps(on ? list : [], wr);
   renderBacking(on, wr);
@@ -4380,7 +4409,8 @@ function textBoxes(/** @type {DOMRect} */ wr) {
 const TABLE_TEXT = ["herline", "kinds", "modes", "mid", "chat-toggle"];
 /** 一栏写在桌上的字（新局页右栏、题签）：按一样一样的字算，压着摆件的那几样才描晕。 */
 const TABLE_COLS = [
-  ["sheet-col", "#sheet[data-np] .sheet-col"],
+  // 开局时新局页那一份淡出的影子（.np-ghost，也带着 id、data-np）不算：竹简、茶具照开局以后的样子一次摆好，不等它淡完再挪一次
+  ["sheet-col", "#sheet[data-np]:not(.np-ghost) .sheet-col"],
   ["prdesk", "#prdesk"],
   ["ledger", "#ledger.open #ledger-panel"],
 ];
@@ -4657,6 +4687,69 @@ const bowlSwap = createBowlSwap({
   // 光照层开着：罐照光照层的光单独算一张（at 是棋盘坐标）
   sprite: (p) => (lighting.on() ? /** @type {any} */ (lighting).litSprite({ ...bowlSprite(p), at: [p.x - propsBoard.x, p.y - propsBoard.y], far: true }) : null),
 });
+/**
+ * 新局页进出、棋盘滑的那一下：壶、杯、竹简这些照窗口摆的，开局前后离棋盘远近不一样，跟着棋盘滑起步就先跳一下；
+ * 挑出来另挪（web/prop-glide.js），这一下先不画进光照层、#props。罐不在这里（换位走 swapBowls，没换就照棋盘摆、跟着滑正好）。
+ */
+let glideAt = { kind: "", np: false, on: false, W: 0, H: 0, props: /** @type {any[]} */ ([]), board: { x: 0, y: 0, s: 0 } };
+/** 这一下另挪是从哪一次摆起的（新局页上最后那一次）。 @type {typeof glideAt | null} */
+let glideFrom = null;
+function glideProps(/** @type {any[]} */ list, /** @type {{ x: number, y: number, s: number }} */ b, /** @type {boolean} */ on, /** @type {number} */ W, /** @type {number} */ H) {
+  const prev = glideAt;
+  const props = list.filter((p) => p.type !== "bowl");
+  glideAt = { kind: S.kind, np: S.npOn, on, W, H, props, board: { x: b.x, y: b.y, s: b.s } };
+  if (!on || prev.kind !== S.kind) {
+    propGlide.stop();
+    return list;
+  }
+  if (motion() !== "off" && prev.np !== S.npOn && prev.board.s > 0 && sliding() && !propGlide.busy()) {
+    glideFrom = prev;
+    propGlide.start(planGlide(prev, glideAt), prev.board, glideAt.board);
+  } else if (propGlide.busy() && glideFrom) propGlide.retarget(planGlide(glideFrom, glideAt), glideAt.board);
+  else if (!propGlide.busy() && settles(prev, glideAt)) {
+    // 没在滑：只有照窗口摆的竹简、壶、杯会自己换地方（罐、盒、香盒照棋盘摆）
+    const extra = (/** @type {typeof glideAt} */ g) => ({ props: g.props.filter((p) => EXTRA_PROPS.has(p.type)), board: g.board });
+    propGlide.settle(planGlide(extra(prev), extra(glideAt)), prev.board, glideAt.board, motion() === "less" ? SETTLE_MS / 2 : SETTLE_MS);
+  }
+  return propGlide.busy() ? list.filter((p) => !propGlide.has(p)) : list;
+}
+/** 照窗口摆的那几样（会在棋盘没动时自己换地方）。 */
+const EXTRA_PROPS = new Set(["bamboo", "cup", "teapot"]);
+/**
+ * 两次摆之间摆件挪了要不要慢慢挪过去：动效开着、同一种棋、同一页（新局页进出走滑的那一下）、窗口和棋盘大小没变（拖窗口大小时照旧跟着走）、
+ * 上一次棋盘也看得见（从课表、游历舆图回来照旧直接摆）。棋盘挪了位置也算（「本局」让棋盘时），按棋盘折算。
+ */
+function settles(/** @type {typeof glideAt} */ prev, /** @type {typeof glideAt} */ next) {
+  if (motion() === "off" || sliding() || !prev.on || !next.on) return false;
+  if (prev.kind !== next.kind || prev.np !== next.np || prev.W !== next.W || prev.H !== next.H) return false;
+  return Math.abs(prev.board.s - next.board.s) < 1;
+}
+const propGlide = createPropGlide({
+  box: $("props-glide"),
+  // 影子、2d 的颜色：深色主题，或光照层开着、桌子在灯下（暗）
+  dark: () => darkTheme() || (lighting.on() && document.documentElement.dataset.litTable === "night"),
+  done: () => render(),
+  lit: () => lighting.on(),
+  // 光照层开着：照光照层的光单独算一张（at 是棋盘坐标）；缓存里没有先借同一样最近的，都没有就等算好
+  sprite: (p, ready) => {
+    if (!lighting.on()) return null;
+    const sp = propSprite(p);
+    if (!sp) return null;
+    const spec = { ...sp, at: [sp.cx - propsBoard.x, sp.cy - propsBoard.y], far: true };
+    let got = null;
+    let sync = true;
+    const now = /** @type {any} */ (lighting).litSprites([spec], true, {
+      // 算好了（或这一批作废了：路上光变了、画布重排了）再叫一次，作废的那一次重新要（prop-glide 限着次数）
+      done: () => {
+        if (!sync && !got) ready();
+      },
+    });
+    sync = false;
+    got = now?.[0] ?? null;
+    return got;
+  },
+});
+onSlidePlay((t) => propGlide.play(t));
 /** 摆件那一次排的棋盘（#wrap 里的位置），换位时算罐打光的样子用。 */
 let propsBoard = { x: 0, y: 0, s: 0 };
 /**
@@ -4669,6 +4762,20 @@ function prefetchBowls(/** @type {any[]} */ placed, /** @type {{ x: number, y: n
   if (!bowls.length) return;
   const colors = [...new Set(bowls.map((p) => p.color))];
   /** @type {any} */ (lighting).prefetch(() => bowls.flatMap((p) => colors.map((c) => ({ ...bowlSprite({ ...p, color: c }), at: [p.x - b.x, p.y - b.y] }))), { tag: "np-bowls", calm: false });
+}
+
+/**
+ * 新局页闲着时先把壶、杯、竹简打过光的样子算好（按收起新局笺以后的光）：开局滑的时候它们另挪（web/prop-glide.js），要现算就得等显卡。
+ * 新局页上摆着的，加上开局以后才摆得下的（later：照开局时棋盘的位置、没有右栏的字摆一遍，竹简多半这时才有），到时候借同一样的那张。
+ */
+function prefetchProps(/** @type {any[]} */ placed, /** @type {{ x: number, y: number }} */ b, /** @type {() => any[]} */ later) {
+  if (!lighting.on()) return;
+  const specs = () =>
+    [...placed, ...later()].flatMap((p) => {
+      const sp = propSprite(p);
+      return sp ? [{ ...sp, at: [sp.cx - b.x, sp.cy - b.y] }] : [];
+    });
+  /** @type {any} */ (lighting).prefetch(specs, { tag: "np-props", calm: false });
 }
 
 /** 光照层没开（2d、关）时，摆件画在 #props 上；开着时这张藏起来。 */
