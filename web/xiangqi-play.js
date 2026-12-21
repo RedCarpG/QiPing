@@ -1688,6 +1688,8 @@ export function createXiangqi(ctx) {
     timeUp,
     /** 正下着、你走过一步（她先走的那一步不算，另开一局不算认负）；any：她走过也算。 */
     inProgress: (any = false) => started && !over && (any ? game.moves.length > 0 : yourMoves() > 0),
+    /** 你自己走了几步：开局几步以内另开一局不算认负。 */
+    ownMoves: () => yourMoves(),
     snapshot: () => ({
       // 揭棋：快照（测试、截图读的）只给公开的局面，真身份另给（jieqiTruth）
       fen: jq ? game.pos.fen().replace(/\*([a-zA-Z])/g, (_, ch) => (ch === ch.toUpperCase() ? "X" : "x")) : game.pos.fen(),

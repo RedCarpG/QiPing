@@ -54,6 +54,7 @@ declare global {
     __boardGamesSetup: any;
     __boardGamesSound: any;
     __boardGamesTry: any;
+    __boardGamesFreeMoves: any;
     __boardGamesWhy: any;
     __boardGamesXqGrain: any;
     __boardGamesXqTry: any;

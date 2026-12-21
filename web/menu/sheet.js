@@ -161,12 +161,23 @@ export function trackMove() {
 }
 /** 正下着的这一盘隔了很久（能直接重开）。 */
 const staleGame = () => H.mustSettle() && Date.now() - (movedAt[S.kind] ?? Date.now()) >= STALE_MS;
+/** 开局你自己下了这么多手以内（点天元开局落的那一子不算），另开一局不算认负、直接清盘（三种棋一样）。 */
+export const FREE_MOVES = 3;
+/** 现在用的门槛：页面测试测「下着时认负另开」可以调成 0（test-hooks.js 的 __boardGamesFreeMoves）。 */
+let freeMoves = FREE_MOVES;
+export const setFreeMoves = (/** @type {number} */ n) => {
+  freeMoves = n;
+};
+/** 这一盘还在开局（freeGame）：另开一局直接清盘，不进记录、不算输。 */
+const earlyGame = () => H.mustSettle() && (H.alt().ownMoves?.() ?? Infinity) <= freeMoves;
+/** 另开一局不用认负：隔了很久，或者还在开局。 */
+const freeRestart = () => staleGame() || earlyGame();
 function newOverPlaying() {
   S.sheetPinned = false;
   if (S.menuOpen || S.menuPage) closeMenu();
   else H.render();
-  // 隔了很久的那一盘作废（不进记录），清盘回到新局页
-  if (staleGame()) return backToNewPage();
+  // 隔了很久、还在开局的那一盘作废（不进记录、不算输），清盘回到新局页
+  if (freeRestart()) return backToNewPage();
   H.confirmAsk({
     say: "这一局还没下完，现在另开一局算你认负。",
     yes: "认负，另开一局",
@@ -587,7 +598,7 @@ export function renderSheet() {
   $("sheet-x").hidden = sheetIdle();
   if (!np) {
     $("sheet-go").textContent = H.mustSettle() ? "另开一局" : sheetCloses() ? "收起" : "开始";
-    $("sheet-go").title = H.mustSettle() ? (staleGame() ? "这一局隔了很久，直接重开（不算输）" : "这一局还没下完：现在另开一局算你认负") : "";
+    $("sheet-go").title = H.mustSettle() ? (staleGame() ? "这一局隔了很久，直接重开（不算输）" : earlyGame() ? `开局 ${freeMoves} 手以内，直接重开（不算输）` : "这一局还没下完：现在另开一局算你认负") : "";
   }
   // 第一次下围棋、象棋：她问「会下吗」——答之前笺上只有这一问
   const ask = H.asking();

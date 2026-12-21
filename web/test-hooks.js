@@ -12,6 +12,7 @@ import { lineStepAt, lineText, positionAt as xqPos } from "./xiangqi-review.js";
 import { setAt } from "./review/index.js";
 import { retryOf, retryPick, retryTry } from "./review/retry.js";
 import { contestSettle } from "./review/contest.js";
+import { setFreeMoves } from "./menu/sheet.js";
 import { hazeLog } from "./feel-haze.js";
 import { boardReach } from "./board-edge.js";
 
@@ -130,6 +131,8 @@ export function installTestHooks() {
   // 页面测试：效果层正拿在手上画的格子（局面变了不能还拿着已经不在那儿的子）
   window.__boardGamesLifted = () => H.playNow().lifted();
   window.__boardGamesTry = (cell) => H.gmNow().try(cell);
+  // 页面测试：开局几手以内另开一局不算认负的门槛（测「下着时认负另开」的调成 0，下一手就算下着）
+  window.__boardGamesFreeMoves = (n) => setFreeMoves(n);
   // 象棋：你走 from → to（和点棋盘一样经过规则、指导的拦）
   window.__boardGamesXqTry = (from, to) => {
     H.xqNow().click(...H.xqNow().pointOf(from));

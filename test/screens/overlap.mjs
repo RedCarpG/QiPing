@@ -7,7 +7,7 @@
 //   cut    字被 overflow 不是 visible、也不能滚的祖先裁掉一截（text-overflow: ellipsis 的不算）
 //   off    字有一截在窗口外面（在能滚的那一层里、滚过去看得见的不算）
 //   under  字被一块不透明的小东西盖住（不是它的祖先；那一层里有一大块不透明的——一张纸、一页——是有意的浮层，不算）
-// 规矩：看不见的（display none、visibility hidden、透明度 < 0.05、收起的 <details> 里的、整块在窗口外或被祖先裁没了）都不查；aria-hidden 的照查（看得见）。
+// 规矩：看不见的（display none、visibility hidden、透明度 < 0.05、clip-path: inset(50%) 的读屏专用字、收起的 <details> 里的、整块在窗口外或被祖先裁没了）都不查；aria-hidden 的照查（看得见）。
 export function scanLayout(opts = {}) {
   const ignore = opts.ignore ?? [];
   const vw = innerWidth;
@@ -28,6 +28,8 @@ export function scanLayout(opts = {}) {
     const s = cs(e);
     if (s.display === "none" || s.visibility === "hidden" || s.visibility === "collapse") ok = false;
     else if (+s.opacity < 0.05) ok = false;
+    // 只给读屏的（1px 方块 + clip-path: inset(50%) 那一套）
+    else if (/^inset\(50%/.test(s.clipPath)) ok = false;
     // 收起的 <details> 里的内容（summary 除外）：高度收成 0 裁掉了，量得到位置但看不见
     else if (e.parentElement?.tagName === "DETAILS" && !e.parentElement.open && e.tagName !== "SUMMARY") ok = false;
     else if (e.parentElement) ok = visible(e.parentElement);
@@ -58,7 +60,9 @@ export function scanLayout(opts = {}) {
       const s = cs(p);
       if (clips(s) && s.display !== "contents") {
         const b = p.getBoundingClientRect();
-        const box = { x: b.left + p.clientLeft, y: b.top + p.clientTop, w: p.clientWidth || b.width, h: p.clientHeight || b.height };
+        // <html>、<body> 的 clientWidth 是真窗口的宽；固定画面（web/stage.js 在 <html> 上设 zoom、框换回缩放前的坐标）时和框不是一套，用框
+        const root = p === document.documentElement || p === document.body;
+        const box = { x: b.left + p.clientLeft, y: b.top + p.clientTop, w: (!root && p.clientWidth) || b.width, h: (!root && p.clientHeight) || b.height };
         c = c && inter(c, box);
         if (scrolls(s)) soft = soft && inter(soft, box);
         else hard = hard && inter(hard, box);
@@ -148,6 +152,8 @@ export function scanLayout(opts = {}) {
     if (col && col.length > 3 && +col[3] < 0.05) continue;
     range.selectNodeContents(n);
     const { c, hard, soft } = clipOf(owner);
+    const os = cs(owner);
+    const ownBox = clips(os) && !scrolls(os) ? R(owner.getBoundingClientRect()) : null;
     // 有意截的（省略号、几行截断）不算
     let ell = false;
     for (let a = owner, k = 0; a && k < 3; a = a.parentElement, k++) if (cs(a).textOverflow === "ellipsis" || (cs(a).webkitLineClamp ?? "none") !== "none") ell = true;
@@ -157,7 +163,9 @@ export function scanLayout(opts = {}) {
       if (r.w < 2 || r.h < 2) continue;
       const seen = c && inter(r, c);
       if (!seen) continue;
-      texts.push({ owner, r: seen, full: r });
+      // 自己裁自己的（一行截断加省略号）：拿来比字压字的只算露出来的那一截
+      const shown = ownBox ? inter(seen, ownBox) : seen;
+      if (shown) texts.push({ owner, r: shown, full: r });
       if (ell || area(seen) >= area(r) * 0.9) continue;
       // 看得见一截：是能滚的那一层截的（滚过去就看得见）不算；是不能滚的祖先或窗口截的才算
       if (area(soft && inter(r, soft)) < area(r) * 0.9) continue;

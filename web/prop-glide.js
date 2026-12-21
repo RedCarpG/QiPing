@@ -11,6 +11,8 @@ import { paintProps2d, propBox } from "./feel-props.js";
 const PAD = 16;
 /** 放回光照层以后，小图淡掉多久（毫秒）。 */
 const FADE_MS = 160;
+/** 放回光照层以后隔多久再淡小图（约两帧：等光照层、#props 画上新位置）。 */
+const SETTLE_GAP_MS = 34;
 /** 打过光的样子最多要几次（读回来那一批作废了就再要）。 */
 const SPRITE_TRIES = 4;
 /** 没在滑时摆件自己挪多久（毫秒）、怎么缓动。 */
@@ -147,6 +149,7 @@ export function createPropGlide(o) {
     run = { moves, els, ids: idsOf(moves), prev, play: null };
     gen++;
     o.box.hidden = false;
+    o.box.style.transition = "";
     o.box.style.opacity = "";
     // 起步那一刻：要挪的在开局前的位置；淡进来的跟着棋盘在旧位置（透明）；收走的在原处
     const k = next.s > 0 ? prev.s / next.s : 1;
@@ -229,29 +232,27 @@ export function createPropGlide(o) {
     setTimeout(() => n === gen && finish(), ms + 20);
   }
 
-  /** 滑完了（或不用滑）：摆件放回光照层、#props（o.done 重排一次），过两帧再淡掉小图。 */
+  /**
+   * 滑完了（或不用滑）：摆件放回光照层、#props（o.done 重排一次），隔两帧左右再淡掉小图。
+   * 淡掉用 CSS 过渡、收用定时器，不排 rAF（闲着、动效「关」时页面不该再转帧）。
+   */
   function finish() {
     if (!run) return;
     run = null;
     o.done();
     const n = ++gen;
-    let frames = 0;
-    let t0 = 0;
-    const step = () => {
+    setTimeout(() => {
       if (n !== gen) return;
-      if (++frames <= 2) return void requestAnimationFrame(step);
-      t0 ||= performance.now();
-      const k = (performance.now() - t0) / FADE_MS;
-      if (k >= 1) return clear();
-      o.box.style.opacity = String(1 - k);
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+      o.box.style.transition = `opacity ${FADE_MS}ms linear`;
+      o.box.style.opacity = "0";
+      setTimeout(() => n === gen && clear(), FADE_MS + 20);
+    }, SETTLE_GAP_MS);
   }
 
   function clear() {
     o.box.replaceChildren();
     o.box.hidden = true;
+    o.box.style.transition = "";
     o.box.style.opacity = "";
   }
 

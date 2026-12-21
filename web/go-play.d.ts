@@ -9,7 +9,8 @@ export interface GoPlay {
   readonly started: boolean;
   readonly over: boolean;
   readonly moves: number;
-  inProgress(): boolean;
+  inProgress(any?: boolean): boolean;
+  ownMoves(): number;
   drawBoard(): void;
   /** 换签（U1）：认输不再问一次；回到还没开局。 */
   resignNow(): void;

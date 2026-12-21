@@ -40,6 +40,8 @@ describe.skipIf(!pw)("新局页开局那一下：猜先揭晓、第一子落在�
     await page.waitForFunction(() => !!window.__deliver && !!window.__boardGamesRng);
     if (rng !== null) await page.evaluate((v: number) => window.__boardGamesRng(() => v), rng);
     await page.evaluate((p: Msg) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...prefs });
+    // 测「下着时认负另开」：门槛调成 0，你下一手就算下着（开局几手内不算认负那一条另测，见 new-game-resign）
+    await page.evaluate(() => (window as never as { __boardGamesFreeMoves(n: number): void }).__boardGamesFreeMoves(0));
     await page.clock.runFor(300);
     return page;
   }

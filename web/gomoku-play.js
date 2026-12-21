@@ -914,8 +914,12 @@ export function createGomoku(ctx) {
   function inProgress(any = false) {
     if (!started || game.over) return false;
     if (any) return game.moves.length > 0;
+    return ownMoves() > 0;
+  }
+  /** 你自己下了几手（点天元开局落下的那一子不算）：开局几手以内另开一局不算认负（menu/sheet.js 的 FREE_MOVES）。 */
+  function ownMoves() {
     const yours = game.moves.filter((_, k) => colorAt(k) === youColor()).length;
-    return yours > (openStone && game.moves[0] === openAt ? 1 : 0);
+    return yours - (openStone && game.moves[0] === openAt ? 1 : 0);
   }
 
   function resume() {
@@ -1043,6 +1047,7 @@ export function createGomoku(ctx) {
     /** 不在棋盘上时（下别的棋、在残局游历里）：封着就停着（留着剩的），没有封着的就清掉。 */
     holdClock: (sealed) => (sealed ? clock.pause() : clock.stop()),
     inProgress,
+    ownMoves,
     pause() {
       stopThinking();
       stopAnalysis();

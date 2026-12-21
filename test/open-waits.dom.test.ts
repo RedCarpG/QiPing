@@ -98,7 +98,7 @@ describe.skipIf(!pw)("开窗不开局、她邀请的局先停一停（页面）"
 
   it("续弈：封着的那盘照旧摆回去，开窗的 start 不另开、不报 game-start（三种棋）", async () => {
     for (const k of KINDS) {
-      // 先下出一盘封着的：你先下一手（随机定成你先），她回一手，拿最后报的 snap
+      // 先下出一盘封着的：你先下一手（随机定成你先），她回一手，拿最后报的 snap（没落子就关窗的不存）
       let page = await open(k);
       await page.evaluate(() => (window as never as { __boardGamesRng(f: () => number): void }).__boardGamesRng(() => 0.1));
       await page.click("#sheet-go");
@@ -107,6 +107,11 @@ describe.skipIf(!pw)("开窗不开局、她邀请的局先停一停（页面）"
       // 象棋：炮二平五（红炮 h2 → e2；格子号 = 列 + 行 × 9，红在 0 行那边，同 end-card.dom.test.ts 的 sq）
       else await page.evaluate(() => (window as never as { __boardGamesXqTry(f: number, t: number): void }).__boardGamesXqTry(7 + 2 * 9, 4 + 2 * 9));
       await untilHerMove(page, k);
+      // 五子棋：点「开始」时天元那一子已经替你落了（不算你下过，没落子关窗不存）：自己再下一手，等她再回
+      if (k === "gomoku") {
+        await page.evaluate(() => (window as never as { __boardGamesTry(c: number): void }).__boardGamesTry(2 * 15 + 2));
+        for (let t = 0; t < 20_000 && (await herMoves(page, k)) < 2; t += 100) await page.clock.runFor(100);
+      }
       const snap = (await sent(page, "snap")).at(-1);
       expect(snap, `${k} 有 snap`).toMatchObject({ game: k });
       await page.close();

@@ -59,6 +59,8 @@ describe.skipIf(!pw)("菜单各页只留一页、新局页只放要的、竖写�
     await page.goto(base);
     await page.waitForFunction(() => !!window.__deliver);
     await page.evaluate((p: Msg) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...prefs });
+    // 测「下着时认负另开」：门槛调成 0，你下一手就算下着（开局几手内不算认负那一条另测，见 new-game-resign）
+    await page.evaluate(() => (window as never as { __boardGamesFreeMoves(n: number): void }).__boardGamesFreeMoves(0));
     await page.clock.runFor(50);
     return page;
   }

@@ -282,11 +282,16 @@
     0 0 7px var(--halo),
     0 0 14px var(--halo);
 }
+/* 盘下一行的玩法淡墨：86% 在桌面上量到 4.5:1 */
 #bar .modeline {
-  color: color-mix(in srgb, var(--table-text) 62%, transparent);
+  color: color-mix(in srgb, var(--table-text) 86%, transparent);
 }
 #bar .kinds button:not(.on) {
   background: var(--halo);
+}
+/* 最左一列没选中的棋签：桌面上的淡墨（86%，4.5:1），选中的那枚墨底还是最重 */
+.card #bar #kinds button:not(.on, :hover) {
+  color: color-mix(in srgb, var(--table-text) 86%, transparent);
 }
 .menubtn {
   flex: none;
@@ -560,7 +565,7 @@
   margin-inline-start: 0.9rem;
   font: 400 var(--fs-100)/var(--lh-read) var(--font-song);
   letter-spacing: var(--ls-label);
-  color: var(--muted);
+  color: color-mix(in srgb, var(--table-text) 86%, transparent);
   text-shadow:
     0 0 3px var(--halo),
     0 0 6px var(--halo);
@@ -1147,7 +1152,7 @@
   font: 400 var(--fs-115)/var(--lh-tight) var(--font-song);
   letter-spacing: var(--ls-text);
   white-space: nowrap;
-  color: color-mix(in srgb, var(--table-text) 62%, transparent);
+  color: color-mix(in srgb, var(--table-text) 86%, transparent);
   text-shadow:
     0 0 3px var(--halo),
     0 0 7px var(--halo);

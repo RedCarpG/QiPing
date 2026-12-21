@@ -2549,7 +2549,6 @@ button.memo-t:hover {
 }
 #p-review .chart .tick {
   font-size: var(--fs-075);
-  opacity: 0.6;
 }
 #p-review .rv-bar {
   font-size: var(--fs-085);
@@ -2595,7 +2594,6 @@ button.memo-t:hover {
   font: var(--fs-075)/var(--lh-read) var(--font-num);
   letter-spacing: var(--ls-label);
   color: var(--muted);
-  opacity: 0.75;
   background: none;
   border: 0;
   padding: 0 var(--sp-02);
@@ -2847,4 +2845,27 @@ button.memo-t:hover {
   padding: var(--sp-03) var(--sp-16);
   letter-spacing: var(--ls-label);
   border-color: color-mix(in srgb, var(--vermilion) 55%, var(--edge));
+}
+
+/* ── 深色下压在桌上的页（设置、棋缘、战绩、棋录）：字身后一片椭圆暗晕，往四边淡没（不是方块、不糊），淡字提到九成，量到 4.5:1 ── */
+:root[data-theme="dark"] :is(#p-settings, .set-toc ol, #p-bond, #p-stats, #olds) {
+  position: relative;
+  isolation: isolate;
+}
+:root[data-theme="dark"] :is(#p-settings, .set-toc ol, #p-bond, #p-stats, #olds)::before {
+  content: "";
+  position: absolute;
+  inset: -28px -36px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(farthest-side, rgb(14 9 5 / 0.5) 55%, rgb(14 9 5 / 0.25) 80%, transparent);
+}
+:root[data-theme="dark"] :is(#p-settings, #p-bond, #p-stats, #olds) {
+  --muted: color-mix(in srgb, var(--text) 90%, transparent);
+}
+:root[data-theme="dark"] .set-toc button:not([aria-current="true"]) {
+  color: color-mix(in srgb, var(--text) 90%, transparent);
+}
+:root[data-theme="dark"] .bond-sec .sec-n {
+  opacity: 1;
 }

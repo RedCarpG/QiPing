@@ -6,7 +6,7 @@
    盖掉 table.css 里纸签的纸底、字的晕、字之间的小点、指上去的下划线。换一套时的动画在 web/slips-anim.js。 */
 .slips {
   /* 刻字：槽里的墨、下沿那道亮、上沿那道暗；填朱；点不了的灰 */
-  --carve-ink: color-mix(in srgb, var(--text) 66%, transparent);
+  --carve-ink: color-mix(in srgb, var(--text) 72%, transparent);
   --carve-hi: rgb(255 250 238 / 0.6);
   --carve-lo: rgb(45 28 12 / 0.38);
   --carve-red: var(--vermilion);
@@ -52,7 +52,7 @@
   text-shadow: 0 1px 0 color-mix(in srgb, var(--carve-hi) 50%, transparent);
 }
 :root[data-theme="dark"] .slips {
-  --carve-ink: color-mix(in srgb, var(--text) 56%, transparent);
+  --carve-ink: color-mix(in srgb, var(--text) 72%, transparent);
   --carve-hi: rgb(255 238 214 / 0.12);
   --carve-lo: rgb(0 0 0 / 0.7);
   --carve-red: color-mix(in srgb, var(--vermilion) 78%, #fff);

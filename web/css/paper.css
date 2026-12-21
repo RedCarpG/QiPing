@@ -102,14 +102,14 @@
   inset: -6px 0;
 }
 .chat-head .ch-go:hover {
-  color: color-mix(in srgb, var(--table-text) 72%, transparent);
+  color: var(--table-text);
 }
 /* 「‹ 对话」小一号在前，「复盘 ›」挂在右边 */
 .chat-head .ch-go.back,
 .chat-head .ch-go.fwd {
   font: 400 var(--fs-100)/var(--lh-tight) var(--font-song);
   letter-spacing: var(--ls-label);
-  color: color-mix(in srgb, var(--table-text) 66%, transparent);
+  color: color-mix(in srgb, var(--table-text) 86%, transparent);
 }
 .chat-head .ch-go.back {
   margin-right: 0.6em;

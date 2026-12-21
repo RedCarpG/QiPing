@@ -61,6 +61,8 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page.evaluate((p) => (window as never as { __deliver(m: Msg): void }).__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...prefs });
     // 偏好里那一页（设置、棋缘……）在菜单里，点进去
     await openSavedTab(page);
+    // 测「下着时认负另开」：门槛调成 0，你下一手就算下着（开局几手内不算认负另测，见 new-game-resign）
+    await page.evaluate(() => (window as never as { __boardGamesFreeMoves(n: number): void }).__boardGamesFreeMoves(0));
     return page;
   }
   const sent = (page: Page, type: string) => page.evaluate((t) => ((window as never as { __sent: Msg[] }).__sent ?? []).filter((m) => m.type === t), type);

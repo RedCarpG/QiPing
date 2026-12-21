@@ -60,6 +60,8 @@ for (const theme of ["light", "dark"])
       await page.goto(`${base}?theme=${theme}`);
       await page.evaluate(() => document.fonts.ready);
       await page.evaluate((ms) => ms.forEach((m) => window.__deliver(m)), [{ type: "prefs", prefs: { ...PREFS, ...sc.prefs }, talkLevel: "normal" }, LEFT]);
+      // 拍「下着时认负另开」：开局几手以内另开不算认负的门槛调成 0，你下一手就算下着
+      await page.evaluate(() => window.__boardGamesFreeMoves(0));
       await page.clock.runFor(800);
       const clickText = (t) => page.evaluate((t) => [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === t && b.offsetParent)?.click(), t);
       if (sc.resign || sc.over) {

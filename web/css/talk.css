@@ -25,7 +25,7 @@
   display: flex;
   align-items: center;
   gap: var(--sp-04);
-  color: color-mix(in srgb, var(--table-text) 72%, transparent);
+  color: color-mix(in srgb, var(--table-text) 86%, transparent);
   text-shadow: 0 0 6px var(--halo);
 }
 .chat.stack .chat-toggle::before,
@@ -224,7 +224,7 @@
   border: 0;
   background: none;
   font-size: var(--fs-100);
-  color: color-mix(in srgb, var(--table-text) 72%, transparent);
+  color: color-mix(in srgb, var(--table-text) 86%, transparent);
   text-decoration: underline 1px color-mix(in srgb, var(--table-text) 30%, transparent);
   text-underline-offset: 0.35em;
 }

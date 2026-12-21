@@ -6,7 +6,8 @@ export interface XiangqiPlay {
   readonly started: boolean;
   /** 性子：带着性子下时她现在的情绪，不带是 null。 */
   readonly temper: string | null;
-  inProgress(): boolean;
+  inProgress(any?: boolean): boolean;
+  ownMoves(): number;
   drawBoard(): void;
   /** 换签（U1）：认输不再问一次；回到还没开局。 */
   resignNow(): void;

@@ -32,12 +32,14 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     server?.close();
   }, 30_000);
 
-  async function open(prefs: Msg = {}, size = { width: 1200, height: 780 }) {
+  async function open(prefs: Msg = {}, size = { width: 1200, height: 780 }, free = 0) {
     const page = await browser.newPage({ viewport: size });
     await pauseClock(page, new Date("2026-12-08T12:00:01+08:00"));
     await page.goto(base);
     await page.waitForFunction(() => !!window.__deliver);
     await page.evaluate((p: Msg) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...prefs });
+    // 开局几手以内另开不算认负：测「下着时认负另开」的调成 0（你下一手就算下着），测门槛本身的传 3
+    await page.evaluate((n: number) => window.__boardGamesFreeMoves(n), free);
     await page.clock.runFor(300);
     return page;
   }
@@ -120,6 +122,18 @@ describe.skipIf(!pw)("认负另开、下完以后回到新局页（页面）", (
     expect(await confirmShown(page)).toBe(false);
     expect(await np(page)).toBe(true);
     expect(await resignedLine(page)).toBe(null);
+    await page.close();
+  }, 30_000);
+
+  it("开局你下了 3 手以内（天元那一子不算）：另开一局不问认负、直接清盘，不进棋录", async () => {
+    const page = await open({ motion: "off", sides: { gomoku: "first" } }, undefined, 3);
+    await playOne(page);
+    await page.click("#modeline");
+    await page.clock.runFor(300);
+    expect(await confirmShown(page)).toBe(false);
+    expect(await np(page)).toBe(true);
+    expect(await resignedLine(page)).toBe(null);
+    expect(await sent(page, "game-end")).toHaveLength(0);
     await page.close();
   }, 30_000);
 
