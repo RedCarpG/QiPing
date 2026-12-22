@@ -183,13 +183,17 @@ describe.skipIf(!pw)("游历：解局（页面）", () => {
     await page.close();
   });
 
-  it("一盘里解局没有「用」，按 J 不起作用", { timeout: 60_000 }, async () => {
+  it("一盘里也能用：按 J 标出这一手该下的点、报给插件、她说一句", { timeout: 60_000 }, async () => {
     const page: any = await openLevel(inGame({ cards: ["jieju"] }));
     await page.clock.runFor(300);
-    expect(await useCards(page)).toEqual([]);
+    expect(await useCards(page)).toEqual(["jieju"]);
     await page.focus("#board");
     await page.keyboard.press("j");
-    expect(await sent(page)).toEqual([]);
+    expect(await sent(page)).toMatchObject([{ type: "journey-use", card: "jieju", at: 0 }]);
+    expect((await snap(page)).say ?? "").toContain("解局：这一手下在");
+    // 一关一次
+    await page.keyboard.press("j");
+    expect((await sent(page)).length).toBe(1);
     await page.close();
   });
 });

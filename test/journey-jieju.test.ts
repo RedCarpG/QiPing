@@ -70,10 +70,10 @@ describe("卡的第三级「化」", () => {
 });
 
 describe("解局", () => {
-  it("一开始就在卡池里；只在题里起作用、不归路数、看得见", () => {
+  it("一开始就在卡池里；题里、一盘里都能用、不归路数、看得见", () => {
     const c = cardById("jieju")!;
     expect(START_POOL).toContain("jieju");
-    expect([c.game, c.kind, c.applies, c.way, c.use]).toEqual(["gomoku", "see", ["puzzle"], undefined, true]);
+    expect([c.game, c.kind, c.applies, c.way, c.use]).toEqual(["gomoku", "see", ["puzzle", "game"], undefined, true]);
     expect(REVEAL_STEPS.slice(0, 2)).toEqual([1, 2]);
     expect(REVEAL_STEPS[2]).toBeGreaterThan(20);
   });
@@ -95,7 +95,7 @@ describe("解局", () => {
     expect(() => useCard(run, "first")).toThrow(/不是用的/);
     expect(() => useCard(inPuzzle(["first"]), "jieju")).toThrow(/手上没有/);
     expect(() => useCard(run, "jieju", { at: -1 })).toThrow(/第几手/);
-    expect(() => useCard(inGame(["jieju"]), "jieju")).toThrow(/用不上/);
+    expect(useCard(inGame(["jieju"]), "jieju", { at: 3 }).cards).not.toContain("jieju");
     expect(() => useCard({ ...run, phase: "map", level: null }, "jieju")).toThrow(/不在一关/);
   });
 

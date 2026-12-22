@@ -107,15 +107,33 @@ describe("卡：一张一组（§4.4）", () => {
     expect(plain.move(quiet).failed).toBe(true);
   });
 
+  it("题里别的卡也挡错：先手挡头一手下错的那一次，双子、浅算各挡一次，都用完才轮到悔一手；重放得一样", () => {
+    const p = BANK.find((q) => q.kind === "vcf" && q.n === 3)!;
+    const quiet = [0, 14, 210, 224].find((i) => !p.b.includes(nameOf(i)) && !p.w.includes(nameOf(i)))!;
+    const rules = R(["first", "double", "undo"], p.turn === "w" ? W : B, "puzzle");
+    const lv = new PuzzleLevel(p, rules);
+    expect([lv.move(quiet).by, lv.move(quiet).by, lv.move(quiet).by]).toEqual(["first", "spare", "undo"]);
+    expect([lv.errors, lv.move(quiet).forgiven, lv.errors]).toEqual([0, undefined, 1]);
+    const back = replayPuzzle(p, rules, lv.log);
+    expect([back.errors, back.spareLeft, back.undoLeft, back.firstFree]).toEqual([1, 0, 0, false]);
+  });
+
   it("双子：一手下两颗，两颗都落完才判；第二颗不能和第一颗在同一条线上隔 4 格以内；每关一次", () => {
     const g = playOut(new LevelGame(GAME, R(["double"])), ["H8", "A1", "I8", "A2", "J8", "A3", "K8", "A4"]);
     expect(g.startDouble()).toBe(true);
+    expect(g.shutCells()).toEqual([]);
     expect(g.play(at("H12")).again).toBe(true);
     expect(g.over).toBe(false);
+    // 第二颗下不了的空格报给棋盘盖一层：同一条线上隔 4 格以内的，有子的不算
+    const shut = g.shutCells().map(nameOf);
+    expect(shut).toEqual(expect.arrayContaining(["H11", "D12", "L12", "G13"]));
+    expect(shut).not.toContain("G8");
+    expect(shut).not.toContain("H8");
     expect(g.play(at("H11")).ok).toBe(false);
     expect(g.play(at("D12")).ok).toBe(false);
     const r = g.play(at("G8"));
     expect(r.result).toBe("win");
+    expect(g.shutCells()).toEqual([]);
     expect(g.yourMoves).toBe(5);
     const h = new LevelGame(GAME, R(["double"]));
     h.startDouble();

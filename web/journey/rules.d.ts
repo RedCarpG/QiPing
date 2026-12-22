@@ -7,6 +7,8 @@ export interface LevelRules {
   exactHer: boolean;
   renjuHer: boolean;
   rocksPick: boolean;
+  /** 每几手落一块石头（落石磨过是 8）。 */
+  rockEvery: number;
   /** 借石：你能借几块（0 不借、1 一条线一块、LEND_ALL 不限）；她能借几块（现在总是 0）。 */
   lend: number;
   lendHer: number;
@@ -26,6 +28,12 @@ export interface LevelRules {
   firstFine: boolean;
   blind: boolean;
   roomy: number;
+  /** 一盘里宽裕多几手。 */
+  roomyGame: number;
+  /** 题里多错几次（双子、浅算）。 */
+  spare: number;
+  /** 题里头一手下错不算（先手）。 */
+  firstFree: boolean;
   double: number;
   doubleFree: boolean;
   undo: number;
@@ -35,6 +43,10 @@ export interface LevelRules {
 export const ROCK: 3;
 export const CENTER: number;
 export const ROCK_EVERY: number;
+export const ROCK_EVERY_FINE: number;
+export const SMALL_LIMIT: number;
+export const ROOMY_MAX: number;
+export const SMALL_RUNG: number;
 export const MIRROR_MOVES: number;
 export const MIRROR_FINE: number;
 export const WALL_ROCKS: number;

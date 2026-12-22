@@ -897,17 +897,6 @@ export function handicapFen(kind, giver) {
   return pos.fen();
 }
 
-/** 结果的原因。 */
-export const REASONS = {
-  mate: "将死",
-  stalemate: "困毙",
-  resign: "认输",
-  rule60: "60 回合没吃子",
-  repetition: "三次重复",
-  agreed: "双方同意",
-  material: "双方都没有进攻的子",
-};
-
 /** 走完以后能被 mover 一方「捉」的对方的子（编号）：§1.3 的「捉」。 */
 export function chasedBy(pos, mover) {
   const out = new Set();

@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { PluginGameStart } from "cirra-plugins-kit/api";
 import { askText } from "../src/ask-text.js";
+import plugin from "../src/index.js";
 import { cleanText, parse } from "../src/protocol.js";
+import { Records } from "../src/records.js";
 import { emptyStats, endKind, loadStats, summary, tally } from "../src/stats.js";
 import { emptyBond } from "../src/bond.js";
 import { emptyLedger, guideEvents } from "../src/ledger.js";
@@ -44,6 +46,37 @@ describe("光影：城市和天气报给页面（src/sky.ts）", () => {
     const f = fake({ weatherOk: false });
     f.page({ type: "ready" });
     expect(f.posts.filter((p) => p.type === "sky")).toEqual([{ type: "sky", place: { lat: 30.27, lon: 120.16 }, weather: null }]);
+  });
+});
+
+describe("页面消息、关插件", () => {
+  it("一条消息处理到一半出错：不往主线抛，记一条、⚠ 一行；后面的照样收，同一种下次成了 ⚠ 去掉", () => {
+    const f = fake();
+    f.page({ type: "ready" });
+    const boom = vi.spyOn(Records.prototype, "clear").mockImplementationOnce(() => {
+      throw new Error("磁盘满了");
+    });
+    try {
+      expect(() => f.page({ type: "clear-records" })).not.toThrow();
+      expect(f.problems.filter((p) => p.startsWith("page-msg:"))).toEqual(["page-msg: 有一步没处理好：磁盘满了"]);
+      expect(f.warns.some((w) => w.includes("clear-records"))).toBe(true);
+      f.posts.length = 0;
+      f.page({ type: "bond" });
+      expect(f.posts.some((p) => p.type === "bond")).toBe(true);
+      expect(f.cleared).not.toContain("page-msg");
+      f.page({ type: "clear-records" });
+      expect(f.cleared).toContain("page-msg");
+    } finally {
+      boom.mockRestore();
+    }
+  });
+
+  it("小窗开着时关插件：不再听天气", () => {
+    const f = fake();
+    f.page({ type: "ready" });
+    expect(f.weatherListeners()).toBe(1);
+    plugin.deactivate?.();
+    expect(f.weatherListeners()).toBe(0);
   });
 });
 
@@ -3183,6 +3216,26 @@ describe("封盘（docs/board-games-ui.md U2）", () => {
       f.page({ type: "unseal", game: "gomoku" });
     }
     expect(f.reacts.slice(said).filter((r) => r.line?.kind === "seal-back")).toHaveLength(1);
+  });
+
+  it("封着的那盘排到 200 局以外：开新局不删它的记录，切回来接着记同一份", { timeout: 60_000 }, () => {
+    const f = fake({ now: ticking() });
+    f.page({ type: "ready" });
+    f.begin();
+    f.play(4);
+    const id = f.index()[0].id;
+    f.page({ type: "seal", game: "gomoku", snap: SNAP(4) });
+    const old = f.index().length;
+    for (let k = 0; k < 201; k++) {
+      f.page({ type: "game-start", game: "go", level: "normal", mode: "play", herColor: "white", by: "page", size: 9, handicap: 0 });
+      f.page({ type: "go-move", turn: 1, cell: 20, by: "you", captured: 0 });
+    }
+    expect(old).toBe(1);
+    expect(f.index()).toHaveLength(201);
+    f.page({ type: "unseal", game: "gomoku" });
+    f.play(6, 4);
+    f.page(end({ moves: 6, yourMoves: 3 }));
+    expect(f.index().find((r: { id: string }) => r.id === id)).toMatchObject({ turns: 6, result: "you" });
   });
 
   it("封着五子棋去下象棋：象棋另开一份记录，五子棋那份不动；象棋下完不碰五子棋封着的那盘", () => {

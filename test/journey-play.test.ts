@@ -23,6 +23,8 @@ function host(o: { stage?: number; nextLeg?: () => void; seed?: number } = {}) {
   const lines: string[] = [];
   const speaks: { kind: string; weight?: string; fallback?: unknown }[] = [];
   const rounds: string[] = [];
+  /** 台词和模型那一句的先后（line:<id>、speak:<kind>）。 */
+  const order: string[] = [];
   const bond: BondData = emptyBond();
   let t = 1_700_000_000_000;
   const h = createJourneyHost({
@@ -35,14 +37,14 @@ function host(o: { stage?: number; nextLeg?: () => void; seed?: number } = {}) {
     bond: () => bond,
     saveBond: () => {},
     sendBond: () => {},
-    line: (id) => (lines.push(id), id),
-    speak: (req) => void speaks.push(req as never),
+    line: (id) => (lines.push(id), order.push(`line:${id}`), id),
+    speak: (req) => void (speaks.push(req as never), order.push(`speak:${req.kind}`)),
     round: (s) => void rounds.push(s),
     setContext: () => {},
     leave: () => {},
   });
   const last = () => posts.filter((p) => p.type === "journey").at(-1).view;
-  return { h, store, posts, lines, speaks, rounds, bond, last };
+  return { h, store, posts, lines, speaks, rounds, order, bond, last };
 }
 
 /** 照规则「赢」一关的事件：题照主线做；一盘她下角上的闲着（插件只核规则和输赢）。 */
@@ -169,9 +171,64 @@ describe("游历的编排（§5）", () => {
     expect(a.lines).toEqual(expect.arrayContaining(["journey-trap", "journey-hurry"]));
     // 没过、到此为止：走完了一趟（放弃不算），卡池多一张「投石」（石阵的另一半）
     a.h.onMessage({ type: "journey-finish", result: "lose", why: "", log: [], ms: 1000, board: null, moves: 0, trapped: false });
-    expect(a.lines).toContain("journey-fail");
+    // 没过：她用模型说一句（叫不了时退回台词），带着为什么没过
+    expect(a.speaks.at(-1)).toMatchObject({ kind: "moment", weight: "must", fallback: { kind: "journey-fail" } });
     a.h.onMessage({ type: "journey-quit" });
     expect(a.store.data.unlocked).toContain("toss");
+    // 卡池多了一张先说，这一趟的结语在最后（她只留最新一句）
+    expect(a.order.at(-1)).toBe("speak:ending");
+    expect(a.order.at(-2)).toBe("line:journey-unlock");
+  });
+});
+
+describe("游历里她开口的几处", () => {
+  it("手数只剩三手：一句台词", () => {
+    const a = host();
+    a.h.onMessage({ type: "journey-start", serious: 0 });
+    a.h.onMessage({ type: "journey-pick", id: null, drop: null });
+    a.h.onMessage({ type: "journey-choose", node: "0-0" });
+    a.h.onMessage({ type: "journey-moment", key: "tight" });
+    expect(a.lines).toContain("journey-tight");
+  });
+
+  it("一盘开打她说一句（下了赌注换一句），题只念台词；茶歇坐下也说一句", () => {
+    const a = host();
+    a.h.onMessage({ type: "journey-start", serious: 0 });
+    a.h.onMessage({ type: "journey-pick", id: null, drop: null });
+    const run = a.store.data.active!;
+    // 直接摆到各种格上：编排只看这一格是什么
+    const byType = (t: string) => run.map.layers.flat().find((n: any) => n.type === t)!;
+    const stand = (id: string) => {
+      const from = run.map.layers.flat().find((n: any) => n.next.includes(id))!;
+      a.store.data.active = { ...a.store.data.active!, phase: "map", level: null, offer: null, at: from.id, path: [from.id] };
+    };
+    const game = byType("game");
+    stand(game.id);
+    a.h.onMessage({ type: "journey-choose", node: game.id });
+    expect(a.speaks.at(-1)).toMatchObject({ kind: "moment", fallback: { kind: "journey-game" } });
+    expect((a.speaks.at(-1) as any).event).toContain("这一盘要开始了");
+    const tea = byType("tea");
+    stand(tea.id);
+    a.h.onMessage({ type: "journey-choose", node: tea.id });
+    // 再往上一层就是关主的茶歇换一组台词
+    const top = tea.next.some((id: string) => run.map.layers.flat().find((n: any) => n.id === id)?.type === "boss");
+    expect(a.speaks.at(-1)).toMatchObject({ kind: "moment", fallback: { kind: top ? "journey-tea-top" : "journey-tea" } });
+    expect((a.speaks.at(-1) as any).event).toContain("茶歇");
+  });
+
+  it("拿一张正好凑成一路：她说一句，带成的那条规则的名字", () => {
+    const a = host();
+    a.h.onMessage({ type: "journey-start", serious: 0 });
+    a.h.onMessage({ type: "journey-pick", id: null, drop: null });
+    const said: Record<string, string | number>[] = [];
+    const b = createJourneyHost({ cirra: { log: { info() {}, warn() {}, error() {} }, games: {} as never }, store: a.store, post: () => {}, now: () => 0, seed: () => 1, access: () => accessOf({ stage: 1, unlocked: [] }), bond: () => a.bond, saveBond() {}, sendBond() {}, line: (id, v) => (id === "journey-way" && said.push(v ?? {}), id), speak: () => {}, round: () => {}, setContext: () => {}, leave: () => {} });
+    a.store.data.active = { ...a.store.data.active!, cards: ["first", "charge"], phase: "pick", offer: { kind: "pick", cards: ["double", "roomy", "rocks"] } };
+    b.onMessage({ type: "journey-pick", id: "double", drop: null });
+    expect(said).toEqual([{ way: "先机" }]);
+    // 没成路的不说
+    a.store.data.active = { ...a.store.data.active!, cards: ["first"], phase: "pick", offer: { kind: "pick", cards: ["double", "roomy", "rocks"] } };
+    b.onMessage({ type: "journey-pick", id: "roomy", drop: null });
+    expect(said.length).toBe(1);
   });
 });
 

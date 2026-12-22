@@ -52,12 +52,17 @@ export class LevelGame {
   nextRock(): { at: number; cell: number | null; pick?: boolean; her?: boolean } | null;
   /** 关主带石阵：落石她挑。 */
   herRocks: boolean;
+  every: number;
+  /** 她挑好的下一块落在哪（提前一手亮出来）；没有是 null。 */
+  herNext: number | null;
   startDouble(): boolean;
   play(i: number): { ok: boolean; why?: string; over?: boolean; result?: string; again?: boolean };
   herPlay(i: number): { ok: boolean; why?: string; over?: boolean; result?: string };
   undo(): boolean;
   apply(e: LevelEvent): boolean;
   hidden(): Set<number>;
+  /** 双子、先机的第二颗下不了的空格；别的时候是空的。 */
+  shutCells(): number[];
 }
 export function replayLevel(spec: LevelSpec, rules: LevelRules, log: unknown): { game: LevelGame; ok: boolean };
 export function fitsSmall(p: PuzzleSpec): boolean;
@@ -72,6 +77,8 @@ export class PuzzleLevel {
   run: PuzzleRun;
   errors: number;
   undoLeft: number;
+  spareLeft: number;
+  firstFree: boolean;
   usedUndo: boolean;
   foreseeLeft: number;
   useForesee(): boolean;
@@ -80,7 +87,7 @@ export class PuzzleLevel {
   log: LevelEvent[];
   readonly you: number;
   readonly yours: number[];
-  move(i: number): MoveResult & { failed?: boolean; forgiven?: boolean };
+  move(i: number): MoveResult & { failed?: boolean; forgiven?: boolean; by?: "first" | "spare" | "undo" };
 }
 export function revealLine(lv: PuzzleLevel, steps: number): { s: number; n: number; color: number }[] | null;
 export function replayPuzzle(p: PuzzleSpec, rules: LevelRules, log: unknown, solver?: Solver): PuzzleLevel;

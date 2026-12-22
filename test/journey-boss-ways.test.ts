@@ -44,21 +44,33 @@ describe("关主带的路数", () => {
 });
 
 describe("石阵（捉弄）：每 10 手落一块，落点她挑", () => {
-  it("第 10、20 手落下，落在 herRockCell 挑的那一点（你最想下的）；下一块写「她挑」", () => {
+  it("第 10、20 手落下；落点提前一手定在 herRockCell 挑的那一点（你最想下的）、亮出来", () => {
     const g = new LevelGame(bossSpec("stone"), rules());
     expect(g.nextRock()).toEqual({ at: ROCK_EVERY, cell: null, her: true });
     playTo(g, ROCK_EVERY - 1);
-    const before = Int8Array.from(g.cells);
-    playTo(g, ROCK_EVERY);
+    const want = herRockCell(g.cells, B, g.rules);
+    expect(g.nextRock()).toEqual({ at: ROCK_EVERY, cell: want, her: true });
+    expect(g.cells[want!]).toBe(0);
     // 第 4 步起开局她先摆一块石墙（成路），落石是第二块
     expect(g.rocks[0]).toMatchObject({ at: 0, by: "herWall" });
-    const fell = g.rocks[1];
-    const want = herRockCell(g.cells.map((c, i) => (i === fell?.cell ? 0 : c)), B, g.rules);
-    expect(fell).toEqual({ at: ROCK_EVERY, cell: want, by: "her" });
-    expect(before[want!]).toBe(0);
+    // 这一手下在别处：石头照亮出来的那一格落
+    playTo(g, ROCK_EVERY);
+    expect(g.rocks[1]).toEqual({ at: ROCK_EVERY, cell: want, by: "her" });
     expect(g.cells[want!]).toBe(ROCK);
+    expect(g.herNext).toBeNull();
     playTo(g, 2 * ROCK_EVERY);
     expect(g.rocks.map((r) => r.by)).toEqual(["herWall", "her", "her"]);
+  });
+
+  it("亮出来的那一格先被占住，这一块就不落", () => {
+    const g = new LevelGame(bossSpec("stone"), rules());
+    playTo(g, ROCK_EVERY - 1);
+    const want = g.herNext!;
+    const r = g.turn === g.you ? g.play(want) : g.herPlay(want);
+    expect(r.ok).toBe(true);
+    expect(g.seq.length).toBe(ROCK_EVERY);
+    expect(g.rocks.map((k) => k.by)).toEqual(["herWall"]);
+    expect([g.cells[want], g.herNext]).toEqual([g.seq.at(-1)![1], null]);
   });
 
   it("她挑的点是你要连成的那一点：你活四了，石头堵在你那一头", () => {

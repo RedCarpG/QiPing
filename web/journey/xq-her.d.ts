@@ -29,7 +29,6 @@ export interface XqBoss {
 export const XQ_BOSSES: XqBoss[];
 export function xqBossById(id: string): XqBoss | null;
 export function xqRungAt(k: number): { id: string };
-export function xqRungIndex(id: string): number;
 export const THINK_MS: number;
 export const TRAP_GAIN: number;
 export const GUARD_LOSS: number;

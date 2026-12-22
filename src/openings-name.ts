@@ -11,8 +11,6 @@ import { extra } from "./style-parts.js";
 
 /** 同一路下了这么多次（还没有名字）她就起一个。 */
 export const NAME_AFTER = 3;
-/** 开局名最多留这么多个。 */
-export const MAX_NAMES = 40;
 
 export interface PastGameLite {
   you: string;

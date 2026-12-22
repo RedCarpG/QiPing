@@ -1,7 +1,6 @@
 // feel-flame.js 的类型（测试从 TypeScript 引它时用这份）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Flame = "brazier" | "oil";
-export const FLAMES: readonly Flame[];
 export const FLAME: Readonly<{
   brazier: Readonly<{ amp: number; waves: readonly (readonly number[])[]; flare: Readonly<{ gain: number; rise: number; decay: number }>; drift: readonly (readonly number[])[]; gust: null }>;
   oil: Readonly<{ amp: number; waves: readonly (readonly number[])[]; flare: null; drift: readonly (readonly number[])[]; gust: Readonly<{ every: number; p: number; dur: number; lean: readonly number[]; dip: number }> }>;

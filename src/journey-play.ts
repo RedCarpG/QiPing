@@ -65,6 +65,8 @@ export function createJourneyHost(o: JourneyDeps) {
   /** 这一关不是头一回打：新规矩是吃了一份干粮重来，旧一趟是「再来一次」。 */
   const again = (run: Run) => (isV2(run) ? "吃了一份干粮，重来" : "再来一次");
   const bossOf = (run: Run) => runBoss(run);
+  /** 现在这一格往上一层就是关主（茶歇多半在关主前一层）。 */
+  const nextIsBoss = (run: Run) => (run.at ? (nodeById(run.map, run.at)?.next ?? []).some((id) => nodeById(run.map, id)?.type === "boss") : false);
 
   function context(run: Run | null) {
     if (!run || run.end) return o.setContext(null);
@@ -132,6 +134,21 @@ export function createJourneyHost(o: JourneyDeps) {
               maxChars: 40,
               fallback: { kind: `journey-boss-${boss.id}` },
             });
+          } else if (e.run.level?.spec.type === "game" && !hush(e.run)) {
+            // 一盘开打（局、守、精英的局、奇遇）：她说一句，路上的天、地名在 runFacts 里；题只说台词（普通的题不叫模型）
+            const level = `${e.attempt > 1 ? "再来一次，" : ""}${levelText(e.run, node.id)}`;
+            const wager = e.run.level.wager ? cardById(e.run.level.wager)?.name : null;
+            o.speak({
+              kind: "moment",
+              weight: "must",
+              turn: 0,
+              state: runFacts(e.run),
+              event: `主人走到${levelText(e.run, node.id)}，这一盘要开始了${e.attempt > 1 ? `（${again(e.run)}）` : ""}${wager ? `。他下了赌注，多背一张诅咒「${wager}」` : ""}。对面坐的是她。`,
+              style: `一句开打前的话，像一路同行的人随口说的；可以带一句路上的天或这一层的地名，不报规则、不念第几层。${wager ? "他敢下赌注，可以接这个茬。" : ""}`,
+              filler: false,
+              maxChars: 30,
+              fallback: wager && e.attempt === 1 ? { kind: "journey-wager" } : { kind: "journey-game", values: { level } },
+            });
           } else o.line("journey-level", { level: `${e.attempt > 1 ? "再来一次，" : ""}${levelText(e.run, node.id)}` });
           break;
         }
@@ -159,8 +176,43 @@ export function createJourneyHost(o: JourneyDeps) {
           } else o.line("journey-pass");
           break;
         }
-        case "failed":
-          if (e.retries > 0) o.line("journey-fail");
+        case "failed": {
+          // 这一趟到头了（干粮吃完）：下面 end 那一句
+          if (e.retries <= 0) break;
+          if (hush(e.run)) {
+            o.line("journey-fail");
+            break;
+          }
+          const lostWager = !!e.run.level?.wager;
+          o.speak({
+            kind: "moment",
+            weight: "must",
+            turn: 0,
+            state: runFacts(e.run),
+            event: `主人没过${levelText(e.run, e.node)}${e.why ? `：${e.why}` : ""}。${isV2(e.run) ? `吃了一份干粮，还剩 ${e.retries} 份` : `还有 ${e.retries} 次再来一次`}${lostWager ? "；这一关的赌注还背着" : ""}。`,
+            style: "一句。可以挤兑他一下，也可以让他再来，别说教、别讲棋。",
+            filler: false,
+            maxChars: 30,
+            fallback: { kind: "journey-fail" },
+          });
+          break;
+        }
+        case "tea":
+          if (hush(e.run)) break;
+          o.speak({
+            kind: "moment",
+            weight: "must",
+            turn: 0,
+            state: runFacts(e.run),
+            event: `主人走到茶歇，这一格不下棋，坐下歇脚、挑一样带走（补干粮、讨一次悔棋、磨一张卡、去一张卡）。再往上${nextIsBoss(e.run) ? "就是顶上当关主的她" : "还有几关"}。`,
+            style: "一两句歇脚时的闲话，像和他一起坐下喝茶：路上的天、这一层的地名、刚才那几关都可以聊，不催他、不讲规则。",
+            filler: false,
+            maxChars: 50,
+            fallback: { kind: nextIsBoss(e.run) ? "journey-tea-top" : "journey-tea" },
+          });
+          break;
+        case "tight":
+          o.line("journey-tight");
           break;
         case "end": {
           const r = e.run;
@@ -168,6 +220,11 @@ export function createJourneyHost(o: JourneyDeps) {
           if (r.end?.why === "clear") bondAdd("clear");
           const boss = bossOf(r);
           const how = r.end?.why === "clear" ? "打通了" : r.end?.why === "quit" ? "放弃了" : "输在了这一关";
+          // 卡池多了哪几张先说，这一趟的结语留在最后：她只留最新一句，终局画面上该是结语
+          for (const id of e.unlocked) {
+            const c = cardById(id);
+            if (c) o.line("journey-unlock", { card: c.name });
+          }
           o.speak(
             {
               kind: "ending",
@@ -178,12 +235,6 @@ export function createJourneyHost(o: JourneyDeps) {
               maxChars: 50,
               ...(r.end?.why === "clear" ? { emotion: "surprised" as const } : {}),
               fallback: r.end?.why === "clear" ? { kind: "journey-clear" } : { kind: "journey-out", values: { layer: (r.end?.layer ?? 0) + 1 } },
-            },
-            () => {
-              for (const id of e.unlocked) {
-                const c = cardById(id);
-                if (c) o.line("journey-unlock", { card: c.name });
-              }
             },
           );
           o.round(`游历（${gameName}）${how}：第 ${(r.end?.layer ?? 0) + 1} 层，关主「${boss.name}」，${e.entry.minutes} 分钟`);
@@ -218,6 +269,7 @@ export function createJourneyHost(o: JourneyDeps) {
           break;
         }
         case "picked":
+          if (e.way) o.line("journey-way", { way: e.way });
           break;
       }
     }

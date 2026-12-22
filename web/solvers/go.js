@@ -340,8 +340,6 @@ export class GoLifeSolver {
   }
 }
 
-/** 格子号 → 内部下标（停一手 −1 → 0）。 */
-export const ptOf = (b, cell) => (cell === PASS_CELL || cell === null || cell === undefined ? 0 : b.pt(cell));
 /** 内部下标 → 格子号（0 → −1）。 */
 export const cellOfPt = (b, p) => (p ? b.cell(p) : PASS_CELL);
 

@@ -16,7 +16,7 @@ import { activate } from "../src/index.js";
 import manifest from "../plugin.json" with { type: "json" };
 import { fakeTalk } from "./fake-talk.js";
 import { createStandalone } from "./host.js";
-import { idbStore, isTauri, localJournal, replayJournal, Saver, tauriSaveAs, tauriStore } from "./persist.js";
+import { idbStore, isTauri, keepStorage, localJournal, replayJournal, Saver, tauriSaveAs, tauriStore } from "./persist.js";
 import { vfs } from "./shims/fs.js";
 import { opponentFile } from "./wording.js";
 import type { Bridge } from "./window.js";
@@ -42,6 +42,7 @@ const saveTo = desktop && !loaded ? { loadAll: async () => [], save: async () =>
 const saver = new Saver(vfs, saveTo, {
   onError: (e) => bridge.problem("save", desktop ? "存档存不进文件夹" : "存档存不进浏览器", e instanceof Error ? e.message : String(e)),
   onOk: () => bridge.problem("save", null),
+  ...(desktop ? {} : { onSaved: keepStorage() }),
 });
 bridge.flush = () => saver.flush();
 // 上次关页面时没来得及存进 IndexedDB 的：补上，存上了马上清掉日记（不然哪天没走 pagehide 就关了，下次会拿旧的盖新的）

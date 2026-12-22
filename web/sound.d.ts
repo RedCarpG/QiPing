@@ -34,7 +34,6 @@ export interface Sound {
   dispose(): void;
 }
 export function useSound(s: Pick<Sound, "cue"> | null): void;
-export function soundNow(): Sound | null;
 export function cue(kind: string, o?: { at?: number } & Record<string, unknown>): boolean;
 /** 打开菜单时「底」压多少（dB）、低通到多少（Hz）、平时低通开到多少、压下去和回来各多久（秒）。 */
 export const DUCK: { readonly db: number; readonly hz: number; readonly open: number; readonly time: number; readonly back: number };

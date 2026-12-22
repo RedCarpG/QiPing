@@ -2,7 +2,7 @@
 // 和 Node 的 fs 对得上的那几样（出错带 code、mkdir recursive、rename 覆盖、readdir withFileTypes），json-file.ts 那套「读不出来放到一边」在它上面照样走。
 import { describe, expect, it, vi } from "vitest";
 import { MemFs, normalize } from "../standalone/memfs.js";
-import { localJournal, memoryStore, replayJournal, Saver } from "../standalone/persist.js";
+import { keepStorage, localJournal, memoryStore, replayJournal, Saver } from "../standalone/persist.js";
 import * as path from "../standalone/shims/path.js";
 import { cpus } from "../standalone/shims/os.js";
 import { spawn } from "../standalone/shims/child_process.js";
@@ -196,6 +196,29 @@ describe("存回去（standalone/persist.ts）", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("下完过一局（stats.json 存上了）才请浏览器别清存档，只请一次；答应过的不再请，没有接口、出错都不抛", async () => {
+    const stats = [{ path: "/board-games/stats.json", data: "{}" }];
+    const manager = (already: boolean) => ({ persisted: vi.fn(async () => already), persist: vi.fn(async () => true) });
+    const a = manager(false);
+    const fs = new MemFs();
+    fs.mkdirSync("/board-games", { recursive: true });
+    const s = new Saver(fs, memoryStore(), { delay: 0, onSaved: keepStorage(a) });
+    fs.writeFileSync("/board-games/prefs.json", "{}");
+    await s.flush();
+    expect(a.persisted).not.toHaveBeenCalled();
+    fs.writeFileSync("/board-games/stats.json", "{}");
+    await s.flush();
+    fs.writeFileSync("/board-games/stats.json", '{"v":1}');
+    await s.flush();
+    await vi.waitFor(() => expect(a.persist).toHaveBeenCalledTimes(1));
+    s.dispose();
+    const b = manager(true);
+    await keepStorage(b)(stats);
+    expect(b.persist).not.toHaveBeenCalled();
+    await expect(keepStorage({})(stats)).resolves.toBeUndefined();
+    await expect(keepStorage({ persist: () => Promise.reject(new Error("不行")) })(stats)).resolves.toBeUndefined();
   });
 
   it("关页面那一刻的日记（localStorage）：记下没存上的，下次开页面补进内存文件系统、交给 Saver 存", async () => {

@@ -31,7 +31,6 @@ export function goFacts(o: GoStart & { moves: number[]; you: number }): GoFact[]
 export function goTurningPoints(o: GoStart & { moves: number[]; you: number; scores?: (number | null)[]; losses?: (number | null)[]; facts?: GoFact[] }): GoPoint[];
 export function goLineStep(game: Game, line: number[], k: number): { cells: Int8Array; ghosts: number[]; labels: { s: number; n: number; cur: boolean }[]; moves: number[] };
 export function goLineGhosts(game: Game, line: number[]): { cells: Int8Array; ghosts: number[]; labels: { s: number; n: number }[]; moves: number[] };
-export function lineCoords(line: number[], size: number): string;
 export function goPointLabel(o: { turn: number; cell: number; size: number; by: "you" | "her"; kind: GoPointKind; errors?: TacticError[]; good?: TacticGood[]; captured?: number }): string;
 export function goDotClass(kind: string): "bad" | "good" | "near";
 export function goPlyLine(o: { turn: number; cell: number; size: number; by: "you" | "her"; grade: string | null; errors?: TacticError[]; captured?: number }): string;

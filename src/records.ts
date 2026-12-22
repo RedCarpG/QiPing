@@ -1,6 +1,6 @@
 // 对局记录（docs/minigames-ai.md §3.10）：插件数据目录 records/ 下，一局一个文件（按月分文件夹），records/index.json 每局一行摘要。
 // 记走子、她这局说的（台词和模型的都记，照主线回传的）、你问的（侧边栏、桌宠输入框）、复盘讲过的；通知、别的闲聊插件收不到，自然不进。
-// 写：开局建文件；每一手、每一句攒 2 秒写一次，一局完了、关小窗马上写。留最近 200 局，开局时删掉更早的。
+// 写：开局建文件；每一手、每一句攒 2 秒写一次，一局完了、关小窗马上写。留最近 200 局，开局时删掉更早的（封着的那几盘不删）。
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -176,6 +176,8 @@ export interface RecordsOptions {
   rng?: () => number;
   keep?: number;
   flushMs?: number;
+  /** 这一局是不是封着（还要接着下）：清旧记录时不删。 */
+  sealed?: (id: string) => boolean;
   /** 写失败时（磁盘满了这类）。 */
   onError?: (e: unknown) => void;
 }
@@ -186,6 +188,7 @@ export class Records {
   private readonly rng: () => number;
   private readonly keep: number;
   private readonly flushMs: number;
+  private readonly sealed: (id: string) => boolean;
   private readonly onError: (e: unknown) => void;
   private rows: IndexRow[];
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -197,6 +200,7 @@ export class Records {
     this.rng = opts.rng ?? Math.random;
     this.keep = opts.keep ?? KEEP;
     this.flushMs = opts.flushMs ?? FLUSH_MS;
+    this.sealed = opts.sealed ?? (() => false);
     this.onError = opts.onError ?? (() => {});
     this.rows = this.readIndex();
   }
@@ -277,7 +281,10 @@ export class Records {
   }
 
   private prune() {
-    const gone = this.rows.splice(this.keep);
+    // 封着的那几局排在 keep 局以外也留着，解了封的下次开局再清
+    const old = this.rows.splice(this.keep);
+    this.rows.push(...old.filter((r) => this.sealed(r.id)));
+    const gone = old.filter((r) => !this.sealed(r.id));
     for (const r of gone) {
       const f = this.fileOf(r.id);
       if (f) rmSync(f, { force: true });

@@ -3,7 +3,6 @@
 // 默认不写进长期记忆（设置里能开：开了一周写一句小结，要插件有长期记忆的权限）。
 
 import { existsSync, readFileSync } from "node:fs";
-import { writeJsonAtomic } from "./json-file.js";
 import type { Ply } from "./plies.js";
 import type { Level, Mode } from "./talk-text.js";
 
@@ -97,10 +96,6 @@ export function loadStyle(file: string): StyleData {
   } catch {
     return emptyStyle();
   }
-}
-
-export function saveStyle(file: string, data: StyleData) {
-  writeJsonAtomic(file, data, 1);
 }
 
 export function addGame(data: StyleData, game: StyleGame): StyleData {

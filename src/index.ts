@@ -176,7 +176,7 @@ export function activate(
   const debuggable = opts.debug !== false;
   if (!debuggable) S.prefs.debug = { ...DEBUG_OFF };
   S.style = loadStyle(styleFile);
-  const records = new Records(cirra.data.path("records"), { rng, now, onError: (e) => cirra.log.warn("对局记录没写上", e) });
+  const records = new Records(cirra.data.path("records"), { rng, now, sealed: (id) => sealedRecord(id), onError: (e) => cirra.log.warn("对局记录没写上", e) });
   // 封盘（docs/board-games-ui.md U2）：seals.json 存页面摆回来用的样子、记录 id、开局那一条；放下、接着、重建在 src/seal-host.ts
   const seals = new Seals(cirra.data.path("seals.json"), { report: (text, hint) => cirra.problems.report("seals", text, hint), clear: () => cirra.problems.clear("seals"), now });
   /** 现在下着的这一局的开局那一条（重建用）、页面最近报的样子（关窗时封起来用）。 */
@@ -835,7 +835,7 @@ export function activate(
   };
 
   // ── 封盘（src/seal-host.ts，docs/board-games-ui.md §2、U2）：每种棋各留一局，切走时放下、切回来接着 ──────
-  const { activeOf, parkActive, unpark, dropSeal } = createSealHost({ S, records, seals, now, pushContext, sayLine, startGame, xqYou: (x) => xqYou(x) });
+  const { activeOf, parkActive, unpark, dropSeal, sealedRecord } = createSealHost({ S, records, seals, now, pushContext, sayLine, startGame, xqYou: (x) => xqYou(x) });
 
   // ── 棋缘（docs/board-games/bond.md §3）：五子棋先接，围棋、象棋以后用同一套 ──────
 
@@ -1330,11 +1330,24 @@ export function activate(
       }
     },
   };
+  /** 上一次处理出错的是哪种消息。 */
+  let failedMsg: string | null = null;
   cirra.windows.onMessage(WINDOW, (raw) => {
     const m = parse(raw);
     if (!m) return;
-    if (isJourneyMsg(m)) return journeyOf(m).onMessage(m);
-    (handlers[m.type] as (m: PageMsg) => void)(m);
+    // 一条消息处理到一半出错：记下来、⚠ 一行，不往主线抛（后面的消息照样收）；同一种消息下次处理成了就去掉
+    try {
+      if (isJourneyMsg(m)) journeyOf(m).onMessage(m);
+      else (handlers[m.type] as (m: PageMsg) => void)(m);
+      if (failedMsg === m.type) {
+        failedMsg = null;
+        cirra.problems.clear("page-msg");
+      }
+    } catch (e) {
+      failedMsg = m.type;
+      cirra.log.warn(`页面消息没处理完：${m.type}`, e);
+      cirra.problems.report("page-msg", `有一步没处理好：${e instanceof Error ? e.message : String(e)}`, "接着下就行；老出现的话重开棋枰");
+    }
   });
 
   // ── 邀约、关插件 ─────────────────────────────
@@ -1362,8 +1375,10 @@ export function activate(
     clearInterval: (h) => (opts.timers ? opts.timers.clear(h) : clearInterval(h as ReturnType<typeof setInterval>)),
   });
   activeQ3 = q3;
-  // 关插件时：没写完的对局记录马上写、「局后她提一句」的钟停掉
+  // 关插件时：没写完的对局记录马上写、「局后她提一句」的钟停掉、小窗还开着就不再听天气
   activeClose = () => {
+    stopSky?.();
+    stopSky = null;
     records.flush();
     desk.opened();
   };
@@ -1378,7 +1393,7 @@ let activePika: PikaManager | null = null;
 let activeRapfi: RapfiManager | null = null;
 /** 棋缘 Q3（关插件时停掉邀约的钟）。 */
 let activeQ3: { stop(): void } | null = null;
-/** 关插件时要收的尾（对局记录、局后那句的钟）。 */
+/** 关插件时要收的尾（对局记录、局后那句的钟、天气）。 */
 let activeClose: (() => void) | null = null;
 
 const plugin: CirraPlugin = {

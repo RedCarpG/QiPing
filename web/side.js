@@ -481,41 +481,6 @@ export function pointLabel(kind, ply) {
   return `${head} · ${ply.score > 0 ? "她败势" : "她胜势"}`;
 }
 
-/**
- * 转折点那一行的短写法：「第 7 手 C3 · 没挡活三」→ 手数、着法、为什么三段。
- * 点的颜色已经说了是大错，「大错」两个字不再写；象棋「大错（亏了差不多一个车）」→「约亏一车」。整句照旧放 title、读屏。
- * 认不出来的（格式变了）原样一段。回 { n, what, why } 或 null。
- */
-export function tpShort(text) {
-  const m = /^第\s*(\d+)\s*(?:手|步)(她)?\s+(\S+)(?:\s*·\s*(.*))?$/.exec(String(text).trim());
-  if (!m) return null;
-  let why = (m[4] ?? "").trim();
-  why = why === "大错" ? "" : why.replace(/^大错（(.*)）$/, "$1").replace(/^大错\s*·\s*/, "");
-  why = why
-    .replace(/^亏了差不多一个(.)(（.）)?$/, "约亏一$1")
-    .replace(/^亏了一车还多$/, "亏一车多")
-    .replace(/^亏了一点$/, "亏一点");
-  return { n: Number(m[1]), what: `${m[2] ? "她 " : ""}${m[3]}`, why };
-}
-
-/** 把转折点那一行写进 node（.t）：手数一格、着法、为什么（淡）；认不出来的原样写。 */
-export function tpLine(node, text) {
-  node.textContent = "";
-  // 整句（悬停、读屏用）：那一行的按钮 title 取它
-  node.dataset.full = String(text);
-  const s = tpShort(text);
-  if (!s) return richText(node, text);
-  const n = el("span", "tn num", String(s.n));
-  const w = el("span", "tw");
-  richText(w, s.what);
-  node.append(n, w);
-  if (s.why) {
-    const y = el("span", "ty");
-    richText(y, s.why);
-    node.append(y);
-  }
-}
-
 /** 不是转折点的那一手：「第 7 手 J6 · 做活三 · 差 2 分」「第 8 手她 K5 · 挡眠三」。 */
 export function plyLine(ply) {
   const head = `第 ${ply.turn} 手${ply.by === "her" ? "她" : ""} ${coordOf(ply.cell)} · ${LABEL_TEXT[ply.label]}`;

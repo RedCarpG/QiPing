@@ -10,4 +10,3 @@ export function drawSmoke(
 ): boolean;
 /** 闲着时先编烟的着色器：回 true 表示好了（或没有 WebGL）。不等。 */
 export function prepareSmoke(): boolean;
-export function smokeReady(): boolean;

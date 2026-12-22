@@ -138,9 +138,6 @@ export function goLineStep(game, line, k) {
   return { ...r, labels: r.labels.map((l) => ({ ...l, cur: l.n === r.moves.length })) };
 }
 
-/** 一串着法写成坐标：「E3 D4 E4」。 */
-export const lineCoords = (line, size) => line.map((c) => coordName(c, size)).join(" ");
-
 const where = (cell, size) => (cell === PASS ? "停一手" : coordName(cell, size));
 const errorWords = (list) => list.map((e) => `${GO_ERROR_WORD[e.kind] ?? "战术错"} ${e.size} 子`);
 

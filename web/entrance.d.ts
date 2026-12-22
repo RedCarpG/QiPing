@@ -17,7 +17,6 @@ export const LEAVE_MS: number;
 export const PREVIEW_MS: number;
 export const PREPARE_MAX_MS: number;
 export const STAGED: string;
-export const KIND_NAMES: { gomoku: string; go: string; xiangqi: string };
 export function createEntrance(o: {
   el: HTMLElement;
   still: () => boolean;

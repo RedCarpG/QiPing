@@ -243,9 +243,6 @@ export function moveLabel(cells, i, color) {
   return "build";
 }
 
-/** 刚下在 i 的这一手（cells 里已经有它）：这些是「好棋」的形。 */
-export const STRONG = ["open4", "four-three", "double-three"];
-
 /** 推荐点：和最好的一手（局势分）差不到 within 的前 n 个，带标签。before 是下之前的分析（该下的一方是 color）；renju 时黑不推荐禁手点。 */
 export function suggest(cells, before, color, n = 3, within = 10, { renju = false } = {}) {
   if (!before?.ranked?.length) return [];

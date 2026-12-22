@@ -50,8 +50,6 @@ export const LIFE_NODES = 600;
 /** 局势分 ≥ 这个（胜率 ≥ 95% 或 ≤ 5%）算「早就定了」：胜率饱和，损失不准（水平分剔掉，§3.6）。 */
 export const DECIDED = 90;
 
-/** 战术错的种类（§2.2、§3.2）。 */
-export const ERROR_KINDS = ["selfAtari", "ignoredAtari", "ladder", "fillEye", "selfFill", "missedCapture", "dragon"];
 /** 指导里只拦这几种（§3.2 自带引擎：只拦战术错；该提不提不拦，那是没占到便宜不是送了什么）。 */
 export const INTERCEPT_KINDS = ["selfAtari", "ignoredAtari", "ladder", "fillEye", "selfFill", "dragon"];
 

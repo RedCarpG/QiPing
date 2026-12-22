@@ -52,9 +52,13 @@ export class LevelGame {
     }
     /** 关主带石阵（捉弄）：每 10 手落一块，落点她挑（你手上的落石这一关也照她的：种子定的、你挑的都不算）。 */
     this.herRocks = spec.herWay === "stone";
+    /** 每几手落一块：她带石阵照 10 手；你的落石磨过是 8 手。 */
+    this.every = this.herRocks ? ROCK_EVERY : (rules.rockEvery ?? ROCK_EVERY);
+    /** 她挑好的下一块落在哪（提前一手定下、亮在盘上；到时候那一格已经有子就不落）。 */
+    this.herNext = /** @type {number | null} */ (null);
     this.order = rules.rocks ? rockOrder(rules) : null;
     // 成路「宽限」：局的限手多几手、守少守几手（过关条件；她照常下）
-    this.limit = spec.limit ? spec.limit + (rules.grace ? GRACE_LIMIT : 0) : 0;
+    this.limit = spec.limit ? spec.limit + (rules.grace ? GRACE_LIMIT : 0) + (rules.roomyGame || 0) : 0;
     this.survive = spec.survive ? Math.max(1, spec.survive - (rules.grace ? GRACE_SURVIVE : 0)) : 0;
     /** @type {LG["placed"]} */ this.placed;
     /** @type {LG["seq"]} */ this.seq;
@@ -211,8 +215,8 @@ export class LevelGame {
   /** 下一块石头：{ at: 第几手以后落, cell }（没开落石回 null）。 */
   nextRock() {
     if (!this.order && !this.herRocks) return null;
-    const at = (Math.floor(this.seq.length / ROCK_EVERY) + 1) * ROCK_EVERY;
-    if (this.herRocks) return { at, cell: null, her: true };
+    const at = (Math.floor(this.seq.length / this.every) + 1) * this.every;
+    if (this.herRocks) return { at, cell: this.herNext, her: true };
     // 磨过：落点你挑，到时候再指
     return this.rules.rocksPick ? { at, cell: null, pick: true } : { at, cell: nextRock(this.cells, /** @type {number[]} 上面没开落石、关主带石阵的都回了，这里一定有 */ (this.order)) };
   }
@@ -232,14 +236,18 @@ export class LevelGame {
   put(i, color) {
     this.cells[i] = color;
     this.seq.push([i, color, color === this.you ? this.yourMoves + 1 : 0]);
-    if (this.herRocks && this.seq.length % ROCK_EVERY === 0) {
-      // 她挑：落在你最想下的那一点（定的，重放、核对一样）
-      const r = herRockCell(this.cells, this.you, this.rules);
-      if (r !== null) {
+    if (this.herRocks && this.seq.length % this.every === this.every - 1) {
+      // 她挑：你最想下的那一点（定的，重放、核对一样）。提前一手定下、亮出来，下一手落定以后才落
+      this.herNext = herRockCell(this.cells, this.you, this.rules);
+    } else if (this.herRocks && this.seq.length % this.every === 0) {
+      // 那一格这一手已经有子了（你自己占了，或者她下在那）就不落
+      const r = this.herNext;
+      this.herNext = null;
+      if (r !== null && !this.cells[r]) {
         this.cells[r] = ROCK;
         this.rocks.push({ at: this.seq.length, cell: r, by: "her" });
       }
-    } else if (this.order && this.seq.length % ROCK_EVERY === 0) {
+    } else if (this.order && this.seq.length % this.every === 0) {
       const r = this.rules.rocksPick ? null : nextRock(this.cells, this.order);
       if (this.rules.rocksPick) {
         this.pend.push({ kind: "rock", from: "rocks" });
@@ -250,6 +258,15 @@ export class LevelGame {
         this.rocks.push({ at: this.seq.length, cell: r, by: "rocks" });
       }
     }
+  }
+
+  /** 双子、先机的第二颗下不了的空格（和第一颗在同一条线上隔 4 格以内）；不在下第二颗、或者两颗下在哪都行时是空的。 */
+  shutCells() {
+    if (this.doubling !== 1 || !this.apart) return [];
+    const first = /** @type {LG["seq"][number]} */ (this.seq.at(-1))[0];
+    const out = [];
+    for (let i = 0; i < this.cells.length; i++) if (!this.cells[i] && nearOnLine(first, i)) out.push(i);
+    return out;
   }
 
   /** 你下 i：回 { ok, why? }。 */
@@ -449,7 +466,8 @@ export function* recheckGen(p, solver, rules) {
 
 /**
  * 一道题的关：PuzzleRun + 错几次。move(i) 回 PuzzleRun 的结果，再加 { failed?, forgiven? }：
- * 错一次退回题面；错满 PUZZLE_TRIES 次 failed；「悔一手」那一次错的不算（forgiven）。
+ * 错一次退回题面；错满 PUZZLE_TRIES 次 failed；卡替你挡掉的那一次不算（forgiven，by 写是哪一样：
+ * first 头一手下错不算（先手）· spare 多错一次（双子、浅算）· undo 悔一手）。
  */
 export class PuzzleLevel {
   constructor(p, rules, solver = puzzleSolver(p, rules)) {
@@ -459,6 +477,8 @@ export class PuzzleLevel {
     this.run = new PuzzleRun({ ...p, n: puzzleN(p, rules) }, { solver });
     this.errors = 0;
     this.undoLeft = rules.undo;
+    this.spareLeft = rules.spare || 0;
+    this.firstFree = !!rules.firstFree;
     this.usedUndo = false;
     this.foreseeLeft = rules.foresee;
     this.over = false;
@@ -483,13 +503,20 @@ export class PuzzleLevel {
       return r;
     }
     if (r.illegal) return r;
+    // 头一手：从题面起还没下对过一手
+    const first = this.log.length === 0 || this.log.at(-1)[0] !== "y";
     this.log.push(["x", i]);
-    if (this.undoLeft > 0) {
-      this.undoLeft--;
-      this.usedUndo = true;
+    const by = this.firstFree && first ? "first" : this.spareLeft > 0 ? "spare" : this.undoLeft > 0 ? "undo" : null;
+    if (by) {
+      if (by === "first") this.firstFree = false;
+      else if (by === "spare") this.spareLeft--;
+      else {
+        this.undoLeft--;
+        this.usedUndo = true;
+      }
       this.run.reset();
       this.log.push(["u"]);
-      return { ...r, forgiven: true };
+      return { ...r, forgiven: true, by };
     }
     this.errors++;
     this.run.reset();

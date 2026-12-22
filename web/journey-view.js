@@ -9,7 +9,7 @@
 import { el } from "./journey/ui.js";
 import { createJourneyShell, herLands } from "./journey/view-shell.js";
 import { createHand } from "./journey/hand.js";
-import { GRADES, REVEAL_STEPS, WAYS } from "./journey/cards.js";
+import { GRADES, REVEAL_STEPS, WAYS, cardById } from "./journey/cards.js";
 import { BOSSES, bossById, foresee, makeSearch, quickWin, trapMove } from "./journey/her.js";
 import { JOURNEY_NODES, LevelGame, PUZZLE_TRIES, puzzleSolver, recheckGen, replayLevel, replayPuzzle, revealLine } from "./journey/level.js";
 import { activeCards, gradeOf, isV2, levelRules } from "./journey/run.js";
@@ -51,6 +51,8 @@ export function createGomokuJourney(ctx) {
   let shown = null;
   /** 刚点了解局、插件还没回（回了以后读 run.level.reveal）。 */
   let pendingReveal = null;
+  /** 题里错的那一次被卡挡掉时说的那一句（level.js 的 by）。 */
+  const FORGIVEN = { first: "先手：头一手下错不算，回到题面。", spare: "手上的卡替你挡了一次：这一次不算，回到题面。", undo: "悔一手：这一次不算，回到题面。" };
 
   // 地图、三选一、茶歇、棋摊、侧边栏的共用块（web/journey/ui.js）和换页、上报这些（web/journey/view-shell.js）
   const sh = createJourneyShell(ctx, {
@@ -182,7 +184,10 @@ export function createGomokuJourney(ctx) {
       const b = bossById(s.boss);
       // 关主带的路数：开局就说一句她带什么
       const way = s.herWay && WAYS[s.herWay] ? `她带${WAYS[s.herWay].name}：${(b?.hand ?? []).map((h) => h.note).join("，")}。` : "";
-      return `关主「${b?.name}」：你执${c}，${limit} 手内连成五个。${way}`;
+      // 关主带的规则（卡）也在这一句里点名，不用展开右边那一行才知道
+      const names = (run()?.boss?.rules ?? []).map((id) => cardById(id)?.name).filter(Boolean);
+      const rules = names.length ? `这一盘还带着${names.map((n) => `「${n}」`).join("")}。` : "";
+      return `关主「${b?.name}」：你执${c}，${limit} 手内连成五个。${way}${rules}`;
     }
     if (s.defend) return `她执黑先摆了两颗，你执白守住 ${survive} 手不输。`;
     if (s.odd === "renju") return `奇遇 · 连珠禁手局：你执黑受禁手，${limit} 手内连五。`;
@@ -367,6 +372,11 @@ export function createGomokuJourney(ctx) {
       if (g.placing) askPlace();
       else {
         if (!line) sayIt(g.survive ? `还要守 ${g.survive - g.yourMoves} 手。` : `还有 ${g.limit - g.yourMoves} 手。`, "plain");
+        // 限手只剩三手：她提一句（一关一次）
+        if (!g.survive && g.limit && g.limit - g.yourMoves === 3 && !lv.tight) {
+          lv.tight = true;
+          send({ type: "journey-moment", key: "tight" });
+        }
         herTurn();
       }
       ctx.render();
@@ -434,7 +444,7 @@ export function createGomokuJourney(ctx) {
       lv.state = "over";
       sayOops(slip, `${why}错了两次，这一关没过。`);
       finish("lose", "错了两次");
-    } else if (r.forgiven) sayOops(slip, `${why}悔一手：这一次不算，回到题面。`);
+    } else if (r.forgiven) sayOops(slip, `${why}${FORGIVEN[r.by] ?? FORGIVEN.undo}`);
     else sayOops(slip, `${why}还能错一次。`);
     ctx.render();
     return true;
@@ -521,11 +531,13 @@ export function createGomokuJourney(ctx) {
     return (l && lv?.p && l.puzzle && l.puzzle !== lv.p.id ? null : l?.reveal) ?? pendingReveal;
   };
 
-  /** 现在点得了解局：在题里、轮到你、手上有、这一关还没用过。 */
+  /** 现在点得了解局：轮到你、手上有、这一关还没用过（题里标正解，一盘里标这一手该下的点）。 */
   function canReveal() {
     const r = run();
-    if (!r || !lv || lv.kind !== "puzzle" || lv.state !== "ready" || !lv.pz || lv.pz.over || oops) return false;
-    return r.cards.includes("jieju") && !revealOf();
+    if (!r || !lv || lv.state !== "ready" || !r.cards.includes("jieju")) return false;
+    if (lv.kind === "game") return !!lv.g && !lv.g.over && lv.g.yourTurn && !lv.g.placing && !lv.g.doubling && !tossing && !stopThink && !r.level?.reveal && !pendingReveal;
+    if (lv.kind !== "puzzle" || !lv.pz || lv.pz.over || oops) return false;
+    return !revealOf();
   }
 
   const lineFrom = (pz, steps) => revealLine(pz, steps);
@@ -547,6 +559,23 @@ export function createGomokuJourney(ctx) {
   function useReveal() {
     if (!canReveal()) return false;
     const r = run();
+    if (lv.kind === "game") {
+      // 一盘里：标出这一手该下的点（磨过标两个），这张用掉
+      const g = lv.g;
+      const pts = foresee(g.cells, g.you, g.rules).slice(0, gradeOf(r, "jieju") >= 1 ? 2 : 1);
+      if (!pts.length) {
+        sayIt("解局：这一手我也看不出哪里最好。这张先留着。", "plain");
+        ctx.render();
+        return true;
+      }
+      pendingReveal = { steps: 1, at: g.yourMoves };
+      marks = pts;
+      send({ type: "journey-use", card: "jieju", at: g.yourMoves });
+      hand.press("jieju");
+      sayIt(`解局：这一手下在 ${pts.map(nameOf).join("、")}。`, "hint");
+      ctx.render();
+      return true;
+    }
     const pz = lv.pz;
     const grade = gradeOf(r, "jieju");
     const steps = REVEAL_STEPS[grade] ?? 1;
@@ -617,6 +646,7 @@ export function createGomokuJourney(ctx) {
       if (nr && nr.cell !== null) bits.push(`第 ${nr.at} 手后落石 ${nameOf(nr.cell)}`);
       else if (nr?.pick) bits.push(`第 ${nr.at} 手后落石，落点你挑`);
       else if (nr?.her) bits.push(`第 ${nr.at} 手后落石，落点她挑`);
+      if (nr?.her && nr.cell !== null) bits[bits.length - 1] = `下一手后落石 ${nameOf(nr.cell)}（先占住就不落）`;
     }
     return bits;
   }
@@ -629,10 +659,11 @@ export function createGomokuJourney(ctx) {
       else off(a1);
       if (lv.kind === "game" && has("double")) setBtn(a2, "双子", { disabled: g.doubleLeft <= 0 || !g.yourTurn || !!g.doubling });
       // 题里第二个按钮给「解局」（双子只在一盘里）
-      else if (lv.kind === "puzzle" && r.cards.includes("jieju")) setBtn(a2, "解局", { disabled: !canReveal() });
+      else if (r.cards.includes("jieju")) setBtn(a2, "解局", { disabled: !canReveal() });
       else off(a2);
       // 第三个按钮：旧一趟的「预判」；新的一趟里预判不在卡池了，这个位置给「投石」
-      if (has("foresee")) setBtn(a3, "预判", { disabled: (lv.kind === "game" ? g : lv.pz).foreseeLeft <= 0 || (lv.kind === "game" && !g.yourTurn) });
+      // 题里带着投石也是「预判」：标一次她最想应的点
+      if (has("foresee") || (lv.kind === "puzzle" && has("toss"))) setBtn(a3, "预判", { disabled: (lv.kind === "game" ? g : lv.pz).foreseeLeft <= 0 || (lv.kind === "game" && !g.yourTurn) });
       else if (lv.kind === "game" && has("toss")) setBtn(a3, tossing ? "不投了" : `投石（${g.tossLeft}）`, { disabled: g.tossLeft <= 0 || !g.yourTurn || !!g.placing || g.doubling === 1 || !!stopThink });
       else off(a3);
       return true;
@@ -643,12 +674,13 @@ export function createGomokuJourney(ctx) {
   function act(k) {
     if (k === 1) useUndo();
     if (k === 2) {
-      if (lv?.kind === "puzzle") useReveal();
+      const r = run();
+      if (lv?.kind === "puzzle" || (r && !activeCards(r).includes("double"))) useReveal();
       else useDouble();
     }
     if (k === 3) {
       const r = run();
-      if (r && activeCards(r).includes("foresee")) useForesee();
+      if (r && (activeCards(r).includes("foresee") || lv?.kind === "puzzle")) useForesee();
       else useToss();
     }
   }
@@ -663,11 +695,11 @@ export function createGomokuJourney(ctx) {
       if (id === "double" && g) return `这关还剩 ${g.doubleLeft} 次`;
       if (id === "toss" && g) return `这关还剩 ${g.tossLeft} 次`;
       if (id === "charge") return g ? `这一盘摆 ${r.level?.charge ?? 0} 颗` : `攒了 ${r.charge ?? 0} 颗`;
-      if (id === "jieju") return lv.kind === "puzzle" ? (canReveal() ? "点一下就用" : null) : "残局里才用得上";
+      if (id === "jieju") return canReveal() ? "点一下就用" : null;
       if (id === "rocks" && g) {
         const nr = g.nextRock();
         if (!nr) return null;
-        if (nr.her) return "这一关落点她挑";
+        if (nr.her) return nr.cell !== null ? `她要落在 ${nameOf(nr.cell)}` : "这一关落点她挑";
         return nr.cell !== null ? `第 ${nr.at} 手落 ${nameOf(nr.cell)}` : `第 ${nr.at} 手，你挑`;
       }
       return null;
@@ -706,7 +738,7 @@ export function createGomokuJourney(ctx) {
       return drawCells(shown, { last: lv.last ?? undefined, ring: ring !== null && pz.run.cells[ring] ? ring : null, threats: ring !== null && !pz.run.cells[ring] ? [ring] : [], hidden, small: pz.rules.small, line: done ? fiveLine(pz.run.cells, pz.run.yours.at(-1), pz.you) : null, ghost: pz.you, should: revealMarks() });
     }
     const g = lv.g;
-    return drawCells(g.cells, { last: lv.last ?? undefined, line: g.line, hidden: g.hidden(), small: g.rules.small, ghost: g.you });
+    return drawCells(g.cells, { last: lv.last ?? undefined, line: g.line, hidden: g.hidden(), small: g.rules.small, ghost: g.you, shut: g.shutCells(), threats: g.herNext !== null && !g.cells[g.herNext] ? [g.herNext] : [] });
   }
 
   /** 盘上有几颗子（不算石头）：给棋盘认「新下了一手」播落下（悔棋少了就收掉没播完的）。 */
@@ -743,6 +775,7 @@ export function createGomokuJourney(ctx) {
       hidden: o.hidden,
       strike: o.strike ?? null,
       small: !!o.small,
+      shut: o.shut ?? [],
       should: o.should ?? [],
     });
   }

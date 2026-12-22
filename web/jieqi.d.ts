@@ -54,7 +54,6 @@ export class JieqiSearch {
   run(): JieqiBest;
   evaluate(): number;
 }
-export function jieqiBest(view: JieqiView, level?: string, opts?: { rng?: () => number; now?: () => number; budgetMs?: number; maxDepth?: number }): JieqiBest;
 export function jieqiBalance(view: JieqiView): number;
 export const ADVISOR: 2;
 export const BISHOP: 3;

@@ -94,7 +94,6 @@ export const HANDICAPS: Handicap[];
 export const HANDICAP_NAMES: Record<Handicap, string>;
 export function handicapFen(kind: Handicap, giver: Color): string;
 export type Reason = "mate" | "stalemate" | "resign" | "rule60" | "repetition" | "agreed" | "material";
-export const REASONS: Record<Reason, string>;
 export interface Result {
   winner: Color | null;
   reason: Reason;

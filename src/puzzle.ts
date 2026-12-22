@@ -173,11 +173,6 @@ export function puzzleView(d: PuzzleData) {
   return { level: d.level, done, own, total: BANK.length };
 }
 
-/** 一题的事实（给她说话用，src/index.ts 拼）：几手、哪一种。 */
-export function puzzleText(p: WinPuzzle): string {
-  return `${p.turn === "b" ? "黑" : "白"}先，${p.n} 手内连五（${p.kind === "vcf" ? "只许冲四" : "冲四、活三都行"}）`;
-}
-
 // ── 页面来的消息 ─────────────────────────────
 
 export type PuzzleMsg =

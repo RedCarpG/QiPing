@@ -34,9 +34,9 @@ describe("借石：判胜按「哪一方」认石头", () => {
   const one = rulesOf(["borrow"], { you: B });
   const all = rulesOf(["borrow"], { you: B, fine: ["borrow"] });
 
-  it("卡：石阵的第四张，你的规则，只在一盘里；初一条线借一块、精不限；走完第一趟解锁", () => {
+  it("卡：石阵的第四张，你的规则，借的规则只在一盘里（题里多 1 手）；初一条线借一块、精不限；走完第一趟解锁", () => {
     const c = cardById("borrow")!;
-    expect([c.name, c.way, c.kind, c.applies, !!c.fine]).toEqual(["借石", "stone", "yours", ["game"], true]);
+    expect([c.name, c.way, c.kind, c.applies, !!c.fine]).toEqual(["借石", "stone", "yours", ["puzzle", "game"], true]);
     expect([one.lend, all.lend, plain.lend, one.lendHer]).toEqual([LEND, LEND_ALL, 0, 0]);
     // 题里不起作用（求解器不认石头能借）
     expect(rulesOf(["borrow"], { you: B, type: "puzzle" }).lend).toBe(0);

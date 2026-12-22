@@ -4,6 +4,7 @@
 //
 // 五子棋 13 张（§4.4 的表写「12 张」，表里其实列了 13 行：两张诅咒「盲点」「你受禁手」都在；「小盘」按模拟改成了诅咒）+ 通用 4 张。
 // kind：yours 你的规则 · both 双方规则 · see 看得见 · count 次数 · curse 诅咒 · general 通用。
+// also：卡面上第二行，这张卡在另一种关里的效果（主要效果在题里的写一盘里的，反过来一样）。
 // applies：这张卡在哪种关里起作用（puzzle 题 · game 局、守、奇遇、关主这些下一盘的）；别的关里带着不起作用，三选一照样能拿。
 // 游历的规矩：正好五个才算赢（长连不算，标准五子棋）；「长连也算」把它改回自由规则。
 // game：这张卡是哪种棋的（gomoku · xiangqi）；没写的两种棋都有（悔一手、通用 4 张）。卡池按棋分（src/journey.ts 每种棋一份）。
@@ -36,22 +37,22 @@ export const HAND_MAX = 5;
 
 export const CARDS = [
   { id: "undo", name: "悔一手", kind: "count", text: "每关一次悔棋（游历里平时不许悔）。题里是错的那一次不算。", how: "退回你和她各一手。", applies: ["puzzle", "game"], helper: true },
-  { id: "double", game: "gomoku", name: "双子", kind: "count", rare: true, text: "每关一次：一手下两颗（两颗不在同一条线上隔 4 格以内）。", how: "两颗都落完才判连五；她不知道你还剩这一次。", applies: ["game"], fine: "两颗下在哪都行。", way: "lead" },
+  { id: "double", game: "gomoku", name: "双子", kind: "count", rare: true, text: "每关一次：一手下两颗（两颗不在同一条线上隔 4 格以内）。", how: "两颗都落完才判连五；她不知道你还剩这一次。", applies: ["puzzle", "game"], also: "残局里：多错一次。", fine: "两颗下在哪都行。", way: "lead" },
   { id: "foresee", game: "gomoku", name: "预判", kind: "see", text: "每关一次：标出她下一手最可能的两个点。", how: "标的就是她心里最想下的两点。", applies: ["puzzle", "game"], helper: true },
   { id: "overline", game: "gomoku", name: "长连也算", kind: "both", text: "六连、七连也算赢。", how: "五个以上连着就算赢；题也照这条出。", applies: ["puzzle", "game"], fine: "一盘里只有你的长连算赢，她的不算（题里不变）。", way: "ban" },
   { id: "herRenju", game: "gomoku", name: "她受禁手", kind: "both", rare: true, text: "她执黑时三三、四四、长连不能下（连珠规则）。", how: "她下不了禁点。", applies: ["puzzle", "game"], fine: "一盘里她执白也受禁手（题里不变）。", way: "ban" },
-  { id: "rocks", game: "gomoku", name: "落石", kind: "both", text: "每下 10 手，一格落一块石头，谁都不能下。", how: "落在哪开局就定了，盘外一行写着下一块落在哪。", applies: ["game"], fine: "落点你挑：每到第 10、20… 手，你先指一个空格。", way: "stone" },
-  { id: "borrow", game: "gomoku", name: "借石", kind: "yours", text: "石头在你的连线里算你的子：一条线借一块。", how: "她也知道你能借；小盘外圈的石头也能借；这一手刚投的石头这一手还不能借。题里不起作用。", applies: ["game"], fine: "一条线借几块都行。", way: "stone" },
-  { id: "toss", game: "gomoku", name: "投石", kind: "count", text: "每关一次：落子之前先放一块石头（哪个空格都行），再照常下这一手。", how: "放下就是石头，谁都不能下；她不知道你还剩这一次。", applies: ["game"], fine: "每关两次。", way: "stone" },
-  { id: "mirror", game: "gomoku", name: "镜像开局", kind: "yours", rare: true, text: "她前 2 手必须下在你前 2 手关于天元对称的点（那点下不了时随她）。", how: "只管开局那两手，往后她照常下。", applies: ["game"], fine: "管她前 3 手。", way: "ban" },
-  { id: "roomy", game: "gomoku", name: "宽裕", kind: "count", text: "限手的题多 2 手。", how: "题的手数 +2。", applies: ["puzzle"], fine: "多 3 手。", way: "ban" },
-  { id: "first", game: "gomoku", name: "先手", kind: "yours", text: "开局盘上先多一颗你的子（离天元 5 格）。", how: "那一点开局就定了，旁边没有子。", applies: ["game"], fine: "那颗子就在天元（天元有子时照旧）。", way: "lead" },
+  { id: "rocks", game: "gomoku", name: "落石", kind: "both", text: "每下 10 手，你在一个空格放一块石头，谁都不能下。", how: "每到第 10、20… 手，你先指一个空格，再接着下。", applies: ["puzzle", "game"], also: "残局里：多 1 手。", fine: "每 8 手一块。", way: "stone" },
+  { id: "borrow", game: "gomoku", name: "借石", kind: "yours", text: "石头在你的连线里算你的子：一条线借一块。", how: "她也知道你能借；小盘外圈的石头也能借；这一手刚投的石头这一手还不能借。", applies: ["puzzle", "game"], also: "残局里：多 1 手。", fine: "一条线借几块都行。", way: "stone" },
+  { id: "toss", game: "gomoku", name: "投石", kind: "count", text: "每关一次：落子之前先放一块石头（哪个空格都行），再照常下这一手。", how: "放下就是石头，谁都不能下；她不知道你还剩这一次。", applies: ["puzzle", "game"], also: "残局里：标一次她最想应的点。", fine: "每关两次。", way: "stone" },
+  { id: "mirror", game: "gomoku", name: "镜像开局", kind: "yours", rare: true, text: "她前 2 手必须下在你前 2 手关于天元对称的点（那点下不了时随她）。", how: "只管开局那两手，往后她照常下。", applies: ["puzzle", "game"], also: "残局里：多 1 手。", fine: "管她前 3 手。", way: "ban" },
+  { id: "roomy", game: "gomoku", name: "宽裕", kind: "count", text: "限手的题多 2 手。", how: "题的手数 +2。", applies: ["puzzle", "game"], also: "一盘里：限手也多这么多。", fine: "多 3 手。", way: "ban" },
+  { id: "first", game: "gomoku", name: "先手", kind: "yours", text: "开局盘上先多一颗你的子（离天元 5 格）。", how: "那一点开局就定了，旁边没有子。", applies: ["puzzle", "game"], also: "残局里：头一手下错不算。", fine: "那颗子就在天元（天元有子时照旧）。", way: "lead" },
   { id: "charge", game: "gomoku", name: "蓄势", kind: "yours", grows: true, text: "每过一道题攒一颗子（最多 2 颗）；下一盘开局摆上，摆在哪个星位你挑。", how: "那一盘过了清零，输了重来还在；星位是四个角上的星和天元里空着的。", applies: ["game"], fine: "守关过了也攒一颗。", way: "lead" },
   { id: "small", game: "gomoku", name: "小盘", kind: "curse", text: "盘变成 13 路（地方小了，她更好挡）。", how: "外面一圈当石头：谁都不能下、算挡住；题也照小盘出。「局」难了一大截。", applies: ["puzzle", "game"], way: "stone" },
-  { id: "shallow", game: "gomoku", name: "浅算", kind: "both", rare: true, text: "她这一关只看一步（自己的连续冲四还看得到）。", how: "她这一关只往前看一步；自己连着冲四还看得到。", applies: ["game"], fine: "她自己的连续冲四也只看 2 步。", way: "ban" },
+  { id: "shallow", game: "gomoku", name: "浅算", kind: "both", rare: true, text: "她这一关只看一步（自己的连续冲四还看得到）。", how: "她这一关只往前看一步；自己连着冲四还看得到。", applies: ["puzzle", "game"], also: "残局里：多错一次。", fine: "她自己的连续冲四也只看 2 步。", way: "ban" },
   { id: "blind", game: "gomoku", name: "盲点", kind: "curse", text: "你下过的子 10 手后在盘上淡掉（记谱里有）。", how: "只是你看不见；规则不变，她本来就看得到。", applies: ["puzzle", "game"] },
   // 解局：消耗卡，题里你自己点；用完就从手上拿掉。三级：初下一步、精下两步、化整条正解（REVEAL_STEPS）
-  { id: "jieju", game: "gomoku", name: "解局", kind: "see", use: true, text: "残局里用一次：盘上标出正解的下一步。用完这张就没了。", how: "照现在的题面往下标正解（你下哪、她最顽强地怎么应）；不用就一直留着。", applies: ["puzzle"], fine: "标出接下来两步。", transcend: "标出整条正解。" },
+  { id: "jieju", game: "gomoku", name: "解局", kind: "see", use: true, text: "残局里用一次：盘上标出正解的下一步。用完这张就没了。", how: "照现在的题面往下标正解（你下哪、她最顽强地怎么应）；不用就一直留着。", applies: ["puzzle", "game"], also: "一盘里用：标出这一手该下的点。", fine: "标出接下来两步。", transcend: "标出整条正解。" },
   { id: "yourRenju", game: "gomoku", name: "你受禁手", kind: "curse", text: "你执黑时三三、四四、长连不能下，她不受。", how: "禁手判定只管你这一方。", applies: ["puzzle", "game"], way: "ban" },
   // 象棋（R3）
   { id: "xHorse", game: "xiangqi", variant: "no-hobble", name: "马不蹩腿", kind: "yours", rare: true, text: "你的马不受蹩腿。", how: "她也知道你的马不蹩腿。", applies: ["puzzle", "game"] },
@@ -90,7 +91,6 @@ export const CARDS = [
 
 const BY_ID = new Map(CARDS.map((c) => [c.id, c]));
 export const cardById = (id) => BY_ID.get(id) ?? null;
-export const isCard = (id) => BY_ID.has(id);
 /** 这种棋的卡（通用的、没写 game 的也算）。 */
 export const cardsOf = (game) => CARDS.filter((c) => !c.game || c.game === game);
 /** 这张卡能不能磨（有「精」的那一级）。 */

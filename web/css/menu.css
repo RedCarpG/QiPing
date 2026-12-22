@@ -530,38 +530,27 @@ html[data-game="gomoku"] .card .menu :is(#menu-modes-h, .menu-modes) {
   align-items: baseline;
   padding-right: var(--sp-10);
 }
-/* 笔刷：形状是一笔真的笔触（web/menu/brush.js 画好挂在 --mi-brush-0 … 上：起笔一顿、上下沿飞白、收笔散成毛尖），
-   当遮罩用，颜色照旧是这里的朱。每行按第几行轮着用一张。还没画好时退回原来那一笔的轮廓。
-   对着这一行的字摆（上内边距 --mi-pad + 半行高）：行比字高时（最小高 36px）字在上头，按 50% 摆会偏到字下面 */
+/* 笔刷：书法的一横（web/menu/brush.js 按这一行的长短，让笔毛沿着笔路走一遍画出来，带颜色：起笔藏锋、过了字墨干露飞白、收笔一顿），
+   画好挂在这一行的 --mi-ink 上当背景；遮罩换成整块（只给「刷出来」的动画用）。还没画好时退回原来那一笔的轮廓、一色的朱。
+   对着这一行的字摆（上内边距 --mi-pad + 半行高）：行比字高时（最小高 36px）字在上头，按 50% 摆会偏到字下面。
+   写到这一行的右沿为止（菜单那一列的右沿），不伸到右边开着的页里去 */
 .menu-items {
-  --mi-brush-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'%3E%3Cpath d='M2 22 C 20 8, 60 6, 120 9 C 190 12, 250 8, 292 14 C 298 18, 296 26, 288 28 C 240 33, 180 31, 120 33 C 70 35, 30 36, 8 32 C 0 30, -2 26, 2 22 Z'/%3E%3C/svg%3E");
-}
-.menu-items li {
-  --mi-b: var(--mi-brush-0, var(--mi-brush-svg));
-}
-.menu-items li:nth-child(4n + 2) {
-  --mi-b: var(--mi-brush-1, var(--mi-brush-svg));
-}
-.menu-items li:nth-child(4n + 3) {
-  --mi-b: var(--mi-brush-2, var(--mi-brush-svg));
-}
-.menu-items li:nth-child(4n) {
-  --mi-b: var(--mi-brush-3, var(--mi-brush-svg));
+  --mi-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 40' preserveAspectRatio='none'%3E%3Cpath d='M2 22 C 20 8, 60 6, 120 9 C 190 12, 250 8, 292 14 C 298 18, 296 26, 288 28 C 240 33, 180 31, 120 33 C 70 35, 30 36, 8 32 C 0 30, -2 26, 2 22 Z'/%3E%3C/svg%3E");
 }
 .menu-items button[aria-current="page"]::before,
 .menu-items button:focus-visible::before,
 .menu-items button:hover::before {
   top: calc(var(--mi-pad, 0.45rem) + 0.55em);
-  right: -1.8rem;
-  background: #b8371f;
+  right: auto;
+  width: calc(100% + 1.4rem);
+  background: var(--mi-ink, linear-gradient(#b8371f 0 0)) 0 0 / 100% 100% no-repeat;
   -webkit-mask: var(--mi-b) 0 0 / 100% 100% no-repeat;
   mask: var(--mi-b) 0 0 / 100% 100% no-repeat;
 }
-/* 当前页、键盘挑到的那一行：笔刷实朱、往右多铺一截，后面小字一直写到尾都在笔身的实处（收笔的毛尖在字后面；浅色也过 3:1） */
+/* 当前页、键盘挑到的那一行：笔刷实朱，后面小字一直写到尾都在笔身的实处（收笔的毛尖在字后面；浅色也过 3:1） */
 .menu-items button[aria-current="page"]::before,
 .menu-items button:focus-visible::before {
   opacity: 1;
-  right: -3rem;
 }
 /* 笔刷比原来那一笔高一点，字上下离笔刷边那一圈飞白远一点 */
 .menu-items button:is([aria-current="page"], :focus-visible, :hover)::before {

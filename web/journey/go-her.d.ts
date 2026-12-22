@@ -22,7 +22,6 @@ export interface GoBoss {
 export const GO_BOSSES: GoBoss[];
 export function goBossById(id: string): GoBoss | null;
 export function goRungAt(k: number): { id: string };
-export function goRungIndex(id: string): number;
 export const FAST_SIMS: number;
 export const TRAP_DELTA: number;
 export function goSpec(rungId: string, size?: number): { sims: number; persona: unknown; pick: "best" | "soft" };

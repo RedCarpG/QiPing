@@ -16,7 +16,7 @@ import goLifeJson from "../web/puzzles/go-life.json" with { type: "json" };
 import { GO_BOSSES } from "../web/journey/go-her.js";
 import { GO_NODES, GoPuzzleLevel, goPuzzleSolver, goRecheck, replayGo } from "../web/journey/go-level.js";
 import type { GoPuzzle } from "../web/solvers/go.js";
-import { GRADES, START_POOLS, UNLOCKS_BY, cardById, cardsOf, offPool, type JourneyGame } from "../web/journey/cards.js";
+import { GRADES, START_POOLS, UNLOCKS_BY, WAYS, cardById, cardsOf, offPool, waysMade, type JourneyGame } from "../web/journey/cards.js";
 import { BOSSES } from "../web/journey/her.js";
 import { XQ_BOSSES } from "../web/journey/xq-her.js";
 import { XQ_NODES, XqPuzzleLevel, replayXq, resignOk, xqPuzzleSolver, xqRecheck } from "../web/journey/xq-level.js";
@@ -303,7 +303,7 @@ type JourneyMsgBody =
   | { type: "journey-stall"; id: string | null; drop: string | null }
   | { type: "journey-use"; card: string; at: number }
   | { type: "journey-review" }
-  | { type: "journey-moment"; key: "trap" | "hurry" | "foresee" | "guard" | "reveal" | "timeout" };
+  | { type: "journey-moment"; key: "trap" | "hurry" | "foresee" | "guard" | "reveal" | "timeout" | "tight" };
 
 const isNode = (v: unknown): v is string => typeof v === "string" && /^[0-5]-[0-2]$/.test(v);
 const isPid = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,16}$/.test(v);
@@ -374,7 +374,7 @@ function parseBody(m: Record<string, unknown>, kit: Kit): JourneyMsgBody | null 
       return card && Number.isInteger(m.at) ? { type: "journey-use", card, at: m.at as number } : null;
     }
     case "journey-moment":
-      return m.key === "trap" || m.key === "hurry" || m.key === "foresee" || m.key === "guard" || m.key === "reveal" || m.key === "timeout" ? { type: "journey-moment", key: m.key } : null;
+      return m.key === "trap" || m.key === "hurry" || m.key === "foresee" || m.key === "guard" || m.key === "reveal" || m.key === "timeout" || m.key === "tight" ? { type: "journey-moment", key: m.key } : null;
   }
   return null;
 }
@@ -535,7 +535,10 @@ export type JourneyEvent =
   /** retries：还能重来几次（旧一趟是「再来一次」的次数，新的是干粮还剩几份；0 就是这一趟到头了）。 */
   | { kind: "failed"; run: Run; node: string; type: string; boss: boolean; retries: number; why: string }
   | { kind: "end"; run: Run; entry: JourneyEntry; firstClear: boolean; unlocked: string[] }
-  | { kind: "picked"; card: string | null }
+  /** way：拿了这一张正好凑成一路，成的那条规则叫什么（「先机」）；没成是 null。 */
+  | { kind: "picked"; card: string | null; way: string | null }
+  | { kind: "tea"; run: Run }
+  | { kind: "tight" }
   | { kind: "trap" }
   | { kind: "hurry" }
   | { kind: "guard" }
@@ -570,6 +573,7 @@ export function handle(d: JourneyData, m: JourneyMsg, o: { at: number; stage: Bo
         d.active = next;
         const node = nodeById(next.map, m.node)!;
         if (next.phase === "level") out.push({ kind: "level", run: next, node: m.node, type: node.type, boss: node.type === "boss", attempt: 1 });
+        else if (next.phase === "tea") out.push({ kind: "tea", run: next });
         return out;
       }
       case "journey-puzzle": {
@@ -623,7 +627,7 @@ export function handle(d: JourneyData, m: JourneyMsg, o: { at: number; stage: Bo
       case "journey-pick":
         if (!run) return [{ kind: "error", why: "没有在走的一趟" }];
         d.active = pick(run, m.id, m.drop);
-        return [{ kind: "picked", card: m.id }];
+        return [{ kind: "picked", card: m.id, way: newWay(run, d.active) }];
       case "journey-tea":
         if (!run) return [{ kind: "error", why: "没有在走的一趟" }];
         d.active = tea(run, m.drop ? { drop: m.drop } : m.hone ? { hone: m.hone } : m.ration ? { ration: true } : m.undo ? { undo: true } : m.retry ? { retry: true } : m.pass ? { pass: true } : {});
@@ -642,7 +646,7 @@ export function handle(d: JourneyData, m: JourneyMsg, o: { at: number; stage: Bo
         return [{ kind: "review", run }];
       case "journey-moment":
         if (!run || run.phase !== "level") return out;
-        return m.key === "trap" ? [{ kind: "trap" }] : m.key === "hurry" || m.key === "timeout" ? [{ kind: "hurry" }] : m.key === "guard" ? [{ kind: "guard" }] : m.key === "reveal" ? [{ kind: "reveal" }] : out;
+        return m.key === "trap" ? [{ kind: "trap" }] : m.key === "hurry" || m.key === "timeout" ? [{ kind: "hurry" }] : m.key === "guard" ? [{ kind: "guard" }] : m.key === "reveal" ? [{ kind: "reveal" }] : m.key === "tight" ? [{ kind: "tight" }] : out;
     }
   } catch (e) {
     if (e instanceof JourneyError) return [{ kind: "error", why: e.message }];
@@ -701,6 +705,14 @@ export function journeyView(d: JourneyData, stage: BondGate, kit: Kit = GOMOKU_K
     stats: { walked: d.stats.walked, cleared: d.stats.cleared },
     history: d.history.slice(-5).reverse(),
   };
+}
+
+/** 拿了一张以后新凑成的那一路：成的那条规则叫什么（「石墙」「先机」）；没有新成的是 null。 */
+function newWay(before: Run, after: Run): string | null {
+  if (!isV2(after)) return null;
+  const had = new Set(waysMade(before.cards));
+  const id = waysMade(after.cards).find((w) => !had.has(w));
+  return id ? (WAYS[id]?.made?.name ?? null) : null;
 }
 
 /** 一关的说法（给她、对局记录）：「第 3 层 · 局」。 */

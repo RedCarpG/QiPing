@@ -697,40 +697,6 @@ export function firstMoves(p) {
   return area.filter((c) => g.whyIllegal(c) === null && new Puzzle(p).move(c).ok);
 }
 
-/** 演示自动摆一遍（写题时用）：每一手挑第一个不算错的点，她照判法应。回格子名的列表。 */
-export function autoDemo(p, prefer = []) {
-  const z = new Puzzle(p);
-  const out = [];
-  const area = focusOf(p) ?? [...Array(N * N).keys()];
-  for (let k = 0; k < 20 && !z.done; k++) {
-    // 先挑一手就做完的（提掉、杀掉），再照 prefer、格子号
-    const finishing = area.filter((c) => {
-      if (z.game.whyIllegal(c) !== null) return false;
-      const t = new Puzzle(p);
-      for (const m of z.played) t.move(m);
-      return t.move(c).done;
-    });
-    const order = [...finishing, ...cells(prefer), ...area];
-    let moved = false;
-    for (const c of order) {
-      if (z.game.whyIllegal(c) !== null) continue;
-      const save = { game: cloneGame(z.game), played: [...z.played], replies: [...z.replies] };
-      const r = z.move(c);
-      if (r.ok) {
-        out.push(cellName(c));
-        if (r.reply !== undefined && r.reply !== PASS) out.push(cellName(r.reply));
-        moved = true;
-        break;
-      }
-      z.game = save.game;
-      z.played = save.played;
-      z.replies = save.replies;
-    }
-    if (!moved) break;
-  }
-  return { demo: out, done: z.done };
-}
-
 // ── 构建时的检查（docs/primer.md §2.2）─────────────────────────────
 
 /**

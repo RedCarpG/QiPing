@@ -96,7 +96,7 @@ export function createBoardView(canvas, spec) {
     slipLine: (geo, px) => px - geo.margin + frameOut(geo.step) + 1,
     drawBoard,
     drawCoords,
-    sceneExtra: () => [B.state.hidden ? [...B.state.hidden].sort((a, b) => a - b).join(",") : "", B.state.small ? 1 : 0],
+    sceneExtra: () => [B.state.hidden ? [...B.state.hidden].sort((a, b) => a - b).join(",") : "", B.state.small ? 1 : 0, B.state.shut?.join(",") ?? ""],
     onDraw,
     handOf,
     paintPass,
@@ -181,7 +181,7 @@ export function createBoardView(canvas, spec) {
    *   pending 是指导里还没落的那颗（半透明、一圈墨蓝虚线）；hints 是推荐点（石青虚线圈 + 1、2）；threats 是她的威胁点（淡朱的点）；
    *   numbers 在子上标手数（看以前的局、复盘）。moveList 是下过的格子（标手数用）；ring 是复盘里正在讲的那一手（朱圈）；
    *   walk 是复盘又走了一次（{ seq, dir }）：新号、只走一手时 stone-board.js 播那一手的落定 / 淡掉；
-   *   游历：cells 里 3 是石头；hidden 是淡掉不画的子（Set）；small 是 13 路（外圈盖一层）
+   *   游历：cells 里 3 是石头；hidden 是淡掉不画的子（Set）；small 是 13 路（外圈盖一层）；shut 是这一手下不了的空格（同样盖一层）
    */
   function onDraw(next, { before, prev, now, calm }) {
     const fresh = next.moves > prev && prev >= 0 && next.last !== undefined && next.last >= 0 && next.drop !== false;
@@ -268,6 +268,18 @@ export function createBoardView(canvas, spec) {
       g.rect(ax - h, ay - h, bx - ax + 2 * h, by - ay + 2 * h);
       g.rect(ax + step * 0.5, ay + step * 0.5, bx - ax - step, by - ay - step);
       g.fill("evenodd");
+      g.restore();
+    }
+    // 这一手下不了的空格（双子、先机的第二颗离第一颗太近的那几格）：和小盘外圈一样盖一层
+    if (M && state.shut?.length) {
+      g.save();
+      g.fillStyle = colors.muted;
+      g.globalAlpha = 0.28;
+      const h = step * 0.5;
+      for (const i of state.shut) {
+        const [cx, cy] = xy(i);
+        g.fillRect(cx - h, cy - h, 2 * h, 2 * h);
+      }
       g.restore();
     }
     // 子

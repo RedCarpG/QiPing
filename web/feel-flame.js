@@ -7,9 +7,6 @@
 //   - 油灯：轻一点（约 14%）、晃得少，没有噼啪；偶尔一阵风，火往一边歪、暗一下，一两秒回来。
 // 都是解析式（同一个 t 同一个样子），测试不用真时钟。
 
-/** 哪几种火。 */
-export const FLAMES = Object.freeze(["brazier", "oil"]);
-
 const freeze = (rows) => Object.freeze(rows.map((r) => Object.freeze(r)));
 
 /**

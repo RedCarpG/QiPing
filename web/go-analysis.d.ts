@@ -11,7 +11,6 @@ export const LIFE_NODES: number;
 export const DECIDED: number;
 export type ErrorKind = "selfAtari" | "ignoredAtari" | "ladder" | "fillEye" | "selfFill" | "missedCapture" | "dragon";
 export type GoodKind = "capture" | "save" | "ladder" | "kill";
-export const ERROR_KINDS: ErrorKind[];
 export const INTERCEPT_KINDS: ErrorKind[];
 export interface GoRaw {
   winrate: number;

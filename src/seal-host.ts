@@ -7,7 +7,7 @@ import { GAMES } from "./consts.js";
 import type { GoLive, Live } from "./live.js";
 import type { FromPage } from "./protocol.js";
 import type { Records } from "./records.js";
-import type { SealEntry, SealGame, Seals } from "./seals.js";
+import { SEAL_GAMES, type SealEntry, type SealGame, type Seals } from "./seals.js";
 import type { ActivateState } from "./state.js";
 import { dropTalk } from "./talk-pace.js";
 import { xqMove, type XqLive } from "./xiangqi.js";
@@ -121,5 +121,8 @@ export function createSealHost(d: SealDeps) {
     return !!activeOf(game);
   }
 
-  return { activeOf, parkActive, unpark, dropSeal };
+  /** 这一份对局记录是不是某盘封着的（清旧记录时跳过，不然切回来接不上前半盘）。 */
+  const sealedRecord = (id: string) => SEAL_GAMES.some((g) => parked[g]?.recordId === id || seals.get(g)?.recordId === id);
+
+  return { activeOf, parkActive, unpark, dropSeal, sealedRecord };
 }

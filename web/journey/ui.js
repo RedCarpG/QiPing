@@ -917,6 +917,7 @@ export function createJourneyUi(env) {
       name.append(g);
     }
     b.append(el("span", "jr-kind", `${KIND_NAME[c.kind]}${c.rare ? " · 少见" : ""}${way ? ` · ${way.name}` : ""}${way && c.grows ? " · 会长" : ""}`), name, el("span", "jr-text", fine ? `${c.text} ${saidNow}` : c.text));
+    if (c.also) b.append(el("span", "jr-text jr-also", c.also));
     if (way) {
       b.classList.add("way");
       b.append(sealEl(way, (wayCount(r0?.cards ?? [])[way.id] ?? 0) > 0));
@@ -929,7 +930,7 @@ export function createJourneyUi(env) {
       b.append(up);
     }
     if (c.how) b.title = c.how;
-    b.setAttribute("aria-label", `${curse ? "诅咒 " : ""}${c.name}${graded ? `（${GRADES[grade]}）` : ""}${way ? `，${way.name}这一路` : ""}：${c.text}${fine ? ` ${saidNow}` : ""}${o.up && graded && !top ? ` 磨过以后（${GRADES[grade + 1]}）：${gradeText(id, grade + 1)}` : ""}`);
+    b.setAttribute("aria-label", `${curse ? "诅咒 " : ""}${c.name}${graded ? `（${GRADES[grade]}）` : ""}${way ? `，${way.name}这一路` : ""}：${c.text}${c.also ? ` ${c.also}` : ""}${fine ? ` ${saidNow}` : ""}${o.up && graded && !top ? ` 磨过以后（${GRADES[grade + 1]}）：${gradeText(id, grade + 1)}` : ""}`);
     return b;
   }
 
@@ -1336,7 +1337,7 @@ export function createJourneyUi(env) {
           const li = el("li", c.kind === "curse" ? "curse" : "");
           const gr = r.cards.includes(id) && c.fine ? gradeIn(r, id) : 0;
           const grade = c.fine && r.cards.includes(id) && isV2(r) ? ` ${GRADES[gr]}` : "";
-          const say = `${c.kind === "curse" ? "诅咒 · " : ""}${gr ? `${gradeText(id, gr)} ` : ""}${c.text}${c.how ? ` ${c.how}` : ""}`;
+          const say = `${c.kind === "curse" ? "诅咒 · " : ""}${gr ? `${gradeText(id, gr)} ` : ""}${c.text}${c.also ? ` ${c.also}` : ""}${c.how ? ` ${c.how}` : ""}`;
           const tag = el("button", "jr-hand-tag");
           tag.type = "button";
           tag.append(el("b", "", `${c.name}${grade}`));

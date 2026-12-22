@@ -21,7 +21,7 @@ import { BOSSES, bossById, rungAt, rungIndex } from "./her.js";
 import { GO_MINUTES, LAYERS, ODD_WEIGHT, PLAYS, makeMap, nodeById } from "./map.js";
 import { ODD_SKIES, journeySkies, oddLayers, oddsOfSky } from "./weather.js";
 import { fitsSmall } from "./level.js";
-import { rulesOf } from "./rules.js";
+import { SMALL_LIMIT, SMALL_RUNG, rulesOf } from "./rules.js";
 import { XQ_BOSSES, xqBossById, xqRungAt } from "./xq-her.js";
 import { xqRulesOf } from "./xq-rules.js";
 import { GO_BOSSES, goBossById, goRungAt } from "./go-her.js";
@@ -43,8 +43,6 @@ export const SERIOUS = [
   { n: 5, text: "关主全力以赴，而且她先下。" },
 ];
 export const SERIOUS_MAX = 5;
-/** 一开始几次「再来一次」（旧一趟，v1）。 */
-export const START_RETRIES = 1;
 /** 干粮：一趟带几份，也是最多几份；「险途」2 档起带几份。 */
 export const RATIONS = 3;
 export const RATIONS_SERIOUS = 1;
@@ -313,7 +311,7 @@ export function levelSpec(run, node, bank = [], wager = null) {
       boss: boss.id,
       // 「较真」不带路数，新规矩的一趟里换成她先下（第 4 步）；「险途」5 档起关主都是她先下
       you: full || (ramp && boss.first) ? WHITE : BLACK,
-      limit: 30,
+      limit: 30 + (small ? SMALL_LIMIT : 0),
       setup: [],
       engine: full ? { ...boss.engine, rung: "G8" } : { ...boss.engine },
       clockMs: boss.clockMs,
@@ -335,7 +333,7 @@ export function levelSpec(run, node, bank = [], wager = null) {
   // 局、精英的局：你执黑，20 手内赢（精英她强两级）；新规矩的一趟第 4、5 层她强一两级、她先下（你执白）
   const k = (ramp ? GAME_RUNG : GAME_RUNG_V1)[layer] + (node.type === "elite" ? 2 : 0) + hard;
   const white = ramp && layer >= RAMP_FROM;
-  return { type: "game", elite: node.type === "elite", you: white ? WHITE : BLACK, limit: 20, setup: [], engine: { rung: rungAt(k).id } };
+  return { type: "game", elite: node.type === "elite", you: white ? WHITE : BLACK, limit: 20 + (small ? SMALL_LIMIT : 0), setup: [], engine: { rung: rungAt(k - (small ? SMALL_RUNG : 0)).id } };
 }
 
 /**
@@ -345,7 +343,7 @@ export function levelSpec(run, node, bank = [], wager = null) {
  */
 export const GAME_RUNG = [2, 2, 3, 6, 7, 7];
 export const GAME_RUNG_V1 = [2, 2, 3, 4, 5, 5];
-export const PUZZLE_TIER = [1, 1, 2, 4, 4, 4];
+export const PUZZLE_TIER = [1, 1, 2, 3, 4, 4];
 export const PUZZLE_TIER_V1 = [1, 1, 2, 2, 3, 3];
 export const RAMP_FROM = 3;
 
@@ -737,8 +735,5 @@ export function stall(run0, id, drop = null) {
 
 /** 这一趟用了多久（毫秒）：下完的关 + 正在下的这一关。 */
 export const runMs = (run) => run.playMs + (run.phase === "level" || run.phase === "failed" ? (run.level?.ms ?? 0) : 0);
-
-/** 过了几关（茶歇、棋摊不算）。 */
-export const levelsPassed = (run) => run.passed.filter((p) => PLAYS.has(p.type)).length;
 
 export { BLACK, WHITE, XQ_BLACK, rungIndex, GO_BLACK, GO_WHITE };

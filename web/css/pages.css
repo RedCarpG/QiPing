@@ -2497,20 +2497,6 @@ button.memo-t:hover {
   vertical-align: 0.05rem;
 }
 
-/* 转折点那一行的短写法（web/side.js 的 tpLine）：手数一格右对齐、着法、为什么（淡） */
-.tps .tn {
-  display: inline-block;
-  min-width: 1.6em;
-  margin-right: 0.5em;
-  text-align: right;
-  color: var(--muted);
-}
-.tps .tw {
-  margin-right: 0.5em;
-}
-.tps .ty {
-  color: var(--muted);
-}
 /* 「这一手」那张小笺：挂在记谱里正看着的那一行底下（样子在「复盘的记谱」那一节） */
 .rv-card {
   margin-top: var(--sp-04);

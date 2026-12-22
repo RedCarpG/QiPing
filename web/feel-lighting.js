@@ -163,8 +163,7 @@ export const QUALITY = Object.freeze({
   low: Object.freeze({ name: "low", steps: 12, stepMul: 56 / 12, dirs: 4, res: 0.5, sprite: 1 }),
 });
 
-/** 效果层的子打过光的小图：按几倍像素画、最多留几张（2 倍、60 张，一张约 0.1–0.4 MB）。 */
-export const SPRITE_SCALE = 2;
+/** 效果层的子打过光的小图最多留几张（一张约 0.1–0.4 MB）。 */
 export const SPRITE_MAX = 60;
 /** 小图按位置缓存：棋盘坐标每 SPRITE_CELL 像素一格。 */
 export const SPRITE_CELL = 6;

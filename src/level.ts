@@ -758,11 +758,6 @@ export const PROBE = {
   delay: 6,
 };
 
-/** 要不要进试探局：这种棋没有把握（补算以后 σ 还 > 200，或者从来没下过）。 */
-export function needsProbe(st: KindState | undefined): boolean {
-  return !st || st.sigma > PROBE.doneSigma;
-}
-
 /** 开一局「跟着你」：这局用哪一级、是不是试探局。st 是 undefined 时（从来没下过）就是试探局第一局。 */
 export function planGame(st: KindState | undefined, cfg: KindConfig): { rung: Rung; probe: boolean } {
   if (!st) return { rung: rungOf(cfg, cfg.probe.start) ?? cfg.ladder[0], probe: true };
@@ -829,9 +824,6 @@ export interface PastGame {
   handicap?: boolean;
   id?: string;
 }
-
-/** 原来三档在梯子上是哪一级（五子棋；每种棋看 cfg.levels）。 */
-export const LEVEL_RUNG: Record<string, string> = GOMOKU_CONFIG.levels;
 
 /** 你的一手：下之前的局势分是上一手下完的分（你那边看）。象棋另带「是不是开局库里的」。 */
 export function yourMoves(moves: (PastGame["moves"][number] & { book?: boolean })[]): YourMove[] {

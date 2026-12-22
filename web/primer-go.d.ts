@@ -45,7 +45,6 @@ export function demoFrames(p: GoPuzzle): { cells: Int8Array; numbers: { s: numbe
 export function replay(p: GoPuzzle, trace: { moves?: number[]; picks?: number[]; choose?: number }): boolean;
 export function solutions(p: GoPuzzle): number[];
 export function firstMoves(p: GoPuzzle): number[];
-export function autoDemo(p: GoPuzzle, prefer?: string[]): { demo: string[]; done: boolean };
 export function checkPuzzle(p: GoPuzzle): string[];
 export function checkBank(): { problems: string[]; count: number };
 export const BLACK: 1;

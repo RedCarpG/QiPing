@@ -27,7 +27,7 @@ import { BOSSES, boardOf, fakeClock, makeSearch, quickWin, rungAt, trapMove } fr
 import { LevelGame, PuzzleLevel, nearOnLine, puzzleSolver, recheckGen, revealLine } from "../web/journey/level.js";
 import { TYPE_NAME, nodeById } from "../web/journey/map.js";
 import { RATIONS, choices, choose, endRun, finishLevel, gradeOf, honable, useCard, levelRules, levelSpec, madeWays, newRun, pick, puzzleRules, retry, runMs, setPuzzle, stall, tea, wagerFor } from "../web/journey/run.js";
-import { CENTER, rulesOf } from "../web/journey/rules.js";
+import { CENTER, SMALL_LIMIT, SMALL_RUNG, rulesOf } from "../web/journey/rules.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const BANK = JSON.parse(readFileSync(join(here, "..", "web", "puzzles", "gomoku-win.json"), "utf8"));
@@ -352,9 +352,11 @@ function lift(card, n, pl) {
       let w1 = 0;
       for (let s = 0; s < n; s++) {
         const r0 = rulesOf([], { you, type: "game", seed: s, node: "3-0" });
-        const r1 = rulesOf([card], { you, type: "game", seed: s, node: "3-0" });
+        // 带着的那张在你手上（落石的落点你挑）；小盘的一盘照 run.js 多几手、她低一级
+        const r1 = rulesOf([card], { you, type: "game", seed: s, node: "3-0", hand: [card] });
+        const spec1 = card === "small" && spec.limit ? { ...spec, limit: spec.limit + SMALL_LIMIT, engine: { rung: rungAt(5 - SMALL_RUNG).id } } : spec;
         if (playGame(spec, r0, pl, salt(s, "lift")).win) w0++;
-        if (playGame(spec, r1, pl, salt(s, "lift")).win) w1++;
+        if (playGame(spec1, r1, pl, salt(s, "lift")).win) w1++;
       }
       return { without: w0 / n, with: w1 / n };
     };

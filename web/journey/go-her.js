@@ -66,7 +66,6 @@ export const goBossById = (id) => GO_BOSSES.find((b) => b.id === id) ?? null;
 export function goRungAt(k) {
   return GO[Math.max(0, Math.min(GO.length - 1, k))];
 }
-export const goRungIndex = (id) => Math.max(0, GO.findIndex((r) => r.id === id));
 
 /** 原来三档在游历里按模拟次数（不按时间：模拟、核对时一样快慢；9 路 1–2 万次 / 秒）。 */
 const LEVEL_SIMS = { easy: 3000, normal: 12_000, hard: 24_000 };

@@ -77,7 +77,6 @@ export const xqBossById = (id) => XQ_BOSSES.find((b) => b.id === id) ?? null;
 export function xqRungAt(k) {
   return XIANGQI[Math.max(0, Math.min(XIANGQI.length - 1, k))];
 }
-export const xqRungIndex = (id) => Math.max(0, XIANGQI.findIndex((r) => r.id === id));
 
 /** 催子（卡 id 还是 xThink；以前叫「长考」）：她每步最多想多久。 */
 export const THINK_MS = 500;

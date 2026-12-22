@@ -51,6 +51,13 @@ export const rightSlip = (errors, text) => okSlip("对", errors ? `错了 ${erro
 
 /**
  * 她又说了一句（插件来的台词、模型的话，比写死的那一句新）：做对了、过关的小笺留着，里面换成她这一句（「嗯。」「一手不让。」）；
- * 别的照旧只是她的一句话（做错了的小笺写的是为什么错，不让她的话盖掉——那时她那一句本来也比它旧）。
+ * 没过的小笺也留着：为什么没过（「20 手没连成」）挪到印旁边那一行，下面换成她这一句；题做错到头的那张写的是错在哪，不动。
+ * 别的照旧只是她的一句话（做错了的小笺写的是为什么错，那时她那一句本来也比它旧）。
  */
-export const heardOver = (say, heard) => (say?.slip?.cls === "ok" ? { ...say, text: heard, slip: { ...say.slip, text: heard } } : { text: heard, tone: "her" });
+export function heardOver(say, heard) {
+  const slip = say?.slip;
+  if (slip?.cls === "ok") return { ...say, text: heard, slip: { ...slip, text: heard } };
+  if (slip?.failed) return say;
+  if (slip?.cls === "failed") return { ...say, text: heard, slip: { ...slip, left: slip.text.replace(/[。！]$/, "") || slip.left, text: heard } };
+  return { text: heard, tone: "her" };
+}

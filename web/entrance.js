@@ -100,9 +100,6 @@ export const PREPARE_MAX_MS = 4000;
 /** 停着时藏起来的界面（和 css/base.css「入场」的 :root.entering 一致）：上沿和左列、#wrap 里除了棋盘、摆件、热气、光影的（新局笺、她那一句、纸签……）、侧边栏。 */
 export const STAGED = "#bar, #wrap > :not(#props, #stage, .look, #steam), .card > .side";
 
-/** 三种棋：签上的名字。 */
-export const KIND_NAMES = { gomoku: "五子棋", go: "围棋", xiangqi: "象棋" };
-
 /**
  * @param {{ el: HTMLElement, still: () => boolean, onPick?: (kind: string) => void, onStage?: (on: boolean) => void,
  *   preview?: (kind: string) => void, prepare?: (kind: string, done: () => void) => void, doc?: Document, now?: () => Date }} o

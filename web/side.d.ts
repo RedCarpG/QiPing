@@ -10,8 +10,6 @@ export function dayText(ts: number, now?: number): string;
 /** 棋录每行左边的棋种小字印：五 / 围 / 象 / 揭。 */
 export function kindSeal(r: { game?: string; jieqi?: boolean }): string;
 /** 转折点那一行的短写法：手数、着法、为什么；认不出来回 null。 */
-export function tpShort(text: string): { n: number; what: string; why: string } | null;
-export function tpLine(node: HTMLElement, text: string): void;
 // 下面这些给 web/ 的类型检查用（页面那边 import 的）。
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function richText(node: HTMLElement, text: string): void;

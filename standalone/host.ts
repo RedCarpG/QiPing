@@ -9,7 +9,6 @@ import type { CirraHost, PluginGameStart, PluginReaction, PluginSaid, PluginStat
 import { PLUGIN_API } from "cirra-plugins-kit/api";
 
 export const PLUGIN_ID = "board-games";
-export const WINDOW_ID = "board";
 /** 内存文件系统里插件的数据文件夹（Cirra 里是 plugin-data\qiping\，里面的文件一样）。 */
 export const DATA_DIR = `/${PLUGIN_ID}`;
 

@@ -203,6 +203,27 @@ export function replayJournal(fs: Pick<MemFs, "mkdirSync" | "writeFileSync" | "r
   return changes.length;
 }
 
+type StorageManagerLike = { persisted?(): Promise<boolean>; persist?(): Promise<boolean> };
+/** 胜负存在这里：它写了一次，就是下完过一局、有东西可丢了。 */
+const STATS_FILE = "/board-games/stats.json";
+
+/**
+ * 网页版：下完过一局以后请浏览器别自动清存档（不请的话，磁盘紧张、很久没打开时浏览器可以整个清掉）。
+ * 不在一打开时就请：有的浏览器会弹框问。每次打开最多请一次；已经答应过的、浏览器没有这个接口的不请；不答应也不出提示。
+ */
+export function keepStorage(storage: StorageManagerLike | undefined = (globalThis as { navigator?: { storage?: StorageManagerLike } }).navigator?.storage) {
+  let asked = false;
+  return async (batch: Change[]): Promise<void> => {
+    if (asked || !batch.some((c) => c.path === STATS_FILE && c.data !== null)) return;
+    asked = true;
+    try {
+      if (!(await storage?.persisted?.())) await storage?.persist?.();
+    } catch {
+      // 请不了：照旧存着
+    }
+  };
+}
+
 export class Saver {
   private pending = new Map<string, FileData | null>();
   private inflight: Change[] = [];
@@ -214,7 +235,7 @@ export class Saver {
   constructor(
     fs: Pick<MemFs, "onChange">,
     private store: Store,
-    private o: { delay?: number; onError?: (e: unknown) => void; onOk?: () => void } = {},
+    private o: { delay?: number; onError?: (e: unknown) => void; onOk?: () => void; onSaved?: (batch: Change[]) => void } = {},
   ) {
     this.off = fs.onChange((c) => {
       this.pending.set(c.path, c.data);
@@ -252,6 +273,7 @@ export class Saver {
       () => {
         this.inflight = [];
         if (this.failed) (this.failed = false), this.o.onOk?.();
+        this.o.onSaved?.(batch);
       },
       (e) => {
         this.inflight = [];

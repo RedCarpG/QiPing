@@ -171,9 +171,6 @@ export function prepareSmoke() {
   }
 }
 
-/** 着色器编好了没有（测试看）。 */
-export const smokeReady = () => linked;
-
 const rgbCache = new Map();
 /** CSS 颜色 → [r, g, b]（0–1）；已经是 [r, g, b] 的照用。 */
 function rgbOf(color) {

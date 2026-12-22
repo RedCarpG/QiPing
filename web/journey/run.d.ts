@@ -12,7 +12,6 @@ import type { GoPuzzle } from "../solvers/go.js";
 export class JourneyError extends Error {}
 export const SERIOUS: { n: number; text: string }[];
 export const SERIOUS_MAX: number;
-export const START_RETRIES: number;
 export const RATIONS: number;
 export const RATIONS_SERIOUS: number;
 export const UNDOS_MAX: number;
@@ -149,7 +148,6 @@ export function pick(run: Run, id: string | null, drop?: string | null): Run;
 export function tea(run: Run, choice: { drop?: string; retry?: boolean; ration?: boolean; hone?: string; undo?: boolean; pass?: boolean }): Run;
 export function stall(run: Run, id: string | null, drop?: string | null): Run;
 export function runMs(run: Run): number;
-export function levelsPassed(run: Run): number;
 export const BLACK: 1;
 export const WHITE: 2;
 export const XQ_BLACK: 1;

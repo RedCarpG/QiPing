@@ -36,7 +36,6 @@ export function threats(cells: ArrayLike<number>): ThreatLine[];
 export function threePoints(cells: ArrayLike<number>, color: Color, n?: number): number[];
 export type Label = "five" | "block-four" | "open4" | "four-three" | "block-three" | "double-three" | "four" | "three" | "block" | "build";
 export function moveLabel(cells: ArrayLike<number>, i: number, color: Color): Label;
-export const STRONG: Label[];
 export function suggest(
   cells: ArrayLike<number>,
   before: AnalysisResult,

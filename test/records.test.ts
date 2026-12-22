@@ -106,6 +106,28 @@ describe("对局记录", () => {
     expect(r.list(30, 30).rows[0].id).toBe(ids[170]);
   });
 
+  it("封着的那一局超出 keep 也留着；解了封，下次开局时清掉", () => {
+    let sealedId: string | null = null;
+    const r = new Records(dir, { now: () => clock, rng: rng(7), keep: 3, sealed: (id) => id === sealedId });
+    const start = () => {
+      clock += 60_000;
+      const { id } = r.begin(meta);
+      r.addMove({ cell: 112, by: "you", score: null, diff: null });
+      return id;
+    };
+    sealedId = start();
+    const first = sealedId;
+    r.park();
+    const rest = [start(), start(), start(), start()];
+    expect(r.list().rows.map((x) => x.id)).toEqual([rest[3], rest[2], rest[1], first]);
+    expect(existsSync(r.fileOf(first)!)).toBe(true);
+    expect(existsSync(r.fileOf(rest[0])!)).toBe(false);
+    sealedId = null;
+    start();
+    expect(r.list().rows).toHaveLength(3);
+    expect(existsSync(r.fileOf(first)!)).toBe(false);
+  });
+
   it("读一局：id 不对、文件坏了回 null；不碰别的路径", () => {
     const r = make();
     const g = r.begin(meta);

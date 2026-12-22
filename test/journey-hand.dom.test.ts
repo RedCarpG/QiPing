@@ -8,7 +8,7 @@ import * as J from "../src/journey.js";
 import { cardsOf } from "../web/journey/cards.js";
 import { type LevelSpec, type Run } from "../web/journey/run.js";
 import { launchBrowser } from "./screens/launch.mjs";
-import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageOffBrowser } from "./dom-setup.js";
+import { pauseClock, NO_LIGHT, serveWeb, pw, type Page, type Browser, stageOffBrowser, stageScale } from "./dom-setup.js";
 
 type Msg = Record<string, unknown>;
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -144,7 +144,7 @@ describe.skipIf(!pw)("游历的手牌卡签、按印、成路的大印、关主�
     await page.close();
   });
 
-  it("卡起作用：先手开局就按印；第 10 手落石，那一张探出来按「石」、她说落在哪；过一会儿收回去", { timeout: 90_000 }, async () => {
+  it("卡起作用：先手开局就按印；第 10 手落石你挑落点，那一张探出来按「石」；过一会儿收回去", { timeout: 90_000 }, async () => {
     const page = await openLevel(inGame({ cards: HAND }));
     let v = await deck(page);
     expect(v.mine!.cards.filter((c) => c.hot).map((c) => c.ch)).toEqual(["先"]);
@@ -154,9 +154,16 @@ describe.skipIf(!pw)("游历的手牌卡签、按印、成路的大印、关主�
     expect((await snap(page)).hand.hot).toEqual([]);
     await setup(page, MOVES.slice(-1));
     await page.clock.runFor(100);
+    // 落点你挑：点一个空格才落
+    const ask = await snap(page);
+    expect(ask.hand.hot).toEqual([]);
+    const [x, y] = await page.evaluate((c: number) => window.__boardGamesPointOf(c), ask.level.cells.indexOf(0));
+    const box = (await (await page.$("#board"))!.boundingBox())!;
+    const k = await stageScale(page);
+    await page.mouse.click(box.x + x * k, box.y + y * k);
+    await page.clock.runFor(100);
     const s = await snap(page);
     expect(s.hand.hot).toEqual(["rocks"]);
-    expect(s.say).toBe(`第 10 手，落石——${s.level.rocks[0]}。`);
     v = await deck(page);
     const rock = v.mine!.cards.find((c) => c.ch === "落")!;
     expect([rock.hot, rock.seal]).toEqual([true, true]);
@@ -196,9 +203,9 @@ describe.skipIf(!pw)("游历的手牌卡签、按印、成路的大印、关主�
     // 第 4 步起她那一路成了路：先是石墙（开局她摆一块），再是落石
     expect(v.hers!.cards.map((c) => c.ch)).toEqual(["石", "落", "浅"]);
     expect(v.hers!.cards[0].label).toBe("关主带的石阵：石墙，开局她先摆一块石头");
-    expect(v.hers!.cards[1].label).toBe("关主带的石阵：落石，每 10 手落一块，落点她挑");
+    expect(v.hers!.cards[1].label).toBe("关主带的石阵：落石，每 10 手落一块，落点她挑、提前一手亮出来");
     expect(v.herBox!).toBeGreaterThanOrEqual(v.bar - 1);
-    expect((await snap(page)).ask).toContain("她带石阵：开局她先摆一块石头，每 10 手落一块，落点她挑。");
+    expect((await snap(page)).ask).toContain("她带石阵：开局她先摆一块石头，每 10 手落一块，落点她挑、提前一手亮出来。");
     await setup(page, MOVES);
     await page.clock.runFor(100);
     const s = await snap(page);

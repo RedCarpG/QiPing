@@ -10,7 +10,7 @@ import { MODE_NAME as SHEET_MODE_NAME, sheetModes } from "../kinds.js";
 import { GAME } from "../games/index.js";
 import { Q2, canUse } from "../variants.js";
 import { bondHidden } from "./pages.js";
-import { paintMenuBrushes } from "./brush.js";
+import { inkRow } from "./brush.js";
 import { still } from "../motion.js";
 
 /** id 写死在 index.html 里的元素，一定在。 @param {string} id */
@@ -182,8 +182,6 @@ export function renderMenu() {
   }
   const pg = pageNow();
   const show = S.menuOpen || !!pg;
-  // 菜单头一回出来时把那几张笔刷画好（只画一次）
-  if (show) paintMenuBrushes();
   if (pg) H.card.dataset.page = pg;
   else delete H.card.dataset.page;
   markEnter(pg);
@@ -262,7 +260,63 @@ function fitMenu() {
     // 量的时候窗口多大（页面测试等它跟上新的窗口大小再看）
     m.dataset.fitAt = `${innerWidth}x${innerHeight}`;
   }
+  markInkEnd(list);
   markMenuScroll();
+}
+/**
+ * 每一行底下那一笔朱：从这一行左边 1.4rem 写到这一行的右沿（菜单那一列的右沿，不伸到右边开着的页里），
+ * 字写到哪（从这一行左沿量）决定墨足到哪；都是排版的 px，不算整体缩放。小字（「新局」后面那行）跟着下一局变，每次开菜单都量。
+ * 当前那一行马上画它那一笔（menu/brush.js），别的行闲下来再画，悬停、键盘挑到时还没画好就那时画。
+ * @param {HTMLElement} list
+ */
+function markInkEnd(list) {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  let i = 0;
+  for (const b of /** @type {NodeListOf<HTMLElement>} */ (list.querySelectorAll("button"))) {
+    const seed = 17 + 31 * i++;
+    if (b.hidden || !b.offsetWidth) continue;
+    let end = 0;
+    for (const c of b.children) {
+      if (c instanceof HTMLElement && c.textContent) end = Math.max(end, c.offsetLeft + c.offsetWidth);
+    }
+    const em = parseFloat(getComputedStyle(b).fontSize) || rem;
+    const w = Math.ceil(1.4 * rem + b.offsetWidth);
+    inkPlan.set(b, { w, h: 2 * em, text: 1.4 * rem + end, seed });
+  }
+  const cur = list.querySelector('button[aria-current="page"]');
+  if (cur instanceof HTMLElement) inkNow(cur);
+  inkIdle();
+}
+/** @type {WeakMap<HTMLElement, { w: number, h: number, text: number, seed: number }>} */
+const inkPlan = new WeakMap();
+/** 画这一行的那一笔（画过同样大小的不再画）。 @param {HTMLElement} b */
+function inkNow(b) {
+  const at = inkPlan.get(b);
+  if (!at || !b.offsetWidth) return;
+  // 整体缩放（stage.js 设在 <html> 的 zoom）× 屏幕像素比：图按屏幕上真有多少像素画，不糊
+  const scale = (parseFloat(document.documentElement.style.zoom) || 1) * (devicePixelRatio || 1);
+  inkRow(b, { ...at, scale });
+}
+let inkQueued = false;
+/** 闲下来一行行画（每次只画一行，不卡开菜单那一下）。 */
+function inkIdle() {
+  if (inkQueued) return;
+  inkQueued = true;
+  const idle = window.requestIdleCallback ?? ((/** @type {() => void} */ f) => setTimeout(f, 60));
+  const step = () => {
+    const m = $("menu");
+    const next = m.hidden ? null : [...m.querySelectorAll(".menu-items button")].find((b) => b instanceof HTMLElement && !b.hidden && b.offsetWidth && inkPlan.has(b) && !b.style.getPropertyValue("--mi-ink"));
+    if (!(next instanceof HTMLElement)) return void (inkQueued = false);
+    inkNow(next);
+    idle(step);
+  };
+  idle(step);
+}
+for (const ev of ["pointerover", "focusin"]) {
+  /** @type {HTMLElement} */ ($("menu").querySelector(".menu-items")).addEventListener(ev, (e) => {
+    const b = e.target instanceof Element ? e.target.closest(".menu-items button") : null;
+    if (b instanceof HTMLElement) inkNow(b);
+  });
 }
 /** 下面那一列滚得动的那一头渐隐（没有滚动条，靠这个看出来还有）。 */
 function markMenuScroll() {

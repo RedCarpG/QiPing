@@ -60,6 +60,8 @@ export function fake({ talk = true, files = {}, now, api = "1.32", deeds: withDe
   const contexts: (PluginGameContext | null)[] = [];
   const warns: string[] = [];
   const problems: string[] = [];
+  /** 去掉过的 ⚠（key）。 */
+  const cleared: string[] = [];
   /** 叫 talk、round 的先后（「ending 在 round 前面」）。 */
   const order: string[] = [];
   let talkError: string | null = null;
@@ -129,7 +131,7 @@ export function fake({ talk = true, files = {}, now, api = "1.32", deeds: withDe
     diary: { count: (l: string) => (trace.push("diary"), void diary.push(l)) },
     ...(withDeeds ? { deeds: { report: (d: PluginDeed) => (deeds.push(d), "recorded" as const) } } : {}),
     ...(deedProxy ? { deeds: new Proxy({}, { get: (_t, k) => (...a: unknown[]) => (deedCalls.push([String(k), ...a]), "recorded") }) } : {}),
-    problems: { report: (key: string, text: string) => void problems.push(`${key}: ${text}`), clear: () => {} },
+    problems: { report: (key: string, text: string) => void problems.push(`${key}: ${text}`), clear: (key: string) => void cleared.push(key) },
     place: () => place,
     weather: weatherOk
       ? { now: () => weatherNow, onChange: (fn: (w: PluginWeatherNow | null) => void) => (weatherFns.add(fn), () => void weatherFns.delete(fn)) }
@@ -154,6 +156,7 @@ export function fake({ talk = true, files = {}, now, api = "1.32", deeds: withDe
     contexts,
     warns,
     problems,
+    cleared,
     order,
     trace,
     throwTalk: (msg: string) => void (talkError = msg),

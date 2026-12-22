@@ -17,6 +17,14 @@ export const MIRROR_MOVES = 2;
 export const MIRROR_FINE = 3;
 /** 每下几手落一块。 */
 export const ROCK_EVERY = 10;
+/** 落石磨过：每几手落一块。 */
+export const ROCK_EVERY_FINE = 8;
+/** 小盘（13 路）的一盘限手多几手：地方小了她更好挡。 */
+export const SMALL_LIMIT = 4;
+/** 题里靠卡最多多几手。 */
+export const ROOMY_MAX = 3;
+/** 小盘的局、精英的局她在梯子上低几级（光多几手不够：小盘上她挡得住，多 12 手也只多赢一点）。 */
+export const SMALL_RUNG = 1;
 /** 成路「石墙」：每盘开局你先摆几块石头。 */
 export const WALL_ROCKS = 1;
 /** 成路「宽限」：局的限手多几手、守少守几手。 */
@@ -55,11 +63,16 @@ export function rulesOf(cards, { you = BLACK, type = "game", seed = 0, node = ""
     renjuHer: isGame && her === WHITE && honed("herRenju"),
     small: on("small"),
     rocks: isGame && on("rocks"),
-    rocksPick: isGame && honed("rocks"),
+    // 你手上带着落石：落点你挑（关主多带的那一条不在你手上，照旧开局定好落点）；磨过每 8 手一块
+    rocksPick: isGame && on("rocks") && (hand.includes("rocks") || honed("rocks")),
+    rockEvery: isGame && honed("rocks") ? ROCK_EVERY_FINE : ROCK_EVERY,
     // 借石（第 4 步）：石头在你的连线里算你的子（判胜按「哪一方」认，她的估值也知道）；题里不起作用（求解器不认）
     lend: isGame && on("borrow") ? (honed("borrow") ? LEND_ALL : LEND) : 0,
     lendHer: 0,
     toss: isGame && on("toss") ? (honed("toss") ? 2 : 1) : 0,
+    // 题里：双子、浅算各多错一次；先手是头一手下错不算
+    spare: isGame ? 0 : (on("double") ? 1 : 0) + (on("shallow") ? 1 : 0),
+    firstFree: !isGame && on("first"),
     charge: isGame && on("charge") ? Math.max(0, charge | 0) : 0,
     mirror: isGame && on("mirror"),
     mirrorMoves: isGame && on("mirror") ? (honed("mirror") ? MIRROR_FINE : MIRROR_MOVES) : 0,
@@ -68,11 +81,14 @@ export function rulesOf(cards, { you = BLACK, type = "game", seed = 0, node = ""
     first: isGame && on("first"),
     firstFine: isGame && honed("first"),
     blind: on("blind"),
-    roomy: !isGame && on("roomy") ? (honed("roomy") ? 3 : 2) : 0,
+    // 题里多几手：宽裕 2（磨过 3），落石、借石、镜像开局各 1；一共最多 ROOMY_MAX。一盘里宽裕也多这么多手
+    roomy: isGame ? 0 : Math.min(ROOMY_MAX, (on("roomy") ? (honed("roomy") ? 3 : 2) : 0) + ["rocks", "borrow", "mirror"].filter(on).length),
+    roomyGame: isGame && on("roomy") ? (honed("roomy") ? 3 : 2) : 0,
     double: isGame && on("double") ? 1 : 0,
     doubleFree: isGame && honed("double"),
     undo: on("undo") ? 1 : 0,
-    foresee: on("foresee") ? 1 : 0,
+    // 题里投石当一次预判用（标她最想应的点），磨过两次
+    foresee: (on("foresee") ? 1 : 0) + (!isGame && on("toss") ? (honed("toss") ? 2 : 1) : 0),
     // 成路（手上同一路 3 张）：石墙、先机、宽限
     wall: made.includes("stone") ? WALL_ROCKS : 0,
     edge: made.includes("lead"),

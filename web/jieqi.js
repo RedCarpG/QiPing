@@ -494,11 +494,6 @@ export class JieqiSearch {
   }
 }
 
-/** 同步算一步（测试、插件核对用）。 */
-export function jieqiBest(view, level, opts) {
-  return new JieqiSearch(view, level, opts).run();
-}
-
 /** 局势（红减黑，揭棋的「形势」那一栏、她答求和用）：公开视图的静态估值。 */
 export function jieqiBalance(view) {
   const s = new JieqiSearch({ ...view, legal: [] }, "normal", { maxDepth: 0, now: () => 0 });

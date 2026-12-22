@@ -1,161 +1,150 @@
 // @ts-check
-// 菜单那一行底下的朱笔刷：几张「一笔」的形状（canvas 画好转成图，当 ::before 的 mask-image 用，颜色照旧在 CSS 里）。
-// 起笔一顿（左头圆、墨重）、笔身上下沿毛糙略起伏、笔毛顺着走、上下沿一丝丝飞白、往后笔毛一根根断、收笔是散开的毛尖；
-// 每一行用一张（按第几行轮着挑），每张固定（种子定死），整个页面只画一次。
-// 字压在笔身中间那一段：那里铺实（不留飞白），字和笔刷的对比度不受影响；飞白、断毛只在上下沿和收笔那一截。
+// 菜单那一行底下的一笔朱：照书法里写「一横」的样子，让每一条笔毛真的沿着笔路走一遍画出来（canvas 2D）。
+// 笔路是几个关键点（沿笔走到哪、上下在哪、按得多重），按得重笔毛就铺开、轻了靠外的毛先离纸；
+// 每一条毛蘸的墨不一样多，走一段用掉一点，墨少了纸纹就从这一条毛的痕里露出来（飞白）。
+// 字压着的那一段墨一直是足的（白字的对比度不变），过了字才慢慢干。同一行每次画出来一样（种子按第几行定死）。
 
-/** 画几张、多大（宽高比和菜单一行的笔刷差不多：宽约是高的九倍）。 */
-export const BRUSHES = 4;
-const W = 900;
-const H = 100;
+/** 一横的写法：起笔藏锋斜切、按下去，行笔略往右上，过了字墨渐干露飞白，收笔往右下轻轻一顿。键是 [沿笔走到哪, 上下, 按多重]（0–1）。 */
+const HENG = {
+  keys: [[0.006, 0.25, 0.3], [0.035, 0.54, 1.0], [0.25, 0.53, 0.88], [0.6, 0.48, 0.8], [0.88, 0.44, 0.72], [0.935, 0.47, 0.8], [0.96, 0.58, 0.75], [0.97, 0.6, 0.02]],
+  ink: 1.05,
+  dry: 1.15,
+  angle: 64,
+  follow: 0.35,
+};
 
 /** 可重复的随机数。 @param {number} seed */
 function rng(seed) {
   let s = (seed * 2654435761) >>> 0 || 1;
-  return () => {
-    s ^= s << 13;
-    s ^= s >>> 17;
-    s ^= s << 5;
-    return (s >>> 0) / 4294967296;
+  return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; };
+}
+/** 二维的值噪声，0 … 1。 @param {number} seed */
+function noise2(seed) {
+  const N = 256, R = rng(seed), tab = Float32Array.from({ length: N * N }, () => R());
+  return (/** @type {number} */ x, /** @type {number} */ y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const x0 = xi & 255, y0 = yi & 255, x1 = (x0 + 1) & 255, y1 = (y0 + 1) & 255;
+    const a = tab[y0 * N + x0], b = tab[y0 * N + x1], c = tab[y1 * N + x0], d = tab[y1 * N + x1];
+    return a + (b - a) * sx + (c - a + (a - b + d - c) * sx) * sy;
   };
 }
-
-/** 一维的平滑噪声（几个正弦叠，相位按种子）。 @param {() => number} R @param {number[]} freqs */
-function wave(R, freqs) {
-  const ph = freqs.map(() => R() * 6.283);
-  const amp = freqs.map((f) => 1 / Math.sqrt(f));
-  const sum = amp.reduce((a, b) => a + b, 0);
-  return (/** @type {number} */ x) => freqs.reduce((a, f, i) => a + amp[i] * Math.sin(x * f + ph[i]), 0) / sum;
-}
 const smooth = (/** @type {number} */ t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+/** 过几个关键点 [x, y, 按多重] 的平滑曲线（Catmull-Rom），按长短取点。 */
+/** @param {number[][]} keys @param {number} n @returns {number[][]} */
+function sample(keys, n) {
+  const out = [];
+  const K = [keys[0], ...keys, keys[keys.length - 1]];
+  for (let i = 1; i < K.length - 2; i++) {
+    const [a, b, c, d] = [K[i - 1], K[i], K[i + 1], K[i + 2]];
+    const seg = Math.max(2, Math.round(n * Math.hypot(c[0] - b[0], c[1] - b[1])));
+    for (let j = 0; j < seg; j++) {
+      const t = j / seg, t2 = t * t, t3 = t2 * t;
+      const f = (k) => 0.5 * (2 * b[k] + (-a[k] + c[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (-a[k] + 3 * b[k] - 3 * c[k] + d[k]) * t3);
+      out.push([f(0), f(1), Math.max(0, f(2))]);
+    }
+  }
+  out.push(keys[keys.length - 1]);
+  return out;
+}
 
 /**
- * 一笔（白色，透明度即墨的浓淡），逐个像素算。u 是沿笔走到哪（0–1），v 是离中线多远（笔身宽是 -0.5 … 0.5）。
- * 笔身按笔毛分成一条条：每根毛在哪几段断开（飞白）、停在哪（收笔的毛尖）；墨大都是实的，白靠断开的那几丝。
- * |v| < SOLID 的那一段（字压着的地方）在收笔以前不断、不淡。
- * @param {ImageData} img @param {number} seed
+ * 一笔一笔毛地画。keys：[x, y, 按多重]，x、y 是这一笔框里的 0–1。
+ * opt：ink 蘸多少墨、dry 走多快用干、angle 拿笔的斜度、follow 笔毛跟着走向铺开多少、textU 字写到哪（0–1）、seed、px 一个排版像素几个图像素。
+ * @param {CanvasRenderingContext2D} ctx @param {number} W @param {number} H @param {number[][]} keys @param {any} opt
  */
-export function drawBrush(img, seed) {
-  const R = rng(seed);
-  const { width: w, height: h, data } = img;
-  const SOLID = 0.42;
-  // 字最远写到笔刷的哪儿（菜单里最长的那一行，量出来约 0.86）：这以前字压着的那几根毛不收、不干
-  const TEXT = 0.875;
-  // 那一行后面的小字（目录、说明）上下占笔身的哪一段（量的，留了余量）：中线略偏下
-  const BAND = [-0.25, 0.41];
-  const tilt = (R() - 0.5) * 0.03;
-  const bend = wave(R, [2.1, 4.7]);
-  const thinTo = 0.06 + R() * 0.08;
-  const end = 0.975 + R() * 0.015;
-  const head = 0.04 + R() * 0.015;
-  const topE = wave(R, [3, 7, 17]);
-  const botE = wave(R, [3, 7, 17]);
-  const fray = wave(R, [97, 211]);
-  const blobE = wave(R, [2, 5]);
-  const hairs = 40;
-  // 收笔时笔往上提：上沿的毛先离纸（停得早），下面拖得长，收笔那头是斜的；提得多快每张不一样
-  const lift = 0.45 + R() * 0.5;
-  const hair = Array.from({ length: hairs }, (_, k) => {
-    const v = (k + 0.5) / hairs - 0.5;
-    const edge = Math.abs(v) * 2;
-    const solid = Math.abs(v) < SOLID;
-    // 后面那行小字压着的那一条（小字排在中线略偏下）：这几根毛到 TEXT 以前不收、不断
-    const band = v > BAND[0] && v < BAND[1];
-    const gaps = [];
-    // 飞白：靠边的毛中途断开，越靠边断得越多、越长；后半截断得多
-    const n = solid ? 0 : Math.floor(1 + R() * (1.5 + edge * 6));
-    for (let j = 0; j < n; j++) {
-      const p = 0.06 + Math.sqrt(R()) * 0.8;
-      gaps.push([p, p + 0.025 + R() * (0.05 + 0.3 * edge * edge) * (0.4 + p)]);
-    }
-    // 笔身上半截（大字写完以后、小字上头）也有几丝飞白
-    if (solid && !band) {
-      for (let j = 0, m = Math.floor(R() * 2.4); j < m; j++) {
-        const p = 0.32 + R() * 0.5;
-        gaps.push([p, p + 0.02 + R() * 0.07]);
-      }
-    }
-    // 每根毛停在哪、从哪开始收细，一根根错开：小字那一条从 TEXT 往后才收；
-    // 别的毛离那一条越远停得越早，上沿（先提起来）比下沿早得多
-    let stop, from;
-    if (band) {
-      stop = TEXT + 0.03 + Math.sqrt(R()) * (end - TEXT - 0.03);
-      from = TEXT + (0.15 + 0.85 * R()) * (stop - TEXT - 0.02);
-    } else {
-      const d = v < 0 ? BAND[0] - v : v - BAND[1];
-      stop = end - 0.03 - R() * 0.11 - d * (v < 0 ? lift : 0.35);
-      from = stop - 0.03 - R() * 0.08;
-    }
-    // 收笔那一截断一两段（小字那一条只在开始收细以后断）
-    for (let j = 0, m = Math.floor(R() * 2.6); j < m; j++) {
-      const p = band ? from + R() * (stop - from) : stop - 0.15 + R() * 0.12;
-      gaps.push([p, p + 0.008 + R() * 0.03]);
-    }
-    // 收笔那一截墨渐干：每根毛干得不一样，一丝丝深浅
-    return { gaps, stop, fade: stop - from, a: solid ? 0.95 + R() * 0.05 : 0.86 + R() * 0.14, dry: 0.45 + R() * 0.55, ph: R() * 6.283, f: 3 + R() * 9 };
-  });
-  const sx = 0.012, span = 0.976;
-  for (let x = 0; x < w; x++) {
-    const u = (x / w - sx) / span;
-    const cy = 0.5 + tilt * (u - 0.5) + 0.008 * bend(u * 6);
-    // 粗细：起笔顿一下略粗，往后慢慢收；收笔那一截毛往中间收拢
-    const press = u < head * 3 ? 0.05 * Math.sin((u / (head * 3)) * Math.PI) : 0;
-    const gather = 1 - 0.25 * smooth((u - TEXT) / (end - TEXT));
-    const th = 0.84 * (1.04 + press) * (1 - thinTo * Math.max(0, u)) * gather;
-    const t0 = -0.5 - 0.03 * topE(u * 5) - 0.006 * fray(u * 3);
-    const b0 = 0.5 + 0.03 * botE(u * 5) + 0.006 * fray(u * 3 + 9);
-    for (let y = 0; y < h; y++) {
-      const v = (y / h - cy) / th;
-      let a = 0;
-      // 起笔那一团：比笔身略宽的一个圆头，边略不齐
-      const bu = (u - head * 1.1) / (head * 1.25), bv = (v + bu * 0.12) / (0.56 + 0.02 * blobE(v * 4));
-      const rb = Math.hypot(bu, bv) * (1 + 0.03 * blobE(Math.atan2(bv, bu)));
-      if (rb < 1) a = Math.min(1, (1 - rb) * 25);
-      if (u >= head * 0.6 && v > t0 && v < b0) {
-        const hf = (v + 0.5) * hairs;
-        const hv = Math.min(hairs - 1, Math.max(0, Math.floor(hf)));
-        const hr = hair[hv];
-        // 毛尖：快停时这根毛一边变细一边变淡，细到一点
-        const tail = 1 - smooth((u - (hr.stop - hr.fade)) / hr.fade);
-        const thin = Math.abs(hf - hv - 0.5) * 2;
-        const tip = tail >= 1 ? 1 : smooth((tail * 1.15 - thin) / 0.25);
-        if (tail > 0 && tip > 0 && !hr.gaps.some(([p, q]) => u > p && u < q)) {
-          // 墨：起笔重、往后略淡（字压着的那一段不再淡）
-          const heavy = Math.abs(v) < SOLID ? 1 : 1 - 0.05 * smooth((u - 0.1) / 0.75);
-          const dry = 1 - (1 - hr.dry) * smooth((u - TEXT) / (end - TEXT));
-          // 墨顺着笔毛一丝丝深浅不匀（字压着的那几根只差一点点）
-          const grain = 1 - 0.04 * (0.5 + 0.5 * Math.sin(u * hr.f + hr.ph));
-          // 起笔那一团墨最足，出了那一团才慢慢显出笔毛的深浅
-          const ink = 1 - (1 - hr.a * grain) * smooth((u - head) / (head * 3));
-          let b = ink * heavy * Math.sqrt(tail) * tip * dry;
-          // 上下沿：化开一两像素，不是一条光边
-          const out = Math.min(v - t0, b0 - v);
-          if (out < 0.02) b *= out / 0.02;
-          a = Math.max(a, b);
+function heng(ctx, W, H, keys, opt) {
+  const R = rng(opt.seed);
+  const grain = noise2(opt.seed * 3 + 1);
+  const fine = noise2(opt.seed * 3 + 2);
+  const px = opt.px ?? 2;
+  const maxW = H * (opt.thick ?? 0.82);
+  const pts = sample(keys.map(([u, v, p]) => [u * W, v * H, p]), 1.2);
+  // 走到每一点时一共走了多长
+  let L = 0; const acc = [0];
+  for (let i = 1; i < pts.length; i++) { L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); acc.push(L); }
+  const n = opt.hairs ?? 140;
+  const theta = (opt.angle ?? 78) * Math.PI / 180; // 笔毛排开的方向（拿在手里的笔是斜的，大体不变）
+  const ox = Math.cos(theta), oy = Math.sin(theta);
+  const base = opt.color ?? [184, 55, 31];
+  const deep = [140, 32, 18];
+  ctx.lineCap = "round";
+  for (let h = 0; h < n; h++) {
+    const s0 = (h + R()) / n - 0.5; // 这一条毛在笔头里的位置：-0.5 … 0.5
+    const edge = Math.abs(s0) * 2;
+    let ink = (opt.ink ?? 1) * (0.85 + R() * 0.3) * (1 - 0.35 * edge * edge);
+    const reach = 0.55 + 0.45 * (1 - edge); // 靠外的毛要按得重才碰到纸
+    const tone = R();
+    const col = base.map((c, k) => Math.round(c + (deep[k] - c) * (0.15 + 0.55 * tone * tone)));
+    const wob = R() * 100;
+    const lw = (maxW / n) * (2.2 + R() * 1.4);
+    let prev = null;
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y, p] = pts[i];
+      // 按得越重笔毛铺得越开；轻了靠外的毛离纸
+      const contact = smooth((p - (1 - reach) * 0.9) / 0.18);
+      const off = s0 * p * maxW * (1 + 0.04 * (fine(acc[i] / (8 * px) + wob, h * 0.3) - 0.5));
+      // 笔毛一半跟着笔走的方向横着铺开，一半照拿笔的斜度
+      const j = Math.min(pts.length - 1, i + 1), k0 = Math.max(0, i - 1);
+      let dx = pts[j][0] - pts[k0][0], dy = pts[j][1] - pts[k0][1]; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+      let nx = -dy, ny = dx; if (ny < 0) { nx = -nx; ny = -ny; }
+      const mix = opt.follow ?? 0.5;
+      let qx = ox * (1 - mix) + nx * mix, qy = oy * (1 - mix) + ny * mix; const ql = Math.hypot(qx, qy); qx /= ql; qy /= ql;
+      const X = x + qx * off, Y = y + qy * off;
+      if (prev && contact > 0.02 && ink > 0) {
+        const g = 0.85 * grain(acc[i] / (45 * px) + wob, h * 0.35) + 0.15 * fine(X / (6 * px), Y / (2 * px));
+        const seg = Math.hypot(X - prev[0], Y - prev[1]);
+        ink -= seg / W * (opt.dry ?? 0.6) * (0.6 + 0.8 * R() * 0.5);
+        const wet = Math.min(1, ink * 1.6);
+        // 字压着的那一段墨足、不露白；过了字约一个笔高的距离慢慢放开
+        const tEnd = (opt.textU ?? 0) * W;
+        const guard = Math.abs(s0) < 0.42 ? 1 - smooth((x - tEnd) / (H * 0.9)) : 0;
+        const inText = guard >= 0.999;
+        const dryGap = g > wet + 0.18 + guard * 2; // 墨少了纸纹露出来（飞白）
+        if (!dryGap) {
+          const a = inText ? 1 : Math.min(1, contact * (0.55 + 0.6 * wet));
+          ctx.strokeStyle = `rgba(${col},${a.toFixed(3)})`;
+          ctx.lineWidth = lw * (0.7 + 0.3 * contact);
+          ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(X, Y); ctx.stroke();
         }
       }
-      const o = (y * w + x) * 4;
-      data[o] = data[o + 1] = data[o + 2] = 255;
-      data[o + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+      prev = [X, Y];
     }
   }
 }
 
-let done = false;
-/** 把几张笔刷画好，挂到 :root 的 --mi-brush-0 … 上（只画一次；没有 canvas 时什么都不做，CSS 照旧用退路的形状）。 */
-export function paintMenuBrushes() {
-  if (done) return;
-  done = true;
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const g = c.getContext("2d");
-  if (!g) return;
-  const root = document.documentElement.style;
-  const img = g.createImageData(W, H);
-  for (let i = 0; i < BRUSHES; i++) {
-    drawBrush(img, 17 + i * 31);
-    g.putImageData(img, 0, 0);
-    root.setProperty(`--mi-brush-${i}`, `url("${c.toDataURL("image/png")}")`);
+/** @type {Map<string, string>} */
+const cache = new Map();
+/** @type {HTMLCanvasElement | null} */
+let canvas = null;
+
+/**
+ * 给菜单一行画它那一笔，挂在这一行的 --mi-ink 上（menu.css 当 ::before 的背景）。
+ * 一样大小、一样字长的画过就不再画。没有 canvas 时什么都不做，CSS 退回原来那一笔的轮廓。
+ * @param {HTMLElement} b 菜单那一行的按钮
+ * @param {{ w: number, h: number, text: number, scale: number, seed: number }} at w、h、text：笔多长多高、字写到笔的哪儿（排版像素）；scale：一个排版像素是几个屏幕像素
+ */
+export function inkRow(b, at) {
+  const S = Math.min(3, Math.max(1, at.scale));
+  const W = Math.round(Math.min(2400, at.w * S));
+  const Hh = Math.round(at.h * S);
+  if (W < 8 || Hh < 4) return;
+  const key = `${W}x${Hh}|${Math.round(at.text * S)}|${at.seed}`;
+  if (b.dataset.ink === key) return;
+  let url = cache.get(key);
+  if (!url) {
+    canvas ??= document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = Hh;
+    const g = canvas.getContext("2d");
+    if (!g) return;
+    g.clearRect(0, 0, W, Hh);
+    heng(g, W, Hh, HENG.keys, { ...HENG, seed: at.seed, px: S, textU: at.text / at.w });
+    url = canvas.toDataURL("image/png");
+    cache.set(key, url);
   }
+  b.dataset.ink = key;
+  b.style.setProperty("--mi-ink", `url("${url}")`);
+  // 遮罩换成整块：形状在图里了，遮罩只给「刷出来」的动画拉宽用
+  b.style.setProperty("--mi-b", "linear-gradient(#000 0 0)");
 }

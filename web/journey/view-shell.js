@@ -487,7 +487,8 @@ export function createJourneyShell(ctx, o) {
       // 笺头是这一关（一行毛笔），下面一行小字写关主、过了几关、几分钟、干粮；然后题面、她那一句（做错了是小笺）、规矩（收成一行）、卡（收成一行）
       box.append(el("div", `e jr-levelname${l.spec.boss ? " jr-bossname" : ""}`, levelName(l.node)));
       // 窄了放不下就省掉后面的：干粮写在最前（新的一趟；旧一趟「还能再来几次」在 runLine 里）
-      const sub = el("p", "note jr-subline", isV2(r) ? `${livesText(r)} · ` : "");
+      // 这一关下完、终局还留着时照插件回的那一份写（没过已经吃掉一份）
+      const sub = el("p", "note jr-subline", isV2(r) ? `${livesText(ahead?.active ?? r)} · ` : "");
       // 关主那一关：关主的名字朱色（同上沿的名帖）。过了几关、几分钟走到一半用不上，放进这一行的悬停
       sub.append(el("span", l.spec.boss ? "jr-bossname" : "", `关主「${boss?.name ?? ""}」`));
       sub.title = runLine(r);

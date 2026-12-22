@@ -81,9 +81,6 @@ export function foldFocusKey(box) {
   return a && a.classList?.contains("fold-btn") && box.contains(a) ? keyOf(a.parentElement) : null;
 }
 
-/** 测试用：忘掉展开过的。 */
-export const resetFolds = () => opened.clear();
-
 // ── 设置页的说明：不常驻 ──
 // 每项名字旁一个小「?」：点开那一段说明（再点收起），悬停看全文（title）。说明本身照旧在原处，只是默认藏着；
 // main.js 改字（setNote）照样改那一段，按钮挂在项名旁边，不会被冲掉。

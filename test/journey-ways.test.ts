@@ -2,7 +2,7 @@
 // 新卡（投石、蓄势）、新加的「精」、三选一按路数偏、解锁按路数。一张卡、一条成路一组。不用真时钟。
 import { describe, expect, it } from "vitest";
 import { CARDS, CHARGE_MAX, START_POOL, UNLOCKS, WAYS, WAY_NEED, cardById, cardsOf, offPool, pickOffer, wayCount, wayOf, waysMade, waysOf, wouldMake } from "../web/journey/cards.js";
-import { CENTER, GRACE_LIMIT, GRACE_SURVIVE, ROCK, ROCK_EVERY, STARS, WALL_ROCKS, fiveAt, rulesOf, swapped, whyNot } from "../web/journey/rules.js";
+import { CENTER, GRACE_LIMIT, GRACE_SURVIVE, ROCK, ROCK_EVERY, ROCK_EVERY_FINE, ROOMY_MAX, STARS, WALL_ROCKS, fiveAt, rulesOf, swapped, whyNot } from "../web/journey/rules.js";
 import { LevelGame, replayLevel } from "../web/journey/level.js";
 import { SHALLOW, SHALLOW_FINE_VCF, fakeClock, makeSearch } from "../web/journey/her.js";
 import { choose, finishLevel, levelRules, madeWays, newRun, pick, tea, type LevelSpec, type Run } from "../web/journey/run.js";
@@ -78,8 +78,8 @@ describe("路数表", () => {
 });
 
 describe("石阵", () => {
-  it("落石（精）：落点你挑——每到第 10 手先指一个空格，指完才能接着下；她也等着", () => {
-    const rules = rulesOf(["rocks"], { you: B, fine: ["rocks"] });
+  it("落石：落点你挑——每到第 10 手先指一个空格，指完才能接着下；她也等着", () => {
+    const rules = rulesOf(["rocks"], { you: B, hand: ["rocks"] });
     expect(rules.rocksPick).toBe(true);
     const g = new LevelGame({ ...GAME, limit: 60 }, rules);
     expect(g.nextRock()).toEqual({ at: ROCK_EVERY, cell: null, pick: true });
@@ -100,9 +100,12 @@ describe("石阵", () => {
     // 重放回到同一手
     const back = replayLevel({ ...GAME, limit: 60 }, rules, g.log);
     expect([back.ok, back.game.cells[100], back.game.seq.length]).toEqual([true, ROCK, 11]);
-    // 没磨：照旧种子定、自己落
+    // 不在你手上的落石（关主多带的那一条）：种子定、自己落
     const base = new LevelGame(GAME, rulesOf(["rocks"], { you: B }));
     expect(base.nextRock()!.cell).not.toBeNull();
+    // 磨过：每 8 手一块
+    const fine = new LevelGame(GAME, rulesOf(["rocks"], { you: B, hand: ["rocks"], fine: ["rocks"] }));
+    expect(fine.nextRock()).toEqual({ at: ROCK_EVERY_FINE, cell: null, pick: true });
   });
 
   it("投石：每关一次，落子之前先放一块石头，再照常下这一手；精是两次；悔棋时这一手投的石头一起退", () => {
@@ -320,9 +323,12 @@ describe("禁手", () => {
 
   it("成路「宽限」：局的限手多 8 手、守少守 3 手；插件照同一个数核", () => {
     expect([GRACE_LIMIT, GRACE_SURVIVE]).toEqual([8, 3]);
-    const rules = rulesOf(BAN, { you: B, hand: BAN });
+    // 不带宽裕的三张（宽裕在一盘里自己还多 2 手）
+    const TRIO = ["shallow", "mirror", "herRenju"];
+    const rules = rulesOf(TRIO, { you: B, hand: TRIO });
     expect(rules.grace).toBe(true);
     expect(new LevelGame(GAME, rules).limit).toBe(28);
+    expect(new LevelGame(GAME, rulesOf(BAN, { you: B, hand: BAN })).limit).toBe(30);
     expect(new LevelGame(GAME, rulesOf(["shallow"], { you: B, hand: ["shallow"] })).limit).toBe(20);
     const d = new LevelGame(DEFEND, rulesOf(["roomy"], { you: W, hand: BAN }));
     expect([d.survive, d.limit]).toEqual([9, 0]);
@@ -437,5 +443,22 @@ describe("解锁按路数（每种棋一开始一条半）", () => {
     expect(new Set(pool).size).toBe(pool.length);
     d.stats.walked = 5;
     expect(poolOf(d)).toEqual(expect.arrayContaining(["herRenju", "overline", "yourRenju"]));
+  });
+});
+
+describe("卡在另一种关里的效果", () => {
+  it("题里：落石、借石、镜像开局各多 1 手，和宽裕加起来最多 3 手；一盘里宽裕多 2 手（磨过 3 手）", () => {
+    const pz = (cards: string[], fine: string[] = []) => rulesOf(cards, { type: "puzzle", hand: cards, fine }).roomy;
+    expect([pz(["rocks"]), pz(["rocks", "borrow"]), pz(["roomy", "mirror"]), pz(["roomy", "rocks", "borrow", "mirror"])]).toEqual([1, 2, 3, ROOMY_MAX]);
+    expect(rulesOf(["rocks", "roomy"], { you: B }).roomy).toBe(0);
+    expect(new LevelGame(GAME, rulesOf(["roomy"], { you: B })).limit).toBe(GAME.limit! + 2);
+    expect(new LevelGame(GAME, rulesOf(["roomy"], { you: B, fine: ["roomy"] })).limit).toBe(GAME.limit! + 3);
+  });
+
+  it("题里：双子、浅算各多错一次，先手是头一手下错不算；投石当预判用；一盘里这几样不算", () => {
+    const pz = rulesOf(["double", "shallow", "first", "toss"], { type: "puzzle" });
+    expect([pz.spare, pz.firstFree, pz.foresee, pz.toss, pz.double]).toEqual([2, true, 1, 0, 0]);
+    const g = rulesOf(["double", "shallow", "first", "toss"], { you: B });
+    expect([g.spare, g.firstFree, g.foresee]).toEqual([0, false, 0]);
   });
 });

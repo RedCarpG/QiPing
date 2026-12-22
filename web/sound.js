@@ -34,7 +34,6 @@ let current = null;
 export const useSound = (s) => {
   current = s;
 };
-export const soundNow = () => current;
 
 /**
  * 出一声（没有声音层、没开、没手势过、藏着、暂停着就什么也不做）。kind：sound-synth.js 的 VOICES 里的名字；

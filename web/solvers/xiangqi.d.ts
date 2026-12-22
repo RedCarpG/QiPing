@@ -34,7 +34,6 @@ export interface ProveResult {
 }
 export function proveMate(p: MatePuzzle, opts?: { xr?: XRules | null; mode?: "checks" | "full"; nodeLimit?: number }): Generator<unknown, ProveResult, unknown>;
 export function checkMate(p: MatePuzzle, opts?: { xr?: XRules | null; mode?: "checks" | "full"; nodeLimit?: number }): ProveResult;
-export function recheckMate(p: MatePuzzle, solver: XqSolver): Generator<unknown, boolean, unknown>;
 export function mainLine(p: MatePuzzle, xr?: XRules | null, nodeLimit?: number): string[] | null;
 export interface MateMove {
   ok: boolean;
@@ -62,6 +61,4 @@ export class MatePuzzleRun {
   play(m: number): MateMove;
 }
 export function lostWithin(fen: string, k: number, opts?: { xr?: XRules | null; nodeLimit?: number }): boolean | undefined;
-export function moveOfIccs(text: string): number;
-export function kingsOk(pos: Position): boolean;
 export function iccs(m: number): string;

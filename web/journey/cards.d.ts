@@ -7,6 +7,8 @@ export interface Card {
   text: string;
   how: string;
   applies: ("puzzle" | "game" | "odd")[];
+  /** 卡面第二行：这张卡在另一种关里的效果。 */
+  also?: string;
   rare?: boolean;
   instant?: boolean;
   later?: boolean;
@@ -28,7 +30,6 @@ export type JourneyGame = "gomoku" | "xiangqi" | "go";
 export const HAND_MAX: number;
 export const CARDS: Card[];
 export function cardById(id: string): Card | null;
-export function isCard(id: string): boolean;
 export const KIND_NAME: Record<CardKind, string>;
 export const EXCLUSIVE: [string, string][];
 export function conflicts(a: string, b: string): boolean;

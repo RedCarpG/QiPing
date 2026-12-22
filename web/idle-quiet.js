@@ -14,7 +14,6 @@ const RECHECK_MS = 150;
 export const setBusy = (f) => {
   busy = f;
 };
-export const isBusy = () => busy();
 
 /**
  * 等一次空闲再叫 fn；那时还在忙就往后挪，直到不忙。没有 requestIdleCallback 就隔 300 毫秒。

@@ -230,11 +230,11 @@ describe.skipIf(!pw)("游历的路数：路数印、侧边栏按路数排、会�
     await press(page, "ArrowDown", "ArrowDown", "ArrowDown", "ArrowRight", "Enter");
     expect(await lastLog(page)).toEqual([["e"], ["y", 113], ["y", 160]]);
     await page.close();
-    // 禁手成路「宽限」：这一盘写 28 手
+    // 禁手成路「宽限」：带着宽裕再多 2 手，这一盘写 30 手
     page = await openLevel(inGame({ cards: ["shallow", "roomy", "overline"] }));
     await page.clock.runFor(300);
-    // 题面写 28 手（进这一关她那一句和题面一样，题签里不重复写）
-    expect((await look(page)).ask).toBe("你执黑，28 手内连成五个。");
+    // 题面写 30 手（进这一关她那一句和题面一样，题签里不重复写）
+    expect((await look(page)).ask).toBe("你执黑，30 手内连成五个。");
     await page.close();
   });
 });

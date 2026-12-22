@@ -11,7 +11,7 @@
 //   杀：{ id, fen, n（几步杀，你走几步）, first（第一步 ICCS）, level（1–5）, src（self 自对弈 · rand 随机残局）, seed, full（放开到所有着也证过） }
 //   守：{ id, fen（轮到你、你是守方）, n（守几个回合）, exact（几个回合内证过没有强制杀）, lose（第一步有几成会很快被杀）, level, src, seed }
 
-import { KING, Position, RED, colorOf, fromOf, iccs, parseIccs, toOf, typeOf } from "../xiangqi-rules.js";
+import { Position, RED, colorOf, fromOf, iccs, toOf } from "../xiangqi-rules.js";
 
 export class Unknown extends Error {}
 
@@ -263,14 +263,6 @@ export function checkMate(p, opts) {
   return r ?? { ok: false, why: "节点超了" };
 }
 
-/**
- * 带卡再证（§4.3「关卡开始时再证」）：在现在的规则下 n 步内还杀得了（连将杀）。变容易了、第一步不唯一都不管（那是卡的好处）。
- * 生成器，回 true / false。
- */
-export function* recheckMate(p, solver) {
-  return yield* solver.win(p.n);
-}
-
 /** 主线（截图、演示用）：你每一步走能杀的第一个，她每一步最顽强地应。回 ICCS 着法的列表（你、她、你……）。 */
 export function mainLine(p, xr = null, nodeLimit = 2_000_000) {
   const pos = positionOf(p, xr);
@@ -403,16 +395,6 @@ export function lostWithin(fen, k, { xr = null, nodeLimit = 1_000_000 } = {}) {
   s.att = pos.side ^ 1;
   s.def = pos.side;
   return s.run(s.lose(k, 0));
-}
-
-/** 题面的 ICCS → 着法数。 */
-export const moveOfIccs = parseIccs;
-
-/** 将帅在不在（防坏题）。 */
-export function kingsOk(pos) {
-  let n = 0;
-  for (let s = 0; s < 90; s++) if (pos.cells[s] && typeOf(pos.cells[s]) === KING) n++;
-  return n === 2;
 }
 
 export { iccs, colorOf, fromOf, toOf };

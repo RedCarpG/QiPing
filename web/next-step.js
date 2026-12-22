@@ -45,12 +45,6 @@ export function runStep(step, ctx) {
   if (!to.hidden) to.focus({ preventScroll: true });
 }
 
-/** 棋盘上那一行的字：「做对了 · 回车 下一题」。 */
-export function pillText(step) {
-  const what = step.label.replace(/\s*→$/, "");
-  return `${step.lead ? `${step.lead} · ` : ""}回车 ${what}`;
-}
-
 /**
  * 回车 = 主按钮。棋盘上有光标、正在落子 / 点点（cursorBusy）时回车还是落子；多选题点了点以后回车是「好了」（空格照旧点点）。
  * @returns {boolean} 接了没有
@@ -62,19 +56,3 @@ export function stepKey(e, step, cursorBusy) {
   return true;
 }
 
-/**
- * 键盘提示那一行（三种棋、几种玩法一个格式）：每一项「键 做什么」，「·」隔开，每一项不拆行。
- * items：["方向键 + 回车 下子", "U 悔棋", null, ...]（空的跳过）。回一个 <p class="note keys">。
- */
-export function keyHint(items) {
-  const p = document.createElement("p");
-  p.className = "note keys";
-  const list = items.filter(Boolean);
-  list.forEach((t, i) => {
-    const s = document.createElement("span");
-    s.textContent = t;
-    p.append(s);
-    if (i < list.length - 1) p.append(" · ");
-  });
-  return p;
-}
