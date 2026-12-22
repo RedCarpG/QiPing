@@ -17,6 +17,7 @@ import { GO_BOSSES } from "../web/journey/go-her.js";
 import { GO_NODES, GoPuzzleLevel, goPuzzleSolver, goRecheck, replayGo } from "../web/journey/go-level.js";
 import type { GoPuzzle } from "../web/solvers/go.js";
 import { GRADES, START_POOLS, UNLOCKS_BY, WAYS, cardById, cardsOf, offPool, waysMade, type JourneyGame } from "../web/journey/cards.js";
+import { BAG_MAX, START_BAG, stoneById } from "../web/journey/bag.js";
 import { BOSSES } from "../web/journey/her.js";
 import { XQ_BOSSES } from "../web/journey/xq-her.js";
 import { XQ_NODES, XqPuzzleLevel, replayXq, resignOk, xqPuzzleSolver, xqRecheck } from "../web/journey/xq-level.js";
@@ -201,13 +202,18 @@ export function parseJourney(raw: unknown): JourneyData {
 }
 
 /**
- * 正在走的那一趟：v1（旧规矩，照旧走完）和 v2（底子）都认；别的版本、看不懂的丢掉。
+ * 正在走的那一趟：v1（旧规矩，照旧走完）、v2（底子）、v3（五子棋的棋袋）都认；别的版本、看不懂的丢掉。
+ * v3 的袋子只留认识的棋子、最多 BAG_MAX 颗；空了就补成出发时的那一袋。
  * v2 多的两块（干粮、磨过的卡）不对就补成说得通的：干粮 1–3 份（走完了的可以是 0），磨过的只留手上有的。
  */
 function activeOf(raw: unknown): Run | null {
   const a = raw as Run | null | undefined;
-  if (!a || typeof a !== "object" || (a.v !== 1 && a.v !== 2) || !a.map || !Array.isArray(a.map.layers) || typeof a.phase !== "string" || !Array.isArray(a.cards)) return null;
-  if (a.v === 2) {
+  if (!a || typeof a !== "object" || (a.v !== 1 && a.v !== 2 && a.v !== 3) || !a.map || !Array.isArray(a.map.layers) || typeof a.phase !== "string" || !Array.isArray(a.cards)) return null;
+  if (a.v === 3) {
+    const bag = strs(a.bag, BAG_MAX).filter((id) => stoneById(id));
+    a.bag = bag.length ? bag : START_BAG.slice();
+  }
+  if (a.v >= 2) {
     const n = Math.floor(num(a.rations, RATIONS));
     a.rations = Math.max(a.end ? 0 : 1, Math.min(RATIONS, n));
     a.fine = strs(a.fine, 10).filter((id) => a.cards.includes(id));
@@ -303,7 +309,7 @@ type JourneyMsgBody =
   | { type: "journey-stall"; id: string | null; drop: string | null }
   | { type: "journey-use"; card: string; at: number }
   | { type: "journey-review" }
-  | { type: "journey-moment"; key: "trap" | "hurry" | "foresee" | "guard" | "reveal" | "timeout" | "tight" };
+  | { type: "journey-moment"; key: "trap" | "hurry" | "foresee" | "guard" | "reveal" | "timeout" | "tight" | "stone" };
 
 const isNode = (v: unknown): v is string => typeof v === "string" && /^[0-5]-[0-2]$/.test(v);
 const isPid = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9-]{1,16}$/.test(v);
@@ -374,7 +380,7 @@ function parseBody(m: Record<string, unknown>, kit: Kit): JourneyMsgBody | null 
       return card && Number.isInteger(m.at) ? { type: "journey-use", card, at: m.at as number } : null;
     }
     case "journey-moment":
-      return m.key === "trap" || m.key === "hurry" || m.key === "foresee" || m.key === "guard" || m.key === "reveal" || m.key === "timeout" || m.key === "tight" ? { type: "journey-moment", key: m.key } : null;
+      return m.key === "trap" || m.key === "hurry" || m.key === "foresee" || m.key === "guard" || m.key === "reveal" || m.key === "timeout" || m.key === "tight" || m.key === "stone" ? { type: "journey-moment", key: m.key } : null;
   }
   return null;
 }
@@ -478,7 +484,7 @@ export const GOMOKU_KIT: Kit = {
   game: "gomoku",
   name: "五子棋",
   bank: BANK,
-  kinds: ["y", "h", "x", "d", "u", "r", "f", "p", "t", "e"],
+  kinds: ["y", "h", "x", "d", "u", "r", "f", "p", "t", "e", "k", "w"],
   cellMax: 225,
   boardSize: 225,
   pieceMax: 3,
@@ -539,6 +545,7 @@ export type JourneyEvent =
   | { kind: "picked"; card: string | null; way: string | null }
   | { kind: "tea"; run: Run }
   | { kind: "tight" }
+  | { kind: "stone" }
   | { kind: "trap" }
   | { kind: "hurry" }
   | { kind: "guard" }
@@ -646,7 +653,7 @@ export function handle(d: JourneyData, m: JourneyMsg, o: { at: number; stage: Bo
         return [{ kind: "review", run }];
       case "journey-moment":
         if (!run || run.phase !== "level") return out;
-        return m.key === "trap" ? [{ kind: "trap" }] : m.key === "hurry" || m.key === "timeout" ? [{ kind: "hurry" }] : m.key === "guard" ? [{ kind: "guard" }] : m.key === "reveal" ? [{ kind: "reveal" }] : m.key === "tight" ? [{ kind: "tight" }] : out;
+        return m.key === "trap" ? [{ kind: "trap" }] : m.key === "hurry" || m.key === "timeout" ? [{ kind: "hurry" }] : m.key === "guard" ? [{ kind: "guard" }] : m.key === "reveal" ? [{ kind: "reveal" }] : m.key === "tight" ? [{ kind: "tight" }] : m.key === "stone" ? [{ kind: "stone" }] : out;
     }
   } catch (e) {
     if (e instanceof JourneyError) return [{ kind: "error", why: e.message }];

@@ -393,6 +393,8 @@ export function createBoardView(canvas, spec) {
       const [cx, cy] = xy(state.ring);
       drawLastRing(g, cx, cy, step, colors);
     }
+    // 游历里等你点的几颗子（破子、化子能动的）：同样的朱细圈
+    for (const i of state.rings ?? []) if (state.cells[i]) drawLastRing(g, ...xy(i), step, colors);
     // 再想一手：原来那一手淡淡摆着（不在 cells 里），朱笔划掉
     if (state.crossed && !state.cells[state.crossed.cell]) {
       const [cx, cy] = xy(state.crossed.cell);

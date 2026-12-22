@@ -23,12 +23,12 @@ export class LevelGame {
   /** 这一关实际的限手、要守几手（成路「宽限」算进去了；没有是 0）。 */
   limit: number;
   survive: number;
-  pend: { kind: "stone" | "rock"; from: string }[];
+  pend: { kind: "stone" | "rock" | "take" | "petrify"; from: string; at?: number }[];
   placed: [number, number][];
   tossLeft: number;
   edgeLeft: number;
-  readonly placing: { kind: "stone" | "rock"; from: string } | null;
-  placeable(p?: { kind: "stone" | "rock"; from: string } | null): number[];
+  readonly placing: { kind: "stone" | "rock" | "take" | "petrify"; from: string; at?: number } | null;
+  placeable(p?: { kind: "stone" | "rock" | "take" | "petrify"; from: string; at?: number } | null): number[];
   place(i: number): { ok: boolean; why?: string };
   toss(i: number): { ok: boolean; why?: string };
   startEdge(): boolean;
@@ -63,7 +63,22 @@ export class LevelGame {
   hidden(): Set<number>;
   /** 双子、先机的第二颗下不了的空格；别的时候是空的。 */
   shutCells(): number[];
+  /** 棋袋：这一盘的袋子（没有袋子的一盘是 null）；pile 是还没抽的（末尾先抽）、hand 手上亮着的、sel 挑的第几颗。 */
+  bag0: string[] | null;
+  pile: string[];
+  hand: string[];
+  sel: number;
+  swapLeft: number;
+  cur: string | null;
+  grew?: number;
+  taken: number[];
+  readonly stonesLeft: number;
+  drawUp(): void;
+  pick(k: number): boolean;
+  swap(): boolean;
+  hersBeside(i: number): number[];
 }
+export function longestAt(cells: ArrayLike<number>, i: number, color: number): number;
 export function replayLevel(spec: LevelSpec, rules: LevelRules, log: unknown): { game: LevelGame; ok: boolean };
 export function fitsSmall(p: PuzzleSpec): boolean;
 export function puzzleSolver(p: PuzzleSpec, rules: LevelRules, nodeLimit?: number): Solver;

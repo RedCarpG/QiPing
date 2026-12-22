@@ -375,7 +375,7 @@ describe("一趟里：成路的规则进这一关、插件核对", () => {
 });
 
 describe("三选一按路数偏", () => {
-  const POOL = ALL.filter((id) => id !== "undo" && id !== "foresee" && id !== "retry");
+  const POOL = ALL.filter((id) => id !== "undo" && id !== "foresee" && id !== "retry" && !cardById(id)?.stone);
 
   it("出发那一次：三张尽量不同路，不出诅咒", () => {
     for (let s = 0; s < 60; s++) {

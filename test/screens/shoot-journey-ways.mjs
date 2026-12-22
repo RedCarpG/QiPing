@@ -63,6 +63,9 @@ function runFor(what) {
   // 一盘里：开局先摆（蓄势的子 1 颗、石墙的石头 2 块）
   if (what === "place")
     d.active = { ...run, ...walked, cards: ["rocks", "toss", "small", "charge"], rations: 2, phase: "level", level: { node: second.id, attempt: 1, spec: { type: "game", you: 1, limit: 20, setup: [], engine: { rung: "G2" } }, log: [], puzzle: null, ms: 0, charge: 1 } };
+  // 棋袋的一盘：手上三颗（盘左边）、袋里还剩几颗
+  if (what === "bag" || what === "bagbreak")
+    d.active = { ...run, ...walked, cards: ["first", "roomy"], rations: 2, phase: "level", level: { node: second.id, attempt: 1, spec: { type: "game", you: 1, limit: 20, setup: [], engine: { rung: "G2" }, bag: what === "bagbreak" ? Array(20).fill("break") : ["plain", "plain", "plain", "plain", "plain", "plain", "twin", "twin", "twin", "rock", "rock", "rock", "break", "break", "break", "turn", "turn", "grow", "grow", "grow"] }, log: [], puzzle: null, ms: 0 } };
   return d;
 }
 
@@ -83,6 +86,38 @@ async function shoot(s) {
   await page.evaluate(() => window.__boardGamesPrimer.journey("gomoku"));
   // 侧边栏按路数排的那一块：把抽屉拉开截
   if (s.what === "made" && s.w < 600) await openSavedPage(page);
+  if (s.what === "bag") {
+    await deliver([{ type: "journey", game: "gomoku", view: { ...J.journeyView(d, STAGE, J.GOMOKU_KIT), last: null } }]);
+    await page.waitForTimeout(300);
+    if (s.step) {
+      // 下两手，再挑手上的第二颗
+      await page.focus("#board");
+      for (const k of ["Enter", "ArrowRight", "ArrowDown"]) await page.keyboard.press(k);
+      await page.waitForTimeout(1500);
+      await page.keyboard.press("Enter");
+      await page.waitForTimeout(1500);
+      await page.keyboard.press("2");
+    }
+  }
+  if (s.what === "bagbreak") {
+    // 全是破子的袋子：下一手、等她应，再贴着她那一颗下：停在「点旁边一颗她的子」
+    await deliver([{ type: "journey", game: "gomoku", view: { ...J.journeyView(d, STAGE, J.GOMOKU_KIT), last: null } }]);
+    await page.waitForTimeout(300);
+    await page.focus("#board");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(2500);
+    const cells = await page.evaluate(() => window.__boardGamesPrimer.snapshot().level.cells);
+    const hers = cells.findIndex((c) => c === 2);
+    let at = 113;
+    const to = [hers - 15, hers + 15, hers - 1, hers + 1].find((i) => i >= 0 && i < 225 && !cells[i] && Math.abs((i % 15) - (hers % 15)) <= 1);
+    for (let k = 0; k < 40 && at !== to; k++) {
+      const key = at % 15 < to % 15 ? "ArrowRight" : at % 15 > to % 15 ? "ArrowLeft" : at < to ? "ArrowDown" : "ArrowUp";
+      at += { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 15, ArrowUp: -15 }[key];
+      await page.keyboard.press(key);
+    }
+    await page.keyboard.press("Enter");
+  }
   if (s.what === "place") {
     // 页面进「游历」时再要了一份：照插件那样再推一次，这一关才摆上；摆上蓄势的子和一块石头，停在「还要摆一块石头」
     await deliver([{ type: "journey", game: "gomoku", view: { ...J.journeyView(d, STAGE, J.GOMOKU_KIT), last: null } }]);
@@ -112,6 +147,10 @@ async function shoot(s) {
 const LIST = [];
 for (const what of ["pick", "made", "place", "start"]) LIST.push({ name: `ways-${what}`, what, theme: "light", w: 1200, h: 780 });
 LIST.push({ name: "ways-place-2", what: "place", step: true, theme: "light", w: 1200, h: 780 });
+LIST.push({ name: "ways-bag", what: "bag", theme: "light", w: 1200, h: 780 });
+LIST.push({ name: "ways-bag-2", what: "bag", step: true, theme: "light", w: 1200, h: 780 });
+LIST.push({ name: "ways-bagbreak", what: "bagbreak", theme: "light", w: 1200, h: 780 });
+LIST.push({ name: "ways-bag-dark", what: "bag", step: true, theme: "dark", w: 1200, h: 780 });
 LIST.push({ name: "ways-pick-dark", what: "pick", theme: "dark", w: 1200, h: 780 });
 for (const s of LIST) if (!only || s.name.startsWith(only)) await shoot(s);
 await browser.close();

@@ -2004,3 +2004,115 @@ button.jr-card:not([disabled]):hover,
   bottom: 0.6rem;
   margin: 0;
 }
+
+/* ── 棋袋：盘左边桌面上摆着手上的几颗子，底下袋里还剩几颗、「换一手」 ── */
+.jr-bag {
+  --d: 3.1rem;
+  position: absolute;
+  z-index: 4;
+  left: var(--x, 0);
+  top: var(--y, 50%);
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-03);
+  color: var(--table-text);
+}
+.jr-bag[hidden] {
+  display: none;
+}
+.jr-bag-hand {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-04);
+}
+.jr-bag-stone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-02);
+  padding: var(--sp-02) var(--sp-03);
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+/* 轮到她、等你摆的时候点不了，子还照样摆着（不跟别的按钮一样变淡） */
+.jr-bag-stone:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.jr-bag-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, var(--stone-black-hi), var(--stone-black) 62%);
+  box-shadow:
+    0 0 0 1px var(--stone-black-rim),
+    0.12rem 0.2rem 0.3rem var(--stone-shadow);
+  color: var(--stone-white-hi);
+  font: 400 var(--fs-150) / 1 var(--font-brush);
+  transition: translate 0.16s ease-out;
+}
+.jr-bag.white .jr-bag-disc {
+  background: radial-gradient(circle at 36% 30%, var(--stone-white-hi), var(--stone-white) 70%);
+  box-shadow:
+    0 0 0 1px var(--stone-white-rim),
+    0.12rem 0.2rem 0.3rem var(--stone-shadow);
+  color: var(--stone-black);
+}
+/* 磐石：落下的是石头，画成灰的方石 */
+.jr-bag .jr-bag-stone.rock .jr-bag-disc {
+  border-radius: 22%;
+  background: var(--muted);
+  box-shadow: 0.12rem 0.2rem 0.3rem var(--stone-shadow);
+  color: var(--paper, var(--seal-ink));
+}
+/* 这一手下的那一颗：往盘那边挪一点，底下一道朱线 */
+.jr-bag-stone.on .jr-bag-disc {
+  translate: 0.5rem 0;
+}
+.jr-bag-stone.on .jr-bag-name {
+  color: var(--text);
+  box-shadow: 0 1px 0 var(--vermilion);
+}
+.jr-bag-stone:not(:disabled):hover .jr-bag-disc,
+.jr-bag-stone:focus-visible .jr-bag-disc {
+  translate: 0.3rem 0;
+}
+.jr-bag-stone.on:not(:disabled):hover .jr-bag-disc {
+  translate: 0.5rem 0;
+}
+.jr-bag-stone:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+.jr-bag-name {
+  font: var(--fs-100) / 1.2 var(--font-song);
+  letter-spacing: var(--ls-text);
+}
+.jr-bag-left {
+  margin: var(--sp-03) 0 0;
+  font: var(--fs-100) / 1.2 var(--font-song);
+  white-space: nowrap;
+}
+.jr-bag button.link.jr-bag-swap {
+  font-size: var(--fs-100);
+  color: var(--table-text);
+  white-space: nowrap;
+}
+.jr-bag button.link.jr-bag-swap:not(:disabled):hover {
+  color: var(--vermilion);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jr-bag-disc {
+    transition: none;
+  }
+}

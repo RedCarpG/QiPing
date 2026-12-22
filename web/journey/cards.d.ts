@@ -1,5 +1,5 @@
 // web/journey/cards.js 的类型。
-export type CardKind = "yours" | "both" | "see" | "count" | "curse" | "general";
+export type CardKind = "yours" | "both" | "see" | "count" | "curse" | "general" | "stone";
 export interface Card {
   id: string;
   name: string;
@@ -11,6 +11,8 @@ export interface Card {
   also?: string;
   rare?: boolean;
   instant?: boolean;
+  /** 棋袋的棋子卡：挑了换进袋里的是哪种子（bag.js 的 STONES）。 */
+  stone?: string;
   later?: boolean;
   /** 「精」的那一级怎么说（有它才能磨）。 */
   fine?: string;
@@ -31,6 +33,7 @@ export const HAND_MAX: number;
 export const CARDS: Card[];
 export function cardById(id: string): Card | null;
 export const KIND_NAME: Record<CardKind, string>;
+export const STONE_CARDS: string[];
 export const EXCLUSIVE: [string, string][];
 export function conflicts(a: string, b: string): boolean;
 export function clashes(id: string, held: string[]): boolean;

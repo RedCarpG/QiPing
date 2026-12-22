@@ -239,6 +239,7 @@ export const LINES: BoardLine[] = [
   { id: "journey-tea-top", label: "游历：茶歇（再往上是关主）", vars: [], emotion: "happy", defaults: ["喝口茶。再往上，就是我了。", "歇好了再上来，我在顶上等你。", "坐。上面那一盘，我不会让。"] },
   { id: "journey-way", label: "游历：凑成了一路", vars: ["way"], emotion: "surprised", defaults: ["「{way}」成了？这下有点麻烦。", "凑齐了啊。「{way}」，我记下了。", "哼，「{way}」。别高兴太早。"] },
   { id: "journey-tight", label: "游历：手数快用完了", vars: [], emotion: "neutral", defaults: ["只剩三手了，想好再下。", "三手。够不够？", "手数不多了。"] },
+  { id: "journey-stone", label: "游历：你用棋子动了她的子", vars: [], emotion: "surprised", defaults: ["哼，还带这样的。", "这一颗用得巧。", "动我的子？记下了。"] },
   { id: "journey-out", label: "游历：这一趟到此为止", vars: ["layer"], emotion: "neutral", moment: "annoyed", defaults: ["到第 {layer} 层。下回走远点。", "这一趟就到这。"] },
   { id: "journey-clear", label: "游历：打通了", vars: [], emotion: "surprised", moment: "applaud", defaults: ["……打通了。服气。", "走到顶了啊。"] },
   { id: "journey-boss-serious", label: "游历：关主「较真」开局", vars: [], emotion: "neutral", moment: "greet", defaults: ["来。", "……开始。"] },

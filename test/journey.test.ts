@@ -289,7 +289,7 @@ describe("卡：一张一组（§4.4）", () => {
   });
 
   it("每张卡都有名字、规则、引擎怎么判；五子棋 17 张（13 张 + 路数那一步的投石、蓄势 + 第 4 步的借石 + 解局）+ 通用 4 张", () => {
-    expect(CARDS.filter((c) => c.kind !== "general" && c.game !== "xiangqi" && c.game !== "go").length).toBe(17);
+    expect(CARDS.filter((c) => c.kind !== "general" && c.game !== "xiangqi" && c.game !== "go" && !c.stone).length).toBe(17);
     expect(CARDS.filter((c) => c.kind === "general").length).toBe(4);
     expect(cardsOf("gomoku").filter((c) => c.kind === "general").length).toBe(3);
     for (const c of CARDS) expect(c.name && c.text && c.how).toBeTruthy();

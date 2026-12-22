@@ -87,6 +87,7 @@
     "web/ink.js",
     "web/jieqi.js",
     "web/journey-view.js",
+    "web/journey/bag-tray.js",
     "web/journey/cards.js",
     "web/journey/go-her.js",
     "web/journey/go-level.js",

@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 import { Board, forced, priority } from "../web/gomoku-ai.js";
 import { REVEAL_STEPS, START_POOL, WAYS, cardById, cardsOf, rng, salt, wayCount, wayOf, wouldMake } from "../web/journey/cards.js";
 import { BOSSES, boardOf, fakeClock, makeSearch, quickWin, rungAt, trapMove } from "../web/journey/her.js";
-import { LevelGame, PuzzleLevel, nearOnLine, puzzleSolver, recheckGen, revealLine } from "../web/journey/level.js";
+import { LevelGame, PuzzleLevel, longestAt, nearOnLine, puzzleSolver, recheckGen, revealLine } from "../web/journey/level.js";
 import { TYPE_NAME, nodeById } from "../web/journey/map.js";
 import { RATIONS, choices, choose, endRun, finishLevel, gradeOf, honable, useCard, levelRules, levelSpec, madeWays, newRun, pick, puzzleRules, retry, runMs, setPuzzle, stall, tea, wagerFor } from "../web/journey/run.js";
 import { CENTER, SMALL_LIMIT, SMALL_RUNG, rulesOf } from "../web/journey/rules.js";
@@ -104,6 +104,8 @@ function herMove(g, r, clock) {
 function placeAt(g) {
   const p = g.placing;
   const ok = g.placeable(p);
+  // 破子、化子：动她连得最长的那一颗
+  if (p.kind === "take" || p.kind === "petrify") return ok.slice().sort((a, b) => longestAt(g.cells, b, g.her) - longestAt(g.cells, a, g.her))[0];
   if (p.kind === "stone") return ok.includes(CENTER) ? CENTER : ok[0];
   // 带着借石：石头是自己的子——开局摆在天元旁边（隔一格，同一行 / 同一斜线），盘上有自己的子就摆在自己分最高的那一点
   if (g.rules.lend) {
@@ -121,6 +123,30 @@ function placeAt(g) {
     if (c) return c.i;
   }
   return ok.find((i) => i % 15 >= 1 && i >= 15) ?? ok[0];
+}
+
+/**
+ * 棋袋：这一手（下在 m）用手上的哪一颗（模拟的你）。
+ * 能赢的那一手用什么都行；旁边有她的子用破子、化子；这一手能连成三个以上用养子；第 3 手起有对子就用；
+ * 磐石只在这一手纯粹是挡（落下以后你自己连不到两个）时用；手上压着两颗以上磐石就换一手。
+ */
+function chooseStone(g, m) {
+  const has = (id) => g.hand.indexOf(id);
+  if (g.hand.filter((x) => x === "rock").length >= 2 && g.swapLeft > 0 && g.pile.length) g.swap();
+  const after = Int8Array.from(g.cells);
+  after[m] = g.you;
+  const mine = longestAt(after, m, g.you);
+  const beside = g.hersBeside(m).length;
+  let k = -1;
+  if (beside && has("turn") >= 0) k = has("turn");
+  else if (beside && has("break") >= 0) k = has("break");
+  else if (mine >= 3 && mine < 5 && has("grow") >= 0) k = has("grow");
+  else if (g.yourMoves >= 2 && mine < 5 && has("twin") >= 0) k = has("twin");
+  else if (g.yourMoves >= 2 && mine <= 1 && has("rock") >= 0) k = has("rock");
+  else if (has("plain") >= 0) k = has("plain");
+  else k = g.hand.findIndex((x) => x !== "rock");
+  if (k < 0) k = 0;
+  g.pick(k);
 }
 
 /** 投石：她有一手非挡不可的（冲四、活三）而你不能直接赢时，把石头放在那一点，这一手就腾出来了。回放了没有。 */
@@ -162,6 +188,7 @@ export function playGame(spec, rules, pl, seed) {
       if (m === null) break;
       if (trap !== null && m === trap) trapped++;
       trap = null;
+      if (g.bag0 && g.doubling !== 1) chooseStone(g, m);
       g.play(m);
     } else {
       const h = herMove(g, r, clock);
@@ -230,7 +257,7 @@ function pickPuzzle(run) {
  * 选卡的偏好：少见的 > 次数、看得见 > 你的规则 > 双方 > 通用；按路数再加——手上同一路已经有几张就多 3 分一张，
  * 拿了就成路的那张再多 6 分。诅咒平常不拿，只在它正好能成路时拿（held：手上的卡）。
  */
-const VALUE = { count: 4, see: 3, yours: 3, both: 2, general: 1, curse: -5 };
+const VALUE = { count: 4, see: 3, yours: 3, both: 2, general: 1, stone: 3, curse: -5 };
 const BY_WAY = !process.argv.includes("--noways");
 function valueOf(id, held = []) {
   const c = cardById(id);

@@ -9,6 +9,8 @@
 import { el } from "./journey/ui.js";
 import { createJourneyShell, herLands } from "./journey/view-shell.js";
 import { createHand } from "./journey/hand.js";
+import { createBagTray } from "./journey/bag-tray.js";
+import { BAG_HAND, stoneById } from "./journey/bag.js";
 import { GRADES, REVEAL_STEPS, WAYS, cardById } from "./journey/cards.js";
 import { BOSSES, bossById, foresee, makeSearch, quickWin, trapMove } from "./journey/her.js";
 import { JOURNEY_NODES, LevelGame, PUZZLE_TRIES, puzzleSolver, recheckGen, replayLevel, replayPuzzle, revealLine } from "./journey/level.js";
@@ -98,18 +100,25 @@ export function createGomokuJourney(ctx) {
       if (lv && (lv.state === "ready" || lv.state === "check")) choose(c ? c[1] * SIZE + c[0] : null);
     },
     boardKey,
-    letters: { u: () => useUndo(), d: () => useDouble(), f: () => useForesee(), t: () => useToss(), j: () => useReveal() },
+    letters: { u: () => useUndo(), d: () => useDouble(), f: () => useForesee(), t: () => useToss(), j: () => useReveal(), x: () => swapHand() },
     beforeDraw: (r) => {
       hand.render(handData(r));
+      tray.render(trayData(r));
     },
     draw,
     pageLevel,
     snap,
-    onStop: () => hand.render(null),
+    onStop: () => {
+      hand.render(null);
+      tray.render(null);
+    },
   });
   const { sayIt, sayOops, send, run, report, finish } = sh;
   // 卡签「手牌」：你的在下沿、关主的在上沿；卡起作用时探出来按印，成路时盘中按大印
   const hand = createHand({ game: "gomoku", reduced: () => ctx.reduced(), rerender: () => ctx.render(), use: (id) => id === "jieju" && useReveal() });
+
+  // 棋袋：盘左边手上的几颗子
+  const tray = createBagTray({ pick: (k) => pickStone(k), swap: () => swapHand() });
 
   function halt() {
     stopThink?.();
@@ -179,6 +188,9 @@ export function createGomokuJourney(ctx) {
     const c = s.you === 1 ? "黑" : "白";
     // 成路「宽限」改了限手、要守的手数：照这一盘实际的数写
     const limit = lv.g?.limit ?? s.limit;
+    // 棋袋的一盘：不数手，数袋里的子
+    const goal = lv.g?.bag0 ? `袋里 ${lv.g.bag0.length} 颗子，下完之前连成五个` : `${limit} 手内连成五个`;
+    const goal5 = lv.g?.bag0 ? `袋里 ${lv.g.bag0.length} 颗子，下完之前连五` : `${limit} 手内连五`;
     const survive = lv.g?.survive ?? s.survive;
     if (s.boss) {
       const b = bossById(s.boss);
@@ -187,12 +199,12 @@ export function createGomokuJourney(ctx) {
       // 关主带的规则（卡）也在这一句里点名，不用展开右边那一行才知道
       const names = (run()?.boss?.rules ?? []).map((id) => cardById(id)?.name).filter(Boolean);
       const rules = names.length ? `这一盘还带着${names.map((n) => `「${n}」`).join("")}。` : "";
-      return `关主「${b?.name}」：你执${c}，${limit} 手内连成五个。${way}${rules}`;
+      return `关主「${b?.name}」：你执${c}，${goal}。${way}${rules}`;
     }
     if (s.defend) return `她执黑先摆了两颗，你执白守住 ${survive} 手不输。`;
-    if (s.odd === "renju") return `奇遇 · 连珠禁手局：你执黑受禁手，${limit} 手内连五。`;
-    if (s.odd === "blind") return `奇遇 · 盲下：子下了 ${s.fade} 手以后看不见，${limit} 手内连五。`;
-    return `你执${c}，${limit} 手内连成五个。`;
+    if (s.odd === "renju") return `奇遇 · 连珠禁手局：你执黑受禁手，${goal5}。`;
+    if (s.odd === "blind") return `奇遇 · 盲下：子下了 ${s.fade} 手以后看不见，${goal5}。`;
+    return `你执${c}，${goal}。`;
   }
 
   /** 等你摆的那一样（蓄势的子、石墙的石头、你挑的落石）：她说一句，能摆的星位标在盘上。 */
@@ -203,6 +215,7 @@ export function createGomokuJourney(ctx) {
     const more = left > 1 ? `（还有 ${left} ${p.kind === "stone" ? "颗" : "块"}）` : "";
     marks = p.kind === "stone" ? lv.g.placeable(p) : [];
     tossing = false;
+    if (p.from === "bag") return sayIt(p.kind === "take" ? "破子：点旁边一颗她的子，拿掉。" : "化子：点旁边一颗她的子，变成石头。", "hint");
     if (p.from === "charge") sayIt(`蓄势：先把攒的子摆上，点一个星位${more}。`, "hint");
     else if (p.from === "wall") sayIt(`石墙：先摆石头，点一个空格${more}。`, "hint");
     else sayIt("落石：这一块落在哪你挑，点一个空格。", "hint");
@@ -335,6 +348,11 @@ export function createGomokuJourney(ctx) {
       tossing = false;
       marks = [];
       lv.last = null;
+      // 破子、化子动了她的子：她说一句（一关一次）
+      if (placing && r.ok && g.log.at(-1)?.[0] === "p" && (g.taken.length || g.rocks.some((x) => x.by === "turn")) && !lv.stoneSaid) {
+        lv.stoneSaid = true;
+        send({ type: "journey-moment", key: "stone" });
+      }
       report();
       watch();
       if (g.placing) askPlace();
@@ -362,7 +380,7 @@ export function createGomokuJourney(ctx) {
       watch();
       // 落石磨过、第一颗正好是第 10、20… 手：先挑落点再下第二颗
       if (g.placing) askPlace();
-      else sayIt(g.log.at(-2)?.[0] === "e" ? "先机：头一手连下两颗，再下一颗（两颗要隔开）。" : "双子：再下一颗。", "plain");
+      else sayIt(g.log.at(-2)?.[0] === "e" ? "先机：头一手连下两颗，再下一颗（两颗要隔开）。" : g.cur === "twin" ? "对子：再跟一颗素子（两颗要隔开）。" : "双子：再下一颗。", "plain");
       report();
       ctx.render();
       return true;
@@ -371,9 +389,9 @@ export function createGomokuJourney(ctx) {
     if (!g.over) {
       if (g.placing) askPlace();
       else {
-        if (!line) sayIt(g.survive ? `还要守 ${g.survive - g.yourMoves} 手。` : `还有 ${g.limit - g.yourMoves} 手。`, "plain");
-        // 限手只剩三手：她提一句（一关一次）
-        if (!g.survive && g.limit && g.limit - g.yourMoves === 3 && !lv.tight) {
+        if (!line) sayIt(g.survive ? `还要守 ${g.survive - g.yourMoves} 手。` : g.bag0 ? `还有 ${g.stonesLeft} 颗子。` : `还有 ${g.limit - g.yourMoves} 手。`, "plain");
+        // 限手只剩三手（棋袋：只剩三颗子）：她提一句（一关一次）
+        if (!g.survive && (g.bag0 ? g.stonesLeft : g.limit && g.limit - g.yourMoves) === 3 && !lv.tight) {
           lv.tight = true;
           send({ type: "journey-moment", key: "tight" });
         }
@@ -382,6 +400,46 @@ export function createGomokuJourney(ctx) {
       ctx.render();
     }
     return true;
+  }
+
+  /** 棋袋：这一手下手上的第 k 颗（她说一句这颗子做什么）。 */
+  function pickStone(k) {
+    const g = lv?.kind === "game" && lv.state === "ready" ? lv.g : null;
+    if (!g?.bag0 || stopThink || !g.pick(k)) return;
+    const s = stoneById(g.hand[k]);
+    if (s) sayIt(`${s.name}：${s.text}`, "hint");
+    report();
+    ctx.render();
+  }
+
+  /** 棋袋：换一手（手上的放回袋里，洗过再抽）。 */
+  function swapHand() {
+    const g = lv?.kind === "game" && lv.state === "ready" ? lv.g : null;
+    if (!g?.bag0 || stopThink || !g.swap()) return;
+    sayIt(g.swapLeft ? `换了一手，这一盘还能换 ${g.swapLeft} 次。` : "换了一手，这一盘不能再换了。", "plain");
+    report();
+    ctx.render();
+  }
+
+  /** 棋袋那一排要的（不是棋袋的一盘回 null）：摆在盘左边、竖着居中。 */
+  function trayData(r) {
+    if (!r || r.phase !== "level" || !lv || lv.kind !== "game" || lv.state !== "ready" || !lv.g?.bag0 || lv.g.over) return null;
+    const g = lv.g;
+    const b = document.getElementById("board")?.getBoundingClientRect();
+    const c = document.getElementById("card")?.getBoundingClientRect();
+    if (!b || !b.width) return null;
+    const free = g.yourTurn && !g.placing && !stopThink && !sh.paused;
+    return {
+      hand: g.hand.slice(0, BAG_HAND),
+      sel: g.sel,
+      left: g.stonesLeft,
+      swaps: g.swapLeft,
+      black: g.you === 1,
+      can: free && g.doubling !== 1,
+      canSwap: free && !g.doubling && g.swapLeft > 0 && g.pile.length > 0,
+      x: b.left - (c?.left ?? 0) - b.width * 0.118,
+      y: b.top - (c?.top ?? 0) + b.height * 0.5,
+    };
   }
 
   /** 残局里她那一手马上摆上（截图的 solve 连下几手时）。 */
@@ -626,6 +684,10 @@ export function createGomokuJourney(ctx) {
       cursor = y * SIZE + x;
       return true;
     }
+    if (lv?.kind === "game" && lv.g?.bag0 && k >= "1" && k <= String(BAG_HAND)) {
+      pickStone(Number(k) - 1);
+      return true;
+    }
     if ((k === "Enter" || k === " ") && cursor !== null) {
       e.preventDefault();
       choose(cursor);
@@ -641,7 +703,7 @@ export function createGomokuJourney(ctx) {
     const bits = [];
     if (lv.kind === "puzzle" && lv.pz) bits.push(`还有 ${lv.pz.run.left} 手`);
     if (lv.kind === "game" && lv.g) {
-      bits.push(lv.g.survive ? `还要守 ${Math.max(0, lv.g.survive - lv.g.yourMoves)} 手` : `还有 ${Math.max(0, lv.g.limit - lv.g.yourMoves)} 手`);
+      bits.push(lv.g.survive ? `还要守 ${Math.max(0, lv.g.survive - lv.g.yourMoves)} 手` : lv.g.bag0 ? `还有 ${lv.g.stonesLeft} 颗子` : `还有 ${Math.max(0, lv.g.limit - lv.g.yourMoves)} 手`);
       const nr = lv.g.nextRock();
       if (nr && nr.cell !== null) bits.push(`第 ${nr.at} 手后落石 ${nameOf(nr.cell)}`);
       else if (nr?.pick) bits.push(`第 ${nr.at} 手后落石，落点你挑`);
@@ -738,7 +800,7 @@ export function createGomokuJourney(ctx) {
       return drawCells(shown, { last: lv.last ?? undefined, ring: ring !== null && pz.run.cells[ring] ? ring : null, threats: ring !== null && !pz.run.cells[ring] ? [ring] : [], hidden, small: pz.rules.small, line: done ? fiveLine(pz.run.cells, pz.run.yours.at(-1), pz.you) : null, ghost: pz.you, should: revealMarks() });
     }
     const g = lv.g;
-    return drawCells(g.cells, { last: lv.last ?? undefined, line: g.line, hidden: g.hidden(), small: g.rules.small, ghost: g.you, shut: g.shutCells(), threats: g.herNext !== null && !g.cells[g.herNext] ? [g.herNext] : [] });
+    return drawCells(g.cells, { rings: g.placing?.from === "bag" ? g.placeable() : [], last: lv.last ?? undefined, line: g.line, hidden: g.hidden(), small: g.rules.small, ghost: g.you, shut: g.shutCells(), threats: g.herNext !== null && !g.cells[g.herNext] ? [g.herNext] : [] });
   }
 
   /** 盘上有几颗子（不算石头）：给棋盘认「新下了一手」播落下（悔棋少了就收掉没播完的）。 */
@@ -769,6 +831,7 @@ export function createGomokuJourney(ctx) {
       last: o.last,
       line: o.line ?? null,
       ring: o.ring ?? null,
+      rings: o.rings ?? [],
       hints: marks,
       threats: o.threats ?? [],
       cursor: lv && lv.state === "ready" && cursor !== null ? [cursor % SIZE, Math.floor(cursor / SIZE)] : null,
@@ -814,6 +877,7 @@ export function createGomokuJourney(ctx) {
       rule.title = `题由求解器证过，带着现在的卡又证了一遍（第 ${lv.p.level} 档）。`;
       box.append(rule);
     }
+    if (lv.kind === "game" && lv.g?.bag0) box.append(el("p", "pr-rule", "棋袋：每手从手上的三颗里挑一颗下（点盘左边的子，或按 1、2、3），再从袋里补一颗。袋里的子下完还没连成五个，这一盘就输了。一盘能换两次手（X）。"));
     if (lv.spec.boss) box.append(el("p", "pr-rule", boss?.plain ?? ""));
   }
 

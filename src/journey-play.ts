@@ -214,6 +214,9 @@ export function createJourneyHost(o: JourneyDeps) {
         case "tight":
           o.line("journey-tight");
           break;
+        case "stone":
+          o.line("journey-stone");
+          break;
         case "end": {
           const r = e.run;
           last = { ...e.entry, unlocked: e.unlocked };

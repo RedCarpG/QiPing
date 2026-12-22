@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CARDS, GO_START_POOL, START_POOL, START_POOLS, XQ_START_POOL, canHone, cardById, cardsOf, offPool, pickOffer, stallOffer, wagerOffer } from "../web/journey/cards.js";
+import { START_BAG } from "../web/journey/bag.js";
 import { CENTER, MIRROR_FINE, MIRROR_MOVES, mirrorOf, rulesOf } from "../web/journey/rules.js";
 import { EDGE_ALWAYS, KOMI_FINE, ZONE_FINE, edgeOf, goRulesOf, herBan, startOf, zoneOf } from "../web/journey/go-rules.js";
 import { starPoints } from "../web/go-rules.js";
@@ -34,7 +35,7 @@ afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 describe("干粮（替掉「再来一次」）", () => {
   it("一趟带 3 份；输一关吃一份、这一关从头再来（题不换）；吃完第三份这一趟到头", () => {
     let run = mapRun({ seed: 11, pool: START_POOL });
-    expect([run.v, run.rations, run.retries]).toEqual([2, RATIONS, 0]);
+    expect([run.v, run.rations, run.retries]).toEqual([3, RATIONS, 0]);
     expect(RATIONS).toBe(3);
     run = choose(run, "0-0", BANK);
     const cands = run.level!.spec.candidates!.map((p) => p.id);
@@ -366,8 +367,8 @@ describe("存档：v1 的旧一趟照旧规矩走完，新开的是 v2", () => {
     const keep = (active: unknown) => parseJourney({ v: 1, active, history: [], stats: { walked: 4 }, unlocked: [], told: [] });
     expect(keep(v1).active).toMatchObject({ v: 1, retries: 1 });
     expect(keep(v1).active!.rations).toBeUndefined();
-    expect(keep(mapRun({ seed: 11, pool: START_POOL })).active).toMatchObject({ v: 2, rations: 3, fine: [] });
-    const future = keep({ ...v1, v: 3 });
+    expect(keep(mapRun({ seed: 11, pool: START_POOL })).active).toMatchObject({ v: 3, rations: 3, fine: [], bag: START_BAG });
+    const future = keep({ ...v1, v: 4 });
     expect([future.active, future.stats.walked]).toEqual([null, 4]);
     expect(keep({ ...mapRun({ seed: 1, pool: START_POOL }), rations: 99, cards: ["first"], fine: ["first", "mirror", 7] }).active).toMatchObject({ rations: 3, fine: ["first"] });
     expect(keep({ ...mapRun({ seed: 1, pool: START_POOL }), rations: "x", fine: null }).active).toMatchObject({ rations: 3, fine: [] });
@@ -401,7 +402,7 @@ describe("存档：v1 的旧一趟照旧规矩走完，新开的是 v2", () => {
     // 再开的一趟是新的
     d.active = null;
     handle(d, { type: "journey-start", serious: 0 }, o);
-    expect([d.active!.v, d.active!.phase, d.active!.rations]).toEqual([2, "pick", 3]);
+    expect([d.active!.v, d.active!.phase, d.active!.rations]).toEqual([3, "pick", 3]);
   });
 
   it("新的一趟存下、读回来：干粮、磨过的、这一关的赌注都在", () => {
@@ -415,7 +416,7 @@ describe("存档：v1 的旧一趟照旧规矩走完，新开的是 v2", () => {
     st.save();
     const back = new JourneyStore(file, { report: () => {} }).data.active!;
     expect(back).toEqual(st.data.active);
-    expect([back.v, back.rations, back.fine, back.level!.wager]).toEqual([2, 2, ["first"], wagerFor({ ...back, phase: "map", at: null, level: null }, "0-0")]);
+    expect([back.v, back.rations, back.fine, back.level!.wager]).toEqual([3, 2, ["first"], wagerFor({ ...back, phase: "map", at: null, level: null }, "0-0")]);
   });
 
   it("页面来的消息：选格带不带赌注、茶歇的三样", () => {

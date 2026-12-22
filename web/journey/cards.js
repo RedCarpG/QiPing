@@ -54,6 +54,12 @@ export const CARDS = [
   // 解局：消耗卡，题里你自己点；用完就从手上拿掉。三级：初下一步、精下两步、化整条正解（REVEAL_STEPS）
   { id: "jieju", game: "gomoku", name: "解局", kind: "see", use: true, text: "残局里用一次：盘上标出正解的下一步。用完这张就没了。", how: "照现在的题面往下标正解（你下哪、她最顽强地怎么应）；不用就一直留着。", applies: ["puzzle", "game"], also: "一盘里用：标出这一手该下的点。", fine: "标出接下来两步。", transcend: "标出整条正解。" },
   { id: "yourRenju", game: "gomoku", name: "你受禁手", kind: "curse", text: "你执黑时三三、四四、长连不能下，她不受。", how: "禁手判定只管你这一方。", applies: ["puzzle", "game"], way: "ban" },
+  // 棋袋的棋子（bag.js 的 STONES）：三选一里挑了就换进袋里（袋里两颗素子换成它），不占手上的位置
+  { id: "sTwin", game: "gomoku", name: "对子", kind: "stone", stone: "twin", instant: true, text: "换两颗进袋：下完再跟一颗素子。", how: "跟的那一颗不能和头一颗在同一条线上隔 4 格以内。", applies: ["game"] },
+  { id: "sRock", game: "gomoku", name: "磐石", kind: "stone", stone: "rock", instant: true, text: "换两颗进袋：落下的是石头，谁都不能用。", how: "算你下了一手。", applies: ["game"] },
+  { id: "sBreak", game: "gomoku", name: "破子", kind: "stone", stone: "break", instant: true, text: "换两颗进袋：落下后拿掉旁边一颗她的子。", how: "旁边是紧挨着的八格。", applies: ["game"] },
+  { id: "sTurn", game: "gomoku", name: "化子", kind: "stone", stone: "turn", instant: true, rare: true, text: "换两颗进袋：落下后把旁边一颗她的子变成石头。", how: "旁边是紧挨着的八格。", applies: ["game"] },
+  { id: "sGrow", game: "gomoku", name: "养子", kind: "stone", stone: "grow", instant: true, text: "换两颗进袋：这一手连成三个以上，袋里添两颗素子。", how: "添的素子压在袋底。", applies: ["game"] },
   // 象棋（R3）
   { id: "xHorse", game: "xiangqi", variant: "no-hobble", name: "马不蹩腿", kind: "yours", rare: true, text: "你的马不受蹩腿。", how: "她也知道你的马不蹩腿。", applies: ["puzzle", "game"] },
   { id: "xBishop", game: "xiangqi", variant: "bishop-cross", name: "飞象", kind: "yours", text: "你的相能过河（象眼照样不能塞）。", how: "只管你的相，她的象照旧。", applies: ["puzzle", "game"] },
@@ -110,8 +116,10 @@ export function gradeText(id, g) {
 /** 解局每一级标几步（你的几手；化是整条，写成一个够大的数，存得进 JSON）。 */
 export const REVEAL_STEPS = [1, 2, 99];
 /** 不在卡池里的（一趟 v2 起）：一次性的小帮手、「再来一次」、退役的（她话少、复盘券）。 */
-export const offPool = (id) => !!BY_ID.get(id)?.helper || !!BY_ID.get(id)?.retired || id === "retry";
-export const KIND_NAME = { yours: "你的规则", both: "双方规则", see: "看得见", count: "次数", curse: "诅咒", general: "通用" };
+export const offPool = (id) => !!BY_ID.get(id)?.helper || !!BY_ID.get(id)?.retired || !!BY_ID.get(id)?.stone || id === "retry";
+export const KIND_NAME = { yours: "你的规则", both: "双方规则", see: "看得见", count: "次数", curse: "诅咒", general: "通用", stone: "棋子" };
+/** 棋袋的棋子卡（三选一里挑了换进袋里）。 */
+export const STONE_CARDS = CARDS.filter((c) => c.stone).map((c) => c.id);
 
 // ── 路数 ─────────────────────────────
 

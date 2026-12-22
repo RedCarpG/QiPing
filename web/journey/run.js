@@ -16,7 +16,8 @@
 // 每个函数回一份新的 run（不改传进来的），不合规矩抛 JourneyError（插件回页面一句、不存）。不碰 DOM。
 
 import { BLACK, WHITE } from "../gomoku-rules.js";
-import { CHARGE_MAX, HAND_MAX, REVEAL_STEPS, canHone, cardById, maxGrade, clashes, offPool, pickOffer, rng, salt, shuffled, stallOffer, wagerOffer, waysMade } from "./cards.js";
+import { START_BAG, swapIn } from "./bag.js";
+import { CHARGE_MAX, HAND_MAX, REVEAL_STEPS, STONE_CARDS, canHone, cardById, maxGrade, clashes, offPool, pickOffer, rng, salt, shuffled, stallOffer, wagerOffer, waysMade } from "./cards.js";
 import { BOSSES, bossById, rungAt, rungIndex } from "./her.js";
 import { GO_MINUTES, LAYERS, ODD_WEIGHT, PLAYS, makeMap, nodeById } from "./map.js";
 import { ODD_SKIES, journeySkies, oddLayers, oddsOfSky } from "./weather.js";
@@ -50,6 +51,25 @@ export const RATIONS_SERIOUS = 1;
 export const UNDOS_MAX = 1;
 /** 是不是新规矩的一趟（干粮、起手卡、磨、赌注）。 */
 export const isV2 = (run) => (run?.v ?? 1) >= 2;
+/** 棋袋的一趟（五子棋，v3 起）：带着一袋棋子。 */
+export const isBag = (run) => Array.isArray(run?.bag);
+const isStone = (id) => !!cardById(id)?.stone;
+/**
+ * 棋袋的一趟：每次三选一里有一样棋子（种子定）——换掉一张卡：先挑不带路数的，再挑和手上的卡不同路的，都没有换最后一张；诅咒不换。
+ * 一张卡都没有（卡池是空的）就不出。
+ */
+function withStone(cards, seed, node, held = []) {
+  if (!cards.length || cards.some(isStone)) return cards;
+  const st = shuffled(STONE_CARDS.slice(), rng(salt(seed, `stone:${node}`)))[0];
+  const out = cards.slice();
+  const free = (id) => cardById(id)?.kind !== "curse";
+  const mine = new Set(held.map((id) => cardById(id)?.way).filter(Boolean));
+  let k = out.findIndex((id) => free(id) && !cardById(id)?.way);
+  if (k < 0) k = out.findIndex((id) => free(id) && !mine.has(cardById(id)?.way));
+  if (k < 0) k = out.findLastIndex(free);
+  if (k >= 0) out[k] = st;
+  return out;
+}
 
 /** 每种棋的关主表。 */
 export const bossesFor = (game) => (game === "xiangqi" ? XQ_BOSSES : game === "go" ? GO_BOSSES : BOSSES);
@@ -110,11 +130,15 @@ export function newRun(o) {
   // 旧账：要有一盘「仇」，关主已经是记仇了也不给
   // 一次性的小帮手、「再来一次」不在卡池里了（老存档的卡池里就算有也滤掉）
   const pool = (o.pool ?? []).filter((id) => !offPool(id) && (id !== "grudge" || (grudge && boss.id !== "grudge")));
+  // 棋袋（五子棋）：带着一袋棋子出发
+  const bag = game === "gomoku" ? START_BAG.slice() : null;
   // 出发先挑一张（种子定；不出诅咒；只在奇遇起作用的卡要地图上有奇遇格才出）。卡池空的话直接上地图
   const hasOdd = map.layers.some((l) => l.some((n) => n.type === "odd"));
-  const first = pickOffer({ seed, node: "start", pool: pool.filter((id) => hasOdd || !oddOnly(id)), held: [], ways: true });
+  const first0 = pickOffer({ seed, node: "start", pool: pool.filter((id) => hasOdd || !oddOnly(id)), held: [], ways: true });
+  const first = bag ? withStone(first0, seed, "start") : first0;
   return {
-    v: 2,
+    v: bag ? 3 : 2,
+    ...(bag ? { bag } : {}),
     game,
     seed,
     serious,
@@ -290,6 +314,13 @@ export function puzzleRules(run, p) {
 export function levelSpec(run, node, bank = [], wager = null) {
   if (run.game === "go") return goLevelSpec(run, node, Array.isArray(bank) ? bank : []);
   if (run.game === "xiangqi") return xqLevelSpec(run, node, Array.isArray(bank) ? {} : bank);
+  const spec = gomokuLevelSpec(run, node, bank, wager);
+  // 棋袋的一趟：一盘带着这一趟的袋子（level.js 拿它抽子；限的手数变成袋子最少有几颗）
+  return spec.type === "game" && isBag(run) ? { ...spec, bag: run.bag.slice() } : spec;
+}
+
+/** 五子棋的一关。 */
+function gomokuLevelSpec(run, node, bank, wager) {
   const layer = node.layer;
   const hard = run.serious >= 3 ? 1 : 0;
   const ramp = isV2(run);
@@ -566,7 +597,8 @@ export function finishLevel(run0, result, info = {}) {
     run.level = null;
     if (node.type === "boss") return endRun(run, "clear");
     const curse = Math.min(0.6, [0, 0.1, 0.2, 0.3, 0.4, 0][node.layer] + (run.serious >= 4 ? 0.25 : 0));
-    const cards = pickOffer({ seed: run.seed, node: node.id, pool: poolAhead(run, node.id), held: run.cards, rare: node.type === "elite" || run.bonus || !!wager, curse, n: wager ? 4 : 3, ways: isV2(run) });
+    const cards0 = pickOffer({ seed: run.seed, node: node.id, pool: poolAhead(run, node.id), held: run.cards, rare: node.type === "elite" || run.bonus || !!wager, curse, n: wager ? 4 : 3, ways: isV2(run) });
+    const cards = isBag(run) ? withStone(cards0, run.seed, node.id, run.cards) : cards0;
     run.bonus = false;
     run.phase = "pick";
     run.offer = { kind: "pick", cards, ...(wager ? { wager: true } : {}) };
@@ -630,6 +662,8 @@ function addCard(run, id, drop) {
   const c = cardById(id);
   if (!c) fail("没有这张卡");
   if (c.instant) {
+    // 棋子：袋里的素子换成它
+    if (c.stone && isBag(run)) run.bag = swapIn(run.bag, c.stone);
     if (id === "retry") {
       if (isV2(run)) run.rations = Math.min(RATIONS, (run.rations ?? 0) + 1);
       else run.retries++;

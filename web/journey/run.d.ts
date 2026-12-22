@@ -16,6 +16,7 @@ export const RATIONS: number;
 export const RATIONS_SERIOUS: number;
 export const UNDOS_MAX: number;
 export function isV2(run: Run | null | undefined): boolean;
+export function isBag(run: { bag?: unknown } | null | undefined): boolean;
 export function wagerFor(run: Run, id: string): string | null;
 export function fineCards(run: Run): string[];
 export function honable(run: Run): string[];
@@ -46,6 +47,8 @@ export interface LevelSpec {
   jieqi?: { seed: number; lead: number };
   you: number;
   limit?: number;
+  /** 棋袋：这一趟的袋子（棋子的 id）；没有是旧一趟。 */
+  bag?: string[];
   survive?: number;
   setup?: [number, number][];
   engine?: Engine & XqEngine & GoEngine;
@@ -90,7 +93,9 @@ export interface GoGrudge {
 }
 export interface Run {
   /** 1：旧规矩的一趟（再来一次、茶歇二选一）；2：底子（干粮、起手卡、初 / 精、赌注）。 */
-  v: 1 | 2;
+  v: 1 | 2 | 3;
+  /** 棋袋（五子棋，v3 起）：这一趟的袋子，棋子的 id。 */
+  bag?: string[];
   game: JourneyGame;
   seed: number;
   serious: number;
