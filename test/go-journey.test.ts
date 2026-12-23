@@ -31,10 +31,10 @@ function playOut(g: GoLevelGame, cells: number[]) {
 const easy = GO_BANK.find((p) => p.n === 2 && p.goal === "kill")!;
 
 describe("围棋的卡（§4.4）", () => {
-  it("12 张：悔一手 + 11 张围棋的；一开始 5 张（悔一手、透视、再来一次挪出去了）；解锁照五子棋那几个条件，旧账要「老对手」", () => {
+  it("12 张：悔一手 + 11 张围棋的；一开始 8 张（悔一手、透视、再来一次不在里面）；解锁照五子棋那几个条件，旧账要「老对手」", () => {
     const go = cardsOf("go").filter((c) => c.kind !== "general");
     expect(go.map((c) => c.name)).toEqual(["悔一手", "连下", "贴目", "占角", "禁区", "封边", "提子翻倍", "透视", "试错", "小盘", "再让一子", "快手"]);
-    expect(GO_START_POOL).toEqual(["gTries", "gKomi", "gCorner", "gFast"]); // 「她话少」已退役
+    expect(GO_START_POOL).toEqual(["gTries", "gKomi", "gCorner", "gZone", "gEdge", "gCaps", "gSmall", "gFast"]);
     expect(GO_UNLOCKS.find((u) => u.card === "grudge")?.when).toBe("stage3");
     // 旧账只有围棋有
     expect(cardsOf("gomoku").some((c) => c.id === "grudge")).toBe(false);

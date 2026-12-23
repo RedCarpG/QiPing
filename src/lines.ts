@@ -234,6 +234,7 @@ export const LINES: BoardLine[] = [
   { id: "journey-game", label: "游历：一盘开打", vars: ["level"], emotion: "neutral", defaults: ["{level}。来。", "{level}。这一盘我可不让。", "到{level}了。坐，落子。"] },
   { id: "journey-wager", label: "游历：下了赌注开打", vars: [], emotion: "happy", defaults: ["敢赌？有胆色。来。", "下了赌注，那我可认真了。", "哼，输了可别赖。"] },
   { id: "journey-pass", label: "游历：过了一关", vars: [], emotion: "happy", defaults: ["过了。挑一张。", "嗯，往上走。", "这一关算你的。挑一张。", "不错。接着走。"] },
+  { id: "journey-pass-bare", label: "游历：过了一关，没有新卡可拿", vars: [], emotion: "happy", defaults: ["过了。接着往上走。", "嗯，往上走。", "不错。接着走。"] },
   { id: "journey-fail", label: "游历：这一关没过", vars: [], emotion: "neutral", defaults: ["没过。重来。", "……再来？", "干粮少了一份。再来。", "不急，再走一回。"] },
   { id: "journey-tea", label: "游历：茶歇", vars: [], emotion: "happy", defaults: ["坐。茶刚好，歇一会儿再走。", "走了这么远，喝口茶。", "不急。歇歇脚，路还长。"] },
   { id: "journey-tea-top", label: "游历：茶歇（再往上是关主）", vars: [], emotion: "happy", defaults: ["喝口茶。再往上，就是我了。", "歇好了再上来，我在顶上等你。", "坐。上面那一盘，我不会让。"] },

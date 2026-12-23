@@ -962,6 +962,16 @@ export function createJourneyUi(env) {
   function renderPick(box, r) {
     const node = r.passed.at(-1);
     const n = r.offer.cards.length;
+    // 卡池小（头几趟的象棋、围棋）时能拿的早拿完了：照实写一句，一个按钮接着走，不摆一页空的让人挑
+    if (!n) {
+      box.append(el("p", "pr-title", node ? `过了${TYPE_NAME[node.type]}` : "拿一张"));
+      const none = el("div", "jr-stage jr-pick");
+      none.append(el("p", "jr-pick-none", "卡池里没有还能拿的卡了，接着往上走。走完几趟，卡池会添新的卡。"));
+      const go = el("div", "jr-pick-foot");
+      go.append(btn("接着走", "chip ink", () => pickCard(null)));
+      none.append(go);
+      return void box.append(none);
+    }
     const these = `这${["", "一", "两", "三", "四"][n] ?? n}张`;
     // 出发那一次（底子）：还没上地图，先挑一张带上
     if (r.offer.start) box.append(el("p", "pr-title", "出发 · 先挑一张带上"));
@@ -982,9 +992,11 @@ export function createJourneyUi(env) {
     foot.append(btn("都不要", "chip", () => pickCard(null)), el("span", "jr-keys", `带着 ${r.cards.length} / 5 张 · ←→ 挑 · 回车 拿 · Esc 都不要`));
     stage.append(foot);
     const ways = waysOf(env.game).length > 0 && isV2(r);
+    // 棋袋的一趟：棋子换进袋里，不占卡位
+    const most = `最多带 5 张${Array.isArray(r.bag) ? "（棋子进袋里，不占）" : ""}。`;
     const rules = r.offer.start
-      ? `这一趟从这张卡起头，往后每过一关再拿一张，最多带 5 张。${these}这一趟已经定了。名字旁边写「初」的卡，茶歇时能磨成「精」。${ways ? `右上的印是路数，同一路凑齐 ${WAY_NEED} 张成路。` : ""}`
-      : `${these}这一趟已经定了，重来也是${these}；最多带 5 张。${ways ? `同一路凑齐 ${WAY_NEED} 张成路。` : ""}`;
+      ? `这一趟从这张卡起头，往后每过一关再拿一张，${most}${these}这一趟已经定了。名字旁边写「初」的卡，茶歇时能磨成「精」。${ways ? `右上的印是路数，同一路凑齐 ${WAY_NEED} 张成路。` : ""}`
+      : `${these}这一趟已经定了，重来也是${these}；${most}${ways ? `同一路凑齐 ${WAY_NEED} 张成路。` : ""}`;
     const fold = el("details", "jr-fold");
     // 头一趟的头一次拿卡打开着；点过以后照点的来
     fold.open = pickRulesOpen ?? ((data()?.stats?.walked ?? 0) === 0 && (r.offer.start || r.passed.length <= 1));

@@ -116,6 +116,79 @@ describe("棋袋：一盘里的袋子", () => {
   });
 });
 
+describe("棋袋和别的卡叠着用", () => {
+  const cells = (g: LevelGame) => Array.from(g.cells);
+  const back = (g: LevelGame, s: LevelSpec, r: ReturnType<typeof rules>) => cells(replayLevel(s, r, g.log).game);
+
+  it("悔一手：对子的两颗一起退；上一手是磐石也退得了", () => {
+    const r = { ...rules(), undo: 1 };
+    const twin = new LevelGame(spec(all("twin")), r);
+    const empty = cells(twin);
+    twin.play(at(7, 7));
+    twin.play(at(8, 9));
+    twin.herPlay(at(0, 0));
+    expect(twin.undo()).toBe(true);
+    expect([cells(twin), twin.doubling, twin.yourMoves, twin.stonesLeft]).toEqual([empty, 0, 0, 6]);
+    expect(back(twin, spec(all("twin")), r)).toEqual(empty);
+
+    const rock = new LevelGame(spec(all("rock")), r);
+    rock.play(at(7, 7));
+    rock.herPlay(at(0, 0));
+    expect(rock.undo()).toBe(true);
+    expect([cells(rock), rock.stonesLeft]).toEqual([empty, 6]);
+  });
+
+  it("双子那一手的第一颗是磐石：落下的一样是石头，再跟一颗你的子", () => {
+    const r = { ...rules(), double: 1 };
+    const g = new LevelGame(spec(all("rock")), r);
+    g.startDouble();
+    expect(g.play(at(7, 7))).toMatchObject({ ok: true, again: true });
+    expect(g.shutCells()).toContain(at(8, 8));
+    expect(g.play(at(8, 9)).ok).toBe(true);
+    expect([g.cells[at(7, 7)], g.cells[at(8, 9)], g.yourMoves, g.stonesLeft]).toEqual([ROCK, B, 1, 5]);
+    expect(back(g, spec(all("rock")), r)).toEqual(cells(g));
+  });
+
+  it("双子那一手的第一颗是破子、养子：看它自己落的那一格", () => {
+    const r = { ...rules(), double: 1 };
+    const g = new LevelGame(spec(all("break")), r);
+    g.play(at(2, 2));
+    g.herPlay(at(8, 8));
+    g.startDouble();
+    g.play(at(8, 7));
+    g.play(at(1, 12));
+    expect(g.placing).toMatchObject({ kind: "take", at: at(8, 7) });
+    expect(g.placeable()).toEqual([at(8, 8)]);
+
+    const w = new LevelGame(spec(all("grow", 8)), r);
+    w.play(at(5, 5));
+    w.herPlay(at(0, 14));
+    w.play(at(6, 5));
+    w.herPlay(at(2, 14));
+    w.startDouble();
+    w.play(at(7, 5));
+    w.play(at(1, 12));
+    expect(w.grew).toBe(1);
+  });
+
+  it("盲下：破子拿掉的那颗不再算淡掉的子，后来下在那一格的看得见", () => {
+    const s = spec(all("break", 12), { fade: 4 });
+    const g = new LevelGame(s, rules());
+    g.play(at(2, 2));
+    g.herPlay(at(8, 8));
+    g.play(at(8, 7));
+    g.place(at(8, 8));
+    g.herPlay(at(0, 14));
+    g.play(at(4, 12));
+    g.herPlay(at(2, 14));
+    g.play(at(12, 2));
+    expect(g.hidden().has(at(8, 8))).toBe(false);
+    g.herPlay(at(8, 8));
+    expect(g.hidden().has(at(2, 2))).toBe(true);
+    expect(g.hidden().has(at(8, 8))).toBe(false);
+  });
+});
+
 describe("棋袋：整趟的袋子", () => {
   const POOL = ["first", "charge", "rocks", "roomy", "jieju"];
   it("新开的五子棋一趟带着出发的那一袋；象棋、围棋没有袋子", () => {

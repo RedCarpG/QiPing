@@ -191,6 +191,21 @@ describe("游历里她开口的几处", () => {
     expect(a.lines).toContain("journey-tight");
   });
 
+  it("过了一关、卡池里没有还能拿的：不说「挑一张」", () => {
+    const a = host();
+    a.h.onMessage({ type: "journey-start", serious: 0 });
+    a.h.onMessage({ type: "journey-pick", id: null, drop: null });
+    const { bag: _bag, ...run } = a.store.data.active!;
+    a.store.data.active = { ...run, v: 2, pool: [] };
+    a.h.onMessage({ type: "journey-choose", node: "0-0" });
+    const w = winLog(a.store.data.active!) as { log: unknown[]; moves: number; id?: string };
+    if (w.id) a.h.onMessage({ type: "journey-puzzle", id: w.id });
+    a.h.onMessage({ type: "journey-finish", result: "win", why: "", log: w.log, ms: 1000, board: null, moves: w.moves, trapped: false });
+    expect(a.store.data.active).toMatchObject({ phase: "pick", offer: { cards: [] } });
+    expect(a.lines).toContain("journey-pass-bare");
+    expect(a.lines).not.toContain("journey-pass");
+  });
+
   it("一盘开打她说一句（下了赌注换一句），题只念台词；茶歇坐下也说一句", () => {
     const a = host();
     a.h.onMessage({ type: "journey-start", serious: 0 });

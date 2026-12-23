@@ -297,6 +297,16 @@ describe("象棋一关（xq-level.js）", () => {
     expect(back.game.undoLeft).toBe(0);
   });
 
+  it("「让她一车」换上的车不会一开局就把你将死；轮到她先走时不会正将着你", () => {
+    for (const p of [...XQ_BANK.play!, ...XQ_BANK.hold!])
+      for (const seed of [1, 2, 3])
+        for (const cards of [["xRook"], ["xRook", "xFace"], ["xRook", "xTwo"]]) {
+          const g = new XqLevelGame({ type: "game", you: RED, fen: p.fen, limit: 25 } as LevelSpec, xqRulesOf(cards, { you: RED, seed }));
+          expect(g.over, `${p.id} ${cards}`).toBe(false);
+          if (g.turn === g.her) expect(g.pos.inCheck(RED), `${p.id} ${cards}`).toBe(false);
+        }
+  });
+
   it("「让她一车」：她多一个车（换掉一个卒；没有卒这一关不起作用）", () => {
     const rooks = (fen: string) => [...new Position(fen).cells].filter((p) => p && colorOf(p) === BLACK && typeOf(p) === ROOK).length;
     const r0 = xqRulesOf([], { you: RED });
@@ -489,8 +499,8 @@ describe("象棋的卡和插件（§4.4、§4.6）", () => {
     const d = emptyJourney();
     d.stats.walked = 1;
     d.stats.cleared = 1;
-    expect(unlocksFor(d, 1, XIANGQI_KIT).sort()).toEqual(["xBishop", "xHorse"].sort());
+    expect(unlocksFor(d, 1, XIANGQI_KIT).sort()).toEqual(["xHorse"]);
     // 到了「棋友」：奇遇格有了，揭棋的三张一起进卡池
-    expect(unlocksFor(d, 2, XIANGQI_KIT).sort()).toEqual(["xBishop", "xDark", "xFree", "xHorse", "xReveal"].sort());
+    expect(unlocksFor(d, 2, XIANGQI_KIT).sort()).toEqual(["xDark", "xFree", "xHorse", "xReveal"].sort());
   });
 });

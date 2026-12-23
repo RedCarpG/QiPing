@@ -45,7 +45,7 @@ export const CARDS = [
   { id: "borrow", game: "gomoku", name: "借石", kind: "yours", text: "石头在你的连线里算你的子：一条线借一块。", how: "她也知道你能借；小盘外圈的石头也能借；这一手刚投的石头这一手还不能借。", applies: ["puzzle", "game"], also: "残局里：多 1 手。", fine: "一条线借几块都行。", way: "stone" },
   { id: "toss", game: "gomoku", name: "投石", kind: "count", text: "每关一次：落子之前先放一块石头（哪个空格都行），再照常下这一手。", how: "放下就是石头，谁都不能下；她不知道你还剩这一次。", applies: ["puzzle", "game"], also: "残局里：标一次她最想应的点。", fine: "每关两次。", way: "stone" },
   { id: "mirror", game: "gomoku", name: "镜像开局", kind: "yours", rare: true, text: "她前 2 手必须下在你前 2 手关于天元对称的点（那点下不了时随她）。", how: "只管开局那两手，往后她照常下。", applies: ["puzzle", "game"], also: "残局里：多 1 手。", fine: "管她前 3 手。", way: "ban" },
-  { id: "roomy", game: "gomoku", name: "宽裕", kind: "count", text: "限手的题多 2 手。", how: "题的手数 +2。", applies: ["puzzle", "game"], also: "一盘里：限手也多这么多。", fine: "多 3 手。", way: "ban" },
+  { id: "roomy", game: "gomoku", name: "宽裕", kind: "count", text: "限手的题多 2 手。", how: "题的手数 +2。", applies: ["puzzle", "game"], also: "一盘里：也多这么多手。", fine: "多 3 手。", way: "ban" },
   { id: "first", game: "gomoku", name: "先手", kind: "yours", text: "开局盘上先多一颗你的子（离天元 5 格）。", how: "那一点开局就定了，旁边没有子。", applies: ["puzzle", "game"], also: "残局里：头一手下错不算。", fine: "那颗子就在天元（天元有子时照旧）。", way: "lead" },
   { id: "charge", game: "gomoku", name: "蓄势", kind: "yours", grows: true, text: "每过一道题攒一颗子（最多 2 颗）；下一盘开局摆上，摆在哪个星位你挑。", how: "那一盘过了清零，输了重来还在；星位是四个角上的星和天元里空着的。", applies: ["game"], fine: "守关过了也攒一颗。", way: "lead" },
   { id: "small", game: "gomoku", name: "小盘", kind: "curse", text: "盘变成 13 路（地方小了，她更好挡）。", how: "外面一圈当石头：谁都不能下、算挡住；题也照小盘出。「局」难了一大截。", applies: ["puzzle", "game"], way: "stone" },
@@ -180,10 +180,12 @@ export const clashes = (id, held) => held.some((h) => conflicts(id, h));
  * + 原来就有的宽裕、盲点；「解局」一开始就有。「她话少」退役。
  */
 export const START_POOL = ["first", "charge", "double", "rocks", "small", "roomy", "blind", "jieju"];
-/** 象棋：挪出悔一手、预知、再来一次，剩 4 张（两张诅咒在里面；通用的「她话少」退役）。 */
-export const XQ_START_POOL = ["xThink", "xPawn", "xTwo", "xRook"];
-/** 围棋：挪出悔一手、透视、再来一次，剩 4 张（诅咒只有「快手」一张；「她话少」退役）。 */
-export const GO_START_POOL = ["gTries", "gKomi", "gCorner", "gFast"];
+/**
+ * 象棋、围棋各 8 张。不是诅咒的至少 6 张（比 HAND_MAX 多一张）：手上拿满了三选一里也总有一张能换的，不会给一页空的。
+ * 留着解锁的是模拟里帮得最多的（马不蹩腿；连下、再让一子）和要奇遇格、「记仇」的。
+ */
+export const XQ_START_POOL = ["xThink", "xPawn", "xBishop", "xAdvisor", "xFace", "xSentry", "xTwo", "xRook"];
+export const GO_START_POOL = ["gTries", "gKomi", "gCorner", "gZone", "gEdge", "gCaps", "gSmall", "gFast"];
 export const START_POOLS = { gomoku: START_POOL, xiangqi: XQ_START_POOL, go: GO_START_POOL };
 
 /**
@@ -203,10 +205,6 @@ export const UNLOCKS = [
 /** 象棋的解锁（§4.6，条件和五子棋同一套；「解出 10 道」是 3 步杀以上的题）。 */
 export const XQ_UNLOCKS = [
   { card: "xHorse", when: "walked1", text: "走完第一趟" },
-  { card: "xBishop", when: "cleared1", text: "打通一趟" },
-  { card: "xAdvisor", when: "beatTease", text: "在关主「捉弄」那里赢" },
-  { card: "xSentry", when: "cleanClear", text: "一趟里不用「悔一手」打通" },
-  { card: "xFace", when: "puzzles10", text: "解出 10 道 3 步杀以上的题" },
   // R5：奇遇格（揭棋）有了以后，三张揭棋的卡一起进卡池
   { card: "xReveal", when: "odd", text: "地图上有了奇遇格（走完 2 趟或者到了「棋友」）" },
   { card: "xFree", when: "odd", text: "地图上有了奇遇格（走完 2 趟或者到了「棋友」）" },
@@ -214,12 +212,8 @@ export const XQ_UNLOCKS = [
 ];
 /** 围棋的解锁（条件同一套；「解出 10 道」是 3 手以上的死活题）。旧账：到了「老对手」（还要有一盘「仇」才出现在三选一里）。 */
 export const GO_UNLOCKS = [
-  { card: "gZone", when: "walked1", text: "走完第一趟" },
-  { card: "gEdge", when: "cleared1", text: "打通一趟" },
   { card: "gStone", when: "beatTease", text: "在关主「捉弄」那里赢" },
   { card: "gTwice", when: "cleanClear", text: "一趟里不用「悔一手」打通" },
-  { card: "gCaps", when: "puzzles10", text: "解出 10 道 3 手以上的死活题" },
-  { card: "gSmall", when: "walked3", text: "走完 3 趟" },
   { card: "grudge", when: "stage3", text: "到了「老对手」" },
 ];
 export const UNLOCKS_BY = { gomoku: UNLOCKS, xiangqi: XQ_UNLOCKS, go: GO_UNLOCKS };

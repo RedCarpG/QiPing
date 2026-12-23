@@ -179,6 +179,12 @@ export function createJourneyShell(ctx, o) {
     l.state = l.g.over ? "over" : "ready";
     begin();
     sayIt(resumed ? `接着来。${levelName(l.node)}。` : o.levelAsk(), "plain");
+    settled(l.g);
+  }
+
+  /** 接着下的这一关摆上就已经完了（上回没来得及报）：现在报，不然停在这一关上走不了。 */
+  function settled(g) {
+    if (lv()?.state === "over") finish(g.result, g.why ?? "");
   }
 
   /**
@@ -221,6 +227,7 @@ export function createJourneyShell(ctx, o) {
         }
         begin();
         sayIt(resumed ? `接着来。${levelName(l0.node)}。` : o.levelAsk(), "plain");
+        settled(l0.pz);
         ctx.render();
       });
     };
@@ -365,7 +372,7 @@ export function createJourneyShell(ctx, o) {
       return { boss, text: `游历 · ${levelName(l.node)}`, win: l.state.startsWith("over") && (l.g?.result === "win" || l.pz?.result === "win"), quiet: !boss };
     }
     if (r.phase === "failed") return { text: "游历 · 这一关没过", win: false };
-    if (r.phase === "pick") return { text: "游历 · 拿一张卡", win: false };
+    if (r.phase === "pick" && (r.offer?.start || r.offer?.cards?.length)) return { text: "游历 · 拿一张卡", win: false };
     if (r.phase === "tea") return { text: "游历 · 茶歇", win: false };
     if (r.phase === "stall") return { text: "游历 · 棋摊", win: false };
     return { text: `游历 · ${r.at ? levelName(nodeById(r.map, r.at)) : "开局"}`, win: false };

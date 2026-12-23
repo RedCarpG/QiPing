@@ -23,6 +23,9 @@ const MIN_THINK_MS = 350;
 const PUZZLE_REPLY_MS = 250;
 const HURRY_AT = 5_000;
 
+/** 贴目怎么写：贴目卡能把关主那盘的贴目减到负数，那时写你这边多算几目，不写「贴 -0.5 目」。youBlack：你执黑（贴目给她）。 */
+const komiText = (komi, youBlack) => (komi < 0 ? `${youBlack ? "你" : "她"}多算 ${-komi} 目` : `${youBlack ? "她" : "你"}贴 ${komi} 目`);
+
 /**
  * @param {{ canvas: HTMLCanvasElement, listBox: HTMLElement, send(d: unknown): void, render(): void, prefs(): any, reduced(): boolean, showPage?(): void }} ctx
  */
@@ -164,9 +167,9 @@ export function createGoJourney(ctx) {
       return `${size} 路，${need0 > 0.5 ? `赢 ${need0} 目以上` : "赢下来"}。`;
     }
     if (s.boss === "grudge") return `关主「记仇」：那一盘，你换成她那一方（${side}），从转折点接着下，赢下来。`;
-    if (s.boss) return `关主「${goBossById(s.boss)?.name}」：${size} 路，你${side}${s.you === 1 ? "先下" : "后下"}（${s.you === 1 ? "她" : "你"}贴 ${lv.g?.start.komi ?? s.komi} 目），赢下来。两边都停一手就数子。`;
+    if (s.boss) return `关主「${goBossById(s.boss)?.name}」：${size} 路，你${side}${s.you === 1 ? "先下" : "后下"}（${komiText(lv.g?.start.komi ?? s.komi ?? 0, s.you === 1)}），赢下来。两边都停一手就数子。`;
     const need = lv.g?.need ?? s.margin ?? 0.5;
-    return `${size} 路，你执黑先下（她贴 ${lv.g?.start.komi ?? 7.5} 目）：${need > 0.5 ? `赢 ${need} 目以上` : "赢下来"}。两边都停一手就数子。`;
+    return `${size} 路，你执黑先下（${komiText(lv.g?.start.komi ?? 7.5, true)}）：${need > 0.5 ? `赢 ${need} 目以上` : "赢下来"}。两边都停一手就数子。`;
   }
 
   // ── 一盘：她下 ─────────────────────────────

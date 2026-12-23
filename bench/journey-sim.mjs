@@ -179,10 +179,10 @@ export function playGame(spec, rules, pl, seed) {
       if (g.doubleLeft > 0 && g.yourMoves >= 5 && !g.doubling) g.startDouble();
       let m = yourMove(g, pl, r, clock);
       // 头一手有先机：这一手会是两颗里的第一颗（play 里自己开）
-      if (m !== null && g.doubling === 1 && g.apart && g.whyNot(m) === null && nearOnLine(g.seq.at(-1)[0], m)) {
+      if (m !== null && g.doubling === 1 && g.apart && g.whyNot(m) === null && nearOnLine(g.firstAt, m)) {
         // 双子的第二颗：离第一颗那几条线远一点的、分最高的那一点
         const b = boardOf(g.cells, g.rules);
-        const ok = b.candidates(g.you).filter((c) => !g.whyNot(c.i) && !nearOnLine(g.seq.at(-1)[0], c.i)).sort((p, q) => priority(q) - priority(p));
+        const ok = b.candidates(g.you).filter((c) => !g.whyNot(c.i) && !nearOnLine(g.firstAt, c.i)).sort((p, q) => priority(q) - priority(p));
         m = ok[0]?.i ?? firstFree(g);
       }
       if (m === null) break;

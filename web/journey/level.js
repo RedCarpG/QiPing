@@ -146,8 +146,11 @@ export class LevelGame {
     /** 手上挑的是第几颗（下完一手回到 0）。 */
     this.sel = 0;
     this.swapLeft = this.bag0 ? BAG_SWAPS : 0;
-    /** 这一手下的是哪种子（两颗的那一手记第一颗的）。 */
+    /** 这一手下的是哪种子（两颗的那一手记第一颗的），落在哪一格。 */
     this.cur = /** @type {string | null} */ (null);
+    this.curAt = -1;
+    /** 两颗的那一手，第一颗落在哪一格（不在下第二颗时是 null）。 */
+    this.firstAt = /** @type {number | null} */ (null);
     this.drawUp();
   }
 
@@ -369,7 +372,7 @@ export class LevelGame {
   /** 双子、先机的第二颗下不了的空格（和第一颗在同一条线上隔 4 格以内）；不在下第二颗、或者两颗下在哪都行时是空的。 */
   shutCells() {
     if (this.doubling !== 1 || !this.apart) return [];
-    const first = /** @type {LG["seq"][number]} */ (this.seq.at(-1))[0];
+    const first = /** @type {number} 下第二颗时第一颗已经下了 */ (this.firstAt);
     const out = [];
     for (let i = 0; i < this.cells.length; i++) if (!this.cells[i] && nearOnLine(first, i)) out.push(i);
     return out;
@@ -382,31 +385,41 @@ export class LevelGame {
     // 棋袋：这一手用手上挑的那一颗（两颗的那一手，第二颗是跟的素子，不从手上出）
     const stone = this.bag0 && this.doubling !== 1 ? (this.hand[this.sel] ?? null) : null;
     if (this.bag0 && this.doubling !== 1 && !stone) return { ok: false, why: "手上没有子了" };
-    if (stone === "rock" && !this.doubling && !(this.edgeLeft > 0 && this.yourMoves === 0)) return this.playRock(i);
-    const why = this.whyNot(i);
+    const opening = this.edgeLeft > 0 && this.yourMoves === 0 && !this.doubling;
+    if (stone === "rock" && !this.doubling && !opening) return this.playRock(i);
+    // 磐石当两颗里的第一颗（双子、先机）：落下的一样是石头，禁手不管它
+    const asRock = stone === "rock";
+    const why = asRock ? (this.cells[i] === EMPTY ? null : "石头要放在空格上") : this.whyNot(i);
     if (why) return { ok: false, why };
     // 双子、先机的第二颗不能和第一颗在同一条线上隔 4 格以内（不然一手就成了两步棋）
-    if (this.doubling === 1 && this.apart && nearOnLine(/** @type {LG["seq"][number]} 双子第二颗时第一颗已经下了 */ (this.seq.at(-1))[0], i)) return { ok: false, why: "这一手的两颗不能在同一条线上隔 4 格以内" };
-    if (this.edgeLeft > 0 && this.yourMoves === 0 && !this.doubling) this.startEdge();
+    if (this.doubling === 1 && this.apart && nearOnLine(/** @type {number} 下第二颗时第一颗已经下了 */ (this.firstAt), i)) return { ok: false, why: "这一手的两颗不能在同一条线上隔 4 格以内" };
+    if (opening) this.startEdge();
     if (stone) {
       this.spend();
       this.cur = stone;
+      this.curAt = i;
       // 双子：再跟一颗素子（头一手有先机时已经是两颗了，不再多跟）
       if (stone === "twin" && !this.doubling) {
         this.doubling = 2;
         this.apart = true;
       }
     }
-    this.put(i, this.you);
+    if (asRock) {
+      this.cells[i] = ROCK;
+      this.rocks.push({ at: this.seq.length, cell: i, by: "bag" });
+    } else this.put(i, this.you);
     this.log.push(["y", i]);
     if (this.doubling === 2) {
       // 双子的第一颗：还是你下，两颗都落完才判
       this.doubling = 1;
+      this.firstAt = i;
       return { ok: true, again: true };
     }
 
-    const both = this.doubling === 1 ? [/** @type {LG["seq"][number]} */ (this.seq.at(-2))[0], i] : [i];
+    // 第一颗是磐石时它是石头，不拿它判连五
+    const both = this.firstAt !== null && this.cells[this.firstAt] === this.you ? [this.firstAt, i] : [i];
     this.doubling = 0;
+    this.firstAt = null;
     this.yourMoves++;
     // 刚投的石头这一手不借：判的时候那一格当挡住
     let view = this.cells;
@@ -424,16 +437,17 @@ export class LevelGame {
     if (this.limit && this.yourMoves >= this.limit) return this.end("lose", `${this.limit} 手没连成`);
     if (this.bag0) {
       const st = this.cur;
+      const at = this.curAt;
       this.cur = null;
       // 养子：这一手连成 GROW_RUN 个以上，袋里添素子（压在袋底，最后才抽到）
-      if (st === "grow" && longestAt(this.cells, i, this.you) >= GROW_RUN) {
+      if (st === "grow" && both.some((c) => longestAt(this.cells, c, this.you) >= GROW_RUN)) {
         for (let k = 0; k < GROW_ADD; k++) this.pile.unshift("plain");
         this.grew++;
         this.drawUp();
       }
       if (!this.stonesLeft && !this.survive) return this.end("lose", "袋子空了，没连成");
-      // 破子、化子：旁边有她的子就等你点一颗
-      if ((st === "break" || st === "turn") && this.hersBeside(i).length) this.pend.push({ kind: st === "break" ? "take" : "petrify", from: "bag", at: i });
+      // 破子、化子：旁边有她的子就等你点一颗（两颗的那一手看破子、化子自己落的那一格）
+      if ((st === "break" || st === "turn") && this.hersBeside(at).length) this.pend.push({ kind: st === "break" ? "take" : "petrify", from: "bag", at });
     }
     if (this.full()) return this.end(this.survive ? "win" : "lose", "下满了");
     return { ok: true };
@@ -474,21 +488,15 @@ export class LevelGame {
   /** 悔一手（每关一次）：退回你上一手和她应的那一手（落的石头一起退）。 */
   undo() {
     if (this.undoLeft <= 0 || this.over || this.turn !== this.you || this.doubling || this.placing) return false;
-    const k = this.seq.map(([, c]) => c).lastIndexOf(this.you);
-    if (k < 0) return false;
-    // 照事件重放到那一手之前：一手的事件是 [投石 · 双子 · 先机]* 你下 [你下]，两颗、这一手投的石头一起退
+    // 照事件重放到那一手之前：一手的事件是 [投石 · 双子 · 先机 · 挑子]* 你下 [你下]，两颗、这一手投的石头一起退
     const log = this.log.slice();
     const pre = (e) => e?.[0] === "t" || e?.[0] === "d" || e?.[0] === "e" || e?.[0] === "k";
     let cut = log.map((e) => e[0]).lastIndexOf("y");
     if (cut < 0) return false;
-    // 前一个也是你下（中间可能隔着你挑的一块落石）：是不是同一手的两颗（再往前是双子 / 先机）
+    // 前一个也是你下（中间可能隔着你挑的一块落石）：两手之间一定有她下，所以这两个是同一手的两颗（双子、先机、对子）
     let first = cut - 1;
     while (log[first]?.[0] === "p") first--;
-    if (log[first]?.[0] === "y") {
-      let j = first - 1;
-      while (log[j]?.[0] === "t") j--;
-      if (log[j]?.[0] === "d" || log[j]?.[0] === "e") cut = first;
-    }
+    if (log[first]?.[0] === "y") cut = first;
     while (pre(log[cut - 1])) cut--;
     const left = this.undoLeft - 1;
     const keep = log.slice(0, cut);
@@ -521,7 +529,10 @@ export class LevelGame {
   hidden() {
     const out = new Set();
     const n = this.seq.length;
+    // 破子拿掉、化子变成石头的不在盘上了；同一格后来又下了子的，只看最后那一颗
+    const last = new Map(this.seq.map(([i], k) => [i, k]));
     this.seq.forEach(([i, c], k) => {
+      if (this.cells[i] !== c || last.get(i) !== k) return;
       if (this.rules.blind && c === this.you && n - k > 10) out.add(i);
       if (this.spec.fade && n - k > this.spec.fade) out.add(i);
     });

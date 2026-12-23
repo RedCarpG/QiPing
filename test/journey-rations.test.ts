@@ -5,7 +5,7 @@ import { tmpDir } from "./tmp-dir.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { CARDS, GO_START_POOL, START_POOL, START_POOLS, XQ_START_POOL, canHone, cardById, cardsOf, offPool, pickOffer, stallOffer, wagerOffer } from "../web/journey/cards.js";
+import { CARDS, GO_START_POOL, HAND_MAX, START_POOL, START_POOLS, UNLOCKS_BY, XQ_START_POOL, canHone, cardById, cardsOf, offPool, pickOffer, stallOffer, wagerOffer } from "../web/journey/cards.js";
 import { START_BAG } from "../web/journey/bag.js";
 import { CENTER, MIRROR_FINE, MIRROR_MOVES, mirrorOf, rulesOf } from "../web/journey/rules.js";
 import { EDGE_ALWAYS, KOMI_FINE, ZONE_FINE, edgeOf, goRulesOf, herBan, startOf, zoneOf } from "../web/journey/go-rules.js";
@@ -112,7 +112,7 @@ describe("一次性的小帮手挪出卡池", () => {
       expect(offPool(id)).toBe(true);
       for (const pool of Object.values(START_POOLS)) expect(pool).not.toContain(id);
     }
-    expect([START_POOL, XQ_START_POOL, GO_START_POOL].map((p) => p.length)).toEqual([8, 4, 4]);
+    expect([START_POOL, XQ_START_POOL, GO_START_POOL].map((p) => p.length)).toEqual([8, 8, 8]);
     const run = newRun({ seed: 2, pool: ["undo", "foresee", "retry", "hush", "review", ...START_POOL] });
     expect(run.pool).toEqual(START_POOL);
     for (let s = 0; s < 40; s++) {
@@ -123,6 +123,15 @@ describe("一次性的小帮手挪出卡池", () => {
     }
     expect(poolOf(emptyJourney(), GO_KIT)).toEqual(GO_START_POOL);
     expect(poolOf(emptyJourney(), XIANGQI_KIT)).toEqual(XQ_START_POOL);
+  });
+
+  it("起手卡池里不是诅咒的比手上能带的多：拿满了三选一里也还有一张；解锁表里没有一开始就有的", () => {
+    for (const [game, pool] of Object.entries(START_POOLS)) {
+      const goods = pool.filter((id) => cardById(id)!.kind !== "curse");
+      expect(goods.length).toBeGreaterThan(HAND_MAX);
+      for (let s = 0; s < 40; s++) expect(pickOffer({ seed: s, node: "2-0", pool, held: goods.slice(0, HAND_MAX) }).length).toBeGreaterThan(0);
+      expect(UNLOCKS_BY[game as keyof typeof UNLOCKS_BY].filter((u) => pool.includes(u.card))).toEqual([]);
+    }
   });
 
   it("卡还留在表里：旧一趟手上的悔一手照样起作用", () => {

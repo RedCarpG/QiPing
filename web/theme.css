@@ -183,6 +183,8 @@
   --slab-light: 1;
   /* 光影关着时盘底下那块也是木色 */
   --plate: linear-gradient(160deg, #b08350, #a27546 55%, #9a6e3e);
+  /* 木盘和盘面一样大：照纸面那样往外晕一圈的话，盖到窗口最上面那一行字 */
+  --plate-inset: 0%;
   --plate-filter: none;
   --plate-radius: 6px;
   --plate-shadow: 0 2px 4px rgb(0 0 0 / 0.5), 0 22px 48px rgb(0 0 0 / 0.55);

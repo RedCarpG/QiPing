@@ -5170,6 +5170,17 @@ document.addEventListener("keydown", (e) => {
       return;
     }
   }
+  // 游历：焦点不在哪个控件上（用鼠标点进一关、按钮被重画掉了），或停在棋袋的一颗子上时，它自己的键照样管用
+  // （写在页面上的：挑卡的 ←→、回车、Esc，棋袋的 1、2、3、X……）。按住不放的回车不算，免得一路按过去
+  const jrNow = alt() === gzj || alt() === xqj || alt() === goj;
+  if (jrNow && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !pageNow() && $("confirm").hidden) {
+    const inBag = e.target instanceof Element && !!e.target.closest(".jr-bag") && e.key !== "Enter" && e.key !== " " && e.key !== "Tab";
+    if ((e.target === document.body || inBag) && alt().key(e)) {
+      e.preventDefault();
+      render();
+      return;
+    }
+  }
   // U 也是悔棋（和游历一样；Ctrl+Z 照旧）。游历、启蒙里的 U 它们自己接
   const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "");
   // S（或键盘上的 Pause）暂停 / 接着下；P 是围棋的停一手，没用它

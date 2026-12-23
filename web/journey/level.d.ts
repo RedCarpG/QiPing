@@ -70,6 +70,9 @@ export class LevelGame {
   sel: number;
   swapLeft: number;
   cur: string | null;
+  curAt: number;
+  /** 两颗的那一手，第一颗落在哪一格（不在下第二颗时是 null）。 */
+  firstAt: number | null;
   grew?: number;
   taken: number[];
   readonly stonesLeft: number;

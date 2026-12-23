@@ -95,6 +95,20 @@ describe.skipIf(!pw)("游历：一关下完先看终局，点「下一关」「�
     await page.clock.runFor(100);
   }
 
+  it("存着的这一关其实已经下完（没来得及报）：再打开时补报，不停在这一关上", { timeout: 90_000 }, async () => {
+    const d = inPuzzle();
+    const first = await open(d);
+    await first.evaluate(() => window.__boardGamesPrimer.test().solve());
+    await first.clock.runFor(100);
+    d.active!.level!.log = (await finishes(first))[0].log;
+    await first.close();
+    const page = await open(d);
+    await settle(page, (s) => s.level?.state === "over-sent");
+    await answer(page, d);
+    expect(d.active!.phase).toBe("pick");
+    await page.close();
+  });
+
   it("做对了：插件回了「拿一张卡」，盘上还是这道题的终局、印是「过关」；点「下一关」才到三选一", { timeout: 60_000 }, async () => {
     const d = inPuzzle();
     const page = await open(d);

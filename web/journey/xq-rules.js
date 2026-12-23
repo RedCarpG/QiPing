@@ -48,15 +48,26 @@ export function xrOf(rules) {
   return { noFace: !!rules.noFace, c };
 }
 
-/** 让她一车：她的一个卒（兵）换成车（种子挑）；回新的格子（不改传进来的）。 */
-export function withExtraRook(cells, her, seed) {
+/**
+ * 让她一车：她的一个卒（兵）换成车（种子挑）；回新的格子（不改传进来的）。
+ * fair(格子)：换上以后开局公不公平（0 不行 · 1 将就 · 2 好）——种子挑中的那个不好就往后找好的，都没有就用将就的，再没有就不换。
+ */
+export function withExtraRook(cells, her, seed, fair = (_cells) => 2) {
   const out = Int8Array.from(cells);
   const pawns = [];
   for (let s = 0; s < 90; s++) if (out[s] && colorOf(out[s]) === her && typeOf(out[s]) === PAWN) pawns.push(s);
   if (!pawns.length) return out;
   const r = rng(salt(seed, "rook"));
-  out[pawns[Math.floor(r() * pawns.length)]] = piece(her, ROOK);
-  return out;
+  const from = Math.floor(r() * pawns.length);
+  let spare = null;
+  for (let k = 0; k < pawns.length; k++) {
+    const t = Int8Array.from(out);
+    t[pawns[(from + k) % pawns.length]] = piece(her, ROOK);
+    const f = fair(t);
+    if (f === 2) return t;
+    if (f === 1) spare ??= t;
+  }
+  return spare ?? out;
 }
 
 /** 暗哨：你的哪个兵其实是车（种子挑；没有兵回 -1）。 */

@@ -19,7 +19,7 @@ export interface XqRules {
 }
 export function xqRulesOf(cards: string[], o?: { you?: number; type?: string; seed?: number; node?: string }): XqRules;
 export function xrOf(rules: XqRules): XRules | null;
-export function withExtraRook(cells: ArrayLike<number>, her: number, seed: number): Int8Array;
+export function withExtraRook(cells: ArrayLike<number>, her: number, seed: number, fair?: (cells: Int8Array) => 0 | 1 | 2): Int8Array;
 export function sentryOf(cells: ArrayLike<number>, you: number, seed: number): number;
 export const RED: 0;
 export const BLACK: 1;

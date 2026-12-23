@@ -23,17 +23,31 @@ export const XQ_NODES = 400_000;
 /** 她认输：你几步内杀得了（插件核对用同一个数）。 */
 export const RESIGN_MATE = 5;
 
+/** 让她一车换上以后（cells）：没将着你是 2；将着但轮到你、解得开是 1；别的 0。 */
+function rookFair(fen, cells, rules, herFirst) {
+  const p = new Position(fen);
+  p.cells.set(cells);
+  p.ids.fill(-1);
+  p.rehash();
+  p.xr = xrOf(rules);
+  p.side = rules.you;
+  if (!p.inCheck(rules.you)) return 2;
+  return !herFirst && p.legalMoves().length ? 1 : 0;
+}
+
 /** 一局的开头那个局面：题库的局面 + 开局摆法的卡（让她一车）；先走两步、她先走时轮到她。 */
 export function startFen(spec, rules) {
   const pos = new Position(spec.jieqi ? START_FEN : spec.fen);
   let cells = pos.cells;
   // 让她一车：她的一个卒换成车（§4.4「换掉她一个兵」）；她没有卒时这一关不起作用
-  if (rules.rook) cells = withExtraRook(cells, rules.her, rules.seed);
+  // 换上的车不能一开局就将着你：轮到你时可能已经被将死，轮到她时等于直接吃帅
+  const herFirst = rules.two || spec.herFirst;
+  if (rules.rook) cells = withExtraRook(cells, rules.her, rules.seed, (t) => rookFair(pos.fen(), t, rules, herFirst));
   pos.cells.set(cells);
   pos.ids.fill(-1);
   for (let s = 0, id = 0; s < 90; s++) if (pos.cells[s]) pos.ids[s] = id++;
   // 先走两步、「险途」5 档的关主（她先走）：开局轮到她
-  if (rules.two || spec.herFirst) pos.side = rules.her;
+  if (herFirst) pos.side = rules.her;
   pos.rehash();
   // 揭棋：摆好以后把要扣的那几方洗一遍（让她一车换上的车也跟着洗进她的暗子里）
   if (spec.jieqi) return dealFen(spec.jieqi.seed, { base: pos.fen(), sides: jqRules(spec, rules).sides });

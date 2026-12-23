@@ -161,19 +161,22 @@ export function createJourneyHost(o: JourneyDeps) {
           if (e.boss) break; // 这一趟打通了：下面 end 那一句
           // 一盘下完（局、守、精英的局、奇遇）她用模型说一句；题只说台词（§5：普通的题不叫模型）
           const isGame = e.game;
+          // 卡池里能拿的都拿完了：别说「挑一张」
+          const bare = e.run.offer?.kind === "pick" && !e.run.offer.cards.length;
+          const pass = bare ? "journey-pass-bare" : "journey-pass";
           if (isGame && !hush(e.run)) {
             o.speak({
               kind: "moment",
               weight: "must",
               turn: e.moves * 2,
               state: runFacts(e.run),
-              event: `主人过了${levelText(e.run, e.node)}（${e.moves} 手）${e.first ? "" : isV2(e.run) ? "，中间输过、吃了干粮重来的" : "，用了「再来一次」"}。接下来他${e.run.offer?.kind === "pick" && e.run.offer.wager ? "四选一（下了赌注）" : "三选一"}拿一张卡。`,
+              event: `主人过了${levelText(e.run, e.node)}（${e.moves} 手）${e.first ? "" : isV2(e.run) ? "，中间输过、吃了干粮重来的" : "，用了「再来一次」"}。${bare ? "卡池里没有新的卡可拿了，他接着往上走" : `接下来他${e.run.offer?.kind === "pick" && e.run.offer.wager ? "四选一（下了赌注）" : "三选一"}拿一张卡`}。`,
               style: "一句。过关的话，别夸太满。",
               filler: false,
               maxChars: 30,
-              fallback: { kind: "journey-pass" },
+              fallback: { kind: pass },
             });
-          } else o.line("journey-pass");
+          } else o.line(pass);
           break;
         }
         case "failed": {

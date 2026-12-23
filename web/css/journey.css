@@ -1750,6 +1750,11 @@ button.jr-card:not([disabled]):hover,
   color: var(--vermilion);
   text-align: center;
 }
+.jr-pick-none {
+  margin: 0;
+  font-size: var(--fs-130);
+  text-align: center;
+}
 .jr-stage > .jr-combo {
   width: 100%;
   margin: 0;

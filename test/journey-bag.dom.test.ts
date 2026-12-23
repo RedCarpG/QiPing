@@ -125,6 +125,25 @@ describe.skipIf(!pw)("游历五子棋的棋袋（页面）", () => {
     await page.close();
   });
 
+  it("焦点不在棋盘上时键照样管用：刚进一关、点过一颗子以后，1、2、3 和 X 都认", { timeout: 90_000 }, async () => {
+    const page = await openLevel(inGame(GAME));
+    const on = async () => (await tray(page))!.stones.findIndex((s) => s.on);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    await page.keyboard.press("3");
+    await page.clock.runFor(100);
+    expect(await on()).toBe(2);
+    await page.click('.jr-bag-stone[data-k="0"]');
+    await page.clock.runFor(100);
+    expect(await on()).toBe(0);
+    await page.keyboard.press("2");
+    await page.clock.runFor(100);
+    expect(await on()).toBe(1);
+    await page.keyboard.press("x");
+    await page.clock.runFor(100);
+    expect((await tray(page))!.swap).toBe("换一手（1）");
+    await page.close();
+  });
+
   it("不是棋袋的一盘（旧的一趟）没有这一排，上沿还是数手", { timeout: 90_000 }, async () => {
     const page = await openLevel(inGame({ type: "game", you: 1, limit: 20, setup: [], engine: { rung: "G2" } }, { v: 2, bag: undefined }));
     expect(await tray(page)).toBeNull();

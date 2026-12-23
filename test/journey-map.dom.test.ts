@@ -70,6 +70,20 @@ describe.skipIf(!pw)("游历地图：舆图（页面）", () => {
     return { page, run: d.active! };
   }
 
+  it("卡池里没有还能拿的卡：不摆一页空的让人挑，写一句、按「接着走」（或回车）往上走", async () => {
+    const { page, run } = await openMap("xiangqi");
+    const d = J.emptyJourney();
+    d.active = { ...run, phase: "pick", offer: { kind: "pick", cards: [] } };
+    await deliver(page, [{ type: "journey", game: "xiangqi", view: { ...J.journeyView(d, STAGE, KIT.xiangqi), last: null } }]);
+    await page.clock.runFor(200);
+    const list = await page.evaluate(() => ({ text: document.getElementById("primer-list").innerText, buttons: [...document.querySelectorAll("#primer-list button")].map((b: any) => b.textContent) }));
+    expect(list.text).toContain("没有还能拿的卡了");
+    expect(list.buttons).toEqual(["接着走"]);
+    await page.keyboard.press("Enter");
+    expect(await page.evaluate(() => window.__sent.filter((m: any) => m.type === "journey-pick"))).toEqual([{ type: "journey-pick", game: "xiangqi", id: null, drop: null }]);
+    await page.close();
+  }, 30_000);
+
   // 象棋 也在这里走：以前切片只按 performance.now() 判，假时钟停着时一直转、页面卡死（web/think.js 的 sliceBudget、xiangqi-engine.js 的 SLICE_STEPS）
   for (const game of ["gomoku", "xiangqi", "go"] as const)
     it(`${game}：没有方框和层号；纸上远山和路；格子是小印，能去的是按钮，读屏照旧`, async () => {
