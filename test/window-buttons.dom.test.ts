@@ -41,9 +41,12 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     server?.close();
   });
 
-  async function open(which: string, size = { width: 1200, height: 780 }, prefs: Record<string, unknown> = PREFS) {
+  /** cached：本机记的「打开时放大」（localStorage 的 qiping-openmax，web/open-max.js 开窗头一刻读）；默认照 prefs 记好（老用户的样子），null 是没记过。 */
+  async function open(which: string, size = { width: 1200, height: 780 }, prefs: Record<string, unknown> = PREFS, cached: string | null | undefined = undefined) {
     fake = which;
     const page = await browser.newPage({ viewport: size });
+    const c = cached === undefined ? (prefs.openMax === false ? "0" : "1") : cached;
+    if (c !== null) await page.addInitScript((v: string) => localStorage.setItem("qiping-openmax", v), c);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await pauseClock(page, new Date("2026-11-28T12:00:01"));
     await page.goto(base);
@@ -118,10 +121,11 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
       on: [...document.querySelectorAll("[data-openmax]")].find((b: any) => b.getAttribute("aria-checked") === "true")?.dataset.openmax ?? null,
     }));
 
-  it("打开时放大：没设过就开，读到设置后叫一次 maximize；设置里那一行是「开」", { timeout: 30_000 }, async () => {
+  it("打开时放大：没设过就开，开窗头一刻（不等设置）叫一次 maximize，读到设置后不再叫；设置里那一行是「开」", { timeout: 30_000 }, async () => {
     const { openMax: _, ...prefs } = PREFS;
-    const page = await open(NEW, undefined, prefs);
+    const page = await open(NEW, undefined, prefs, null);
     expect(await page.evaluate(() => window.__calls)).toEqual(["maximize"]);
+    expect(await page.evaluate(() => localStorage.getItem("qiping-openmax"))).toBe("1");
     expect(await openMaxRadio(page)).toEqual({ shown: true, on: "on" });
     // 再来一次设置（比如别处改了设置）不再叫
     await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), prefs);
@@ -137,6 +141,13 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     const { openMax: _, ...prefs } = PREFS;
     page = await open(NEW.replace("window.__max = false", "window.__max = true"), undefined, prefs);
     expect(await page.evaluate(() => window.__calls)).toEqual([]);
+    await page.close();
+  });
+
+  it("本机记的是开、设置是关（记的过时了）：开窗头一刻放大，读到设置后还原，本机改记成关", { timeout: 30_000 }, async () => {
+    const page = await open(NEW, undefined, PREFS, "1");
+    expect(await page.evaluate(() => window.__calls)).toEqual(["maximize", "maximize"]);
+    expect(await page.evaluate(() => localStorage.getItem("qiping-openmax"))).toBe("0");
     await page.close();
   });
 

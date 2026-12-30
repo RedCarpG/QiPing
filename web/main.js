@@ -5384,6 +5384,7 @@ let openMaxAsked = false;
       // 你还原、放大了就记下来：下回照这个样子打开（设置「打开时放大」跟着变）
       if (!openMaxAsked || (S.prefs.openMax !== false) === !!on) return;
       S.prefs.openMax = !!on;
+      rememberOpenMax();
       savePrefs();
       render();
     });
@@ -5393,13 +5394,27 @@ let openMaxAsked = false;
 function openMaxOnce() {
   if (openMaxAsked) return;
   openMaxAsked = true;
-  // 问得到现在放没放大才叫（maximize 是放大、还原来回换）
-  if (S.prefs.openMax === false || typeof cirra?.maximize !== "function" || typeof cirra.maximized !== "function" || cirra.maximized()) return;
-  cirra.maximize();
+  rememberOpenMax();
+  if (typeof cirra?.maximize !== "function" || typeof cirra.maximized !== "function") return;
+  const want = S.prefs.openMax !== false;
+  // 开窗头一刻已经照本机记的放大了（web/open-max.js）：偏好也是开就不用再叫；偏好是关（本机记的过时了）就还原。
+  // 那一下放大的回音（onMaximize）可能还没到，cirra.maximized() 还是旧的，所以按叫没叫过算
+  const now = /** @type {any} */ (window).__qipingOpenMax ? true : cirra.maximized();
+  // maximize 是放大、还原来回换：和想要的不一样才叫
+  if (want !== now) cirra.maximize();
+}
+/** 本机记一份「打开时放大」（web/open-max.js 开窗头一刻读，那时偏好还没到）。 */
+function rememberOpenMax() {
+  try {
+    localStorage.setItem("qiping-openmax", S.prefs.openMax === false ? "0" : "1");
+  } catch {
+    // 拿不到 localStorage 就不记（下回开窗照默认）
+  }
 }
 for (const b of document.querySelectorAll("[data-openmax]"))
   b.addEventListener("click", () => {
     S.prefs.openMax = b.dataset.openmax === "on";
+    rememberOpenMax();
     savePrefs();
     render();
   });
