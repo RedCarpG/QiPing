@@ -56,6 +56,37 @@ export function loafText(e, most = 3) {
 }
 
 /**
+ * 往 top 里放一帧：只留最长的 WORST_FRAMES 帧（按时长排），每帧写两段最费时的脚本。
+ * @param {{ ms: number, text: string }[]} top @param {any} e
+ */
+function keepWorst(top, e) {
+  if (top.length >= WORST_FRAMES && e.duration <= top[top.length - 1].ms) return;
+  top.push({ ms: e.duration, text: loafText(e, 2) });
+  top.sort((a, b) => b.ms - a.ms);
+  top.length = Math.min(top.length, WORST_FRAMES);
+}
+
+/** 开窗那一段只看页面起来后的这么久（毫秒）。 */
+export const BOOT_MS = 20_000;
+
+/**
+ * 开窗那一段写成一行：页面起来多久能挑（入场摆好）、入场收走在多久；这段里的长任务、最卡几帧；窗口大小变了几次、各在多久变成多大。
+ * @param {Record<string, any>} b
+ */
+export function bootLine(b) {
+  const n = (/** @type {number} */ v) => Math.round(v);
+  const at = (/** @type {number | null} */ v) => (v == null ? "-" : `${n(v)}ms`);
+  const sizes = (b.sizes ?? []).map((/** @type {{ t: number, w: number, h: number, dpr: number }} */ z) => `${n(z.t)}ms ${n(z.w)}x${n(z.h)}@${Math.round(z.dpr * 100) / 100}`);
+  return [
+    `开窗 ${b.from ?? ""}`.trim(),
+    `摆好${at(b.ready)} 入场收走${at(b.gone)}`,
+    `长任务${b.long} 共${n(b.longMs)}ms 最长${n(b.longMax)}ms`,
+    `窗口大小${sizes.length ? `变了${Math.max(0, sizes.length - 1)}次：${sizes.join("，")}` : "没记到"}`,
+    ...(b.worstFrames?.length ? [`最卡几帧 ${b.worstFrames.map((/** @type {{ text: string }} */ f) => f.text).join("；")}`] : []),
+  ].join(" | ");
+}
+
+/**
  * @param {{ info: () => Record<string, any>, lit: () => Record<string, number> | null }} o
  *   info：这一局的棋种、光影、动效、窗口大小；lit：光照层的累计数（feel-lighting 的 stats()，没有光照层回 null）
  */
@@ -65,6 +96,36 @@ export function createOpenProbe({ info, lit }) {
   /** @type {null | { t0: number, rec: Record<string, any>, gaps: number[], last: number, raf: number, obs: PerformanceObserver | null, loaf: PerformanceObserver | null, lit0: Record<string, number> | null, timer: any }} */
   let run = null;
   let on = false;
+  /** 开窗那一段（buffered：页面起来到现在的也拿得到；过了 BOOT_MS 就不看了）。 @type {Record<string, any>} */
+  const boot = { ready: null, gone: null, long: 0, longMs: 0, longMax: 0, worstFrames: [] };
+  const bootObs = [];
+  try {
+    const lo = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (e.startTime > BOOT_MS) continue;
+        boot.long++;
+        boot.longMs += e.duration;
+        boot.longMax = Math.max(boot.longMax, e.duration);
+      }
+    });
+    lo.observe({ type: "longtask", buffered: true });
+    bootObs.push(lo);
+  } catch {
+    // 不认 longtask 的就不记
+  }
+  try {
+    const fo = new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        if (e.startTime > BOOT_MS) continue;
+        keepWorst(boot.worstFrames, e);
+      }
+    });
+    fo.observe({ type: "long-animation-frame", buffered: true });
+    bootObs.push(fo);
+  } catch {
+    // 不认 long-animation-frame 的就不记
+  }
+  if (bootObs.length) setTimeout(() => bootObs.forEach((o) => o.disconnect()), Math.max(0, BOOT_MS - performance.now()) + 1000);
 
   function finish() {
     if (!run) return;
@@ -99,13 +160,7 @@ export function createOpenProbe({ info, lit }) {
         // 留最长的 WORST_FRAMES 帧（按时长排），每帧写两段最费时的脚本
         rec.worstFrames = [];
         loaf = new PerformanceObserver((list) => {
-          for (const e of list.getEntries()) {
-            const top = rec.worstFrames;
-            if (top.length >= WORST_FRAMES && e.duration <= top[top.length - 1].ms) continue;
-            top.push({ ms: e.duration, text: loafText(e, 2) });
-            top.sort((/** @type {{ ms: number }} */ a, /** @type {{ ms: number }} */ b) => b.ms - a.ms);
-            top.length = Math.min(top.length, WORST_FRAMES);
-          }
+          for (const e of list.getEntries()) keepWorst(rec.worstFrames, e);
         });
         loaf.observe({ type: "long-animation-frame" });
       } catch {
@@ -151,6 +206,14 @@ export function createOpenProbe({ info, lit }) {
     /** 开始记。 */
     enable() {
       on = true;
+    },
+    /** 开窗那一段到了哪一步：ready 入场摆好（能挑、或马上淡掉），gone 入场收走。只记第一次。 @param {"ready" | "gone"} k */
+    bootMark(k) {
+      if (boot[k] == null) boot[k] = performance.now();
+    },
+    /** 开窗那一段一行（sizes：窗口大小每次变的时刻和大小，stage.js 记的；from：从哪开的）。 @param {{ sizes?: any[], from?: string }} [more] */
+    bootLine(more = {}) {
+      return bootLine({ ...boot, ...more });
     },
     /** 最近几局，一局一行（量着的那一局先收掉）。 */
     lines() {

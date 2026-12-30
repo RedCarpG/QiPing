@@ -971,27 +971,17 @@ document.addEventListener(
     if (!(e.ctrlKey && e.altKey && !e.shiftKey && e.code === "KeyL")) return;
     e.preventDefault();
     e.stopPropagation();
-    // 第一次按：开始记；以后按：摊开记下的几局（能选、能点「复制」）
-    if (!openProbe.on) {
-      openProbe.enable();
-      return probeNote("开始记开局耗时了：开几局，再按一次 Ctrl+Alt+L 看数");
-    }
+    // 每次按都摊开一张小纸（能选、能点「复制」）：头一行是开窗那一段，下面是记下的几局；第一次按同时开始记开局
+    const first = !openProbe.on;
+    openProbe.enable();
+    const stage = /** @type {any} */ (window).__qipingStage;
+    const boot = openProbe.bootLine({ sizes: stage?.sizes?.() ?? [], from: /** @type {any} */ (window).__qipingStandalone ? "网页" : "Cirra" });
     const lines = openProbe.lines();
-    if (!lines.length) return probeNote("还没记到：点「开始」开一局，再按 Ctrl+Alt+L");
-    probeSheet(lines.join("\n"));
+    const tail = first ? ["（开始记开局了：开几局，再按一次 Ctrl+Alt+L）"] : lines.length ? lines : ["（还没记到开局：点「开始」开一局，再按 Ctrl+Alt+L）"];
+    probeSheet([boot, ...tail].join("\n"));
   },
   true,
 );
-/** 按快捷键以后在窗口底下提一句，几秒后收走。 */
-function probeNote(/** @type {string} */ text) {
-  document.querySelector(".probe-note")?.remove();
-  const n = document.createElement("div");
-  n.className = "probe-note";
-  n.setAttribute("role", "status");
-  n.textContent = text;
-  document.body.append(n);
-  setTimeout(() => n.remove(), 4000);
-}
 /** 记下的几局摊开在一张小纸上：字能选，「复制」复制全部，「关」或 Esc 收起。 */
 function probeSheet(/** @type {string} */ text) {
   document.querySelector(".probe-sheet")?.remove();
@@ -6167,6 +6157,7 @@ const entrance = createEntrance({
     else $("board").focus({ preventScroll: true });
   },
   onStage(on) {
+    if (!on) openProbe.bootMark("gone");
     setCoordsQuiet(on);
     const dx = on ? 0 : entryDx;
     if (!on) entryDx = 0;
@@ -6229,6 +6220,7 @@ function unfinishedKind() {
 function bootDone() {
   if (!booting) return;
   booting = false;
+  openProbe.bootMark("ready");
   entrance.sky(entranceSky());
   bootUnfinished = unfinishedKind();
   entrance.mark(S.prefs.game, bootUnfinished);

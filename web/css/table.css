@@ -1261,8 +1261,7 @@
     0 1px 12px color-mix(in srgb, var(--glyph-halo) 50%, transparent);
 }
 
-/* 开局耗时记录（main.js probeNote、probeSheet，Ctrl+Alt+L）：调试用，颜色写死（不跟主题，深色下也看得清） */
-.probe-note,
+/* 开局耗时记录（main.js probeSheet，Ctrl+Alt+L）：调试用，颜色写死（不跟主题，深色下也看得清） */
 .probe-sheet {
   position: fixed;
   left: 50%;
@@ -1273,11 +1272,6 @@
   color: #2b231b;
   font-size: var(--fs-100);
   box-shadow: 0 var(--sp-03) var(--sp-10) rgb(0 0 0 / 0.35);
-}
-.probe-note {
-  bottom: var(--sp-20);
-  padding: var(--sp-04) var(--sp-10);
-  pointer-events: none;
 }
 .probe-sheet {
   bottom: var(--sp-16);

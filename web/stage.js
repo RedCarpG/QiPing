@@ -28,7 +28,14 @@
   const vw = () => real.w.get.call(window);
   const vh = () => real.h.get.call(window);
   let k = 1;
+  /** 窗口大小每次变成多大（开局耗时记录的「开窗」那一行用；只留开头 12 次）。 */
+  const sizes = [];
+  let lastSize = "";
   const fit = () => {
+    const dpr = real.dpr.get.call(window) || 1;
+    const key = `${vw()}x${vh()}@${dpr}`;
+    if (key !== lastSize && sizes.length < 12) sizes.push({ t: performance.now(), w: vw(), h: vh(), dpr });
+    lastSize = key;
     k = Math.min(vw() / W0, vh() / H0) || 1;
     root.style.zoom = String(k);
     root.style.setProperty("--stage-x", `${Math.max(0, (vw() / k - W0) / 2)}px`);
@@ -71,5 +78,5 @@
       return f.call(this, x * k, y * k);
     };
   }
-  window.__qipingStage = { k: () => k, design: [W0, H0] };
+  window.__qipingStage = { k: () => k, design: [W0, H0], sizes: () => sizes.slice() };
 })();
