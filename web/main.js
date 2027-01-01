@@ -337,6 +337,8 @@ const ambient = createAmbient({
   flashing: () => lighting.flashing(),
   // 游历里照那一层的天和时辰（lighting.journey），整点不敲更鼓
   journey: () => !!lighting.journeySky(),
+  // 曲关着时只留雨声
+  music: () => S.prefs.music === true,
   // 炭火噼啪一声，夜里的火光跟着亮一下
   onCrackle: () => lighting.crackle(),
 });

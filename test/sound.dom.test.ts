@@ -300,6 +300,24 @@ describe.skipIf(!pw)("声音（页面）", () => {
     await page.close();
   });
 
+  it("曲关着时环境只有雨声：设置里关掉曲，风声当场收、下雨照响；打开曲又有风声", { timeout: 30_000 }, async () => {
+    const page = await open({ tab: "settings", sound: true, volume: 60, music: true, lighting: "live" });
+    const beds = () => page.evaluate(() => window.__boardGamesAmbient.state().beds);
+    const sky = (weather: string) => page.evaluate((w: string) => window.__boardGamesLighting.force({ phase: 1, weather: w }), weather);
+    await sky("cloudy");
+    // 第一次点击以后才能出声：点一下本来就开着的「开」
+    await page.click('#music-row [data-music="on"]');
+    expect(await beds()).toContain("wind");
+    await page.click('#music-row [data-music="off"]');
+    expect(await beds()).toEqual([]);
+    await sky("rain");
+    expect(await beds()).toEqual(["rain:rain"]);
+    await sky("cloudy");
+    await page.click('#music-row [data-music="on"]');
+    expect(await beds()).toContain("wind");
+    await page.close();
+  });
+
   it("光影关着没有环境声（设置里环境照旧开着），落子照响；光影开、关之间换当场起、收", { timeout: 30_000 }, async () => {
     const page = await open({ sound: true, volume: 60, lighting: "off" });
     const amb = () => page.evaluate(() => window.__boardGamesAmbient.state());

@@ -21,7 +21,7 @@ export const CUT: number;
 export const PAN: Readonly<{ out: number; far: number; room: number }>;
 export const NIGHT_FROM: number;
 export function seasonOf(date: Date, place?: AmbientPlace): "warm" | "cold";
-export function ambientOf(o: { sky: AmbientSky | null; date: Date; place?: AmbientPlace }): AmbientWant;
+export function ambientOf(o: { sky: AmbientSky | null; date: Date; place?: AmbientPlace; music?: boolean }): AmbientWant;
 export function untilHour(date: Date): number;
 export interface Ambient {
   sync(): void;
@@ -39,6 +39,8 @@ export function createAmbient(o: {
   flashing?: () => boolean;
   /** 在游历里吗（那里的时辰不是真的钟，整点不敲更鼓）。 */
   journey?: () => boolean;
+  /** 曲开着吗：关着时只留雨（没给当开着）。 */
+  music?: () => boolean;
   now?: () => Date;
   timer?: (f: () => void, ms: number) => any;
   clearTimer?: (id: any) => void;

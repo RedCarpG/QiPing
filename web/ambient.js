@@ -5,6 +5,8 @@
 //   - 和光同一个来源：o.sky() 回 { phase, weather, kind }（main.js 接 lighting.liveSky()），所以调试页指定的光和天气声音也跟着；
 //     不看光影那一项设置（光影关了外面照样下雨）。没有天气权限、没设城市时 weather 是晴：只按钟分昼夜，不下雨。
 //   - 声音总开关关着、设置「环境」关着、没手势过、窗口藏起来、宿主暂停：什么都不响，定时器也都撤掉（声音层 onChange 时再看）。
+//   - 曲（背景音乐）关着时只留雨（雨幕、滴水、雷）：鸟、炭火、虫、更鼓、风、雪单独响显得突兀，跟曲一起开、一起关；雨是连着的一片，
+//     单独听也成立。看的是曲那一项设置，两首之间空的那几秒不算关，环境照响。
 //   - 换了天、换了昼夜：旧的底 FADE 秒淡出、新的同时淡入（比光的 2 秒长一点）。
 //   - 往窗那一边偏：窗光从左上来（feel-lighting 的 dir），屋外的声音声像偏左；远的（更鼓、远雷）偏得少一点；炭火在屋里画面左边
 //     （和光照层夜里的火光同一处，web/feel-flame.js），也偏左，比窗外近一点、偏得少一点。
@@ -36,14 +38,18 @@ export const NIGHT_FROM = 0.5;
 /** 风多大（米/秒）起有风声、鸟不出来。 */
 export const GALE_SOUND = 8;
 
+/** 曲关着时还留着的：雨和跟着雨来的。 */
+const isRain = (name) => name.startsWith("rain:") || name === "drip" || name === "thunder";
+
 /**
  * 现在该有哪些声音（纯函数）。回：
  *   beds：一直响的底，名字是「种类」或「rain:档」——rain:light 小雨 / rain:rain 雨 / rain:storm 雷雨、wind、snow、insects、fire；
  *   sparse：稀疏的几声里现在排哪几种（drip、thunder、bird 白天一阵一阵的鸟、nightbird 夜里的鸟、crackle）；
+ *   曲关着（music 是 false）时只剩雨那几样；
  *   level：雨的哪一档（没下雨 null）；night：夜里吗（整点敲更鼓）。
- * @param {{ sky: Sky | null, date: Date, place?: Place }} o
+ * @param {{ sky: Sky | null, date: Date, place?: Place, music?: boolean }} o
  */
-export function ambientOf({ sky, date, place = null }) {
+export function ambientOf({ sky, date, place = null, music = true }) {
   /** @type {string[]} */
   const beds = [];
   /** @type {string[]} */
@@ -70,6 +76,7 @@ export function ambientOf({ sky, date, place = null }) {
     // 夜里的鸟：不下雨不下雪的夜
     if ((w === "clear" || w === "cloudy") && !gale) sparse.push("nightbird");
   } else if (w === "clear" && !gale) sparse.push("bird");
+  if (!music) return { beds: beds.filter(isRain), sparse: sparse.filter(isRain), level, night };
   return { beds, sparse, level, night };
 }
 
@@ -79,7 +86,7 @@ export const untilHour = (date) => 3600_000 - (date.getTime() % 3600_000);
 /**
  * @param {{
  *   sound: { graph: () => { ctx: any, input: any, bed?: any } | null, onChange: (f: () => void) => unknown },
- *   sky: () => Sky | null, place?: () => Place, flashing?: () => boolean, journey?: () => boolean,
+ *   sky: () => Sky | null, place?: () => Place, flashing?: () => boolean, journey?: () => boolean, music?: () => boolean,
  *   now?: () => Date, timer?: (f: () => void, ms: number) => any, clearTimer?: (id: any) => void, random?: () => number,
  *   onCrackle?: () => void,
  * }} o
@@ -90,6 +97,10 @@ export function createAmbient(o) {
   const clearTimer = o.clearTimer ?? ((id) => clearTimeout(id));
   const rnd = o.random ?? Math.random;
   const placeOf = o.place ?? (() => null);
+  /** 曲开着吗（没接就当开着）。 */
+  const musicOn = () => o.music?.() !== false;
+  /** 上一次对的时候曲开着吗：刚关掉的那一次，跟曲一样马上收。 */
+  let hadMusic = true;
   let enabled = true;
   /** 正在响的底：名字 → { fade（淡入淡出的那一条）, h（stop 的把手）} */
   /** @type {Map<string, { fade: any, h: { stop(at: number): void } }>} */
@@ -276,8 +287,11 @@ export function createAmbient(o) {
     lastCtx = g.ctx;
     const date = now();
     const place = placeOf();
-    want = ambientOf({ sky: o.sky(), date, place });
-    for (const name of [...beds.keys()]) if (!want.beds.includes(name)) endBed(name, g.ctx, FADE);
+    const withMusic = musicOn();
+    const secs = hadMusic && !withMusic ? CUT : FADE;
+    hadMusic = withMusic;
+    want = ambientOf({ sky: o.sky(), date, place, music: withMusic });
+    for (const name of [...beds.keys()]) if (!want.beds.includes(name)) endBed(name, g.ctx, secs);
     for (const name of want.beds) if (!beds.has(name)) startBed(g, name);
     for (const k of [...sparse.keys()]) if (!want.sparse.includes(k)) disarm(k);
     for (const k of want.sparse) if (!sparse.has(k)) arm(k, 0, true);
@@ -291,7 +305,7 @@ export function createAmbient(o) {
       hourT = timer(() => {
         hourT = 0;
         // 游历里的时辰是那一层的，不是真的钟：不敲（gufeng-refs §3）
-        if (want.night && !o.journey?.()) play("watch");
+        if (want.night && musicOn() && !o.journey?.()) play("watch");
         sync();
       }, untilHour(date) + 50);
   }
@@ -307,7 +321,7 @@ export function createAmbient(o) {
     },
     /** 窗外的鸟落在树上（光照层的 onBird）：白天叫一两声麻雀。 */
     chirp() {
-      if (want.night) return;
+      if (want.night || !musicOn()) return;
       play("bird", { kind: "chirp" });
     },
     /** 光照层闪电亮起那一下叫：THUNDER_LAG 秒以后雷声到。 */

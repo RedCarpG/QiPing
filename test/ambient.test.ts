@@ -59,10 +59,10 @@ class FakeCtx {
 
 type Sky = { phase: number; weather: string; kind?: string | null };
 /** 一套假的：声音层（能不能出声可以拨）、天、钟、定时器。 */
-function setup(o: { sky?: Sky; date?: Date; flashing?: boolean; journey?: boolean; onCrackle?: () => void } = {}) {
+function setup(o: { sky?: Sky; date?: Date; flashing?: boolean; journey?: boolean; music?: boolean; onCrackle?: () => void } = {}) {
   const ctx = new FakeCtx();
   const input = ctx.createGain();
-  const env = { ok: true, sky: o.sky ?? ({ phase: 0, weather: "clear" } as Sky), date: o.date ?? new Date(2026, 6, 15, 10, 20, 0), flashing: !!o.flashing, journey: !!o.journey };
+  const env = { ok: true, sky: o.sky ?? ({ phase: 0, weather: "clear" } as Sky), date: o.date ?? new Date(2026, 6, 15, 10, 20, 0), flashing: !!o.flashing, journey: !!o.journey, music: o.music ?? true };
   let changed = () => {};
   const timers: { f: () => void; ms: number; live: boolean }[] = [];
   const a = createAmbient({
@@ -71,6 +71,7 @@ function setup(o: { sky?: Sky; date?: Date; flashing?: boolean; journey?: boolea
     place: () => null,
     flashing: () => env.flashing,
     journey: () => env.journey,
+    music: () => env.music,
     now: () => env.date,
     timer: (f, ms) => {
       const t = { f, ms, live: true };
@@ -317,5 +318,44 @@ describe("窗外：刮大风", () => {
     expect(ambientOf({ sky: { phase: 0, weather: "clear", wind: 2 }, date: noon }).sparse).toContain("bird");
     // 雨照样有雨声
     expect(ambientOf({ sky: { phase: 0, weather: "rain", wind: GALE_SOUND }, date: noon }).beds).toContain("rain:rain");
+  });
+});
+
+describe("环境：曲关着时只留雨", () => {
+  const noon = new Date(2026, 6, 1, 12);
+  it("鸟、虫、炭火、风、雪、夜鸟都没有；雨三档的底、滴水、雷照旧，冷季雨夜只剩雨", () => {
+    const of = (sky: Sky & { wind?: number }, date = noon) => {
+      const { beds, sparse } = ambientOf({ sky, date, music: false });
+      return [...beds, ...sparse];
+    };
+    for (const weather of ["clear", "cloudy", "snow"]) for (const phase of [0, 1]) for (const date of [summer, winter]) expect(of({ phase, weather, wind: GALE_SOUND }, date)).toEqual([]);
+    expect(of({ phase: 0, weather: "rain", kind: "drizzle" })).toEqual(["rain:light", "drip"]);
+    expect(of({ phase: 1, weather: "rain" }, winter)).toEqual(["rain:rain", "drip"]);
+    expect(of({ phase: 1, weather: "storm" }, winter)).toEqual(["rain:storm", "drip", "thunder"]);
+  });
+
+  it("曲关掉：炭火马上收（不是换天的慢淡出），雨不断；曲再开，炭火回来", () => {
+    const s = setup({ sky: { phase: 1, weather: "rain" }, date: winter });
+    s.a.sync();
+    expect(s.a.state()).toMatchObject({ beds: ["rain:rain", "fire"], sparse: ["drip", "crackle"], started: 2 });
+    s.env.music = false;
+    s.a.sync();
+    expect(s.a.state()).toMatchObject({ beds: ["rain:rain"], sparse: ["drip"], started: 2 });
+    expect(s.liveTimers().some((t) => Math.abs(t.ms - (CUT * 1000 + 200)) < 1)).toBe(true);
+    expect(s.liveTimers().some((t) => Math.abs(t.ms - (FADE * 1000 + 200)) < 1)).toBe(false);
+    s.env.music = true;
+    s.a.sync();
+    expect(s.a.state()).toMatchObject({ beds: ["rain:rain", "fire"], sparse: ["drip", "crackle"], started: 3 });
+  });
+
+  it("曲关着：落在树上的鸟不叫，夜里整点不敲更鼓", () => {
+    const d = setup({ music: false });
+    d.a.sync();
+    d.a.chirp();
+    expect(d.a.state().played).toEqual([]);
+    const n = setup({ sky: { phase: 1, weather: "clear" }, date: summer, music: false });
+    n.a.sync();
+    n.fire(untilHour(summer) + 50);
+    expect(n.a.state().played).toEqual([]);
   });
 });
