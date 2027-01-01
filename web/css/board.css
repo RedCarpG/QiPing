@@ -601,6 +601,20 @@ button.why::after {
 .bs-ghost.gone {
   animation: bs-gone 0.5s ease-in-out both;
 }
+/* 光影开着：这一块自己就是一整张打好光的木桌，底下那张浅色的纸平时看不见。淡到半透明会透出纸来，整屏闪一下白。
+   所以抄的那份一直不透明，只像灯暗下去一点（暗得比摆新盘久，等着时不会停住）；新的在它底下摆好了就是全的，抄的那份淡没 */
+.bs-ghost:has(#stage.lit) {
+  animation: bs-lamp 0.9s ease-out both;
+}
+.bs-ghost.gone:has(#stage.lit) {
+  animation:
+    bs-lamp 0.9s ease-out both,
+    bs-gone-lit 0.5s ease-in-out both;
+}
+#wrap.bs-in:has(#stage.lit) {
+  animation: none;
+  transition: none;
+}
 .bs-ghost * {
   animation: none !important;
   transition: none !important;
@@ -632,6 +646,16 @@ button.why::after {
   }
   to {
     opacity: 0.5;
+  }
+}
+@keyframes bs-lamp {
+  to {
+    filter: brightness(0.7);
+  }
+}
+@keyframes bs-gone-lit {
+  to {
+    opacity: 0;
   }
 }
 @keyframes bs-rise {

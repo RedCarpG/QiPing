@@ -83,6 +83,8 @@ import { bondHidden, gomokuBest, modelNote, moodOf, paintBondTab, renderBondPage
 import { retryClick, retryFound, retryGiveUp, retryLive, setRetryHover } from "./review/retry.js";
 import { installTestHooks, sceneApi } from "./test-hooks.js";
 import { setBusy as setIdleBusy } from "./idle-quiet.js";
+import { quietFocus } from "./focus-quiet.js";
+quietFocus();
 /** 入场时棋盘中心在窗口左起的几成（黄金分割）；挑了棋以后整桌往右滑回原位，滑多久（毫秒） */
 const ENTRY_GOLD = 0.382;
 const ENTRY_SLIDE_MS = 760;
@@ -1334,7 +1336,8 @@ function pickKind(k, stay = false) {
  */
 function switchKind(k, stay = false) {
   // 开窗第一遍光还没算、入场盖着：交叉淡入看不见，直接换好，光只照新的这种算一遍
-  const run = lighting.held() && entrance.state !== "gone" ? (/** @type {() => void} */ out, /** @type {() => void} */ set) => (out(), set()) : boardSwap.run;
+  const covered = entrance.state !== "gone";
+  const run = lighting.held() && covered ? (/** @type {() => void} */ out, /** @type {() => void} */ set) => (out(), set()) : boardSwap.run;
   run(
     () => {
       S.sheetPinned = false;
@@ -1360,6 +1363,7 @@ function switchKind(k, stay = false) {
       if (sheetShown()) sheetFocus();
       else $("board").focus({ preventScroll: true });
     },
+    covered,
   );
 }
 /** 换棋种时刚封起来的那一盘（点下去封、新盘摆好时在上沿提一句；淡的时候又点了别的，留最早封的那一盘）。 */

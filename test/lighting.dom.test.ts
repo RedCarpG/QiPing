@@ -415,6 +415,19 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.close();
   });
 
+  it("换棋种：旧桌一直不透明，不透出底下浅色的纸；新桌在底下摆好了就是全的", { timeout: 60_000 }, async () => {
+    const page = await open();
+    await settle(page);
+    await page.evaluate(() => document.querySelectorAll(".kinds button")[1].click());
+    const op = (sel: string) => page.evaluate((s: string) => window.getComputedStyle(document.querySelector(s)).opacity, sel);
+    await page.evaluate(() => document.querySelector(".bs-ghost").getAnimations().forEach((a: any) => (a.pause(), (a.currentTime = 900))));
+    expect(await op(".bs-ghost")).toBe("1");
+    await page.clock.runFor(300);
+    await page.waitForFunction(() => document.getElementById("wrap").classList.contains("bs-in"));
+    expect(await op("#wrap")).toBe("1");
+    await page.close();
+  });
+
   it("光影「关」：不走光照层，棋盘照老样子画；「跟着时间天气」再开回来", { timeout: 120_000 }, async () => {
     const page = await open({ prefs: { lighting: "off" } });
     await setup(page, "gomoku");

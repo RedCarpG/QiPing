@@ -139,6 +139,17 @@ describe("换棋种：抄一份淡到一半、交叉淡入、兜底的线", () =
     expect(ghost.removed).toBe(true);
   });
 
+  it("上面盖着（入场）：摆好就算完，不等淡入，等着的马上叫", () => {
+    const t = setup();
+    let done = 0;
+    t.S.run(() => {}, () => {}, true);
+    t.S.after(() => done++);
+    t.timers.run(SWAP_OUT_MS);
+    expect(done).toBe(1);
+    expect(t.wrap.cls.has("bs-in")).toBe(false);
+    expect(t.body.kids.find((k) => k.cls.has("bs-ghost"))!.removed).toBe(true);
+  });
+
   it("五子棋、围棋：n 条横线 n 条竖线", () => {
     const t = setup({ kind: "gomoku" });
     t.S.run(() => {}, () => {});

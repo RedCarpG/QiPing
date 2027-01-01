@@ -27,14 +27,15 @@
   color: var(--muted);
   letter-spacing: 0;
   text-align: center;
-  transition:
-    background 0.2s,
-    color 0.2s;
 }
 .kinds button::after {
   display: none;
 }
+/* 只有指上去的慢慢变；换棋种时马上换色：摆新盘那一段主线程堵着，渐变停在半路，字和底一个色，签像空了 */
 .kinds button:hover:not(.on) {
+  transition:
+    background 0.2s,
+    color 0.2s;
   color: var(--text);
   border-color: var(--accent);
 }
@@ -1208,7 +1209,7 @@ textarea {
 .sheet[data-np] .np-help:focus-visible,
 .sheet[data-np] .np-switch:focus-visible,
 .np-center:focus-visible {
-  outline: 1px solid var(--cursor);
+  outline: 1px solid var(--vermilion);
   outline-offset: 0.25rem;
 }
 /* 收着只露现在的值；展开一档一行 */

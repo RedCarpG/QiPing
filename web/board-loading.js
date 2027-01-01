@@ -35,6 +35,7 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
   /** @type {Rect | null} */
   let rect = null;
   let t0 = 0;
+  let hidden = false;
   const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
   /** @type {(() => void)[]} */
   let waiting = [];
@@ -61,9 +62,11 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
   return {
     /**
      * 换：before 是点下去那一刻要做的（改偏好、重排，真的 #wrap 这时藏着），swap 是摆新盘那一段（同步）。
+     * covered：上面另有东西盖着（入场那张糊着的棋桌），新盘摆好就算完，不再等看不见的淡入。
      * 淡的时候又点了：照旧盖着最早那一份，before 照做，swap 换成最后点的那一下，兜底的线换成那一种、到点的时刻不变。
      */
-    run(/** @type {() => void} */ before, /** @type {() => void} */ swap) {
+    run(/** @type {() => void} */ before, /** @type {() => void} */ swap, covered = false) {
+      hidden = covered;
       if (reduced()) {
         if (out !== null) timers.clearTimeout(out);
         out = null;
@@ -96,9 +99,12 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
           fn?.();
         } finally {
           unarm();
-          wrap.classList.add("bs-in");
-          ghost?.classList.add("gone");
-          fin = timers.setTimeout(settle, SWAP_IN_MS);
+          if (hidden) settle();
+          else {
+            wrap.classList.add("bs-in");
+            ghost?.classList.add("gone");
+            fin = timers.setTimeout(settle, SWAP_IN_MS);
+          }
         }
       }, SWAP_OUT_MS);
     },

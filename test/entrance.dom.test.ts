@@ -56,6 +56,18 @@ describe.skipIf(!pw)("入场（页面）", () => {
   const savedDay = (page: Page) =>
     page.evaluate(() => window.__sent.filter((m: any) => m.type === "prefs" && m.prefs.entranceDay).map((m: any) => m.prefs.entranceDay).at(-1) ?? null);
 
+  it("用鼠标挑：焦点自动到「开始」上，不画焦点框；用键盘挑的照画", { timeout: 30_000 }, async () => {
+    for (const by of ["mouse", "keys"]) {
+      const page = await open();
+      await deliver(page);
+      if (by === "mouse") await page.click('.boot-pick[data-pick="gomoku"]');
+      else await page.keyboard.press("Enter");
+      const at = await page.evaluate(() => [document.activeElement.id, document.activeElement.matches(":focus-visible")]);
+      expect(at).toEqual(["sheet-go", by === "keys"]);
+      await page.close();
+    }
+  });
+
   it("加载中：她那一句已经写上，签是灰的，点得穿", { timeout: 30_000 }, async () => {
     const page = await open();
     const b = await look(page);
