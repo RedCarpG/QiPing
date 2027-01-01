@@ -84,7 +84,6 @@ import { retryClick, retryFound, retryGiveUp, retryLive, setRetryHover } from ".
 import { installTestHooks, sceneApi } from "./test-hooks.js";
 import { setBusy as setIdleBusy } from "./idle-quiet.js";
 import { quietFocus } from "./focus-quiet.js";
-quietFocus();
 /** 入场时棋盘中心在窗口左起的几成（黄金分割）；挑了棋以后整桌往右滑回原位，滑多久（毫秒） */
 const ENTRY_GOLD = 0.382;
 const ENTRY_SLIDE_MS = 760;
@@ -1202,6 +1201,7 @@ function askPrimer() {
 
 /** 正在问「会下吗」（答案在新局笺上）。 */
 const asking = () => S.primerAsking && !!GAME[S.kind].primer && !playingNow();
+quietFocus($("sheet-go"));
 /** 新局笺上该先拿焦点的：在问就是第一个答案，不然是「开始」。 */
 function sheetFocus() {
   const a = asking() && $("sheet").querySelector("[data-ask]");
