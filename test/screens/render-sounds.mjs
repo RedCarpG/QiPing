@@ -206,7 +206,10 @@ const result = await page.evaluate(
         "amb-rain-with-stones",
         16,
         (c, o, t, r) => {
-          rainScene("rain", 16)(c, S.wallOf(c, o), t, r);
+          const amb = c.createGain();
+          amb.gain.value = S.AMBIENT_LEVEL;
+          amb.connect(o);
+          rainScene("rain", 16)(c, S.wallOf(c, amb), t, r);
           for (let i = 0; i < 5; i++) S.VOICES.goStone(c, o, 2.5 + i * 2.5, { rng: r, far: i % 2 === 1 });
         },
         1,
@@ -220,7 +223,12 @@ const result = await page.evaluate(
         const m = S.master(ctx, S.VOLUMES[VOL]);
         // 「环境」屋外的声音隔着窗和墙（和 web/ambient.js 一样走 wallOf）；炭火、噼啪在屋里；冷季的夜、和落子比的那两段自己分
         const inside = /^amb-(fire|crackle|scene-night-cold|rain-with-stones)/.test(name) || !name.startsWith("amb-");
-        fn(ctx, inside ? m.input : S.wallOf(ctx, m.input), 0.05, S.seeded(v * 7919 + name.length));
+        // 「环境」整体那一级响度（和 web/ambient.js 一样）；和落子比的那一段里只有雨过这一级
+        const amb = ctx.createGain();
+        amb.gain.value = S.AMBIENT_LEVEL;
+        amb.connect(m.input);
+        const to = name.startsWith("amb-") && name !== "amb-rain-with-stones" ? amb : m.input;
+        fn(ctx, inside ? to : S.wallOf(ctx, to), 0.05, S.seeded(v * 7919 + name.length));
         const buf = await ctx.startRendering();
         const d = buf.getChannelData(0);
         let peak = 0;

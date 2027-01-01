@@ -4,7 +4,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, expect, it } from "vitest";
 import { FADE, CUT, GALE_SOUND, PAN, ambientOf, createAmbient, seasonOf, untilHour } from "../web/ambient.js";
-import { AMBIENT_GAPS, THUNDER_LAG } from "../web/sound-synth.js";
+import { AMBIENT_GAPS, AMBIENT_LEVEL, THUNDER_LAG } from "../web/sound-synth.js";
 
 function param(v = 0) {
   const ev: [string, number, number][] = [];
@@ -62,11 +62,12 @@ type Sky = { phase: number; weather: string; kind?: string | null };
 function setup(o: { sky?: Sky; date?: Date; flashing?: boolean; journey?: boolean; music?: boolean; onCrackle?: () => void } = {}) {
   const ctx = new FakeCtx();
   const input = ctx.createGain();
+  const bed = ctx.createGain();
   const env = { ok: true, sky: o.sky ?? ({ phase: 0, weather: "clear" } as Sky), date: o.date ?? new Date(2026, 6, 15, 10, 20, 0), flashing: !!o.flashing, journey: !!o.journey, music: o.music ?? true };
   let changed = () => {};
   const timers: { f: () => void; ms: number; live: boolean }[] = [];
   const a = createAmbient({
-    sound: { graph: () => (env.ok ? { ctx, input } : null), onChange: (f) => void (changed = f) },
+    sound: { graph: () => (env.ok ? { ctx, input, bed } : null), onChange: (f) => void (changed = f) },
     sky: () => env.sky,
     place: () => null,
     flashing: () => env.flashing,
@@ -91,7 +92,7 @@ function setup(o: { sky?: Sky; date?: Date; flashing?: boolean; journey?: boolea
   };
   /** 接在总出口前面的声像节点们。 */
   const pans = () => ctx.nodes.filter((n) => n.kind === "pan");
-  return { a, ctx, input, env, timers, fire, pans, change: () => changed(), liveTimers: () => timers.filter((t) => t.live) };
+  return { a, ctx, input, bed, env, timers, fire, pans, change: () => changed(), liveTimers: () => timers.filter((t) => t.live) };
 }
 /** 一条底淡入的那一条 gain（0 → 1）。 */
 const fadeOf = (ctx: FakeCtx) => ctx.nodes.find((n) => n.kind === "gain" && n.gain.ev[0]?.[1] === 0 && n.gain.ev[1]?.[0] === "lin" && n.gain.ev[1][1] === 1);
@@ -357,5 +358,20 @@ describe("环境：曲关着时只留雨", () => {
     n.a.sync();
     n.fire(untilHour(summer) + 50);
     expect(n.a.state().played).toEqual([]);
+  });
+});
+
+describe("环境：整体响度", () => {
+  it("底和稀疏的几声都经过同一级 AMBIENT_LEVEL，接在声音层的「底」上（打开菜单一起压低），不直接接总出口", () => {
+    const s = setup({ sky: { phase: 1, weather: "rain" }, date: winter });
+    s.a.sync();
+    s.fire(mid(AMBIENT_GAPS.drip.rain));
+    const levels = new Set(s.pans().map((p) => p.outs[0]));
+    expect(s.pans().length).toBe(3);
+    expect(levels.size).toBe(1);
+    const [level] = [...levels];
+    expect(level.gain.value).toBe(AMBIENT_LEVEL);
+    expect(level.outs).toEqual([s.bed]);
+    expect(s.ctx.nodes.some((n) => n.outs.includes(s.input))).toBe(false);
   });
 });

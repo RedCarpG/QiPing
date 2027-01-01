@@ -144,7 +144,7 @@ export const TRIM = Object.freeze({
   thunder: 0.3,
   bird: 0.09,
   crackle: 0.18,
-  watch: 0.1,
+  watch: 0.08,
 });
 
 // ── 落子 ─────────────────────────────
@@ -946,7 +946,7 @@ export function leadOf(kind, o = {}) {
 //   一直响的「底」（BEDS：雨幕、风、虫、雪）：bed(ctx, out, t, o) 接上一直响的节点，回 { stop(at) }。淡入淡出、声像、往哪边偏由接线的那一层
 //   在 out 上做，这里只管它自己听起来是什么。底不能听出「一圈一圈」：噪声用 7 秒的长缓冲、两份错开速度叠着放，起伏用几支不成整数比的慢正弦。
 //   稀疏的一声（VOICES 里的 drip、thunder、bird、crackle、watch）：和别的 voice 一样响一下就完，隔多久来一声由定时器按 AMBIENT_GAPS 排。
-// 响度（BED_TRIM、TRIM 里那五个）比落子低很多：音量 1 时雨幕的均方根约 −33 dBFS，落子的峰值约 −8 dBFS。
+// 响度：BED_TRIM、TRIM 里那五个管各种之间拉平，AMBIENT_LEVEL 管整体。音量 1 时最响的雨、雷雨约 −42 LUFS，比曲（−29 LUFS）低十几分贝，落子的峰值约 −7 dBFS。
 
 const longNoiseCache = new WeakMap();
 
@@ -1065,8 +1065,11 @@ const RAIN = Object.freeze({
   storm: { hp: 220, lp: 3400, veil: 0.3, grain: 900, body: 1.5, density: 150, patter: 1, wind: 0.5 },
 });
 
-/** 各种底的响度（音量 1 时），渲染样音量过。小雨调得更轻（共轻了 6 分贝）。 */
-export const BED_TRIM = Object.freeze({ rainLight: 0.075, rain: 0.14, rainStorm: 0.11, wind: 0.16, insects: 0.27, snow: 0.057, fire: 0.16 });
+/** 「环境」整体多响（−6 dB）：接线那一层把底和稀疏的几声都接在这一级上。觉得环境整个大了、小了只调这一个。 */
+export const AMBIENT_LEVEL = 0.5;
+
+/** 各种底之间的响度，渲染样音量过：小雨、雪本来就轻；雷雨只比雨响一点，不压过曲和落子。 */
+export const BED_TRIM = Object.freeze({ rainLight: 0.1, rain: 0.115, rainStorm: 0.062, wind: 0.16, insects: 0.27, snow: 0.08, fire: 0.16 });
 
 /**
  * 雨（o.level：light 小雨 / rain 雨 / storm 雷雨），从屋里听：雨幕（隔着墙的噪声，慢慢一阵大一阵小）+ 屋顶传下来的闷响
@@ -1646,9 +1649,9 @@ export function birdBout(rng = Math.random) {
 function bird(ctx, out, t, o) {
   const r = o.rng ?? Math.random;
   const call = BIRD_CALLS[o.kind] ?? NIGHT_CALLS[o.kind] ?? BIRD_CALLS[BIRDS[Math.floor(r() * BIRDS.length) % BIRDS.length]];
-  // 低的几种（猫头鹰、布谷、斑鸠）隔墙吃掉得少，不用补那么多
+  // 低的几种（猫头鹰、布谷、斑鸠）隔墙吃掉得少，不用补那么多，不然比别的鸟响
   const low = o.kind === "owl" || o.kind === "cuckoo" || o.kind === "dove";
-  const b = farOf(ctx, out, t, TRIM.bird * (low ? 0.5 : 1) * lvl(r), 6000, 0.5);
+  const b = farOf(ctx, out, t, TRIM.bird * (low ? 0.35 : 1) * lvl(r), 6000, 0.5);
   return t + call(ctx, b, t, r, jit(r, 1, 0.07));
 }
 

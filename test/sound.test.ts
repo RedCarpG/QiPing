@@ -185,7 +185,7 @@ describe("声音层（web/sound.js）", () => {
         expect(c.stops, k).toEqual(srcs.map(() => 9));
       }
     }
-    // 炭火那一段本身录得很轻（噼啪是稀疏的尖）、虫声在高处隔了墙轻得多，trim 大一点；渲出来音量「大」时都在 −46 dBFS 上下，比落子轻得多
+    // 炭火那一段本身录得很轻（噼啪是稀疏的尖）、虫声在高处隔了墙轻得多，trim 大一点；渲出来都比落子轻得多
     for (const [k, v] of Object.entries(BED_TRIM)) expect(v, k).toBeLessThan(k === "fire" || k === "insects" ? TRIM.stone / 2 : TRIM.stone / 3);
     // 稀疏的几声：间隔都是 [最短, 最长]；白天的鸟一阵一阵的，两阵之间静 1–4 分钟（
     expect(AMBIENT_GAPS.bird).toEqual([60, 240]);

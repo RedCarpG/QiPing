@@ -28,6 +28,8 @@ export const BIRDS: readonly string[];
 export const NIGHT_BIRDS: readonly string[];
 export function birdBout(rng?: () => number): { at: number; kind: string }[];
 export const DRIP_ON: readonly string[];
+/** 「环境」整体多响（增益）。 */
+export const AMBIENT_LEVEL: number;
 export const BED_TRIM: Readonly<Record<string, number>>;
 export const AMBIENT_GAPS: Readonly<{
   drip: Readonly<Record<"light" | "rain" | "storm", readonly [number, number]>>;

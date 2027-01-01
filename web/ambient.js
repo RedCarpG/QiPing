@@ -14,10 +14,10 @@
 //   - 稀疏的声音（滴水、鸟、夜鸟、炭火噼啪、不跟闪电的雷、整点的更鼓）用定时器排（o.timer，测试给假的）。白天的鸟是一阵一阵的：
 //     一阵（sound-synth.js 的 birdBout：十几二十秒里两到五声，一两种鸟）叫完，静 1–4 分钟再来一阵。雷雨时光照层在闪电就跟它：
 //     闪电亮起（thunder()）后 THUNDER_LAG 秒雷声到；光照层不闪（没显卡、动效关、光影关）就自己按 AMBIENT_GAPS.thunder 排。
-//   - 落子时不压它（响度本来就低很多）。
+//   - 整体响度在一级 AMBIENT_LEVEL 上（sound-synth.js），接在声音层的「底」上：打开菜单时和曲一起压低。落子时不压它（响度本来就低很多）。
 //   - 屋外的声音都隔着窗和墙（wallOf：高处吃掉大半）；炭火、噼啪在屋里，不隔。
 
-import { AMBIENT_GAPS, BEDS, NIGHT_BIRDS, THUNDER_LAG, VOICES, birdBout, wallOf } from "./sound-synth.js";
+import { AMBIENT_GAPS, AMBIENT_LEVEL, BEDS, NIGHT_BIRDS, THUNDER_LAG, VOICES, birdBout, wallOf } from "./sound-synth.js";
 import { untilChange } from "./feel-lighting.js";
 import { seasonOf } from "./feel-flame.js";
 
@@ -120,15 +120,25 @@ export function createAmbient(o) {
   /** @type {string[]} */
   let played = [];
 
-  /** 一条声像偏好的出口（接到总出口）；没有 StereoPanner 的环境直接接。 */
+  /** 整个「环境」的那一级响度（接「底」）；AudioContext 换了就重建。 */
+  let level = null;
+  function levelFor(g) {
+    if (level && level.ctx === g.ctx) return level.node;
+    const node = g.ctx.createGain();
+    node.gain.value = AMBIENT_LEVEL;
+    // 接在声音层的「底」上（打开菜单时会被压低、压沉），老的 graph() 没有 bed 时接总出口
+    node.connect(g.bed ?? g.input);
+    level = { ctx: g.ctx, node };
+    return node;
+  }
+  /** 一条声像偏好的出口（接到「环境」那一级响度）；没有 StereoPanner 的环境直接接。 */
   /** 屋外的（inside 不是 true）再隔一道窗和墙（sound-synth.js 的 wallOf）。 */
   function panned(g, pan, inside = false) {
-    // 接在声音层的「底」上（打开菜单时会被压低、压沉），老的 graph() 没有 bed 时接总出口
-    let to = g.bed ?? g.input;
+    let to = levelFor(g);
     if (typeof g.ctx.createStereoPanner === "function") {
       const p = g.ctx.createStereoPanner();
       p.pan.setValueAtTime(pan, g.ctx.currentTime);
-      p.connect(g.input);
+      p.connect(to);
       to = p;
     }
     return inside ? to : wallOf(g.ctx, to);
