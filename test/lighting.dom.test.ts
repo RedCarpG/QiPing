@@ -359,6 +359,19 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.close();
   });
 
+  it("新局页上闲着时先画好开局以后的窗影：点「开始」、棋盘滑到正中，不再画窗影", { timeout: 60_000 }, async () => {
+    const page = await open();
+    await page.clock.runFor(4000);
+    const before = (await stats(page)).gobos;
+    const x0 = await page.evaluate(() => window.__boardGamesLighting.geometry().bx);
+    expect(before).toBeGreaterThan(0);
+    await page.evaluate(() => document.getElementById("sheet-go").click());
+    for (let i = 0; i < 20; i++) await page.clock.runFor(200);
+    expect(await page.evaluate(() => window.__boardGamesLighting.geometry().bx)).toBeGreaterThan(x0);
+    expect((await stats(page)).gobos).toBe(before);
+    await page.close();
+  });
+
   it("光影「关」：不走光照层，棋盘照老样子画；「跟着时间天气」再开回来", { timeout: 120_000 }, async () => {
     const page = await open({ prefs: { lighting: "off" } });
     await setup(page, "gomoku");

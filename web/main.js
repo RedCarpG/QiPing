@@ -301,6 +301,8 @@ const lighting = createLighting({
   busy: () => feel.busy() || sliding() || cine.live(),
   // 木纹贴图和偏好都到了才算第一遍光（openLight）
   hold: true,
+  // 新局页上：开局时棋盘往右挪多少（大小不变才算得准）
+  nextX: () => (npTo && npTo.side === $("board").clientWidth ? npTo.dx : 0),
 });
 window.__boardGamesLighting = lighting;
 /** 茶杯上的热气（web/tea-steam.js）：placeSlips 摆完桌面把杯交进去。 */
@@ -444,7 +446,8 @@ let ritePending = false;
 // 开局时罐收走、棋盘滑到正中、罐再进来（web/bowl-swap.js、web/board-slide.js）：她的第一手也等这一整下
 const riteHold = () => ritePending || opening.mode() === "mist" || sliding() || bowlSwap.busy();
 // 空闲时的预热（落子的手、终局大字……）在开局这一下动着时往后挪（web/idle-quiet.js）
-setIdleBusy(() => opening.mode() === "mist" || sliding() || bowlSwap.busy());
+// 开窗还没停好时也不做：插在中间，入场要晚出来一截
+setIdleBusy(() => booting || opening.mode() === "mist" || sliding() || bowlSwap.busy());
 /** 排着的里面能走的走掉（坐好了、墨雾散了） */
 function flushSeat() {
   if (!seatQueue.length || riteHold()) return;

@@ -12,6 +12,19 @@
     <!-- 入场那面墙先猜个天色（web/boot-sky.js） -->
     <script src="boot-sky.js"></script>
     <!-- 版式、控件、动效（web/css/，B3 从 style.css 按区域拆开）：按这个顺序叠，后面的盖前面的，别换顺序；新加文件也要写在这里（test/style-braces.test.ts 查） -->
+    <!-- 木纹贴图早点开始读（web/feel-wood.js 用 crossOrigin 读，这里要一样才用得上）：光影开着时入场要等它们 -->
+    <link rel="preload" as="image" crossorigin href="img/wood/elm-c.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/elm-h.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/elm-g.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/rosewood-c.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/rosewood-h.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/rosewood-g.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/kaya-c.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/kaya-h.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/kaya-g.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/jujube-c.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/jujube-h.webp" />
+    <link rel="preload" as="image" crossorigin href="img/wood/jujube-g.webp" />
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/board.css" />
     <link rel="stylesheet" href="css/pages.css" />

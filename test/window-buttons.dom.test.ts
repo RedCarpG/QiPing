@@ -133,7 +133,7 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     await page.close();
   });
 
-  it("打开时放大：窗口变大以前只画底色，变大那一帧放出来；一直没变大的 400 毫秒后也放出来", { timeout: 30_000 }, async () => {
+  it("打开时放大：窗口变大以前什么都不画，变大那一帧放出来；一直没变大的 400 毫秒后也放出来", { timeout: 30_000 }, async () => {
     const { openMax: _, ...prefs } = PREFS;
     const shown = (page: Page) => page.evaluate(() => window.getComputedStyle(document.getElementById("boot")).visibility === "visible");
     const load = async () => {
@@ -146,6 +146,7 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     };
     let page = await load();
     expect(await shown(page)).toBe(false);
+    expect(await page.evaluate(() => window.getComputedStyle(document.documentElement).backgroundImage)).toBe("none");
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.waitForFunction(() => !document.documentElement.dataset.openMax);
     expect(await shown(page)).toBe(true);

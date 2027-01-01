@@ -162,7 +162,7 @@ export type Lighting = {
   resize(pad?: { l: number; t: number; r: number; b: number }): void;
   refresh(): void;
   checkTime(): void;
-  stats(): { renders: number; renderMs: number; composes: number; composeMs: number; sprites: number; spriteReads: number };
+  stats(): { renders: number; renderMs: number; composes: number; composeMs: number; sprites: number; spriteReads: number; gobos: number };
   bench(n?: number, at?: "day" | "night" | Sky): number | null;
   benchBatch(n?: number, at?: "day" | "night" | Sky): number | null;
   quality(): "fine" | "low";

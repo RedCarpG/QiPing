@@ -16,7 +16,7 @@
   if (!on || cirra.maximized()) return;
   cirra.maximize();
   /** @type {any} */ (window).__qipingOpenMax = true;
-  // 窗口真的变大以前先只画底色（base.css 的 data-open-max）：不然先照旧尺寸画一遍入场，变大以后再画一遍，看着像窗口又变了一下。
+  // 窗口真的变大以前先什么都不画（base.css 的 data-open-max）：不然先照旧尺寸画一遍入场，变大以后再画一遍，看着像窗口又变了一下。
   // 变大的那一帧就放出来；没等到（已经是那么大、放大没成）400 毫秒后照样放出来。
   const root = document.documentElement;
   const show = () => {

@@ -1547,9 +1547,14 @@ export function litFor(canvas) {
  *   busy：效果层在播没有（闲时预热子的小图 warmSprites 让开）
  *   setting：光影那一项设置（LIGHTINGS，默认 live）；motion：动效（normal / less / off，「关」时不淡变、不闪电）
  */
-/** 让出一段：排一个新任务（MessageChannel，不受定时器最短 4 毫秒和页面测试假时钟的影响）。 */
+/**
+ * 让出一段：排一个新任务。有 scheduler 用最高那一档（排在别的任务、预热前面，开窗不会被插队拖慢），没有用 MessageChannel；
+ * 两样都不受定时器最短 4 毫秒和页面测试假时钟的影响。
+ */
 const yieldTask = () =>
   new Promise((ok) => {
+    const sch = /** @type {any} */ (globalThis).scheduler;
+    if (typeof sch?.postTask === "function") return void sch.postTask(() => ok(undefined), { priority: "user-blocking" });
     const ch = new MessageChannel();
     ch.port1.onmessage = () => {
       ch.port1.close();
@@ -1665,7 +1670,7 @@ export function createLighting(o) {
   let propsK = "";
   let propsPaint = null;
   let ceil = 40;
-  const stats = { renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0, spriteReads: 0 };
+  const stats = { renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0, spriteReads: 0, gobos: 0 };
   /** 效果层的子打过光的小图（key → { cv, side }）；光、主题、大小变了清掉。 */
   const sprites = new Map();
   /** 每张小图的 { grp（同一样东西，借附近的用）, cx, cy（哪一格）, lk（哪种光） }，nearOf 用。 */
@@ -2446,7 +2451,6 @@ export function createLighting(o) {
     slab = null;
     gobo = null;
     goboKey = "";
-    gobos.clear();
     goboUp = null;
     swayCached = false;
     dropBirds();
@@ -2515,14 +2519,51 @@ export function createLighting(o) {
     else woodRect(g, 0, 0, bw, bh, theme.slab, theme.slabGrain, 7, { alpha: 0.16, angle: 0.06, hi: theme.slabHi });
     return slab;
   }
-  /** 窗影：按天气画（goboOpts），最多留两张（平时那张 + 闪电那张）。 */
+  /** 窗影：按天气画（goboOpts），最多留三张（平时那张、闪电那张、开局以后那张）；键里带着大小和位置，量大小时不用清。 */
   const gobos = new Map();
+  const goboKeyOf = (c, x) => {
+    const sf = surf ? [surf.x, surf.y, surf.w, surf.h].map((v) => Math.round(v)).join(",") : "";
+    return `${c.gobo}|${JSON.stringify(c.goboOpts ?? {})}|${W}|${H}|${x}|${by}|${bw}|${dpr}|${sf}`;
+  };
   function goboOf(c) {
     if (!c.gobo) return null;
-    const sf = surf ? [surf.x, surf.y, surf.w, surf.h].map((v) => Math.round(v)).join(",") : "";
-    const key = `${c.gobo}|${JSON.stringify(c.goboOpts ?? {})}|${W}|${H}|${bx}|${by}|${bw}|${dpr}|${sf}`;
-    const hit = gobos.get(key);
+    const key = goboKeyOf(c, bx);
+    // 先画好的那张（warmNextGobo）按估的位置画，和真排出来的可能差一个像素：窗影是糊的，看不出来
+    const hit = gobos.get(key) ?? gobos.get(goboKeyOf(c, bx - 1)) ?? gobos.get(goboKeyOf(c, bx + 1));
     if (hit) return (gobo = hit);
+    const out = drawGobo(c, bx);
+    keepGobo(key, out);
+    gobo = out;
+    goboKey = key;
+    return out;
+  }
+  function keepGobo(key, cv) {
+    gobos.set(key, cv);
+    while (gobos.size > 3) gobos.delete(gobos.keys().next().value);
+  }
+  /**
+   * 新局页上闲着时，先把开局以后（棋盘滑到正中，o.nextX 说往右挪多少）的窗影画好。画完要从显卡读回来拼，
+   * 留到点「开始」那一下再画，主线程要等显卡一两百毫秒，棋盘起步就卡一下。
+   */
+  let nextT = 0;
+  function warmNextGobo() {
+    if (nextT || !o.nextX?.()) return;
+    nextT = 1;
+    whenCalm(() => {
+      nextT = 0;
+      const dx = o.nextX?.();
+      if (!dx || mode !== "gl" || !sceneKey) return;
+      const c = cfgAs(false).a;
+      if (!c.gobo) return;
+      const x = Math.round(bx + dx);
+      const key = goboKeyOf(c, x);
+      if (!gobos.has(key)) keepGobo(key, drawGobo(c, x));
+    });
+  }
+  /** 画一张窗影：x 是棋盘左沿在光照画布里的位置。 */
+  function drawGobo(c, x) {
+    stats.gobos++;
+    const bx = x;
     // 窗影本来就糊：按四分之一的像素画（模糊在大画布上很贵），当贴图时线性插值放大
     const q = GOBO_SCALE;
     const cv = make(Math.ceil(W * q), Math.ceil(H * q));
@@ -2556,10 +2597,6 @@ export function createLighting(o) {
           for (let x = bounds.left + 30; x < bounds.right - 10; x += 14) if (lit(x, y) && lit(x + GLASS_DOWN[0] * 58, y + GLASS_DOWN[1] * 58)) spots.push({ x, y });
       goboMeta.set(out, { full: cv, parts, S, ox, oy, perches, spots, bounds, soft: c.goboOpts?.soft ?? 1, rain: c.goboOpts?.rain ?? 0 });
     }
-    gobos.set(key, out);
-    while (gobos.size > 2) gobos.delete(gobos.keys().next().value);
-    gobo = out;
-    goboKey = key;
     return out;
   }
   /** 窗影画的时候留下的（鸟要的）：packGobo 拼好的那张 → { full, parts, S, ox, oy, perches, bounds, soft }。 */
@@ -2586,14 +2623,17 @@ export function createLighting(o) {
    */
   async function warmWood() {
     if (mode !== "gl") return;
-    for (const make of [tableWood, slabWood]) {
-      const s = make();
-      for (const c of s ? [s.alb, s.hgt, s.gls] : []) {
-        await yieldTask();
-        c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 1, 1);
-      }
+    const paint = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 1, 1);
+    const t = tableWood();
+    for (const c of t ? [t.alb, t.hgt, t.gls] : []) {
       await yieldTask();
+      paint(c);
     }
+    await yieldTask();
+    // 底板小得多，三张一起
+    const s = slabWood();
+    for (const c of s ? [s.alb, s.hgt, s.gls] : []) paint(c);
+    await yieldTask();
   }
 
   /** 盘的厚度（像素）：木棋墩厚、纸面盘的薄板薄。 */
@@ -2810,6 +2850,7 @@ export function createLighting(o) {
       }
     } else shotDirty = true;
     if (!quiet) drawMotes();
+    if (!quiet) warmNextGobo();
     // 光变了：记号那一层重画一次（坐标字按新的亮度挑墨）；盘面的 key 没变，不会再算光
     if (o.onLight && !relit && !quiet) {
       relit = true;

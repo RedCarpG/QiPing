@@ -251,7 +251,11 @@ body {
   border: 0;
 }
 
-/* 打开时放大：窗口还没变大以前只画底色（web/open-max.js） */
+/* 打开时放大：窗口还没变大以前什么都不画（web/open-max.js）。底色也不画：窗口变大的头一帧显示的还是旧尺寸那一张，
+   有底色的话只盖住左上角，右边、下边露黑；小窗是透明的，不画就看不见，等变大了一次露出来 */
+html[data-open-max="wait"] {
+  background: none;
+}
 html[data-open-max="wait"] body {
   visibility: hidden;
 }
