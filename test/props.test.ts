@@ -155,6 +155,19 @@ describe("竹简、茶杯、茶壶", () => {
     expect(hit(propBox(mine!), chat)).toBe(false);
   });
 
+  it("印和落款挪到棋盘左边（aside）：你的杯挪到它左边，不压它、也不压「对话」那一列", () => {
+    const o = SIZES["1200x780"];
+    const mineCup = (avoid: any[]) => extrasFor({ kind: "gomoku", ...o, avoid }).find((p) => p.type === "cup" && p.who === "you");
+    const b = mineCup([])!;
+    const talk = { x0: 0, y0: o.board.y + o.board.s * 0.6, x1: o.board.x, y1: o.H };
+    const note = { x0: b.x - 8, y0: o.board.y + o.board.s * 0.2, x1: o.board.x - 4, y1: o.board.y + o.board.s * 0.58 };
+    const c = mineCup([{ ...note, aside: true }, talk]);
+    expect(c).toBeTruthy();
+    expect(hit(propBox(c!), note)).toBe(false);
+    expect(hit(propBox(c!), talk)).toBe(false);
+    expect(c!.x).toBeLessThan(note.x0);
+  });
+
   it("同一局、同样的窗口：每次摆得一样（不跳）；三种棋各一套样子", () => {
     const o = SIZES["1200x780"];
     expect(propsKey(extrasFor({ kind: "go", ...o }))).toBe(propsKey(extrasFor({ kind: "go", ...o })));

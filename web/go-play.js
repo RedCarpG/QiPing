@@ -638,7 +638,7 @@ export function createGo(ctx) {
     resigned = youResigned || herResigned;
     // 求和和了：不数子
     const counted = !resigned && !agreed;
-    result = { result: res, margin: counted ? s.margin : null, herResigned, youResigned, agreed };
+    result = { result: res, margin: counted ? s.margin : null, herResigned, youResigned, agreed, timeout };
     phase = "over";
     game.over = true;
     send({
@@ -788,7 +788,7 @@ export function createGo(ctx) {
 
   function resultText() {
     if (!result) return "";
-    if (result.youResigned) return "认输 · 负";
+    if (result.youResigned) return `${result.timeout ? "香尽" : "认输"} · 负`;
     if (result.herResigned) return "她认输 · 胜";
     if (result.agreed) return "求和 · 和棋";
     if (result.result === "draw") return "和棋";

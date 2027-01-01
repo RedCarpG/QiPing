@@ -35,6 +35,55 @@
     <link rel="stylesheet" href="xiangqi-theme.css" />
   </head>
   <body>
+    <!-- 入场（web/entrance.js）：小窗一打开就盖着（只靠 CSS，不等脚本）：左边一扇大月洞窗（窗洞外圈一圈灯笼锦，中间空），窗里是棋桌，
+         右边素墙上「棋枰」和印、她竖写的一句、三枚签挑下哪样；窗里桌上、墙上各投一丛这一季的影子（春兰、夏竹、秋菊、冬梅）。
+         main.js 一跑就写上她那一句；收到插件的第一份偏好、摆好棋盘后，每天第一次打开停着等你挑，别的时候直接淡掉（bootDone）。
+         放在 body 最前：页面长，边读边画，放在后面的话头几帧会先露出没盖住的空桌面。
+         加载中点得穿（不挡页面测试），脚本出错时 CSS 自己 12 秒后淡掉 -->
+    <div id="boot" class="boot" role="status" aria-label="摆棋盘">
+      <div class="boot-ghost" aria-hidden="true"><i></i></div>
+      <div class="boot-shade" aria-hidden="true"><i></i><i></i></div>
+      <div class="boot-scene" aria-hidden="true">
+        <div class="boot-wall"><i></i><b></b></div>
+        <svg class="boot-lattice" viewBox="-1100 -1100 2200 2200">
+          <defs>
+            <pattern id="boot-lat" width="84" height="84" x="-42" y="-42" patternUnits="userSpaceOnUse">
+              <path class="lat" d="M0 0H84M0 0V84M23.5 23.5H60.5V60.5H23.5ZM42 0V23.5M42 60.5V84M0 42H23.5M60.5 42H84" />
+              <path class="lat-hi" d="M0 0H84M0 0V84M23.5 23.5H60.5V60.5H23.5ZM42 0V23.5M42 60.5V84M0 42H23.5M60.5 42H84" transform="translate(-3.4 -3.4)" />
+            </pattern>
+            <pattern id="boot-lat-s" width="84" height="84" x="-31" y="-26" patternUnits="userSpaceOnUse"><path class="lat-s" d="M0 0H84M0 0V84M23.5 23.5H60.5V60.5H23.5ZM42 0V23.5M42 60.5V84M0 42H23.5M60.5 42H84" /></pattern>
+            <mask id="boot-band"><circle r="1000" fill="#fff" /><circle r="841" fill="#000" /></mask>
+            <filter id="boot-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7" /></filter>
+          </defs>
+          <g mask="url(#boot-band)">
+            <rect class="lat-s" x="-1000" y="-1000" width="2000" height="2000" fill="url(#boot-lat-s)" filter="url(#boot-soft)" />
+            <rect x="-1000" y="-1000" width="2000" height="2000" fill="url(#boot-lat)" />
+            <circle class="lat-deep" r="1000" filter="url(#boot-soft)" />
+          </g>
+          <circle class="lat-s" r="841" transform="translate(11 16)" stroke-width="30" filter="url(#boot-soft)" />
+          <circle class="frame" r="841" />
+          <circle class="frame-hi" r="849" />
+          <circle class="rim" r="1031" />
+          <circle class="rim-hi" r="1058" />
+          <circle class="rim-in" r="1004" />
+        </svg>
+      </div>
+      <div class="boot-side">
+        <div class="boot-head">
+          <div class="boot-title" aria-hidden="true"><span class="boot-name">棋枰</span><span class="boot-seal">枰</span></div>
+          <p class="boot-line" aria-hidden="true"></p>
+          <span class="boot-full sr-only"></span>
+        </div>
+        <div class="boot-picks" role="group" aria-label="下哪样">
+          <button type="button" class="boot-pick" data-pick="gomoku" disabled>五子棋</button>
+          <button type="button" class="boot-pick" data-pick="go" disabled>围棋</button>
+          <button type="button" class="boot-pick" data-pick="xiangqi" disabled>象棋</button>
+        </div>
+        <p class="boot-foot">
+          <span class="boot-say" aria-hidden="true">摆棋盘<i></i><i></i><i></i></span>
+        </p>
+      </div>
+    </div>
     <!-- 菜单每一行的图标：自己画的墨线小器物（不引图标库），和主题同源——
          笔画用 currentColor（跟着菜单的字色，选中那一行朱墨底上变浅）；只有续弈的三角、新局的「加」用 --vermilion。每个 24 × 24。 -->
     <svg class="mi-defs" aria-hidden="true" width="0" height="0" style="position: absolute">
@@ -485,6 +534,9 @@
           </div>
           <!-- 一盘下完的题跋笺（web/end-card.js）：怎么完的、几手几分钟、收进棋谱本；大字和印播完才出 -->
           <div id="endcard" class="endcard" role="group" aria-label="这一盘" hidden></div>
+          <!-- 看以前的局（从棋录挪来）：收进棋谱本、象棋导出棋谱。和题跋笺一样在头上：放在最底下会压在右下角那只罐 / 盒上，看不清 -->
+          <p id="album-keep" class="note links album-keep" hidden aria-live="polite"></p>
+          <div id="xq-export" class="xq-export" hidden aria-live="polite"></div>
           <!-- 局势折线在题跋笺下面（下完了在「本局」里淡入；放最上面时头上那行「对你有利」被纸边裁掉）；点哪一手棋盘跳到哪一手 -->
           <div id="rv-chart" class="chart"></div>
           <p id="rv-sum" class="sum" aria-live="polite"></p>
@@ -509,9 +561,6 @@
           </div>
           <p class="note" id="rv-note"></p>
           <p class="rv-go"><button id="rv-start" class="chip ink" hidden>一步步看这一局</button></p>
-          <!-- 看以前的局（从棋录挪来）：收进棋谱本、象棋导出棋谱 -->
-          <p id="album-keep" class="note links album-keep" hidden aria-live="polite"></p>
-          <div id="xq-export" class="xq-export" hidden aria-live="polite"></div>
         </section>
 
         <!-- 启蒙（docs/primer.md §9）：这一题、她的话、这一课的小圆点、「这条规则再说一遍」「为什么？」；课表时是那一课学什么 -->
@@ -859,53 +908,5 @@
     <script type="module" src="main.js"></script>
     <!-- 飞行层（web/feel.js 的 c.fly）：围棋被提的子飘进侧边栏时飞出棋盘，盖住整个窗口；点得穿、读屏不念，没在飘时是空的 -->
     <canvas id="fly" aria-hidden="true"></canvas>
-    <!-- 入场（web/entrance.js）：小窗一打开就盖着（只靠 CSS，不等脚本）：左边一扇大月洞窗（窗洞外圈一圈灯笼锦，中间空），窗里是棋桌，
-         右边素墙上「棋枰」和印、她竖写的一句、三枚签挑下哪样；窗里桌上、墙上各投一丛这一季的影子（春兰、夏竹、秋菊、冬梅）。
-         main.js 一跑就写上她那一句；收到插件的第一份偏好、摆好棋盘后，每天第一次打开停着等你挑，别的时候直接淡掉（bootDone）。
-         加载中点得穿（不挡页面测试），脚本出错时 CSS 自己 12 秒后淡掉 -->
-    <div id="boot" class="boot" role="status" aria-label="摆棋盘">
-      <div class="boot-ghost" aria-hidden="true"><i></i></div>
-      <div class="boot-shade" aria-hidden="true"><i></i><i></i></div>
-      <div class="boot-scene" aria-hidden="true">
-        <div class="boot-wall"><i></i><b></b></div>
-        <svg class="boot-lattice" viewBox="-1100 -1100 2200 2200">
-          <defs>
-            <pattern id="boot-lat" width="84" height="84" x="-42" y="-42" patternUnits="userSpaceOnUse">
-              <path class="lat" d="M0 0H84M0 0V84M23.5 23.5H60.5V60.5H23.5ZM42 0V23.5M42 60.5V84M0 42H23.5M60.5 42H84" />
-              <path class="lat-hi" d="M0 0H84M0 0V84M23.5 23.5H60.5V60.5H23.5ZM42 0V23.5M42 60.5V84M0 42H23.5M60.5 42H84" transform="translate(-3.4 -3.4)" />
-            </pattern>
-            <pattern id="boot-lat-s" width="84" height="84" x="-31" y="-26" patternUnits="userSpaceOnUse"><path class="lat-s" d="M0 0H84M0 0V84M23.5 23.5H60.5V60.5H23.5ZM42 0V23.5M42 60.5V84M0 42H23.5M60.5 42H84" /></pattern>
-            <mask id="boot-band"><circle r="1000" fill="#fff" /><circle r="841" fill="#000" /></mask>
-            <filter id="boot-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7" /></filter>
-          </defs>
-          <g mask="url(#boot-band)">
-            <rect class="lat-s" x="-1000" y="-1000" width="2000" height="2000" fill="url(#boot-lat-s)" filter="url(#boot-soft)" />
-            <rect x="-1000" y="-1000" width="2000" height="2000" fill="url(#boot-lat)" />
-            <circle class="lat-deep" r="1000" filter="url(#boot-soft)" />
-          </g>
-          <circle class="lat-s" r="841" transform="translate(11 16)" stroke-width="30" filter="url(#boot-soft)" />
-          <circle class="frame" r="841" />
-          <circle class="frame-hi" r="849" />
-          <circle class="rim" r="1031" />
-          <circle class="rim-hi" r="1058" />
-          <circle class="rim-in" r="1004" />
-        </svg>
-      </div>
-      <div class="boot-side">
-        <div class="boot-head">
-          <div class="boot-title" aria-hidden="true"><span class="boot-name">棋枰</span><span class="boot-seal">枰</span></div>
-          <p class="boot-line" aria-hidden="true"></p>
-          <span class="boot-full sr-only"></span>
-        </div>
-        <div class="boot-picks" role="group" aria-label="下哪样">
-          <button type="button" class="boot-pick" data-pick="gomoku" disabled>五子棋</button>
-          <button type="button" class="boot-pick" data-pick="go" disabled>围棋</button>
-          <button type="button" class="boot-pick" data-pick="xiangqi" disabled>象棋</button>
-        </div>
-        <p class="boot-foot">
-          <span class="boot-say" aria-hidden="true">摆棋盘<i></i><i></i><i></i></span>
-        </p>
-      </div>
-    </div>
   </body>
 </html>

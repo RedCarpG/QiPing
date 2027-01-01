@@ -15,10 +15,11 @@ describe("落款的字", () => {
     expect([1, 10, 11, 20, 22, 30, 31].map(cnDay)).toEqual(["初一", "初十", "十一", "二十", "廿二", "三十", "卅一"]);
     expect([0, 1, 11, 12, 13, 19, 21, 23].map(shichen)).toEqual(["子", "丑", "午", "午", "未", "戌", "亥", "子"]);
   });
-  it("落款：日子时辰 · 执什么几手胜负；你认输写认负", () => {
+  it("落款：日子时辰 · 执什么几手胜负；你认输写认负，限时用完写香尽", () => {
     const at = new Date("2026-11-22T12:30:00");
     expect(colophon({ ...gomoku, result: "you", moves: 9 }, at)).toBe("十一月廿二午时 · 执黑九手胜");
     expect(colophon({ ...xq, result: "her", resigned: true, moves: 41 }, new Date("2026-01-05T20:10:00"))).toBe("一月初五戌时 · 执红四十一步认负");
+    expect(colophon({ ...xq, result: "her", resigned: true, timeout: true, moves: 41 }, new Date("2026-01-05T20:10:00"))).toBe("一月初五戌时 · 执红四十一步香尽");
     expect(colophon({ game: "go", herColor: "black", result: "draw", moves: 120 }, at)).toBe("十一月廿二午时 · 执白一百二十手和");
   });
 });

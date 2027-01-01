@@ -57,7 +57,7 @@ import { Q2, blitzMs, firstBy, mimicPick, noUndo, variantLine, variantsFor } fro
 import { xiangqiFeatures } from "./mimic.js";
 import { freshState, paceOf, paceWait, restraintOf, temperOf, temperPick, xiangqiSurface } from "./temper.js";
 import XQ_GAME from "./games/xiangqi/index.js";
-import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, createPlay, sealOf } from "./play/index.js";
+import { LEVEL_NAME, MIN_THINK_MS, SAFE_PCT, SWITCH_DELAY, createFxWait, createPlay, sealOf } from "./play/index.js";
 
 /** 她认输（§1.5）：认真、全力，她这边连续 3 步局势分 ≤ −90（约少一个车以上），或者搜到 7 步内被将死。 */
 const RESIGN_PCT = -90;
@@ -185,7 +185,7 @@ export function createXiangqi(ctx) {
     moves: () => game.moves.length,
     ended: () => game.over,
     // 揭棋不做分析（自带的分析会看到暗子的真身份）；效果层上那一下还在播先等它；她在想时不算，除非她在等这个局面的分析（「跟着你」）
-    blocked: (waiting) => !!jq || paused || !started || ctx.busy() || fxWait(schedule) || (!!thinking && !waiting),
+    blocked: (waiting) => !!jq || paused || !started || ctx.busy() || fxWait("analysis", schedule) || (!!thinking && !waiting),
     next: (raws) => {
       const last = game.over ? game.moves.length - 1 : game.moves.length;
       for (let j = 0; j <= last; j++) if (!raws[j]) return j;
@@ -426,17 +426,9 @@ export function createXiangqi(ctx) {
     };
   }
 
-  /** 等效果层上那一下（归位、关键一手）播完再算（fxWait 的计时器）。 */
-  let fxT = 0;
   /** 效果层上 lead 的那一下（「再来一局」的归位、将死……）还在播：回 true，播完再叫 fn。
    *  分析、她的搜索都是一片片在主线程上跑的，和动画一起跑会抢掉动画的帧。 */
-  function fxWait(fn) {
-    const w = feelNow()?.remaining("lead") ?? 0;
-    if (w <= 0) return false;
-    clearTimeout(fxT);
-    fxT = setTimeout(fn, w + 30);
-    return true;
-  }
+  const fxWait = createFxWait(() => feelNow()?.remaining("lead") ?? 0);
 
   /** 算一个局面：装了 Pikafish 就问插件（X4），没装、出错、超时用自带的分析（切片跑）。local 是给自带分析的输入（默认就是 input）。 */
   function analyzeAt(input, done, local = input) {
@@ -658,7 +650,7 @@ export function createXiangqi(ctx) {
   function herMove() {
     if (!started || over || game.over || paused || ctx.busy()) return;
     const g = gen;
-    if (fxWait(() => g === gen && herMove())) return;
+    if (fxWait("her", () => g === gen && herMove())) return;
     const t0 = performance.now();
     //Cirra 替你开的那一盘（聊天里叫的、邀约……，firstWait > 0）
     // 她先：等你在小窗里点一下或按个键（main.js 的 waitSeat），再停 firstWait 落第一手；开局的墨雾在播时也等它散完
@@ -785,7 +777,7 @@ export function createXiangqi(ctx) {
     else if (agreed) game.agreeDraw();
     const r = game.result ?? { winner: null, reason: "agreed" };
     const res = r.winner === null ? "draw" : r.winner === herColor ? "her" : "you";
-    result = { result: res, reason: r.reason, herResigned, youResigned };
+    result = { result: res, reason: r.reason, herResigned, youResigned, timeout };
     over = true;
     offer = false;
     selected = null;
@@ -892,7 +884,7 @@ export function createXiangqi(ctx) {
 
   function resultText() {
     if (!result) return "";
-    if (result.youResigned) return "认输 · 负";
+    if (result.youResigned) return `${result.timeout ? "香尽" : "认输"} · 负`;
     if (result.herResigned) return "她认输 · 胜";
     const why = { mate: "将死", stalemate: "困毙", rule60: "60 回合没吃子", repetition: "三次重复", agreed: "双方同意", material: "双方都没有进攻的子" }[result.reason] ?? "";
     if (result.result === "draw") return `和棋 · ${why}`;

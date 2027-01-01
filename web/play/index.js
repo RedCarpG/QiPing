@@ -21,6 +21,23 @@ export const SWITCH_DELAY = 6;
 /** 下完了的印（「胜」「负」「和棋」）。 */
 export const sealOf = (result) => (!result ? "" : result.result === "you" ? "胜" : result.result === "her" ? "负" : "和棋");
 
+/**
+ * 等效果层上那一下播完再做：left() 回还剩几毫秒，还在播就排上 fn、回 true；没在播回 false（调用的接着做）。
+ * who：谁在等（她走、分析）。同一个人再来等，换掉上一次；各等各的，分析来等不会顶掉她那一次（顶掉了她就再也不走了）。
+ * @param {() => number} left
+ */
+export function createFxWait(left) {
+  /** @type {Partial<Record<"her" | "analysis", ReturnType<typeof setTimeout>>>} */
+  const timers = {};
+  return (/** @type {"her" | "analysis"} */ who, /** @type {() => void} */ fn) => {
+    const w = left();
+    if (w <= 0) return false;
+    clearTimeout(timers[who]);
+    timers[who] = setTimeout(fn, w + 30);
+    return true;
+  };
+}
+
 /** 等着的分析（ctx.analysisHeld 说先别算时排上的）：resumeAnalysis 叫了再接着排。 */
 const heldAn = new Set();
 /** 先别算的那一下过去了（新局页开局时棋盘滑完）：排上的分析接着算。 */

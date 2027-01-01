@@ -142,7 +142,7 @@ const POT_K = 0.66;
 const TEA = { you: 0.66, her: 0.57 };
 /** 每种棋一套略不同的样子（竹简歪的角度、纹、墨）：同一局里不变。 */
 const EXTRA_SEED = /** @type {Record<string, number>} */ ({ gomoku: 5, go: 9, xiangqi: 13 });
-/** @typedef {{ x0: number, y0: number, x1: number, y1: number, round?: boolean }} Rect */
+/** @typedef {{ x0: number, y0: number, x1: number, y1: number, round?: boolean, aside?: boolean }} Rect */
 /** 两块不挨着（留 pad）；b 带 round 是一个圆，按圆心到 a 的距离算。 */
 const apart = (/** @type {Rect} */ a, /** @type {Rect & { round?: boolean }} */ b, pad = 6) => {
   if (b.round) {
@@ -161,7 +161,7 @@ const inside = (/** @type {Rect} */ b, /** @type {Rect} */ area) => b.x0 >= area
  *     放得下竹简（宽、高都够）就靠下放一卷竹简，挨着你那只罐；限时的局香盒占着这一条的左边，竹简放到香盒右边（bambooFor）。
  *   - 这一条的上部：她的那只杯尽量挨着棋盘右上角，她的紫砂壶在杯右上方、壶嘴往左下斜着朝杯（teaSetFor）；
  *     和竹简、香盒、avoid 碰上就换地方，放不下就不放。
- *   - 棋盘左下角（棋盘左边、下沿齐棋盘下沿）：你的那只杯；压着 avoid 就往上挪，放不下（太窄、压着她那只罐）就不放。
+ *   - 棋盘左下角（棋盘左边、下沿齐棋盘下沿）：你的那只杯；压着 avoid 就往上挪，还压着 aside 的那块（棋盘左边的印和落款）就挪到它左边，放不下（太窄、压着她那只罐）就不放。
  * avoid：不能压的地方（右上角那一排窗口按钮、左下「对话」那一行；main.js 量好给进来，round 的按圆算）。背景画上的月不让。
  * reach：右边那一条从棋盘右沿往右算多宽（不给就到窗口右边）。新局页、题签让棋盘偏左时 main.js 给下着时（棋盘居中）那么宽，
  *   右边空出来的一大块不算：竹简和下着时摆得一样（照棋盘），开局棋盘滑回正中不跳。
@@ -209,8 +209,10 @@ export function extrasFor({ kind, W, H, board, incense = null, avoid = [], reach
   // 棋盘左下角：你的杯
   const area = { x0: 6, y0: leftPropBottom(kind, board.s, board.y, board.x, rail) + 10, x1: board.x - 4, y1: H - 4 };
   const base = Math.min(board.y + board.s, H - CORNER_PAD);
-  const myCup = [base - r - u * 0.1, ...avoid.filter((b) => !b.round).map((b) => b.y0 - 8 - r)]
-    .map((y) => ({ type: "cup", who: "you", x: board.x - STRIP_GAP - r - u * 0.15, y, r, tea: TEA.you, seed }))
+  const ys = [base - r - u * 0.1, ...avoid.filter((b) => !b.round).map((b) => b.y0 - 8 - r)];
+  const xs = [board.x - STRIP_GAP - r - u * 0.15, ...avoid.filter((b) => b.aside).map((b) => b.x0 - 8 - r)];
+  const myCup = xs
+    .flatMap((x) => ys.map((y) => ({ type: "cup", who: "you", x, y, r, tea: TEA.you, seed })))
     .find((c) => {
       const cb = /** @type {Rect} */ (tablePropBox(c));
       return inside(cb, area) && avoid.every((b) => apart(cb, b));

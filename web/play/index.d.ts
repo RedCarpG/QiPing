@@ -61,3 +61,5 @@ export interface Play<R = unknown> {
 /** 先别算的那一下过去了（新局页开局时棋盘滑完）：ctx.analysisHeld 挡下的分析接着算。 */
 export function resumeAnalysis(): void;
 export function createPlay<R = unknown>(game: GameEntry, ctx: { render(): void; busy(): boolean; tick?(): void; analysisHeld?(): boolean }, hooks: PlayHooks<R>): Play<R>;
+/** 等效果层上那一下播完再做；her、analysis 各等各的。回 true：排上了，先别做。 */
+export function createFxWait(left: () => number): (who: "her" | "analysis", fn: () => void) => boolean;

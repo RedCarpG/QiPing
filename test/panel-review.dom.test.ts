@@ -177,6 +177,30 @@ describe.skipIf(!pw)("复盘在「本局」那张笺里、棋录铺满（页面�
     await page.close();
   }, 30_000);
 
+  it("复盘着点她那句旁边的「看那一手」：就在这一局里跳过去（不当往局另开一遍）；接着点「残局」：进得去、页面不报错", async () => {
+    const page = await open({ motion: "off" });
+    const errors: string[] = [];
+    page.on("pageerror", (e: Error) => errors.push(e.message));
+    await playing(page);
+    await page.evaluate(() => window.__deliver({ type: "record-id", id: "R1" }));
+    await page.evaluate(() => window.__boardGamesEnd({ youResigned: true }));
+    for (let k = 0; k < 150 && !(await panel(page)).rv; k++) await page.clock.runFor(100);
+    await page.evaluate(() => window.__deliver({ type: "her", id: "k1", kind: "moment", text: "第 5 手，自己看。", via: "line", done: true, turn: 8, see: { recordId: "R1", turn: 5 } }));
+    await page.clock.runFor(200);
+    await page.evaluate(() => [...document.querySelectorAll(".link.see")].at(-1).click());
+    await page.clock.runFor(200);
+    expect(await panel(page)).toMatchObject({ rv: true, reviewing: true, head: "本局", go: [] });
+    expect(await page.evaluate(() => window.__boardGames().review.at)).toBe(5);
+    expect(await sent(page, "record")).toEqual([]);
+    // 「本局」开着、复盘那一页还在右边那张纸里，直接去「残局」
+    await page.evaluate(() => [...document.querySelectorAll("#modes button")].find((b: any) => b.textContent.includes("残")).click());
+    await page.clock.runFor(500);
+    expect(errors).toEqual([]);
+    expect(await panel(page)).toMatchObject({ hidden: true, open: false });
+    expect(await page.evaluate(() => document.getElementById("p-review").parentElement.id)).toBe("side");
+    await page.close();
+  }, 30_000);
+
   it("动效「少」「关」：大字播完直接是复盘", async () => {
     for (const motion of ["less", "off"] as const) {
       const page = await open({ motion });

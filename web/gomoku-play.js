@@ -103,6 +103,8 @@ export function createGomoku(ctx) {
   let hover = null;
   let cursor = null; // 用键盘时才有
   let resigned = false;
+  /** 限时用完判的负（resigned 也是 true）。 */
+  let timedOut = false;
   /** 这一局你一共想了多久、这次轮到你是什么时候（棋缘判「乱点」，docs/board-games/bond.md §3.1）。 */
   let thinkMs = 0;
   let turnAt = 0;
@@ -604,6 +606,7 @@ export function createGomoku(ctx) {
     pendingMove = null;
     hints = [];
     resigned = gaveUp;
+    timedOut = timeout;
     agreedDraw = agreed;
     const result = resigned ? "her" : agreed || game.winner === 0 ? "draw" : game.winner === herColor ? "her" : "you";
     const yourMoves = game.moves.filter((_, k) => colorAt(k) === youColor()).length;
@@ -732,7 +735,7 @@ export function createGomoku(ctx) {
     if (paused() && ctx.pauseShown?.() !== false) return { text: "已暂停", win: false };
     if (hand?.done) return ctx.handStatus?.() ?? { text: "亲手下 · 已结束", win: false };
     if (game.over) {
-      if (resigned) return { text: "认输 · 负", win: false };
+      if (resigned) return { text: `${timedOut ? "香尽" : "认输"} · 负`, win: false };
       if (agreedDraw) return { text: "求和 · 和棋", win: false };
       if (game.winner === 0) return { text: "和棋", win: false };
       return game.winner === herColor ? { text: `负 · ${game.moves.length} 手`, win: false } : { text: `胜 · ${game.moves.length} 手`, win: true };

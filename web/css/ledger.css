@@ -1,7 +1,7 @@
 /* ledger.css：右边「本局」（下着时的记谱、下完的复盘）。没有纸：纸的底色、毛边、厚度、影子、斜放去掉，里面的布局排版照旧
    （记谱、「再想」签、题跋卡、这一手底下那一段、圆钮都是 paper.css、pages.css 原来那一套）；
    墨色跟着光走（data-lit-table，同 table.css「桌上的字」），整栏字后面铺一层把桌面明暗收平（#text-backing，main.js BACKED 的 "ledger"），
-   压在摆件上的字贴着笔画描一圈窄晕（markOnProps，TABLE_COLS 的 "ledger"）；开着时竹简、茶壶、她的杯让开（main.js propAvoid），右下的罐不让。
+   压在摆件上的字贴着笔画描一圈窄晕（markOnProps，TABLE_COLS 的 "ledger"）；开着时竹简、茶壶、她的杯让开（main.js propAvoid），右下的罐 / 盒不让，字写到它上面为止。
    paper.css 里两张纸共用的排法（笺头、两页叠着、滚动）照旧，这里把纸的那一层去掉；在 index.html 里排在 paper.css、talk.css、cine.css 后面。
    分区注释以「── 名字 ──」开头。 */
 
@@ -19,8 +19,8 @@
 :root #ledger .chat-panel,
 :root #ledger:not(.open) .chat-panel {
   rotate: none;
-  /* 左边只空出一点；底下让出「本局」那一行（右下角的罐 / 盒不让：压上去的字描窄晕） */
-  padding: 0.4rem 0.9rem calc(40px + 0.6rem) 1.2rem;
+  /* 左边只空出一点；底下让出右下角那只罐 / 盒（--ledger-foot，main.js placeSlips_ 量），至少让出「本局」那一行 */
+  padding: 0.4rem 0.9rem max(calc(40px + 0.6rem), var(--ledger-foot, 0px)) 1.2rem;
   text-shadow: var(--lift);
 }
 /* 复盘那一页、记谱那一块：透明，字在桌上 */

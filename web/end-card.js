@@ -89,8 +89,8 @@ export function endFacts(d, ms = null) {
   return parts.join(" · ");
 }
 
-/** 落款：「十一月廿二午时 · 执黑九手胜」（日子按电脑的钟、公历）。你认输写「认负」。 */
+/** 落款：「十一月廿二午时 · 执黑九手胜」（日子按电脑的钟、公历）。你认输写「认负」，限时用完写「香尽」。 */
 export function colophon(d, date) {
-  const out = d.result === "draw" ? "和" : d.result === "you" ? "胜" : d.resigned ? "认负" : "负";
+  const out = d.result === "draw" ? "和" : d.result === "you" ? "胜" : d.timeout ? "香尽" : d.resigned ? "认负" : "负";
   return `${cnNum(date.getMonth() + 1)}月${cnDay(date.getDate())}${shichen(date.getHours())}时 · 执${sideOf(d)}${cnNum(d.moves ?? 0)}${unitOf(d)}${out}`;
 }

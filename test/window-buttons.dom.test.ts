@@ -133,6 +133,31 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     await page.close();
   });
 
+  it("打开时放大：窗口变大以前只画底色，变大那一帧放出来；一直没变大的 400 毫秒后也放出来", { timeout: 30_000 }, async () => {
+    const { openMax: _, ...prefs } = PREFS;
+    const shown = (page: Page) => page.evaluate(() => window.getComputedStyle(document.getElementById("boot")).visibility === "visible");
+    const load = async () => {
+      fake = NEW;
+      const page = await browser.newPage({ viewport: { width: 1200, height: 780 } });
+      await pauseClock(page, new Date("2026-11-28T12:00:01"));
+      await page.goto(base);
+      await page.waitForFunction(() => !!window.__deliver);
+      return page;
+    };
+    let page = await load();
+    expect(await shown(page)).toBe(false);
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.waitForFunction(() => !document.documentElement.dataset.openMax);
+    expect(await shown(page)).toBe(true);
+    await page.close();
+    page = await load();
+    await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), prefs);
+    expect(await shown(page)).toBe(false);
+    await page.clock.runFor(450);
+    expect(await page.evaluate(() => document.documentElement.dataset.openMax ?? null)).toBe(null);
+    await page.close();
+  });
+
   it("打开时放大关着、或开窗时已经放大着：不叫", { timeout: 30_000 }, async () => {
     let page = await open(NEW);
     expect(await page.evaluate(() => window.__calls)).toEqual([]);

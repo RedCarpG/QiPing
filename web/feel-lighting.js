@@ -1547,6 +1547,17 @@ export function litFor(canvas) {
  *   busy：效果层在播没有（闲时预热子的小图 warmSprites 让开）
  *   setting：光影那一项设置（LIGHTINGS，默认 live）；motion：动效（normal / less / off，「关」时不淡变、不闪电）
  */
+/** 让出一段：排一个新任务（MessageChannel，不受定时器最短 4 毫秒和页面测试假时钟的影响）。 */
+const yieldTask = () =>
+  new Promise((ok) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = () => {
+      ch.port1.close();
+      ok(undefined);
+    };
+    ch.port2.postMessage(0);
+  });
+
 export function createLighting(o) {
   const { lit, board, stage, wrap } = o;
   const now = o.now ?? (() => new Date());
@@ -2564,6 +2575,27 @@ export function createLighting(o) {
     }
   }
 
+  /**
+   * 开窗那一段先不算光（o.hold）：木纹贴图、偏好没到以前算的那几遍都要作废（合成一遍几百毫秒到一秒多），入场盖着也看不见。
+   * 都到了 main.js 叫 release()，接着重画，只算一遍。
+   */
+  let held = !!o.hold;
+  /**
+   * 木纹铺的桌面、底板先画好，一段一张：画布攒着的笔画到头一次用才真的落到像素上，几张大图挤在合成那一段里要堵近一秒。
+   * 两段之间让出来（yieldTask），页面照常出帧。
+   */
+  async function warmWood() {
+    if (mode !== "gl") return;
+    for (const make of [tableWood, slabWood]) {
+      const s = make();
+      for (const c of s ? [s.alb, s.hgt, s.gls] : []) {
+        await yieldTask();
+        c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 1, 1);
+      }
+      await yieldTask();
+    }
+  }
+
   /** 盘的厚度（像素）：木棋墩厚、纸面盘的薄板薄。 */
   const slabTop = () => theme.slabH * k();
 
@@ -2572,7 +2604,7 @@ export function createLighting(o) {
    * （棋盘那么大，CSS 像素坐标），画完叫 commit()。
    */
   function begin(key, w = bw, h = bh) {
-    if (mode !== "gl") return null;
+    if (mode !== "gl" || held) return null;
     const full = `${key}|${w}|${h}`;
     if (full === sceneKey) return null;
     pending = full;
@@ -3303,6 +3335,12 @@ export function createLighting(o) {
     /** 测试：叠着的两张在不在、淡变和闪电各有过几次；flashNow() 马上闪一下。 */
     overlays: () => ({ fade: !!fadeCv, flash: !!flashCv, flashTimer: !!flashT, ...fx }),
     flashNow: () => flash(),
+    /** 开窗那一段先不算光（o.hold），等 release()。光影没开着（2d）时不算等着。 */
+    held: () => held && mode === "gl",
+    release() {
+      held = false;
+    },
+    warmWood,
     begin,
     commit,
     resize,

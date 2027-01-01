@@ -112,6 +112,11 @@ export type Lighting = {
   mode(): "gl" | "2d" | "off";
   time(): "day" | "dusk" | "night";
   sky(): Sky | null;
+  /** 开窗那一段先不算光（o.hold），等 release()。 */
+  held(): boolean;
+  release(): void;
+  /** 木纹铺的桌面、底板先分几段画好。 */
+  warmWood(): Promise<void>;
   /** 屋外现在什么样（「环境」环境声问的）：不看光影那一项设置；kind 是 Cirra 给的天气种类（调试页指定时 null）。 */
   liveSky(): Sky & { kind: string | null };
   place(): { lat: number; lon: number } | null;
