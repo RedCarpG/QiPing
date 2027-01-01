@@ -10,6 +10,7 @@ export function createBoardSwap(o: {
   reduced: () => boolean;
   timers?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout };
   doc?: Document;
+  ready?: (go: () => void) => void;
 }): { run(before: () => void, swap: () => void, covered?: boolean): void; after(fn: () => void): void; readonly busy: boolean };
 export function createWarmup(o: {
   kinds: readonly string[];

@@ -418,13 +418,24 @@ describe.skipIf(!pw)("光照层（页面）", () => {
   it("换棋种：旧桌一直不透明，不透出底下浅色的纸；新桌在底下摆好了就是全的", { timeout: 60_000 }, async () => {
     const page = await open();
     await settle(page);
+    // 摆新盘那一段不当场等显卡读回（读进缓冲的不算）：等的时候主线程停着
+    await page.evaluate(() => {
+      const proto = window.WebGL2RenderingContext.prototype;
+      const raw = proto.readPixels;
+      window.__syncReads = 0;
+      proto.readPixels = function (...a: any[]) {
+        if (a[6] && typeof a[6] === "object") window.__syncReads++;
+        return raw.apply(this, a);
+      };
+    });
     await page.evaluate(() => document.querySelectorAll(".kinds button")[1].click());
     const op = (sel: string) => page.evaluate((s: string) => window.getComputedStyle(document.querySelector(s)).opacity, sel);
     await page.evaluate(() => document.querySelector(".bs-ghost").getAnimations().forEach((a: any) => (a.pause(), (a.currentTime = 900))));
     expect(await op(".bs-ghost")).toBe("1");
-    await page.clock.runFor(300);
-    await page.waitForFunction(() => document.getElementById("wrap").classList.contains("bs-in"));
+    for (let i = 0; i < 20 && !(await page.evaluate(() => document.getElementById("wrap").classList.contains("bs-in"))); i++) await page.clock.runFor(50);
+    expect(await page.evaluate(() => document.getElementById("wrap").classList.contains("bs-in"))).toBe(true);
     expect(await op("#wrap")).toBe("1");
+    expect(await page.evaluate(() => window.__syncReads)).toBe(0);
     await page.close();
   });
 

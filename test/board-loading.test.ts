@@ -91,12 +91,12 @@ function fakeTimers() {
 }
 const rect = { left: 100, top: 50, width: 600, height: 600 };
 
-function setup({ reduced = false, kind = "xiangqi" } = {}) {
+function setup({ reduced = false, kind = "xiangqi", ready = undefined as ((go: () => void) => void) | undefined } = {}) {
   const { doc, body, made } = fakeDoc();
   const timers = fakeTimers();
   const wrap = (doc as { createElement(t: string): El & Record<string, unknown> }).createElement("div");
   const log: string[] = [];
-  const S = createBoardSwap({ wrap: wrap as never, board: () => rect, next: () => ({ kind, n: 15 }), reduced: () => reduced, timers, doc });
+  const S = createBoardSwap({ wrap: wrap as never, board: () => rect, next: () => ({ kind, n: 15 }), reduced: () => reduced, timers, doc, ready });
   return { S, wrap, body, made, timers, log };
 }
 
@@ -145,9 +145,34 @@ describe("换棋种：抄一份淡到一半、交叉淡入、兜底的线", () =
     t.S.run(() => {}, () => {}, true);
     t.S.after(() => done++);
     t.timers.run(SWAP_OUT_MS);
+    // 盖着的那张还没盖严，先不揭
+    expect(done).toBe(0);
+    t.timers.run(300);
     expect(done).toBe(1);
     expect(t.wrap.cls.has("bs-in")).toBe(false);
     expect(t.body.kids.find((k) => k.cls.has("bs-ghost"))!.removed).toBe(true);
+  });
+
+  it("新盘摆完、光还没好（ready）：旧的照旧盖着；这时又点了别的，还是那一份盖着，只按后一下的揭开", () => {
+    const gos: (() => void)[] = [];
+    const t = setup({ ready: (go) => void gos.push(go) });
+    const got: string[] = [];
+    let done = 0;
+    t.S.run(() => {}, () => got.push("go"));
+    t.S.after(() => done++);
+    t.timers.run(SWAP_OUT_MS);
+    expect(got).toEqual(["go"]);
+    expect([t.S.busy, t.wrap.cls.has("bs-out"), t.wrap.cls.has("bs-in")]).toEqual([true, true, false]);
+    t.S.run(() => {}, () => got.push("xiangqi"));
+    expect(t.body.kids.filter((k) => k.cls.has("bs-ghost")).length).toBe(1);
+    gos[0]();
+    expect(t.wrap.cls.has("bs-in")).toBe(false);
+    t.timers.run(SWAP_OUT_MS);
+    gos[1]();
+    expect(got).toEqual(["go", "xiangqi"]);
+    expect([t.S.busy, t.wrap.cls.has("bs-out"), t.wrap.cls.has("bs-in"), done]).toEqual([false, false, true, 0]);
+    t.timers.run(SWAP_IN_MS);
+    expect(done).toBe(1);
   });
 
   it("五子棋、围棋：n 条横线 n 条竖线", () => {
@@ -160,7 +185,7 @@ describe("换棋种：抄一份淡到一半、交叉淡入、兜底的线", () =
     const t = setup();
     const got: string[] = [];
     t.S.run(() => got.push("b1"), () => got.push("go"));
-    t.timers.run(80);
+    t.timers.run(SWAP_OUT_MS - 20);
     t.S.run(() => got.push("b2"), () => got.push("xiangqi"));
     expect(t.body.kids.filter((k) => k.cls.has("bs-ghost")).length).toBe(1);
     expect(t.body.kids.filter((k) => k.cls.has("bs-hint") && !k.removed).length).toBe(1);
@@ -194,9 +219,9 @@ describe("换棋种：抄一份淡到一半、交叉淡入、兜底的线", () =
   it("CSS：淡到一半 0.5、时长和 JS 一致（缓入缓出），兜底的线等 --bs-wait；抄的那份里不重播动画；没有 infinite", () => {
     const css = readFileSync(join(__dirname, "..", "web", "css", "board.css"), "utf8");
     const block = css.slice(css.indexOf("#wrap.bs-out {"));
-    expect(block).toMatch(new RegExp(`\\.bs-ghost \\{[^}]*animation: bs-dim ${SWAP_OUT_MS / 1000}s ease-in-out both;`));
+    expect(block).toMatch(new RegExp(`\\.bs-ghost \\{[^}]*animation: bs-dim 0.3s ease-in-out both;`));
     expect(block).toMatch(new RegExp(`#wrap\\.bs-in \\{\\s*animation: bs-rise ${SWAP_IN_MS / 1000}s ease-in-out both;`));
-    expect(block).toMatch(new RegExp(`\\.bs-ghost\\.gone \\{\\s*animation: bs-gone ${SWAP_IN_MS / 1000}s ease-in-out both;`));
+    expect(block).toMatch(new RegExp(`\\.bs-ghost\\.gone \\{\\s*animation:\\s*bs-dim 0.3s ease-in-out both,\\s*bs-gone ${SWAP_IN_MS / 1000}s ease-in-out both;`));
     expect(block).toMatch(/@keyframes bs-dim \{[^@]*to \{\s*opacity: 0\.5;/);
     expect(block).toMatch(/\.bs-ghost \* \{\s*animation: none !important;/);
     expect(block).toMatch(new RegExp(`--bs-wait: ${HINT_MS / 1000}s;`));

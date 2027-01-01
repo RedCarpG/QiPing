@@ -2849,7 +2849,7 @@ export function createLighting(o) {
     stats.renderMs = clock() - t0;
     stats.renders++;
     // 读过的边带先留着当旧的用，空闲时再换（见 shotStale）；闪电那一遍（quiet）也一样，只是不排重画
-    if (shots.size) {
+    if (shots.size || softShots.size) {
       shotStale = true;
       shotGen++;
       if (!quiet && !shotT) {
@@ -2907,6 +2907,39 @@ export function createLighting(o) {
    */
   function litSprite(spec) {
     return litSprites([spec], true)[0];
+  }
+
+  /** 摆新盘那一段要的小图：缓存里有的给，没有的排着读（不当场等），先回 null。 */
+  function softSprites(specs) {
+    const lk = lightKey(calm);
+    const miss = specs.filter((spec) => !sprites.has(spriteKey(spec, lk)) && !spriteFlying.has(spriteKey(spec, lk)));
+    // 马上要重新合成：现在的光是上一张桌子的，算了也作废（合成完 onLight 会再来要）
+    if (miss.length && !queued) {
+      softPend++;
+      litSprites(miss, false, { done: softLand });
+    }
+    return specs.map((spec) => sprites.get(spriteKey(spec, lk)) ?? null);
+  }
+
+  /**
+   * 换棋种摆新盘那一段（softSwap 到 softReady）：要从显卡读回的（坐标底下多亮、悬着的子）都不当场等，
+   * 先回 null 照不打光的画，读好了再画一遍。当场等显卡时主线程停着几十到几百毫秒，盖着的动画跟着停。
+   */
+  let soft = false;
+  let softPend = 0;
+  /** @type {(() => void) | null} */
+  let softCb = null;
+  function softLand() {
+    softPend = Math.max(0, softPend - 1);
+    if (!softPend) softDone();
+  }
+  function softDone() {
+    if (!soft) return;
+    soft = false;
+    o.onLight?.();
+    const cb = softCb;
+    softCb = null;
+    cb?.();
   }
 
   /** 小图按哪种光算的（窗影有没有）：key 里带着，收起新局笺、光换回来时照用。 */
@@ -2967,6 +3000,7 @@ export function createLighting(o) {
       opt.done?.(none);
       return none;
     }
+    if (soft && !opt.done && G.async) return softSprites(specs);
     const c = opt.calm ?? calm;
     const lk = lightKey(c);
     const out = specs.map(() => null);
@@ -3127,6 +3161,10 @@ export function createLighting(o) {
     });
   }
   const warmSprites = (specs) => prefetch(specs, { tag: "board" });
+  /** 正在读的边带（softSwap 里不当场等的）。 */
+  const softShots = new Set();
+  const bandRect = (/** @type {string} */ name, /** @type {number} */ band, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ r) =>
+    ({ top: [0, 0, bw, band], bottom: [0, bh - band, bw, band], left: [0, 0, band, bh], right: [bw - band, 0, band, bh] })[name] ?? [x - r, y - r, 2 * r, 2 * r];
   /** 棋盘坐标 (x, y) 附近（边长约 r，字本身那么大）算完光的平均颜色；没在算光回 null。从读回来的那一条边带里取。 */
   function colorAt(x, y, r = 8) {
     if (!G || mode !== "gl" || !sceneKey) return null;
@@ -3143,8 +3181,23 @@ export function createLighting(o) {
     const band = Math.ceil(Math.min(bw, bh) * 0.12);
     const name = y < band ? "top" : y > bh - band ? "bottom" : x < band ? "left" : x > bw - band ? "right" : `p${Math.round(x)},${Math.round(y)}`;
     let st = shots.get(name);
+    if (!st && soft && G.async) {
+      if (queued || softShots.has(name)) return null;
+      const rect = bandRect(name, band, x, y, r);
+      const b = shotBox(rect);
+      if (!b) return null;
+      softShots.add(name);
+      softPend++;
+      G.readAsync(b.x0, b.ry, b.w, b.h, (/** @type {Uint8Array | null} */ data) => {
+        softShots.delete(name);
+        // 路上又算过一次光的也先用着（空闲时会再换），不然这一遍又要当场读
+        if (data && geo === shotGeo) shots.set(name, { ...b, data });
+        softLand();
+      });
+      return null;
+    }
     if (!st) {
-      const rect = { top: [0, 0, bw, band], bottom: [0, bh - band, bw, band], left: [0, 0, band, bh], right: [bw - band, 0, band, bh] }[name] ?? [x - r, y - r, 2 * r, 2 * r];
+      const rect = bandRect(name, band, x, y, r);
       const b = shotBox(rect);
       if (!b) return null;
       st = { ...b, data: new Uint8Array(b.w * b.h * 4) };
@@ -3384,6 +3437,27 @@ export function createLighting(o) {
     /** 测试：叠着的两张在不在、淡变和闪电各有过几次；flashNow() 马上闪一下。 */
     overlays: () => ({ fade: !!fadeCv, flash: !!flashCv, flashTimer: !!flashT, ...fx }),
     flashNow: () => flash(),
+    /** 开始摆新盘：从显卡读回的都不当场等（见 soft）。 */
+    softSwap() {
+      soft = mode === "gl" && !held && !!G?.async;
+      if (!soft) return;
+      shots.clear();
+      shotGen++;
+    },
+    /** 新盘摆完了：光算好、要读的都读好、照着画完再叫 cb；最多等 max 毫秒（没读好的读好了再补）。 */
+    softReady(/** @type {() => void} */ cb, max = 500) {
+      if (!soft) return cb();
+      let called = false;
+      const once = () => {
+        if (called) return;
+        called = true;
+        cb();
+      };
+      softCb = once;
+      timer(once, max);
+      // 光在这一段末尾的微任务里算，要读什么那时才知道
+      void yieldTask().then(() => soft && !softPend && softDone());
+    },
     /** 开窗那一段先不算光（o.hold），等 release()。光影没开着（2d）时不算等着。 */
     held: () => held && mode === "gl",
     release() {

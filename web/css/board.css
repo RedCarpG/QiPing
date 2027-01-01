@@ -598,8 +598,11 @@ button.why::after {
   pointer-events: none;
   animation: bs-dim 0.3s ease-in-out both;
 }
+/* 淡没从暗到哪算哪接着（bs-gone 不写起点）：摆得快时还没淡到一半 */
 .bs-ghost.gone {
-  animation: bs-gone 0.5s ease-in-out both;
+  animation:
+    bs-dim 0.3s ease-in-out both,
+    bs-gone 0.5s ease-in-out both;
 }
 /* 光影开着：这一块自己就是一整张打好光的木桌，底下那张浅色的纸平时看不见。淡到半透明会透出纸来，整屏闪一下白。
    所以抄的那份一直不透明，只像灯暗下去一点（暗得比摆新盘久，等着时不会停住）；新的在它底下摆好了就是全的，抄的那份淡没 */
@@ -609,11 +612,13 @@ button.why::after {
 .bs-ghost.gone:has(#stage.lit) {
   animation:
     bs-lamp 0.9s ease-out both,
-    bs-gone-lit 0.5s ease-in-out both;
+    bs-gone 0.5s ease-in-out both;
 }
+/* isolation：里面的右栏有自己的层次，不圈住会浮到抄的那份上面，新字先冒出来 */
 #wrap.bs-in:has(#stage.lit) {
   animation: none;
   transition: none;
+  isolation: isolate;
 }
 .bs-ghost * {
   animation: none !important;
@@ -653,20 +658,12 @@ button.why::after {
     filter: brightness(0.7);
   }
 }
-@keyframes bs-gone-lit {
-  to {
-    opacity: 0;
-  }
-}
 @keyframes bs-rise {
   from {
     opacity: 0;
   }
 }
 @keyframes bs-gone {
-  from {
-    opacity: 0.5;
-  }
   to {
     opacity: 0;
   }

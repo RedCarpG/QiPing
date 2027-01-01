@@ -611,7 +611,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     await page2.close();
   }, 20_000);
 
-  it("换棋种淡出淡入（假时钟）：先挂 bs-out（抄一份淡到一半），300 ms 换上、bs-in（交叉淡入），再 500 ms 拿掉；减少动效时直接换", async () => {
+  it("换棋种淡出淡入（假时钟）：先挂 bs-out（抄一份淡到一半），马上换上、bs-in（交叉淡入），再 500 ms 拿掉；减少动效时直接换", async () => {
     let page = await open({}, { reduced: false });
     const cls = () => page.evaluate(() => document.getElementById("wrap")!.className);
     await clickKind(page, "xiangqi");

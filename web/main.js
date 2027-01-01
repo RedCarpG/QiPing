@@ -1316,6 +1316,7 @@ S.swapping = false;
  */
 const boardSwap = createBoardSwap({
   wrap: $("wrap"),
+  ready: (go) => lighting.softReady(go),
   reduced: reducedMotion,
   board() {
     const b = $("board");
@@ -1351,6 +1352,7 @@ function switchKind(k, stay = false) {
     () => {
       const was = wasSealed;
       wasSealed = null;
+      lighting.softSwap();
       // 摆新盘只重画一次：换主题（data-game）重读颜色那一遍也收进这一次，不在后面再整个重画
       heldRender(() => {
         applyKind(S.prefs.game);

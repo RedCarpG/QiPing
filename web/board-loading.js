@@ -1,29 +1,37 @@
 // @ts-check
 // 换棋种时棋盘那一大块（#wrap：棋盘、右栏、盘边的字、桌上的罐和盒……，左列的签不在里面）怎么换：
-//   点下去：先把 #wrap 照原样抄一份（DOM 抄一份，画布逐张抄像素），盖在原处，从全亮慢慢淡到一半、停住；
+//   点下去：先把 #wrap 照原样抄一份（DOM 抄一份，画布逐张抄像素），盖在原处，慢慢淡下去（光影开着时不透明，只像灯暗下去）；
 //   真的 #wrap 同时藏起来（透明度 0），底下照新棋种排、摆新盘——所以右栏、罐、盒不会在点下去那一刻就跳成新的。
-//   淡完：摆新盘（一整段同步的活，主线程堵着；那一半是合成线程上停住的 CSS 动画，堵着也停得住）。
-//   摆好：真的 #wrap 从 0 浮上来、抄的那份从一半淡没（交叉淡入），中间没有空着的盘位；淡完把抄的那份拿掉。
+//   马上摆新盘，不等它淡完（淡是合成线程上的 CSS 动画，主线程堵着照走）；新盘的光也好了（ready）才往下。
+//   摆好：真的 #wrap 显出来、抄的那份从淡到的地方接着淡没，中间没有空着的盘位；淡完把抄的那份拿掉。
 //   兜底：点下去过了 HINT_MS 还没摆好，才在旧盘上淡淡画出新盘的线（CSS 的 animation-delay 起步）；摆好马上收。
 //   动效「少」同样的时长、只淡（线直接是画好的样子）；「关」（没挑过、系统开了减少动态效果也是）直接同步换，什么都不挂。
 //   都是有尽头的动画，换完页面上什么都不留；等着时 #wrap 挂 aria-busy。样子在 css/board.css「换棋种」。
 
 import { idleQuiet } from "./idle-quiet.js";
 
-/** 淡到一半多久、交叉淡入多久、等多久才画兜底的线（毫秒；和 css/board.css 一致）。 */
-export const SWAP_OUT_MS = 300;
+/**
+ * 点下去多久开始摆新盘（等抄的那份画出来、动起来就行，不等它淡完：暗下去和摆新盘同时走，才看不出在等）、
+ * 交叉淡入多久、等多久才画兜底的线（毫秒；后两个和 css/board.css 一致）。COVER_MS：入场糊着的棋桌多久盖严（base.css 的 .boot-swap）。
+ */
+export const SWAP_OUT_MS = 50;
+const COVER_MS = 300;
 export const SWAP_IN_MS = 500;
 export const HINT_MS = 1000;
 
 /**
  * @typedef {{ left: number, top: number, width: number, height: number }} Rect
  * @param {{ wrap: HTMLElement, board: () => Rect | null, next: () => { kind: string, n: number }, reduced: () => boolean,
- *   timers?: { setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }, doc?: Document }} o
+ *   timers?: { setTimeout: typeof setTimeout, clearTimeout: typeof clearTimeout }, doc?: Document, ready?: (go: () => void) => void }} o
+ *   ready：新盘摆完以后，等它的光好了再叫 go（没给马上叫）；这一段旧盘照旧盖着
  *   board：旧盘在哪（兜底的线画在那儿；藏着回 null）；next：要换成哪种棋、几路（点下去、改完偏好以后问）
  */
-export function createBoardSwap({ wrap, board, next, reduced, timers = globalThis, doc = document }) {
+export function createBoardSwap({ wrap, board, next, reduced, timers = globalThis, doc = document, ready = (go) => go() }) {
   /** @type {ReturnType<typeof setTimeout> | null} */
   let out = null;
+  /** 新盘摆完了、等它的光好（ready）：第几次等，0 没在等。 */
+  let hold = 0;
+  let holds = 0;
   /** @type {ReturnType<typeof setTimeout> | null} */
   let fin = null;
   /** @type {(() => void) | null} */
@@ -45,7 +53,7 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
     wrap.classList.remove("bs-in");
     ghost?.remove();
     ghost = null;
-    if (done && out === null) flush();
+    if (done && out === null && !hold) flush();
   };
   /** 换完了（淡入也走完了）：叫等着的。 */
   const flush = () => {
@@ -70,6 +78,7 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
       if (reduced()) {
         if (out !== null) timers.clearTimeout(out);
         out = null;
+        hold = 0;
         pending = null;
         settle(false);
         unarm();
@@ -79,7 +88,7 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
         return;
       }
       pending = swap;
-      if (out === null) {
+      if (out === null && !hold) {
         settle(false);
         t0 = now();
         rect = board();
@@ -91,6 +100,7 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
       lines?.remove();
       lines = drawHint(doc, rect, next(), HINT_MS - (now() - t0));
       if (out !== null) return;
+      hold = 0;
       out = timers.setTimeout(() => {
         out = null;
         const fn = pending;
@@ -98,24 +108,35 @@ export function createBoardSwap({ wrap, board, next, reduced, timers = globalThi
         try {
           fn?.();
         } finally {
-          unarm();
-          if (hidden) settle();
-          else {
-            wrap.classList.add("bs-in");
-            ghost?.classList.add("gone");
-            fin = timers.setTimeout(settle, SWAP_IN_MS);
-          }
+          const at = (hold = ++holds);
+          ready(() => {
+            // 等的时候又点了别的：那一下自己会再来
+            if (hold !== at) return;
+            const show = () => {
+              if (hold !== at) return;
+              hold = 0;
+              unarm();
+              if (hidden) return settle();
+              wrap.classList.add("bs-in");
+              ghost?.classList.add("gone");
+              fin = timers.setTimeout(settle, SWAP_IN_MS);
+            };
+            // 上面盖着的那张自己也要淡进来：没盖严以前不揭
+            const left = hidden ? COVER_MS - (now() - t0) : 0;
+            if (left > 0) timers.setTimeout(show, left);
+            else show();
+          });
         }
       }, SWAP_OUT_MS);
     },
     /** 换完、淡入也走完了再叫 fn（没在换就马上叫）。 */
     after(/** @type {() => void} */ fn) {
-      if (out === null && fin === null) return fn();
+      if (out === null && fin === null && !hold) return fn();
       waiting.push(fn);
     },
     /** 还没换上（淡到一半那一段）。 */
     get busy() {
-      return out !== null;
+      return out !== null || hold > 0;
     },
   };
 }
@@ -134,7 +155,8 @@ function copyOf(/** @type {HTMLElement} */ wrap) {
   const to = g.querySelectorAll("canvas");
   from.forEach((c, i) => {
     const d = /** @type {HTMLCanvasElement} */ (to[i]);
-    if (!d || !(c.width > 0 && c.height > 0)) return;
+    // 藏着的不抄：大画布抄一张要几十毫秒，点下去那一下就晚
+    if (!d || !(c.width > 0 && c.height > 0) || (c.checkVisibility && !c.checkVisibility())) return;
     try {
       d.getContext("2d")?.drawImage(c, 0, 0);
     } catch {

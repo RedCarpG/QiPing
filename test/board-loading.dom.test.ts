@@ -59,7 +59,7 @@ describe.skipIf(!pw)("换棋种：抄一份淡到一半、交叉淡入、兜底�
     }));
   const line = (page: Page, sel: string) => page.evaluate((q: string) => document.querySelector(q)?.textContent ?? "", sel);
 
-  it("点下去：抄一份旧的盖着、0.3 秒淡到一半（右栏、罐盒还是旧的），真的藏着；左列的签马上换；0.3 秒后换上、0.5 秒交叉淡入，再拿掉抄的那份", async () => {
+  it("点下去：抄一份旧的盖着、0.3 秒淡到一半（右栏、罐盒还是旧的），真的藏着；左列的签马上换；不等淡完就换上、从淡到哪算哪 0.5 秒交叉淡入，再拿掉抄的那份", async () => {
     const page = await open("normal");
     const oldLine = await line(page, "#sheet-line");
     await clickKind(page, "xiangqi");
@@ -75,15 +75,19 @@ describe.skipIf(!pw)("换棋种：抄一份淡到一半、交叉淡入、兜底�
     // 抄的那份里不重播进场动画
     expect(await page.evaluate(() => document.querySelector(".bs-ghost").getAnimations({ subtree: true }).length)).toBe(1);
     expect(await op(page, "#kinds")).toBe(1);
-    await page.clock.runFor(299);
+    await page.clock.runFor(49);
     expect((await state(page)).kind).toBe("gomoku");
     await page.clock.runFor(1);
     expect(await state(page)).toEqual({ kind: "xiangqi", out: false, in: true, busy: null, ghost: 1, hint: 0 });
     // 交叉淡入的头一刻：新的 0、旧的一半（看上去和换之前一样，不跳）；淡完新的 1、旧的 0
     await seek(page, "#wrap", 0);
+    const gone = (ms: number) =>
+      page.evaluate((t: number) => document.querySelector(".bs-ghost").getAnimations().forEach((a: any) => (a.currentTime = a.animationName === "bs-gone" ? t : 300)), ms);
+    await gone(0);
     expect(await op(page, "#wrap")).toBe(0);
     expect(await op(page, ".bs-ghost")).toBeCloseTo(0.5, 2);
     await seek(page, "#wrap", 500);
+    await gone(500);
     expect(await op(page, "#wrap")).toBe(1);
     expect(await op(page, ".bs-ghost")).toBe(0);
     await page.clock.runFor(500);
