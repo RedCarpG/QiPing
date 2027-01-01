@@ -2,6 +2,8 @@
 export const SWAP_OUT_MS: number;
 export const SWAP_IN_MS: number;
 export const HINT_MS: number;
+export const STILL_IN_MS: number;
+export const STILL_OUT_MS: number;
 export type Rect = { left: number; top: number; width: number; height: number };
 export function createBoardSwap(o: {
   wrap: HTMLElement;
@@ -11,7 +13,8 @@ export function createBoardSwap(o: {
   timers?: { setTimeout: typeof setTimeout; clearTimeout: typeof clearTimeout };
   doc?: Document;
   ready?: (go: () => void) => void;
-}): { run(before: () => void, swap: () => void, covered?: boolean): void; after(fn: () => void): void; readonly busy: boolean };
+  lead?: () => number;
+}): { run(before: () => void, swap: () => void, covered?: boolean, still?: HTMLElement | null): void; after(fn: () => void): void; readonly busy: boolean; readonly moving: boolean };
 export function createWarmup(o: {
   kinds: readonly string[];
   current: () => string;

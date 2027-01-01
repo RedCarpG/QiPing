@@ -422,6 +422,9 @@ function leaveGhost(/** @type {"normal" | "less"} */ m, /** @type {boolean} */ n
   [...ghost.querySelectorAll(".np-stone")].forEach((g, i) => {
     const cs = getComputedStyle(src[i]);
     Object.assign(/** @type {HTMLElement} */ (g).style, { opacity: cs.opacity, translate: cs.translate, transform: cs.transform, animation: "none" });
+    const from = src[i].querySelector("canvas");
+    const to = g.querySelector("canvas");
+    if (from && to && from.width) to.getContext("2d")?.drawImage(from, 0, 0);
   });
   if (noStones) ghost.querySelectorAll(".np-stone").forEach((s) => s.remove());
   sheet.after(ghost);
@@ -838,8 +841,25 @@ function renderNewPage(np, sheet) {
 
 /** 天元（象棋河界正中）在棋盘画布上的哪一点（CSS 像素）：placeNewPage 摆的时候记下。 */
 let npBoardAt = /** @type {[number, number] | null} */ (null);
-/** 棋盘画好的小图 → 它的 data URL（同一张图不重复转）。 */
-const imgUrls = new WeakMap();
+/** 天元那两颗子里的小画布 → 它抄的是哪一张小图（同一张不重抄）。 */
+const npFrom = new WeakMap();
+/** 去掉天元上那颗子里的小画布（照 CSS 画）。 */
+function bareStone(/** @type {HTMLElement} */ el) {
+  el.removeAttribute("data-img");
+  el.querySelector("canvas")?.remove();
+}
+/** 把小图抄到天元那颗子里的小画布上：画布抄画布都在显卡里走；转成图片地址要从显卡读回来，主线程得停下等它。 */
+function inkStone(/** @type {HTMLElement} */ el, /** @type {HTMLCanvasElement} */ src, /** @type {number} */ side) {
+  let cv = el.querySelector("canvas");
+  if (!cv) el.append((cv = document.createElement("canvas")));
+  const px = `${side.toFixed(2)}px`;
+  if (cv.style.width !== px) cv.style.width = cv.style.height = px;
+  if (npFrom.get(cv) === src) return;
+  npFrom.set(cv, src);
+  cv.width = src.width;
+  cv.height = src.height;
+  cv.getContext("2d")?.drawImage(src, 0, 0);
+}
 /**
  * 天元上悬着的子换成棋盘画好的一张小图，和盘上落着的子一个样：光照层开着、算过光时是按那一点的光算好的样子，
  * 光照层没开（或还没算过光）时是盘上的子不打光的样子。CSS 画的渐变只在棋盘还没摆过时用。
@@ -878,17 +898,9 @@ export function paintNpLit() {
         ls = rest ? { ...rest, how: "rest" } : null;
       }
     }
-    if (!ls) {
-      el.removeAttribute("data-img");
-      el.style.removeProperty("--np-img");
-      el.style.removeProperty("--np-img-size");
-      return;
-    }
-    let url = imgUrls.get(ls.cv);
-    if (!url) imgUrls.set(ls.cv, (url = ls.cv.toDataURL()));
+    if (!ls) return bareStone(el);
     el.setAttribute("data-img", ls.how);
-    el.style.setProperty("--np-img", `url("${url}")`);
-    el.style.setProperty("--np-img-size", `${((ls.side * r) / ls.r).toFixed(2)}px`);
+    inkStone(el, ls.cv, (ls.side * r) / ls.r);
   });
 }
 $("sheet-modes").addEventListener("click", (e) => {

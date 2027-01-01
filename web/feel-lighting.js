@@ -1577,7 +1577,7 @@ export function createLighting(o) {
     return c;
   };
   const quality = o.quality === "low" ? QUALITY.low : QUALITY.fine;
-  let G = o.gl === false ? null : createGl(lit, { allowSoftware: !!o.allowSoftware, quality, timer, ready: () => !o.busy?.() });
+  let G = o.gl === false ? null : createGl(lit, { allowSoftware: !!o.allowSoftware, quality, timer, ready: () => rush() || !o.busy?.() });
   const motionOf = o.motion ?? (() => "normal");
   const rnd = o.random ?? Math.random;
   // 光影：设置、城市的经纬度、天气种类（Cirra 给的；没有是 null）→ 现在的光 sky（{ phase, weather }；「关」是 null）
@@ -2927,6 +2927,12 @@ export function createLighting(o) {
    */
   let soft = false;
   let softPend = 0;
+  /** 有几处正等显卡排空（drained）。 */
+  let draining = 0;
+  /** 摆新盘、等显卡排空时的读回不等「动静停了」：换棋种那一整段都算在动，等它就是互相等。 */
+  function rush() {
+    return soft || draining > 0;
+  }
   /** @type {(() => void) | null} */
   let softCb = null;
   function softLand() {
@@ -3444,19 +3450,34 @@ export function createLighting(o) {
       shots.clear();
       shotGen++;
     },
-    /** 新盘摆完了：光算好、要读的都读好、照着画完再叫 cb；最多等 max 毫秒（没读好的读好了再补）。 */
-    softReady(/** @type {() => void} */ cb, max = 500) {
-      if (!soft) return cb();
+    /** 新盘摆完了：光算好、要读的都读好、照着画完再叫 cb；最多等 max 毫秒（没读好的读好了再补，那时 cb 收到 false）。 */
+    softReady(/** @type {(ok: boolean) => void} */ cb, max = 500) {
+      if (!soft) return cb(true);
       let called = false;
+      const once = (/** @type {boolean} */ ok) => {
+        if (called) return;
+        called = true;
+        cb(ok);
+      };
+      softCb = () => once(true);
+      timer(() => once(false), max);
+      // 光在这一段末尾的微任务里算，要读什么那时才知道
+      void yieldTask().then(() => soft && !softPend && softDone());
+    },
+    /** 显卡把排着的都做完了再叫 cb（最多等 max 毫秒）：新桌面刚画完，显卡还在忙，这时起动画会顿。 */
+    drained(/** @type {() => void} */ cb, max = 400) {
+      if (mode !== "gl" || held || !G?.async) return cb();
+      let called = false;
+      draining++;
       const once = () => {
         if (called) return;
         called = true;
+        draining--;
         cb();
       };
-      softCb = once;
       timer(once, max);
-      // 光在这一段末尾的微任务里算，要读什么那时才知道
-      void yieldTask().then(() => soft && !softPend && softDone());
+      // 这一帧画的要到下一帧才交给显卡：隔一帧再排在它后面读一个点
+      requestAnimationFrame(() => requestAnimationFrame(() => (G && mode === "gl" ? G.readAsync(0, 0, 1, 1, once) : once())));
     },
     /** 开窗那一段先不算光（o.hold），等 release()。光影没开着（2d）时不算等着。 */
     held: () => held && mode === "gl",

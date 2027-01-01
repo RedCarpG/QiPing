@@ -53,7 +53,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     server?.close();
   });
 
-  async function open({ prefs = {}, soft: soft_ = true, noGl = false, at = "2026-11-22T12:00:00", reduce = false, realSize = false }: { prefs?: Record<string, unknown>; soft?: boolean; noGl?: boolean; at?: string; reduce?: boolean; realSize?: boolean } = {}) {
+  async function open({ prefs = {}, soft: soft_ = true, noGl = false, at = "2026-11-22T12:00:00", reduce = false, realSize = false, stills = false }: { prefs?: Record<string, unknown>; soft?: boolean; noGl?: boolean; at?: string; reduce?: boolean; realSize?: boolean; stills?: boolean } = {}) {
     // 能测到要测的东西的最小窗口（720 × 480 也是宽版式）、1 倍像素：软件渲染算一次光、合成都便宜。
     // 本机跑这一组用 --maxWorkers=1：每个 swiftshader 的浏览器约 1 GB
     // soft: false 是测退路：另起一个 swiftshader 的浏览器，地址不带 litsoft
@@ -71,7 +71,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await pauseClock(page, new Date(new Date(at).getTime() + 1000));
     // 显卡：地址什么都不带（光照层走 gl、产品精度）。swiftshader：?litsoft&litq=low（测试精度；这一组断言的是算没算、
     // 算几次、两次一不一样，低精度照样测得到）。测退路（soft: false）：swiftshader、不带 litsoft
-    await page.goto(`${base}?${soft_ ? litQuery : "litq=low"}`);
+    await page.goto(`${base}?${soft_ ? litQuery : "litq=low"}${stills ? "&stills" : ""}`);
     await page.waitForFunction(() => !!window.__deliver);
     await page.evaluate((p: unknown) => window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" }), { ...PREFS, ...prefs });
     await page.evaluate(() => document.fonts.ready);
@@ -432,10 +432,53 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     const op = (sel: string) => page.evaluate((s: string) => window.getComputedStyle(document.querySelector(s)).opacity, sel);
     await page.evaluate(() => document.querySelector(".bs-ghost").getAnimations().forEach((a: any) => (a.pause(), (a.currentTime = 900))));
     expect(await op(".bs-ghost")).toBe("1");
-    for (let i = 0; i < 20 && !(await page.evaluate(() => document.getElementById("wrap").classList.contains("bs-in"))); i++) await page.clock.runFor(50);
+    for (let i = 0; i < 40 && !(await page.evaluate(() => document.getElementById("wrap").classList.contains("bs-in"))); i++) await page.clock.runFor(50);
     expect(await page.evaluate(() => document.getElementById("wrap").classList.contains("bs-in"))).toBe(true);
     expect(await op("#wrap")).toBe("1");
     expect(await page.evaluate(() => window.__syncReads)).toBe(0);
+    await page.close();
+  });
+
+  it("换棋种：没人动的时候先备好另外两种棋的画面，不告诉插件、桌面还是原来那种；点下去淡入的时候一点光都不算，淡完才摆", { timeout: 120_000 }, async () => {
+    const page = await open({ stills: true });
+    await settle(page);
+    const sent = await page.evaluate(() => window.__sent.length);
+    const stills = () => page.evaluate(() => window.__boardGamesStills());
+    // 盖着的一直都看得见一份上沿：抄本和真的不会同时没有
+    let blank = 0;
+    for (let i = 0; i < 300 && !((await stills()).ready.length === 2 && !(await stills()).covers); i++) {
+      await page.clock.runFor(100);
+      if (await page.evaluate(() => document.getElementById("bar").classList.contains("bs-bare") && !document.querySelector(".bs-cover#bar:not(.gone)"))) blank++;
+    }
+    expect(blank).toBe(0);
+    expect(await stills()).toEqual({ ready: ["go", "xiangqi"], dry: false, covers: 0 });
+    const now = () => page.evaluate(() => ({ game: document.documentElement.dataset.game, on: document.querySelector("#kinds .on").dataset.k, ghosts: document.querySelectorAll(".bs-ghost").length, wrap: document.getElementById("wrap").className, bar: document.getElementById("bar").classList.contains("bs-bare") }));
+    expect(await now()).toEqual({ game: "gomoku", on: "gomoku", ghosts: 0, wrap: "", bar: false });
+    expect(await page.evaluate((n: number) => window.__sent.slice(n).map((m: any) => m.type), sent)).toEqual([]);
+    await page.evaluate(() => window.dispatchEvent(new window.PointerEvent("pointermove")));
+    const s0 = await stats(page);
+    await page.evaluate(() => document.querySelectorAll(".kinds button")[1].click());
+    await page.clock.runFor(450);
+    expect(await now()).toEqual({ game: "gomoku", on: "go", ghosts: 1, wrap: "bs-under", bar: false });
+    const s1 = await stats(page);
+    expect([s1.renders, s1.composes, s1.sprites]).toEqual([s0.renders, s0.composes, s0.sprites]);
+    for (let i = 0; i < 30 && (await now()).ghosts; i++) await page.clock.runFor(100);
+    expect(await now()).toEqual({ game: "go", on: "go", ghosts: 0, wrap: "", bar: false });
+    // 离开的那种也存下了
+    expect((await stills()).ready).toEqual(["gomoku", "xiangqi"]);
+    await page.close();
+  });
+
+  it("预演到一半动了鼠标：马上摆回原来那种，盖着的抄本收干净", { timeout: 120_000 }, async () => {
+    const page = await open({ stills: true });
+    await settle(page);
+    const kind = () => page.evaluate(() => document.documentElement.dataset.game);
+    for (let i = 0; i < 300 && (await kind()) === "gomoku"; i++) await page.clock.runFor(20);
+    expect(await kind()).not.toBe("gomoku");
+    await page.evaluate(() => window.dispatchEvent(new window.PointerEvent("pointermove")));
+    expect(await kind()).toBe("gomoku");
+    await page.clock.runFor(1200);
+    expect(await page.evaluate(() => [window.__boardGamesStills().covers, document.querySelectorAll(".bs-ghost").length, document.getElementById("bar").classList.contains("bs-bare")])).toEqual([0, 0, false]);
     await page.close();
   });
 
@@ -599,7 +642,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
 
   it("新局页天元上悬着的两颗子用光照层打过光的小图（data-img=lit）；没有 WebGL 时是盘上的子不打光的小图（rest）", { timeout: 120_000 }, async () => {
     const lit = (page: Page) =>
-      page.evaluate(() => [...document.querySelectorAll("#sheet-go .np-stone")].map((e: any) => [e.getAttribute("data-img"), /^url\("data:image\/png/.test(e.style.getPropertyValue("--np-img"))]));
+      page.evaluate(() => [...document.querySelectorAll("#sheet-go .np-stone")].map((e: any) => [e.getAttribute("data-img"), !!e.querySelector("canvas")?.width]));
     const page = await open({ prefs: { sides: { gomoku: "random" }, motion: "off" } });
     await page.clock.runFor(300);
     expect(await page.evaluate(() => document.getElementById("sheet").hasAttribute("data-np"))).toBe(true);

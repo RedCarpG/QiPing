@@ -199,7 +199,7 @@ describe.skipIf(!pw)("新局页和桌上换东西的动效（页面）", () => {
     for (const game of ["gomoku", "go", "xiangqi"]) {
       const page = await open({ game, sides: { [game]: "random" }, motion: "off" });
       const st = await page.evaluate(() =>
-        [...document.querySelectorAll("#sheet-go .np-stone")].map((e: any) => [e.getAttribute("data-img"), /^url\("data:image\/png/.test(e.style.getPropertyValue("--np-img")), getComputedStyle(e).backgroundImage.startsWith("url(")]),
+        [...document.querySelectorAll("#sheet-go .np-stone")].map((e: any) => [e.getAttribute("data-img"), !!e.querySelector("canvas")?.width, getComputedStyle(e).backgroundImage === "none"]),
       );
       expect(st, game).toEqual([
         ["rest", true, true],

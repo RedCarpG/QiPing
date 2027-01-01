@@ -117,8 +117,10 @@ export type Lighting = {
   /** 开窗那一段先不算光（o.hold），等 release()。 */
   /** 开始摆新盘：要从显卡读回的都不当场等。 */
   softSwap(): void;
-  /** 新盘的光、要读的都好了叫 cb；最多等 max 毫秒。 */
-  softReady(cb: () => void, max?: number): void;
+  /** 新盘的光、要读的都好了叫 cb；最多等 max 毫秒，到点还没好给 false。 */
+  softReady(cb: (ok: boolean) => void, max?: number): void;
+  /** 显卡把排着的都做完了叫 cb；最多等 max 毫秒。 */
+  drained(cb: () => void, max?: number): void;
   held(): boolean;
   release(): void;
   /** 木纹铺的桌面、底板先分几段画好。 */

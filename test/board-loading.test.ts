@@ -4,7 +4,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { HINT_MS, SWAP_IN_MS, SWAP_OUT_MS, createBoardSwap, createWarmup } from "../web/board-loading.js";
+import { HINT_MS, STILL_IN_MS, STILL_OUT_MS, SWAP_IN_MS, SWAP_OUT_MS, createBoardSwap, createWarmup } from "../web/board-loading.js";
+import { createStills } from "../web/board-stills.js";
 
 type El = {
   tag: string;
@@ -39,7 +40,7 @@ function fakeDoc() {
       set className(v: string) {
         e.cls = new Set(v.split(" ").filter(Boolean));
       },
-      classList: { add: (c: string) => e.cls.add(c), remove: (c: string) => e.cls.delete(c), contains: (c: string) => e.cls.has(c) },
+      classList: { add: (...cs: string[]) => cs.forEach((c) => e.cls.add(c)), remove: (...cs: string[]) => cs.forEach((c) => e.cls.delete(c)), contains: (c: string) => e.cls.has(c) },
       setAttribute: (k: string, v: string) => e.attrs.set(k, v),
       removeAttribute: (k: string) => e.attrs.delete(k),
       getAttribute: (k: string) => e.attrs.get(k) ?? null,
@@ -216,6 +217,63 @@ describe("换棋种：抄一份淡到一半、交叉淡入、兜底的线", () =
     expect(t.body.kids.length).toBe(0);
   });
 
+  /** 存好的画面 */
+  const pic = (t: ReturnType<typeof setup>) => t.wrap.cloneNode as unknown as () => El;
+
+  it("有存好的整桌画面：点下去只淡入它、桌面不藏不抄；淡完才摆，光好了淡没，再拿掉", () => {
+    let go: (() => void) | null = null;
+    const t = setup({ ready: (f) => (go = f) });
+    const still = pic(t)();
+    let swapped = 0;
+    let after = 0;
+    t.S.run(() => t.log.push("before"), () => swapped++, false, still as never);
+    t.S.after(() => after++);
+    expect(t.log).toEqual(["before"]);
+    expect(t.body.kids).toEqual([still]);
+    expect([still.cls.has("bs-still"), t.wrap.cls.has("bs-out")]).toEqual([true, false]);
+    t.timers.run(STILL_IN_MS);
+    // 还在淡的时候什么都不摆
+    expect(swapped).toBe(0);
+    t.timers.run(200);
+    expect([swapped, still.cls.has("gone"), t.S.moving]).toEqual([1, false, true]);
+    go!();
+    expect(still.cls.has("gone")).toBe(true);
+    // 桌面自己不再淡进来一遍
+    expect(t.wrap.cls.has("bs-in")).toBe(false);
+    expect([t.S.busy, t.S.moving, after]).toEqual([false, true, 0]);
+    t.timers.run(STILL_OUT_MS);
+    expect([still.removed, t.S.moving, after, t.wrap.className]).toEqual([true, false, 1, ""]);
+  });
+
+  it("画面还在淡入时又点了别的：新的盖上来重新计时，只摆最后那一种，垫着的都拿掉；那一种没有画面也照样摆在底下", () => {
+    const t = setup();
+    const [a, b] = [pic(t)(), pic(t)()];
+    t.S.run(() => {}, () => t.log.push("a"), false, a as never);
+    t.timers.run(300);
+    t.S.run(() => {}, () => t.log.push("b"), false, b as never);
+    t.timers.run(STILL_IN_MS);
+    expect(t.log).toEqual([]);
+    t.S.run(() => {}, () => t.log.push("c"));
+    expect(t.body.kids.some((k) => k.cls.has("bs-hint"))).toBe(false);
+    t.timers.run(2000);
+    expect(t.log).toEqual(["c"]);
+    expect([a.removed, b.removed, t.wrap.className, t.wrap.attrs.has("aria-busy")]).toEqual([true, true, "", false]);
+  });
+
+  it("整桌画面的存取：条件对得上才给，给了就没了；变了的清掉", () => {
+    let light = "day";
+    const s = createStills({ key: (k) => `${k}|${light}`, copy: () => ({}) as never });
+    s.put("go");
+    expect([s.has("go"), s.has("xiangqi")]).toEqual([true, false]);
+    light = "night";
+    expect(s.has("go")).toBe(false);
+    s.prune();
+    expect(s.size).toBe(0);
+    s.put("go");
+    expect(s.take("go")).not.toBeNull();
+    expect(s.take("go")).toBeNull();
+  });
+
   it("CSS：淡到一半 0.5、时长和 JS 一致（缓入缓出），兜底的线等 --bs-wait；抄的那份里不重播动画；没有 infinite", () => {
     const css = readFileSync(join(__dirname, "..", "web", "css", "board.css"), "utf8");
     const block = css.slice(css.indexOf("#wrap.bs-out {"));
@@ -223,6 +281,8 @@ describe("换棋种：抄一份淡到一半、交叉淡入、兜底的线", () =
     expect(block).toMatch(new RegExp(`#wrap\\.bs-in \\{\\s*animation: bs-rise ${SWAP_IN_MS / 1000}s ease-in-out both;`));
     expect(block).toMatch(new RegExp(`\\.bs-ghost\\.gone \\{\\s*animation:\\s*bs-dim 0.3s ease-in-out both,\\s*bs-gone ${SWAP_IN_MS / 1000}s ease-in-out both;`));
     expect(block).toMatch(/@keyframes bs-dim \{[^@]*to \{\s*opacity: 0\.5;/);
+    expect(block).toMatch(new RegExp(`bs-rise ${STILL_IN_MS / 1000}s ease-in-out both;\\s*will-change`));
+    expect(block).toMatch(new RegExp(`\\.bs-still\\.gone[^}]*bs-gone ${STILL_OUT_MS / 1000}s`));
     expect(block).toMatch(/\.bs-ghost \* \{\s*animation: none !important;/);
     expect(block).toMatch(new RegExp(`--bs-wait: ${HINT_MS / 1000}s;`));
     expect(block).not.toMatch(/infinite/);

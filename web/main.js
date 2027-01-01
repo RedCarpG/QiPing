@@ -64,7 +64,8 @@ import { createXiangqiJourney } from "./xiangqi-journey-view.js";
 import { createGoJourney } from "./go-journey-view.js";
 import { skyOfRun } from "./journey/weather.js";
 import { GAME, KINDS, gameEntry } from "./games/index.js";
-import { createBoardSwap, createWarmup } from "./board-loading.js";
+import { createBoardSwap, createWarmup, STILL_OUT_MS, SWAP_OUT_MS } from "./board-loading.js";
+import { copyOf, createStills } from "./board-stills.js";
 import { KIND_NAME, createFader, kindOfKey, ruleVariants, sheetModes, sideOf, sideShort, switchPlan, withKind, withLevel } from "./kinds.js";
 import { inkSvg, plateInkSvg } from "./ink.js";
 import { colophon, endFacts, endHead } from "./end-card.js";
@@ -299,7 +300,8 @@ const lighting = createLighting({
     paintNpLit();
   },
   // 闲时读回、预热：效果层在播、开局时棋盘在滑、镜头压着时让开（读回压在这几帧上，显卡正忙，主线程要等它）
-  busy: () => feel.busy() || sliding() || cine.live(),
+  // 换棋种那一整段（到盖着的画面淡没）、预演另外两种棋时也让开
+  busy: () => feel.busy() || sliding() || cine.live() || boardSwap.moving || !!dry,
   // 木纹贴图和偏好都到了才算第一遍光（openLight）
   hold: true,
   gap: () => pickFrame,
@@ -449,7 +451,7 @@ let ritePending = false;
 const riteHold = () => ritePending || opening.mode() === "mist" || sliding() || bowlSwap.busy();
 // 空闲时的预热（落子的手、终局大字……）在开局这一下动着时往后挪（web/idle-quiet.js）
 // 开窗还没停好时也不做：插在中间，入场要晚出来一截
-setIdleBusy(() => booting || lighting.held() || opening.mode() === "mist" || sliding() || bowlSwap.busy());
+setIdleBusy(() => booting || lighting.held() || opening.mode() === "mist" || sliding() || bowlSwap.busy() || boardSwap.moving || !!dry);
 /** 排着的里面能走的走掉（坐好了、墨雾散了） */
 function flushSeat() {
   if (!seatQueue.length || riteHold()) return;
@@ -932,6 +934,8 @@ function endRehearsal() {
 }
 const QUIET_TYPES = new Set(["game-start", "move", "xq-move", "go-move", "ply", "xq-ply", "go-ply", "confirm", "xq-confirm", "go-confirm", "game-end", "snap", "seal", "unseal", "draw", "xq-draw", "go-score", "undo", "ask", "rung-used", "wager-said", "wager-welch", "wager-swap", "wager-skip", "wager-grip", "wager-line", "wager-nick", "wager-ink", "xq-illegal", "deep-result"]);
 const send = (data) => {
+  // 预演另一种棋的桌面：不是真的换了，什么都不告诉插件
+  if (dry) return;
   if (data?.type === "game-end" && (data.mode === "play" || data.mode === "guide")) {
     endFresh = { game: data.game, result: data.result, resigned: !!data.resigned && !data.timeout };
     // 一盘下完：往上翻着的也不算了，对话跟到她终局说的那句
@@ -1316,7 +1320,9 @@ S.swapping = false;
  */
 const boardSwap = createBoardSwap({
   wrap: $("wrap"),
-  ready: (go) => lighting.softReady(go),
+  ready: (go) => lighting.softReady(() => lighting.drained(go)),
+  // 没有存好的画面：光影开着时先让旧桌暗完（board.css 的 bs-lamp 0.36 秒）再摆，两样同时走会顿
+  lead: () => (lighting.on() ? 400 : SWAP_OUT_MS),
   reduced: reducedMotion,
   board() {
     const b = $("board");
@@ -1327,8 +1333,10 @@ const boardSwap = createBoardSwap({
 
 /** 点了签（或者 Alt+1/2/3）。stay：焦点留在签上（签上左右键换的时候），不然换完焦点到笺上的「开始」或者棋盘。 */
 function pickKind(k, stay = false) {
-  if (switchPlan({ from: S.prefs.game, to: k }) === "same") return;
-  switchKind(k, stay);
+  endDry();
+  if (switchPlan({ from: S.prefs.game, to: k }) === "same") return false;
+  dropCovers();
+  return switchKind(k, stay);
 }
 
 /**
@@ -1339,6 +1347,11 @@ function switchKind(k, stay = false) {
   // 开窗第一遍光还没算、入场盖着：交叉淡入看不见，直接换好，光只照新的这种算一遍
   const covered = entrance.state !== "gone";
   const run = lighting.held() && covered ? (/** @type {() => void} */ out, /** @type {() => void} */ set) => (out(), set()) : boardSwap.run;
+  // 有存好的整桌画面就只淡入它：点下去只记下换了哪种、左列的签先亮，别的等淡完一起摆
+  const pic = run === boardSwap.run && !reducedMotion() && !lighting.held() ? stills.take(k) : null;
+  // 现在这桌也存一份，切回来用。有画面盖着时留到动手摆之前再抄（那时画面停着，点下去这一下轻）
+  if (!boardSwap.moving) leaving = !lighting.held() && !reducedMotion() && stillable() ? S.kind : null;
+  if (leaving && !pic) keepLeaving();
   run(
     () => {
       S.sheetPinned = false;
@@ -1347,9 +1360,11 @@ function switchKind(k, stay = false) {
       S.prefs = withKind(S.prefs, k);
       if (S.prefs.mode !== "play" && S.prefs.mode !== "guide") S.prefs.mode = "play";
       savePrefs();
-      render();
+      if (pic) renderKinds();
+      else render();
     },
     () => {
+      keepLeaving();
       const was = wasSealed;
       wasSealed = null;
       lighting.softSwap();
@@ -1365,9 +1380,174 @@ function switchKind(k, stay = false) {
       if (sheetShown()) sheetFocus();
       else $("board").focus({ preventScroll: true });
     },
-    covered,
+    covered && !pic,
+    pic,
   );
+  return !!pic;
 }
+
+// ── 换棋种用的整桌画面（web/board-stills.js）─────────────────────────────
+/** 正要离开、还没存画面的那种棋。 @type {string | null} */
+let leaving = null;
+function keepLeaving() {
+  if (leaving) stills.put(leaving);
+  leaving = null;
+}
+/** 和画面无关、或者每种棋各记各的偏好：不算进画面的条件。 */
+const STILL_SKIP = new Set(["game", "level", "levels", "tab", "collapsed", "debug", "entranceDay", "leftAt", "adaptOffered", "adaptSeen", "invite", "hintsSeen", "seenNew", "bondSeen", "talkLevel", "afterTalk", "textV"]);
+const stills = createStills({
+  copy: () => copyOf($("wrap"), true),
+  key(k) {
+    const w = $("wrap");
+    const root = document.documentElement;
+    const sky = lighting.sky();
+    const rest = Object.fromEntries(Object.entries(S.prefs).filter(([n]) => !STILL_SKIP.has(n)));
+    if (rest.mode !== "guide") rest.mode = "play";
+    const at = sealed[k] ? sealed[k].turn : k === S.kind && playingNow() ? alt().moves : -1;
+    return JSON.stringify([
+      w.clientWidth,
+      w.clientHeight,
+      window.devicePixelRatio,
+      root.classList.contains("entering"),
+      root.dataset.theme,
+      root.dataset.motion,
+      lighting.mode(),
+      // 光一天里慢慢走：差一点看不出来，揭开时淡一下就接上
+      sky ? [Math.round(sky.phase * 8), sky.weather] : null,
+      withKind(S.prefs, /** @type {any} */ (k)).level,
+      at,
+      rest,
+    ]);
+  },
+});
+/** 现在桌上的样子，下回切回来还是这样吗：新局页、正下着（会封盘）的是；复盘、看记录、做题的不是。 */
+const stillable = () => !dry && !S.review && !S.viewing && !S.branch && !S.sheetPinned && (S.npOn || playingNow()) && S.kind === S.prefs.game;
+
+/**
+ * 预演：没人动的时候，在一张和现在一模一样的抄本底下把还没有画面的那种棋真的摆一遍、抄下来，再摆回来。
+ * 一次只做一种。碰一下鼠标、按一下键、插件来了消息就先摆回来（endDry）再照常往下。
+ * 摆的时候不发消息、不换曲、不动焦点。
+ * @type {{ back: () => void } | null}
+ */
+let dry = null;
+/** 上一次有人动（鼠标、键）是什么时候。 */
+let touchedAt = 0;
+const REST_MS = 2000;
+/** 上一回看的时候入场已经走完了。 */
+let seenHere = false;
+/** 连着几次没演完就被打断：越断隔得越久再试。 */
+let dryFails = 0;
+/** 盖着的两张抄本（桌面、上沿）。 @type {HTMLElement[]} */
+let covers = [];
+function dropCovers() {
+  for (const c of covers) c.remove();
+  covers = [];
+  $("bar").classList.remove("bs-bare");
+  if (!boardSwap.moving) $("wrap").classList.remove("bs-under");
+}
+const endDry = () => dry?.back();
+for (const type of ["pointermove", "pointerdown", "wheel", "keydown"])
+  window.addEventListener(
+    type,
+    () => {
+      touchedAt = performance.now();
+      endDry();
+    },
+    { capture: true, passive: true },
+  );
+// 页面测试、看数：哪几种有能用的画面、正不正在预演
+window.__boardGamesStills = () => ({ ready: KINDS.filter((k) => stills.has(k)), dry: !!dry, covers: covers.length });
+/** 还缺画面、能预演的那一种；没有回 null。 */
+function dryNext() {
+  if (dry || booting || document.hidden || lighting.held() || !lighting.on() || reducedMotion()) return null;
+  // 入场那一页上不做（会和挑棋、入场的动画撞在一起）；收走、棋桌滑到位以后再从头数
+  const here = entrance.state === "gone" && !$("wrap").dataset.slide;
+  if (!here || !seenHere) {
+    seenHere = here;
+    touchedAt = performance.now();
+    return null;
+  }
+  if (covers.length || performance.now() - touchedAt < REST_MS * 2 ** Math.min(dryFails, 6)) return null;
+  if (!S.npOn || !stillable() || playingNow() || S.paused || S.menuOpen || pageNow()) return null;
+  if (boardSwap.moving || S.swapping || sliding() || bowlSwap.busy() || feel.busy() || cine.live() || riteHold()) return null;
+  if (!$("confirm").hidden) return null;
+  return KINDS.find((k) => k !== S.kind && !sealed[k] && !stills.has(k)) ?? null;
+}
+/** 摆成 k（预演用：只换桌面）。 */
+function layDry(/** @type {string} */ k) {
+  lighting.softSwap();
+  heldRender(() => {
+    applyKind(k);
+    S.primerAsking = hasPrimer(k) && !!primerNeed[k];
+    reThemeNow();
+    render();
+  });
+}
+async function rehearse(/** @type {string} */ k) {
+  const home = S.kind;
+  const keep = { prefs: S.prefs, feed: S.feed, lastSep: S.lastSep, recordId: S.recordId, asking: S.primerAsking, shown: S.primerShown, tab: S.prefs.tab };
+  covers = [$("wrap"), $("bar")].map((el) => {
+    const c = copyOf(el, true);
+    c.classList.add("bs-ghost", "bs-still", "bs-cover");
+    for (const b of c.querySelectorAll("[data-k]")) b.removeAttribute("data-k");
+    el.after(c);
+    return c;
+  });
+  const mine = covers;
+  $("wrap").classList.add("bs-under");
+  $("bar").classList.add("bs-bare");
+  let done = false;
+  const back = () => {
+    if (done) return;
+    done = true;
+    S.prefs = keep.prefs;
+    if (S.kind !== home) {
+      layDry(home);
+      Object.assign(S, { feed: keep.feed, lastSep: keep.lastSep, recordId: keep.recordId, primerAsking: keep.asking, primerShown: keep.shown });
+      S.prefs.tab = keep.tab;
+    }
+    dry = null;
+    render();
+  };
+  dry = { back };
+  /** 光好了、显卡也排空了；到点光还没好回 false。 @returns {Promise<boolean>} */
+  const settled = () => new Promise((end) => lighting.softReady((ok) => lighting.drained(() => end(ok)), 3000));
+  try {
+    // 抄本先画出来，底下才动
+    await nextPaint();
+    await nextPaint();
+    if (done) return;
+    S.prefs = { ...withKind(S.prefs, /** @type {any} */ (k)) };
+    if (S.prefs.mode !== "guide") S.prefs.mode = "play";
+    layDry(k);
+    // 光没好就不存（字、子还是没打光的样子），下回再来
+    if (!(await settled()) || done) return;
+    stills.put(k);
+    dryFails = -1;
+  } finally {
+    dryFails++;
+    // 隔一阵再备下一种：备的时候热气、灯火停着，别连着停
+    touchedAt = performance.now() + 1000;
+    back();
+    await settled();
+    // 这中间点了换棋种的话已经拿掉了
+    if (covers === mine) {
+      // 上沿一模一样，直接换回真的；桌面灯火晃过一点，淡着接上
+      $("bar").classList.remove("bs-bare");
+      mine[1].remove();
+      mine[0].classList.add("gone");
+      setTimeout(() => covers === mine && dropCovers(), STILL_OUT_MS);
+    }
+  }
+}
+/** 页面测试、截图里不自己预演（?stills 才开）：那里数渲染几遍、按假时钟走。 */
+const dryOn = typeof location !== "undefined" && (!navigator.webdriver || new URLSearchParams(location.search).has("stills"));
+if (dryOn)
+  setInterval(() => {
+    stills.prune();
+    const k = dryNext();
+    if (k) void rehearse(k);
+  }, 1000);
 /** 换棋种时刚封起来的那一盘（点下去封、新盘摆好时在上沿提一句；淡的时候又点了别的，留最早封的那一盘）。 */
 let wasSealed = /** @type {ReturnType<typeof sealCurrent>} */ (null);
 
@@ -2664,7 +2844,7 @@ function render() {
   syncJourneySky();
   // 菜单开着（含菜单里点进去的页）：「环境」和曲压低、压沉；换了棋种，曲跟着换组
   sound.duck(S.menuOpen || !!pageNow());
-  music.sync();
+  if (!dry) music.sync();
   const s = statusText();
   $("status").textContent = s.text;
   $("status").classList.toggle("sr-only", !!s.quiet);
@@ -6297,8 +6477,8 @@ function entranceSky() {
 entrance.sky(entranceSky());
 /** 入场停着时换棋种：糊着的棋桌先盖上（动效关着不盖），换好了揭开。 */
 function entranceSwap(/** @type {string} */ k) {
-  if (!still()) entrance.veil(true);
-  pickKind(k, true);
+  // 有存好的整桌画面（直接淡过去）就不盖
+  if (!pickKind(k, true) && !still()) entrance.veil(true);
   entrance.mark(k, bootUnfinished);
   // 第一遍光还没算好时接着盖着（openLight 算好了揭）
   boardSwap.after(() => !lighting.held() && entrance.veil(false));
@@ -6412,6 +6592,7 @@ if (cirra) {
   // 主线按下就交给系统拖，这一下的 click 不一定到：蒙层上点一下收起菜单不再靠得住，收菜单用 Esc 或左上「枰」
   for (const el of [$("veil"), $("menu"), $("side")]) cirra.drag(el);
   cirra.onMessage((m) => {
+    endDry();
     if (!m || typeof m !== "object") return;
     // 棋缘 Q2：学你、赌注、三局两胜、她提过的玩法（「bond」接着往下走）
     if (onQ2(m) && m.type !== "bond") return render();

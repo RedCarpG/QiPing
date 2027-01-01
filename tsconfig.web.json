@@ -23,6 +23,7 @@
     "web/board-edge.js",
     "web/board-loading.js",
     "web/board-slide.js",
+    "web/board-stills.js",
     "web/board-view.js",
     "web/board-wash.js",
     "web/bond-view.js",

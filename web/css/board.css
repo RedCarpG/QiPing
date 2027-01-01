@@ -582,7 +582,7 @@ button.why::after {
   display: none;
 }
 
-/* ── 换棋种（web/board-loading.js createBoardSwap）：#wrap 抄一份（.bs-ghost）盖着慢慢淡到一半，真的那个藏着照新棋种排；
+/* ── 换棋种（web/board-loading.js createBoardSwap）：有存好的整桌画面就只淡入它（.bs-still），摆好了再淡没。没有时：#wrap 抄一份（.bs-ghost）盖着慢慢淡到一半，真的那个藏着照新棋种排；
    新盘摆好后交叉淡入（真的从 0 浮上来、抄的那份淡没）；等过 1 秒还没好才在旧盘上淡淡画出新盘的线（.bs-hint）──
    左列的签不在 #wrap 里，不跟着淡。都是 CSS 动画（合成线程上走，摆新盘时主线程堵着也停得住、照播）；
    时长和 board-loading.js 的 SWAP_OUT_MS / SWAP_IN_MS / HINT_MS 一致（0.3 秒、0.5 秒：比换页的 0.35 秒上限长，是例外，见 board-games-feel.md §4.8「例外：换棋种」）。
@@ -605,13 +605,13 @@ button.why::after {
     bs-gone 0.5s ease-in-out both;
 }
 /* 光影开着：这一块自己就是一整张打好光的木桌，底下那张浅色的纸平时看不见。淡到半透明会透出纸来，整屏闪一下白。
-   所以抄的那份一直不透明，只像灯暗下去一点（暗得比摆新盘久，等着时不会停住）；新的在它底下摆好了就是全的，抄的那份淡没 */
+   所以抄的那份一直不透明，只像灯暗下去一点（暗完才开始摆，摆的时候显卡占满，动画会顿）；新的在它底下摆好了就是全的，抄的那份淡没 */
 .bs-ghost:has(#stage.lit) {
-  animation: bs-lamp 0.9s ease-out both;
+  animation: bs-lamp 0.36s ease-in-out both;
 }
 .bs-ghost.gone:has(#stage.lit) {
   animation:
-    bs-lamp 0.9s ease-out both,
+    bs-lamp 0.36s ease-in-out both,
     bs-gone 0.5s ease-in-out both;
 }
 /* isolation：里面的右栏有自己的层次，不圈住会浮到抄的那份上面，新字先冒出来 */
@@ -619,6 +619,27 @@ button.why::after {
   animation: none;
   transition: none;
   isolation: isolate;
+}
+.bs-ghost.bs-still,
+.bs-ghost.bs-still:has(#stage.lit) {
+  animation: bs-rise 0.45s ease-in-out both;
+  will-change: opacity;
+}
+.bs-ghost.bs-still.gone,
+.bs-ghost.bs-still.gone:has(#stage.lit) {
+  animation: bs-gone 0.2s ease-out both;
+}
+/* 预演时盖着的那张：和底下一模一样，直接就在 */
+.bs-ghost.bs-cover:not(.gone) {
+  animation: none !important;
+}
+.bs-bare {
+  opacity: 0 !important;
+  transition: none !important;
+}
+#wrap.bs-under {
+  isolation: isolate;
+  transition: none;
 }
 .bs-ghost * {
   animation: none !important;
