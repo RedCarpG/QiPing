@@ -384,6 +384,24 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.close();
   });
 
+  it("棋桌还糊着就挑别的棋：马上有点上了的样子，光只照新的那种算一遍，算好才收走", { timeout: 60_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 720, height: 480 }, deviceScaleFactor: 1 });
+    await pauseClock(page, new Date("2026-11-22T12:00:01"));
+    await page.goto(`${base}?${litQuery}&entrance`);
+    await page.waitForFunction(() => !!window.__deliver);
+    const first = await page.evaluate((p) => {
+      window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" });
+      document.querySelector('.boot-pick[data-pick="go"]').click();
+      const e = document.getElementById("boot");
+      return { picking: e.classList.contains("picking"), last: document.querySelector(".boot-pick.last").dataset.pick, say: getComputedStyle(document.querySelector(".boot-say")).display, composes: window.__boardGamesLighting.stats().composes };
+    }, PREFS);
+    expect(first).toEqual({ picking: true, last: "go", say: "block", composes: 0 });
+    await page.waitForFunction(() => document.getElementById("boot").classList.contains("gone"));
+    expect((await stats(page)).composes).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.dataset.game)).toBe("go");
+    await page.close();
+  });
+
   it("新局页上闲着时先画好开局以后的窗影：点「开始」、棋盘滑到正中，不再画窗影", { timeout: 60_000 }, async () => {
     const page = await open();
     await page.clock.runFor(4000);

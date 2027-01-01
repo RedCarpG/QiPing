@@ -885,6 +885,22 @@ html[data-open-max="wait"] body {
 .boot.wait .boot-say {
   display: none;
 }
+/* 挑了、左边还没摆好：别的签淡下去，「摆棋盘」和三个点再出来（等不到 0.2 秒的不闪一下） */
+.boot.picking .boot-pick {
+  cursor: default;
+}
+.boot.picking .boot-pick:not(.last) {
+  opacity: 0.2;
+}
+.boot.wait.picking .boot-say {
+  display: block;
+  animation: boot-say-in 0.25s ease 0.2s backwards;
+}
+@keyframes boot-say-in {
+  from {
+    opacity: 0;
+  }
+}
 .boot-say i {
   display: inline-block;
   width: 0.28rem;

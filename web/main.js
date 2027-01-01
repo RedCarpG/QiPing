@@ -301,6 +301,7 @@ const lighting = createLighting({
   busy: () => feel.busy() || sliding() || cine.live(),
   // 木纹贴图和偏好都到了才算第一遍光（openLight）
   hold: true,
+  gap: () => pickFrame,
   // 新局页上：开局时棋盘往右挪多少（大小不变才算得准）
   nextX: () => (npTo && npTo.side === $("board").clientWidth ? npTo.dx : 0),
 });
@@ -1332,7 +1333,9 @@ function pickKind(k, stay = false) {
  * 难度换成那种棋记的那一份；启蒙、残局、游历不带过去；第一次下那种棋她问「会下吗」。
  */
 function switchKind(k, stay = false) {
-  boardSwap.run(
+  // 开窗第一遍光还没算、入场盖着：交叉淡入看不见，直接换好，光只照新的这种算一遍
+  const run = lighting.held() && entrance.state !== "gone" ? (/** @type {() => void} */ out, /** @type {() => void} */ set) => (out(), set()) : boardSwap.run;
+  run(
     () => {
       S.sheetPinned = false;
       const was = sealCurrent();
@@ -6233,6 +6236,7 @@ const entrance = createEntrance({
   },
   // 挑了：还没换成那种棋的先换，换完（淡入也走完）这一页才收走
   prepare(k, done) {
+    if (lighting.held()) pickFrame = nextPaint();
     if (k !== S.prefs.game && KINDS.includes(k)) entranceSwap(k);
     boardSwap.after(() => whenLit(done));
   },
@@ -6309,6 +6313,24 @@ function unfinishedKind() {
 const startup = { wood: null, asked: false, busy: false };
 /** 等第一遍光算好再做的（挑了棋、要收走入场）。 @type {(() => void)[]} */
 const litWaits = [];
+/** 光还没算就挑了签：挑中的样子画出来了没有（算光要堵一阵，先让人看见点上了）。 @type {Promise<void> | null} */
+let pickFrame = null;
+/** 等下一帧画出来；窗口看不见、帧一直不来时最多等 500 毫秒。 @returns {Promise<void>} */
+const nextPaint = () =>
+  new Promise((ok) => {
+    const done = () => ok();
+    requestAnimationFrame(() => {
+      const ch = new MessageChannel();
+      ch.port1.onmessage = () => {
+        ch.port1.close();
+        done();
+      };
+      ch.port2.postMessage(0);
+    });
+    const sch = /** @type {any} */ (globalThis).scheduler;
+    if (typeof sch?.postTask === "function") sch.postTask(done, { delay: 500, priority: "user-blocking" });
+    else setTimeout(done, 500);
+  });
 /** 第一遍光算好了（或者不用算）就做，没有就等着。 */
 function whenLit(/** @type {() => void} */ fn) {
   if (lighting.held()) litWaits.push(fn);
@@ -6331,6 +6353,7 @@ async function openLight(force = false) {
   startup.busy = true;
   try {
     if (startup.wood) await lighting.warmWood();
+    await pickFrame;
   } finally {
     lighting.release();
     if (startup.wood) useWood();

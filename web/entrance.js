@@ -185,6 +185,8 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
   const pick = (/** @type {string} */ k) => {
     if (state !== "waiting") return;
     state = "picking";
+    // 左边还要等一会儿（棋桌没摆好、正换棋种）：别的签淡下去，底下「摆棋盘」三个点，看得出点上了（base.css 的 .picking）
+    el.classList.add("picking");
     if (hover) win?.clearTimeout(hover);
     hover = 0;
     for (const b of picks) b.setAttribute("aria-disabled", "true");

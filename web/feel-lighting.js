@@ -1542,9 +1542,10 @@ export function litFor(canvas) {
  * @param {{ lit: HTMLCanvasElement, board: HTMLCanvasElement, stage: HTMLElement, wrap: HTMLElement,
  *   now?: () => Date, timer?: (f: () => void, ms: number) => any, clearTimer?: (id: any) => void, dpr?: () => number,
  *   allowSoftware?: boolean, gl?: boolean, onMode?: (mode: string) => void, onLight?: () => void, doc?: Document,
- *   setting?: string, motion?: () => string, random?: () => number, busy?: () => boolean }} o
+ *   setting?: string, motion?: () => string, random?: () => number, busy?: () => boolean, gap?: () => Promise<void> | null }} o
  *   onLight：算过一次光以后（微任务里）叫，让 board-view 重画记号那一层
  *   busy：效果层在播没有（闲时预热子的小图 warmSprites 让开）
+ *   gap：开窗分段画木纹（warmWood）时，每段之间再等它一下
  *   setting：光影那一项设置（LIGHTINGS，默认 live）；motion：动效（normal / less / off，「关」时不淡变、不闪电）
  */
 /**
@@ -2620,23 +2621,27 @@ export function createLighting(o) {
   let held = !!o.hold;
   /**
    * 木纹铺的桌面、底板先画好，一段一张：画布攒着的笔画到头一次用才真的落到像素上，几张大图挤在合成那一段里要堵近一秒。
-   * 两段之间让出来（yieldTask），页面照常出帧。
+   * 两段之间让出来（yieldTask）；刚挑了签的，等那一帧画出来再接着（o.gap：最高那一档的任务排在出帧前面，不等就一直画不出）。
    */
+  const gap = async () => {
+    await yieldTask();
+    await o.gap?.();
+  };
   async function warmWood() {
     if (mode !== "gl") return;
     // 先让出来：叫的那一段（入场停好、签能点）先做完
-    await yieldTask();
+    await gap();
     const paint = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 1, 1);
     const t = tableWood();
     for (const c of t ? [t.alb, t.hgt, t.gls] : []) {
-      await yieldTask();
+      await gap();
       paint(c);
     }
-    await yieldTask();
+    await gap();
     // 底板小得多，三张一起
     const s = slabWood();
     for (const c of s ? [s.alb, s.hgt, s.gls] : []) paint(c);
-    await yieldTask();
+    await gap();
   }
 
   /** 盘的厚度（像素）：木棋墩厚、纸面盘的薄板薄。 */
