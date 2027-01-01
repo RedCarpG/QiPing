@@ -282,13 +282,16 @@ export function createEntrance({ el, still, onPick = () => {}, onStage = () => {
     /** 左边正换棋种：糊着的棋桌盖上来（像镜头失焦），换好了再揭开（对上焦）。 */
     veil(/** @type {boolean} */ on) {
       el.classList.toggle("boot-swap", on && state !== "gone");
+      // 棋桌摆好了：「摆棋盘」淡掉；已经挑了的马上就收走，留着
+      if (!on && state !== "picking") el.classList.remove("settling");
     },
-    /** 摆好了：wait 停着等你挑，不然直接淡掉。 */
-    ready(/** @type {boolean} */ wait) {
+    /** 摆好了：wait 停着等你挑，不然直接淡掉；settling：签先能点，棋桌还没摆好（「摆棋盘」接着留着）。 */
+    ready(/** @type {boolean} */ wait, settling = false) {
       if (state !== "loading") return;
       if (!wait) return leave();
       state = "waiting";
       el.classList.add("wait");
+      el.classList.toggle("settling", settling);
       // 底下的棋桌先藏着，只露出桌面的底子；挑了再淡进来
       doc.documentElement.classList.add("entering");
       onStage(true);

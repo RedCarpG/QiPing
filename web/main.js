@@ -22,7 +22,7 @@ import { setCoordsQuiet } from "./coord-label.js";
 import { slipsAnim } from "./slips-anim.js";
 import { boardReach, setSlipEdge, slipEdge, slipLine } from "./board-edge.js";
 import { bindFinish, createFeel } from "./feel.js";
-import { createLighting, edgesOf, isLighting, isSoftware, useLighting } from "./feel-lighting.js";
+import { createLighting, edgesOf, isLighting, isSoftware, useLighting, yieldTask } from "./feel-lighting.js";
 import { loadWoods } from "./feel-wood.js";
 import { clearMaterial } from "./feel-material.js";
 import { createOpening } from "./feel-open.js";
@@ -6319,14 +6319,8 @@ let pickFrame = null;
 const nextPaint = () =>
   new Promise((ok) => {
     const done = () => ok();
-    requestAnimationFrame(() => {
-      const ch = new MessageChannel();
-      ch.port1.onmessage = () => {
-        ch.port1.close();
-        done();
-      };
-      ch.port2.postMessage(0);
-    });
+    // 画完排最高那一档接着：这时插件送来的消息正排着一串，普通的任务要等它们都走完
+    requestAnimationFrame(() => void yieldTask().then(done));
     const sch = /** @type {any} */ (globalThis).scheduler;
     if (typeof sch?.postTask === "function") sch.postTask(done, { delay: 500, priority: "user-blocking" });
     else setTimeout(done, 500);
@@ -6388,7 +6382,7 @@ function bootDone() {
   entrance.sky(entranceSky());
   bootUnfinished = unfinishedKind();
   entrance.mark(S.prefs.game, bootUnfinished);
-  entrance.ready(wait);
+  entrance.ready(wait, held);
   if (held) entrance.veil(true);
 }
 

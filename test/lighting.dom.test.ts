@@ -393,9 +393,9 @@ describe.skipIf(!pw)("光照层（页面）", () => {
       window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" });
       document.querySelector('.boot-pick[data-pick="go"]').click();
       const e = document.getElementById("boot");
-      return { picking: e.classList.contains("picking"), last: document.querySelector(".boot-pick.last").dataset.pick, say: getComputedStyle(document.querySelector(".boot-say")).display, composes: window.__boardGamesLighting.stats().composes };
+      return { picking: e.classList.contains("picking"), settling: e.classList.contains("settling"), last: document.querySelector(".boot-pick.last").dataset.pick, say: getComputedStyle(document.querySelector(".boot-say")).opacity, composes: window.__boardGamesLighting.stats().composes };
     }, PREFS);
-    expect(first).toEqual({ picking: true, last: "go", say: "block", composes: 0 });
+    expect(first).toEqual({ picking: true, settling: true, last: "go", say: "1", composes: 0 });
     await page.waitForFunction(() => document.getElementById("boot").classList.contains("gone"));
     expect((await stats(page)).composes).toBe(1);
     expect(await page.evaluate(() => document.documentElement.dataset.game)).toBe("go");

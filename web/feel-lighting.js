@@ -1552,7 +1552,7 @@ export function litFor(canvas) {
  * 让出一段：排一个新任务。有 scheduler 用最高那一档（排在别的任务、预热前面，开窗不会被插队拖慢），没有用 MessageChannel；
  * 两样都不受定时器最短 4 毫秒和页面测试假时钟的影响。
  */
-const yieldTask = () =>
+export const yieldTask = () =>
   new Promise((ok) => {
     const sch = /** @type {any} */ (globalThis).scheduler;
     if (typeof sch?.postTask === "function") return void sch.postTask(() => ok(undefined), { priority: "user-blocking" });

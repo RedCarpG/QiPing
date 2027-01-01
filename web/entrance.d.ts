@@ -31,7 +31,7 @@ export function createEntrance(o: {
   sky(band: "day" | "dusk" | "night"): void;
   mark(kind: string, unfinished?: string | null): void;
   veil(on: boolean): void;
-  ready(wait: boolean): void;
+  ready(wait: boolean, settling?: boolean): void;
   leave(): void;
   readonly state: "loading" | "waiting" | "picking" | "gone";
 };

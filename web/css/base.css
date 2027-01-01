@@ -882,24 +882,31 @@ html[data-open-max="wait"] body {
   letter-spacing: var(--ls-wide);
   color: var(--sky-say);
 }
+/* 停着等挑时不显示；棋桌还没摆好（.settling）接着留着，摆好了淡掉。挑了以后左边还在换（.picking）再出来，等不到 0.2 秒的不闪一下 */
 .boot.wait .boot-say {
-  display: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
 }
-/* 挑了、左边还没摆好：别的签淡下去，「摆棋盘」和三个点再出来（等不到 0.2 秒的不闪一下） */
+.boot.wait.settling .boot-say {
+  opacity: 1;
+}
+.boot.wait.picking .boot-say {
+  opacity: 1;
+  transition-delay: 0.2s;
+}
+.boot.wait:not(.settling, .picking) .boot-say i {
+  animation: none;
+}
+/* 没挑就收走的（聊天里叫的开局）：淡掉时不再冒出来 */
+.boot.out:not(.settling, .picking) .boot-say {
+  opacity: 0;
+}
+/* 挑了：别的签淡下去 */
 .boot.picking .boot-pick {
   cursor: default;
 }
 .boot.picking .boot-pick:not(.last) {
   opacity: 0.2;
-}
-.boot.wait.picking .boot-say {
-  display: block;
-  animation: boot-say-in 0.25s ease 0.2s backwards;
-}
-@keyframes boot-say-in {
-  from {
-    opacity: 0;
-  }
 }
 .boot-say i {
   display: inline-block;

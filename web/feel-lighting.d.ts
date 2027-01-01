@@ -103,6 +103,8 @@ export function reliefStone(hg: any, mg: any, e: any, top: number, x: number, y:
 export function reliefPiece(hg: any, mg: any, e: any, top: number, x: number, y: number, r: number, text: string | null, font: string): void;
 export const SOFTWARE: RegExp;
 export function isSoftware(gl: any): boolean;
+/** 让出一段：排一个最高那一档的新任务。 */
+export const yieldTask: () => Promise<void>;
 export type Quality = { name: string; steps: number; stepMul: number; dirs: number; res: number; sprite: number };
 export const QUALITY: Readonly<{ fine: Quality; low: Quality }>;
 export function createGl(cv: any, o?: { allowSoftware?: boolean; quality?: Quality; timer?: (f: () => void, ms: number) => unknown; ready?: () => boolean }): any;
