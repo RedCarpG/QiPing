@@ -2356,7 +2356,8 @@ export function createLighting(o) {
     if (day && wDay > 0) {
       const gb = goboOf(day);
       if (gb) {
-        const d = gb.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, gb.width, gb.height).data;
+        // 拼窗影时读回来过的那份（packGobo）就是它的红通道：不再读一遍，显卡忙着时一读要等几十毫秒
+        const d = goboMeta.get(gb)?.parts.px?.F ?? gb.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, gb.width, gb.height).data;
         const q = GOBO_SCALE;
         goboLum = (x, y) => {
           const gx = Math.min(gb.width - 1, Math.max(0, Math.floor(x * q)));
@@ -2623,6 +2624,8 @@ export function createLighting(o) {
    */
   async function warmWood() {
     if (mode !== "gl") return;
+    // 先让出来：叫的那一段（入场停好、签能点）先做完
+    await yieldTask();
     const paint = (c) => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, 1, 1);
     const t = tableWood();
     for (const c of t ? [t.alb, t.hgt, t.gls] : []) {

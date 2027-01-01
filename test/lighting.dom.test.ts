@@ -359,6 +359,31 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await page.close();
   });
 
+  it("入场停着等你挑：不等第一遍光，签先能点、糊着的棋桌盖着；这时挑了，光算好才收走入场", { timeout: 60_000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 720, height: 480 }, deviceScaleFactor: 1 });
+    await pauseClock(page, new Date("2026-11-22T12:00:01"));
+    await page.goto(`${base}?${litQuery}&entrance`);
+    await page.waitForFunction(() => !!window.__deliver);
+    const look = () => {
+      const e = document.getElementById("boot");
+      return { wait: e.classList.contains("wait"), veil: e.classList.contains("boot-swap"), gone: e.classList.contains("gone"), composes: window.__boardGamesLighting.stats().composes };
+    };
+    const first = await page.evaluate(
+      ([p, fn]: [unknown, string]) => {
+        window.__deliver({ type: "prefs", prefs: p, talkLevel: "normal" });
+        const at = window.eval(`(${fn})()`);
+        document.querySelector('.boot-pick[data-pick="gomoku"]').click();
+        return [at, window.eval(`(${fn})()`)];
+      },
+      [PREFS, look.toString()] as [unknown, string],
+    );
+    expect(first[0]).toEqual({ wait: true, veil: true, gone: false, composes: 0 });
+    expect(first[1]).toEqual({ wait: true, veil: true, gone: false, composes: 0 });
+    await page.waitForFunction(() => document.getElementById("boot").classList.contains("gone"));
+    expect((await page.evaluate(look)).composes).toBeGreaterThan(0);
+    await page.close();
+  });
+
   it("新局页上闲着时先画好开局以后的窗影：点「开始」、棋盘滑到正中，不再画窗影", { timeout: 60_000 }, async () => {
     const page = await open();
     await page.clock.runFor(4000);
@@ -390,7 +415,7 @@ describe.skipIf(!pw)("光照层（页面）", () => {
     await settle(page);
     expect(await mode(page)).toEqual({ mode: "2d", lit: false });
     expect(await page.evaluate(() => getComputedStyle(document.getElementById("lit")).display)).toBe("none");
-    expect(await stats(page)).toEqual({ renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0, spriteReads: 0 });
+    expect(await stats(page)).toEqual({ renders: 0, renderMs: 0, composes: 0, composeMs: 0, sprites: 0, spriteReads: 0, gobos: 0 });
     // 子画在 #board 上（中间那颗黑子的位置不透明）
     const alpha = await page.evaluate(() => {
       const c = document.getElementById("board");

@@ -147,6 +147,7 @@ describe.skipIf(!pw)("右上的收起、放大（页面）", () => {
     let page = await load();
     expect(await shown(page)).toBe(false);
     expect(await page.evaluate(() => window.getComputedStyle(document.documentElement).backgroundImage)).toBe("none");
+    expect(await page.evaluate(() => window.getComputedStyle(document.documentElement).colorScheme)).toBe("light");
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.waitForFunction(() => !document.documentElement.dataset.openMax);
     expect(await shown(page)).toBe(true);

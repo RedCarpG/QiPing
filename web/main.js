@@ -447,7 +447,7 @@ let ritePending = false;
 const riteHold = () => ritePending || opening.mode() === "mist" || sliding() || bowlSwap.busy();
 // 空闲时的预热（落子的手、终局大字……）在开局这一下动着时往后挪（web/idle-quiet.js）
 // 开窗还没停好时也不做：插在中间，入场要晚出来一截
-setIdleBusy(() => booting || opening.mode() === "mist" || sliding() || bowlSwap.busy());
+setIdleBusy(() => booting || lighting.held() || opening.mode() === "mist" || sliding() || bowlSwap.busy());
 /** 排着的里面能走的走掉（坐好了、墨雾散了） */
 function flushSeat() {
   if (!seatQueue.length || riteHold()) return;
@@ -6234,7 +6234,7 @@ const entrance = createEntrance({
   // 挑了：还没换成那种棋的先换，换完（淡入也走完）这一页才收走
   prepare(k, done) {
     if (k !== S.prefs.game && KINDS.includes(k)) entranceSwap(k);
-    boardSwap.after(done);
+    boardSwap.after(() => whenLit(done));
   },
   onPick() {
     S.prefs.entranceDay = dayOf(new Date());
@@ -6290,7 +6290,8 @@ function entranceSwap(/** @type {string} */ k) {
   if (!still()) entrance.veil(true);
   pickKind(k, true);
   entrance.mark(k, bootUnfinished);
-  boardSwap.after(() => entrance.veil(false));
+  // 第一遍光还没算好时接着盖着（openLight 算好了揭）
+  boardSwap.after(() => !lighting.held() && entrance.veil(false));
 }
 let booting = true;
 /** 好了那一刻哪种棋有没下完的（入场那枚「续」；指着别的签换过去时不跟着变）。 @type {string | null} */
@@ -6306,6 +6307,13 @@ function unfinishedKind() {
 /** 开窗的两样：木纹贴图读完没有（null 还没，true 读到，false 读不到）、偏好到了没有。 */
 /** @type {{ wood: boolean | null, asked: boolean, busy: boolean }} */
 const startup = { wood: null, asked: false, busy: false };
+/** 等第一遍光算好再做的（挑了棋、要收走入场）。 @type {(() => void)[]} */
+const litWaits = [];
+/** 第一遍光算好了（或者不用算）就做，没有就等着。 */
+function whenLit(/** @type {() => void} */ fn) {
+  if (lighting.held()) litWaits.push(fn);
+  else fn();
+}
 /** 木纹还没到时最多等多久（毫秒），到点照程序纹理先开。 */
 const WOOD_WAIT_MS = 2500;
 /** 木纹贴图读好了：盘面、摆件的小图缓存作废，整个重画一次。 */
@@ -6315,8 +6323,8 @@ function useWood() {
   reTheme();
 }
 /**
- * 光影开着时，开窗只算一遍光：木纹、偏好都到了，先把铺桌面的几张大图分几段画好，再放开光照层、重画、收入场，
- * 这几样同在一段里，只合成一次。
+ * 光影开着时，开窗只算一遍光：木纹、偏好都到了，先把铺桌面的几张大图分几段画好，再放开光照层、重画，只合成一次。
+ * 入场停着等你挑的时候不等它：签先能点，窗里那张糊着的棋桌（entrance.veil）盖到光算好；直接淡掉的等算好了再淡。
  */
 async function openLight(force = false) {
   if (!lighting.held() || startup.busy || !(force || (startup.asked && startup.wood !== null))) return;
@@ -6328,28 +6336,37 @@ async function openLight(force = false) {
     if (startup.wood) useWood();
     else render();
     if (startup.asked) bootDone();
+    // 光在这一段末尾（微任务）才算：排在它后面再揭开、收走
+    queueMicrotask(() => {
+      boardSwap.after(() => entrance.veil(false));
+      for (const fn of litWaits.splice(0)) fn();
+    });
   }
 }
 // 偏好一直没来（插件那边出错）：入场 12 秒后自己淡掉（base.css 的 boot-fail），那以前把棋盘画出来
 setTimeout(() => openLight(true), 8000);
 function bootDone() {
   if (!booting) return;
-  if (lighting.held()) {
-    if (!startup.asked) setTimeout(() => openLight(true), WOOD_WAIT_MS);
+  const automated = typeof navigator !== "undefined" && !!navigator.webdriver;
+  const forced = typeof location !== "undefined" && new URLSearchParams(location.search).has("entrance");
+  const wait = !entranceSkip && shouldWait({ today: dayOf(new Date()), seenDay: S.prefs.entranceDay, now: Date.now(), leftAt: S.prefs.leftAt, automated, forced, late: performance.now() > LATE_MS });
+  const held = lighting.held();
+  if (held && !startup.asked) {
     startup.asked = true;
+    setTimeout(() => openLight(true), WOOD_WAIT_MS);
     openLight();
-    return;
   }
+  // 不停着等你挑的：光算好再淡掉（openLight 回头再叫）
+  if (held && !wait) return;
   // 光影关着开的窗不用等；也放开，之后打开光影才画得出来
-  lighting.release();
+  if (!held) lighting.release();
   booting = false;
   openProbe.bootMark("ready");
   entrance.sky(entranceSky());
   bootUnfinished = unfinishedKind();
   entrance.mark(S.prefs.game, bootUnfinished);
-  const automated = typeof navigator !== "undefined" && !!navigator.webdriver;
-  const forced = typeof location !== "undefined" && new URLSearchParams(location.search).has("entrance");
-  entrance.ready(!entranceSkip && shouldWait({ today: dayOf(new Date()), seenDay: S.prefs.entranceDay, now: Date.now(), leftAt: S.prefs.leftAt, automated, forced, late: performance.now() > LATE_MS }));
+  entrance.ready(wait);
+  if (held) entrance.veil(true);
 }
 
 /** 窗口藏起来、页面卸掉时记下这一刻（偏好的 leftAt）：隔 30 分钟以上再打开，入场停着等你挑。偏好还没到时不发（不拿默认的盖掉插件的）。 */
@@ -6672,7 +6689,7 @@ if (cirra) {
         // 不是你自己打开的（聊天里叫的、休息提醒）：入场不等你挑
         if (typeof m.by === "string" && m.by !== "you") {
           entranceSkip = true;
-          if (entrance.state === "waiting") entrance.leave();
+          if (entrance.state === "waiting") whenLit(() => entrance.leave());
         }
         // 休息提醒的「玩一局」（主线 game.breakRound）：不开整局，开一道五子棋的题（docs/board-games/bond.md §3.7）；正下着的不打断
         if (m.by === "break") {

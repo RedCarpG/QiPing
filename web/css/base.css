@@ -255,6 +255,8 @@ body {
    有底色的话只盖住左上角，右边、下边露黑；小窗是透明的，不画就看不见，等变大了一次露出来 */
 html[data-open-max="wait"] {
   background: none;
+  /* Cirra 窗口里放页面的那层是 normal；这边是 dark 的话浏览器会给页面垫一层不透明的深色，上面那句去不掉 */
+  color-scheme: light !important;
 }
 html[data-open-max="wait"] body {
   visibility: hidden;
