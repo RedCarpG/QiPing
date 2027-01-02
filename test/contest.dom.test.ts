@@ -33,7 +33,7 @@ describe.skipIf(!pw)("争一手（页面）", () => {
   });
 
   const sent = (page: Page, type: string) => page.evaluate((t: string) => window.__sent.filter((m: Msg) => m.type === t), type);
-  /** 转折点那几行字、点的样子、纸签上的字（没有是 null）。 */
+  /** 转折点那几行字、点的样子、纸签上的字（没有是 null；只画三个点的取读屏名）。 */
   const rows = (page: Page) =>
     page.evaluate(() =>
       // 记谱里带点的那几手（转折点）：字是悬停的那一句（转折点整句）
@@ -42,7 +42,7 @@ describe.skipIf(!pw)("争一手（页面）", () => {
         // 那一行是短写法（「5 L4 不算错」），整句在 title
         title: li.querySelector("button").title,
         dot: li.querySelector(".dot").className.replace("dot ", ""),
-        slip: document.querySelector(`#rv-points .rv-slip > [data-turn="${li.dataset.turn}"]`)?.textContent.trim() ?? null,
+        slip: ((b: any) => (b ? b.textContent.trim() || b.getAttribute("aria-label") : null))(document.querySelector(`#rv-points .rv-slip > [data-turn="${li.dataset.turn}"]`)),
       })),
     );
   const talk = (page: Page) => page.evaluate(() => [...document.querySelectorAll("#rv-talk > *")].map((e: any) => e.textContent.trim()));
@@ -73,6 +73,9 @@ describe.skipIf(!pw)("争一手（页面）", () => {
     await page.evaluate(() => (document.querySelector(`#rv-points .rv-slip > [data-turn="${(document.querySelectorAll("#rv-points .cell.tp")[1] as any).dataset.turn}"]`) as any).click());
     // 深算切片跑（setTimeout 排的），假时钟不走就还在想
     expect((await rows(page))[1].slip).toBe("她在想");
+    // 签上只有三个点（写全了会把着法挤歪），画得出来
+    const dots = await page.evaluate(() => [...document.querySelectorAll("#rv-points .contest.thinking .think i")].map((i: any) => i.getBoundingClientRect().width > 2 && i.getBoundingClientRect().height > 2));
+    expect(dots).toEqual([true, true, true]);
     expect(await page.evaluate(() => window.__boardGames().review.at)).toBe(7);
     expect(await talk(page)).toContain("这一手我不服。");
     expect(await sent(page, "contest")).toEqual([]);

@@ -39,7 +39,7 @@ describe.skipIf(!pw)("再想一手（页面）", () => {
       [...document.querySelectorAll("#rv-points .cell.tp")].map((li: any) => ({
         t: li.querySelector("button.mv").title,
         dot: li.querySelector(".dot").className.replace("dot ", ""),
-        slip: document.querySelector(`#rv-points .rv-slip > [data-turn="${li.dataset.turn}"]`)?.textContent.trim() ?? null,
+        slip: ((b: any) => (b ? b.textContent.trim() || b.getAttribute("aria-label") : null))(document.querySelector(`#rv-points .rv-slip > [data-turn="${li.dataset.turn}"]`)),
       })),
     );
   /** 左边对话里复盘问她的那一块（她讲过的在这里，不在小笺里）。 */
