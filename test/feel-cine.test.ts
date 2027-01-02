@@ -186,24 +186,33 @@ describe("接到页面上", () => {
     const s = setup(animate);
     const { cine } = s;
     expect(cine.rehearse("off")).toBe(false);
-    expect(cine.rehearse("normal")).toBe(true);
+    // 放到一半人按下去：马上收干净，还要补
+    const warm: boolean[] = [];
+    expect(cine.rehearse("normal", () => warm.push(cine.warm()))).toBe(true);
     expect(live).toBe(3);
     expect(cine.live()).toBe(false);
     expect(cine.rehearse("normal")).toBe(false);
-    s.step(CINE_REHEARSE.ms + 32);
-    expect(live).toBe(0);
-    expect(s.wrap.style.willChange).toBe("");
-    expect(s.spinning()).toBe(false);
-    // 放到一半人按下去：马上收干净，告诉外面没画够
-    const drawn: boolean[] = [];
-    cine.rehearse("normal", (ok) => drawn.push(ok));
     s.step(16);
     s.listeners.pointerdown!();
     expect(live).toBe(0);
     expect(s.spinning()).toBe(false);
-    expect(drawn).toEqual([false]);
-    cine.rehearse("normal", (ok) => drawn.push(ok));
+    expect(warm).toEqual([false]);
+    // 补的那次放完：收干净，不用再放
+    expect(cine.rehearse("normal", () => warm.push(cine.warm()))).toBe(true);
     s.step(CINE_REHEARSE.ms + 32);
-    expect(drawn).toEqual([false, true]);
+    expect(live).toBe(0);
+    expect(s.wrap.style.willChange).toBe("");
+    expect(s.spinning()).toBe(false);
+    expect(warm).toEqual([false, true]);
+  });
+
+  it("播过一次真的镜头就不用预演了；没有 animate 的也不用", () => {
+    expect(setup().cine.warm()).toBe(true);
+    const s = setup(() => ({ cancel() {}, pause() {}, currentTime: 0 }));
+    expect(s.cine.warm()).toBe(false);
+    s.cine.open("normal");
+    s.step(CINE_OPEN_DUR + 100);
+    expect(s.cine.live()).toBe(false);
+    expect(s.cine.warm()).toBe(true);
   });
 });

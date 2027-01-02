@@ -78,10 +78,13 @@ const renders = (page: Page): Promise<number> => page.evaluate('import("/feel-ma
     if (game === "go") await page.evaluate(() => (window.__boardGamesSetup([40, 41, 30, 50], { game: "go", size: 9 }), window.__boardGamesHush()));
     if (game === "xiangqi") await xqSetup(page, ROOK_TAKES);
     await settle(page);
+    // 开窗后闲时的镜头预演只放一次（web/main.js 的 warmCine）：等它放完再数，之后不许再有
+    for (let i = 0; i < 50 && !(await page.evaluate(() => window.__boardGamesCine.warm())); i++) await page.clock.runFor(100);
+    expect(await page.evaluate(() => window.__boardGamesCine.warm())).toBe(true);
     const r0 = await renders(page);
     expect(r0).toBeGreaterThan(0);
     const f0 = await rafN(page);
-    await page.clock.runFor(3000);
+    await page.clock.runFor(6000);
     expect(await rafN(page)).toBe(f0);
     // 窗口失焦、她说完话之类会让侧边栏重画、棋盘重画同一个局面：小图都是缓存的
     await page.evaluate(() => window.__boardGamesHush());

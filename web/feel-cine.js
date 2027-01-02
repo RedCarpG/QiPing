@@ -77,7 +77,7 @@ export function cineAt(kind, t, motion) {
 export const holdOf = (scene, motion) => (motion === "normal" && (scene === "win" || scene === "lose") ? CINE.hold : 0);
 
 /**
- * @typedef {{ at: (kind: "end" | "open", t: number, motion: string) => void, reset: () => void, open: (motion: string, onDone?: () => void) => void, rehearse: (motion: string, onDone?: (drawn: boolean) => void) => boolean, live: () => boolean, finish: () => void }} Cine
+ * @typedef {{ at: (kind: "end" | "open", t: number, motion: string) => void, reset: () => void, open: (motion: string, onDone?: () => void) => void, rehearse: (motion: string, onDone?: () => void) => boolean, warm: () => boolean, live: () => boolean, finish: () => void }} Cine
  */
 
 /**
@@ -102,6 +102,8 @@ export function createCine(o) {
   });
   let on = false;
   /** 正在放的预演：收掉它。 */
+  // 放过镜头、或预演画够了：要编的都编好了，不用再预演
+  let warm = false;
   let endRehearse = /** @type {(() => void) | null} */ (null);
   let centerWrap = false;
   /**
@@ -145,6 +147,7 @@ export function createCine(o) {
     if (idle) {
       if (!on) return;
       on = false;
+      warm = true;
       dropAnims();
       for (const b of bars) b.style.height = "";
       wrap.style.scale = "";
@@ -261,7 +264,7 @@ export function createCine(o) {
      * 预演：推近、淡下去、黑边各放一小段看不出来的。显卡第一次把「放大着的一层」「带 filter 的一层」叠上去要现编几条管线，一条几十毫秒，
      * 开局那一下棋盘正在滑，会停住；闲着时先编好（main.js 的 warmCine）。
      * 编的时候要放大半秒：这时候人点下去、按个键，先收干净再轮到那一下（按下就收，比点击早），不和开局混在一起。
-     * 回 true 是放了；onDone 收掉时叫，drawn 是画够了没有。
+     * 回 true 是放了；onDone 收掉时叫，中途断了的看 warm() 再补。
      */
     rehearse(motion, onDone) {
       if (on || endRehearse || !canAnimate || motion === "off" || doc?.hidden) return false;
@@ -289,7 +292,8 @@ export function createCine(o) {
         for (const a of all) a.cancel();
         for (const b of bars) b.style.height = "";
         wrap.style.willChange = "";
-        onDone?.(n > R.frames);
+        if (n > R.frames) warm = true;
+        onDone?.();
       };
       endRehearse = end;
       for (const k of ["pointerdown", "keydown"]) doc?.addEventListener?.(k, end, true);
@@ -302,6 +306,7 @@ export function createCine(o) {
       rid = raf(step);
       return true;
     },
+    warm: () => warm || !canAnimate,
     live: () => on,
     finish() {
       if (id) stop();

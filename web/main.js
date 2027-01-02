@@ -6620,9 +6620,11 @@ function warmCine() {
   // 入场还停着：桌子盖着，放了也白放
   if (document.documentElement.classList.contains("entering")) return void setTimeout(warmCine, 500);
   idleQuiet(() => {
-    // 中途被人点断、正播着镜头：过一会儿再来（镜头播过一次就都编好了，不用再放）
-    if (motion() === "off" || cine.live()) return;
-    if (!cine.rehearse(motion(), (drawn) => drawn || setTimeout(warmCine, 3000))) setTimeout(warmCine, 1000);
+    // 放过真的镜头就都编好了，不用再放；窗口藏着就等露出来，不隔一会儿问一次
+    if (motion() === "off" || cine.live() || cine.warm()) return;
+    if (document.hidden) return void document.addEventListener("visibilitychange", warmCine, { once: true });
+    // 中途被人点断的，过一会儿补
+    cine.rehearse(motion(), () => cine.warm() || setTimeout(warmCine, 3000));
   }, 2000);
 }
 function bootDone() {

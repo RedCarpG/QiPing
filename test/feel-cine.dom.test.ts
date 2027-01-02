@@ -196,4 +196,29 @@ describe.skipIf(!pw)("关键时刻的镜头（页面）", () => {
     expect(await page.evaluate(() => document.getElementById("wrap").style.willChange as string)).toBe("");
     await page.close();
   }, 60_000);
+
+  it("预演被按键打断：三秒后补一次，补完就不再放", async () => {
+    const page = await open({ motion: "normal" });
+    await page.evaluate(() => {
+      window.__plays = 0;
+      const wrap = document.getElementById("wrap");
+      const animate = wrap.animate.bind(wrap);
+      wrap.animate = (k: any, t: any) => (k[0]?.scale && window.__plays++, animate(k, t));
+    });
+    const plays = () => page.evaluate(() => window.__plays as number);
+    const warm = () => page.evaluate(() => window.__boardGamesCine.warm() as boolean);
+    for (let i = 0; i < 400 && !(await plays()); i++) await page.clock.runFor(16);
+    expect(await plays()).toBe(1);
+    await page.keyboard.press("F9");
+    expect(await warm()).toBe(false);
+    await page.clock.runFor(2500);
+    expect(await plays()).toBe(1);
+    await page.clock.runFor(3000);
+    expect(await plays()).toBe(2);
+    expect(await warm()).toBe(true);
+    await page.keyboard.press("F9");
+    await page.clock.runFor(10_000);
+    expect(await plays()).toBe(2);
+    await page.close();
+  }, 60_000);
 });

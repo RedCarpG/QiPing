@@ -7,5 +7,5 @@ export const CINE_ANIM: string;
 export function cineK(kind: "end" | "open", t: number): number;
 export function cineAt(kind: "end" | "open", t: number, motion: string): { bars: number; push: number; fade: number };
 export function holdOf(scene: string, motion: string): number;
-export type Cine = { at(kind: "end" | "open", t: number, motion: string): void; reset(): void; open(motion: string, onDone?: () => void): void; rehearse(motion: string, onDone?: (drawn: boolean) => void): boolean; live(): boolean; finish(): void };
+export type Cine = { at(kind: "end" | "open", t: number, motion: string): void; reset(): void; open(motion: string, onDone?: () => void): void; rehearse(motion: string, onDone?: () => void): boolean; warm(): boolean; live(): boolean; finish(): void };
 export function createCine(o: { card: HTMLElement; wrap: HTMLElement; board: HTMLElement; now?: () => number; raf?: (f: FrameRequestCallback) => number; caf?: (id: number) => void; doc?: Document }): Cine;
