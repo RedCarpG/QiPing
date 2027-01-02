@@ -280,10 +280,13 @@ function lift(card, n, pl) {
       }
       return { without: w0 / n, with: w1 / n };
     };
-    const plays = BANK.play.filter((p) => p.level === 3);
-    out.game = one((s) => ({ type: "game", you: 0, fen: plays[(s * 5) % plays.length].fen, limit: 25, engine: { rung: xqRungAt(6).id } }));
-    const holds = BANK.hold.filter((p) => p.level >= 3);
-    out.defend = one((s) => ({ type: "game", defend: true, you: 0, fen: holds[(s * 5) % holds.length].fen, survive: holds[(s * 5) % holds.length].n, engine: { rung: xqRungAt(8).id } }));
+    // 让她一车只用换得的局面（游历里也这样挑，web/journey/run.js），第 3 档不够就带上浅的
+    const fit = (p) => card !== "xRook" || !!p.rook;
+    const plays = BANK.play.filter((p) => (card === "xRook" ? p.level <= 3 : p.level === 3) && fit(p));
+    const at = (list, s) => ({ fen: list[(s * 5) % list.length].fen, rook: list[(s * 5) % list.length].rook });
+    out.game = one((s) => ({ type: "game", you: 0, ...at(plays, s), limit: 25, engine: { rung: xqRungAt(6).id } }));
+    const holds = BANK.hold.filter((p) => p.level >= 3 && fit(p));
+    out.defend = one((s) => ({ type: "game", defend: true, you: 0, ...at(holds, s), survive: holds[(s * 5) % holds.length].n, engine: { rung: xqRungAt(8).id } }));
   }
   if (c.applies.includes("puzzle")) {
     let w0 = 0;

@@ -332,7 +332,7 @@ export function puzzleRules(run, p) {
  */
 export function levelSpec(run, node, bank = [], wager = null) {
   if (run.game === "go") return goLevelSpec(run, node, Array.isArray(bank) ? bank : []);
-  if (run.game === "xiangqi") return xqLevelSpec(run, node, Array.isArray(bank) ? {} : bank);
+  if (run.game === "xiangqi") return xqLevelSpec(run, node, Array.isArray(bank) ? {} : bank, wager);
   const spec = gomokuLevelSpec(run, node, bank, wager);
   // 棋袋的一趟：一盘带着这一趟的袋子（level.js 拿它抽子；限的手数变成袋子最少有几颗）
   return spec.type === "game" && isBag(run) ? { ...spec, bag: run.bag.slice() } : spec;
@@ -419,7 +419,7 @@ const XQ_BLACK = 1;
  *   守：从守题的残局，你守 n 个回合不被杀；她攻，梯子上的一级跟着层走；
  *   关主：占优最少的那几档局面，30 步内赢；「险途」5 档她全力（X14）而且她先走。
  */
-function xqLevelSpec(run, node, bank) {
+function xqLevelSpec(run, node, bank, wager) {
   const layer = node.layer;
   const hard = run.serious >= 3 ? 1 : 0;
   const r = rng(salt(run.seed, `level:${node.id}`));
@@ -429,11 +429,21 @@ function xqLevelSpec(run, node, bank) {
     const tier = Math.min(5, base + (node.type === "elite" ? 1 : 0) + hard);
     return { type: "puzzle", elite: node.type === "elite", tier, candidates: xqCandidates(run, (bank.mate ?? []).filter((p) => p.n === tier), r) };
   }
+  // 这一关带着「让她一车」：只挑她多了车你还赢得了的局面（题库里的 rook）；这一档没有就往容易的一档找
+  const rook = run.cards.includes("xRook") || wager === "xRook" || (node.type === "boss" && !!run.boss?.rules.includes("xRook"));
   const pickFrom = (list, levels) => {
+    const fair = (/** @type {number[]} */ ls) => list.filter((p) => p.rook && ls.includes(p.level));
+    for (let down = 0; rook && down < 5; down++) {
+      const ok = fair(levels.map((l) => l - down));
+      const fresh = ok.filter((p) => !run.usedPuzzles.includes(p.id));
+      const from = fresh.length ? fresh : down === 4 || !fair(levels.map((l) => l - down - 1)).length ? ok : [];
+      if (from.length) return from[Math.floor(r() * from.length)];
+    }
     const pool = list.filter((p) => levels.includes(p.level) && !run.usedPuzzles.includes(p.id));
     const all = pool.length ? pool : list.filter((p) => levels.includes(p.level));
     return all.length ? all[Math.floor(r() * all.length)] : (list[0] ?? null);
   };
+  const withRook = (/** @type {any} */ p) => (rook ? { rook: p?.rook ?? [] } : {});
   if (node.type === "boss") {
     const boss = runBoss(run);
     const full = run.serious >= 5;
@@ -444,6 +454,7 @@ function xqLevelSpec(run, node, bank) {
       you: RED,
       fen: p?.fen ?? FALLBACK_PLAY,
       from: p?.id ?? null,
+      ...withRook(p),
       limit: 30,
       herFirst: full,
       engine: full ? { ...boss.engine, rung: "X14", persona: undefined } : { ...boss.engine },
@@ -452,7 +463,7 @@ function xqLevelSpec(run, node, bank) {
   }
   if (node.type === "defend") {
     const p = pickFrom(bank.hold ?? [], [Math.min(5, Math.max(1, layer + hard)), Math.min(5, layer + hard + 1)]);
-    return { type: "game", defend: true, you: RED, fen: p?.fen ?? FALLBACK_HOLD, from: p?.id ?? null, survive: p?.n ?? 8, engine: { rung: xqRungAt(6 + layer + 2 * hard).id } };
+    return { type: "game", defend: true, you: RED, fen: p?.fen ?? FALLBACK_HOLD, from: p?.id ?? null, ...withRook(p), survive: p?.n ?? 8, engine: { rung: xqRungAt(6 + layer + 2 * hard).id } };
   }
   if (node.type === "odd") {
     // 奇遇（§4.2「揭棋小局」，R5）：一盘揭棋，你执红先走；limit 步内将死她，或者走满 limit 步时吃的子比她多 lead 分以上。
@@ -473,7 +484,7 @@ function xqLevelSpec(run, node, bank) {
   const tier = Math.min(5, [1, 1, 2, 3, 4, 4][layer] + (node.type === "elite" ? 1 : 0) + hard);
   const p = pickFrom(bank.play ?? [], [tier]);
   const k = [4, 4, 5, 6, 7, 7][layer] + (node.type === "elite" ? 2 : 0) + 2 * hard;
-  return { type: "game", elite: node.type === "elite", you: RED, fen: p?.fen ?? FALLBACK_PLAY, from: p?.id ?? null, limit: 25, engine: { rung: xqRungAt(k).id } };
+  return { type: "game", elite: node.type === "elite", you: RED, fen: p?.fen ?? FALLBACK_PLAY, from: p?.id ?? null, ...withRook(p), limit: 25, engine: { rung: xqRungAt(k).id } };
 }
 
 /** 奇遇的揭棋：你走几步、要领先几分（车 9、马 4、炮 4.5、士象 2、兵 1；模拟定的，README「揭棋」）。 */

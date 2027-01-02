@@ -52,12 +52,13 @@ export function xrOf(rules) {
  * 让她一车：她的一个卒（兵）换成车（种子挑），没有卒就换马、炮；都没有的不换。回新的格子（不改传进来的）。
  * 不换士、象：那等于白添一个车，残局里差得太多。
  * fair(格子)：换上以后开局公不公平（0 不行 · 1 将就 · 2 好）——种子挑中的那个不好就往后找好的，都没有就用将就的，再没有就不换。
+ * only：只许换这几格上的（题库里量好、换了你还赢得了的，bench/xq-rook-fair.mjs）；给了空的就不换。
  */
-export function withExtraRook(cells, her, seed, fair = (_cells) => 2) {
+export function withExtraRook(cells, her, seed, fair = (_cells) => 2, only = /** @type {number[] | null} */ (null)) {
   const out = Int8Array.from(cells);
   const of = (/** @type {number[]} */ types) => [...out.keys()].filter((s) => out[s] && colorOf(out[s]) === her && types.includes(typeOf(out[s])));
   const pawns = of([PAWN]);
-  const swaps = pawns.length ? pawns : of([KNIGHT, CANNON]);
+  const swaps = only ? of([PAWN, KNIGHT, CANNON]).filter((s) => only.includes(s)) : pawns.length ? pawns : of([KNIGHT, CANNON]);
   if (!swaps.length) return out;
   const r = rng(salt(seed, "rook"));
   const from = Math.floor(r() * swaps.length);

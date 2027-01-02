@@ -54,7 +54,8 @@
   color: var(--table-text);
 }
 .chat.stack.unseen .chat-toggle {
-  color: var(--vermilion);
+  /* 掺一点墨：纯朱在桌面上只有 2.4:1 */
+  color: color-mix(in srgb, var(--vermilion) 62%, var(--table-text));
 }
 /* 收着时她新说了几句 */
 .chat-new {
@@ -233,9 +234,52 @@
   color: var(--table-text);
   text-decoration-color: var(--vermilion);
 }
+/* 没接模型：打字的地方那一行 */
+.askoff {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 var(--fs-100)/var(--lh-ui) var(--font-song);
+  letter-spacing: var(--ls-text);
+  color: color-mix(in srgb, var(--table-text) 86%, transparent);
+  cursor: pointer;
+}
+.askoff:is(:hover, :focus-visible) {
+  color: var(--table-text);
+  text-decoration: underline 1px var(--vermilion);
+  text-underline-offset: 0.35em;
+}
 .chat.stack .input {
   border-bottom-color: color-mix(in srgb, var(--table-text) 28%, transparent);
 }
 .chat.stack .input input {
   font-size: var(--fs-100);
+}
+
+/* ── 浅色主题、灯光下的木纹 ───────────────────────────
+   桌面中等深浅、纹理花：半透明的墨只有 2–3:1。小字用足墨，底下一圈比木色亮的软晕（同顶上那一行、她那一句）。
+   夜里「对话」书签压在没糊开的暗木头上，照 table.css 用暖白；糊开的那一列里照旧深墨。 */
+:root:not([data-theme="dark"])[data-lit-table="day"] #chat {
+  --muted: rgb(35 28 22 / 0.9);
+  --halo: rgb(226 206 170 / 0.9);
+}
+:root:not([data-theme="dark"])[data-lit-table="night"] #chat .chat-panel {
+  --muted: rgb(35 28 22 / 0.9);
+}
+:root:not([data-theme="dark"])[data-lit-table="day"] .chat.stack .chat-toggle,
+:root:not([data-theme="dark"])[data-lit-table] .chat.stack :is(.quick .chip, .askoff, .input input, .e.mv) {
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 7px var(--halo),
+    0 0 14px var(--halo);
+}
+:root:not([data-theme="dark"])[data-lit-table="day"] .chat.stack:not(.unseen) .chat-toggle,
+:root:not([data-theme="dark"])[data-lit-table] .chat.stack :is(.quick .chip, .askoff) {
+  color: var(--table-text);
+}
+:root:not([data-theme="dark"])[data-lit-table] .chat.stack .input input::placeholder,
+:root:not([data-theme="dark"])[data-lit-table] .chat.stack .e.mv {
+  color: color-mix(in srgb, var(--table-text) 85%, transparent);
 }

@@ -55,6 +55,8 @@ export interface LevelSpec {
   /** 象棋：开局的局面（题库）、从哪道来、她先走。 */
   fen?: string | null;
   from?: string | null;
+  /** 象棋「让她一车」：只许换这几格上她的子（题库里量好的）；没有这张卡时不写。 */
+  rook?: number[];
   herFirst?: boolean;
   /** 关主带的路数（五子棋）：stone 每 10 手她挑一格落石；lead 开局她多一颗子。 */
   herWay?: "stone" | "lead";

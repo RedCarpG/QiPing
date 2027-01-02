@@ -323,6 +323,7 @@ function markMenuScroll() {
 /** @type {HTMLElement} */ ($("menu").querySelector(".menu-items")).addEventListener("scroll", markMenuScroll);
 // 拖窗口时菜单开着：马上再收一次（不等 layout）
 window.addEventListener("resize", () => fitMenu());
+$("askoff").addEventListener("click", () => openPage("ai"));
 $("menubtn").addEventListener("click", () => (S.menuOpen || pageNow() ? (pageNow() === "new" && sheetIdle() ? null : closeMenu()) : openMenu()));
 $("veil").addEventListener("click", () => {
   // 笺开着（围棋、象棋的新局页）菜单是它的一列、点蒙层不收；五子棋空盘的新局页没有笺，点蒙层收菜单

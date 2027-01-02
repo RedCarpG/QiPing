@@ -394,7 +394,9 @@ function renderGamePage() {
   renderMood();
   $("askbox").hidden = shown !== "live";
   // 没有模型（后台 left 那条说 available: false，比如单独运行）：随便打字问她的输入框不出，「这步怎么样」「提示」这些按钮留着（docs/standalone.md §13）
+  // 打字的地方写一行没接模型、点了去「对手」页：想和她说话时才看得见，不占新局页
   $("askform").hidden = H.noModel();
+  $("askoff").hidden = !H.noModel();
   const l = $("left");
   l.title = "";
   l.classList.remove("count");

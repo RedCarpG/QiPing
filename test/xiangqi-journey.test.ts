@@ -6,7 +6,7 @@ import { CARDS, XQ_START_POOL, XQ_UNLOCKS, cardById, cardsOf } from "../web/jour
 import { XQ_BOSSES, guardVerdict, makeXqSearch, mimicMove, xqTrap } from "../web/journey/xq-her.js";
 import { XqLevelGame, XqPuzzleLevel, replayXq, resignOk, startFen, threats, xqPuzzleSolver, xqRecheck } from "../web/journey/xq-level.js";
 import { xqRulesOf, xrOf } from "../web/journey/xq-rules.js";
-import { choose, newRun, pick, type Run } from "../web/journey/run.js";
+import { choose, levelSpec, newRun, pick, type Run } from "../web/journey/run.js";
 import { MatePuzzleRun, XqSolver, checkMate, lostWithin, mainLine } from "../web/solvers/xiangqi.js";
 import { ADVISOR, BISHOP, BLACK, CANNON, Game, KING, KNIGHT, PAWN, Position, RED, ROOK, START_FEN, colorOf, iccs, parseIccs, perft, typeOf, type XRules } from "../web/xiangqi-rules.js";
 import { XIANGQI_KIT, XQ_BANK, bossesOf, emptyJourney, handle, journeyView, parseJourneyMsg, poolOf, unlocksFor } from "../src/journey.js";
@@ -318,6 +318,33 @@ describe("象棋一关（xq-level.js）", () => {
     expect(rooks(startFen(spec({ fen: horse }), r1))).toBe(1);
     expect(rooks(startFen(spec({ fen: "3ak4/9/9/9/9/9/9/9/4R4/4K4 w - - 0 1" }), r1))).toBe(0);
     expect(startFen(spec({ fen: bare }), r0)).toBe(new Position(bare).fen());
+  });
+
+  it("带着「让她一车」：局、守、关主都挑换得的局面，真的多一个车；没带时照旧、不写 rook", () => {
+    const rooks = (fen: string) => [...new Position(fen).cells].filter((p) => p && colorOf(p) === BLACK && typeOf(p) === ROOK).length;
+    const base = mapRun({ id: "x", seed: 5, game: "xiangqi" } as never);
+    for (const [type, layers] of [["game", [1, 2, 3, 4]], ["defend", [1, 2, 3, 4]], ["boss", [5]]] as const)
+      for (const layer of layers)
+        for (const used of [[], XQ_BANK.play.slice(0, 120).map((p) => p.id)]) {
+          const run = { ...base, usedPuzzles: used, cards: ["xRook"] };
+          const node = { id: `${layer}-0`, layer, type, next: [] } as never;
+          const s = levelSpec(run as Run, node, XQ_BANK as never);
+          expect(s.rook!.length, `${type} ${layer}`).toBeGreaterThan(0);
+          const rules = xqRulesOf(["xRook"], { you: RED, seed: 3, node: `${layer}-0` });
+          expect(rooks(startFen(s as never, rules)), `${type} ${layer} ${s.from}`).toBe(rooks(s.fen!) + 1);
+          if (type !== "boss") {
+            const bare = { ...run, cards: [] };
+            expect(levelSpec(bare as Run, node, XQ_BANK as never).rook).toBeUndefined();
+            expect(levelSpec(bare as Run, node, XQ_BANK as never, "xRook").rook!.length).toBeGreaterThan(0);
+          }
+        }
+  });
+
+  it("「让她一车」只换量过的那几格；给了空的就不换", () => {
+    const rules = xqRulesOf(["xRook"], { you: RED, seed: 3 });
+    const two = "3nk1n2/9/9/9/9/9/9/9/4R4/4K4 w - - 0 1";
+    expect(new Position(startFen(spec({ fen: two, rook: [87] } as never), rules)).cells[87]).toBe(new Position("4k1r2/9/9/9/9/9/9/9/9/4K4 w - - 0 1").cells[87]);
+    expect(startFen(spec({ fen: two, rook: [] } as never), rules)).toBe(new Position(two).fen());
   });
 
   it("「先走两步」：她先连走两步，不能吃子、不能将军", () => {

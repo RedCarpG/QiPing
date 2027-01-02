@@ -122,12 +122,16 @@ describe.skipIf(!pw)("单独运行的网页版（standalone-dist/，存档在 In
     await twoMoves(page);
     expect(await leftover()).toEqual([]);
     expect(await page.textContent("#left")).toBe("");
+    // 打字的地方写一行没接模型，点了开「对手」页
+    expect(await page.evaluate(() => [document.getElementById("askform")!.hidden, document.getElementById("askoff")!.hidden, document.getElementById("askoff")!.textContent])).toEqual([true, false, "没接模型，对手只说台词 ›"]);
     expect(await page.evaluate(() => document.getElementById("debug-set")!.hidden)).toBe(true);
     // 右上的音量按钮网页版也有，点得开音量板
     const vol = await page.evaluate(() => document.getElementById("vol-btn")!.getBoundingClientRect().width);
     expect(vol).toBeGreaterThanOrEqual(32);
     await page.click("#vol-btn");
     expect(await page.evaluate(() => document.getElementById("vol-panel")!.hidden)).toBe(false);
+    await page.evaluate(() => document.getElementById("askoff")!.click());
+    expect(await page.textContent("#day")).toBe("没接模型，对手只说备好的台词，下棋、复盘照常。想打字聊天，要在 Cirra 里打开棋枰。");
     await page.close();
   });
 

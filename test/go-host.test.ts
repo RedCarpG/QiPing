@@ -118,6 +118,13 @@ describe("围棋（docs/go.md G1）", () => {
     expect(req.style).toContain("别编");
   });
 
+  it("一手没下就问「这步怎么样」：退路那句直说没下", () => {
+    const f = fake();
+    f.page(goStart());
+    f.page({ type: "ask", text: "这步怎么样", preset: "this-move" });
+    expect(f.calls.at(-1)!.req.fallback).toMatchObject({ values: { why: "你还没下呢" } });
+  });
+
   it("页面发来的照外来的数据查：路数不对、换一手、越界的都不要", () => {
     expect(parse(goStart({ size: 15 }))).toBeNull();
     // 换一手（G4 起认）：一律是指点

@@ -283,7 +283,7 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     expect(await hint(page, "#ai-noprog > .lbl")).toMatchObject({ controls: "ai-noprog-note", title: expect.stringContaining("接不了 Pikafish") });
     // 没有模型
     await deliver(page, [{ type: "left", available: false, left: null }]);
-    expect(await text(page, "#day")).toBe("她现在只说台词。");
+    expect(await text(page, "#day")).toBe("没接模型，她只说备好的台词，下棋、复盘照常。");
     // 五子棋：没有象棋引擎那一块，有「五子棋引擎」（Rapfi，docs/board-games/rapfi.md）：没装时收起来，只留一行和「怎么装 ›」
     await deliver(page, [{ type: "prefs", prefs: { ...PREFS, tab: "ai", game: "gomoku" }, talkLevel: "normal" }]);
     expect(await page.isVisible("#ai-xq-engine")).toBe(false);

@@ -77,6 +77,7 @@ export interface XqHold {
   level: number;
   src: string;
   seed: number;
+  rook?: number[];
 }
 export interface XqPlay {
   id: string;
@@ -85,6 +86,7 @@ export interface XqPlay {
   level: number;
   src: string;
   seed: number;
+  rook?: number[];
 }
 export const XQ_BANK = { mate: xqMateJson as XqMate[], hold: xqHoldJson as XqHold[], play: xqPlayJson as XqPlay[] };
 const XQ_MATE_BY_ID = new Map(XQ_BANK.mate.map((p) => [p.id, p]));

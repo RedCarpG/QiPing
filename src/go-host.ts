@@ -463,7 +463,8 @@ export function createGoHost(d: GoDeps) {
     const lastYou = [...g.plies].reverse().find((p) => p?.by === "you") ?? null;
     let event = "主人在下围棋时说的话。";
     let style = "一两句，口语；照【游戏给的】回答。自带引擎估得粗：别说目数，问到下哪里只说表里写了的推荐；表里没有局势就说自己也在想，别编。";
-    let plain = "我还在想";
+    // 你一手没下就问「这步怎么样」：直说没下；「还在想」会让人干等
+    let plain = m.preset === "this-move" && !lastYou ? "你还没下呢" : "我还在想";
     let kind: "asked" | "hint" = "asked";
     const raw = g.raws[at];
     const tops = (raw?.top ?? []).filter((t, k) => t.cell >= 0 && (k === 0 || t.visits >= (raw!.top[0].visits || 1) * 0.4)).slice(0, 2);

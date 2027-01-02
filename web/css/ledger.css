@@ -94,6 +94,13 @@
 :root:not([data-theme="dark"])[data-lit-table] #ledger .chat-toggle {
   color: color-mix(in srgb, var(--table-text) 90%, transparent);
 }
+:root:not([data-theme="dark"])[data-lit-table="day"] #ledger .chat-toggle {
+  color: var(--table-text);
+  text-shadow:
+    0 0 3px var(--halo),
+    0 0 7px var(--halo),
+    0 0 14px var(--halo);
+}
 
 /* ── 墨色跟着桌面（同 table.css「桌上的字」那一节：#bar、新局页右栏、题签……） ─────────────────────────── */
 :root:not([data-theme="dark"]):not([data-lit-table]) #ledger {

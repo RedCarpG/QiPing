@@ -488,9 +488,16 @@ svg.incense:not(.lit) .tip {
   font: 400 var(--fs-115)/var(--lh-tight) var(--font-brush);
   letter-spacing: var(--ls-text);
   color: var(--text);
-  opacity: 0.8;
   pointer-events: none;
   white-space: nowrap;
+}
+/* 印落在盘的右上角：夜里灯照不到那儿、木头是暗的，用暖白；深色主题光影关着时木头是中间调，用深墨 */
+:root:not([data-theme="dark"])[data-lit-table="night"] .colophon {
+  color: #f1e6d0;
+  text-shadow: 0 0 4px rgb(30 19 10 / 0.88);
+}
+:root[data-theme="dark"]:not([data-lit-table], [data-game="go"], [data-game="xiangqi"]) .colophon {
+  color: #20140a;
 }
 /* 题跋笺：右边「本局」复盘那一页头上一张纸笺 */
 .endcard {

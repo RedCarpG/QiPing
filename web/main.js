@@ -688,6 +688,8 @@ S.left = null;
 S.modelAvailable = false;
 /** 后台说了没有模型（left 那条的 available 是 false）。还没收到 left 时当作有（Cirra 里照旧）。 */
 const noModel = () => S.leftKnown && !S.modelAvailable;
+/** 单独运行（网页版、桌面版）：起不了外面的程序。 */
+const alone = () => !engine.programs && !rapfi.programs;
 /** 插件报过能不能说话没有（没报之前不说「她现在只说台词」，免得一打开先闪一下）。 */
 S.leftKnown = false;
 /**
@@ -3824,7 +3826,7 @@ function renderSettings() {
         ? `今日额度快用完：再 ${S.left.day} 句后改用台词，明天恢复。上限在「扩展 ▸ 小游戏」里改。`
         : "今日额度已用完：改用台词，明天恢复。上限在「扩展 ▸ 小游戏」里改。";
   } else {
-    day.textContent = S.modelAvailable ? "今天还没和她说话。" : "她现在只说台词。";
+    day.textContent = S.modelAvailable ? "今天还没和她说话。" : `没接模型，她只说备好的台词，下棋、复盘照常。${alone() ? "想打字聊天，要在 Cirra 里打开棋枰。" : ""}`;
     /** @type {HTMLElement} */ ($("daybar").parentElement).hidden = true;
     low.hidden = true;
   }

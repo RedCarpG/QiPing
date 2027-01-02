@@ -529,6 +529,8 @@
             <div class="quick" id="quick"></div>
             <!-- 复盘里点了小笺上的「问她这一手 ›」：这里问的是那一手（答在右边那张小笺里），× 换回和她说 -->
             <p id="askmove" class="askmove" hidden><span id="askmove-t"></span><button id="askmove-x" type="button" aria-label="不问这一手了" title="不问这一手了">×</button></p>
+            <!-- 没接模型：打字的地方换成这一行，点了开「对手」页（那里写了怎么回事） -->
+            <button id="askoff" class="askoff" type="button" hidden>没接模型，她只说台词 ›</button>
             <form id="askform" class="input" autocomplete="off">
               <input id="ask" maxlength="200" placeholder="和她说…" aria-label="和她说" enterkeyhint="send" />
             </form>
