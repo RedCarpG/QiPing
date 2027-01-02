@@ -48,7 +48,7 @@ import type { InviteView, OfferView } from "./bond-q3.js";
 import type { albumList, pageView } from "./album.js";
 import type { PrimerGame } from "./primer-banks.js";
 import type { primerView } from "./primer.js";
-import type { WinPuzzle, puzzleView } from "./puzzle.js";
+import type { LifePuzzle, WinPuzzle, XqPuzzle, puzzleView } from "./puzzle.js";
 import type { JourneyPageView } from "./journey-play.js";
 
 export const TO_PAGE = [
@@ -230,7 +230,7 @@ interface ToPageFields {
   "album-page": { page: ReturnType<typeof pageView> | null };
   // 启蒙、残局、游历
   primer: { game: PrimerGame; view: ReturnType<typeof primerView>; needAsk: boolean };
-  puzzle: { view: ReturnType<typeof puzzleView> & { puzzle: WinPuzzle | null; brk: boolean } };
+  puzzle: { view: ReturnType<typeof puzzleView> & { puzzle: WinPuzzle | XqPuzzle | LifePuzzle | null; brk: boolean } };
   "puzzle-progress": { view: ReturnType<typeof puzzleView> };
   journey: { game: BoardGame; view: JourneyPageView };
   "journey-error": { game: BoardGame; why: string };

@@ -83,7 +83,8 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     await P(page, "open", 1, "go"); // 第二课 · 提，试试看是落子题
     expect(await mainBtn(page)).toBeNull();
     expect(await pill(page)).toBeNull();
-    await P(page, "open", 0, "go"); // 第一课 · 气，试试看：点出四口气
+    await P(page, "open", 0, "go"); // 第一课 · 气：先演示，再试试看（点出四口气）
+    await P(page, "next");
     expect(await mainBtn(page)).toEqual({ text: "确定", disabled: true });
     expect(await pill(page)).toBeNull();
     await focusBoard(page);
@@ -97,6 +98,12 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
   it("围棋启蒙：点了点「好了」亮、回车交；做对了说明正下方「下一题 →」，棋盘边上不再另挂一条；回车往下", async () => {
     const page = await open("go");
     await P(page, "open", 0, "go");
+    // 第一课先演示：随时能点「做题 →」跳过去，回车也一样
+    expect((await snap(page)).phase).toBe("intro");
+    expect(await mainBtn(page)).toEqual({ text: "做题 →", disabled: false });
+    await focusBoard(page);
+    await page.keyboard.press("Enter");
+    expect(await snap(page)).toMatchObject({ phase: "try", index: 0 });
     for (const c of ["E6", "D5"]) await P(page, "tap", c);
     expect(await mainBtn(page)).toEqual({ text: "确定", disabled: false });
     // 题签开着：棋盘边上不再挂那一条（下一步就是题签里的朱签）
@@ -115,10 +122,7 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
     // 做对了她那一句是一张小笺（.jr-oops，web/slip.js）
     const k = order.findIndex((c) => c.startsWith("pr-say") || c.startsWith("jr-oops"));
     expect(order[k + 1]).toBe("nextstep");
-    // 回车：讲（「做题 →」），再回车：第二题
-    await page.keyboard.press("Enter");
-    expect((await snap(page)).phase).toBe("talk");
-    expect(await mainBtn(page)).toEqual({ text: "做题 →", disabled: false });
+    // 开头演示过了，不再讲一遍：回车直接第二题
     await page.keyboard.press("Enter");
     expect(await snap(page)).toMatchObject({ phase: "puzzle", index: 1 });
     await page.close();
@@ -144,7 +148,7 @@ describe.skipIf(!pw)("启蒙、残局的「下一步」主按钮（页面）", (
 
   it("侧边栏的主按钮：点了往下，焦点回棋盘", async () => {
     const page = await open("go");
-    await P(page, "open", 0, "go");
+    await P(page, "open", 1, "go");
     await P(page, "solveForTest");
     // 启蒙那一页在菜单里
     await openPage(page, "primer");

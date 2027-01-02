@@ -307,13 +307,16 @@ describe("象棋一关（xq-level.js）", () => {
         }
   });
 
-  it("「让她一车」：她多一个车（换掉一个卒；没有卒这一关不起作用）", () => {
+  it("「让她一车」：她多一个车（换掉一个卒，没有卒换马、炮；都没有就不起作用）", () => {
     const rooks = (fen: string) => [...new Position(fen).cells].filter((p) => p && colorOf(p) === BLACK && typeOf(p) === ROOK).length;
     const r0 = xqRulesOf([], { you: RED });
     const r1 = xqRulesOf(["xRook"], { you: RED, seed: 3 });
     expect(rooks(startFen(spec({ fen: START_FEN }), r1))).toBe(rooks(START_FEN) + 1);
     const bare = "4k4/9/9/9/9/9/9/9/4R4/4K4 w - - 0 1";
     expect(rooks(startFen(spec({ fen: bare }), r1))).toBe(0);
+    const horse = "3nk4/9/9/9/9/9/9/9/4R4/4K4 w - - 0 1";
+    expect(rooks(startFen(spec({ fen: horse }), r1))).toBe(1);
+    expect(rooks(startFen(spec({ fen: "3ak4/9/9/9/9/9/9/9/4R4/4K4 w - - 0 1" }), r1))).toBe(0);
     expect(startFen(spec({ fen: bare }), r0)).toBe(new Position(bare).fen());
   });
 

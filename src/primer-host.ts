@@ -143,18 +143,14 @@ export function createPrimerHost(d: PrimerDeps) {
   }
 
   /**
-   * 五子棋「残局」（docs/board-games/journey-design.md §4.2、plan-done.md §9 R1）：页面要一道就按难度挑一道（休息时只出 1–2 档）；做完照同一套判法重放核一次，
+   * 「残局」（docs/board-games/journey-design.md §4.2、plan-done.md §9 R1；m.game 是哪种棋）：页面要一道就按难度挑一道（休息时只出 1–2 档）；做完照同一套判法重放核一次，
    * 记进度、调难度；第一次做完 +1 默契（§3.1「闯关」那一行，一天最多 3 道），跳过不算。
    */
   function onPuzzle(m: PuzzleMsg) {
-    const sendPuzzle = (brk: boolean, avoid: string | null) => {
-      const p = pickPuzzle(puzzles.data, { brk, avoid });
-      post({ type: "puzzle", view: { ...puzzleView(puzzles.data), puzzle: p, brk } });
-    };
     switch (m.type) {
       case "puzzle-want":
         leaveGames();
-        sendPuzzle(m.brk, m.avoid);
+        post({ type: "puzzle", view: { ...puzzleView(puzzles.data, m.game), puzzle: pickPuzzle(puzzles.data, { game: m.game, brk: m.brk, avoid: m.avoid }), brk: m.brk } });
         return;
       case "puzzle-done": {
         const at = now();
@@ -166,13 +162,13 @@ export function createPrimerHost(d: PrimerDeps) {
         puzzles.save();
         if (!out.skipped) {
           if (out.bond) {
-            addPuzzleBond(bond.data, { at });
+            addPuzzleBond(bond.data, { at, game: m.game });
             saveBond();
             sendBond();
           }
           sayLine(out.own ? "puzzle-right" : "puzzle-done", undefined, out.own ? "puzzle-right" : "puzzle-done", false);
         }
-        post({ type: "puzzle-progress", view: puzzleView(puzzles.data) });
+        post({ type: "puzzle-progress", view: puzzleView(puzzles.data, m.game) });
         return;
       }
       case "puzzle-checked":

@@ -455,7 +455,7 @@ export function createGameHost(d: GameHostDeps) {
         key: key ? { turn: key.turn, kind: key.kind, unit: a.unit } : null,
         lowest: a.lowest(x),
       });
-    records.end(m.result, m.resigned, a.recordEnd(m));
+    records.end(m.result, m.resigned, { ...a.recordEnd(m), ...(m.timeout ? { timeout: true as const } : {}) });
     // 先叫 ending、再 round：主线的 round() 会收掉这一局的对话（ending 那句主线等它说完）
     for (const r of a.bests(x, m)) cirra.games.record(r);
     // Q3：棋谱本提议、写进长期记忆；小结带棋缘的事（「主人第 31 手翻盘，她记下了」）

@@ -201,7 +201,7 @@ export function createAftermathHost(d: AftermathDeps) {
     const fin = finaleOf({ result: m.result, resigned: m.resigned, hard: m.level === "hard" && m.mode === "play" && !m.adaptive, scores: [], graduated: false });
     const endId = m.timeout ? "blitz-timeout" : endLine(endKind(m), fin);
     sayLine(endId, { moves: m.moves }, undefined, true, FINALE[fin]);
-    records.end(m.result, m.resigned, gomokuEnd.recordEnd(m));
+    records.end(m.result, m.resigned, { ...gomokuEnd.recordEnd(m), ...(m.timeout ? { timeout: true as const } : {}) });
     for (const r of bests(m)) cirra.games.record(r);
     talk.round({ summary: roundSummary(summary(m, S.stats), []), ...(records.current ? { recordId: records.current.id } : {}) });
     cirra.diary.count("棋枰");

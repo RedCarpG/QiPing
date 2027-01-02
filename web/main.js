@@ -42,7 +42,7 @@ import { CINE_ANIM, createCine } from "./feel-cine.js";
 import { exportFull, exportWhere, NOT_SAVED, renameError, showFull } from "./bond-view.js";
 import { Q2, canUse, limitNow, onQ2 } from "./variants.js";
 import { fmt, limitOf, redAt, timeSeals } from "./timing.js";
-import { incenseLabel, incenseSvg, incenseUpdate } from "./incense.js";
+import { incenseLabel, incenseSvg, incenseUpdate, warmIncense } from "./incense.js";
 import { SIZE, fiveThrough } from "./gomoku-rules.js";
 import { runSliced } from "./think.js";
 import { cellsOf, colorAt, createGomoku } from "./gomoku-play.js";
@@ -59,6 +59,8 @@ import { createGoPrimer } from "./go-primer.js";
 import { runStep } from "./next-step.js";
 import { hintNotes, measureFolds, setToc } from "./fold.js";
 import { createGomokuPuzzle } from "./gomoku-puzzle.js";
+import { createXiangqiPuzzle } from "./xiangqi-puzzle.js";
+import { createGoPuzzle } from "./go-puzzle.js";
 import { createGomokuJourney } from "./journey-view.js";
 import { createXiangqiJourney } from "./xiangqi-journey-view.js";
 import { createGoJourney } from "./go-journey-view.js";
@@ -77,13 +79,13 @@ import { contestLine, handEnd_, handModeLine, handStatus } from "./review/contes
 import { ADAPT_TIP, freshDots, liveDoneReview, movedAt, movedN, npOn, npYou, paintNpLit, placeNewPage, playingNow, renderSheet, sheetBack, sheetCovers, sheetGo, sheetIdle, sheetShown, toggleSheet, trackMove } from "./menu/sheet.js";
 import { askSum, askingMove, dropReview, enterReview, exitReview, goReviewData, goReviewOf, nextPoint, onReviewHer, pointAt, prevPoint, reviewAsk, reviewTick, reviewable, setAt, xqReviewData, xqReviewOf } from "./review/index.js";
 import { goLineAt, lineStep, lineSteppable, renderGoReview, renderReview, renderXqReview, setLineStep, shownLine, toggleOwn } from "./review/page.js";
-import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage } from "./menu/index.js";
+import { PANEL_PAGES, closeMenu, menuBack, openMenu, openPage, pageNow, renderMenu, showTabPage, warmMenuInk } from "./menu/index.js";
 import { closeRows } from "./menu/row.js";
 import { TEMPER_NOTE, TEMPER_STAMP } from "./temper.js";
 import { bondHidden, gomokuBest, modelNote, moodOf, paintBondTab, renderBondPage, renderDesk, renderSide, setNote } from "./menu/pages.js";
 import { retryClick, retryFound, retryGiveUp, retryLive, setRetryHover } from "./review/retry.js";
 import { installTestHooks, sceneApi } from "./test-hooks.js";
-import { setBusy as setIdleBusy } from "./idle-quiet.js";
+import { idleQuiet, setBusy as setIdleBusy } from "./idle-quiet.js";
 import { quietFocus } from "./focus-quiet.js";
 /** 入场时棋盘中心在窗口左起的几成（黄金分割）；挑了棋以后整桌往右滑回原位，滑多久（毫秒） */
 const ENTRY_GOLD = 0.382;
@@ -179,6 +181,7 @@ host({
     return MODE_SAY;
   },
   modeShown,
+  goMode: (/** @type {string} */ m) => goMode(m),
   get mustSettle() {
     return mustSettle;
   },
@@ -585,22 +588,32 @@ const gop = createGoPrimer(primerCtx);
 const goj = createGoJourney(primerCtx);
 // 五子棋「残局」（docs/board-games/plan-done.md §9 R1）：同一套做法，题和判法是 solvers/gomoku.js；画用五子棋的棋盘
 const gzp = createGomokuPuzzle({ ...primerCtx, view, floatAt: () => floatLocal() });
+// 象棋、围棋「残局」（杀法题、死活题）：共用壳 web/puzzle/view-shell.js，题和判法同各自的游历
+const xqz = createXiangqiPuzzle(primerCtx);
+const goz = createGoPuzzle(primerCtx);
 // 五子棋「游历」（docs/board-games/journey-design.md §4、plan-done.md §9 R2）：同一个位置（棋盘那一块 + 侧边栏那一页），地图、选卡、一关都在 journey-view.js
 const gzj = createGomokuJourney({ ...primerCtx, view, floatAt: () => floatLocal() });
-/** 各棋启蒙那一格的两页：启蒙（五子棋是残局）、游历。 */
-const PRACTICE = { gomoku: gzp, go: gop, xiangqi: xqp };
+/** 各棋启蒙那一格的几页：启蒙（五子棋没有）、残局、游历。 */
+const PRACTICE = { go: gop, xiangqi: xqp };
+const PUZZLE = { gomoku: gzp, go: goz, xiangqi: xqz };
 const JOURNEY = { gomoku: gzj, go: goj, xiangqi: xqj };
-/** 各棋那一格现在是启蒙那一页（登记的 practice：primer / puzzle）还是「游历」（startGame 时定的）。 */
+const SIDE_PAGES = [xqp, xqz, xqj, gop, goz, goj, gzp, gzj];
+/** 各棋那一格现在是哪一页：primer / puzzle / journey（startGame 时定的）。 */
 /** @type {Record<string, string>} */
 const which = Object.fromEntries(KINDS.map((k) => [k, GAME[k].practice]));
 /** 那种棋启蒙那一格现在的那一页。 */
-const prOf = (k) => (which[k] === "journey" ? JOURNEY[k] : PRACTICE[k]);
+const prOf = (k) => (which[k] === "journey" ? JOURNEY[k] : which[k] === "puzzle" ? PUZZLE[k] : PRACTICE[k]);
 const gz = () => prOf("gomoku");
 /** 现在这种棋的启蒙、残局或者游历。 */
 const pp = () => prOf(S.kind);
 const hasPrimer = (k) => !!GAME[k];
-/** 这种棋的「启蒙那一格」是哪个玩法（登记的 practice）：五子棋是残局（puzzle），象棋、围棋是启蒙（primer）。 */
-const primerMode = (k) => GAME[k].practice;
+/** 存着的玩法在这种棋里占启蒙那一格的话是哪一页（primer / puzzle / journey），不占（对弈、指点、揭棋，这种棋没有、还没开的）回 null。 */
+function sidePage(k) {
+  const m = S.prefs.mode;
+  if (m === "puzzle") return PUZZLE[k] ? m : null;
+  if (m === "primer") return PRACTICE[k] ? m : null;
+  return m === "journey" && JOURNEY[k]?.data?.open ? m : null;
+}
 /** 开着启蒙（startGame 时定的）；第十课那一盘正在下（这时是 xq 在下）。 */
 S.primerShown = false;
 S.primerGame = false;
@@ -901,7 +914,7 @@ function endRehearsal() {
   // 播的时候你自己开了一局（不是播一遍摆的）：那就是你要的，不摆回去
   if (!rehearsing()) return;
   feel.finish?.();
-  for (const p of [xqp, xqj, gop, goj, gzp, gzj]) p.stop();
+  for (const p of SIDE_PAGES) p.stop();
   dropReview();
   closeRecord();
   S.prefs = st.prefs;
@@ -941,11 +954,11 @@ const send = (data) => {
     // 一盘下完：往上翻着的也不算了，对话跟到她终局说的那句
     delete $("feed").dataset.stuck;
     const t0 = startedAt[data.game];
-    endCard = { ...data, ms: t0 ? Date.now() - t0 : null, at: new Date() };
+    if (!S.branch) endCard = { ...data, ms: t0 ? Date.now() - t0 : null, at: new Date() };
   }
   if (data?.type === "game-start") {
     startedAt[data.game] = Date.now();
-    if (endCard?.game === data.game) endCard = null;
+    if (!S.branch && endCard?.game === data.game) endCard = null;
   }
   if (rehearsing() && QUIET_TYPES.has(data?.type)) return;
   return cirra?.send(data);
@@ -1119,17 +1132,19 @@ function startGame_(by = "page") {
     setKind(k);
     // 启蒙：开课表（不是一盘棋）
     S.primerGame = false;
-    // 「游历」也占启蒙那个位置
-    const journeyOn = S.prefs.mode === "journey" && !!JOURNEY[k].data?.open;
-    S.primerShown = hasPrimer(k) && (S.prefs.mode === primerMode(k) || journeyOn);
+    // 残局、游历也占启蒙那个位置
+    const page = sidePage(k);
+    S.primerShown = !!page;
     prOf(k).stop();
-    which[k] = journeyOn ? "journey" : GAME[k].practice;
+    which[k] = page ?? GAME[k].practice;
     if (S.primerShown) {
       for (const o of [...others, k]) PLAY[o].stop();
       // 进启蒙、游历就停在那一页（以前课表时停在空的「对局」页）
       if (S.prefs.tab === "review" || S.prefs.tab === "game") S.prefs.tab = "primer";
     } else if (S.prefs.tab === "primer") S.prefs.tab = "game";
-    alt().start(by);
+    // 玩法签回到残局：上次那道题还在做就接着它，不另要一道
+    if (page === "puzzle" && modeHop && PUZZLE[k].held()) render();
+    else alt().start(by);
     return;
   }
   for (const o of KINDS) if (o !== "gomoku") PLAY[o].stop();
@@ -1181,7 +1196,8 @@ function answerAsk(answer) {
   send({ type: "primer-ask", game: S.kind, answer });
   // 会下：不直接开局，收起这一问、露出新局笺（执子、难度照常挑，默认照存着的），焦点给「开始」
   if (answer === "play") {
-    if (S.prefs.mode === "primer") S.prefs.mode = "play";
+    answered = herNow()?.text ?? "";
+    if (S.prefs.mode === "primer" || S.prefs.mode === "puzzle") S.prefs.mode = "play";
     savePrefs();
     render();
     sheetFocus();
@@ -1590,7 +1606,7 @@ function applyKind(k) {
     seeAt = null;
     send({ type: "view", live: true });
   }
-  for (const p of [xqp, xqj, gop, goj, gzp, gzj]) p.stop();
+  for (const p of SIDE_PAGES) p.stop();
   S.primerShown = false;
   S.primerGame = false;
   S.primerAsking = false;
@@ -1780,9 +1796,13 @@ let herlineSaid = "";
 let herlineSaidAt = null;
 let herlineDirty = true;
 let herlinePlaced = "";
+/** 你已经答过的那一问（「会下吗」答了「会」）：棋盘边上不再挂着，她说下一句就照常。「对话」里还在。 */
+let answered = "";
 function renderHerline() {
   const box = $("herline");
-  const her = herNow();
+  const now = herNow();
+  if (now?.text !== answered) answered = "";
+  const her = answered ? null : now;
   const offer = OFFERS.some((id) => !$(id).hidden);
   box.hidden = (!her?.text && !her?.thinking && !offer) || !!pageNow() || S.deskOn;
   if (box.hidden) return;
@@ -2207,10 +2227,15 @@ const onePaperNow = () => card.dataset.onePaper === "1";
  * 一局下完、大字和印播完（renderAgain 里 done 了）：左边对话拉开（她最后说的、总评跟着来），停一下右边「本局」拉开、换到复盘。
  * 一次只开一张纸的窗口（onePaperNow）：不拉开对话（拉开半秒又被复盘换掉，两张先后弹），直接进复盘；
  * 她那一句照旧进对话记录，「对话」纸签的字变朱色，拉开看过就复原。
- * 动效「少」「关」：直接是复盘。去看别的、正开着菜单 / 新局笺时不去；等的时候开了新局（gen 变了）也不去。
+ * 你赢了不去，停在终局。动效「少」「关」：直接是复盘。去看别的、正开着菜单 / 新局笺时不去；等的时候开了新局（gen 变了）也不去。
  */
 function autoReview() {
   if (S.review || S.viewing || S.branch || primerOn() || S.primerGame || S.menuOpen || pageNow() || !reviewable()) return;
+  // 赢了停在终局：印、落款、她那一句都留着看，复盘点「复盘」再去（总评、关键手在那里面，不抢着挑错）
+  if (endCard?.game === S.kind && endCard.result === "you") {
+    S.chatUnseen = true;
+    return render();
+  }
   if (motion() !== "normal") return enterReview();
   // 大字和印播完以后先停一会儿，让人看清棋盘上的印、落款，再拉开纸
   const seq = startSeq;
@@ -2367,7 +2392,7 @@ function renderKinds() {
 
 /** 左边一列的玩法签现在亮哪个：棋盘上是什么（启蒙、残局、游历那一页，或者对弈、揭棋那一盘；还没开局按下一局的玩法）。 */
 function railMode() {
-  if (primerOn()) return which[S.kind] === "journey" ? "journey" : primerMode(S.kind);
+  if (primerOn()) return which[S.kind];
   const a = playNow();
   const m = a.started && !a.over ? a.mode : modeShown();
   return m === "jieqi" ? "jieqi" : "play";
@@ -2389,13 +2414,7 @@ function renderModes() {
         b.type = "button";
         b.setAttribute("role", "tab");
         b.dataset.rail = m;
-        const one = document.createElement("span");
-        one.className = "one";
-        one.textContent = MODE_CHAR[m] ?? (MODE_NAME[m] ?? m)[0];
-        const full = document.createElement("span");
-        full.className = "full";
-        full.textContent = MODE_NAME[m] ?? m;
-        b.append(one, full);
+        b.textContent = MODE_NAME[m] ?? m;
         b.setAttribute("aria-controls", "wrap");
         return b;
       }),
@@ -2436,7 +2455,7 @@ function addEntry(entry, turn) {
 function ask(text, preset, ply) {
   if (!alt().started) return;
   // 残局里不问（她的话是写死的那几句）
-  if (primerOn() && !GAME[S.kind].primer) return;
+  if (primerOn() && which[S.kind] === "puzzle") return;
   if (primerOn()) {
     // 启蒙里问的：插件把这一课的规则原文给她，让她照着讲（docs/primer.md §8）
     const id = `a${++localAsk}`;
@@ -2517,9 +2536,16 @@ function openRecord(rec) {
     return;
   }
   $("oldfeed").hidden = true;
-  if (rec.id === S.recordId && !gm.game.over) return closeRecord(true);
+  if (rec.id === S.recordId && !playOf(S.kind).over) return closeRecord(true);
   if (S.branch) backToReview(false);
   dropReview();
+  // 在启蒙、残局、游历里点开的：那一页停着（进度都留着），棋盘让给这一局
+  if (primerOn()) {
+    pp().stop();
+    S.primerShown = false;
+    if (S.prefs.mode !== "guide") S.prefs.mode = "play";
+    savePrefs();
+  }
   S.viewing = rec;
   seeAt = null;
   S.sub = "old";
@@ -2705,7 +2731,7 @@ function fitStrip(s) {
   st.title = st.dataset.tip ?? "";
   const mb = $("modeline");
   const bar = $("bar");
-  const key = JSON.stringify([s.text, s.short, s.quiet, st.textContent, mb.textContent, bar.textContent, [...bar.querySelectorAll("*")].map((e) => (/** @type {HTMLElement} */ (e).hidden ? 0 : 1)).join(""), bar.className, $("card").className, JSON.stringify($("card").dataset), innerWidth, innerHeight, S.prefs.textSize, !!S.review]);
+  const key = JSON.stringify([s.text, s.short, s.quiet, st.textContent, mb.textContent, bar.textContent, [...bar.querySelectorAll("*")].map((e) => (/** @type {HTMLElement} */ (e).hidden ? 0 : 1)).join(""), bar.className, $("card").className, JSON.stringify($("card").dataset), innerWidth, innerHeight, rootEm(), !!S.review]);
   if (key === stripFit.key) {
     // 上次没退（字一样）就不重写：上沿里有关主名帖这类子节点，重写 textContent 会把它们抹成一串字
     if (st.textContent !== stripFit.st) st.textContent = stripFit.st;
@@ -3030,14 +3056,12 @@ function setBtn(b, text, { on = true, disabled = false, primary = false } = {}) 
 const MODE_SAY = {
   play: "认真下一盘，难度照你挑的",
   guide: "她看着你下，下坏了拦你一下，能要提示",
-  puzzle: "给一个局面，几手内连五",
+  puzzle: "给一个局面，几步之内分胜负",
   primer: "从头教，一课几道小题",
   journey: "一趟六层小关，顶上她当关主",
   jieqi: "除了将帅都扣着，走一步翻一个",
 };
 const MODE_NAME = { play: "对弈", guide: "指点", puzzle: "残局", primer: "启蒙", journey: "游历", jieqi: "揭棋" };
-/** 左列玩法签平常只写的那一个字（最认得出是什么的字），停上去展开成全名。 */
-const MODE_CHAR = { play: "弈", guide: "指", puzzle: "残", primer: "启", journey: "游", jieqi: "揭" };
 const INTRO_SAY = { gomoku: "来一盘？想怎么下，在左边挑。", go: "下围棋？左边挑路数、让几子，挑好了就开始。", xiangqi: "来盘象棋？左边挑执红执黑，挑好了就开始。" };
 
 /** 侧边栏开场：没开局、这一局还没话的时候。 */
@@ -3598,14 +3622,14 @@ function renderExport() {
   box.append(row);
 }
 
-/** 新局页上选着的玩法：这种棋没有的（五子棋的启蒙、围棋象棋的残局、还没开的游历、揭棋）按对弈。 */
+/** 新局页上选着的玩法：这种棋没有的（五子棋的启蒙、还没开的游历、揭棋）按对弈。 */
 function modeShown() {
   const g = S.prefs.game;
   const isGo = g === "go";
   const isXq = g === "xiangqi";
   const jOpen = isXq ? !!xqj.data?.open : isGo ? !!goj.data?.open : !!gzj.data?.open;
   const jqOpen = isXq && canUse("jieqi");
-  return (!isXq && !isGo && S.prefs.mode === "primer") || ((isXq || isGo) && S.prefs.mode === "puzzle") || (S.prefs.mode === "journey" && !jOpen) || (S.prefs.mode === "jieqi" && !jqOpen) ? "play" : S.prefs.mode;
+  return (!isXq && !isGo && S.prefs.mode === "primer") || (S.prefs.mode === "journey" && !jOpen) || (S.prefs.mode === "jieqi" && !jqOpen) ? "play" : S.prefs.mode;
 }
 
 /**
@@ -3697,8 +3721,7 @@ function renderSettings() {
   const goNoAdapt = isGo && S.prefs.level === "adaptive" && S.prefs.goSize !== 9;
   const lv = goNoAdapt ? "normal" : S.prefs.level;
   const notYet = goNoAdapt ? "13、19 路还没有「棋逢对手」，按「认真下」下。" : "";
-  // 启蒙：象棋、围棋有（五子棋不做）；五子棋选着启蒙时按对弈
-  // 启蒙：象棋、围棋有；残局：五子棋有（R1）。选着别的棋那一样时按对弈
+  // 启蒙：象棋、围棋有（五子棋不做）；五子棋选着启蒙时按对弈。残局三种棋都有
   // 游历：五子棋、到了「熟识」才有（§11 第 6 条；插件推来的 open）
   // 游历：五子棋（R2）、象棋（R3）、围棋（R4），到了「熟识」才有
   const jOpen = isXq ? !!xqj.data?.open : isGo ? !!goj.data?.open : !!gzj.data?.open;
@@ -3707,7 +3730,7 @@ function renderSettings() {
   const md = modeShown();
   for (const b of document.querySelectorAll("[data-mode]")) {
     setRadio(b, b.dataset.mode === (md === "guide" ? "play" : md));
-    b.hidden = (b.dataset.mode === "primer" && !isXq && !isGo) || (b.dataset.mode === "puzzle" && (isXq || isGo)) || (b.dataset.mode === "journey" && !jOpen) || (b.dataset.mode === "jieqi" && !jqOpen);
+    b.hidden = (b.dataset.mode === "primer" && !isXq && !isGo) || (b.dataset.mode === "journey" && !jOpen) || (b.dataset.mode === "jieqi" && !jqOpen);
   }
   // 揭棋的细则：规则花样（士象自由、过河兵……）；让子不用（揭棋不让子）
   $("jq-set").hidden = md !== "jieqi";
@@ -3752,6 +3775,8 @@ function renderSettings() {
   $("mode-note").textContent = isGo
     ? S.prefs.mode === "journey" && jOpen
       ? `游历：一趟 6 层，死活题、9 路的局、守（救活一块）、茶歇、棋摊，顶上是她当关主；过一关三选一拿一张规则卡，带 3 份干粮，输一关吃一份、这一关重来，吃完这一趟到头。一趟 15–30 分钟，能停，下回接着走。${goBusy ? "这一局下完再换。" : ""}`
+      : S.prefs.mode === "puzzle"
+      ? `残局：死活题，你执黑先走，几手之内杀净白棋或者做活，打成劫不算；她每一手挑最难缠的应法。做错了她一级一级帮你：先说方向，再标第一手，再摆一遍。${goBusy ? "这一局下完再换。" : ""}`
       : S.prefs.mode === "primer"
       ? `启蒙：她从数气教起，一共八课，一课几道小题，题摆在 9 路盘的一角；做不出来她一级一级帮你。第八课和她下一盘 9 路，她让你 4 子。${goBusy ? "这一局下完再换。" : ""}`
       : S.prefs.mode === "guide"
@@ -3762,6 +3787,8 @@ function renderSettings() {
         ? `揭棋：将帅明着，别的子都扣着、在原来的位置上洗过；扣着的子按它站的位置走一步就翻开，以后按翻出来的走。被吃的暗子翻开给双方看。她也不知道扣着的是什么，只按还没露面的子算。不能悔棋，没有「棋逢对手」（按认真下）。${xq.started && !xq.over && xq.inProgress() && !S.primerShown ? "这一局下完再换。" : ""}`
         : S.prefs.mode === "journey" && jOpen
         ? `游历：一趟 6 层，杀题、局、守、茶歇、棋摊，顶上是她当关主；过一关三选一拿一张规则卡（有的只改你的走法），带 3 份干粮，输一关吃一份、这一关重来，吃完这一趟到头。一趟 15–30 分钟，能停，下回接着走。${xq.started && !xq.over && xq.inProgress() && !S.primerShown ? "这一局下完再换。" : ""}`
+        : S.prefs.mode === "puzzle"
+        ? `残局：杀法题，你执红，几步之内将死，每一步都要将军；她每一步挑最难缠的应法。做错了她一级一级帮你：先说方向，再标第一步，再摆一遍。${xq.started && !xq.over && xq.inProgress() && !S.primerShown ? "这一局下完再换。" : ""}`
         : S.prefs.mode === "primer"
         ? `启蒙：她从棋盘教起，一共十课，一课几道小题；做不出来她一级一级帮你。会的课能考一道跳过，学过的能重学。${S.primerGame || (xq.started && !xq.over && xq.inProgress() && !S.primerShown) ? "这一局下完再换。" : ""}`
         : S.prefs.mode === "guide"
@@ -3950,11 +3977,15 @@ function renderAiPage(isXq) {
   $("gm-engine").hidden = !rapfi.programs;
   $("ai-gm-noprog").hidden = rapfi.programs;
   $("ai-xq-ana").hidden = !isXq;
-  $("ai-ana-note").textContent = isXq
-    ? "每步分析：用 Pikafish 时每一步算多久，越久越准。"
-    : isGm
-      ? "五子棋对局里的分析用自带的引擎；复盘、争一手装了 Rapfi 就用它，没有要设的。"
-      : `${KIND_NAME[k] ?? ""}的分析用自带的引擎，没有要设的。`;
+  $("ai-ana-note").textContent = isXq ? "每步分析：用 Pikafish 时每一步算多久，越久越准。" : "";
+  anaShown();
+}
+
+/** 「分析」这一组只有象棋装了 Pikafish 时有得设；没得设就整组收起，不留一个空标题。 */
+function anaShown() {
+  const on = !$("ai-xq-ana").hidden && !$("xqeng-steps").hidden;
+  $("ai-ana-h").hidden = !on;
+  $("ai-ana-note").hidden = !on;
 }
 
 /** 「五子棋引擎」那一块没装时点了「怎么装 ›」（这次打开小窗里一直展开着）。 */
@@ -4016,6 +4047,7 @@ function renderEngine() {
   // 没装过、或者用不了：三步说明；能用了收起来
   $("xqeng-how").hidden = st.kind === "ok" || st.kind === "checking";
   $("xqeng-steps").hidden = !c.path || !engine.programs;
+  anaShown();
   // 还没填程序：开关先不出（没得开）
   $("xqeng-onoff").hidden = !c.path;
   const found = engine.found;
@@ -4246,10 +4278,7 @@ function layout_() {
   S.goBranch?.resize(side);
   xq.resize(side);
   S.xqBranch?.resize(side);
-  xqp.resize(side);
-  xqj.resize(side);
-  goj.resize(side);
-  gop.resize(side);
+  for (const p of [xqp, xqz, xqj, gop, goz, goj]) p.resize(side);
   render();
   // 暗角的中心对到棋盘正中；光影开没开（css/cine-look.css 按它分强弱）
   {
@@ -4606,7 +4635,7 @@ function placeSlips_() {
   kr.style.top = `${Math.round(b.y + b.s + 4)}px`;
   // 桌上的摆件：棋盘看得见时才放（课表、游历地图那几页不放）；象棋盒里装着吃掉的子
   const on = !$("board").hidden && !sheetCovers();
-  const capsAll = on && S.kind === "xiangqi" ? (alt()?.caps?.() ?? []) : [];
+  const capsAll = on && S.kind === "xiangqi" ? (alt()?.caps?.(S.review) ?? []) : [];
   // 刚吃的那一颗先不画进棋盒（桌上那一颗从淡到实落进去，CAP_HOLD 毫秒后再画进光照层）
   // 只在吃子动画真的在播时扣住（摆局面、悔棋、关了再开不扣）；到点还没被 finish 放掉才补画一次
   if (capsAll.length > capSeen && capSeen >= 0 && motion() !== "off" && feel.busy()) {
@@ -4642,7 +4671,11 @@ function placeSlips_() {
   // 两只罐正在换位（web/bowl-swap.js）：罐先不画进光照层、#props
   const list = glideProps(swapBowls(placed, you), b, on, W, H);
   if (on && S.npOn) prefetchBowls(placed, b);
-  if (on && S.npOn) prefetchProps(placed, b, () => (npTo ? propsFor({ kind: S.kind, W, H, board: { x: b.x + npTo.dx, y: b.y + (b.s - npTo.side) / 2, s: npTo.side }, slips: { x: sx + npTo.dx, y: sy, w: sw, h: sh }, caps, you, incense, avoid, reach: null, keep: [], rail }) : []));
+  /** 开局以后的那一桌：棋盘滑到正中。 */
+  const laterProps = (/** @type {boolean} */ inc) =>
+    npTo ? propsFor({ kind: S.kind, W, H, board: { x: b.x + npTo.dx, y: b.y + (b.s - npTo.side) / 2, s: npTo.side }, slips: { x: sx + npTo.dx, y: sy, w: sw, h: sh }, caps, you, incense: inc, avoid, reach: null, keep: [], rail }) : [];
+  if (on && S.npOn) prefetchProps(placed, b, () => laterProps(incense));
+  if (on && S.npOn && limitNow[S.kind] !== "off") warmIncenseBox(() => laterProps(true).find((p) => p.type === "incense"));
   const full = held && on ? propsFor({ kind: S.kind, W, H, board: b, slips: { x: sx, y: sy, w: sw, h: sh }, caps: capsAll, you, incense, avoid, reach, keep, rail }) : list;
   markOnProps(on ? list : [], wr);
   renderBacking(on, wr);
@@ -4899,7 +4932,9 @@ function carveSlips(b, wr) {
   // 这时字照光影关时那样写在按钮上，墨色跟着桌上的字换成浅的（css/table.css 的 data-lit-table="night"）
   const litNight = document.documentElement.dataset.litTable === "night" && document.documentElement.dataset.theme !== "dark";
   // 入场停着时（:root.entering）按钮那一行藏着，盘边上也不刻它的字
-  const carved = lighting.on() && !litNight && !moving.length && !listShown() && !$("board").hidden && !slips.hidden && !document.documentElement.classList.contains("entering");
+  // 围棋做题时盘边是暗的：浅色主题下也不刻，字照浅色写着（css/slips.css）
+  const dim = $("board").hasAttribute("data-dim") && document.documentElement.dataset.theme !== "dark";
+  const carved = lighting.on() && !litNight && !(dim && S.kind === "go") && !moving.length && !listShown() && !$("board").hidden && !slips.hidden && !document.documentElement.classList.contains("entering");
   slips.classList.toggle("carved", carved);
   const cv = carved ? carveOf(slips, b, wr) : [];
   return /** @type {any} */ (lighting).setCarve(cv, JSON.stringify(cv));
@@ -5127,6 +5162,24 @@ function prefetchProps(/** @type {any[]} */ placed, /** @type {{ x: number, y: n
   /** @type {any} */ (lighting).prefetch(specs, { tag: "np-props", calm: false });
 }
 
+/** 设了每手限时：新局页闲着时先把香盒的木纹、香灰画好（一种棋一个大小只画一次）。 */
+let incenseWarm = "";
+let incenseWait = false;
+function warmIncenseBox(/** @type {() => any} */ box) {
+  if (incenseWait) return;
+  incenseWait = true;
+  idleQuiet(() => {
+    incenseWait = false;
+    const p = S.npOn ? box() : null;
+    if (!p) return;
+    const tone = lighting.on() ? "lit" : darkTheme() ? "dark" : "light";
+    const key = `${p.w}x${p.h}|${p.seed}|${tone}|${darkTheme()}`;
+    if (key === incenseWarm) return;
+    incenseWarm = key;
+    warmIncense(p, tone);
+  }, 2000);
+}
+
 /** 光照层没开（2d、关）时，摆件画在 #props 上；开着时这张藏起来。 */
 let props2dKey = "";
 function paintProps(list, key, W, H) {
@@ -5250,8 +5303,7 @@ window.addEventListener("blur", () => {
   floatNow();
   goNow().leave();
   xqNow().leave();
-  gzj.leave();
-  gzp.leave();
+  for (const p of [gzj, gzp, goz]) p.leave();
   if (gmNow().leave(true)) renderBoard();
 });
 board.addEventListener("pointerleave", () => {
@@ -5259,8 +5311,7 @@ board.addEventListener("pointerleave", () => {
   goNow().leave();
   xqNow().leave();
   gmNow().leave();
-  gzj.leave();
-  gzp.leave();
+  for (const p of [gzj, gzp, goz]) p.leave();
   renderBoard();
 });
 board.addEventListener("click", (e) => {
@@ -5738,7 +5789,7 @@ for (const b of document.querySelectorAll("[data-mode]"))
 
 /**
  * 左边一列的玩法签：点了马上去那一页，不经新局笺、不用按「开始」。走开的那一边留着：
- * 下着的对弈像换棋种一样封着（sealCurrent），回来接着下、不问认负；残局停在那道题（gomoku-puzzle 的 held）。
+ * 下着的对弈像换棋种一样封着（sealCurrent），回来接着下、不问认负；残局停在那道题（各页的 held）。
  * 「对弈」：有封着的那一盘就接着下，没有就是新局页（五子棋）/ 新局笺（围棋、象棋）。
  */
 function goMode(m, stay = false) {
@@ -5769,6 +5820,8 @@ function hopMode(m, stay = false) {
   if (S.viewing) closeRecord(true);
   if (S.review) dropReview();
   S.sheetPinned = false;
+  // 棋盘边上那一句是在上一页说的，不跟到新的一页（「对话」里还在）
+  answered = herNow()?.text ?? "";
   const k = S.kind;
   const cur = railMode();
   if (m === "play" || m === "jieqi") {
@@ -5845,7 +5898,7 @@ function idleSwitch() {
   if (S.prefs.game !== S.kind) {
     applyKind(S.prefs.game);
     // 启蒙：换过来就是课表（开窗时回到上次的课表、那一趟）
-    if (hasPrimer(S.prefs.game) && (S.prefs.mode === primerMode(S.prefs.game) || ((S.prefs.game === "xiangqi" || S.prefs.game === "go") && S.prefs.mode === "journey"))) startGame();
+    if (sidePage(S.prefs.game) && !(S.prefs.game === "gomoku" && S.prefs.mode === "journey")) startGame();
   }
 }
 // 棋签：点了换（正下着先问）；Tab 到签上以后左右键换（docs/board-games-ui.md §3.2 键盘）
@@ -6259,9 +6312,10 @@ armed($("level-reset"), "让她重新看你的水平", () => send({ type: "level
 // 清掉启蒙的进度（docs/primer.md §7.1）：只清它，不动棋缘
 armed($("clear-primer"), "清掉启蒙的进度", () => {
   // 现在这种棋的（不是象棋、围棋时清象棋的）
-  const g = hasPrimer(S.kind) ? S.kind : "xiangqi";
+  const g = PRACTICE[S.kind] ? S.kind : "xiangqi";
   send({ type: "primer-reset", game: g });
-  if (primerOn()) pp().backToList();
+  // 残局、游历那一页没有课表可回
+  if (primerOn()) pp().backToList?.();
 });
 for (const [id, answer] of [
   ["pa-play", "play"],
@@ -6548,6 +6602,17 @@ async function openLight(force = false) {
 }
 // 偏好一直没来（插件那边出错）：入场 12 秒后自己淡掉（base.css 的 boot-fail），那以前把棋盘画出来
 setTimeout(() => openLight(true), 8000);
+/** 菜单每一行底下那一笔：开窗以后、窗口换了大小以后闲下来先画好，第一次开菜单不用等。 */
+let inkTimer = 0;
+function warmInkSoon() {
+  clearTimeout(inkTimer);
+  inkTimer = window.setTimeout(() => {
+    // 入场还停着：等收走再说，别和它抢
+    if (document.documentElement.classList.contains("entering")) return warmInkSoon();
+    idleQuiet(warmMenuInk, 3000);
+  }, 1200);
+}
+addEventListener("resize", warmInkSoon);
 function bootDone() {
   if (!booting) return;
   const automated = typeof navigator !== "undefined" && !!navigator.webdriver;
@@ -6564,6 +6629,7 @@ function bootDone() {
   // 光影关着开的窗不用等；也放开，之后打开光影才画得出来
   if (!held) lighting.release();
   booting = false;
+  warmInkSoon();
   openProbe.bootMark("ready");
   entrance.sky(entranceSky());
   bootUnfinished = unfinishedKind();
@@ -6763,12 +6829,15 @@ if (cirra) {
         render();
         return;
       case "puzzle":
-        // 五子棋「残局」：插件挑的那一道、做过几道
-        gzp.setData(m.view);
+        // 「残局」：插件挑的那一道、做过几道（哪种棋写在 view.game）
+        (PUZZLE[m.view?.game] ?? gzp).setData(m.view);
         render();
         return;
       case "puzzle-progress":
-        if (gzp.data) gzp.setData({ ...gzp.data, ...m.view, puzzle: gzp.data.puzzle });
+        {
+          const z = PUZZLE[m.view?.game] ?? gzp;
+          if (z.data) z.setData({ ...z.data, ...m.view, puzzle: z.data.puzzle });
+        }
         render();
         return;
       case "journey":
@@ -6967,6 +7036,14 @@ document.documentElement.dataset.game = S.kind;
 applyTextSize();
 
 new ResizeObserver(layout).observe(card);
+// 固定画面里卡片总是 1600 × 900，窗口变大变小它自己不变；字号会变（stage.js 的 --text-fit），变了就重排
+let laidEm = rootEm();
+window.addEventListener("resize", () => {
+  const em = rootEm();
+  if (Math.abs(em - laidEm) < 0.01) return;
+  laidEm = em;
+  layout();
+});
 // 游历舆图顶上那块和上沿那一行不能压在一起：左上那一簇（状态、玩法、调试印）宽了窄了，看该不该改让不让那一条，要改就重排
 const topObserver = new ResizeObserver(() => {
   const t = layoutTop;

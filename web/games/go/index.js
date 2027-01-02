@@ -29,6 +29,7 @@ export default {
   verb: "下",
   board: { kind: "points", input: "place", markShape: "dot", size: (prefs) => sizeOf(prefs?.goSize), reset: "sweep" },
   practice: "primer",
+  puzzle: true,
   extraModes: [],
   sheet: { set: "goSet", guideVariants: null },
   cue: "goStone",

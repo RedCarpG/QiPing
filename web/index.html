@@ -274,8 +274,6 @@
             </div>
             <!-- 别的棋还封着一盘：「五子棋那一局还封着（第 8 手）· 回去」 -->
             <p id="sheet-sealed" class="sheet-sealed" hidden></p>
-            <!-- 没有模型、起不了程序（单独运行）：一枚小印「网页版」和一行短的，整句在悬停、给读屏（renderNoModel，docs/standalone.md §21） -->
-            <p id="sheet-nomodel" class="sheet-nomodel" role="note" hidden><b>网页版</b><span id="sheet-nomodel-short" class="sheet-nomodel-short" aria-hidden="true"></span><span id="sheet-nomodel-text" class="sr-only"></span></p>
             <!-- 中间这一块内容多时自己滚，笺头、底下「开始」那一行不跟着滚 -->
             <div id="sheet-body" class="sheet-body">
               <!-- 第一次下围棋、象棋：她问「会下吗」，答案就在笺上（以前在侧边栏，笺上同时有「开始」，回车就跳过了）；答之前玩法、难度、开始都不露 -->
@@ -840,7 +838,7 @@
               <div class="note fold-note" id="ai-gm-noprog-note">这里起不了别的程序，接不了 Rapfi，五子棋用自带引擎。桌面版能接。</div>
             </div>
           </div>
-          <h3 class="set-h">分析</h3>
+          <h3 id="ai-ana-h" class="set-h">分析</h3>
           <div id="ai-xq-ana">
             <div id="xqeng-steps">
               <div class="lbl" id="lbl-xqengms">每步分析</div>

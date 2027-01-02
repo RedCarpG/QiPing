@@ -2,10 +2,10 @@
 import { describe, expect, it } from "vitest";
 import { judge } from "../src/journey.js";
 import { BAG_HAND, BAG_SWAPS, GROW_ADD, START_BAG, STONE_COPIES, bagFor, stoneById, swapIn } from "../web/journey/bag.js";
-import { STONE_CARDS, cardById } from "../web/journey/cards.js";
+import { START_POOLS, STONE_CARDS, cardById } from "../web/journey/cards.js";
 import { LevelGame, replayLevel } from "../web/journey/level.js";
 import { ROCK, rulesOf } from "../web/journey/rules.js";
-import { isBag, levelSpec, newRun, pick, type LevelSpec } from "../web/journey/run.js";
+import { finishLevel, isBag, levelSpec, newRun, pick, type LevelSpec, type Run } from "../web/journey/run.js";
 
 const B = 1;
 const W = 2;
@@ -241,5 +241,21 @@ describe("棋袋：插件核对输赢", () => {
     });
     expect(judge(run, "win", log)).toEqual({ ok: true });
     expect(judge(run, "win", log.slice(0, -1)).ok).toBe(false);
+  });
+});
+
+describe("棋袋：赌注赢了给的", () => {
+  it("手上卡多、卡池剩得少时也给足四张，必有一张少见的，不重样", () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      let run = newRun({ game: "gomoku", seed, pool: START_POOLS.gomoku });
+      if (run.phase === "pick") run = pick(run, null);
+      const to = run.map.layers[1][0].id;
+      const won: Run = { ...run, cards: START_POOLS.gomoku.slice(0, 5), phase: "level", at: to, path: ["0-0", to], level: { node: to, attempt: 1, spec: levelSpec(run, run.map.layers[1][0]), log: [], puzzle: null, ms: 0, wager: "small" } };
+      expect(isBag(won)).toBe(true);
+      const { offer } = finishLevel(won, "win");
+      const ids = offer?.kind === "pick" ? offer.cards : [];
+      expect(new Set(ids).size).toBe(4);
+      expect(ids.some((id) => cardById(id)?.rare)).toBe(true);
+    }
   });
 });

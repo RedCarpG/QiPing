@@ -214,7 +214,7 @@ export function activate(
   const levels = new LevelStore(cirra.data.path("level.json"), { ...problem("level"), now });
   // 启蒙的进度（docs/primer.md §7.1）：读不出来的放一边、⚠ 一行
   const primer = new PrimerStore(cirra.data.path("primer.json"), { ...problem("primer"), now });
-  // 五子棋「残局」（R1，src/puzzle.ts）：做到第几档、做过哪几道
+  // 「残局」（R1，src/puzzle.ts；三种棋各一份）：做到第几档、做过哪几道
   const puzzles = new PuzzleStore(cirra.data.path("puzzles.json"), { ...problem("puzzles"), now });
   // 游历（R2，src/journey.ts）：正在走的一趟、最近 50 趟、局外的
   const journeyStore = new JourneyStore(cirra.data.path("journey.json"), { ...problem("journey"), now });

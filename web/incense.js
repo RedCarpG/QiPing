@@ -387,6 +387,14 @@ export function incenseAlbedo(/** @type {CanvasRenderingContext2D} */ g, /** @ty
   g.restore();
 }
 
+/** 香盒的木纹、香灰是程序画的，第一次要几十到两百毫秒：空闲时先画一遍，摆的时候拿现成的。 */
+export function warmIncense(/** @type {{ x: number, y: number, w: number, h: number, seed?: number }} */ p, /** @type {"lit" | "light" | "dark"} */ tone) {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 8;
+  const g = cv.getContext("2d");
+  if (g) incenseAlbedo(g, p, tone);
+}
+
 /**
  * 光照关着时补上光照层会算的那几样（光从左上来，和 paintProps2d 的软影子同一个方向）：
  * 上、左两面内壁投在灰上的影子，木框外沿左上一线亮、右下一线暗，开口的内沿反过来（左上那面墙背光）。

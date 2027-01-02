@@ -162,6 +162,18 @@ export function createXqPrimer(ctx) {
     return null;
   }
 
+  /** 第一课先演示：谁是谁、九宫在哪、怎么算赢。 */
+  function intro(lesson) {
+    if (lesson !== "pan") return null;
+    const cells = new Game({}).pos.cells;
+    const palace = (/** @type {number} */ r0) => [0, 1, 2].flatMap((r) => [3, 4, 5].map((c) => (r0 + r) * 9 + c));
+    return [
+      { cells, hold: 2400, say: "下面红的是你，上面黑的是我。中间空着的是河。" },
+      { cells, hold: 2800, say: "两头画叉的是九宫，帅和将只能待在里面。", marks: [...palace(0), ...palace(7)] },
+      { cells, hold: 0, say: "红先走。谁的帅、将被困死，谁就输。", marks: [sqOf("e0"), sqOf("e9")] },
+    ];
+  }
+
   // ── 画 ─────────────────────────────
 
   function draw({ q, f, demo, frame, puzzle, cursor, live, marks, picked }) {
@@ -180,7 +192,7 @@ export function createXqPrimer(ctx) {
       check: !f && pos ? checkOf(pos) : null,
       cursor: live && !demo ? cursor : null,
       show: q?.show && !demo ? q.show.map(sqOf) : [],
-      marks,
+      marks: f?.marks ?? marks,
       picked,
       ghosts: f?.ghosts ?? [],
       numbers: f?.numbers ?? [],
@@ -241,6 +253,7 @@ export function createXqPrimer(ctx) {
       return true;
     },
     frames,
+    intro,
     sayInTalk: false,
     draw,
     cellOf: sqOf,

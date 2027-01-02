@@ -81,14 +81,9 @@ describe.skipIf(!pw)("一盘下完的收尾、将军的大「将」（页面）"
     expect(await text(page, "#endcard .endcard-head")).toBe("第九手 · 连五");
     // 手数不写（题头、落款里有）
     expect(await text(page, "#endcard .endcard-facts")).toBe("对弈 · 认真下");
-    // 「本局」那张笺开着（下完自动拉开复盘）时它盖住棋盘右沿：印挪到棋盘左边、不被盖住；
-    // 落款放得下才跟着，放不下这会儿先不出。收起笺，印回到右边、落款出来
-    if ((await page.getAttribute("#chat-toggle", "aria-expanded")) === "true") {
-      const left = await page.evaluate(() => document.getElementById("seal").getBoundingClientRect().right <= document.getElementById("stage").getBoundingClientRect().left);
-      expect(left).toBe(true);
-      await page.click("#chat-toggle");
-      await page.clock.runFor(1000);
-    }
+    // 赢了停在终局：对话、复盘都不自己拉开，印和落款留在棋盘边上
+    expect(await page.getAttribute("#chat-toggle", "aria-expanded")).not.toBe("true");
+    expect(await page.getAttribute("#ledger-toggle", "aria-expanded")).not.toBe("true");
     expect(await shown(page, "#colophon")).toBe(true);
     expect(await text(page, "#colophon")).toBe("十一月廿二午时 · 执黑九手胜");
     // 落款在印的下面
@@ -98,8 +93,8 @@ describe.skipIf(!pw)("一盘下完的收尾、将军的大「将」（页面）"
       return { below: c.top >= s.bottom - 4, centered: Math.abs(c.left + c.width / 2 - (s.left + s.width / 2)) < 8 };
     });
     expect(pos).toEqual({ below: true, centered: true });
-    // 题跋笺在右边「本局」复盘那一页的头上（下完了自动拉开复盘），不在左边对话里
-    if ((await page.getAttribute("#ledger-toggle", "aria-expanded")) !== "true") await page.click("#ledger-toggle");
+    // 题跋笺在右边「本局」复盘那一页的头上，不在左边对话里
+    await page.click("#ledger-toggle");
     await page.clock.runFor(300);
     expect(await page.evaluate(() => document.getElementById("endcard").closest("#ledger-body") !== null && !document.getElementById("chat-body").contains(document.getElementById("endcard")))).toBe(true);
     // 复盘着：不再挂「复盘」，只有收进棋谱本。点了发 album-add，插件回了以后写「已收进棋谱本」

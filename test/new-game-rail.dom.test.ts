@@ -72,23 +72,6 @@ describe.skipIf(!pw)("最左边一列的玩法签、新局页一行一样的小�
       return { col: box, doc: document.scrollingElement.scrollHeight > window.innerHeight + 1 };
     });
 
-  it("玩法签平常只写一个字，鼠标停上去在原处展开全名、不挤开别的签", async () => {
-    const page = await open();
-    const look = () =>
-      page.evaluate(() => {
-        const b = document.querySelector('#modes [data-rail="puzzle"]') as any;
-        const full = b.querySelector(".full") as any;
-        return { full: full.getClientRects().length ? full.textContent : null, w: Math.round((document.getElementById("modes") as any).getBoundingClientRect().width) };
-      });
-    const before = await look();
-    expect(before.full).toBe(null);
-    await page.hover('#modes [data-rail="puzzle"]');
-    const after = await look();
-    expect(after.full).toBe("残局");
-    expect(after.w).toBe(before.w);
-    await page.close();
-  });
-
   it("左列有「对弈 残局 游历」，竖着排在棋签下面，不碰棋盘", async () => {
     const page = await open();
     const r = await page.evaluate(() => {
@@ -97,15 +80,17 @@ describe.skipIf(!pw)("最左边一列的玩法签、新局页一行一样的小�
       const kinds = box(document.getElementById("kinds"));
       return {
         names: tabs.map((b: any) => b.getAttribute("aria-label")),
-        chars: tabs.map((b: any) => b.querySelector(".one").textContent),
+        words: tabs.map((b: any) => b.textContent),
+        lines: tabs.map((b: any) => ((g) => (g.selectNodeContents(b), g.getClientRects().length))(document.createRange())),
         xs: tabs.map((b: any) => Math.round(box(b).left)),
         below: box(tabs[0]).top >= kinds.bottom,
         clear: Math.max(...tabs.map((b: any) => box(b).right)) <= box(document.getElementById("board")).left,
       };
     });
     expect(r.names).toEqual(["对弈", "残局", "游历"]);
-    // 平常只写一个字
-    expect(r.chars).toEqual(["弈", "残", "游"]);
+    // 全名直接写着，不用停上去才看得到；一行放得下
+    expect(r.words).toEqual(["对弈", "残局", "游历"]);
+    expect(Math.max(...r.lines)).toBe(1);
     expect(new Set(r.xs).size).toBe(1);
     expect(r.below).toBe(true);
     expect(r.clear).toBe(true);

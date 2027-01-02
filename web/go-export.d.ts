@@ -9,6 +9,8 @@ export interface GoExportMeta {
   margin?: number;
   resigned?: boolean;
   herResigned?: boolean;
+  /** 限时里你那炷香烧完了。 */
+  timeout?: boolean;
   mode?: string;
   level?: string;
   startedAt?: number;

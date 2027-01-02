@@ -888,7 +888,8 @@ button.icon::after {
   display: grid;
   grid-template-columns: 2em 1fr 1fr;
   column-gap: var(--sp-04);
-  align-items: baseline;
+  /* 带小点的那一手按小点算基线，会比旁边没带点的低一截：都从行头起，三格一样高（32px，同 .mv），字自己在里面居中 */
+  align-items: start;
   padding: 0;
   border-radius: 0.3rem;
 }
@@ -899,6 +900,7 @@ button.icon::after {
   display: none;
 }
 .tps.rec .n {
+  line-height: 32px;
   color: var(--muted);
   font-family: var(--font-num);
   text-align: right;
@@ -1173,6 +1175,7 @@ span.dot {
   min-height: var(--sp-32);
   padding: 0 0 0 var(--sp-08);
   font: 400 var(--fs-150)/var(--lh-tight) var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-wide);
   text-align: left;
   color: color-mix(in srgb, var(--text) 80%, transparent);
@@ -1669,6 +1672,7 @@ button {
   border-radius: 0;
   background: none;
   font: 400 var(--fs-150)/var(--lh-tight) var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-label);
   color: var(--muted);
   cursor: pointer;
@@ -2143,7 +2147,7 @@ button.hang:hover {
   letter-spacing: var(--ls-wide);
 }
 .bond-line {
-  margin: var(--sp-02) 0 0;
+  margin: var(--sp-08) 0 0;
   color: var(--text);
   line-height: var(--lh-read);
 }
@@ -2446,7 +2450,7 @@ button.memo-t:hover {
   border-color: var(--vermilion);
 }
 .album-keep {
-  margin: var(--sp-02) 0 var(--sp-04);
+  margin: var(--sp-02) 0 var(--sp-10);
 }
 .album-keep[hidden],
 #invite-set[hidden] {
@@ -2524,7 +2528,7 @@ button.memo-t:hover {
   margin: 0 0.12em;
 }
 #rv-sum.split .sub {
-  font: var(--fs-085)/var(--lh-ui) var(--font-song);
+  font: var(--fs-100)/var(--lh-ui) var(--font-song);
   letter-spacing: var(--ls-text);
   color: var(--muted);
   display: -webkit-box;
@@ -2537,15 +2541,15 @@ button.memo-t:hover {
   font-size: var(--fs-075);
 }
 #p-review .rv-bar {
-  font-size: var(--fs-085);
-  letter-spacing: var(--ls-wide);
+  font-size: var(--fs-100);
+  letter-spacing: var(--ls-label);
   border-bottom: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   padding-bottom: var(--sp-02);
 }
 #p-review .rv-bar .chip {
   border-color: transparent;
   background: none;
-  font-size: var(--fs-085);
+  font-size: var(--fs-100);
   letter-spacing: var(--ls-label);
   color: var(--muted);
 }
@@ -2685,7 +2689,7 @@ button.memo-t:hover {
 .score-row {
   display: grid;
   grid-auto-flow: column;
-  grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)) 1px minmax(0, 1.5fr) 14rem;
+  grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 0.9fr)) 1px minmax(0, 1.5fr) 14rem;
   grid-template-rows: auto auto;
   align-items: baseline;
   gap: var(--sp-02) var(--sp-12);

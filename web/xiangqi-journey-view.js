@@ -15,6 +15,7 @@ import { PUZZLE_TRIES, RESIGN_MATE, XQ_NODES, XqLevelGame, leadText, replayXq, r
 import { activeCards, levelRules } from "./journey/run.js";
 import { mainLine } from "./solvers/xiangqi.js";
 import { createXiangqiBoardView } from "./xiangqi-board-view.js";
+import { toChinese } from "./xiangqi-notation.js";
 import { Position, RED, fromOf, iccs, moveOf, parseIccs, toOf } from "./xiangqi-rules.js";
 import { runSliced } from "./think.js";
 import { Q2 } from "./variants.js";
@@ -36,6 +37,8 @@ export function createXiangqiJourney(ctx) {
   let lv = null;
   let cursor = null;
   let selected = null;
+  /** 按住的那颗子在哪一格（拖着走）。 */
+  let grab = null;
   let stopThink = null;
   let marks = [];
   let threatsShown = null;
@@ -360,12 +363,16 @@ export function createXiangqiJourney(ctx) {
     return true;
   }
 
+  /** 一步怎么写：跟着盘边坐标的写法——「车二平四」，坐标换成字母时「h8f8」。cells 是走之前的盘面。 */
+  const moveName = (m, cells) => (ctx.prefs?.().xqCoords === "letters" || !cells ? iccs(m) : toChinese(cells, m));
+
   function puzzleMove(m) {
     const pz = lv.pz;
     const fen0 = pz.run.pos.fen();
     const base0 = pz.run.played.length;
     // 她算的时候盘上先摆着你那一步（照对局走过去）；她的等算完、你那一步落定再走
     lv.pend = yourFrame(fen0, m, base0);
+    const mid = lv.pend?.cells;
     lv.state = "think";
     const key = lv.key;
     stopThink = runGen(pz.move(m), (r) => {
@@ -384,7 +391,7 @@ export function createXiangqiJourney(ctx) {
           at.pend = null;
           if (at.state === "think") at.state = "ready";
           last = r.reply;
-          sayIt(`她应 ${iccs(r.reply)}。还有 ${pz.run.left} 步。`, "plain");
+          sayIt(`她应 ${moveName(r.reply, mid)}。还有 ${pz.run.left} 步。`, "plain");
         };
         report();
         stopThink = herLands(q.t0, () => {
@@ -410,14 +417,14 @@ export function createXiangqiJourney(ctx) {
           lv.state = "over";
           sayIt("将死了。", "ok");
           finish("win", "将死了");
-        } else sayIt(`她应 ${iccs(r.reply)}。还有 ${pz.run.left} 步。`, "plain");
+        } else sayIt(`她应 ${moveName(r.reply, mid)}。还有 ${pz.run.left} 步。`, "plain");
         ctx.render();
         return;
       }
       last = -1;
       if (r.refute !== undefined && r.refute !== null) marks = [toOf(r.refute)];
       report();
-      const why = `${r.why}${r.refute ? `（她走 ${iccs(r.refute)}）` : ""}`;
+      const why = `${r.why}${r.refute ? `（她走 ${moveName(r.refute, mid)}）` : ""}`;
       const slip = { why, used: pz.errors, total: PUZZLE_TRIES, forgiven: !!r.forgiven, failed: !!r.failed };
       if (r.failed) {
         lv.state = "over";
@@ -628,6 +635,18 @@ export function createXiangqiJourney(ctx) {
     click(x, y) {
       cursor = null;
       sh.click(x, y);
+    },
+    // 拖着走：按住自己的子挪到别的格再松手，等于先点它；松手那一下的点击落在目标格上
+    down(x, y) {
+      const s = view.cellAt(x, y);
+      const cells = !lv || lv.state !== "ready" ? null : lv.kind === "puzzle" ? lv.pz?.run.cells : lv.g?.cells;
+      grab = s !== null && cells?.[s] && ((cells[s] >> 3) & 1) === RED ? s : null;
+      return false;
+    },
+    up(x, y) {
+      if (grab !== null && view.cellAt(x, y) !== grab) selected = grab;
+      grab = null;
+      return false;
     },
     takeBack() {
       useUndo();

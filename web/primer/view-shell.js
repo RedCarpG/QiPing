@@ -30,6 +30,7 @@ const ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
  *   choose(s, q)：做着题点了一格（演示、不在做题壳先管了；回 true 算接住了）；cellAt(x, y)：点的是哪一格（没有 null）；
  *   stepCursor(cursor, key)：方向键挪光标；cursorCell(cursor)：光标在哪一格；escape()：Esc 先收各棋的（收了回 true）；
  *   frames(q, d)：演示一帧帧摆什么（null：没有可摆的，选择题就指着答案；{ narrated: 帧 }：边数边说的演示，帧带 say、hold）；
+ *   intro(lesson)：这一课试试看之前先演示的那几帧（帧带 say、hold，同边数边说的演示）；没有回 null；
  *   sayInTalk：她讲的时候侧边栏也写她边摆边说的那一句；draw(st)：画棋盘（课表以外）；
  *   cellOf(name)：格子名 → 格（测试点格子）；sqName(s)：格 → 格子名；solve(q, d)：测试照正解做对这一题；
  *   snap()：快照里各棋的字段（排在 marks 和 dots 中间）。
@@ -112,7 +113,7 @@ export function createPrimerShell(ctx, o) {
     if (!l) return;
     stopDemo();
     const cur = data.current?.lesson === l.id && !restart ? Math.max(0, Math.min(data.current?.puzzle ?? 0, puzzlesOf(l.id).length - 1)) : 0;
-    run = new LessonRun({ lesson: l.id, puzzles: puzzlesOf(l.id), start: cur });
+    run = new LessonRun({ lesson: l.id, puzzles: puzzlesOf(l.id), start: cur, intro: !!o.intro?.(l.id) });
     mode = "lesson";
     examScope = null;
     examNote = null;
@@ -121,6 +122,7 @@ export function createPrimerShell(ctx, o) {
     ctx.showPage?.();
     loadPuzzle();
     if (run.phase === "try") sayIt("先试试看，不会也没关系。");
+    if (run.phase === "intro") playIntro();
     ctx.render();
   }
 
@@ -199,7 +201,7 @@ export function createPrimerShell(ctx, o) {
       sayIt(note ?? "对。", "ok");
       return afterExamPuzzle();
     }
-    if (run.phase === "try") sayIt(run.tryRight ? "嗯，你已经会了一半。" : (note ?? "对了。"), "ok");
+    if (run.phase === "try") sayIt(run.tryRight && !run.intro ? "嗯，你已经会了一半。" : (note ?? "对了。"), "ok");
     else sayIt(note ?? "对。", "ok");
     // 做对了：这一句是一张石绿「对」的小笺（web/slip.js）
     if (say) say.slip = rightSlip(rec.errors, say.text);
@@ -298,7 +300,7 @@ export function createPrimerShell(ctx, o) {
       return;
     } else {
       loadPuzzle();
-      sayIt(null);
+      sayIt(ph === "try" ? "先试试看，不会也没关系。" : null);
     }
     ctx.render();
   }
@@ -447,6 +449,16 @@ export function createPrimerShell(ctx, o) {
     playDemo(o.demoOf(q), false);
   }
 
+  /** 第一课试试看之前先演示的那一遍：边摆边说，看到一半也能直接去做题。 */
+  function playIntro() {
+    stopDemo();
+    puzzle = null;
+    o.resetBoard();
+    playNarrated(/** @type {any[]} */ (o.intro(run.lesson)), {}, false);
+  }
+  /** 她在讲（开头先演示、试试看以后讲）：按钮是「再看一遍 · 做题 · 回课表」，摆的例子不挡往下。 */
+  const talking = () => run?.phase === "talk" || run?.phase === "intro";
+
   // ── 输入 ─────────────────────────────
 
   function flash(s) {
@@ -496,7 +508,7 @@ export function createPrimerShell(ctx, o) {
     if (mode === "list") return listKey(e);
     const k = e.key;
     // 她讲的时候摆的例子不接回车（回车是「做题 →」）
-    if (demo && ((k === "Enter" && run?.phase !== "talk") || k === " " || k === "Escape")) {
+    if (demo && ((k === "Enter" && !talking()) || k === " " || k === "Escape")) {
       e.preventDefault();
       if (demo.done || k === "Escape") backFromDemo();
       return true;
@@ -568,7 +580,7 @@ export function createPrimerShell(ctx, o) {
   function modeLine() {
     if (mode === "list") return data.doneAt ? "结业了" : "";
     if (!run) return "";
-    if (run.phase === "talk") return "她讲";
+    if (talking()) return "她讲";
     if (run.phase === "done") return "这一课学完了";
     const n = run.puzzles.length;
     return `第 ${run.index + 1} / ${n} 题${run.phase === "try" ? " · 试试看" : run.last && mode === "lesson" ? " · 收题" : ""}`;
@@ -582,7 +594,7 @@ export function createPrimerShell(ctx, o) {
     if (mode === "list" || !run) return null;
     const at = o.boardSide(p());
     // 她讲的时候摆的例子不挡「做题」；提示里的演示摆完才有「回到题上」
-    if (run.phase === "talk") return { label: "做题 →", run: () => next(), at };
+    if (talking()) return { label: "做题 →", run: () => next(), at };
     if (demo) return demo.done && demo.hint ? { label: "回到题上", lead: "演示结束", run: () => backFromDemo(), at } : null;
     if (run.phase === "done") {
       const k = LESSONS.findIndex((l) => l.id === run.lesson);
@@ -618,7 +630,7 @@ export function createPrimerShell(ctx, o) {
       setBtn(a3, "", { on: false });
       return;
     }
-    if (run.phase === "talk") {
+    if (talking()) {
       setBtn(a1, "再看一遍", { disabled: !!demo && !demo.done });
       setBtn(a2, "做题", { primary: true });
       setBtn(a3, "回课表");
@@ -659,8 +671,8 @@ export function createPrimerShell(ctx, o) {
       backToList();
       return null;
     }
-    if (run.phase === "talk") {
-      if (k === 1) playExample();
+    if (talking()) {
+      if (k === 1) run.phase === "intro" ? playIntro() : playExample();
       if (k === 2) next();
       ctx.render();
       return null;
@@ -832,7 +844,15 @@ export function createPrimerShell(ctx, o) {
         mode === "exam" ? (examScope === "all" ? `结业题 · 第 ${run.index + 1} / ${run.puzzles.length} 题` : `考一道 · ${lessonTitle(k)}`) : lessonTitle(k),
       ),
     );
-    if (run.phase === "talk") {
+    if (run.phase === "intro") {
+      // 说到哪一句就写到哪一句，前面的留着
+      const talk = el("div", "pr-talk");
+      talk.setAttribute("aria-live", "polite");
+      for (const f of demo ? demo.frames.slice(0, demo.k + 1) : []) if (f.say) talk.append(el("p", "", f.say));
+      box.append(talk);
+      const st = nextStep();
+      if (st) box.append(nextStepNode(st, ctx));
+    } else if (run.phase === "talk") {
       const l = LESSONS[k];
       const talk = el("div", "pr-talk");
       for (const t of run.tryRight ? [l.talk[0]] : l.talk) talk.append(el("p", "", t));
@@ -886,7 +906,7 @@ export function createPrimerShell(ctx, o) {
     box.append(dots);
     // 这一课的规则直接写着（长了只露一行 +「展开」，web/fold.js）
     // 她讲的时候上面就是她讲的两句，不再重复
-    if (mode === "lesson" && run.phase !== "talk") {
+    if (mode === "lesson" && !talking()) {
       const l = LESSONS[k];
       if (l?.rule) box.append(el("p", "pr-rule", `规则：${l.rule}`));
     }

@@ -138,9 +138,9 @@ export function showTabPage() {
   S.menuOpen = true;
 }
 
-/** 菜单里启蒙那一项的名字：五子棋叫「残局」（游历时叫「游历」），象棋、围棋叫「启蒙」。 */
+/** 菜单里启蒙那一项的名字：棋盘那一块现在是哪一页（启蒙、残局、游历）。 */
 function primerName() {
-  return H.which[S.kind] === "journey" ? SHEET_MODE_NAME.journey : SHEET_MODE_NAME[GAME[S.kind].practice];
+  return SHEET_MODE_NAME[H.which[S.kind]];
 }
 
 /**
@@ -248,7 +248,7 @@ function fitMenu() {
   if (m.hidden || !m.getClientRects().length) return;
   const list = /** @type {HTMLElement} */ (m.querySelector(".menu-items"));
   const items = [...m.querySelectorAll("button")].filter((b) => !b.hidden).length;
-  const key = `${innerWidth}x${innerHeight}|${H.card.dataset.layout}|${document.documentElement.dataset.text ?? ""}|${items}|${H.card.dataset.page ?? ""}|${/** @type {HTMLElement} */ (m.querySelector(".menu-modes")).dataset.k}`;
+  const key = `${innerWidth}x${innerHeight}|${H.card.dataset.layout}|${getComputedStyle(document.documentElement).fontSize}|${items}|${H.card.dataset.page ?? ""}|${/** @type {HTMLElement} */ (m.querySelector(".menu-modes")).dataset.k}`;
   if (key !== menuFitKey) {
     menuFitKey = key;
     m.style.left = "";
@@ -266,7 +266,7 @@ function fitMenu() {
 /**
  * 每一行底下那一笔朱：从这一行左边 1.4rem 写到这一行的右沿（菜单那一列的右沿，不伸到右边开着的页里），
  * 字写到哪（从这一行左沿量）决定墨足到哪；都是排版的 px，不算整体缩放。小字（「新局」后面那行）跟着下一局变，每次开菜单都量。
- * 当前那一行马上画它那一笔（menu/brush.js），别的行闲下来再画，悬停、键盘挑到时还没画好就那时画。
+ * 一笔一笔分段画（menu/brush.js），当前那一行、悬停和键盘挑到的先画；平时 warmMenuInk 早画好了。
  * @param {HTMLElement} list
  */
 function markInkEnd(list) {
@@ -283,39 +283,35 @@ function markInkEnd(list) {
     const w = Math.ceil(1.4 * rem + b.offsetWidth);
     inkPlan.set(b, { w, h: 2 * em, text: 1.4 * rem + end, seed });
   }
-  const cur = list.querySelector('button[aria-current="page"]');
-  if (cur instanceof HTMLElement) inkNow(cur);
-  inkIdle();
+  for (const b of list.querySelectorAll("button")) if (b instanceof HTMLElement) inkOf(b, b.getAttribute("aria-current") === "page");
 }
 /** @type {WeakMap<HTMLElement, { w: number, h: number, text: number, seed: number }>} */
 const inkPlan = new WeakMap();
-/** 画这一行的那一笔（画过同样大小的不再画）。 @param {HTMLElement} b */
-function inkNow(b) {
+/** 画这一行的那一笔（画过同样大小的不再画）；now：正要看见的先画。 @param {HTMLElement} b */
+function inkOf(b, now = false) {
   const at = inkPlan.get(b);
-  if (!at || !b.offsetWidth) return;
-  // 整体缩放（stage.js 设在 <html> 的 zoom）× 屏幕像素比：图按屏幕上真有多少像素画，不糊
-  const scale = (parseFloat(document.documentElement.style.zoom) || 1) * (devicePixelRatio || 1);
-  inkRow(b, { ...at, scale });
+  if (!at || b.hidden || !b.offsetWidth) return;
+  // 屏幕像素比（stage.js 已经乘上整体缩放）：图按屏幕上真有多少像素画，不糊也不多画
+  inkRow(b, { ...at, scale: devicePixelRatio || 1 }, now);
 }
-let inkQueued = false;
-/** 闲下来一行行画（每次只画一行，不卡开菜单那一下）。 */
-function inkIdle() {
-  if (inkQueued) return;
-  inkQueued = true;
-  const idle = window.requestIdleCallback ?? ((/** @type {() => void} */ f) => setTimeout(f, 60));
-  const step = () => {
-    const m = $("menu");
-    const next = m.hidden ? null : [...m.querySelectorAll(".menu-items button")].find((b) => b instanceof HTMLElement && !b.hidden && b.offsetWidth && inkPlan.has(b) && !b.style.getPropertyValue("--mi-ink"));
-    if (!(next instanceof HTMLElement)) return void (inkQueued = false);
-    inkNow(next);
-    idle(step);
-  };
-  idle(step);
+/** 菜单还没开过、窗口刚换了大小：闲着时先把每一行那一笔画好。菜单藏着量不出多宽，摆出来量一下就收（同一段里，画面上看不见）。 */
+export function warmMenuInk() {
+  const m = $("menu");
+  if (!m.hidden) return;
+  m.style.visibility = "hidden";
+  m.hidden = false;
+  // 「续弈 / 棋桌」「复盘」要有一局才出，也先备着
+  const later = /** @type {HTMLElement[]} */ ([...m.querySelectorAll('[data-go="back"], [data-go="review"]')]).filter((b) => b.hidden);
+  for (const b of later) b.hidden = false;
+  markInkEnd(/** @type {HTMLElement} */ (m.querySelector(".menu-items")));
+  for (const b of later) b.hidden = true;
+  m.hidden = true;
+  m.style.visibility = "";
 }
 for (const ev of ["pointerover", "focusin"]) {
   /** @type {HTMLElement} */ ($("menu").querySelector(".menu-items")).addEventListener(ev, (e) => {
     const b = e.target instanceof Element ? e.target.closest(".menu-items button") : null;
-    if (b instanceof HTMLElement) inkNow(b);
+    if (b instanceof HTMLElement) inkOf(b, true);
   });
 }
 /** 下面那一列滚得动的那一头渐隐（没有滚动条，靠这个看出来还有）。 */
@@ -343,6 +339,8 @@ $("menu").addEventListener("click", (e) => {
   if (b.dataset.mm) {
     // 她正问「会下吗」时在菜单里点「启蒙」：就是答「不会，你教我」（以前点了没反应，笺上还在问）
     if (H.asking() && b.dataset.mm === "primer") return H.answerAsk("teach");
+    // 正下着时挑启蒙、残局、游历：和左边那一列一样，这一盘封着、直接过去，不算认负
+    if (H.mustSettle() && ["primer", "puzzle", "journey"].includes(b.dataset.mm)) return H.goMode(b.dataset.mm);
     // 玩法：打开新局笺、挑上这一种（下着的时候改的是下一局）。别的页（棋录……）开着时换到新局这一页，不叠着
     S.menuPage = null;
     if (!sheetShown()) toggleSheet();

@@ -13,7 +13,7 @@ export function toText(meta, moves) {
   const d = new Date(typeof meta.startedAt === "number" ? meta.startedAt : Date.now());
   const youBlack = meta.you !== "white";
   const res =
-    meta.result == null ? "没下完" : meta.result === "draw" ? "和棋" : `${(meta.result === "you") === youBlack ? "黑" : "白"}胜${meta.resigned || meta.herResigned ? "（认输）" : ""}`;
+    meta.result == null ? "没下完" : meta.result === "draw" ? "和棋" : `${(meta.result === "you") === youBlack ? "黑" : "白"}胜${meta.timeout ? "（香尽）" : meta.resigned || meta.herResigned ? "（认输）" : ""}`;
   const head = [
     "# 五子棋（15 路，无禁手）",
     `# 日期 ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`,

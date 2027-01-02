@@ -229,6 +229,7 @@
 }
 #paused b {
   font: 400 var(--fs-175)/1 var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-title);
   margin-right: -0.4em;
 }

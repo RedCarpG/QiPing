@@ -114,10 +114,10 @@ html {
   font-size: clamp(calc(10px * var(--text-k)), calc(min(1.1556vw, 1.6774vh) * var(--text-k)), calc(17px * var(--text-k)));
 }
 /* 固定画面（web/stage.js）：棋盘、摆件、字排在 1600 × 900 的安全区（.card）里，字号就是高 900 时上面那条算出来的值（1.6774vh × 900），
-   整体缩放交给 <html> 的 zoom。窗口比例不同时多出来的边：氛围层（底色、宣纸、远山）伸到窗口边，光照层的桌面也画到窗口边
+   整体缩放交给 <html> 的 zoom；窗口比 1600 × 900 大时字比棋盘少放大一点（--text-fit，stage.js 按缩放算）。窗口比例不同时多出来的边：氛围层（底色、宣纸、远山）伸到窗口边，光照层的桌面也画到窗口边
    （feel-lighting.js 的 edgesOf），卡片不裁、不收圆角 */
 html[data-stage="fixed"] {
-  font-size: calc(15.1px * var(--text-k));
+  font-size: calc(15.1px * var(--text-k) * var(--text-fit, 1));
   background: var(--bg-grad);
 }
 html[data-stage="fixed"] body {
@@ -772,6 +772,7 @@ html[data-open-max="wait"] body {
   background: var(--vermilion);
   color: #fbeee4;
   font: 400 calc(var(--S) / 4.236)/1 var(--font-scene);
+  font-variant-numeric: lining-nums;
   rotate: -4deg;
   animation: boot-seal 0.5s ease-out both;
 }
@@ -850,6 +851,7 @@ html[data-open-max="wait"] body {
   background: var(--vermilion);
   color: #fbeee4;
   font: 400 calc(var(--S) / 7)/1 var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: 0;
   rotate: -4deg;
 }
@@ -879,6 +881,7 @@ html[data-open-max="wait"] body {
 }
 .boot-say {
   font: 400 var(--fs-100)/1 var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-wide);
   color: var(--sky-say);
 }

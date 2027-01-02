@@ -71,6 +71,25 @@ function withStone(cards, seed, node, held = []) {
   return out;
 }
 
+/** 赌注赢了给几张。 */
+const WAGER_CARDS = 4;
+/** 赌注说好的是四张、必有一张少见的：手上的卡一多，卡池剩的就不够，拿棋子补（棋子可以重复拿）；没有少见的先补少见的那样。 */
+function payWager(cards, seed, node) {
+  const out = cards.slice();
+  const more = shuffled(STONE_CARDS.slice(), rng(salt(seed, `wager-stone:${node}`))).filter((id) => !out.includes(id));
+  const rare = (/** @type {string} */ id) => !!cardById(id)?.rare;
+  if (!out.some(rare)) {
+    const k = more.findIndex(rare);
+    if (k >= 0) {
+      const id = more.splice(k, 1)[0];
+      if (out.length < WAGER_CARDS) out.push(id);
+      else out[Math.max(0, out.findIndex(isStone))] = id;
+    }
+  }
+  while (out.length < WAGER_CARDS && more.length) out.push(/** @type {string} */ (more.shift()));
+  return out;
+}
+
 /** 每种棋的关主表。 */
 export const bossesFor = (game) => (game === "xiangqi" ? XQ_BOSSES : game === "go" ? GO_BOSSES : BOSSES);
 /** 一趟的关主（找不到用较真）。 */
@@ -598,7 +617,8 @@ export function finishLevel(run0, result, info = {}) {
     if (node.type === "boss") return endRun(run, "clear");
     const curse = Math.min(0.6, [0, 0.1, 0.2, 0.3, 0.4, 0][node.layer] + (run.serious >= 4 ? 0.25 : 0));
     const cards0 = pickOffer({ seed: run.seed, node: node.id, pool: poolAhead(run, node.id), held: run.cards, rare: node.type === "elite" || run.bonus || !!wager, curse, n: wager ? 4 : 3, ways: isV2(run) });
-    const cards = isBag(run) ? withStone(cards0, run.seed, node.id, run.cards) : cards0;
+    const withOne = isBag(run) ? withStone(cards0, run.seed, node.id, run.cards) : cards0;
+    const cards = wager && isBag(run) ? payWager(withOne, run.seed, node.id) : withOne;
     run.bonus = false;
     run.phase = "pick";
     run.offer = { kind: "pick", cards, ...(wager ? { wager: true } : {}) };

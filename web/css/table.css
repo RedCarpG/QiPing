@@ -305,6 +305,7 @@
   background: var(--vermilion);
   color: #fbeee4;
   font: 400 var(--fs-200)/1 var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: 0;
   rotate: -4deg;
   box-shadow: 1px 2px 5px rgb(0 0 0 / 0.3);
@@ -748,6 +749,7 @@
 .chat-head {
   margin: 0 0 var(--sp-06);
   font: 400 var(--fs-150)/var(--lh-tight) var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-title);
   color: color-mix(in srgb, var(--table-text) 70%, transparent);
 }
@@ -1069,6 +1071,8 @@
    被 .herline-say 的 overflow 裁掉一半。竖排里按「纵中横」直立摆进一个字的格子 */
 .herline-say .num {
   text-combine-upright: all;
+  /* 压进一格以后字形顶满格子，和上下的字贴在一起，各让出一点 */
+  margin-inline: 0.1em;
 }
 
 /* ── 开局的墨雾和「请」 ───────────────────────────
@@ -1176,36 +1180,11 @@
 .modes button.on {
   color: var(--table-text);
 }
-/* 平常只写一个字（和棋签「五 围 象」一样大）；停上去、键盘挑到时在原处展开一张小签写全名，盖在桌面上，不挤开别的签 */
+/* 写全名两个字：比棋签的字小一档，一列和棋签一样宽 */
 .modes button {
-  font-size: var(--fs-130);
+  font-size: var(--fs-115);
   letter-spacing: 0;
-}
-.modes button .full {
-  display: none;
-}
-.modes button:is(:hover, :focus-visible) .full {
-  display: block;
-  position: absolute;
-  left: 0;
-  top: 50%;
-  translate: 0 -50%;
-  z-index: 3;
-  padding: var(--sp-03) var(--sp-06) var(--sp-03) 0.5rem;
-  white-space: nowrap;
-  letter-spacing: var(--ls-label);
-  color: var(--table-text);
-  background: var(--bg-solid, #f6f0e3);
-  border: 1px solid color-mix(in srgb, var(--table-text) 22%, transparent);
-  border-radius: 0.2rem;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
-  text-shadow: none;
-}
-:root[data-theme="dark"] .modes button:is(:hover, :focus-visible) .full {
-  background: #221d18;
-}
-.modes button:is(:hover, :focus-visible) .one {
-  visibility: hidden;
+  padding-inline: 0;
 }
 .modes button.on::after,
 .modes button.on:hover::after {
@@ -1227,6 +1206,7 @@
   top: -0.3rem;
   padding: 0 var(--sp-02);
   font: 400 var(--fs-100)/var(--lh-tight) var(--font-scene);
+  font-variant-numeric: lining-nums;
   color: var(--vermilion);
   border: 1px solid var(--accent);
   background: var(--bg-solid, #f3ecdc);

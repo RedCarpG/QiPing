@@ -264,7 +264,7 @@ describe("插件：挑题、记进度、默契（src/puzzle.ts）", () => {
   it("坏文件、坏消息", () => {
     expect(parsePuzzles({ level: 9, done: { w001: { at: "x" } }, skipped: [1, "w002"] })).toMatchObject({ level: 1, done: {}, skipped: ["w002"] });
     expect(parsePuzzleMsg({ type: "puzzle-done", id: "w001", moves: [300] })).toBe(null);
-    expect(parsePuzzleMsg({ type: "puzzle-done", id: "w001", moves: [1, 2], errors: 1, level: 2 })).toEqual({ type: "puzzle-done", id: "w001", moves: [1, 2], errors: 1, level: 2, skipped: false });
-    expect(parsePuzzleMsg({ type: "puzzle-want", brk: true, avoid: "../x" })).toEqual({ type: "puzzle-want", brk: true, avoid: null });
+    expect(parsePuzzleMsg({ type: "puzzle-done", id: "w001", moves: [1, 2], errors: 1, level: 2 })).toEqual({ type: "puzzle-done", game: "gomoku", id: "w001", moves: [1, 2], errors: 1, level: 2, skipped: false });
+    expect(parsePuzzleMsg({ type: "puzzle-want", brk: true, avoid: "../x" })).toEqual({ type: "puzzle-want", game: "gomoku", brk: true, avoid: null });
   });
 });

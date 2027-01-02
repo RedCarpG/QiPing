@@ -17,7 +17,7 @@ import { GO_SIZES, type GameId, type Level, isLevel, isMode, int, isGame } from 
 export interface Prefs {
   collapsed: boolean;
   tab: "game" | "review" | "bond" | "stats" | "ai" | "settings" | "primer";
-  /** 玩法：对弈、指点、启蒙（象棋、围棋）、残局（五子棋，R1）；别的棋选着别人的那一样按对弈。 */
+  /** 玩法：对弈、指点、启蒙（象棋、围棋）、残局；别的棋选着别人的那一样按对弈。 */
   mode: Mode | "primer" | "puzzle" | "journey" | "jieqi";
   /** 揭棋的细则「士象自由」（R5，新局笺）。 */
   jqFree?: boolean;

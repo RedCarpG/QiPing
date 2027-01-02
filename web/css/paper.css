@@ -983,12 +983,12 @@
 }
 .card .primer-list:not(.jr) .pr-seal {
   position: relative;
-  width: 3.8rem;
-  height: 3.8rem;
-  font-size: var(--fs-200);
+  width: 4.2rem;
+  height: 4.2rem;
+  font-size: var(--fs-230);
 }
 .card .primer-list:not(.jr) .pr-seal.two {
-  font-size: var(--fs-130);
+  font-size: var(--fs-150);
 }
 .pr-seal .no {
   position: absolute;
@@ -996,11 +996,10 @@
   right: 0;
   top: calc(100% + 0.45rem);
   writing-mode: horizontal-tb;
-  font: var(--fs-075)/1 var(--font-song);
+  font: var(--fs-085)/1 var(--font-song);
   letter-spacing: var(--ls-label);
   text-align: center;
   color: var(--muted);
-  opacity: 0.8;
 }
 .pr-seal.sel .no {
   color: var(--vermilion);
@@ -1033,7 +1032,7 @@
   display: none;
 }
 .card .primer-list:not(.jr) .pr-list.fold .pr-row.sel .pr-st {
-  font-size: var(--fs-085);
+  font-size: var(--fs-115);
   letter-spacing: var(--ls-label);
   color: var(--muted);
 }
@@ -1059,7 +1058,7 @@
 .card .primer-list:not(.jr) .pr-foot .chip {
   border-color: transparent;
   background: none;
-  font-size: max(0.9rem, 12px);
+  font-size: var(--fs-115);
   letter-spacing: var(--ls-label);
   color: var(--muted);
 }

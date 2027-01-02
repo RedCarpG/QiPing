@@ -1434,14 +1434,22 @@ export function createXiangqi(ctx) {
   /**
    * 吃掉的子（桌上的棋盒里装着）：按吃的先后，两方的都在；揭棋暗着吃的不写字。
    * 让子局让掉的子排在最前（gift: true，name 是它的名字）：新局页上就放在受让那一方的盒里，开了局也一直在。
+   * rv：复盘着的那一局，只算到它停着的那一步（棋录里点开的照着法重走一遍；揭棋的旧记录不知道翻出来是什么，不摆）。
    */
-  function caps() {
+  function caps(rv = /** @type {any} */ (null)) {
+    if (rv?.src === "old") {
+      if (rv.jieqi) return [];
+      const g = new Game({ fen: rv.fen });
+      for (const m of rv.moves.slice(0, rv.at)) if (!g.play(m)) break;
+      const her = rv.you === RED ? BLACK : RED;
+      return [...gifts({ kind: rv.hc.handicap, who: rv.hc.giver, her, mode: "" }), ...g.captures.filter(Boolean).map((p) => ({ face: faceOf(p), red: colorOf(p) === RED, dark: false, by: colorOf(p) === her ? "you" : "her" }))];
+    }
     const c = captured();
-    return [...gifts(), ...game.captures.filter(Boolean).map((p) => ({ face: c.unknown(p) ? "" : faceOf(p), red: colorOf(p) === RED, dark: c.unknown(p), by: colorOf(p) === herColor ? "you" : "her" }))];
+    return [...gifts(), ...game.captures.slice(0, rv ? rv.at : undefined).filter(Boolean).map((p) => ({ face: c.unknown(p) ? "" : faceOf(p), red: colorOf(p) === RED, dark: c.unknown(p), by: colorOf(p) === herColor ? "you" : "her" }))];
   }
   /** 让掉的子：没开局照新局页上挑的让子，开了局照这一局的。让先、不让、揭棋没有。 */
-  function gifts() {
-    const s = started ? { kind: handicap, who: giver, her: herColor, mode: jq ? "jieqi" : "" } : settings();
+  function gifts(of = /** @type {{ kind: string, who: string, her: import("./xiangqi-rules.js").Color, mode: string } | null} */ (null)) {
+    const s = of ?? (started ? { kind: handicap, who: giver, her: herColor, mode: jq ? "jieqi" : "" } : settings());
     if (s.mode === "jieqi") return [];
     const types = /** @type {Record<string, number[]>} */ ({ knight: [KNIGHT], knights: [KNIGHT, KNIGHT], rook: [ROOK], rookKnight: [ROOK, KNIGHT] })[s.kind] ?? [];
     const from = s.who === "her" ? s.her : s.her === RED ? BLACK : RED;

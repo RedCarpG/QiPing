@@ -30,6 +30,7 @@ export default {
   // 子大、带字：「点」换成贴着子的细圈；选子再走
   board: { kind: "points", input: "select-target", markShape: "ring", size: () => 9, reset: "home" },
   practice: "primer",
+  puzzle: true,
   extraModes: ["jieqi"],
   sheet: { set: "xqHc", guideVariants: null },
   cue: "piece",

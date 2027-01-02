@@ -58,6 +58,12 @@
   --carve-red: color-mix(in srgb, var(--vermilion) 78%, #fff);
   --carve-off: rgb(150 142 132 / 0.34);
 }
+/* 围棋做题时只亮题目那一块，盘边是暗的（#board[data-dim]，web/go-board-view.js）：浅色主题下刻的字也用浅色 */
+:root[data-game="go"]:not([data-theme="dark"]) #wrap:has(#board[data-dim]) .slips {
+  --carve-ink: rgb(246 236 216 / 0.9);
+  --carve-hi: rgb(255 250 238 / 0.14);
+  --carve-lo: rgb(20 12 4 / 0.7);
+}
 /* 光照层开着：字刻在光照层里，这里透明 */
 .slips.carved > button,
 .slips.carved > button:disabled,

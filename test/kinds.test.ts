@@ -63,14 +63,14 @@ describe("难度按棋种记（§6 第 8 条）", () => {
 });
 
 describe("新局笺", () => {
-  it("玩法：残局只有五子棋，启蒙只有围棋、象棋，游历开了才有；指点不单列（是对弈里的开关）", () => {
+  it("玩法：残局三种棋都有，启蒙只有围棋、象棋，游历开了才有；指点不单列（是对弈里的开关）", () => {
     expect(sheetModes("gomoku")).toEqual(["play", "puzzle"]);
     expect(sheetModes("gomoku", { journeyOpen: true })).toEqual(["play", "puzzle", "journey"]);
-    expect(sheetModes("go")).toEqual(["play", "primer"]);
-    expect(sheetModes("go", { journeyOpen: true })).toEqual(["play", "primer", "journey"]);
-    expect(sheetModes("xiangqi")).toEqual(["play", "primer"]);
-    expect(sheetModes("xiangqi", { journeyOpen: true })).toEqual(["play", "primer", "journey"]);
-    expect(sheetModes("xiangqi", { journeyOpen: true, jieqi: true })).toEqual(["play", "primer", "journey", "jieqi"]);
+    expect(sheetModes("go")).toEqual(["play", "primer", "puzzle"]);
+    expect(sheetModes("go", { journeyOpen: true })).toEqual(["play", "primer", "puzzle", "journey"]);
+    expect(sheetModes("xiangqi")).toEqual(["play", "primer", "puzzle"]);
+    expect(sheetModes("xiangqi", { journeyOpen: true })).toEqual(["play", "primer", "puzzle", "journey"]);
+    expect(sheetModes("xiangqi", { journeyOpen: true, jieqi: true })).toEqual(["play", "primer", "puzzle", "journey", "jieqi"]);
     for (const k of ["gomoku", "go", "xiangqi"] as const) expect(sheetModes(k, { journeyOpen: true, jieqi: true })).not.toContain("guide");
   });
   it("标题后面那一行小字", () => {

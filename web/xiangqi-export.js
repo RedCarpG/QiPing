@@ -52,7 +52,7 @@ function dateOf(ts) {
 
 function resultWords(meta, n) {
   if (meta.result == null) return `没下完 · ${n} 步`;
-  const why = meta.resigned ? "你认输" : meta.herResigned ? "她认输" : (REASON[meta.reason] ?? "");
+  const why = meta.timeout ? "香尽" : meta.resigned ? "你认输" : meta.herResigned ? "她认输" : (REASON[meta.reason] ?? "");
   const who = meta.result === "draw" ? "和棋" : meta.result === "you" ? "你胜" : "她胜";
   return `${who}${why ? `（${why}）` : ""} · 一共 ${n} 步`;
 }

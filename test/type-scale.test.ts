@@ -32,6 +32,15 @@ describe("字号、字距、行高只用那几档", () => {
     const bad = FILES.flatMap((f) => loose(readFileSync(f, "utf8")).map((s) => `${f.slice(WEB.length + 1)}:${s}`));
     expect(bad).toEqual([]);
   });
+  it("标题字体的数字是齐线的（font 简写会复位，每处都要再写一遍）", () => {
+    const bad = FILES.flatMap((f) =>
+      readFileSync(f, "utf8")
+        .split("}")
+        .filter((b) => /^\s*font:[^;]*var\(--font-scene\)/m.test(b) && !/font-variant-numeric:\s*lining-nums/.test(b))
+        .map((b) => `${f.slice(WEB.length + 1)}: ${b.trim().split("\n")[0]}`),
+    );
+    expect(bad).toEqual([]);
+  });
 });
 
 /** 还没并进间距档位的老值（0.5、0.7、0.9、1.4rem 这些）有几处。改样式时并掉了就把这个数改小；新写的样式用 --sp-*。 */

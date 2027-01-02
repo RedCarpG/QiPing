@@ -36,6 +36,8 @@ export interface RecordMeta {
   dead?: number[];
   /** 她认输的（resigned 是你认输）。 */
   herResigned?: boolean;
+  /** 限时里你那炷香烧完了（resigned 也是 true）。 */
+  timeout?: true;
   mode: Mode;
   level: Level;
   /** 五子棋「跟着你」：她这一局用过的几段（梯子上的哪一级、从第几手起）、是不是试探局（docs/adaptive-level.md §4.7）。 */
@@ -370,7 +372,7 @@ export class Records {
     this.touch();
   }
 
-  end(result: Result, resigned: boolean, extra: Pick<RecordMeta, "margin" | "dead" | "herResigned" | "reason"> = {}) {
+  end(result: Result, resigned: boolean, extra: Pick<RecordMeta, "margin" | "dead" | "herResigned" | "reason" | "timeout"> = {}) {
     if (!this.current) return;
     Object.assign(this.current.meta, { result, endedAt: this.now(), ...(resigned ? { resigned: true } : {}), ...extra });
     this.touch();

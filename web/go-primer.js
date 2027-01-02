@@ -118,6 +118,29 @@ export function createGoPrimer(ctx) {
     }));
   }
 
+  /** 第一课先演示：一颗子的四口气，一口口堵上，堵光了提掉。 */
+  function intro(lesson) {
+    if (lesson !== "qi") return null;
+    const at = cellOf("E5");
+    const libs = ["E6", "F5", "E4", "D5"].map(cellOf);
+    const board = (n, gone = false) => {
+      const c = new Int8Array(N * N);
+      if (!gone) c[at] = 2;
+      for (const s of libs.slice(0, n)) c[s] = 1;
+      return c;
+    };
+    const f = (cells, hold, say, more = {}) => ({ cells, labels: [], links: [], ghosts: [], hold, say, ...more });
+    return [
+      f(board(0), 2400, "子下在线的交叉点上，你一手我一手。"),
+      f(board(0), 2800, "上下左右挨着的空点，是它的气。这颗白子有四口。", { labels: libs.map((s, k) => ({ s, n: k + 1 })), links: libs.map((to) => ({ from: at, to })) }),
+      f(board(1), 700, "黑子一口一口堵上。"),
+      f(board(2), 700, null),
+      f(board(3), 700, null),
+      f(board(4), 1100, null),
+      f(board(4, true), 0, "气没了，它就被提掉。"),
+    ];
+  }
+
   // ── 画 ─────────────────────────────
 
   function draw({ q, f, demo, run, puzzle, cursor, live: inPuzzle, marks, area, picked }) {
@@ -216,6 +239,7 @@ export function createGoPrimer(ctx) {
     cursorCell: (c) => c[1] * N + c[0],
     escape: () => false,
     frames,
+    intro,
     sayInTalk: true,
     draw,
     /** 点一个点（「E5」）。 */

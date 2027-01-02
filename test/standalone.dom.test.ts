@@ -100,7 +100,7 @@ describe.skipIf(!pw)("单独运行的网页版（standalone-dist/，存档在 In
     await page.clock.runFor(1000);
   }
 
-  it("界面上不出现「她」：开页面、下两手，字和悬停、读屏的属性里都是「对手」；新局笺上说一声网页版没有模型；设置里没有调试开关；右上有音量按钮", { timeout: 120_000 }, async () => {
+  it("界面上不出现「她」：开页面、下两手，字和悬停、读屏的属性里都是「对手」；新局笺和对局页不提没接模型；设置里没有调试开关；右上有音量按钮", { timeout: 120_000 }, async () => {
     const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
     await page.emulateMedia({ reducedMotion: "reduce" });
     seedPrefs(page);
@@ -117,23 +117,11 @@ describe.skipIf(!pw)("单独运行的网页版（standalone-dist/，存档在 In
         return out;
       });
     expect(await leftover()).toEqual([]);
-    const note = await page.evaluate(() => ({ hidden: document.getElementById("sheet-nomodel")!.hidden, text: document.getElementById("sheet-nomodel")!.textContent }));
-    expect(note.hidden).toBe(false);
-    expect(note.text).toContain("没有接模型");
-    expect(note.text).toContain("对手只说写好的台词");
-    // 看得见的是一枚小印和一行短的；整句在悬停（title）和只给读屏的那一段
-    const look = await page.evaluate(() => {
-      const box = document.getElementById("sheet-nomodel")!;
-      const full = document.getElementById("sheet-nomodel-text")!;
-      const short = document.getElementById("sheet-nomodel-short")!;
-      return { stamp: box.querySelector("b")!.textContent, short: short.textContent, shortHidden: short.getAttribute("aria-hidden"), title: box.title, fullW: full.getBoundingClientRect().width, full: full.textContent };
-    });
-    expect(look).toMatchObject({ stamp: "网页版", short: "只说台词 · 自带引擎", shortHidden: "true" });
-    expect(look.title).toBe(look.full);
-    expect(look.title).toContain("接不了 Pikafish、Rapfi");
-    expect(look.fullW).toBeLessThanOrEqual(1);
+    // 新局笺上不提没接模型，那一句只在设置里
+    expect(await page.evaluate(() => document.getElementById("sheet")!.textContent)).not.toMatch(/网页版|没有接模型|只说台词/);
     await twoMoves(page);
     expect(await leftover()).toEqual([]);
+    expect(await page.textContent("#left")).toBe("");
     expect(await page.evaluate(() => document.getElementById("debug-set")!.hidden)).toBe(true);
     // 右上的音量按钮网页版也有，点得开音量板
     const vol = await page.evaluate(() => document.getElementById("vol-btn")!.getBoundingClientRect().width);

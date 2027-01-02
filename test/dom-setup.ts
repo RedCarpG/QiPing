@@ -94,7 +94,7 @@ export type Page = {
   keyboard: { press(k: string): Promise<void>; type(text: string): Promise<void> };
   inputValue(sel: string): Promise<string>;
   hover(sel: string): Promise<void>;
-  mouse: { move(x: number, y: number, o?: { steps?: number }): Promise<void>; click(x: number, y: number): Promise<void> };
+  mouse: { move(x: number, y: number, o?: { steps?: number }): Promise<void>; click(x: number, y: number): Promise<void>; down(): Promise<void>; up(): Promise<void> };
   clock: { install(o?: unknown): Promise<void>; pauseAt(t: Date): Promise<void>; runFor(ms: number): Promise<void>; fastForward(ms: number): Promise<void> };
   emulateMedia(o: { reducedMotion: "reduce" | "no-preference" }): Promise<void>;
   setViewportSize(o: { width: number; height: number }): Promise<void>;

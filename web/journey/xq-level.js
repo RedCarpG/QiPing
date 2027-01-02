@@ -39,7 +39,7 @@ function rookFair(fen, cells, rules, herFirst) {
 export function startFen(spec, rules) {
   const pos = new Position(spec.jieqi ? START_FEN : spec.fen);
   let cells = pos.cells;
-  // 让她一车：她的一个卒换成车（§4.4「换掉她一个兵」）；她没有卒时这一关不起作用
+  // 让她一车：她的一个卒换成车（§4.4「换掉她一个兵」），没有卒换马、炮；都没有时这一关不起作用
   // 换上的车不能一开局就将着你：轮到你时可能已经被将死，轮到她时等于直接吃帅
   const herFirst = rules.two || spec.herFirst;
   if (rules.rook) cells = withExtraRook(cells, rules.her, rules.seed, (t) => rookFair(pos.fen(), t, rules, herFirst));

@@ -5,7 +5,7 @@
 // 卡和卡按固定顺序合（§4.4）：开局摆法（让她一车、暗哨、先走两步）→ 合法着（xr）→ 判胜（照象棋）→ 引擎参数（催子，在 xq-her.js）。
 // 没有卡时就是标准象棋（xiangqi.md §1：长将不许、困毙算输）。不碰 DOM；页面、插件、模拟、单测共用。
 
-import { BLACK, PAWN, RED, ROOK, colorOf, piece, typeOf } from "../xiangqi-rules.js";
+import { BLACK, CANNON, KNIGHT, PAWN, RED, ROOK, colorOf, piece, typeOf } from "../xiangqi-rules.js";
 import { cardById, rng, salt } from "./cards.js";
 import { xrFlags } from "../games/xiangqi/variants.js";
 
@@ -49,20 +49,22 @@ export function xrOf(rules) {
 }
 
 /**
- * 让她一车：她的一个卒（兵）换成车（种子挑）；回新的格子（不改传进来的）。
+ * 让她一车：她的一个卒（兵）换成车（种子挑），没有卒就换马、炮；都没有的不换。回新的格子（不改传进来的）。
+ * 不换士、象：那等于白添一个车，残局里差得太多。
  * fair(格子)：换上以后开局公不公平（0 不行 · 1 将就 · 2 好）——种子挑中的那个不好就往后找好的，都没有就用将就的，再没有就不换。
  */
 export function withExtraRook(cells, her, seed, fair = (_cells) => 2) {
   const out = Int8Array.from(cells);
-  const pawns = [];
-  for (let s = 0; s < 90; s++) if (out[s] && colorOf(out[s]) === her && typeOf(out[s]) === PAWN) pawns.push(s);
-  if (!pawns.length) return out;
+  const of = (/** @type {number[]} */ types) => [...out.keys()].filter((s) => out[s] && colorOf(out[s]) === her && types.includes(typeOf(out[s])));
+  const pawns = of([PAWN]);
+  const swaps = pawns.length ? pawns : of([KNIGHT, CANNON]);
+  if (!swaps.length) return out;
   const r = rng(salt(seed, "rook"));
-  const from = Math.floor(r() * pawns.length);
+  const from = Math.floor(r() * swaps.length);
   let spare = null;
-  for (let k = 0; k < pawns.length; k++) {
+  for (let k = 0; k < swaps.length; k++) {
     const t = Int8Array.from(out);
-    t[pawns[(from + k) % pawns.length]] = piece(her, ROOK);
+    t[swaps[(from + k) % swaps.length]] = piece(her, ROOK);
     const f = fair(t);
     if (f === 2) return t;
     if (f === 1) spare ??= t;

@@ -94,13 +94,13 @@ export function withLevel(prefs, level) {
 }
 
 /**
- * 新局笺上这种棋的玩法：对弈、启蒙那一格（残局或启蒙，看登记的 practice）、游历到了「熟识」才有、
+ * 新局笺上这种棋的玩法：对弈、启蒙那一格（残局或启蒙，看登记的 practice）、有启蒙的棋另有残局（登记的 puzzle）、游历到了「熟识」才有、
  * 登记里多出来的（揭棋：到了「老对手」、她提过才有）。
  */
 export function sheetModes(k, { journeyOpen = false, jieqi = false } = {}) {
   const g = GAME[k] ?? GAME.xiangqi;
   const extra = g.extraModes.filter((m) => m !== "jieqi" || jieqi);
-  return ["play", g.practice, ...(journeyOpen && g.journey ? ["journey"] : []), ...extra];
+  return ["play", g.practice, ...(g.practice !== "puzzle" && g.puzzle ? ["puzzle"] : []), ...(journeyOpen && g.journey ? ["journey"] : []), ...extra];
 }
 
 /**

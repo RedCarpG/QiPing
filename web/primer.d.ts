@@ -11,12 +11,13 @@ export interface PuzzleRecord {
 export function freshRecord(id: string): PuzzleRecord;
 export function levelForErrors(n: number): number;
 export class LessonRun {
-  constructor(o: { lesson: string; puzzles: { id: string; kind: string }[]; mode?: "lesson" | "exam"; start?: number });
+  constructor(o: { lesson: string; puzzles: { id: string; kind: string }[]; mode?: "lesson" | "exam"; start?: number; intro?: boolean });
   lesson: string;
   mode: "lesson" | "exam";
   records: PuzzleRecord[];
   index: number;
-  phase: "try" | "talk" | "puzzle" | "done";
+  intro: boolean;
+  phase: "intro" | "try" | "talk" | "puzzle" | "done";
   tryRight: boolean;
   stuckSaid: boolean;
   readonly puzzle: { id: string; kind: string } | null;

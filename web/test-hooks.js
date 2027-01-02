@@ -168,10 +168,10 @@ export function installTestHooks() {
       if (lesson !== undefined) H.pp().openLesson(lesson);
     },
     exam: (scope) => H.pp().openExam(scope),
-    // 五子棋「残局」（截图用）：进一道题；break 是休息提醒开的
-    puzzle: (by = "page") => {
-      S.prefs = { ...S.prefs, game: "gomoku", mode: "puzzle" };
-      H.setKind("gomoku");
+    // 「残局」（截图用）：进一道题；break 是休息提醒开的（只有五子棋）
+    puzzle: (by = "page", game = "gomoku") => {
+      S.prefs = { ...S.prefs, game, mode: "puzzle" };
+      H.setKind(game);
       H.startGame(by);
     },
     // 五子棋、象棋「游历」（截图用）

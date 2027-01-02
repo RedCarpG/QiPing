@@ -100,7 +100,7 @@ describe.skipIf(!pw)("棋签和新局笺（页面）", () => {
     expect(await page.getAttribute("#sheet", "data-np")).toBe("");
     expect(await page.textContent("#sheet-size .row-val")).toBe("围棋 · 9 路");
     expect(await page.isVisible('#modes [data-rail="primer"]')).toBe(true);
-    expect(await page.isVisible('#modes [data-rail="puzzle"]')).toBe(false);
+    expect(await page.isVisible('#modes [data-rail="puzzle"]')).toBe(true);
     expect((await lastPrefs(page)).game).toBe("go");
     await page.close();
   }, 20_000);

@@ -72,7 +72,7 @@ export const CARDS = [
   { id: "xDark", game: "xiangqi", variant: "dark-capture", name: "暗着吃", kind: "curse", text: "奇遇的揭棋里被吃的暗子不翻开；比子力时你吃掉的暗子不算。", how: "被吃的暗子谁都不知道是什么（这一关完了才翻）；比子力只算你吃的明子。", applies: ["odd"] },
   { id: "xSentry", game: "xiangqi", name: "藏车", kind: "yours", rare: true, text: "你的一个兵其实是车：第一次吃子时翻出来。", how: "哪个兵开局就定了，盘上看不出来；她不偷看，只当它是兵。", applies: ["game"] },
   { id: "xTwo", game: "xiangqi", name: "先走两步", kind: "curse", text: "她开局连走两步（这两步不能吃子、不能将军）。", how: "开局她先走两步，你再走。", applies: ["game"] },
-  { id: "xRook", game: "xiangqi", name: "让她一车", kind: "curse", text: "她多一个车（换掉她一个卒；她没有卒时这一关没有这张卡）。", how: "换掉她哪个卒，开局就定了。", applies: ["game"] },
+  { id: "xRook", game: "xiangqi", name: "让她一车", kind: "curse", text: "她多一个车（换掉她一个卒；没有卒就换一匹马或一门炮，都没有时这一关不起作用）。", how: "换掉她哪一个子，开局就定了。", applies: ["game"] },
   { id: "xThink", game: "xiangqi", name: "催子", kind: "count", text: "这一关她每步只想 0.5 秒。", how: "她每一步最多想 0.5 秒（本来就想得更快的不变）。", applies: ["game"] },
   // 围棋（R4）
   { id: "gTwice", game: "go", name: "连下", kind: "count", rare: true, text: "每关一次：连着下两手（你下过 10 手以后）。", how: "下完一手先不让她，接着再下一手；她不知道你还剩这一次（和「双子」一样）。开局就连下太强，所以要过了开局。", applies: ["game"] },

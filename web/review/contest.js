@@ -62,7 +62,8 @@ export function contestSlip(rv, p) {
   } else if (c.state === "thinking") {
     b.classList.add("thinking");
     b.disabled = true;
-    b.append(thinkingNode("她在想"));
+    b.setAttribute("aria-label", "她在想");
+    b.append(thinkingNode(""));
   } else if (c.state === "overturned") {
     b.classList.add("won");
     b.disabled = true;

@@ -256,6 +256,18 @@ describe("一课怎么往下走（web/primer.js）", () => {
     expect(r.hint()).toBe(0);
   });
 
+  it("先演示的课：演示 → 试试看 → 直接做题，不再讲一遍；从中间接着学、考一道不演示", () => {
+    const r = new LessonRun({ lesson: "pan", puzzles: ps, intro: true });
+    expect(r.phase).toBe("intro");
+    expect(r.next()).toBe("try");
+    expect(r.index).toBe(0);
+    r.solved({});
+    expect(r.next()).toBe("puzzle");
+    expect(r.index).toBe(1);
+    expect(new LessonRun({ lesson: "pan", puzzles: ps, intro: true, start: 2 }).phase).toBe("puzzle");
+    expect(new LessonRun({ lesson: "pan", puzzles: ps, intro: true, mode: "exam" }).phase).toBe("puzzle");
+  });
+
   it("难关：看过演示的那道之后，同一种题一次就对", () => {
     const rows = [
       { id: "a", kind: "move", demo: true, own: false, errors: 3 },

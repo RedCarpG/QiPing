@@ -107,6 +107,7 @@ describe("导出 SGF", () => {
   const meta = { game: "go", size: 9, handicap: 0, komi: 7.5, you: "black", result: "her" as const, margin: G9_MARGIN, mode: "play", level: "normal", startedAt: new Date(2026, 10, 17, 21, 40).getTime() };
 
   it("写出去再读回来一样：着法（含提子、最后双方停一手）、路数、贴目、规则、结果、谁执黑", () => {
+    expect(toSgf({ ...meta, result: "her", resigned: true, timeout: true, margin: undefined }, G9_MOVES)).toMatch(/RE\[[BW]\+T\]/);
     const sgf = toSgf(meta, G9_MOVES);
     expect(sgf.startsWith("(;GM[1]FF[4]CA[UTF-8]AP[Cirra:board-games]SZ[9]RU[Chinese]KM[7.5]")).toBe(true);
     expect(sgf).toContain("PB[我]PW[Cirra]");

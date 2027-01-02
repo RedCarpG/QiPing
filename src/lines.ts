@@ -37,7 +37,7 @@ export const LINES: BoardLine[] = [
   { id: "confirm", label: "指点里拦一下（确定吗？）", vars: [], emotion: "surprised", defaults: ["确定？", "确定下这里？", "再看看？"] },
   { id: "guide-off", label: "指点：你中途退出指点", vars: [], emotion: "neutral", defaults: ["行，不拦你了。这盘照常下。", "好，你自己来。", "不用我看着了？那就认真下。"] },
   { id: "hint-plain", label: "提示（说不了话时）", vars: ["why"], emotion: "neutral", defaults: ["看这里：{why}", "{why}"] },
-  { id: "ask-plain", label: "你问的（说不了话时）", vars: ["why"], emotion: "neutral", defaults: ["说不了话……{why}", "嗯……{why}"] },
+  { id: "ask-plain", label: "你问的（说不了话时）", vars: ["why"], emotion: "neutral", defaults: ["嗯……{why}"] },
   { id: "ask-slow", label: "问得太快", vars: [], emotion: "neutral", defaults: ["慢些，我还在想上一句。"] },
   { id: "seal-back", label: "接着下封着的那一局", vars: ["game"], emotion: "happy", moment: "greet", defaults: ["{game}那盘，接着来。", "上回那盘，轮到谁了？", "这盘我记着。接着下。"] },
   { id: "try-open", label: "复盘里从这里接着下", vars: ["turn"], emotion: "happy", defaults: ["从第 {turn} 手接着下。我看着。", "接着下吧，我看着。"] },

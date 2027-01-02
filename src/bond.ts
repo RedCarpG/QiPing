@@ -456,11 +456,11 @@ export function addPrimer(d: BondData, e: { at: number; game: BoardGame; kind: "
 }
 
 /**
- * 五子棋「残局」做完（docs/board-games/bond.md §3.1「闯关」那一行、§3.7 休息提醒那一行；R1）：+1，记一笔 level，算进每天 20。
+ * 「残局」做完（docs/board-games/bond.md §3.1「闯关」那一行、§3.7 休息提醒那一行；R1）：+1，记一笔 level，算进每天 20。
  * 一道题只算第一次、一天最多 3 道、跳过不算，由 src/puzzle.ts 的 recordPuzzle 管。
  */
-export function addPuzzleBond(d: BondData, e: { at: number }): { entry: FlowEntry | null; stageUp: number | null } {
-  return { entry: add(d, { at: e.at, ev: "level", pts: POINTS.level, game: "gomoku" }), stageUp: setStage(d, e.at) };
+export function addPuzzleBond(d: BondData, e: { at: number; game?: "gomoku" | "go" | "xiangqi" }): { entry: FlowEntry | null; stageUp: number | null } {
+  return { entry: add(d, { at: e.at, ev: "level", pts: POINTS.level, game: e.game ?? "gomoku" }), stageUp: setStage(d, e.at) };
 }
 
 /**

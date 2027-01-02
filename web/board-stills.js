@@ -46,6 +46,9 @@ function varsOf(/** @type {HTMLElement} */ el) {
   return out;
 }
 
+/** 棋种的颜色直接写在自己身上的几块。 */
+const OWN_INK = ["#np-hint", ".slips"];
+
 /** 不抄像素的几张：只在有效果时画，停着时是空的。 */
 const BLANK = new Set(["fx", "big", "props-fly"]);
 
@@ -69,7 +72,18 @@ export function copyOf(/** @type {HTMLElement} */ el, keep = false) {
   g.removeAttribute("aria-busy");
   g.setAttribute("aria-hidden", "true");
   g.inert = true;
-  if (keep) for (const [k, v] of varsOf(el)) g.style.setProperty(k, v);
+  if (keep) {
+    for (const [k, v] of varsOf(el)) g.style.setProperty(k, v);
+    // 这两处的墨色按 <html data-game> 单独写在它们自己身上（theme.css），盖得住上面带的：各带一份
+    for (const q of OWN_INK) {
+      const a = /** @type {HTMLElement | null} */ (el.querySelector(q));
+      const b = /** @type {HTMLElement | null} */ (g.querySelector(q));
+      if (!a || !b) continue;
+      const c = getComputedStyle(a);
+      for (const [k, v] of varsOf(a)) b.style.setProperty(k, v);
+      Object.assign(b.style, { color: c.color, textShadow: c.textShadow });
+    }
+  }
   Object.assign(g.style, { position: "absolute", left: `${el.offsetLeft}px`, top: `${el.offsetTop}px`, width: `${el.offsetWidth}px`, height: `${el.offsetHeight}px`, margin: "0" });
   const from = el.querySelectorAll("canvas");
   const to = g.querySelectorAll("canvas");

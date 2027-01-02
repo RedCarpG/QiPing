@@ -28,6 +28,7 @@
   const vw = () => real.w.get.call(window);
   const vh = () => real.h.get.call(window);
   let k = 1;
+  const textFit = (/** @type {number} */ z) => (z > 1 ? Math.max(0.8, z ** -0.4) : 1);
   /** 窗口大小每次变成多大（开局耗时记录的「开窗」那一行用；只留开头 12 次）。 */
   const sizes = [];
   let lastSize = "";
@@ -42,6 +43,9 @@
     root.style.setProperty("--stage-y", `${Math.max(0, (vh() / k - H0) / 2)}px`);
     // 不跟着缩放的东西（网页版请人横过来的那张纸）用它倒算回原大
     root.style.setProperty("--stage-k", String(k));
+    // 窗口比设计大时，棋盘照样放大，字少放大一点（base.css 的根字号乘它）：一起放大的话，2560 × 1440 全屏时正文快 30 像素，
+    // 一屏放不下几行，字距也跟着散开
+    root.style.setProperty("--text-fit", textFit(k).toFixed(4));
   };
   root.dataset.stage = "fixed";
   fit();
@@ -78,5 +82,5 @@
       return f.call(this, x * k, y * k);
     };
   }
-  window.__qipingStage = { k: () => k, design: [W0, H0], sizes: () => sizes.slice() };
+  window.__qipingStage = { k: () => k, design: [W0, H0], sizes: () => sizes.slice(), textFit: () => textFit(k) };
 })();

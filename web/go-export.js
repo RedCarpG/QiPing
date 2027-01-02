@@ -41,13 +41,14 @@ function replay(meta, moves) {
 /** 主人执什么（1 黑 2 白）。 */
 const youOf = (meta) => (meta.you === "white" ? WHITE : BLACK);
 
-/** RE：B+5.5、W+R、0（和）；没下完、没有结果回 null。 */
+/** RE：B+5.5、W+R、W+T（香烧完了）、0（和）；没下完、没有结果回 null。 */
 function resultOf(meta) {
   if (meta.result !== "you" && meta.result !== "her" && meta.result !== "draw") return null;
   if (meta.result === "draw") return "0";
   const youBlack = youOf(meta) === BLACK;
   const blackWon = (meta.result === "you") === youBlack;
   const w = blackWon ? "B" : "W";
+  if (meta.timeout) return `${w}+T`;
   if (meta.resigned || meta.herResigned) return `${w}+R`;
   if (typeof meta.margin === "number" && meta.margin !== 0) return `${w}+${Math.abs(meta.margin)}`;
   return `${w}+`;
@@ -87,7 +88,8 @@ export function toSgf(meta, moves, comments = {}) {
   if (re) head.push(`RE[${re}]`);
   const notes = [`中国规则数子，贴 ${g.komi} 目`];
   if (hc) notes.push(`让 ${hc} 子（${youBlack ? "她让你" : "你让她"}），黑还白 ${hc / 2} 子`);
-  if (meta.resigned) notes.push("你认输");
+  if (meta.timeout) notes.push("你这炷香烧完了");
+  else if (meta.resigned) notes.push("你认输");
   if (meta.herResigned) notes.push("她认输");
   head.push(`GC[${esc(notes.join("；"))}]`);
   if (comments[0]) head.push(`C[${esc(comments[0])}]`);

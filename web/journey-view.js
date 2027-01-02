@@ -158,6 +158,7 @@ export function createGomokuJourney(ctx) {
     // 开局有要你摆的（蓄势的子、石墙的石头）：先摆完，她等着
     if (!lv.g.over && lv.g.placing) askPlace();
     else if (!lv.g.over && lv.g.turn === lv.g.her) herTurn();
+    plainFirst();
     ctx.render();
   }
 
@@ -265,7 +266,19 @@ export function createGomokuJourney(ctx) {
     ctx.render();
   }
 
+  /**
+   * 棋袋：轮到你时默认下素子，带本事的子要自己挑（手上第一颗是它时，一不留神就用掉了）。记成一次挑子，重放照走；
+   * 这一手已经挑过的不动。
+   */
+  function plainFirst() {
+    const g = lv?.g;
+    if (!g?.bag0 || g.over || !g.yourTurn || g.placing || g.log.at(-1)?.[0] === "k" || g.hand[g.sel] === "plain") return;
+    const k = g.hand.indexOf("plain");
+    if (k >= 0) g.pick(k);
+  }
+
   function after() {
+    plainFirst();
     const g = lv.g;
     marks = [];
     lv.turnAt = performance.now();
@@ -416,6 +429,7 @@ export function createGomokuJourney(ctx) {
   function swapHand() {
     const g = lv?.kind === "game" && lv.state === "ready" ? lv.g : null;
     if (!g?.bag0 || stopThink || !g.swap()) return;
+    plainFirst();
     sayIt(g.swapLeft ? `换了一手，这一盘还能换 ${g.swapLeft} 次。` : "换了一手，这一盘不能再换了。", "plain");
     report();
     ctx.render();

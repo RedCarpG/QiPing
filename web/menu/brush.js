@@ -51,9 +51,10 @@ function sample(keys, n) {
 /**
  * 一笔一笔毛地画。keys：[x, y, 按多重]，x、y 是这一笔框里的 0–1。
  * opt：ink 蘸多少墨、dry 走多快用干、angle 拿笔的斜度、follow 笔毛跟着走向铺开多少、textU 字写到哪（0–1）、seed、px 一个排版像素几个图像素。
+ * 一整笔要两三百毫秒：每画几条毛让一次（yield），由 run 分到好几帧里。
  * @param {CanvasRenderingContext2D} ctx @param {number} W @param {number} H @param {number[][]} keys @param {any} opt
  */
-function heng(ctx, W, H, keys, opt) {
+function* heng(ctx, W, H, keys, opt) {
   const R = rng(opt.seed);
   const grain = noise2(opt.seed * 3 + 1);
   const fine = noise2(opt.seed * 3 + 2);
@@ -70,6 +71,7 @@ function heng(ctx, W, H, keys, opt) {
   const deep = [140, 32, 18];
   ctx.lineCap = "round";
   for (let h = 0; h < n; h++) {
+    if (h) yield;
     const s0 = (h + R()) / n - 0.5; // 这一条毛在笔头里的位置：-0.5 … 0.5
     const edge = Math.abs(s0) * 2;
     let ink = (opt.ink ?? 1) * (0.85 + R() * 0.3) * (1 - 0.35 * edge * edge);
@@ -113,38 +115,74 @@ function heng(ctx, W, H, keys, opt) {
   }
 }
 
+/** @typedef {{ w: number, h: number, text: number, scale: number, seed: number }} InkAt */
+
 /** @type {Map<string, string>} */
 const cache = new Map();
-/** @type {HTMLCanvasElement | null} */
-let canvas = null;
+/** 画着、排着的（排在前面的先画）。 @type {{ key: string, cv: HTMLCanvasElement, hairs: Generator<void, void, void>, rows: Set<HTMLElement>, now: boolean }[]} */
+const jobs = [];
+let timer = 0;
+/** 一段最多画多久（毫秒）：比一帧短，别的动画不掉帧。 */
+const SLICE_MS = 6;
+/** 不急的（菜单没开着，先画好备着）每段之间空多久（毫秒）。 */
+const REST_MS = 16;
+
+function run() {
+  timer = 0;
+  const job = jobs[0];
+  if (!job) return;
+  const end = performance.now() + SLICE_MS;
+  let done = false;
+  while (!done && performance.now() < end) done = !!job.hairs.next().done;
+  if (done) {
+    jobs.splice(jobs.indexOf(job), 1);
+    const url = job.cv.toDataURL("image/png");
+    cache.set(job.key, url);
+    for (const b of job.rows) if (b.dataset.inkWant === job.key) put(b, job.key, url);
+  }
+  if (jobs.length) timer = window.setTimeout(run, jobs[0].now ? 0 : REST_MS);
+}
+
+/** @param {HTMLElement} b @param {string} key @param {string} url */
+function put(b, key, url) {
+  b.dataset.ink = key;
+  b.style.setProperty("--mi-ink", `url("${url}")`);
+  // 遮罩换成整块：形状在图里了，遮罩只给「刷出来」的动画拉宽用
+  b.style.setProperty("--mi-b", "linear-gradient(#000 0 0)");
+}
 
 /**
  * 给菜单一行画它那一笔，挂在这一行的 --mi-ink 上（menu.css 当 ::before 的背景）。
- * 一样大小、一样字长的画过就不再画。没有 canvas 时什么都不做，CSS 退回原来那一笔的轮廓。
+ * 画过一样大小、一样字长的马上挂上；没画过的排着、分段画，画好再挂，先用 CSS 里原来那一笔的轮廓（没有 canvas 时一直用它）。
  * @param {HTMLElement} b 菜单那一行的按钮
- * @param {{ w: number, h: number, text: number, scale: number, seed: number }} at w、h、text：笔多长多高、字写到笔的哪儿（排版像素）；scale：一个排版像素是几个屏幕像素
+ * @param {InkAt} at w、h、text：笔多长多高、字写到笔的哪儿（排版像素）；scale：一个排版像素是几个屏幕像素
+ * @param {boolean} [now] 正要看见的：排到最前面
  */
-export function inkRow(b, at) {
+export function inkRow(b, at, now = false) {
   const S = Math.min(3, Math.max(1, at.scale));
   const W = Math.round(Math.min(2400, at.w * S));
   const Hh = Math.round(at.h * S);
   if (W < 8 || Hh < 4) return;
   const key = `${W}x${Hh}|${Math.round(at.text * S)}|${at.seed}`;
+  b.dataset.inkWant = key;
   if (b.dataset.ink === key) return;
-  let url = cache.get(key);
-  if (!url) {
-    canvas ??= document.createElement("canvas");
-    canvas.width = W;
-    canvas.height = Hh;
-    const g = canvas.getContext("2d");
+  const url = cache.get(key);
+  if (url) return put(b, key, url);
+  let job = jobs.find((j) => j.key === key);
+  if (!job) {
+    const cv = document.createElement("canvas");
+    cv.width = W;
+    cv.height = Hh;
+    const g = cv.getContext("2d");
     if (!g) return;
-    g.clearRect(0, 0, W, Hh);
-    heng(g, W, Hh, HENG.keys, { ...HENG, seed: at.seed, px: S, textU: at.text / at.w });
-    url = canvas.toDataURL("image/png");
-    cache.set(key, url);
+    job = { key, cv, hairs: heng(g, W, Hh, HENG.keys, { ...HENG, seed: at.seed, px: S, textU: at.text / at.w }), rows: new Set(), now };
+    jobs.push(job);
   }
-  b.dataset.ink = key;
-  b.style.setProperty("--mi-ink", `url("${url}")`);
-  // 遮罩换成整块：形状在图里了，遮罩只给「刷出来」的动画拉宽用
-  b.style.setProperty("--mi-b", "linear-gradient(#000 0 0)");
+  job.rows.add(b);
+  job.now ||= now;
+  if (now && jobs[0] !== job) {
+    jobs.splice(jobs.indexOf(job), 1);
+    jobs.unshift(job);
+  }
+  timer ||= window.setTimeout(run, 0);
 }

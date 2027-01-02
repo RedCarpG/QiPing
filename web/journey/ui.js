@@ -768,7 +768,14 @@ export function createJourneyUi(env) {
         const up = n.next.length && !isBoss ? `，往上到 ${n.next.map((id) => TYPE_NAME[/** @type {import("./map.js").MapNode} 连线只连图上有的格 */ (nodeById(r.map, id)).type]).join("、")}` : "";
         b.setAttribute("aria-label", `${l + 1} 层${places[l]?.place ? `「${places[l].place}」` : ""} ${isBoss ? `关主「${bossName}」` : label}${state}，${skyLabel(skies[l])}${up}`);
         b.title = `第 ${l + 1} 层 · ${isBoss ? `关主「${bossName}」` : label} · ${skyLabel(skies[l])}${here ? " · 现在在这" : visited ? " · 走过" : isOpen ? " · 能去（回车定）" : ""}`;
-        if (!isOpen) b.setAttribute("role", "img");
+        if (!isOpen) {
+          b.setAttribute("role", "img");
+          // 点了还去不了的格：能去的那几格跳一下，告诉你从哪走
+          b.addEventListener("click", () => {
+            if (document.documentElement.dataset.motion === "off") return;
+            for (const x of /** @type {NodeListOf<HTMLElement>} */ (map.querySelectorAll(".jr-node.open .jr-seal"))) x.animate([{ scale: "1" }, { scale: "1.22", offset: 0.4 }, { scale: "1" }], { duration: 420, easing: "ease-out" });
+          });
+        }
         map.append(b);
         // 还没出发时小人站在山脚（开局那格旁边）
         if (here || (!r.at && l === 0)) {
@@ -978,7 +985,11 @@ export function createJourneyUi(env) {
     else box.append(el("p", "pr-title", node ? `过了${TYPE_NAME[node.type]} · 拿一张` : "拿一张"));
     if (dropFor) return renderDrop(box, r, (drop) => pickCard(dropFor.id, drop));
     const stage = el("div", "jr-stage jr-pick");
-    if (r.offer.wager) stage.append(el("p", "jr-pick-won", "赌注赢了：多一张可挑，里面有一张少见的。"));
+    if (r.offer.wager) {
+      // 照真给的写：象棋、围棋卡池剩得少时给不足
+      const rare = r.offer.cards.some((/** @type {string} */ id) => cardById(id)?.rare);
+      stage.append(el("p", "jr-pick-won", n > 3 ? `赌注赢了：多一张可挑${rare ? "，里面有一张少见的" : ""}。` : `赌注赢了：卡池里能拿的都在这${rare ? "，里面有一张少见的" : ""}。`));
+    }
     const row = el("div", "jr-cards");
     row.dataset.n = String(n);
     for (const id of r.offer.cards) row.append(cardBox(id, { on: () => pickCard(id), up: isV2(r) }));

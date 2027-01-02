@@ -95,6 +95,7 @@
 .menu-h {
   margin: 0;
   font: 400 4.6rem/1 var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-label);
 }
 .menu-seal {
@@ -106,6 +107,7 @@
   background: var(--vermilion);
   color: #fbeee4;
   font: 400 var(--fs-150)/1 var(--font-scene);
+  font-variant-numeric: lining-nums;
   rotate: -4deg;
 }
 .menu-lbl {
@@ -126,6 +128,7 @@
   border: 1.5px solid color-mix(in srgb, var(--table-text) 45%, transparent);
   border-radius: 5px;
   font: 400 var(--fs-230)/1 var(--font-scene);
+  font-variant-numeric: lining-nums;
   color: var(--table-text);
   letter-spacing: 0;
 }

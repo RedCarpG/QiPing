@@ -122,19 +122,22 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     expect(await text(page, "#modeline")).toContain("第 2 档");
     await page.evaluate(() => window.__boardGamesPrimer.open(0, "xiangqi"));
     await page.clock.runFor(200);
+    // 第一课开头是演示，往下才是第 1 题
+    expect(await clipped(page, "#modeline")).toBe(false);
+    await page.evaluate(() => window.__boardGamesPrimer.test().next());
+    await page.clock.runFor(200);
     expect(await clipped(page, "#status")).toBe(false);
     expect(await clipped(page, "#modeline")).toBe(false);
     expect(await text(page, "#modeline")).toMatch(/^第 1 \/ \d+ 题/);
     await page.close();
   }, 60_000);
 
-  it("第 14 条：叫不了模型时对局页写「她现在只说台词」，悬停写为什么；叫得了照旧写还能说几句", async () => {
+  it("第 14 条：接了模型但这会儿叫不了，对局页写「她现在只说台词」，悬停写为什么；根本没接的不写；叫得了照旧写还能说几句", async () => {
     const page = await open();
     // 插件还没报之前不说（免得一打开先闪一下）
     expect(await text(page, "#left")).not.toBe("她现在只说台词");
     await deliver(page, [{ type: "left", available: false, left: null }]);
-    expect(await text(page, "#left")).toBe("她现在只说台词");
-    expect(await page.getAttribute("#left", "title")).toContain("没接上模型");
+    expect(await text(page, "#left")).toBe("");
     await deliver(page, [{ type: "left", available: true, left: { round: 2, day: 40, dayMax: 100, low: false, ready: false, level: "normal" } }]);
     expect(await text(page, "#left")).toBe("她现在只说台词");
     expect(await page.getAttribute("#left", "title")).toContain("现在叫不了模型");
@@ -285,7 +288,8 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     await deliver(page, [{ type: "prefs", prefs: { ...PREFS, tab: "ai", game: "gomoku" }, talkLevel: "normal" }]);
     expect(await page.isVisible("#ai-xq-engine")).toBe(false);
     expect(await page.isVisible("#xqeng-steps")).toBe(false);
-    expect(await text(page, "#ai-ana-note")).toContain("五子棋对局里的分析用自带的引擎");
+    // 没有要设的：「分析」整组不出，不留空标题
+    expect(await page.isVisible("#ai-ana-h")).toBe(false);
     expect(await page.isVisible("#gm-engine")).toBe(true);
     expect(await text(page, "#gmeng-state")).toContain("装了 Rapfi");
     expect(await page.isVisible("#gmeng-more")).toBe(true);
@@ -317,11 +321,12 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     // 字已经写了（读屏马上念），只是看不见
     expect(await text(page, "#status")).toMatch(/^胜 · \d+ 手$/);
     expect(await page.evaluate(() => document.getElementById("status").classList.contains("hold"))).toBe(true);
-    // 播完：先拉开对话
-    const done = () => page.evaluate(() => document.getElementById("chat").classList.contains("open") || document.getElementById("ledger").classList.contains("open"));
-    for (let k = 0; k < 100 && !(await done()); k++) await page.clock.runFor(200);
-    expect(await done()).toBe(true);
-    expect(await page.evaluate(() => document.getElementById("status").classList.contains("hold"))).toBe(false);
+    // 播完：赢了停在终局，对话、复盘都不自己拉开
+    const held = () => page.evaluate(() => document.getElementById("status").classList.contains("hold"));
+    for (let k = 0; k < 100 && (await held()); k++) await page.clock.runFor(200);
+    expect(await held()).toBe(false);
+    for (let k = 0; k < 30; k++) await page.clock.runFor(200);
+    expect(await page.evaluate(() => ["chat", "ledger"].filter((id) => document.getElementById(id).classList.contains("open")))).toEqual([]);
     const g = await page.evaluate(() => {
       const seal = document.getElementById("seal");
       const board = document.getElementById("board").getBoundingClientRect();
@@ -338,7 +343,7 @@ describe.skipIf(!pw)("先做的 5 处（页面）", () => {
     });
     expect(g.strip).toBe(false);
     expect(g.slip).toBe("再来一局");
-    // 宽窗口：对话那张笺开在左边，不挡右沿，印照旧在棋盘右边、让过最右一列的子
+    // 印照旧在棋盘右边、让过最右一列的子
     expect(g.left, JSON.stringify(g)).toBeGreaterThanOrEqual(g.col + g.step * 0.5);
     // 拉开右边「本局」那张笺（复盘）：它盖住棋盘右沿，印挪到棋盘左边的桌面上（不被笺挡住）
     await page.click("#ledger-toggle");

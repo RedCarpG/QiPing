@@ -20,6 +20,8 @@ export interface GoPuzzle {
   level?: number;
   shape?: string;
   seed?: number;
+  /** 主线（格子号，你、她轮着，−1 她脱先）；页面上算不完的没有（bench/gen-go-lines.mjs）。 */
+  line?: number[];
 }
 export class GoLifeSolver {
   constructor(p: Omit<GoPuzzle, "n" | "first"> & { n?: number; first?: number }, opts?: { nodeLimit?: number; kos?: "her" | "you" });

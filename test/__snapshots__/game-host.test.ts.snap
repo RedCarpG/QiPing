@@ -11741,6 +11741,7 @@ exports[`终局流水线：三种棋一局下完碰到宿主的先后（特征�
         "mode": "play",
         "result": "her",
         "startedAt": 1780308000000,
+        "timeout": true,
         "turns": 4,
         "you": "black",
       },

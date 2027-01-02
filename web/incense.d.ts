@@ -5,6 +5,7 @@ export function incenseSpot(o: { W: number; H: number; board: { x: number; y: nu
 export function incenseBed(p: { w: number; h: number }): { frame: number; x0: number; y0: number; x1: number; y1: number; cx: number; top: number; bottom: number; round: number };
 export function burnY(bed: { top: number; bottom: number }, leftMs: number, perMs: number): number;
 export function incenseAlbedo(g: CanvasRenderingContext2D, p: { x: number; y: number; w: number; h: number; seed?: number }, tone?: "lit" | "light" | "dark"): void;
+export function warmIncense(p: { x: number; y: number; w: number; h: number; seed?: number }, tone: "lit" | "light" | "dark"): void;
 export function incenseShade2d(g: CanvasRenderingContext2D, p: { x: number; y: number; w: number; h: number; seed?: number }, dark?: boolean): void;
 export function incenseRelief(hg: any, mg: any, e: any, p: { x: number; y: number; w: number; h: number; seed?: number }): void;
 export function stickWidth(p: { w: number }): number;

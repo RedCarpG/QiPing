@@ -310,37 +310,10 @@ export function setNote(id, text) {
   if (inner !== el) measureFolds(el.parentElement ?? el);
 }
 
-/**
- * 新局笺上的「网页版」：没有模型（单独运行）时她不会用模型说话、不能和她聊天；起不了程序（网页版）时对手只用自带的算法。
- * 看得见的是一枚小印和一行短的（「只说台词 · 自带引擎」），整句在悬停（title）和读屏的那一段里。
- * 两样都有（Cirra 里）时不出。docs/standalone.md §21。
- */
-export function renderNoModel() {
-  const box = $("sheet-nomodel");
-  const talk = H.noModel();
-  const progs = !H.engine.programs && !H.rapfi.programs;
-  box.hidden = !talk && !progs;
-  if (box.hidden) return;
-  const parts = [];
-  const short = [];
-  if (talk) {
-    parts.push("没有接模型：她只说写好的台词，不能聊天");
-    short.push("只说台词");
-  }
-  if (progs) {
-    parts.push("对手用自带的算法，接不了 Pikafish、Rapfi");
-    short.push("自带引擎");
-  }
-  const full = `${parts.join("；")}。`;
-  $("sheet-nomodel-text").textContent = full;
-  $("sheet-nomodel-short").textContent = short.join(" · ");
-  box.title = full;
-}
-
-/** 她能不能用模型说话、去哪开（设置「今天」那一段；对局页叫不了时「她现在只说台词」的悬停也是这一句）。 */
+/** 她能不能用模型说话、去哪开（设置「今天」那一段；接着模型、这会儿叫不了时对局页「她现在只说台词」的悬停也是这一句）。 */
 export function modelNote() {
   return !S.modelAvailable
-    ? "没接上模型，她先用台词陪你。"
+    ? `没接上模型，她先用台词陪你。${!H.engine.programs && !H.rapfi.programs ? "下棋用自带的算法，接不了 Pikafish、Rapfi。" : ""}`
     : S.left && !S.left.ready
       ? "现在叫不了模型（「让她用模型说话」关着、聊天接口用不了，或者全屏），她先用台词陪你。「让她用模型说话」在「扩展 ▸ 小游戏」里开关。"
       : "「让她用模型说话」在「扩展 ▸ 小游戏」里开关。";
@@ -425,8 +398,8 @@ function renderGamePage() {
   const l = $("left");
   l.title = "";
   l.classList.remove("count");
-  if (shown === "live" && S.leftKnown && (!S.modelAvailable || (S.left && !S.left.ready))) {
-    // 叫不了模型：照样能问，她用台词回；说一声，悬停写为什么（和设置「今天」那一段同一句）
+  if (shown === "live" && S.leftKnown && S.modelAvailable && S.left && !S.left.ready) {
+    // 接着模型、这会儿叫不了（压根没接的只在设置里说）：照样能问，她用台词回；说一声，悬停写为什么（和设置「今天」那一段同一句）
     l.textContent = "她现在只说台词";
     l.title = modelNote();
     l.classList.remove("low");
@@ -486,8 +459,9 @@ function renderGamePage() {
     // 围棋的快捷问题（G2）：指点「提示 · 这步怎么样」，对弈「这步怎么样 · 我是不是要输了」（和五子棋、象棋一样两个）；停一手在上面那一块
     // 下着的那一盘（围棋在启蒙里时不出）：五子棋、象棋照玩法，围棋不是指点就当对弈
     const a = H.playNow();
+    // 围棋的形势只有模型说得上来：没接模型时不摆「我是不是要输了」
     // 亲手下：不问她（她在罚你，问了等于让她指点）
-    const list = a.started && !a.over && !S.branch?.hand && !(S.kind === "go" && H.primerOn()) ? (S.kind === "go" ? (a.mode === "guide" ? QUICK.guide : QUICK.play) : (QUICK[a.mode] ?? [])) : [];
+    const list = a.started && !a.over && !S.branch?.hand && !(S.kind === "go" && H.primerOn()) ? (S.kind === "go" ? (a.mode === "guide" ? QUICK.guide : H.noModel() ? QUICK.play.slice(0, 1) : QUICK.play) : (QUICK[a.mode] ?? [])) : [];
     if (quick.dataset.list !== list.join("|")) {
       quick.dataset.list = list.join("|");
       quick.textContent = "";

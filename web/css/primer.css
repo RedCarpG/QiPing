@@ -12,6 +12,7 @@
 }
 .primer-list .pr-title {
   font: 400 var(--fs-150)/var(--lh-ui) var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-wide);
   margin: var(--sp-02) var(--sp-06) var(--sp-06);
   color: var(--accent);
@@ -35,6 +36,7 @@
   height: 3rem;
   padding: 0;
   font: 400 var(--fs-175)/1 var(--font-brush, var(--font-scene));
+  font-variant-numeric: lining-nums;
   color: color-mix(in srgb, var(--text) 66%, transparent);
   background: transparent;
   border: 0.12rem dashed color-mix(in srgb, var(--text) 30%, transparent);

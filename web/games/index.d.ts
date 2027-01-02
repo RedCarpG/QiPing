@@ -13,6 +13,8 @@ export interface GameEntry {
   board: { kind: "points" | "squares"; input: "place" | "select-target" | "select-path"; markShape: "dot" | "ring"; size(prefs?: Record<string, unknown>): number; reset: "sweep" | "home" };
   /** 启蒙那一格是哪个玩法：残局（puzzle）还是启蒙（primer）。 */
   practice: "puzzle" | "primer";
+  /** 启蒙那一格是启蒙的棋，另外还有「残局」。 */
+  puzzle?: boolean;
   /** 新局笺上多出来的玩法（象棋的揭棋）。 */
   extraModes: string[];
   /** 新局笺：细则里这种棋自己那一行（goSet 路数 · 让子、xqHc 让子）；指点局里还出的花样（五子棋连珠禁手）。 */

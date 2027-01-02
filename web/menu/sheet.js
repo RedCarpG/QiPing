@@ -13,7 +13,6 @@ import { WASH_MS, washBoard } from "../board-wash.js";
 import { SLIDE_MS, armSlide, slideTarget } from "../board-slide.js";
 import { dropInPlace } from "../feel-hand.js";
 import { closeMenu } from "./index.js";
-import { renderNoModel } from "./pages.js";
 import { TIERS, limitOf, tierLabel, tierNote } from "../timing.js";
 import { closeRows, initRows } from "./row.js";
 import { hintSeen, markHint } from "../hints.js";
@@ -613,7 +612,6 @@ export function renderSheet() {
   /** @type {HTMLElement} */ (sheet.querySelector(".sheet-go")).hidden = ask;
   $("sheet-more").hidden = ask;
   sheet.toggleAttribute("data-ask", ask);
-  renderNoModel();
   // 别的棋还封着一盘：笺上一行「五子棋那一局还封着 · 回去」
   const others = ["gomoku", "go", "xiangqi"].filter((k) => k !== S.kind && H.sealed[k]);
   const box = $("sheet-sealed");
@@ -701,6 +699,9 @@ function paintRowVals() {
     const on = row.querySelector('.seg [aria-checked="true"]');
     /** @type {HTMLElement} */ (row.querySelector(".row-val")).textContent = on?.textContent ?? "";
   }
+  // 揭棋、围棋 13 和 19 路没有「棋逢对手」：这一行写真用的那一档
+  if (S.prefs.level === "adaptive" && ((S.kind === "xiangqi" && S.prefs.mode === "jieqi") || (S.kind === "go" && S.prefs.goSize !== 9)))
+    /** @type {HTMLElement} */ ($("sheet-levels").querySelector(".row-val")).textContent = $("sheet-levels").querySelector('[data-level="normal"]')?.textContent ?? "";
   const vr = $("variants");
   const on = [.../** @type {NodeListOf<HTMLElement>} */ (vr.querySelectorAll(".chips button"))].filter((b) => !b.hidden && b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
   const val = /** @type {HTMLElement} */ (vr.querySelector(".row-val"));

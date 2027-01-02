@@ -127,7 +127,8 @@ export function createGoBoardView(canvas) {
       area: v("--primer-area", v("--hint-glow", "rgb(47 111 98 / 0.14)")),
     }),
     surface: (m) => ({ seed: 5, feather: m.surface === "wood" ? 0 : 0.06 }),
-    slipLine: (geo, px) => px - geo.margin + 2,
+    // 盘边宽过写字要的高时（路数少、格子大），这一行往下让，别被最下一路的子压住
+    slipLine: (geo, px) => px - geo.margin + Math.max(2, Math.min(geo.step * STONE_R + 3, geo.margin - slipEdge())),
     drawBoard,
     drawCoords,
     // 半透明的子（该下的、演示的、死子）画在记号那一层，不进盘面
@@ -257,6 +258,8 @@ export function createGoBoardView(canvas) {
    *   strike：做错的那一手（子淡下去、朱笔划掉）。
    */
   function onDraw(next, { prev, now, calm }) {
+    // 只亮题目那一块时盘边也暗了：盘边上刻的字换成浅色（web/css/slips.css）
+    if (canvas.dataset) canvas.toggleAttribute?.("data-dim", !!next.focus?.length);
     const fresh = next.moves > prev && prev >= 0;
     const key = next.owner ? "s" : "";
     if (key !== scoreKey) {

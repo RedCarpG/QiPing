@@ -14,10 +14,11 @@ export const levelForErrors = (n) => Math.min(3, n);
 
 export class LessonRun {
   /**
-   * @param {{ lesson: string, puzzles: any[], mode?: "lesson" | "exam", start?: number }} o
+   * @param {{ lesson: string, puzzles: any[], mode?: "lesson" | "exam", start?: number, intro?: boolean }} o
+   * intro：试试看之前先演示一遍（第一课：什么都没见过，没法先试）；讲过了，试试看以后直接做题。
    * mode：lesson 一课（试试看 → 讲 → 题）；exam 考一道、整套结业题（每道一次机会，不讲、不给提示）。
    */
-  constructor({ lesson, puzzles, mode = "lesson", start = 0 }) {
+  constructor({ lesson, puzzles, mode = "lesson", start = 0, intro = false }) {
     this.lesson = lesson;
     this.puzzles = puzzles;
     this.mode = mode;
@@ -25,7 +26,8 @@ export class LessonRun {
     this.index = Math.max(0, Math.min(start, puzzles.length - 1));
     // 从中间接着学（关了小窗再开）：前面的当作做过了，不再讲
     for (let k = 0; k < this.index; k++) this.records[k].done = true;
-    this.phase = mode === "exam" || start > 0 ? "puzzle" : "try";
+    this.phase = mode === "exam" || start > 0 ? "puzzle" : intro ? "intro" : "try";
+    this.intro = this.phase === "intro";
     /** 试试看一次就做对（她讲得更短）。 */
     this.tryRight = false;
     /** 这一课第 3 次错已经叫过一次模型了。 */
@@ -89,9 +91,13 @@ export class LessonRun {
     r.level = 3;
   }
 
-  /** 往下：试试看 → 讲 → 第二题 …… → 课末（done）。 */
+  /** 往下：（先演示 →）试试看 → 讲 → 第二题 …… → 课末（done）。 */
   next() {
-    if (this.phase === "try") {
+    if (this.phase === "intro") {
+      this.phase = "try";
+      return this.phase;
+    }
+    if (this.phase === "try" && !this.intro) {
       this.phase = "talk";
       return this.phase;
     }

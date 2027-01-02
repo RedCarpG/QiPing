@@ -80,6 +80,18 @@ describe.skipIf(!pw)("游历五子棋的棋袋（页面）", () => {
   const BAG = [...Array(10).fill("twin"), ...Array(10).fill("break")];
   const GAME: LevelSpec = { type: "game", you: 1, limit: 20, setup: [], engine: { rung: "G2" }, bag: BAG };
 
+  it("轮到你时默认挑素子，带本事的子要自己挑", { timeout: 60_000 }, async () => {
+    for (const seed of [11, 12, 13]) {
+      const d = inGame({ ...GAME, bag: [...Array(10).fill("twin"), ...Array(10).fill("plain")] });
+      d.active!.seed = seed;
+      const page = await openLevel(d);
+      const v = (await tray(page))!;
+      const plain = v.stones.filter((s) => s.name === "素子");
+      if (plain.length) expect(v.stones.find((s) => s.on)!.name).toBe("素子");
+      await page.close();
+    }
+  });
+
   it("手上三颗摆在盘左边（不压棋盘、不出窗口），上沿写还有几颗；按 2 挑第二颗；换一手少一次；下一手从袋里补一颗", { timeout: 120_000 }, async () => {
     const page = await openLevel(inGame(GAME));
     let v = (await tray(page))!;

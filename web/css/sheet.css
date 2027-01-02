@@ -24,6 +24,7 @@
   border: 1px solid var(--edge);
   border-radius: 0.3rem;
   font: 400 var(--fs-130)/2rem var(--font-scene);
+  font-variant-numeric: lining-nums;
   color: var(--muted);
   letter-spacing: 0;
   text-align: center;
@@ -93,6 +94,7 @@
   top: -0.7rem;
   padding: 0 var(--sp-02);
   font: 400 var(--fs-100)/var(--lh-tight) var(--font-scene);
+  font-variant-numeric: lining-nums;
   color: var(--vermilion);
   background: var(--bg-solid, #f3ecdc);
   border: 1px solid var(--accent);
@@ -202,6 +204,7 @@
   min-width: 0;
   margin: 0;
   font: 400 var(--fs-200)/var(--lh-tight) var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-title);
   color: var(--accent);
 }
@@ -371,6 +374,7 @@
   margin: var(--sp-06) 0 -0.3rem;
   padding-bottom: var(--sp-03);
   font: 400 var(--fs-130)/var(--lh-tight) var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-title);
   color: var(--accent);
   border-bottom: 1px solid var(--hair);
@@ -402,6 +406,7 @@
   border: 1.5px solid var(--vermilion);
   border-radius: 0.2rem;
   font: 400 var(--fs-115)/var(--lh-ui) var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-label);
   color: var(--vermilion);
   background: var(--seal-bg);
@@ -484,6 +489,7 @@
 /* 第一次下围棋、象棋：她问「会下吗」（在新局笺上） */
 .sheet-ask .lbl {
   font: 400 var(--fs-150)/var(--lh-ui) var(--font-scene);
+  font-variant-numeric: lining-nums;
   letter-spacing: var(--ls-label);
   color: var(--text);
 }
@@ -646,30 +652,6 @@
 }
 .intro-modes dd {
   margin: 0;
-  color: var(--muted);
-}
-/* 新局笺上：没有模型、起不了程序（单独运行）时一枚小朱印「网页版」，后面一行标签（第三档）；整句在悬停和读屏的那一段 */
-.sheet-nomodel {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  margin: -0.2rem 0 0;
-  padding: var(--sp-02) 0;
-  cursor: help;
-}
-.sheet-nomodel b {
-  flex: none;
-  font: 400 var(--fs-085)/1 var(--font-song);
-  letter-spacing: var(--ls-label);
-  color: var(--vermilion);
-  border: 1px solid color-mix(in srgb, var(--vermilion) 70%, transparent);
-  border-radius: 2px;
-  padding: var(--sp-03) var(--sp-02) var(--sp-03) var(--sp-04);
-}
-.sheet-nomodel-short {
-  font-size: var(--fs-085);
-  letter-spacing: var(--ls-wide);
   color: var(--muted);
 }
 /* 新局笺上：别的棋还封着一盘 */
@@ -1112,9 +1094,6 @@ textarea {
 .sheet[data-np] #sheet-modes {
   order: 80;
   opacity: 0.72;
-}
-.sheet[data-np] #sheet-nomodel {
-  order: 90;
 }
 .sheet[data-np] #sheet-x,
 .sheet[data-np] #sheet-body > #sheet-ask,
