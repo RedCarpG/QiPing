@@ -27,6 +27,8 @@ export const CINE = Object.freeze({
   /** 开局：压着停一下，再退开。 */
   open: Object.freeze({ stay: 250, out: 600 }),
 });
+/** 预演（rehearse）：至少放多久（毫秒）、画上几帧、推近多少（一千像素挪 0.04 像素）、界面淡多少、黑边多高（像素）。都看不出来，又不能正好是 0：合成器会当没有。 */
+export const CINE_REHEARSE = Object.freeze({ ms: 120, frames: 4, push: 0.00004, fade: 0.02, bar: 0.02 });
 /** 镜头挂在各样东西上的动画的 id（别处取消自己的动画时认它、别取消掉）。 */
 export const CINE_ANIM = "cine";
 /** 终局这一段多长（从大字起来算）。 */
@@ -75,7 +77,7 @@ export function cineAt(kind, t, motion) {
 export const holdOf = (scene, motion) => (motion === "normal" && (scene === "win" || scene === "lose") ? CINE.hold : 0);
 
 /**
- * @typedef {{ at: (kind: "end" | "open", t: number, motion: string) => void, reset: () => void, open: (motion: string, onDone?: () => void) => void, live: () => boolean, finish: () => void }} Cine
+ * @typedef {{ at: (kind: "end" | "open", t: number, motion: string) => void, reset: () => void, open: (motion: string, onDone?: () => void) => void, rehearse: (motion: string, onDone?: (drawn: boolean) => void) => boolean, live: () => boolean, finish: () => void }} Cine
  */
 
 /**
@@ -99,6 +101,8 @@ export function createCine(o) {
     return b;
   });
   let on = false;
+  /** 正在放的预演：收掉它。 */
+  let endRehearse = /** @type {(() => void) | null} */ (null);
   let centerWrap = false;
   /**
    * 压着的那一阵：每样东西一段暂停着的动画（WAAPI，0 → 1 秒对应 平常 → 压到最紧，线性），每帧只把 currentTime 拨到这一刻压到几成。
@@ -151,6 +155,7 @@ export function createCine(o) {
       return;
     }
     if (!on) {
+      endRehearse?.();
       // 推近的中心：终局是棋盘正中（#wrap 里的坐标）；开局棋盘可能正从新局页的位置滑回正中，用这一栏的正中（它要停到的地方）。
       // 只在开始那一下量一次（推近以后再量就被放大了）
       const w = wrap.getBoundingClientRect();
@@ -251,6 +256,51 @@ export function createCine(o) {
       tOpen = 0;
       apply(cineAt("open", 0, mo));
       id = raf(tick);
+    },
+    /**
+     * 预演：推近、淡下去、黑边各放一小段看不出来的。显卡第一次把「放大着的一层」「带 filter 的一层」叠上去要现编几条管线，一条几十毫秒，
+     * 开局那一下棋盘正在滑，会停住；闲着时先编好（main.js 的 warmCine）。
+     * 编的时候要放大半秒：这时候人点下去、按个键，先收干净再轮到那一下（按下就收，比点击早），不和开局混在一起。
+     * 回 true 是放了；onDone 收掉时叫，drawn 是画够了没有。
+     */
+    rehearse(motion, onDone) {
+      if (on || endRehearse || !canAnimate || motion === "off" || doc?.hidden) return false;
+      const R = CINE_REHEARSE;
+      const t = { duration: 10_000, easing: "linear" };
+      /** @type {Animation[]} */
+      const all = [];
+      let n = 0;
+      let rid = 0;
+      if (motion === "normal") {
+        wrap.style.willChange = "scale";
+        all.push(wrap.animate([{ scale: String(1 + R.push) }, { scale: String(1 + R.push * 2) }], t));
+        for (const b of bars) {
+          b.style.height = "1px";
+          all.push(b.animate([{ transform: `scaleY(${R.bar})` }, { transform: `scaleY(${R.bar * 2})` }], t));
+        }
+      }
+      for (const el of card.querySelectorAll(FADE_SEL))
+        if (el.getClientRects().length) all.push(el.animate([{ filter: `opacity(${1 - R.fade})` }, { filter: `opacity(${1 - R.fade / 2})` }], t));
+      const end = () => {
+        if (endRehearse !== end) return;
+        endRehearse = null;
+        caf(rid);
+        for (const k of ["pointerdown", "keydown"]) doc?.removeEventListener?.(k, end, true);
+        for (const a of all) a.cancel();
+        for (const b of bars) b.style.height = "";
+        wrap.style.willChange = "";
+        onDone?.(n > R.frames);
+      };
+      endRehearse = end;
+      for (const k of ["pointerdown", "keydown"]) doc?.addEventListener?.(k, end, true);
+      // 按画上了几帧收，不只按时间：显卡忙的时候一帧就超过 120 毫秒，没画上就等于没编
+      const from = now();
+      const step = () => {
+        if (++n > R.frames && now() - from >= R.ms) end();
+        else rid = raf(step);
+      };
+      rid = raf(step);
+      return true;
     },
     live: () => on,
     finish() {

@@ -1288,7 +1288,9 @@ span.dot {
   gap: var(--sp-08);
   margin: 0 0 0 auto;
 }
-:is(#p-settings, #p-ai) div:has(> .seg) > :not(.lbl, .set-hint, .seg),
+/* 项名后面那些（说明、状态、路径……）各占一整行。别写成「:has(…) > :not(…)」：带 :has 的选择器末尾什么元素都对得上时，
+   浏览器在整个窗口里改一处（藏一个按钮、插一行字）都要把所有样式重算一遍，开局那一下要算七八遍（test/css-has.test.ts 查着） */
+:is(#p-settings, #p-ai) div:where(:not(#volume-row, .saves)) > .lbl ~ :not(.lbl, .set-hint, .seg),
 #p-settings .saves > :not(.lbl, .set-hint, .links) {
   flex: 0 0 100%;
 }
@@ -1372,9 +1374,6 @@ span.dot {
 #p-ai div:has(> .set-hint):not(:has(> .seg)) > .lbl {
   flex: none;
   margin-bottom: 0;
-}
-#p-ai div:has(> .set-hint):not(:has(> .seg)) > :not(.lbl, .set-hint) {
-  flex: 0 0 100%;
 }
 /* 路径框、今天还能说几句、「怎么装」「找一下 · 检查」：和项名一样大；框算进这一行的宽里，不顶出右边 */
 #p-ai :is(#day, .low, .eng-more, .eng-path, .eng-path input) {

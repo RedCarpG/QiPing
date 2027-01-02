@@ -6615,6 +6615,16 @@ function warmInkSoon() {
   }, 1200);
 }
 addEventListener("resize", warmInkSoon);
+/** 开局、终局的镜头：开窗以后闲下来先预演一次（看不出来），第一次点「开始」显卡不用现编（web/feel-cine.js 的 rehearse）。 */
+function warmCine() {
+  // 入场还停着：桌子盖着，放了也白放
+  if (document.documentElement.classList.contains("entering")) return void setTimeout(warmCine, 500);
+  idleQuiet(() => {
+    // 中途被人点断、正播着镜头：过一会儿再来（镜头播过一次就都编好了，不用再放）
+    if (motion() === "off" || cine.live()) return;
+    if (!cine.rehearse(motion(), (drawn) => drawn || setTimeout(warmCine, 3000))) setTimeout(warmCine, 1000);
+  }, 2000);
+}
 function bootDone() {
   if (!booting) return;
   const automated = typeof navigator !== "undefined" && !!navigator.webdriver;
@@ -6632,6 +6642,7 @@ function bootDone() {
   if (!held) lighting.release();
   booting = false;
   warmInkSoon();
+  setTimeout(warmCine, 600);
   openProbe.bootMark("ready");
   entrance.sky(entranceSky());
   bootUnfinished = unfinishedKind();

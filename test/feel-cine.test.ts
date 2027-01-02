@@ -1,7 +1,7 @@
 // 关键时刻的镜头（web/feel-cine.js）：时间线、三档、终局停一下不超时长、开局自己转的 rAF（假的 rAF 和钟）、跳到最后、藏起来就收。
 import { describe, expect, it } from "vitest";
 import { ANIM_STEP } from "../web/anim-clock.js";
-import { CINE, CINE_END_DUR, CINE_OPEN_DUR, cineAt, cineK, createCine, holdOf } from "../web/feel-cine.js";
+import { CINE, CINE_END_DUR, CINE_OPEN_DUR, CINE_REHEARSE, cineAt, cineK, createCine, holdOf } from "../web/feel-cine.js";
 import { END_DUR } from "../web/feel-end.js";
 
 describe("时间线", () => {
@@ -43,7 +43,7 @@ describe("时间线", () => {
 });
 
 /** 够 createCine 用的假元素。 */
-function el(rect = { left: 0, top: 0, width: 100, height: 100 }) {
+function el(rect = { left: 0, top: 0, width: 100, height: 100 }, animate?: (k: unknown[]) => unknown) {
   const props = new Map<string, string>();
   const style: Record<string, unknown> = {
     setProperty: (k: string, v: string) => props.set(k, v),
@@ -59,19 +59,22 @@ function el(rect = { left: 0, top: 0, width: 100, height: 100 }) {
     getBoundingClientRect: () => rect,
     setAttribute() {},
     append: (k: unknown) => kids.push(k),
+    querySelectorAll: () => [],
+    animate,
   };
 }
-function setup() {
+function setup(animate?: (k: unknown[]) => unknown) {
   let t = 0;
   let next: ((t: number) => void) | null = null;
   const listeners: Record<string, () => void> = {};
   const doc = {
     hidden: false,
-    createElement: () => el(),
+    createElement: () => el(undefined, animate),
     addEventListener: (k: string, f: () => void) => (listeners[k] = f),
+    removeEventListener: (k: string) => delete listeners[k],
   };
   const card = el();
-  const wrap = el({ left: 0, top: 0, width: 1000, height: 800 });
+  const wrap = el({ left: 0, top: 0, width: 1000, height: 800 }, animate);
   const board = el({ left: 200, top: 100, width: 600, height: 600 });
   const cine = createCine({
     card: card as never,
@@ -171,5 +174,36 @@ describe("接到页面上", () => {
     s.cine.open("normal", () => done++);
     expect(s.cine.live()).toBe(false);
     expect(done).toBe(3);
+  });
+  it("预演：看不出来的一小段，画上几帧就全部收掉；没有 animate、动效「关」、镜头正压着时不放", () => {
+    expect(setup().cine.rehearse("normal")).toBe(false);
+    let live = 0;
+    const animate = (k: unknown[]) => {
+      expect(JSON.stringify(k)).not.toMatch(/scaleY\(1\)|opacity\(0\.[0-8]/);
+      live++;
+      return { cancel: () => live--, pause() {}, currentTime: 0 };
+    };
+    const s = setup(animate);
+    const { cine } = s;
+    expect(cine.rehearse("off")).toBe(false);
+    expect(cine.rehearse("normal")).toBe(true);
+    expect(live).toBe(3);
+    expect(cine.live()).toBe(false);
+    expect(cine.rehearse("normal")).toBe(false);
+    s.step(CINE_REHEARSE.ms + 32);
+    expect(live).toBe(0);
+    expect(s.wrap.style.willChange).toBe("");
+    expect(s.spinning()).toBe(false);
+    // 放到一半人按下去：马上收干净，告诉外面没画够
+    const drawn: boolean[] = [];
+    cine.rehearse("normal", (ok) => drawn.push(ok));
+    s.step(16);
+    s.listeners.pointerdown!();
+    expect(live).toBe(0);
+    expect(s.spinning()).toBe(false);
+    expect(drawn).toEqual([false]);
+    cine.rehearse("normal", (ok) => drawn.push(ok));
+    s.step(CINE_REHEARSE.ms + 32);
+    expect(drawn).toEqual([false, true]);
   });
 });

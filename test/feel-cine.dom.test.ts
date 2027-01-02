@@ -170,4 +170,30 @@ describe.skipIf(!pw)("关键时刻的镜头（页面）", () => {
       await page.close();
     }
   });
+
+  it("闲时的预演放到一半点「开始」：按下去就收干净，开局照常压着、退开，最后什么都不留", async () => {
+    const page = await open({ motion: "normal", sides: { gomoku: "first" } });
+    // 正在放的预演：#wrap 上那一段停在 1 出头一点点
+    const rehearsing = () => page.evaluate(() => document.getElementById("wrap").getAnimations().some((a: any) => a.id !== "cine" && a.effect.getKeyframes().some((k: any) => Number(k.scale) > 1)) as boolean);
+    for (let i = 0; i < 400 && !(await rehearsing()); i++) {
+      await page.clock.runFor(16);
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    expect(await rehearsing()).toBe(true);
+    const r = await (await page.$("#sheet-go")).boundingBox();
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    expect(await rehearsing()).toBe(true);
+    await page.mouse.down();
+    expect(await rehearsing()).toBe(false);
+    expect((await cam(page)).live).toBe(false);
+    await page.mouse.up();
+    expect((await cam(page)).live).toBe(true);
+    await page.clock.runFor(CINE_OPEN_DUR + 400);
+    const c = await cam(page);
+    expect(c.live).toBe(false);
+    expect(c.scale).toBe("");
+    expect(c.bars.every((h) => h === 0)).toBe(true);
+    expect(await page.evaluate(() => document.getElementById("wrap").style.willChange as string)).toBe("");
+    await page.close();
+  }, 60_000);
 });
